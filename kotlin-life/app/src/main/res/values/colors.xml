@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="life_bg">#070B12</color>
+    <color name="life_card">#111A28</color>
+    <color name="life_accent">#34D399</color>
+    <color name="life_accent_strong">#10B981</color>
+    <color name="life_navy">#0D1420</color>
+    <color name="ic_launcher_background">#09090B</color>
+    <color name="notify_good">#10B981</color>
+    <color name="notify_bad">#EF4444</color>
+    <color name="notify_warn">#F59E0B</color>
+</resources>

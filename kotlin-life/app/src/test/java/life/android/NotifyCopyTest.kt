@@ -1,0 +1,121 @@
+package life.android
+
+import life.android.data.Expense
+import life.android.data.FALLBACK_CATEGORIES
+import life.android.data.Leftover
+import life.android.data.MobileSnapshot
+import life.android.data.NotifyCopy
+import life.android.data.NotifyTone
+import life.android.data.SpendSnapshot
+import life.android.data.Survival
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class NotifyCopyTest {
+    private fun snap(
+        today: Double = 10_000.0,
+        limit: Double = 32_258.0,
+        can: Double? = 12_000.0,
+        covered: Boolean = false,
+        remaining: Double = 600_000.0,
+        mute: Boolean = false,
+    ) = MobileSnapshot(
+        ok = true,
+        version = 1,
+        generatedAt = "2026-08-16T12:00:00Z",
+        currency = "MNT",
+        spend = SpendSnapshot(
+            currency = "MNT",
+            dailyLimit = limit,
+            hasHardLimit = limit > 0,
+            todayTotal = today,
+            weekTotal = 99_999.0,
+            canSpend = can,
+            todayCovered = covered,
+            muteWarnings = mute,
+            leftover = can?.let { Leftover(it, 412_000.0, today, 16, limit) },
+            survival = Survival(
+                status = "active",
+                daysLeft = 16,
+                remaining = remaining,
+                dailySurvival = 37_500.0,
+                spendable = 1_000_000.0,
+                spentThisCycle = today,
+            ),
+            latestExpense = Expense(
+                id = "exp-1",
+                amount = today,
+                category = "food",
+                note = "lunch",
+                date = "2026-08-16",
+                createdAt = "2026-08-16T03:00:00.000Z",
+            ),
+            categories = FALLBACK_CATEGORIES,
+        ),
+    )
+
+    @Test
+    fun collapsedTitleIsTodaySpentOnly() {
+        val board = NotifyCopy.dashboard(snap())
+        assertEquals("₮10,000", board.spent)
+        assertEquals("₮32,258", board.limit)
+        assertTrue(board.delta!!.contains("left"))
+        assertEquals(NotifyTone.Good, board.deltaTone)
+        assertEquals("₮12,000", board.canSpend)
+        assertEquals("16 days", board.daysLeft)
+        assertFalse(board.overspend)
+    }
+
+    @Test
+    fun overspendIsRedAndSigned() {
+        val board = NotifyCopy.dashboard(snap(today = 20_000.0, limit = 15_000.0))
+        assertEquals("₮20,000", board.spent)
+        assertEquals("₮15,000", board.limit)
+        assertEquals("-₮5,000 overspent", board.delta)
+        assertEquals(NotifyTone.Bad, board.deltaTone)
+        assertTrue(board.overspend)
+    }
+
+    @Test
+    fun leftoverCoverIsAmberNotHardOverspend() {
+        val board = NotifyCopy.dashboard(snap(today = 20_000.0, limit = 15_000.0, covered = true))
+        assertTrue(board.delta!!.contains("leftover covers"))
+        assertEquals(NotifyTone.Warn, board.deltaTone)
+        assertFalse(board.overspend)
+    }
+
+    @Test
+    fun dropsWeekSurviveAndWishCopy() {
+        val board = NotifyCopy.dashboard(snap())
+        val blob = listOfNotNull(
+            board.spent, board.limit, board.delta, board.canSpend,
+            board.remaining, board.daysLeft, board.latestLabel, board.headline,
+        ).joinToString(" ")
+        assertFalse(blob.contains("week", ignoreCase = true))
+        assertFalse(blob.contains("Survive", ignoreCase = true))
+        assertFalse(blob.contains("wish", ignoreCase = true))
+        assertFalse(blob.contains("99,999"))
+        assertTrue(blob.contains("16 days"))
+    }
+
+    @Test
+    fun expenseHeadlineIsTheNewRow() {
+        val snapshot = snap()
+        val board = NotifyCopy.expense(snapshot.spend.latestExpense!!, snapshot)
+        assertTrue(board.headline!!.contains("lunch"))
+        assertEquals("₮10,000", board.spent)
+    }
+
+    @Test
+    fun noLimitHidesDelta() {
+        val board = NotifyCopy.dashboard(snap(limit = 0.0).let {
+            it.copy(spend = it.spend.copy(hasHardLimit = false, dailyLimit = 0.0))
+        })
+        assertNull(board.limit)
+        assertNull(board.delta)
+        assertFalse(board.hasLimit)
+    }
+}

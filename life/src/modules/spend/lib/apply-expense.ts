@@ -1,0 +1,128 @@
+import { startOfDay } from "date-fns";
+import {
+  type AppData,
+  type CategoryId,
+  type Expense,
+  type ExpenseKind,
+} from "../types";
+import {
+  latestRevenue,
+  maybeLowerDailyLimit,
+  resolveEndDate,
+  resolveSpendFrom,
+} from "./revenue";
+import { selfTaxDeducted, spendableAmount } from "./savings";
+import {
+  collectSelfTax,
+  isTaxableExpense,
+  resolveSelfTax,
+} from "./selfTax";
+import { totalInRange } from "./stats";
+
+export function addExpense(
+  data: AppData,
+  input: {
+    amount: number;
+    category: CategoryId;
+    note: string;
+    date: string;
+    id?: string;
+    createdAt?: string;
+    smsKey?: string;
+    kind?: ExpenseKind;
+  },
+  now = new Date(),
+): { data: AppData; expense: Expense } {
+  const kind =
+    input.kind ??
+    (input.category === "savings"
+      ? "savings"
+      : input.category === "self_tax"
+        ? "self_tax"
+        : undefined);
+  const taxable = isTaxableExpense({ category: input.category, kind });
+  const selfTax = taxable
+    ? collectSelfTax(resolveSelfTax(data.selfTax), input.amount)
+    : resolveSelfTax(data.selfTax);
+  const expense: Expense = {
+    id: input.id ?? crypto.randomUUID(),
+    amount: input.amount,
+    category: input.category,
+    note: input.note.trim(),
+    date: input.date,
+    createdAt: input.createdAt ?? now.toISOString(),
+    taxedAmount: taxable ? input.amount : undefined,
+    smsKey: input.smsKey,
+    ...(kind ? { kind } : {}),
+  };
+  const next = maybeLowerDailyLimit({
+    ...data,
+    expenses: [expense, ...data.expenses],
+    selfTax,
+  }, now)
+  return {
+    data: next,
+    expense,
+  };
+}
+
+/**
+ * Invert spendableAmount: find a cycle-start amount whose spendable
+ * pot is as close as possible to `targetSpendable`.
+ */
+export function invertSpendable(
+  targetSpendable: number,
+  config: AppData["revenue"],
+): number {
+  const target = Math.max(0, Math.round(targetSpendable));
+  const deducted = selfTaxDeducted(config);
+  if (!config.saveThisMonth) return target + deducted;
+
+  const hiBound = Math.max(target + deducted, 1) * 4 + 1_000;
+  let lo = 0;
+  let hi = hiBound;
+  while (lo < hi) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (spendableAmount(mid, config) < target) lo = mid + 1;
+    else hi = mid;
+  }
+  const candidate = lo;
+  const prev = Math.max(0, candidate - 1);
+  const dCand = Math.abs(spendableAmount(candidate, config) - target);
+  const dPrev = Math.abs(spendableAmount(prev, config) - target);
+  return dPrev < dCand ? prev : candidate;
+}
+
+/**
+ * Patch the latest revenue entry so survival remaining equals `remainingTarget`.
+ * Does not start a new cycle.
+ */
+export function retargetStartBalance(
+  data: AppData,
+  remainingTarget: number,
+  now = new Date(),
+): AppData {
+  const entry = latestRevenue(data.revenue);
+  if (!entry || !data.revenue.endDate) return data;
+
+  const today = startOfDay(now);
+  const end = resolveEndDate(data.revenue, now);
+  if (end && end < today) return data;
+
+  const from = resolveSpendFrom(data.revenue, data.expenses, today);
+  const spent = totalInRange(data.expenses, from, today);
+  const remaining = spendableAmount(entry.amount, data.revenue) - spent;
+  const target = Math.max(0, Math.round(remainingTarget));
+  // Salary / credits must not inflate an unstarted (or still-open) cycle.
+  if (target > remaining + 1) return data;
+
+  const amount = invertSpendable(target + spent, data.revenue);
+  const entries = data.revenue.entries.map((row) =>
+    row.id === entry.id ? { ...row, amount } : row,
+  );
+  const revenue = { ...data.revenue, entries };
+  return maybeLowerDailyLimit({
+    ...data,
+    revenue,
+  }, now);
+}

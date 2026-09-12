@@ -1,0 +1,174 @@
+/**
+ * Run: npx tsx src/modules/spend/lib/mobile-snapshot.test.ts
+ */
+import { nowInTimeZone } from "../../../lib/timezone";
+import { secretsMatch } from "../../../lib/secrets";
+import { sanitizeEnvValue } from "../../../lib/pusher";
+import { createDefaultAppData, type AppData, type RevenueEntry } from "../types";
+import { addExpense } from "./apply-expense";
+import { createDefaultSettings } from "../../savings/lib/defaults";
+import {
+  buildMobileSnapshot,
+  buildRealtimePayload,
+  buildSavingsSnapshot,
+  buildSpendView,
+} from "./mobile-snapshot";
+
+const now = new Date("2026-08-16T12:00:00.000Z");
+
+function cycle(amount: number, extras?: Partial<AppData>): AppData {
+  const entry: RevenueEntry = {
+    id: "rev1",
+    amount,
+    receivedOn: "2026-08-01",
+    createdAt: "2026-08-01T00:00:00.000Z",
+  };
+  return {
+    ...createDefaultAppData(),
+    revenue: {
+      payday: 22,
+      entries: [entry],
+      endDate: "2026-08-31",
+      spendFrom: "2026-08-01",
+      setupMode: "balance",
+      saveThisMonth: false,
+    },
+    budget: {
+      dailyLimit: 32_258,
+      updatedAt: "2026-08-01T00:00:00.000Z",
+    },
+    ...extras,
+  };
+}
+
+const withSpend = addExpense(cycle(1_000_000), {
+  amount: 400_000,
+  category: "food",
+  note: "lunch",
+  date: "2026-08-16",
+  id: "exp-1",
+  createdAt: "2026-08-16T03:00:00.000Z",
+}).data;
+
+const view = buildSpendView(withSpend, now);
+const snapshot = buildMobileSnapshot({ spend: withSpend, now });
+const realtime = buildRealtimePayload(snapshot);
+
+const checks: Array<[string, boolean]> = [
+  ["secrets match", secretsMatch("abc", "abc")],
+  ["secrets reject length mismatch", !secretsMatch("ab", "abc")],
+  ["secrets reject null", !secretsMatch(null, "abc")],
+  ["secrets reject different value", !secretsMatch("abd", "abc")],
+  ["env strips double quotes", sanitizeEnvValue('"ap4"') === "ap4"],
+  ["env strips single quotes", sanitizeEnvValue("'ap4'") === "ap4"],
+  ["env trims spaces around quoted values", sanitizeEnvValue('  "e94453"  ') === "e94453"],
+  ["env leaves bare values", sanitizeEnvValue("ap4") === "ap4"],
+  ["env empty", sanitizeEnvValue("") === ""],
+  ["today total is the logged spend", view.todayTotal === 400_000],
+  ["month total includes today", view.monthTotal === 400_000],
+  ["survival is active", view.survival.status === "active"],
+  ["remaining is balance minus spend", view.survival.remaining === 600_000],
+  ["payday keep defaults to 0", view.survival.paydayKeep === 0],
+  ["days left through Aug 31", view.survival.daysLeft === 16],
+  ["cycle start serialized", view.survival.cycleStart === "2026-08-01"],
+  ["end date serialized", view.survival.endDate === "2026-08-31"],
+  ["leftover is unused planned spend", (view.leftover?.amount ?? -1) >= 0],
+  ["can spend matches leftover", view.canSpend === view.leftover?.amount],
+  ["latest expense is the food row", view.latestExpense?.id === "exp-1"],
+  ["self-tax accrued 10% of spend", view.selfTax.accrued === 40_000],
+  ["tracking defaults on", view.trackingEnabled === true],
+  ["overspend mode defaults to recover", view.overspendMode === "recover"],
+  ["snapshot includes raw expenses", snapshot.spend.expenses.length === 1],
+  ["snapshot includes budget", snapshot.spend.budget.dailyLimit === 32_258],
+  ["snapshot includes revenue", snapshot.spend.revenue.endDate === "2026-08-31"],
+  ["added expenses default to latest", snapshot.addedExpenses[0]?.id === "exp-1"],
+  ["realtime keeps latest expense", realtime.latestExpense?.id === "exp-1"],
+  ["category breakdown has food", view.categoryBreakdown[0]?.category === "food"],
+  ["daily series has 14 days", view.dailySeries.length === 14],
+  ["categories catalog is present", view.categories.length === 9],
+  ["foresee covers remaining days", view.foresee.length === 16],
+  ["foresee day 1 average is today", view.foresee[0]?.averageDaily === 400_000],
+  ["foresee day 4 averages today down", Math.round(view.foresee[3]?.averageDaily ?? 0) === 100_000],
+  ["foresee day 1 leftover matches unused plan", view.foresee[0]?.leftover === view.canSpend],
+];
+
+const overPaceData = addExpense(cycle(1_000_000), {
+  amount: 600_000,
+  category: "food",
+  note: "over",
+  date: "2026-08-16",
+  id: "exp-over",
+  createdAt: "2026-08-16T03:00:00.000Z",
+}).data;
+const overView = buildSpendView(overPaceData, now);
+checks.push(
+  ["overspend foresee uses the cycle average", Math.round(overView.foresee[0]?.averageDaily ?? 0) === 37_500],
+  ["overspend foresee spans elapsed days", overView.foresee[0]?.averagedOver === 16],
+  ["overspend foresee day 1 is over the limit", overView.foresee[0]?.underLimit === false],
+  ["overspend foresee recovers after idle days", overView.foresee[3]?.underLimit === true],
+);
+
+const lateUtc = new Date("2026-08-16T16:30:00.000Z");
+const utcNow = nowInTimeZone("UTC", lateUtc);
+const ulaanbaatarNow = nowInTimeZone("Asia/Ulaanbaatar", lateUtc);
+const nextDaySpend = addExpense(cycle(1_000_000), {
+  amount: 50_000,
+  category: "food",
+  note: "after midnight",
+  date: "2026-08-17",
+  id: "exp-next",
+  createdAt: lateUtc.toISOString(),
+}).data;
+const utcView = buildSpendView(nextDaySpend, utcNow);
+const zonedView = buildSpendView(nextDaySpend, ulaanbaatarNow);
+
+checks.push(
+  ["UTC 16:30 is still Aug 16", utcView.todayTotal === 0],
+  ["Ulaanbaatar 00:30 is Aug 17", zonedView.todayTotal === 50_000],
+);
+
+const savingsSettings = {
+  ...createDefaultSettings(),
+  balance: 1_310_907.25,
+  annualRate: 12.7,
+  monthlyRate: 1.06,
+  effectiveAnnualRate: 13.35,
+};
+const savingsSnap = buildSavingsSnapshot(
+  savingsSettings,
+  new Date(2026, 8, 7),
+);
+checks.push(
+  [
+    "compound daily uses 12.7%/365 not monthly/30",
+    savingsSnap?.dailyInterest === 456.12,
+  ],
+  [
+    "compound monthly gross stays 1.06%",
+    savingsSnap?.monthlyGrossInterest === 13_895.62,
+  ],
+);
+
+let failed = 0;
+for (const [label, ok] of checks) {
+  if (!ok) {
+    failed += 1;
+    console.error("FAIL", label, {
+      todayTotal: view.todayTotal,
+      remaining: view.survival.remaining,
+      daysLeft: view.survival.daysLeft,
+      leftover: view.leftover,
+      canSpend: view.canSpend,
+      selfTax: view.selfTax,
+      latest: view.latestExpense?.id,
+    });
+  } else {
+    console.log("ok  ", label);
+  }
+}
+
+if (failed) {
+  console.error(`\n${failed} check(s) failed`);
+  process.exit(1);
+}
+console.log("\n✅ mobile snapshot checks passed");

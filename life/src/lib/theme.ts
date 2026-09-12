@@ -1,0 +1,48 @@
+export const THEME_KEY = "life-theme";
+
+export type Theme = "dark" | "light";
+
+const listeners = new Set<() => void>();
+let cached: Theme | null = null;
+
+function readTheme(): Theme {
+  if (typeof window === "undefined") return "dark";
+  const saved = localStorage.getItem(THEME_KEY) as Theme | null;
+  return saved === "light" ? "light" : "dark";
+}
+
+export function getThemeSnapshot(): Theme {
+  if (cached) return cached;
+  cached = readTheme();
+  return cached;
+}
+
+export function getServerThemeSnapshot(): Theme {
+  return "dark";
+}
+
+export function subscribeTheme(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+export function setTheme(theme: Theme): void {
+  cached = theme;
+  if (typeof window !== "undefined") {
+    localStorage.setItem(THEME_KEY, theme);
+    document.documentElement.classList.toggle("dark", theme === "dark");
+    document.documentElement.classList.toggle("light", theme === "light");
+  }
+  listeners.forEach((l) => l());
+}
+
+export function toggleTheme(): void {
+  setTheme(getThemeSnapshot() === "dark" ? "light" : "dark");
+}
+
+/** Apply stored theme to <html> (call once on client) */
+export function applyThemeToDom(): void {
+  const theme = getThemeSnapshot();
+  document.documentElement.classList.toggle("dark", theme === "dark");
+  document.documentElement.classList.toggle("light", theme === "light");
+}

@@ -1,0 +1,371 @@
+package life.android.data
+
+import android.os.Handler
+import android.os.Looper
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import life.android.notify.ExpenseNotifier
+import life.android.notify.ListenService
+import life.android.realtime.LifePusher
+import life.android.work.RefreshWorker
+import android.content.Context
+
+class LifeRepository(
+    private val appContext: Context,
+    private val api: LifeApi,
+    private val secrets: SecretStore,
+    private val prefs: PrefsStore,
+    private val cache: SnapshotCache,
+    private val notifier: ExpenseNotifier,
+    private val io: CoroutineDispatcher = Dispatchers.IO,
+) {
+    private val scope = CoroutineScope(SupervisorJob() + io)
+    private val main = Handler(Looper.getMainLooper())
+
+    private val _state = MutableStateFlow<LifeState>(LifeState.Booting)
+    val state: StateFlow<LifeState> = _state.asStateFlow()
+
+    private val _toast = MutableStateFlow<ExpenseToast?>(null)
+    val toast: StateFlow<ExpenseToast?> = _toast.asStateFlow()
+
+    private val _refreshing = MutableStateFlow(false)
+    val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
+
+    private var knownIds: Set<String> = emptySet()
+    @Volatile private var pusherConnected = false
+    private var pollJob: Job? = null
+    private var reconcileJob: Job? = null
+
+    private val pusher = LifePusher(
+        onEvent = { raw -> scope.launch { handlePusher(raw) } },
+        onState = { connected ->
+            pusherConnected = connected
+            val current = _state.value
+            if (current is LifeState.Ready) {
+                val live = liveStatus(current.snapshot)
+                _state.value = current.copy(live = live)
+                runCatching { notifier.updateListen(current.snapshot, live) }
+            }
+            if (!connected) startPolling() else stopPollingIfLive()
+        },
+        onError = { message ->
+            val current = _state.value
+            if (current is LifeState.Ready) {
+                _state.value = current.copy(lastError = message, live = liveStatus(current.snapshot))
+            }
+        },
+    )
+
+    fun start() {
+        scope.launch { boot() }
+    }
+
+    private suspend fun boot() {
+        try {
+            if (!secrets.hasSecret()) {
+                _state.value = LifeState.NeedsSecret
+                return
+            }
+            val cached = cache.load()
+            if (cached != null) {
+                knownIds = cached.allExpenseIds()
+                _state.value = LifeState.Loading(cached)
+                connectPusher(cached.realtime)
+            } else {
+                _state.value = LifeState.Loading(null)
+            }
+            refreshInternal(fromUser = false)
+            startPolling()
+            startListeningIfEnabled()
+        } catch (t: Throwable) {
+            _state.value = LifeState.Failed(
+                message = t.message?.takeIf { it.isNotBlank() } ?: "Could not start",
+                cached = _state.value.snapshotOrNull(),
+                unauthorized = false,
+                serverDown = false,
+            )
+        }
+    }
+
+    suspend fun unlock(secret: String): Boolean {
+        val trimmed = secret.trim()
+        if (trimmed.isEmpty()) {
+            _state.value = LifeState.UnlockFailed("Paste the mobile secret", wrongSecret = false)
+            return false
+        }
+        _state.value = LifeState.Unlocking
+        return try {
+            val result = withContext(io) { api.fetch(prefs.baseUrl, trimmed) }
+            when (result) {
+                is ApiResult.Ok -> {
+                    withContext(io) {
+                        secrets.save(trimmed)
+                        ingest(result.snapshot, fromPusher = false, fromCache = false)
+                        startPolling()
+                    }
+                    startListeningIfEnabled()
+                    true
+                }
+                is ApiResult.HttpError -> {
+                    val wrong = result.unauthorized
+                    val message = if (wrong) "Wrong secret" else result.message
+                    _state.value = LifeState.UnlockFailed(message, wrongSecret = wrong)
+                    false
+                }
+                is ApiResult.BadVersion -> {
+                    _state.value = LifeState.UnlockFailed(
+                        "This app speaks snapshot v$SNAPSHOT_VERSION, server sent v${result.version}",
+                        wrongSecret = false,
+                    )
+                    false
+                }
+                is ApiResult.Network -> {
+                    _state.value = LifeState.UnlockFailed(result.message, wrongSecret = false)
+                    false
+                }
+            }
+        } catch (t: Throwable) {
+            _state.value = LifeState.UnlockFailed(
+                t.message?.takeIf { it.isNotBlank() } ?: "Could not unlock",
+                wrongSecret = false,
+            )
+            false
+        }
+    }
+
+    fun refresh() {
+        scope.launch { refreshInternal(fromUser = true) }
+    }
+
+    suspend fun refreshNow(): Boolean = refreshInternal(fromUser = false)
+
+    fun onResume() {
+        if (secrets.hasSecret()) refresh()
+    }
+
+    fun ensureRealtime() {
+        val snapshot = _state.value.snapshotOrNull() ?: return
+        connectPusher(snapshot.realtime)
+    }
+
+    fun clearSecret() {
+        secrets.clear()
+        cache.clear()
+        knownIds = emptySet()
+        pusher.disconnect()
+        stopPolling()
+        ListenService.stop(appContext)
+        _state.value = LifeState.NeedsSecret
+        _toast.value = null
+    }
+
+    fun dismissToast() {
+        _toast.value = null
+    }
+
+    fun clearHighlights() {
+        val current = _state.value
+        if (current is LifeState.Ready && current.highlightedIds.isNotEmpty()) {
+            _state.value = current.copy(highlightedIds = emptySet())
+        }
+    }
+
+    fun setKeepListening(enabled: Boolean) {
+        prefs.keepListening = enabled
+        if (enabled && secrets.hasSecret()) {
+            RefreshWorker.schedule(appContext)
+            ListenService.start(appContext)
+        } else {
+            RefreshWorker.cancel(appContext)
+            ListenService.stop(appContext)
+        }
+    }
+
+    private suspend fun refreshInternal(fromUser: Boolean): Boolean {
+        val secret = secrets.get() ?: run {
+            _state.value = LifeState.NeedsSecret
+            return false
+        }
+        if (fromUser) _refreshing.value = true
+        val previous = _state.value
+        if (previous is LifeState.Failed && previous.cached == null) {
+            _state.value = LifeState.Loading(null)
+        }
+        val result = withContext(io) { api.fetch(prefs.baseUrl, secret) }
+        _refreshing.value = false
+        return when (result) {
+            is ApiResult.Ok -> {
+                ingest(result.snapshot, fromPusher = false, fromCache = false)
+                true
+            }
+            is ApiResult.HttpError -> {
+                if (result.unauthorized) {
+                    _state.value = LifeState.UnlockFailed("Wrong secret", wrongSecret = true)
+                    false
+                } else {
+                    val cached = previous.snapshotOrNull()
+                    if (cached != null) {
+                        _state.value = LifeState.Ready(
+                            snapshot = cached,
+                            fromCache = true,
+                            live = liveStatus(cached),
+                            lastError = result.message,
+                        )
+                    } else {
+                        _state.value = LifeState.Failed(
+                            message = result.message,
+                            cached = null,
+                            unauthorized = false,
+                            serverDown = result.serverDown,
+                        )
+                    }
+                    false
+                }
+            }
+            is ApiResult.BadVersion -> {
+                _state.value = LifeState.Failed(
+                    message = "Unsupported snapshot version ${result.version}",
+                    cached = previous.snapshotOrNull(),
+                    unauthorized = false,
+                    serverDown = false,
+                )
+                false
+            }
+            is ApiResult.Network -> {
+                val cached = previous.snapshotOrNull()
+                if (cached != null) {
+                    _state.value = LifeState.Ready(
+                        snapshot = cached,
+                        fromCache = true,
+                        live = LiveStatus.Offline,
+                        lastError = result.message,
+                    )
+                } else {
+                    _state.value = LifeState.Failed(
+                        message = result.message,
+                        cached = null,
+                        unauthorized = false,
+                        serverDown = false,
+                    )
+                }
+                false
+            }
+        }
+    }
+
+    private fun ingest(incoming: MobileSnapshot, fromPusher: Boolean, fromCache: Boolean) {
+        val previousSnap = _state.value.snapshotOrNull()
+        val merged = if (fromPusher) {
+            SnapshotMerge.mergeRealtime(previousSnap, incoming)
+        } else {
+            SnapshotMerge.mergeFullGet(previousSnap, incoming)
+        }
+        val newIds = SnapshotMerge.newExpenseIds(knownIds, merged)
+        knownIds = knownIds + merged.allExpenseIds()
+        cache.save(merged)
+        connectPusher(merged.realtime)
+        val live = liveStatus(merged)
+        _state.value = LifeState.Ready(
+            snapshot = merged,
+            fromCache = fromCache,
+            live = live,
+            lastError = null,
+            highlightedIds = if (fromPusher) newIds.toSet() else emptySet(),
+        )
+        runCatching { notifier.updateListen(merged, live) }
+        if (newIds.isNotEmpty()) {
+            val rows = newIds.mapNotNull { merged.expenseById(it) }
+            if (rows.isNotEmpty()) {
+                runCatching { notifier.notifyNew(rows, merged) }
+                val first = rows.first()
+                _toast.value = ExpenseToast(first, merged.spend.categories.findCategory(first.category))
+            }
+        }
+        if (fromPusher) scheduleReconcile()
+    }
+
+    private suspend fun handlePusher(raw: String) {
+        try {
+            val snapshot = api.decodePusher(raw)
+            ingest(snapshot, fromPusher = true, fromCache = false)
+        } catch (_: BadSnapshotVersion) {
+            // fail visibly on next GET; ignore this event
+        } catch (_: Exception) {
+            // ignore malformed payload
+        }
+    }
+
+    private fun connectPusher(config: RealtimeConfig) {
+        try {
+            pusher.connect(config)
+            if (!config.enabled) {
+                pusherConnected = false
+                startPolling()
+            }
+        } catch (_: Throwable) {
+            pusherConnected = false
+            startPolling()
+        }
+    }
+
+    private fun startListeningIfEnabled() {
+        if (!prefs.keepListening || !secrets.hasSecret()) return
+        runCatching { RefreshWorker.schedule(appContext) }
+        main.post { ListenService.start(appContext) }
+    }
+
+    private fun liveStatus(snapshot: MobileSnapshot): LiveStatus = when {
+        pusherConnected && snapshot.realtime.enabled -> LiveStatus.Live
+        snapshot.realtime.enabled -> LiveStatus.Connecting
+        else -> LiveStatus.Polling
+    }
+
+    private fun startPolling() {
+        if (pollJob?.isActive == true) return
+        pollJob = scope.launch {
+            while (isActive) {
+                delay(45_000)
+                val snap = _state.value.snapshotOrNull()
+                val shouldPoll = snap == null || !snap.realtime.enabled || !pusherConnected
+                if (shouldPoll && secrets.hasSecret()) {
+                    refreshInternal(fromUser = false)
+                }
+            }
+        }
+    }
+
+    private fun stopPollingIfLive() {
+        if (pusherConnected) {
+            // keep the job; it no-ops while live
+        }
+    }
+
+    private fun stopPolling() {
+        pollJob?.cancel()
+        pollJob = null
+    }
+
+    private fun scheduleReconcile() {
+        reconcileJob?.cancel()
+        reconcileJob = scope.launch {
+            delay(2_500)
+            refreshInternal(fromUser = false)
+        }
+    }
+
+    fun shutdown() {
+        pusher.disconnect()
+        stopPolling()
+        reconcileJob?.cancel()
+    }
+}

@@ -1,0 +1,97 @@
+package life.android.data
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.IOException
+import java.time.Instant
+import java.util.concurrent.TimeUnit
+
+@Serializable
+data class SmsPayload(
+    val sender: String,
+    val number: String,
+    val message: String,
+    val timestamp: String,
+)
+
+@Serializable
+private data class SmsServerResponse(
+    val ok: Boolean = false,
+    val duplicate: Boolean = false,
+    val skipped: String? = null,
+)
+
+fun smsPayloadOrNull(
+    sender: String?,
+    parts: List<String?>,
+    timestampMillis: Long,
+): SmsPayload? {
+    val from = sender?.trim().orEmpty().takeIf { it.isNotBlank() } ?: return null
+    val body = parts.joinToString("") { it.orEmpty() }.trim()
+    if (body.isBlank()) return null
+    return SmsPayload(
+        sender = from,
+        number = from,
+        message = body,
+        timestamp = Instant.ofEpochMilli(timestampMillis).toString(),
+    )
+}
+
+class SmsSubmitter(
+    private val client: OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(15, TimeUnit.SECONDS)
+        .callTimeout(20, TimeUnit.SECONDS)
+        .build(),
+) {
+    sealed class Result {
+        data class Accepted(val duplicate: Boolean, val skipped: String?) : Result()
+        data class Rejected(val code: Int, val message: String) : Result()
+        data class Network(val message: String) : Result()
+    }
+
+    fun submit(baseUrl: String, smsSecret: String, payload: SmsPayload): Result {
+        val url = baseUrl.trim().trimEnd('/') + "/api"
+        val body = try {
+            LifeJson.encodeToString(SmsPayload.serializer(), payload)
+                .toRequestBody(JSON)
+        } catch (e: SerializationException) {
+            return Result.Network(e.message ?: "Could not encode SMS")
+        }
+        val request = Request.Builder()
+            .url(url)
+            .header("x-sms-secret", smsSecret)
+            .header("Accept", "application/json")
+            .post(body)
+            .build()
+        return try {
+            client.newCall(request).execute().use { response ->
+                val raw = response.body?.string().orEmpty()
+                val code = response.code
+                if (code == 200) {
+                    val parsed = runCatching {
+                        LifeJson.decodeFromString(SmsServerResponse.serializer(), raw)
+                    }.getOrNull()
+                    Result.Accepted(parsed?.duplicate ?: false, parsed?.skipped)
+                } else {
+                    val message = runCatching {
+                        LifeJson.decodeFromString(ErrorBody.serializer(), raw).error
+                    }.getOrNull()?.takeIf { it.isNotBlank() } ?: "HTTP $code"
+                    Result.Rejected(code, message)
+                }
+            }
+        } catch (e: IOException) {
+            Result.Network(e.message ?: "Network error")
+        } catch (e: IllegalArgumentException) {
+            Result.Network(e.message ?: "Bad server URL")
+        }
+    }
+
+    private companion object {
+        val JSON = "application/json; charset=utf-8".toMediaType()
+    }
+}

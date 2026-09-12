@@ -1,0 +1,89 @@
+package life.android.data
+
+import kotlinx.serialization.SerializationException
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.io.IOException
+import java.util.TimeZone
+import java.util.concurrent.TimeUnit
+
+sealed class ApiResult {
+    data class Ok(val snapshot: MobileSnapshot) : ApiResult()
+    data class HttpError(val code: Int, val message: String) : ApiResult() {
+        val unauthorized: Boolean get() = code == 401
+        val serverDown: Boolean get() = code == 503 || code == 500
+    }
+    data class BadVersion(val version: Int) : ApiResult()
+    data class Network(val message: String) : ApiResult()
+}
+
+class LifeApi(
+    private val client: OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(20, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
+        .callTimeout(35, TimeUnit.SECONDS)
+        .build(),
+) {
+    fun fetch(
+        baseUrl: String,
+        secret: String,
+        timeZone: String = TimeZone.getDefault().id,
+    ): ApiResult {
+        val url = baseUrl.trim().trimEnd('/') + "/api/kotlin"
+        val request = Request.Builder()
+            .url(url)
+            .header("x-mobile-secret", secret)
+            .header("x-timezone", timeZone)
+            .header("Accept", "application/json")
+            .get()
+            .build()
+        return try {
+            client.newCall(request).execute().use { response ->
+                val body = response.body?.string().orEmpty()
+                decode(response.code, body)
+            }
+        } catch (e: IOException) {
+            ApiResult.Network(e.message ?: "Network error")
+        } catch (e: IllegalArgumentException) {
+            ApiResult.Network(e.message ?: "Bad server URL")
+        }
+    }
+
+    fun decode(code: Int, body: String): ApiResult {
+        if (code == 200) {
+            return try {
+                val snapshot = LifeJson.decodeFromString(MobileSnapshot.serializer(), body)
+                if (snapshot.version != SNAPSHOT_VERSION) {
+                    ApiResult.BadVersion(snapshot.version)
+                } else {
+                    SnapshotMerge.requireVersion(snapshot)
+                    ApiResult.Ok(snapshot)
+                }
+            } catch (e: BadSnapshotVersion) {
+                ApiResult.BadVersion(e.version)
+            } catch (e: SerializationException) {
+                ApiResult.HttpError(code, e.message ?: "Could not read snapshot")
+            } catch (e: Exception) {
+                ApiResult.HttpError(code, e.message ?: "Could not read snapshot")
+            }
+        }
+        val parsed = runCatching {
+            LifeJson.decodeFromString(ErrorBody.serializer(), body).error
+        }.getOrNull()
+        val message = parsed?.takeIf { it.isNotBlank() } ?: fallbackMessage(code)
+        return ApiResult.HttpError(code, message)
+    }
+
+    fun decodePusher(raw: String): MobileSnapshot {
+        val snapshot = LifeJson.decodeFromString(MobileSnapshot.serializer(), raw)
+        SnapshotMerge.requireVersion(snapshot)
+        return snapshot
+    }
+
+    private fun fallbackMessage(code: Int) = when (code) {
+        401 -> "unauthorized"
+        503 -> "Server unavailable"
+        500 -> "Server error"
+        else -> "HTTP $code"
+    }
+}

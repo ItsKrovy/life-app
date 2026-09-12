@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Life" parent="android:Theme.Material.NoActionBar">
+        <item name="android:statusBarColor">@color/life_bg</item>
+        <item name="android:navigationBarColor">@color/life_bg</item>
+        <item name="android:windowBackground">@color/life_bg</item>
+        <item name="android:colorPrimary">@color/life_accent</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

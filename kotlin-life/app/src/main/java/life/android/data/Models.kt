@@ -1,0 +1,367 @@
+package life.android.data
+
+import kotlinx.serialization.Serializable
+
+/** Root snapshot from GET /api/kotlin and Pusher `expense-added`. Names match JSON. */
+@Serializable
+data class MobileSnapshot(
+    val ok: Boolean,
+    val version: Int,
+    val generatedAt: String,
+    val currency: String,
+    val spend: SpendSnapshot,
+    val savings: SavingsSnapshot? = null,
+    val addedExpenses: List<Expense> = emptyList(),
+    val latestExpense: Expense? = null,
+    val realtime: RealtimeConfig = RealtimeConfig(),
+    val timeZone: String? = null,
+    val calendarDate: String? = null,
+)
+
+@Serializable
+data class RealtimeConfig(
+    val enabled: Boolean = false,
+    val key: String? = null,
+    val cluster: String? = null,
+    val channel: String = "spend",
+    val event: String = "expense-added",
+)
+
+@Serializable
+data class ErrorBody(
+    val error: String? = null,
+)
+
+@Serializable
+data class Expense(
+    val id: String,
+    val amount: Double,
+    val category: String,
+    val note: String = "",
+    val date: String,
+    val createdAt: String,
+    val kind: String? = null,
+    val revenueEntryId: String? = null,
+    val taxedAmount: Double? = null,
+    val smsKey: String? = null,
+)
+
+@Serializable
+data class CategoryInfo(
+    val id: String,
+    val label: String,
+    val emoji: String,
+    val color: String,
+)
+
+@Serializable
+data class Leftover(
+    val amount: Double,
+    val expected: Double,
+    val spent: Double,
+    val daysElapsed: Int,
+    val dailyPlan: Double,
+)
+
+@Serializable
+data class Pace(
+    val start: String? = null,
+    val end: String = "",
+    val days: Int = 0,
+    val total: Double = 0.0,
+    val average: Double = 0.0,
+    val allowed: Double = 0.0,
+    val overBudget: Double = 0.0,
+)
+
+@Serializable
+data class SelfTax(
+    val accrued: Double = 0.0,
+    val rate: Double = 15.0,
+)
+
+@Serializable
+data class Survival(
+    val status: String = "no_setup",
+    val payday: Int = 0,
+    val setupMode: String? = null,
+    val entry: RevenueEntry? = null,
+    val cycleStart: String? = null,
+    val endDate: String? = null,
+    val nextPayday: String? = null,
+    val cycleDays: Int = 0,
+    val daysLeft: Int = 0,
+    val balance: Double = 0.0,
+    val revenue: Double = 0.0,
+    val spentThisCycle: Double = 0.0,
+    val remaining: Double = 0.0,
+    val dailySurvival: Double = 0.0,
+    val baselineDaily: Double = 0.0,
+    val awaitingBalance: Boolean = false,
+    val awaitingRevenue: Boolean = false,
+    val saveThisMonth: Boolean = false,
+    val savePercent: Double = 0.0,
+    val savingsReserved: Double = 0.0,
+    val spendable: Double = 0.0,
+)
+
+@Serializable
+data class RevenueEntry(
+    val id: String,
+    val amount: Double,
+    val receivedOn: String,
+    val createdAt: String,
+)
+
+@Serializable
+data class RevenueConfig(
+    val payday: Int = 0,
+    val entries: List<RevenueEntry> = emptyList(),
+    val endDate: String? = null,
+    val spendFrom: String? = null,
+    val setupMode: String? = null,
+    val saveThisMonth: Boolean? = null,
+    val savePercent: Double? = null,
+    val saveMinAmount: Double? = null,
+    val selfTaxDeducted: Double? = null,
+)
+
+@Serializable
+data class Budget(
+    val dailyLimit: Double = 0.0,
+    val monthlyLimit: Double? = null,
+    val updatedAt: String = "",
+)
+
+@Serializable
+data class AppSettings(
+    val currency: String = "MNT",
+)
+
+@Serializable
+data class Loan(
+    val id: String,
+    val amount: Double,
+    val dueDate: String,
+    val note: String = "",
+    val createdAt: String,
+    val paidAt: String? = null,
+)
+
+@Serializable
+data class LoanAdvice(
+    val id: String,
+    val amount: Double,
+    val dueDate: String,
+    val note: String = "",
+    val daysUntil: Int = 0,
+    val daysLeft: Int = 1,
+    val dailySetAside: Double = 0.0,
+    val suggestedDaily: Double? = null,
+    val leftoverCovers: Boolean = false,
+    val leftover: Double? = null,
+    val urgency: String = "later",
+    val tone: String = "neutral",
+)
+
+@Serializable
+data class LoansSnapshot(
+    val all: List<Loan> = emptyList(),
+    val pending: List<Loan> = emptyList(),
+    val next: Loan? = null,
+    val pausedWishes: Boolean = false,
+    val advice: List<LoanAdvice> = emptyList(),
+)
+
+@Serializable
+data class Wish(
+    val id: String,
+    val name: String,
+    val amount: Double,
+    val createdAt: String,
+    val boughtAt: String? = null,
+)
+
+@Serializable
+data class WishAdvice(
+    val id: String,
+    val name: String,
+    val amount: Double,
+    val leftover: Double? = null,
+    val leftoverCovers: Boolean = false,
+    val stillNeeded: Double = 0.0,
+    val dailyPlan: Double? = null,
+    val daysToCover: Int? = null,
+)
+
+@Serializable
+data class WishesSnapshot(
+    val all: List<Wish> = emptyList(),
+    val pending: List<Wish> = emptyList(),
+    val next: Wish? = null,
+    val paused: Boolean = false,
+    val advice: WishAdvice? = null,
+)
+
+@Serializable
+data class CategoryBreakdown(
+    val category: String,
+    val total: Double,
+    val label: String = "",
+    val emoji: String = "",
+    val color: String = "",
+)
+
+@Serializable
+data class DailyPoint(
+    val date: String,
+    val label: String = "",
+    val total: Double = 0.0,
+    val limit: Double = 0.0,
+)
+
+@Serializable
+data class ForeseeDay(
+    val day: Int = 1,
+    val date: String = "",
+    val label: String = "",
+    val averageDaily: Double = 0.0,
+    val averagedOver: Int = 0,
+    val underLimit: Boolean = true,
+    val remaining: Double = 0.0,
+    val leftover: Double = 0.0,
+    val daysLeft: Int = 0,
+    val dailySurvival: Double = 0.0,
+)
+
+@Serializable
+data class ArchiveSummary(
+    val id: String,
+    val archivedAt: String,
+    val expenseCount: Int = 0,
+    val loanCount: Int = 0,
+)
+
+@Serializable
+data class SpendSnapshot(
+    val updatedAt: String = "",
+    val currency: String = "MNT",
+    val dailyLimit: Double = 0.0,
+    val hasHardLimit: Boolean = false,
+    val effectiveSoftCap: Double = 0.0,
+    val monthlyCap: Double = 0.0,
+    val muteWarnings: Boolean = false,
+    val needsSetup: Boolean = false,
+    val todayTotal: Double = 0.0,
+    val weekTotal: Double = 0.0,
+    val monthTotal: Double = 0.0,
+    val lastMonthTotal: Double = 0.0,
+    val monthOverMonthChange: Double? = null,
+    val projectedMonthSpend: Double = 0.0,
+    val dailyAverage30: Double = 0.0,
+    val daysTracked: Int = 0,
+    val streak: Int = 0,
+    val canSpend: Double? = null,
+    val todayCovered: Boolean = false,
+    val todayLeft: Double? = null,
+    val leftover: Leftover? = null,
+    val pace: Pace = Pace(),
+    val selfTax: SelfTax = SelfTax(),
+    val categoryBreakdown: List<CategoryBreakdown> = emptyList(),
+    val dailySeries: List<DailyPoint> = emptyList(),
+    val biggestExpenseThisMonth: Expense? = null,
+    val latestExpense: Expense? = null,
+    val categories: List<CategoryInfo> = emptyList(),
+    val survival: Survival = Survival(),
+    val loans: LoansSnapshot = LoansSnapshot(),
+    val wishes: WishesSnapshot = WishesSnapshot(),
+    val budget: Budget = Budget(),
+    val settings: AppSettings = AppSettings(),
+    val revenue: RevenueConfig = RevenueConfig(),
+    val expenses: List<Expense> = emptyList(),
+    val seenSmsKeys: List<String> = emptyList(),
+    val archives: List<ArchiveSummary> = emptyList(),
+    val foresee: List<ForeseeDay> = emptyList(),
+)
+
+@Serializable
+data class DepositLogEntry(
+    val id: String,
+    val amount: Double,
+    val date: String,
+    val note: String? = null,
+    val source: String? = null,
+    val sourceId: String? = null,
+)
+
+@Serializable
+data class ForeseeScenario(
+    val id: String,
+    val name: String,
+    val type: String,
+    val amount: Double,
+    val startDate: String? = null,
+    val createdAt: String,
+    val applied: Boolean? = null,
+)
+
+@Serializable
+data class SavingsSnapshot(
+    val balance: Double = 0.0,
+    val birthday: String = "",
+    val annualRate: Double = 0.0,
+    val baseRate: Double = 0.0,
+    val effectiveRate: Double = 0.0,
+    val taxRate: Double = 0.0,
+    val inflationRate: Double = 0.0,
+    val assumeBonus: Boolean = false,
+    val monthlyContribution: Double = 0.0,
+    val contributionStartDate: String? = null,
+    val contributionEndDate: String? = null,
+    val termMonths: Int = 0,
+    val termStartDate: String? = null,
+    val productId: String = "",
+    val productName: String = "",
+    val targetRetirementAge: Int = 0,
+    val totalInterestEarned: Double = 0.0,
+    val withInflation: Boolean = false,
+    val dailyInterest: Double = 0.0,
+    val monthlyGrossInterest: Double = 0.0,
+    val monthlyNetInterest: Double = 0.0,
+    val depositHistory: List<DepositLogEntry> = emptyList(),
+    val foreseeScenarios: List<ForeseeScenario> = emptyList(),
+)
+
+val FALLBACK_CATEGORIES: List<CategoryInfo> = listOf(
+    CategoryInfo("food", "Food & Drink", "🍔", "#f97316"),
+    CategoryInfo("transport", "Transport", "🚗", "#3b82f6"),
+    CategoryInfo("shopping", "Shopping", "🛍️", "#ec4899"),
+    CategoryInfo("bills", "Bills", "📄", "#8b5cf6"),
+    CategoryInfo("entertainment", "Fun", "🎬", "#14b8a6"),
+    CategoryInfo("health", "Health", "💊", "#ef4444"),
+    CategoryInfo("savings", "Savings", "🏦", "#22c55e"),
+    CategoryInfo("self_tax", "Self-tax", "⚡", "#f59e0b"),
+    CategoryInfo("other", "Other", "📦", "#64748b"),
+)
+
+fun List<CategoryInfo>.findCategory(id: String): CategoryInfo {
+    val catalog = if (isEmpty()) FALLBACK_CATEGORIES else this
+    return catalog.find { it.id == id } ?: FALLBACK_CATEGORIES.find { it.id == id }
+        ?: CategoryInfo(id, id.replace('_', ' '), "📦", "#64748b")
+}
+
+fun MobileSnapshot.allExpenseIds(): Set<String> {
+    val ids = LinkedHashSet<String>()
+    spend.expenses.forEach { ids += it.id }
+    addedExpenses.forEach { ids += it.id }
+    latestExpense?.let { ids += it.id }
+    spend.latestExpense?.let { ids += it.id }
+    return ids
+}
+
+fun MobileSnapshot.expenseById(id: String): Expense? {
+    addedExpenses.find { it.id == id }?.let { return it }
+    latestExpense?.takeIf { it.id == id }?.let { return it }
+    spend.latestExpense?.takeIf { it.id == id }?.let { return it }
+    return spend.expenses.find { it.id == id }
+}

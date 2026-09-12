@@ -1,0 +1,112 @@
+# Life for Android
+
+Kotlin client for the Life personal hub (spend + compound savings). It shows the same numbers as the web dashboard, live.
+
+It does not log expenses and does not use the website session cookie. Bank-SMS relay is **off by default**; only when you paste `SMS_SECRET` and finish first-launch setup does the app forward bank SMS to `POST /api` (see “Bank SMS relay”).
+
+## What you get
+
+- First-launch setup: you paste `MOBILE_SECRET` once. It is stored in **EncryptedSharedPreferences** (`AES256_GCM`) and sent as `x-mobile-secret`.
+- `GET /api/kotlin` on launch, pull-to-refresh, and every `onResume`.
+- Header `x-timezone` is the device IANA zone so “today” rolls over at local 00:00 (same as the web). The server defaults to `Asia/Ulaanbaatar`.
+- **Pusher** `expense-added` on channel `spend` for live updates. Falls back to 45s polling if realtime is off.
+- System notifications (and an in-app banner) when a new expense id arrives — a bank SMS relayed by the app or MacroDroid, or a row added on the web hub.
+- Optional foreground service so the Pusher socket can stay up while the app is backgrounded.
+- Screens: Home, Spend (survival / leftover / foresee slider / pace / 14-day trend / categories), Activity, Savings, Settings.
+- Dark zinc + emerald UI aligned with the web hub. Amounts formatted with `NumberFormat` as `₮1,660,000`.
+- Launcher icon matches the web favicon (emerald circle on `#09090b`, not stretched).
+
+Rebuild the APK whenever this app changes. Sideload the **release** APK, not debug — Play Protect treats the shared debug certificate as untrusted.
+
+## Sign a release APK (Play Protect)
+
+Create a keystore once and reuse it for every install/update. Losing it means you cannot update over an existing install.
+
+```bash
+cd kotlin-life
+cp keystore.properties.example keystore.properties
+# edit storePassword and keyPassword in keystore.properties, then:
+keytool -genkeypair -v \
+  -keystore release.keystore \
+  -storetype PKCS12 \
+  -keyalg RSA \
+  -keysize 4096 \
+  -validity 10000 \
+  -alias life \
+  -dname "CN=Life, O=Personal, C=MN"
+```
+
+`keystore.properties` and `release.keystore` are gitignored. Back both up somewhere that is not this repo.
+
+```bash
+export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
+export ANDROID_HOME=/home/adiya/Android/Sdk
+./gradlew :app:assembleRelease
+```
+
+APK: `app/build/outputs/apk/release/app-release.apk`
+
+Uninstall the debug build first (`life.android` signed with the Android Debug cert). Android will not update across different signing keys.
+
+## Open in Android Studio
+
+1. Open this folder (`kotlin-life`).
+2. Let Gradle sync (JDK 17, Android SDK 35).
+3. Run the `app` configuration on a device or emulator.
+
+Or from the command line:
+
+```bash
+export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
+export ANDROID_HOME=/home/adiya/Android/Sdk
+./gradlew :app:assembleRelease
+./gradlew :app:testDebugUnitTest
+```
+
+## First launch
+
+1. Grant notification permission when asked (Android 13+).
+2. Paste the server `MOBILE_SECRET` (not the hub login password).
+3. A 200 snapshot opens the dashboard. **401** stays on setup with “Wrong secret” and does **not** save. **503/500** shows the server `error` string.
+
+Default server is `https://glpzghoo.vercel.app`. In Settings you can point at `http://10.0.2.2:3000` for an emulator talking to a local hub.
+
+## API contract
+
+- Local: `http://localhost:3000` (emulator: `http://10.0.2.2:3000`)
+- Production: `https://glpzghoo.vercel.app`
+- Path: **`GET /api/kotlin`** for the read side. `POST /api` is bank-SMS ingest (`x-sms-secret`) — the app only sends it when the relay is explicitly enabled.
+
+| Condition | Status | Body |
+|-----------|--------|------|
+| Missing / wrong secret | `401` | `{"error":"unauthorized"}` |
+| `MOBILE_SECRET` not set | `503` | `{"error":"MOBILE_SECRET not set"}` |
+| `DATABASE_URL` not set | `503` | `{"error":"Database not configured"}` |
+| Server failure | `500` | `{"error":"..."}` |
+| OK | `200` | snapshot JSON, `version: 1` |
+
+Compare is timing-safe and length-sensitive. `Cache-Control: private, no-store`. Native HTTP has no CORS. Do not add cookies.
+
+Snapshot conventions: camelCase, `ignoreUnknownKeys = true`, calendar days `yyyy-MM-dd`, timestamps ISO-8601, money as JSON numbers. Prefer the precomputed fields (`todayTotal`, `survival.dailySurvival`, `canSpend`, `foresee`, …) over recomputing from `expenses`.
+
+Pusher key is public. Channel is public `spend` (not `private-spend`). Event `expense-added`. Deduplicate by expense `id`. Pusher payload trims history to the latest 20 expenses.
+
+## Out of scope (v1)
+
+Logging expenses, paying self-tax, editing loans/wishes, hub cookie login, and recomputing leftover/survival on device. Trust the snapshot. If a screen needs a field, add it to `GET /api/kotlin` in `life/` — do not approximate it here.
+
+The bank-SMS relay is intentionally thin: it forwards the raw SMS to the same `POST /api` MacroDroid uses. All parsing, dedup, and cycle math stay in `life/` (`src/modules/spend/lib/sms.ts`), so the phone never becomes the source of truth.
+
+## Bank SMS relay
+
+Replaces MacroDroid’s `POST /api` with the app itself — no third-party app:
+
+1. Manifest receiver `SmsReceiver` handles `android.provider.Telephony.SMS_RECEIVED` (multi-part messages joined). SMS broadcasts are exempt from Android background limits, so it works without the app running.
+2. It relays nothing unless **all** hold: the `RECEIVE_SMS` runtime permission, the “Relay bank SMS” toggle (default **off**), a saved `SMS_SECRET`, and a completed `MOBILE_SECRET` setup. On a fresh install none of these are true, so nothing can leave the phone.
+3. The server dedups identical messages by FNV-1a hash (`smsKey`), so keeping MacroDroid as backup while you switch is safe — post it twice, log it once.
+
+Set it up in **Settings → Bank SMS relay**: toggle on, grant SMS access when prompted, paste the server’s `SMS_SECRET` (the same value MacroDroid uses), and save. `SMS_SECRET` is stored in EncryptedSharedPreferences, never in the APK or BuildConfig.
+
+## Package
+
+`life.android` · minSdk 26 · targetSdk 35

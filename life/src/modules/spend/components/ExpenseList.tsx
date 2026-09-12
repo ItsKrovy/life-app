@@ -1,0 +1,250 @@
+import clsx from 'clsx'
+import { format, parseISO } from 'date-fns'
+import { Pencil, Trash2 } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import {
+  getCategory,
+  isSavingsExpense,
+  isSelfTaxExpense,
+  type Expense,
+} from '../types'
+import { formatMoney } from '../lib/format'
+import { useDeleteExpense, useSelfTax } from '../hooks/useFinance'
+import { isTaxableExpense, selfTaxOnAmount } from '../lib/selfTax'
+import { ExpenseForm } from './ExpenseForm'
+
+interface ExpenseListProps {
+  expenses: Expense[]
+  currency?: string
+  limit?: number
+  showFilters?: boolean
+  readOnly?: boolean
+}
+
+export function ExpenseList({
+  expenses,
+  currency = 'MNT',
+  limit,
+  showFilters = false,
+  readOnly = false,
+}: ExpenseListProps) {
+  const del = useDeleteExpense()
+  const { data: selfTax } = useSelfTax()
+  const listCurrency = currency
+  const [editing, setEditing] = useState<Expense | null>(null)
+  const [pendingDelete, setPendingDelete] = useState<Expense | null>(null)
+  const [reverseSelfTax, setReverseSelfTax] = useState(true)
+  const [query, setQuery] = useState('')
+  const [category, setCategory] = useState<string>('all')
+
+  const pendingTax =
+    pendingDelete &&
+    isTaxableExpense(pendingDelete) &&
+    pendingDelete.taxedAmount != null
+      ? selfTaxOnAmount(pendingDelete.taxedAmount, selfTax.rate)
+      : 0
+
+  const filtered = useMemo(() => {
+    let list = [...expenses].sort(
+      (a, b) =>
+        b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt),
+    )
+    if (category !== 'all') {
+      list = list.filter((e) => e.category === category)
+    }
+    if (query.trim()) {
+      const q = query.toLowerCase()
+      list = list.filter(
+        (e) =>
+          e.note.toLowerCase().includes(q) ||
+          getCategory(e.category).label.toLowerCase().includes(q),
+      )
+    }
+    if (limit) list = list.slice(0, limit)
+    return list
+  }, [expenses, category, query, limit])
+
+  if (editing) {
+    return (
+      <div className="card">
+        <ExpenseForm initial={editing} onDone={() => setEditing(null)} />
+      </div>
+    )
+  }
+
+  return (
+    <div className="expense-list-wrap">
+      {showFilters && (
+        <div className="list-filters">
+          <input
+            type="search"
+            placeholder="Search notes…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          <select
+            value={category}
+            onChange={(e) => setCategory(e.target.value)}
+          >
+            <option value="all">All categories</option>
+            <option value="food">Food & Drink</option>
+            <option value="transport">Transport</option>
+            <option value="shopping">Shopping</option>
+            <option value="bills">Bills</option>
+            <option value="entertainment">Fun</option>
+            <option value="health">Health</option>
+            <option value="savings">Savings</option>
+            <option value="self_tax">Self-tax</option>
+            <option value="other">Other</option>
+          </select>
+        </div>
+      )}
+
+      {filtered.length === 0 ? (
+        <div className="empty-state">
+          <p>No expenses yet.</p>
+          <span>Log what you spent today to start tracking.</span>
+        </div>
+      ) : (
+        <ul className="expense-list">
+          {filtered.map((e) => {
+            const cat = getCategory(e.category)
+            const savings = isSavingsExpense(e)
+            const selfTax = isSelfTaxExpense(e)
+            return (
+              <li
+                key={e.id}
+                className={clsx(
+                  'expense-item',
+                  savings && 'savings',
+                  selfTax && 'self-tax',
+                  readOnly && 'read-only',
+                )}
+              >
+                <div
+                  className="expense-cat-icon"
+                  style={{ background: `${cat.color}22`, color: cat.color }}
+                >
+                  {cat.emoji}
+                </div>
+                <div className="expense-meta">
+                  <div className="expense-title">
+                    {e.note || cat.label}
+                    {savings && (
+                      <span className="savings-badge">Not spending</span>
+                    )}
+                    {selfTax && (
+                      <span className="self-tax-badge">Spending</span>
+                    )}
+                  </div>
+                  <div className="expense-sub">
+                    {selfTax
+                      ? 'Self-tax · sent to savings'
+                      : savings
+                        ? 'Savings transfer · send this to your savings account'
+                        : cat.label}{' '}
+                    · {format(parseISO(e.date), 'MMM d, yyyy')}
+                  </div>
+                </div>
+                <div className="expense-amount">
+                  {formatMoney(e.amount, currency)}
+                </div>
+                {!readOnly && (
+                  <div className="expense-actions">
+                    {!savings && !selfTax && (
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        aria-label="Edit"
+                        onClick={() => setEditing(e)}
+                      >
+                        <Pencil size={15} />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="icon-btn danger"
+                      aria-label="Delete"
+                      onClick={() => {
+                        if (savings) {
+                          if (
+                            confirm(
+                              'Remove this savings reminder? If it is for the current cycle, the savings transfer will be turned off.',
+                            )
+                          ) {
+                            void del.mutateAsync({ id: e.id })
+                          }
+                          return
+                        }
+                        if (selfTax) {
+                          if (
+                            confirm(
+                              'Delete this self-tax payment? The pot will not come back.',
+                            )
+                          ) {
+                            void del.mutateAsync({ id: e.id })
+                          }
+                          return
+                        }
+                        setReverseSelfTax(true)
+                        setPendingDelete(e)
+                      }}
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  </div>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+
+      {pendingDelete ? (
+        <div className="expense-delete-confirm" role="dialog" aria-modal="true">
+          <p>
+            Delete {formatMoney(pendingDelete.amount, listCurrency)}
+            {pendingDelete.note ? ` · ${pendingDelete.note}` : ''}?
+          </p>
+          {pendingTax > 0 ? (
+            <label className="expense-delete-tax">
+              <input
+                type="checkbox"
+                checked={reverseSelfTax}
+                onChange={(e) => setReverseSelfTax(e.target.checked)}
+              />
+              Reverse {formatMoney(pendingTax, listCurrency)} self-tax
+              {selfTax.accrued < pendingTax
+                ? ' (add back to the pot)'
+                : ' from the pot'}
+            </label>
+          ) : null}
+          <div className="expense-delete-actions">
+            <button
+              type="button"
+              className="btn"
+              onClick={() => setPendingDelete(null)}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="btn danger"
+              disabled={del.isPending}
+              onClick={() => {
+                void del
+                  .mutateAsync({
+                    id: pendingDelete.id,
+                    reverseSelfTax: pendingTax > 0 ? reverseSelfTax : true,
+                  })
+                  .then(() => setPendingDelete(null))
+              }}
+            >
+              {del.isPending ? 'Deleting…' : 'Delete'}
+            </button>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  )
+}

@@ -1,0 +1,181 @@
+package life.android.ui.home
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.ArrowOutward
+import androidx.compose.material.icons.outlined.Savings
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import life.android.data.Copy
+import life.android.data.LiveStatus
+import life.android.data.MobileSnapshot
+import life.android.data.Money
+import life.android.data.Tone
+import life.android.data.findCategory
+import life.android.data.formatDay
+import life.android.data.greeting
+import life.android.data.pluralDays
+import life.android.data.todayLong
+import life.android.ui.components.Eyebrow
+import life.android.ui.components.IconBadge
+import life.android.ui.components.LifeCard
+import life.android.ui.components.LivePill
+import life.android.ui.components.MoneyText
+import life.android.ui.components.Muted
+import life.android.ui.theme.Wish
+import life.android.ui.theme.lifeColors
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HomeScreen(
+    snapshot: MobileSnapshot,
+    live: LiveStatus?,
+    lastError: String?,
+    refreshing: Boolean,
+    fromCache: Boolean,
+    onRefresh: () -> Unit,
+    onOpenSpend: () -> Unit,
+    onOpenSavings: () -> Unit,
+    onOpenActivity: () -> Unit,
+) {
+    val colors = lifeColors
+    val spend = snapshot.spend
+    val currency = snapshot.currency
+    PullToRefreshBox(isRefreshing = refreshing, onRefresh = onRefresh) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Column {
+                    Eyebrow(todayLong())
+                    Spacer(Modifier.height(4.dp))
+                    Text(greeting(), color = colors.text, fontSize = 28.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp)
+                }
+                LivePill(live)
+            }
+            if (lastError != null) {
+                LifeCard(tone = Tone.Warn) {
+                    Eyebrow("Couldn’t refresh")
+                    Spacer(Modifier.height(4.dp))
+                    Muted(lastError)
+                }
+            } else if (fromCache) {
+                Muted("Showing last snapshot · pull to refresh")
+            }
+
+            LifeCard(glow = true, onClick = onOpenSpend) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        IconBadge(colors.accent) {
+                            Icon(Icons.Outlined.AccountBalanceWallet, null, tint = colors.accent)
+                        }
+                        Column {
+                            Text("Spend", color = colors.text, fontWeight = FontWeight.SemiBold)
+                            Muted("Today vs the pot")
+                        }
+                    }
+                    Icon(Icons.Outlined.ArrowOutward, null, tint = colors.soft)
+                }
+                Spacer(Modifier.height(16.dp))
+                MoneyText(Money.format(spend.todayTotal, currency), size = 32.sp)
+                Spacer(Modifier.height(4.dp))
+                Muted("spent today")
+                if (spend.survival.status == "active") {
+                    Spacer(Modifier.height(8.dp))
+                    Muted("${pluralDays(spend.survival.daysLeft)} left · ${Money.format(kotlin.math.max(0.0, spend.survival.dailySurvival), currency)}/day")
+                }
+            }
+
+            val savings = snapshot.savings
+            if (savings != null) {
+                LifeCard(onClick = onOpenSavings) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            IconBadge(colors.good) {
+                                Icon(Icons.Outlined.Savings, null, tint = colors.good)
+                            }
+                            Column {
+                                Text("Savings", color = colors.text, fontWeight = FontWeight.SemiBold)
+                                Muted(savings.productName.ifBlank { "Compound account" })
+                            }
+                        }
+                        Icon(Icons.Outlined.ArrowOutward, null, tint = colors.soft)
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    MoneyText(Money.format(savings.balance, currency), size = 32.sp)
+                    Spacer(Modifier.height(4.dp))
+                    val term = savings.termMonths > 0
+                    Muted(
+                        if (term) {
+                            "${Money.format(savings.monthlyContribution, currency)} / mo · ${life.android.data.Money.rate(savings.effectiveRate)} · ${savings.termMonths}-month term"
+                        } else {
+                            "+${Money.format(savings.dailyInterest, currency)} today · ${Money.rate(savings.effectiveRate)}"
+                        },
+                    )
+                }
+            }
+
+            val loanAdvice = spend.loans.advice.firstOrNull()
+            if (loanAdvice != null) {
+                LifeCard(tone = Copy.loanTone(loanAdvice.tone)) {
+                    Eyebrow("Loan")
+                    Spacer(Modifier.height(6.dp))
+                    Text(Copy.loanTitle(loanAdvice), color = colors.text, fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
+                    Spacer(Modifier.height(4.dp))
+                    Muted(Copy.loanTip(loanAdvice, currency))
+                }
+            } else if (!spend.wishes.paused) {
+                val wish = spend.wishes.next
+                if (wish != null) {
+                    val advice = spend.wishes.advice
+                    LifeCard {
+                        Eyebrow("Saving for", color = Wish)
+                        Spacer(Modifier.height(6.dp))
+                        Text(wish.name, color = colors.text, fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
+                        Spacer(Modifier.height(4.dp))
+                        Muted(advice?.let { Copy.wishTip(it, currency) } ?: Money.format(wish.amount, currency))
+                    }
+                }
+            }
+
+            val latest = spend.latestExpense
+            if (latest != null) {
+                val cat = spend.categories.findCategory(latest.category)
+                LifeCard(onClick = onOpenActivity) {
+                    Eyebrow("Latest expense")
+                    Spacer(Modifier.height(10.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column(Modifier.weight(1f)) {
+                            Text("${cat.emoji}  ${cat.label}", color = colors.text, fontWeight = FontWeight.Medium)
+                            Muted(latest.note.ifBlank { formatDay(latest.date) })
+                        }
+                        MoneyText(Money.format(latest.amount, currency), size = 18.sp)
+                    }
+                }
+            }
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+}

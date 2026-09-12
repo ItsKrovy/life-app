@@ -1,0 +1,73 @@
+import { type ReactNode, useEffect } from "react";
+import {
+  HeadContent,
+  Outlet,
+  Scripts,
+  createRootRoute,
+} from "@tanstack/react-router";
+import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
+import { DefaultCatchBoundary } from "@/components/shell/default-catch-boundary";
+import { NotFound } from "@/components/shell/not-found";
+import { startOfflineRuntime } from "@/lib/offline";
+import appCss from "@/styles.css?url";
+
+export const Route = createRootRoute({
+  head: () => ({
+    meta: [
+      { charSet: "utf-8" },
+      {
+        name: "viewport",
+        content: "width=device-width, initial-scale=1, maximum-scale=1",
+      },
+      { title: "Life · personal hub" },
+      {
+        name: "description",
+        content:
+          "One place for daily spending, compound savings, and whatever you add next.",
+      },
+      { name: "application-name", content: "Life" },
+      { name: "theme-color", content: "#09090b" },
+      { name: "mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-capable", content: "yes" },
+      {
+        name: "apple-mobile-web-app-status-bar-style",
+        content: "black-translucent",
+      },
+      { name: "apple-mobile-web-app-title", content: "Life" },
+    ],
+    links: [
+      { rel: "stylesheet", href: appCss },
+      { rel: "icon", href: "/favicon.ico" },
+      { rel: "manifest", href: "/manifest.webmanifest" },
+      { rel: "apple-touch-icon", href: "/icons/icon-192.png" },
+    ],
+  }),
+  errorComponent: DefaultCatchBoundary,
+  notFoundComponent: () => <NotFound />,
+  shellComponent: RootDocument,
+  component: RootComponent,
+});
+
+function RootComponent() {
+  useEffect(() => {
+    startOfflineRuntime();
+  }, []);
+  return <Outlet />;
+}
+
+function RootDocument({ children }: { children: ReactNode }) {
+  return (
+    <html lang="en" className="dark h-full antialiased" suppressHydrationWarning>
+      <head>
+        <HeadContent />
+      </head>
+      <body className="flex min-h-full flex-col bg-zinc-950 font-sans text-zinc-100">
+        {children}
+        {import.meta.env.DEV ? (
+          <TanStackRouterDevtools position="bottom-right" />
+        ) : null}
+        <Scripts />
+      </body>
+    </html>
+  );
+}

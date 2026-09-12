@@ -1,0 +1,93 @@
+package life.android.data
+
+enum class NotifyTone { Good, Bad, Warn, Neutral }
+
+data class NotifyBoard(
+    /** Status-bar / collapsed title: today spent only. */
+    val spent: String,
+    val todayTotal: Double = 0.0,
+    val currency: String = "MNT",
+    val limit: String?,
+    val delta: String?,
+    val deltaTone: NotifyTone,
+    val canSpend: String?,
+    val canSpendTone: NotifyTone,
+    val remaining: String?,
+    val daysLeft: String?,
+    val latestLabel: String?,
+    val latestAmount: String?,
+    val headline: String? = null,
+    val overspend: Boolean = false,
+    val progress: Int = 0,
+) {
+    val hasLimit: Boolean get() = limit != null
+}
+
+object NotifyCopy {
+    fun dashboard(snapshot: MobileSnapshot, headline: String? = null): NotifyBoard {
+        val spend = snapshot.spend
+        val currency = snapshot.currency
+        val over = isOverToday(spend)
+        val covered = over && spend.todayCovered
+        val can = spend.canSpend?.takeIf { spend.leftover != null }
+        val latest = spend.latestExpense
+        val cat = latest?.let { spend.categories.findCategory(it.category) }
+        val progress = if (spend.hasHardLimit && spend.dailyLimit > 0) {
+            ((spend.todayTotal / spend.dailyLimit) * 100.0).toInt().coerceIn(0, 100)
+        } else {
+            0
+        }
+        val remaining = spend.survival.takeIf { it.status == "active" }
+        return NotifyBoard(
+            spent = Money.format(spend.todayTotal, currency),
+            todayTotal = spend.todayTotal,
+            currency = currency,
+            limit = if (spend.hasHardLimit) Money.format(spend.dailyLimit, currency) else null,
+            delta = deltaText(spend, currency, over, covered),
+            deltaTone = when {
+                over && covered -> NotifyTone.Warn
+                over -> NotifyTone.Bad
+                spend.hasHardLimit && !spend.muteWarnings -> NotifyTone.Good
+                else -> NotifyTone.Neutral
+            },
+            canSpend = can?.let { Money.format(it, currency) },
+            canSpendTone = when {
+                can == null -> NotifyTone.Neutral
+                can > 0 -> NotifyTone.Good
+                else -> NotifyTone.Bad
+            },
+            remaining = remaining?.let { Money.format(kotlin.math.max(0.0, it.remaining), currency) },
+            daysLeft = remaining?.let { pluralDays(it.daysLeft) },
+            latestLabel = latest?.let { "${cat?.emoji.orEmpty()}  ${it.note.ifBlank { cat?.label ?: it.category }}" },
+            latestAmount = latest?.let { Money.format(it.amount, currency) },
+            headline = headline,
+            overspend = over && !covered,
+            progress = progress,
+        )
+    }
+
+    fun expense(expense: Expense, snapshot: MobileSnapshot): NotifyBoard {
+        val cat = snapshot.spend.categories.findCategory(expense.category)
+        val note = expense.note.ifBlank { cat.label }
+        return dashboard(
+            snapshot,
+            headline = "${Money.format(expense.amount, snapshot.currency)}  ${cat.emoji}  $note",
+        )
+    }
+
+    private fun isOverToday(spend: SpendSnapshot): Boolean =
+        spend.hasHardLimit && !spend.muteWarnings && spend.todayTotal > spend.dailyLimit
+
+    private fun deltaText(
+        spend: SpendSnapshot,
+        currency: String,
+        over: Boolean,
+        covered: Boolean,
+    ): String? = when {
+        spend.muteWarnings -> "Set a new current balance"
+        !spend.hasHardLimit -> null
+        over && covered -> "-${Money.format(spend.todayTotal - spend.dailyLimit, currency)} overspent · leftover covers it"
+        over -> "-${Money.format(spend.todayTotal - spend.dailyLimit, currency)} overspent"
+        else -> "${Money.format(spend.dailyLimit - spend.todayTotal, currency)} left"
+    }
+}

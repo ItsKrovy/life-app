@@ -1,0 +1,103 @@
+"use client";
+
+import { useState, type MouseEvent } from "react";
+import { Check, Copy } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+
+export function normalizeAccountNumber(raw: string): string {
+  return raw.replace(/\s+/g, " ").trim();
+}
+
+export async function copyAccountNumber(value: string): Promise<boolean> {
+  const text = normalizeAccountNumber(value);
+  if (!text) return false;
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+type CopyAccountNumberProps = {
+  accountNumber: string;
+  emptyHint?: string;
+  compact?: boolean;
+  /** Copy button only — parent already shows the number. */
+  hideValue?: boolean;
+  className?: string;
+  /** Stop parent click handlers (home hub card is a link). */
+  stopLinkNavigation?: boolean;
+};
+
+export function CopyAccountNumber({
+  accountNumber,
+  emptyHint,
+  compact,
+  hideValue,
+  className,
+  stopLinkNavigation,
+}: CopyAccountNumberProps) {
+  const [copied, setCopied] = useState(false);
+  const value = normalizeAccountNumber(accountNumber);
+
+  function stopNav(e: MouseEvent) {
+    if (!stopLinkNavigation) return;
+    e.preventDefault();
+    e.stopPropagation();
+  }
+
+  async function onCopy(e: MouseEvent) {
+    stopNav(e);
+    const ok = await copyAccountNumber(value);
+    if (!ok) return;
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1600);
+  }
+
+  if (!value) {
+    if (!emptyHint) return null;
+    return <p className={cn("text-xs text-zinc-500", className)}>{emptyHint}</p>;
+  }
+
+  return (
+    <div
+      className={cn(
+        "flex items-center justify-between gap-3",
+        compact
+          ? ""
+          : "rounded-xl border border-zinc-800/80 bg-black/30 px-3 py-2.5",
+        className,
+      )}
+    >
+      {!hideValue && (
+        <div className="min-w-0">
+          {!compact && (
+            <p className="text-[11px] uppercase tracking-wide text-zinc-500">
+              Account number
+            </p>
+          )}
+          <p className="truncate font-mono text-sm font-medium tabular-nums tracking-wide text-zinc-100">
+            {value}
+          </p>
+        </div>
+      )}
+      <Button
+        type="button"
+        size="sm"
+        variant="secondary"
+        className="shrink-0"
+        onClick={onCopy}
+        onMouseDown={stopNav}
+      >
+        {copied ? (
+          <Check className="h-3.5 w-3.5 text-emerald-400" />
+        ) : (
+          <Copy className="h-3.5 w-3.5" />
+        )}
+        {copied ? "Copied" : "Copy"}
+      </Button>
+    </div>
+  );
+}

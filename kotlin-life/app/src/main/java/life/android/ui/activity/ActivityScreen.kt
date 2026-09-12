@@ -1,0 +1,177 @@
+package life.android.ui.activity
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import life.android.data.Expense
+import life.android.data.MobileSnapshot
+import life.android.data.Money
+import life.android.data.findCategory
+import life.android.data.formatDay
+import life.android.ui.components.Chip
+import life.android.ui.components.Eyebrow
+import life.android.ui.components.MoneyText
+import life.android.ui.components.Muted
+import life.android.ui.theme.lifeColors
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ActivityScreen(
+    snapshot: MobileSnapshot,
+    highlightedIds: Set<String>,
+    refreshing: Boolean,
+    onRefresh: () -> Unit,
+    onHighlightsSeen: () -> Unit,
+) {
+    val colors = lifeColors
+    var query by rememberSaveable { mutableStateOf("") }
+    var category by rememberSaveable { mutableStateOf("all") }
+    val spend = snapshot.spend
+    val catalog = spend.categories.ifEmpty { life.android.data.FALLBACK_CATEGORIES }
+
+    LaunchedEffect(highlightedIds) {
+        if (highlightedIds.isNotEmpty()) {
+            delay(6_000)
+            onHighlightsSeen()
+        }
+    }
+
+    val grouped = spend.expenses
+        .sortedWith(compareByDescending<Expense> { it.date }.thenByDescending { it.createdAt })
+        .filter { e ->
+            (category == "all" || e.category == category) &&
+                (query.isBlank() ||
+                    e.note.contains(query, true) ||
+                    catalog.findCategory(e.category).label.contains(query, true))
+        }
+        .groupBy { it.date }
+
+    PullToRefreshBox(isRefreshing = refreshing, onRefresh = onRefresh) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            item {
+                Text("Activity", color = colors.text, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(4.dp))
+                Muted("${spend.expenses.size} live expenses · newest first")
+                Spacer(Modifier.height(14.dp))
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text("Search notes or category") },
+                    leadingIcon = { Icon(Icons.Outlined.Search, null, tint = colors.muted) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = colors.accent,
+                        unfocusedBorderColor = colors.border,
+                        focusedTextColor = colors.text,
+                        unfocusedTextColor = colors.text,
+                    ),
+                )
+                Spacer(Modifier.height(10.dp))
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Chip("All", category == "all") { category = "all" }
+                    catalog.forEach { cat ->
+                        Chip("${cat.emoji} ${cat.label}", category == cat.id) { category = cat.id }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+            if (grouped.isEmpty()) {
+                item { Muted("Nothing matches.") }
+            }
+            grouped.forEach { (date, rows) ->
+                item {
+                    Eyebrow(formatDay(date))
+                    Spacer(Modifier.height(4.dp))
+                }
+                itemsIndexed(rows, key = { index, expense -> "${expense.id}#$index" }) { _, expense ->
+                    ExpenseRow(
+                        expense = expense,
+                        currency = snapshot.currency,
+                        catalog = catalog,
+                        highlighted = expense.id in highlightedIds,
+                    )
+                }
+            }
+            item { Spacer(Modifier.height(28.dp)) }
+        }
+    }
+}
+
+@Composable
+private fun ExpenseRow(
+    expense: Expense,
+    currency: String,
+    catalog: List<life.android.data.CategoryInfo>,
+    highlighted: Boolean,
+) {
+    val colors = lifeColors
+    val cat = catalog.findCategory(expense.category)
+    val bg by animateColorAsState(
+        if (highlighted) colors.accent.copy(alpha = 0.16f) else colors.card,
+        label = "hl",
+    )
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(bg)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                "${cat.emoji}  ${expense.note.ifBlank { cat.label }}",
+                color = colors.text,
+                fontWeight = FontWeight.Medium,
+            )
+            val kind = when (expense.kind) {
+                "savings" -> " · savings transfer"
+                "self_tax" -> " · self-tax"
+                else -> ""
+            }
+            Muted("${cat.label}$kind")
+        }
+        MoneyText(Money.format(expense.amount, currency), size = 16.sp)
+    }
+}

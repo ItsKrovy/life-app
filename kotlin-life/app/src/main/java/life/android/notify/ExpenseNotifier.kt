@@ -1,0 +1,308 @@
+package life.android.notify
+
+import android.Manifest
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.view.View
+import android.widget.RemoteViews
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import life.android.MainActivity
+import life.android.R
+import life.android.data.Expense
+import life.android.data.LiveStatus
+import life.android.data.MobileSnapshot
+import life.android.data.NotifyBoard
+import life.android.data.NotifyCopy
+import life.android.data.NotifyTone
+import life.android.data.PrefsStore
+
+class ExpenseNotifier(
+    private val context: Context,
+    private val prefs: PrefsStore,
+) {
+    init {
+        ensureChannels()
+    }
+
+    fun notifyNew(expenses: List<Expense>, snapshot: MobileSnapshot) {
+        if (!prefs.notificationsEnabled) return
+        if (!canPost()) return
+        if (expenses.isEmpty()) return
+        val board = if (expenses.size == 1) {
+            NotifyCopy.expense(expenses.first(), snapshot)
+        } else {
+            NotifyCopy.dashboard(
+                snapshot,
+                headline = "${expenses.size} new expenses",
+            )
+        }
+        val id = if (expenses.size == 1) {
+            expenses.first().id.hashCode() and 0x7fffffff
+        } else {
+            SUMMARY_ID
+        }
+        post(id, CHANNEL_EXPENSES, board, openActivity("activity"), ongoing = false, silent = false)
+    }
+
+    fun listenNotification(
+        snapshot: MobileSnapshot? = null,
+        live: LiveStatus? = null,
+    ): Notification {
+        val board = snapshot?.let { NotifyCopy.dashboard(it) }
+        return build(
+            channel = CHANNEL_LISTEN,
+            board = board,
+            pending = openActivity("home"),
+            ongoing = true,
+            silent = true,
+        )
+    }
+
+    fun updateListen(snapshot: MobileSnapshot, live: LiveStatus?) {
+        if (!prefs.keepListening) return
+        runCatching {
+            NotificationManagerCompat.from(context).notify(LISTEN_ID, listenNotification(snapshot, live))
+        }
+    }
+
+    fun canPost(): Boolean {
+        if (Build.VERSION.SDK_INT < 33) return true
+        return ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.POST_NOTIFICATIONS,
+        ) == PackageManager.PERMISSION_GRANTED
+    }
+
+    private fun post(
+        id: Int,
+        channel: String,
+        board: NotifyBoard,
+        pending: PendingIntent,
+        ongoing: Boolean,
+        silent: Boolean,
+    ) {
+        val notification = build(channel, board, pending, ongoing, silent)
+        runCatching { NotificationManagerCompat.from(context).notify(id, notification) }
+    }
+
+    private fun smallIcon(board: NotifyBoard?): androidx.core.graphics.drawable.IconCompat? {
+        if (board == null) return null
+        return try {
+            androidx.core.graphics.drawable.IconCompat.createWithBitmap(
+                StatusIcon.render(board.todayTotal, board.currency),
+            )
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    private fun repostPending(): PendingIntent {
+        val intent = Intent(context, ListenService::class.java).apply {
+            action = ListenService.ACTION_REPOST
+        }
+        return PendingIntent.getService(
+            context,
+            ListenService.ACTION_REPOST.hashCode(),
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    private fun build(
+        channel: String,
+        board: NotifyBoard?,
+        pending: PendingIntent,
+        ongoing: Boolean,
+        silent: Boolean,
+    ): Notification {
+        val spent = board?.spent ?: context.getString(R.string.listen_title)
+        val line = board?.delta ?: context.getString(R.string.listen_text)
+        val color = if (board?.overspend == true) {
+            ContextCompat.getColor(context, R.color.notify_bad)
+        } else {
+            ContextCompat.getColor(context, R.color.notify_good)
+        }
+        val icon = smallIcon(board)
+        val builder = NotificationCompat.Builder(context, channel)
+            .setContentTitle(spent)
+            .setContentText(line)
+            .setContentIntent(pending)
+            .setColor(color)
+            .setOngoing(ongoing)
+            .setSilent(silent)
+            .setAutoCancel(!ongoing)
+            .setOnlyAlertOnce(ongoing)
+            .setPriority(if (ongoing) NotificationCompat.PRIORITY_LOW else NotificationCompat.PRIORITY_HIGH)
+            .setCategory(if (ongoing) NotificationCompat.CATEGORY_SERVICE else NotificationCompat.CATEGORY_MESSAGE)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setShowWhen(true)
+            .setWhen(System.currentTimeMillis())
+        if (icon != null) builder.setSmallIcon(icon) else builder.setSmallIcon(R.drawable.ic_stat_life)
+        if (ongoing) builder.setDeleteIntent(repostPending())
+        if (board != null) {
+            try {
+                builder
+                    .setStyle(NotificationCompat.DecoratedCustomViewStyle())
+                    .setCustomContentView(compactViews(board, peek = false))
+                    .setCustomBigContentView(expandedViews(board))
+                    .setCustomHeadsUpContentView(compactViews(board, peek = true))
+            } catch (_: Throwable) {
+                builder.setStyle(
+                    NotificationCompat.BigTextStyle().bigText(plainBody(board)),
+                )
+            }
+        }
+        return builder.build()
+    }
+
+    private fun plainBody(board: NotifyBoard): String = listOfNotNull(
+        board.headline,
+        "${context.getString(R.string.notify_you_spent)}  ${board.spent}",
+        board.limit?.let { "${context.getString(R.string.notify_daily_limit)}  $it" },
+        board.delta,
+        board.canSpend?.let { "${context.getString(R.string.notify_can_spend)}  $it" },
+        board.remaining?.let { "${context.getString(R.string.notify_remaining)}  $it" },
+        board.daysLeft?.let { "${context.getString(R.string.notify_days_left)}  $it" },
+        listOfNotNull(board.latestLabel, board.latestAmount).joinToString("  ").ifBlank { null },
+    ).joinToString("\n")
+
+    private fun compactViews(board: NotifyBoard, peek: Boolean): RemoteViews {
+        val views = RemoteViews(context.packageName, R.layout.notification_compact)
+        views.setTextViewText(R.id.notify_spent, board.spent)
+        if (peek) {
+            views.setViewVisibility(R.id.notify_limit_row, View.GONE)
+            return views
+        }
+        val limitLine = board.limit?.let { context.getString(R.string.notify_daily_limit_fmt, it) }
+        if (limitLine == null && board.delta == null) {
+            views.setViewVisibility(R.id.notify_limit_row, View.GONE)
+        } else {
+            views.setViewVisibility(R.id.notify_limit_row, View.VISIBLE)
+            views.setTextViewText(R.id.notify_limit, limitLine.orEmpty())
+            bindDelta(views, R.id.notify_delta, board.delta, board.deltaTone)
+        }
+        return views
+    }
+
+    private fun expandedViews(board: NotifyBoard): RemoteViews {
+        val views = RemoteViews(context.packageName, R.layout.notification_expanded)
+        if (board.headline.isNullOrBlank()) {
+            views.setViewVisibility(R.id.notify_headline, View.GONE)
+        } else {
+            views.setViewVisibility(R.id.notify_headline, View.VISIBLE)
+            views.setTextViewText(R.id.notify_headline, board.headline)
+        }
+        if (board.hasLimit) {
+            views.setViewVisibility(R.id.notify_bar, View.VISIBLE)
+            views.setProgressBar(R.id.notify_bar, 100, board.progress, false)
+        } else {
+            views.setViewVisibility(R.id.notify_bar, View.GONE)
+        }
+        views.setTextViewText(R.id.notify_spent_value, board.spent)
+        bindOptionalRow(views, R.id.notify_limit_row, R.id.notify_limit_value, board.limit)
+        if (board.delta.isNullOrBlank()) {
+            views.setViewVisibility(R.id.notify_delta_row, View.GONE)
+        } else {
+            views.setViewVisibility(R.id.notify_delta_row, View.VISIBLE)
+            bindDelta(views, R.id.notify_delta_value, board.delta, board.deltaTone)
+        }
+        bindOptionalRow(views, R.id.notify_can_row, R.id.notify_can_value, board.canSpend, board.canSpendTone)
+        bindOptionalRow(views, R.id.notify_remain_row, R.id.notify_remain_value, board.remaining)
+        bindOptionalRow(views, R.id.notify_days_row, R.id.notify_days_value, board.daysLeft)
+        if (board.latestLabel.isNullOrBlank()) {
+            views.setViewVisibility(R.id.notify_latest_row, View.GONE)
+        } else {
+            views.setViewVisibility(R.id.notify_latest_row, View.VISIBLE)
+            views.setTextViewText(R.id.notify_latest_label, board.latestLabel)
+            views.setTextViewText(R.id.notify_latest_value, board.latestAmount.orEmpty())
+        }
+        return views
+    }
+
+    private fun bindOptionalRow(
+        views: RemoteViews,
+        rowId: Int,
+        valueId: Int,
+        value: String?,
+        tone: NotifyTone = NotifyTone.Neutral,
+    ) {
+        if (value.isNullOrBlank()) {
+            views.setViewVisibility(rowId, View.GONE)
+            return
+        }
+        views.setViewVisibility(rowId, View.VISIBLE)
+        views.setTextViewText(valueId, value)
+        if (tone != NotifyTone.Neutral) {
+            views.setTextColor(valueId, toneColor(tone))
+        }
+    }
+
+    private fun bindDelta(views: RemoteViews, id: Int, text: String?, tone: NotifyTone) {
+        if (text.isNullOrBlank()) {
+            views.setViewVisibility(id, View.GONE)
+            return
+        }
+        views.setViewVisibility(id, View.VISIBLE)
+        views.setTextViewText(id, text)
+        views.setTextColor(id, toneColor(tone))
+    }
+
+    private fun toneColor(tone: NotifyTone): Int = when (tone) {
+        NotifyTone.Good -> ContextCompat.getColor(context, R.color.notify_good)
+        NotifyTone.Bad -> ContextCompat.getColor(context, R.color.notify_bad)
+        NotifyTone.Warn -> ContextCompat.getColor(context, R.color.notify_warn)
+        NotifyTone.Neutral -> ContextCompat.getColor(context, R.color.notify_warn)
+    }
+
+    private fun openActivity(tab: String): PendingIntent {
+        val intent = Intent(context, MainActivity::class.java).apply {
+            action = "life.android.OPEN_ACTIVITY"
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra("open", tab)
+        }
+        return PendingIntent.getActivity(
+            context,
+            tab.hashCode(),
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    private fun ensureChannels() {
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        manager.createNotificationChannel(
+            NotificationChannel(
+                CHANNEL_EXPENSES,
+                context.getString(R.string.channel_expenses_name),
+                NotificationManager.IMPORTANCE_HIGH,
+            ).apply {
+                description = context.getString(R.string.channel_expenses_desc)
+                enableVibration(true)
+            },
+        )
+        manager.createNotificationChannel(
+            NotificationChannel(
+                CHANNEL_LISTEN,
+                context.getString(R.string.channel_listen_name),
+                NotificationManager.IMPORTANCE_LOW,
+            ).apply {
+                description = context.getString(R.string.channel_listen_desc)
+            },
+        )
+    }
+
+    companion object {
+        const val CHANNEL_EXPENSES = "expenses"
+        const val CHANNEL_LISTEN = "listen"
+        private const val SUMMARY_ID = 42
+        const val LISTEN_ID = 7
+    }
+}

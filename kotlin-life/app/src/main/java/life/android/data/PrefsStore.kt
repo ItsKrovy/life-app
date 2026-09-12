@@ -1,0 +1,45 @@
+package life.android.data
+
+import android.content.Context
+
+class PrefsStore(context: Context) {
+    private val prefs = context.applicationContext.getSharedPreferences("life_prefs", Context.MODE_PRIVATE)
+
+    var baseUrl: String
+        get() = prefs.getString(BASE_URL, DEFAULT_BASE_URL)?.trim()?.ifEmpty { DEFAULT_BASE_URL } ?: DEFAULT_BASE_URL
+        set(value) {
+            prefs.edit().putString(BASE_URL, value.trim().trimEnd('/')).apply()
+        }
+
+    var notificationsEnabled: Boolean
+        get() = prefs.getBoolean(NOTIFS, true)
+        set(value) {
+            prefs.edit().putBoolean(NOTIFS, value).apply()
+        }
+
+    var keepListening: Boolean
+        get() = prefs.getBoolean(LISTEN, true)
+        set(value) {
+            prefs.edit().putBoolean(LISTEN, value).apply()
+        }
+
+    var darkTheme: Boolean
+        get() = prefs.getBoolean(DARK, true)
+        set(value) {
+            prefs.edit().putBoolean(DARK, value).apply()
+        }
+
+    var smsSubmitEnabled: Boolean
+        get() = prefs.getBoolean(SMS_SUBMIT, false)
+        set(value) {
+            prefs.edit().putBoolean(SMS_SUBMIT, value).apply()
+        }
+
+    private companion object {
+        const val BASE_URL = "base_url"
+        const val NOTIFS = "notifications"
+        const val LISTEN = "keep_listening"
+        const val DARK = "dark_theme"
+        const val SMS_SUBMIT = "sms_submit"
+    }
+}

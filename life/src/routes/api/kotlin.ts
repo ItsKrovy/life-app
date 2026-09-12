@@ -1,0 +1,86 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { isDatabaseConfigured } from "@/lib/db/storage";
+import { secretsMatch } from "@/lib/secrets";
+import {
+  calendarDateInTimeZone,
+  nowInTimeZone,
+  resolveTimeZone,
+} from "@/lib/timezone";
+import { loadPlannerSettings } from "@/modules/savings/lib/planner-blob";
+import { buildMobileSnapshot } from "@/modules/spend/lib/mobile-snapshot";
+import { realtimePublicConfig } from "@/modules/spend/lib/realtime";
+import { loadSpendData } from "@/modules/spend/lib/spend-blob";
+
+function mobileSecret(): string {
+  return process.env.MOBILE_SECRET?.trim() ?? "";
+}
+
+function json(body: unknown, status = 200) {
+  return Response.json(body, {
+    status,
+    headers: {
+      "Cache-Control": "private, no-store",
+    },
+  });
+}
+
+function authorize(request: Request): Response | null {
+  const expected = mobileSecret();
+  if (!expected) {
+    return json({ error: "MOBILE_SECRET not set" }, 503);
+  }
+  if (!secretsMatch(request.headers.get("x-mobile-secret"), expected)) {
+    return json({ error: "unauthorized" }, 401);
+  }
+  return null;
+}
+
+function requestTimeZone(request: Request): string {
+  const url = new URL(request.url);
+  return resolveTimeZone(
+    request.headers.get("x-timezone") ?? url.searchParams.get("tz"),
+  );
+}
+
+async function snapshotResponse(request: Request) {
+  if (!isDatabaseConfigured()) {
+    return json({ error: "Database not configured" }, 503);
+  }
+  try {
+    const timeZone = requestTimeZone(request);
+    const instant = new Date();
+    const now = nowInTimeZone(timeZone, instant);
+    const [spend, savings] = await Promise.all([
+      loadSpendData(),
+      loadPlannerSettings(),
+    ]);
+    const snapshot = buildMobileSnapshot({
+      spend,
+      savings,
+      now,
+      generatedAt: instant,
+    });
+    return json({
+      ...snapshot,
+      timeZone,
+      calendarDate: calendarDateInTimeZone(timeZone, instant),
+      realtime: realtimePublicConfig(),
+    });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Failed to load snapshot";
+    return json({ error: message }, 500);
+  }
+}
+
+export const Route = createFileRoute("/api/kotlin")({
+  server: {
+    handlers: {
+      GET: async ({ request }) => {
+        const denied = authorize(request);
+        if (denied) return denied;
+        return snapshotResponse(request);
+      },
+    },
+  },
+});

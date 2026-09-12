@@ -1,0 +1,20 @@
+import { Wallet } from "lucide-react";
+import type { LifeModule } from "@/modules/types";
+import { SpendPage } from "@/modules/spend/page";
+import { SpendWidget } from "@/modules/spend/widget";
+import { spendStore } from "@/modules/spend/lib/store";
+import { summaryStore } from "@/modules/spend/lib/summary-store";
+
+export const spendModule: LifeModule = {
+  id: "spend",
+  title: "Spend",
+  description: "Daily cash, survival, loans, and self-tax.",
+  href: "/spend",
+  icon: Wallet,
+  accent: "emerald",
+  blobPrefix: "spend/",
+  Page: SpendPage,
+  Widget: SpendWidget,
+  hydrate: () =>
+    Promise.all([spendStore.hydrate(), summaryStore.hydrate()]).then(() => undefined),
+};

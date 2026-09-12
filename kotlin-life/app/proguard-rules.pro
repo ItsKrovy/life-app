@@ -1,0 +1,16 @@
+-keepattributes *Annotation*, InnerClasses, EnclosingMethod, Signature
+-keep class life.android.data.** { *; }
+-keepclassmembers class life.android.data.** { *; }
+-keep class kotlinx.serialization.** { *; }
+-keepclassmembers class kotlinx.serialization.** { *; }
+-keep class com.pusher.** { *; }
+-keep class org.java_websocket.** { *; }
+-dontwarn okhttp3.internal.platform.**
+-dontwarn org.conscrypt.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.openjsse.**
+-dontwarn org.slf4j.**
+-dontwarn com.google.errorprone.annotations.CanIgnoreReturnValue
+-dontwarn com.google.errorprone.annotations.CheckReturnValue
+-dontwarn com.google.errorprone.annotations.Immutable
+-dontwarn com.google.errorprone.annotations.RestrictedApi
