@@ -3,7 +3,15 @@
  */
 import { addExpense } from "./apply-expense";
 import { maybeLowerDailyLimit, recalculateHardLimit, survivalSnapshot } from "./revenue";
-import { foreseeThroughEnd, recoveryDays, spendBuffer, confidentSpendBuffer } from "./stats";
+import {
+  foreseeThroughEnd,
+  recoveryDays,
+  spendBuffer,
+  stackingDailyPlan,
+  unusedDaysCoverToday,
+  trackingPace,
+  confidentSpendBuffer,
+} from "./stats";
 import { createDefaultAppData, type AppData, type RevenueEntry } from "../types";
 
 const now = new Date("2026-08-01T12:00:00.000Z");
@@ -94,6 +102,19 @@ const planOverLimit = foreseeThroughEnd({
   dailyPlan: 200_000,
   today: now,
   windowSpent: 150_000,
+  windowDays: 1,
+});
+// User report: 40k/day limit, 80k even-split, 60k spent today.
+// Old leftover dumped 80k*2 - 60k = 100k the day recovery ended.
+const jumpCase = foreseeThroughEnd({
+  todaySpend: 60_000,
+  dailyLimit: 40_000,
+  remaining: 1_140_000,
+  daysLeft: 15,
+  leftoverToday: 0,
+  dailyPlan: 80_000,
+  today: now,
+  windowSpent: 60_000,
   windowDays: 1,
 });
 
@@ -195,7 +216,12 @@ const checks: Array<[string, boolean]> = [
   ["idle days that match the warning go under the limit", overWindow[2]!.underLimit === true],
   ["recovered leftover starts after the deficit", overWindow[3]!.leftover === 50_000],
   ["plan over limit: no leftover while recovery is ongoing", planOverLimit[0]!.leftover === 0],
-  ["plan over limit: leftover stacks once recovery is over", planOverLimit[1]!.leftover === 250_000],
+  ["plan over limit: leftover is unused cap, not unused even-split", planOverLimit[1]!.leftover === 50_000],
+  ["40k cap: leftover 0 while recovering", jumpCase[0]!.leftover === 0],
+  ["40k cap: leftover after recovery is unused limit, not 100k", jumpCase[1]!.leftover === 20_000],
+  ["40k cap: leftover grows by at most the daily limit", jumpCase[2]!.leftover === 60_000],
+  ["stacking plan never exceeds the hard cap", stackingDailyPlan(80_000, 40_000) === 40_000],
+  ["stacking plan keeps the even-split when it is tighter", stackingDailyPlan(30_000, 40_000) === 30_000],
   ["quiet window still spreads today's overspend", todayOnly[0]!.averageDaily === 250_000],
   ["quiet window day 1 is today-only span", todayOnly[0]!.averagedOver === 1],
   ["recalculate lowers the daily limit", recalculate.data.budget.dailyLimit === 7_000],
@@ -225,6 +251,14 @@ const checks: Array<[string, boolean]> = [
     spendBuffer(150_000, 100_000, 2).amount === 50_000,
   ],
   [
+    "spendBuffer: fat plan cannot dump leftover after recovery",
+    spendBuffer(60_000, 80_000, 2, undefined, 40_000).amount === 20_000,
+  ],
+  [
+    "spendBuffer: fat-plan leftover stays 0 on the overspend day",
+    spendBuffer(60_000, 80_000, 1, undefined, 40_000).amount === 0,
+  ],
+  [
     "cycle: over the hard limit but under the plan accumulates no leftover",
     day1Confident?.amount === 0,
   ],
@@ -232,7 +266,61 @@ const checks: Array<[string, boolean]> = [
     "cycle: leftover returns once recovery days are over",
     typeof day2Confident?.amount === "number" && day2Confident.amount > 0,
   ],
+  [
+    "cycle: leftover after recovery is unused cap (50k), not unused plan (250k)",
+    day2Confident?.amount === 50_000,
+  ],
+  [
+    "cycleDays is spendFrom → endDate, not remaining days",
+    day1Survival.cycleDays === 10 && day2Survival.cycleDays === 10,
+  ],
+  [
+    "baselineDaily stays the original even split as days pass",
+    day1Survival.baselineDaily === 200_000 && day2Survival.baselineDaily === 200_000,
+  ],
+  [
+    "daysLeft still shrinks; survival pace is remaining ÷ days left",
+    day1Survival.daysLeft === 10 &&
+      day2Survival.daysLeft === 9 &&
+      Math.round(day2Survival.dailySurvival) === Math.round(1_850_000 / 9),
+  ],
 ];
+
+function exp(id: string, amount: number, date: string) {
+  return {
+    id,
+    amount,
+    category: "food" as const,
+    note: "",
+    date,
+    createdAt: `${date}T00:00:00.000Z`,
+  };
+}
+const coveredPace = trackingPace(
+  [exp("e1", 10_000, "2026-08-01"), exp("e2", 50_000, "2026-08-02")],
+  40_000,
+  new Date("2026-08-02T12:00:00.000Z"),
+);
+const quietCover = unusedDaysCoverToday(
+  50_000,
+  40_000,
+  spendBuffer(60_000, 40_000, 2, undefined, 40_000),
+  coveredPace,
+);
+const fatPlanCover = unusedDaysCoverToday(
+  50_000,
+  40_000,
+  spendBuffer(90_000, 80_000, 2, undefined, 40_000),
+  trackingPace(
+    [exp("e1", 40_000, "2026-08-01"), exp("e2", 50_000, "2026-08-02")],
+    40_000,
+    new Date("2026-08-02T12:00:00.000Z"),
+  ),
+);
+checks.push(
+  ["quieter days cover today when still under the cap", quietCover === true],
+  ["fat even-split does not cover an over-limit average", fatPlanCover === false],
+);
 
 let failed = 0;
 for (const [label, ok] of checks) {

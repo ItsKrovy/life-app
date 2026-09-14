@@ -129,18 +129,32 @@ export interface SpendBuffer {
   expected: number
   spent: number
   daysElapsed: number
+  /** Leftover stacking rate: min(even-split, hard daily cap) when a cap is set. */
   dailyPlan: number
 }
 
 /**
- * Money left unused because spending ran under the daily plan.
+ * Rate leftover actually stacks at. A hard daily cap always wins over the
+ * even-split plan — otherwise leftover jumps by the plan-minus-limit gap
+ * the moment recovery ends (e.g. 80k plan, 40k limit, 60k spent → 100k
+ * leftover after one idle day).
+ */
+export function stackingDailyPlan(dailyPlan: number, dailyLimit?: number): number {
+  if (!(dailyPlan > 0)) return 0
+  if (dailyLimit && dailyLimit > 0) return Math.min(dailyPlan, dailyLimit)
+  return dailyPlan
+}
+
+/**
+ * Money left unused because spending ran under the daily allowance.
  *
  * Example: 100k/day plan, 16 days, 1.4M spent → expected 1.6M → 200k buffer.
  * Spending that lump still leaves remaining days on the original pace.
  * When `remaining` is set (current-balance window), the buffer never
- * exceeds cash still in the pot. When `dailyLimit` is set, the buffer is 0
- * while the running average (spent / daysElapsed) is still over the limit,
- * so leftover waits out the recovery days before stacking.
+ * exceeds cash still in the pot. When `dailyLimit` is set, leftover stacks
+ * against min(plan, limit) and stays 0 while the running average is still
+ * over the cap, so it waits out recovery days before growing — at most
+ * one day's cap per idle day, never the unused even-split dump.
  */
 export function spendBuffer(
   spent: number,
@@ -149,8 +163,8 @@ export function spendBuffer(
   remaining?: number,
   dailyLimit?: number,
 ): SpendBuffer {
-  const expected =
-    dailyPlan > 0 && daysElapsed > 0 ? dailyPlan * daysElapsed : 0
+  const pace = stackingDailyPlan(dailyPlan, dailyLimit)
+  const expected = pace > 0 && daysElapsed > 0 ? pace * daysElapsed : 0
   let amount = expected > 0 ? expected - spent : 0
   if (amount < 0) amount = 0
   if (
@@ -169,7 +183,7 @@ export function spendBuffer(
     expected,
     spent,
     daysElapsed,
-    dailyPlan,
+    dailyPlan: pace,
   }
 }
 
@@ -303,6 +317,9 @@ export function todayRecoveryDays(todaySpend: number, dailyLimit: number): numbe
 /**
  * Today is over the daily cap, but quieter earlier days still keep
  * the planned window (or running average) on pace.
+ *
+ * `buffer.expected` is already capped at the hard daily limit, so being
+ * under the even-split plan does not count as covering an over-limit day.
  */
 export function unusedDaysCoverToday(
   todaySpend: number,
@@ -312,7 +329,6 @@ export function unusedDaysCoverToday(
 ): boolean {
   if (!(dailyLimit > 0) || todaySpend <= dailyLimit) return false
   if (buffer && buffer.daysElapsed > 1) {
-    if (buffer.amount > 0) return true
     if (buffer.expected > 0 && buffer.spent <= buffer.expected) return true
   }
   return pace.days > 1 && pace.average <= dailyLimit
@@ -436,7 +452,8 @@ export function foreseeSpendWindow(
  *
  * When the recovery-banner window is already over the daily limit, the
  * average includes those overspent days (not only today). Leftover waits
- * out the deficit before unused plan starts stacking.
+ * out the deficit, then stacks unused cap (min of even-split and the
+ * hard daily limit) — not the unused even-split dump.
  */
 export function foreseeThroughEnd(input: {
   todaySpend: number
@@ -468,19 +485,16 @@ export function foreseeThroughEnd(input: {
     const averagedOver = useWindowAverage ? elapsed : day
     const spendForAverage = useWindowAverage ? windowSpent : input.todaySpend
     const averageDaily = averagedOver > 0 ? spendForAverage / averagedOver : 0
-    let leftoverRaw =
+    const leftoverRaw =
       input.dailyPlan > 0
-        ? input.dailyPlan * elapsed - windowSpent
+        ? spendBuffer(
+            windowSpent,
+            input.dailyPlan,
+            elapsed,
+            remaining,
+            input.dailyLimit || undefined,
+          ).amount
         : input.leftoverToday + input.dailyPlan * (day - 1)
-    // Mirrors spendBuffer's gate: no leftover while the running average is
-    // still over the daily limit, even when the even-split plan allows it.
-    if (
-      input.dailyLimit > 0 &&
-      elapsed > 0 &&
-      windowSpent / elapsed > input.dailyLimit
-    ) {
-      leftoverRaw = 0
-    }
     const leftover = Math.round(
       Math.min(Math.max(0, leftoverRaw), Math.max(0, remaining)),
     )

@@ -338,12 +338,12 @@ export function survivalSnapshot(
 
   const spendFrom = resolveSpendFrom(config, expenses, now)
   const daysLeft = Math.max(1, daysInclusive(today, endDate))
-  const cycleDays = daysLeft
+  const cycleDays = Math.max(1, daysInclusive(spendFrom, endDate))
   const spentThisCycle = totalInRange(expenses, spendFrom, today)
   const spendable = planningAmount(entry.amount, config)
   const remaining = spendable - spentThisCycle
   const dailySurvival = remaining / daysLeft
-  const baselineDaily = spendable / daysLeft
+  const baselineDaily = spendable / cycleDays
   const saveThisMonth = Boolean(config.saveThisMonth)
   const savePercent = resolveSavePercent(config)
   const reserved = savingsReserve(entry.amount, config)
