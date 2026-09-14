@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Life</string>
+    <string name="app_name">My Personal Space</string>
     <string name="channel_expenses_name">New expenses</string>
     <string name="channel_expenses_desc">New spend plus today, leftover, and overspend</string>
     <string name="channel_listen_name">Live totals</string>
     <string name="channel_listen_desc">Ongoing today / leftover / survival totals</string>
-    <string name="listen_title">Life</string>
+    <string name="listen_title">My Personal Space</string>
     <string name="listen_text">Waiting for the first snapshot</string>
     <string name="notify_you_spent">You spent</string>
     <string name="notify_daily_limit">Daily limit</string>

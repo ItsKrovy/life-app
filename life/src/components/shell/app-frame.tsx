@@ -19,6 +19,7 @@ import {
   subscribeTheme,
   toggleTheme,
 } from "@/lib/theme";
+import { APP_NAME } from "@/lib/brand";
 import { hydrateAllModules, listModules } from "@/modules/registry";
 
 const accentDot: Record<string, string> = {
@@ -85,7 +86,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
 
       <div className="relative flex min-h-screen flex-col">
         <header className="sticky top-0 z-40 border-b border-zinc-800/80 bg-zinc-950/80 backdrop-blur-xl">
-          <div className="grid h-14 grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 sm:h-16 sm:px-6 lg:px-8">
+          <div className="grid min-h-14 grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 py-2 sm:h-16 sm:px-6 sm:py-0 lg:px-8">
             <Link
               to="/"
               className="flex min-w-0 items-center gap-2.5 justify-self-start"
@@ -96,11 +97,8 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
                 />
               </div>
               <div className="min-w-0">
-                <p className="truncate text-sm font-semibold tracking-tight">
-                  Life
-                </p>
-                <p className="hidden truncate text-[10px] text-zinc-500 sm:block">
-                  personal hub
+                <p className="text-sm font-semibold leading-tight tracking-tight">
+                  {APP_NAME}
                 </p>
               </div>
             </Link>

@@ -1,4 +1,4 @@
-# Life — agent notes
+# My Personal Space — agent notes
 
 This is a **personal hub**. Features are modules. Do not start a new Vite/TanStack app when the user wants another tracker (fasting, habits, gym, …). Add a module here.
 
@@ -73,5 +73,5 @@ Do not import `setPlannerSettings` from other modules.
 - Create a fourth deploy for a new personal tracker.
 - Merge module JSON into one document.
 - Port Dota here unless the user asks.
-- Edit `finance-app/` or `calc/` for features that belong in Life.
+- Edit `finance-app/` or `calc/` for features that belong in My Personal Space.
 - Add `"use server"` / `"use client"` — this is TanStack Start, not Next.js.

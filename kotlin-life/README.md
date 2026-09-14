@@ -1,6 +1,6 @@
-# Life for Android
+# My Personal Space for Android
 
-Kotlin client for the Life personal hub (spend + compound savings). It shows the same numbers as the web dashboard, live.
+Kotlin client for the My Personal Space hub (spend + compound savings). It shows the same numbers as the web dashboard, live.
 
 It does not log expenses and does not use the website session cookie. Bank-SMS relay is **off by default**; only when you paste `SMS_SECRET` and finish first-launch setup does the app forward bank SMS to `POST /api` (see “Bank SMS relay”).
 

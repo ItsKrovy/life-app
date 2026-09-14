@@ -253,8 +253,8 @@ fun SettingsScreen(
         LifeCard {
             Eyebrow("About")
             Spacer(Modifier.height(8.dp))
-            Text("Life ${BuildConfig.VERSION_NAME}", color = colors.text, fontWeight = FontWeight.SemiBold)
-            Muted("Android client for the Life hub. Currency ₮ · snapshot v1.")
+            Text("My Personal Space ${BuildConfig.VERSION_NAME}", color = colors.text, fontWeight = FontWeight.SemiBold)
+            Muted("Android client for My Personal Space. Currency ₮ · snapshot v1.")
             snapshot?.spend?.archives?.size?.let { Muted("$it archived cycle${if (it == 1) "" else "s"} on the server") }
         }
         Spacer(Modifier.height(28.dp))

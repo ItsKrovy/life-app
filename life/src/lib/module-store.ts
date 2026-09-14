@@ -1,5 +1,5 @@
 /**
- * Client store factory for Life modules.
+ * Client store factory for My Personal Space modules.
  *
  * Each module gets its own JSON document in Postgres and a localStorage
  * cache. Agents should call this instead of inventing a new persistence layer.

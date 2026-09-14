@@ -101,11 +101,12 @@ fun SetupScreen(
             )
             Spacer(Modifier.height(20.dp))
             Text(
-                "Life",
+                "My Personal Space",
                 color = colors.text,
-                fontSize = 36.sp,
+                fontSize = 28.sp,
                 fontWeight = FontWeight.Bold,
-                letterSpacing = (-1).sp,
+                letterSpacing = (-0.5).sp,
+                textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(6.dp))
             Text(

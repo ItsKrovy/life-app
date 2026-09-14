@@ -44,7 +44,7 @@
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Keep the realtime socket alive so the Life notification shows live totals in the background" />
+                android:value="Keep the realtime socket alive so My Personal Space can show live totals in the background" />
         </service>
 
         <receiver

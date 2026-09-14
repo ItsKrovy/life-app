@@ -47,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -223,7 +224,7 @@ private fun Splash(message: String) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             CircularProgressIndicator(color = colors.accent, modifier = Modifier.size(36.dp), strokeWidth = 3.dp)
             Spacer(Modifier.height(16.dp))
-            Text("Life", color = colors.text, fontWeight = FontWeight.Bold, fontSize = 22.sp)
+            Text("My Personal Space", color = colors.text, fontWeight = FontWeight.Bold, fontSize = 22.sp, textAlign = TextAlign.Center)
             Spacer(Modifier.height(4.dp))
             Muted(message)
         }
@@ -235,7 +236,7 @@ private fun ErrorPane(message: String, onRetry: () -> Unit) {
     val colors = lifeColors
     Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("Can’t load Life", color = colors.text, fontWeight = FontWeight.Bold, fontSize = 22.sp)
+            Text("Can’t load My Personal Space", color = colors.text, fontWeight = FontWeight.Bold, fontSize = 22.sp, textAlign = TextAlign.Center)
             Spacer(Modifier.height(8.dp))
             Muted(message)
             Spacer(Modifier.height(18.dp))

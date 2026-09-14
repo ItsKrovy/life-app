@@ -8,6 +8,7 @@ import {
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 import { DefaultCatchBoundary } from "@/components/shell/default-catch-boundary";
 import { NotFound } from "@/components/shell/not-found";
+import { APP_NAME } from "@/lib/brand";
 import { startOfflineRuntime } from "@/lib/offline";
 import appCss from "@/styles.css?url";
 
@@ -19,13 +20,13 @@ export const Route = createRootRoute({
         name: "viewport",
         content: "width=device-width, initial-scale=1, maximum-scale=1",
       },
-      { title: "Life · personal hub" },
+      { title: APP_NAME },
       {
         name: "description",
         content:
           "One place for daily spending, compound savings, and whatever you add next.",
       },
-      { name: "application-name", content: "Life" },
+      { name: "application-name", content: APP_NAME },
       { name: "theme-color", content: "#09090b" },
       { name: "mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
@@ -33,7 +34,7 @@ export const Route = createRootRoute({
         name: "apple-mobile-web-app-status-bar-style",
         content: "black-translucent",
       },
-      { name: "apple-mobile-web-app-title", content: "Life" },
+      { name: "apple-mobile-web-app-title", content: APP_NAME },
     ],
     links: [
       { rel: "stylesheet", href: appCss },

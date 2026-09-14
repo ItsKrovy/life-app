@@ -1,4 +1,4 @@
-# Life
+# My Personal Space
 
 Personal hub for daily spending and compound savings. One Vercel deploy, one password, one Postgres store. Built so the next thing (fasting, habits, …) is a module, not a new app.
 

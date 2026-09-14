@@ -1,6 +1,7 @@
 import { useState, useTransition } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Lock, Loader2 } from "lucide-react";
+import { APP_NAME } from "@/lib/brand";
 import { login } from "@/lib/auth.functions";
 import { rememberAuthStatus } from "@/lib/offline";
 import { safeInternalPath } from "@/lib/safe-path";
@@ -52,9 +53,9 @@ export function LoginForm({ from }: { from?: string }) {
           <div className="mx-auto h-12 w-12 rounded-2xl bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center">
             <Lock className="h-5 w-5 text-emerald-400" />
           </div>
-          <CardTitle className="text-lg text-zinc-100">Life</CardTitle>
+          <CardTitle className="text-lg text-zinc-100">{APP_NAME}</CardTitle>
           <p className="text-xs text-zinc-500">
-            Personal hub — enter the password to continue
+            Enter the password to continue
           </p>
         </CardHeader>
         <CardContent>

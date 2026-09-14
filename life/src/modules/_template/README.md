@@ -1,4 +1,4 @@
-# New Life module
+# New My Personal Space module
 
 Copy this folder to `src/modules/<id>/`, rename the exports, then register it.
 

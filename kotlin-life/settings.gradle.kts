@@ -17,5 +17,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Life"
+rootProject.name = "MyPersonalSpace"
 include(":app")

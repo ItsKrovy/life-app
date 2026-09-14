@@ -111,7 +111,7 @@ function ConflictPanel({
             side={conflict.local}
             newer={hints.localNewer}
             larger={hints.localLarger}
-            filename={`life-${conflict.id}-this-device.json`}
+            filename={`my-personal-space-${conflict.id}-this-device.json`}
             busy={busy === "local"}
             disabled={Boolean(busy)}
             actionLabel="Keep this device"
@@ -123,7 +123,7 @@ function ConflictPanel({
             side={conflict.remote}
             newer={hints.remoteNewer}
             larger={hints.remoteLarger}
-            filename={`life-${conflict.id}-cloud.json`}
+            filename={`my-personal-space-${conflict.id}-cloud.json`}
             busy={busy === "blob"}
             disabled={Boolean(busy)}
             actionLabel="Keep cloud"

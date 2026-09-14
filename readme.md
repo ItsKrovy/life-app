@@ -1,4 +1,4 @@
-# Life
+# My Personal Space
 
 Two projects, one personal hub:
 
