@@ -34,6 +34,23 @@ export function spendingExpenses(expenses: Expense[]): Expense[] {
   })
 }
 
+/**
+ * Spend that counts against the live window (spendFrom + optional reset cut).
+ * History still keeps the older rows — leftover / recovery just ignore them.
+ */
+export function liveWindowExpenses(
+  expenses: Expense[],
+  config?: { spendFrom?: string; countSpendAfter?: string } | null,
+): Expense[] {
+  const from = config?.spendFrom
+  const after = config?.countSpendAfter
+  return spendingExpenses(expenses).filter((e) => {
+    if (from && e.date < from) return false
+    if (after && (!e.createdAt || e.createdAt <= after)) return false
+    return true
+  })
+}
+
 export function sum(amounts: number[]): number {
   return amounts.reduce((a, b) => a + b, 0)
 }

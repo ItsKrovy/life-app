@@ -64,6 +64,15 @@ export function paydayKeep(
   return Math.round(n)
 }
 
+/** Spend already taken out of the planning pot before this window. */
+export function absorbedSpend(
+  config: Pick<RevenueConfig, 'absorbedSpend'> | undefined,
+): number {
+  const n = config?.absorbedSpend
+  if (typeof n !== 'number' || !Number.isFinite(n) || n <= 0) return 0
+  return Math.round(n)
+}
+
 export function spendableAmount(
   amount: number,
   config:

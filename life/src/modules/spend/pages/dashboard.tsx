@@ -7,6 +7,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { endOfMonth, format, startOfMonth } from "date-fns";
+import { useState } from "react";
 import { BudgetBar } from "../components/BudgetBar";
 import { CategoryChart } from "../components/CategoryChart";
 import { DashboardTabs } from "../components/DashboardTabs";
@@ -14,6 +15,7 @@ import { ExpenseList } from "../components/ExpenseList";
 import { LoanCard } from "../components/LoanCard";
 import { WishCard } from "../components/WishCard";
 import { PaceBanner } from "../components/PaceBanner";
+import { ResetWindowDialog } from "../components/ResetWindowDialog";
 import { SelfTaxCard } from "../components/SelfTaxCard";
 import { SpendToggles, TrackingPausedBanner } from "../components/SpendToggles";
 import { StatCard } from "../components/StatCard";
@@ -22,9 +24,11 @@ import { ForeseeSlider } from "../components/ForeseeSlider";
 import { SurvivalCard } from "../components/SurvivalCard";
 import { TrendChart } from "../components/TrendChart";
 import {
+  useAppData,
   useBudget,
   useExpenses,
   useLoans,
+  useResetSpendWindow,
   useRevenue,
   useSelfTax,
   useSettings,
@@ -44,11 +48,14 @@ import {
   trackingPace,
   foreseeThroughEnd,
   foreseeSpendWindow,
+  liveWindowExpenses,
   unusedDaysCoverToday,
 } from "../lib/stats";
-import { DEFAULT_PAYDAY, resolveOverspendMode } from "../types";
+import { canResetSpendWindow } from "../lib/reset-window";
+import { DEFAULT_PAYDAY } from "../types";
 
 export function DashboardPage() {
+  const { data: appData } = useAppData();
   const { data: expenses = [] } = useExpenses();
   const { data: budget } = useBudget();
   const { data: settings } = useSettings();
@@ -56,8 +63,9 @@ export function DashboardPage() {
   const { data: selfTax } = useSelfTax();
   const { data: allLoans = [] } = useLoans();
   const { data: allWishes = [] } = useWishes();
+  const resetWindow = useResetSpendWindow();
+  const [resetOpen, setResetOpen] = useState(false);
   const currency = settings?.currency ?? "MNT";
-  const overspendMode = resolveOverspendMode(settings);
   const now = new Date();
   const pendingLoans = activeLoans(allLoans);
   const nextLoan = soonestLoan(pendingLoans);
@@ -87,8 +95,11 @@ export function DashboardPage() {
         : Math.max(0, survival.dailySurvival)
       : dailyLimit;
 
-  const todayTotal = totalOnDate(expenses, now);
-  const pace = trackingPace(expenses, dailyLimit, now);
+  const windowExpenses = liveWindowExpenses(expenses, revenueConfig);
+  const todayTotal = totalOnDate(windowExpenses, now);
+  const pace = trackingPace(windowExpenses, dailyLimit, now);
+  const canReset = Boolean(appData && canResetSpendWindow(appData, now));
+  const openReset = canReset ? () => setResetOpen(true) : undefined;
   const weekTotal = thisWeekTotal(expenses, now);
   const monthTotal = thisMonthTotal(expenses, now);
   const series = dailySeries(expenses, 14, now);
@@ -163,7 +174,11 @@ export function DashboardPage() {
       </header>
       <TrackingPausedBanner />
       <section className="card survival-section">
-        <SurvivalCard survival={survival} currency={currency} />
+        <SurvivalCard
+          survival={survival}
+          currency={currency}
+          onResetWindow={openReset}
+        />
       </section>
       {survival.status === "active" && survival.daysLeft > 1 && (
         <ForeseeSlider
@@ -350,7 +365,7 @@ export function DashboardPage() {
           currency={currency}
           muteWarnings={muteWarnings}
           needsSetup={needsSetup}
-          overspendMode={overspendMode}
+          onResetWindow={openReset}
         />
         <SelfTaxCard
           accrued={selfTax.accrued}
@@ -462,6 +477,18 @@ export function DashboardPage() {
             ),
           },
         ]}
+      />
+      <ResetWindowDialog
+        open={resetOpen}
+        data={appData}
+        currency={currency}
+        pending={resetWindow.isPending}
+        onCancel={() => setResetOpen(false)}
+        onConfirm={(paydayKeep) => {
+          void resetWindow.mutateAsync({ paydayKeep }).then(() => {
+            setResetOpen(false);
+          });
+        }}
       />
     </div>
   );

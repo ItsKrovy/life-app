@@ -5,7 +5,6 @@ import {
   DEFAULT_PAYDAY,
   DEFAULT_SAVE_PERCENT,
   isTrackingEnabled,
-  resolveOverspendMode,
   type AppData,
   type AppSettings,
   type Budget,
@@ -94,7 +93,6 @@ export function normalizeAppData(raw: unknown): AppData {
     settings: {
       currency: data.settings?.currency ?? DEFAULT_CURRENCY,
       trackingEnabled: isTrackingEnabled(data.settings),
-      overspendMode: resolveOverspendMode(data.settings),
     },
     revenue: {
       payday,
@@ -121,6 +119,17 @@ export function normalizeAppData(raw: unknown): AppData {
         Number.isFinite(data.revenue.paydayKeep) &&
         data.revenue.paydayKeep > 0
           ? Math.round(data.revenue.paydayKeep)
+          : undefined,
+      absorbedSpend:
+        typeof data.revenue?.absorbedSpend === 'number' &&
+        Number.isFinite(data.revenue.absorbedSpend) &&
+        data.revenue.absorbedSpend > 0
+          ? Math.round(data.revenue.absorbedSpend)
+          : undefined,
+      countSpendAfter:
+        typeof data.revenue?.countSpendAfter === 'string' &&
+        data.revenue.countSpendAfter
+          ? data.revenue.countSpendAfter
           : undefined,
     },
     selfTax: resolveSelfTax(data.selfTax),
@@ -211,6 +220,17 @@ function normalizeCycleArchive(raw: unknown): CycleArchive | null {
         Number.isFinite(r.revenue.paydayKeep) &&
         r.revenue.paydayKeep > 0
           ? Math.round(r.revenue.paydayKeep)
+          : undefined,
+      absorbedSpend:
+        typeof r.revenue?.absorbedSpend === 'number' &&
+        Number.isFinite(r.revenue.absorbedSpend) &&
+        r.revenue.absorbedSpend > 0
+          ? Math.round(r.revenue.absorbedSpend)
+          : undefined,
+      countSpendAfter:
+        typeof r.revenue?.countSpendAfter === 'string' &&
+        r.revenue.countSpendAfter
+          ? r.revenue.countSpendAfter
           : undefined,
     },
     loans: normalizeLoans(r.loans),

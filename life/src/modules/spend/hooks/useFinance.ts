@@ -25,6 +25,7 @@ import {
   updateAppData,
 } from "../lib/storage";
 import { applyNewBalance } from "../lib/archive";
+import { resetSpendWindow } from "../lib/reset-window";
 import { spendStore } from "../lib/store";
 import {
   latestRevenue,
@@ -568,6 +569,14 @@ export function useSetSaveThisMonth() {
       };
     });
     return saveThisMonth;
+  });
+}
+
+export function useResetSpendWindow() {
+  return useStoreMutation(async (input: { paydayKeep: number }) => {
+    await updateAppData((d) =>
+      resetSpendWindow(d, { paydayKeep: input.paydayKeep }),
+    );
   });
 }
 

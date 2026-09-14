@@ -330,12 +330,13 @@ export function SettingsPage() {
         </section>
 
         <section className="card">
-          <h2>Tracking &amp; overspend</h2>
+          <h2>Tracking</h2>
           <p className="muted settings-desc">
             Switch tracking off to ignore SMS and new expenses. Starting a
-            new cycle turns it back on. Recover keeps the cycle daily limit
-            and warns how many zero-spend days you need. Lower limit
-            recalculates remaining ÷ days left through the end date.
+            new cycle turns it back on. Going over the daily limit keeps that
+            cap and warns how many zero-spend days you need. Reset from
+            remaining (on Today) starts a new window from today, clears
+            recovery days, and sets a fresh daily limit from cash left.
           </p>
           <SpendToggles />
         </section>

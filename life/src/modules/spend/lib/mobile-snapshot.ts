@@ -27,6 +27,7 @@ import {
   totalOnDate,
   trackingPace,
   unusedDaysCoverToday,
+  liveWindowExpenses,
   type PaceSnapshot,
   type SpendBuffer,
 } from "./stats";
@@ -41,7 +42,6 @@ import {
   DEFAULT_PAYDAY,
   getCategory,
   isTrackingEnabled,
-  resolveOverspendMode,
   type AppData,
   type Expense,
 } from "../types";
@@ -133,8 +133,9 @@ export function buildSpendView(data: AppData, now = new Date()) {
         : Math.max(0, survival.dailySurvival)
       : dailyLimit;
 
-  const todayTotal = totalOnDate(expenses, now);
-  const pace = trackingPace(expenses, dailyLimit, now);
+  const windowExpenses = liveWindowExpenses(expenses, data.revenue);
+  const todayTotal = totalOnDate(windowExpenses, now);
+  const pace = trackingPace(windowExpenses, dailyLimit, now);
   const weekTotal = thisWeekTotal(expenses, now);
   const monthTotal = thisMonthTotal(expenses, now);
   const series = dailySeries(expenses, 14, now).map((row) => ({
@@ -194,7 +195,6 @@ export function buildSpendView(data: AppData, now = new Date()) {
     currency,
     dailyLimit,
     trackingEnabled: isTrackingEnabled(data.settings),
-    overspendMode: resolveOverspendMode(data.settings),
     hasHardLimit,
     effectiveSoftCap,
     monthlyCap,

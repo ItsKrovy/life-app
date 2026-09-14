@@ -13,7 +13,6 @@ import {
   type SelfTax,
 } from "../types";
 import { normalizeAppData, touch } from "./appData";
-import { latestRevenue, maybeLowerDailyLimit } from "./revenue";
 import { isTaxableExpense, selfTaxOnAmount } from "./selfTax";
 
 function sortExpenses(list: Expense[]): Expense[] {
@@ -124,6 +123,18 @@ function mergeRevenue(
       remote.paydayKeep,
       newer,
     ),
+    absorbedSpend: pickScalar(
+      base?.absorbedSpend,
+      local.absorbedSpend,
+      remote.absorbedSpend,
+      newer,
+    ),
+    countSpendAfter: pickScalar(
+      base?.countSpendAfter,
+      local.countSpendAfter,
+      remote.countSpendAfter,
+      newer,
+    ),
   };
 }
 
@@ -198,12 +209,6 @@ export function mergeAppData(args: MergeArgs<AppData>): AppData {
         remote.settings.trackingEnabled,
         newer,
       ),
-      overspendMode: pickScalar(
-        base?.settings.overspendMode,
-        local.settings.overspendMode,
-        remote.settings.overspendMode,
-        newer,
-      ),
     },
     revenue: mergeRevenue(base?.revenue, local.revenue, remote.revenue, newer),
     selfTax: mergeSelfTax(args, rate, newer),
@@ -226,11 +231,5 @@ export function mergeAppData(args: MergeArgs<AppData>): AppData {
         : remote.updatedAt,
   };
 
-  const normalized = normalizeAppData(merged);
-  const entry = latestRevenue(normalized.revenue);
-  if (entry && normalized.revenue.endDate) {
-    return touch(maybeLowerDailyLimit(normalized));
-  }
-
-  return touch(normalized);
+  return touch(normalizeAppData(merged));
 }

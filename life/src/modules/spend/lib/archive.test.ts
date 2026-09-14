@@ -232,7 +232,6 @@ const checks = [
   ['new cycle turns tracking on', trackingOff.settings.trackingEnabled === true],
   ['legacy 15% self-tax becomes 10%', normalizeAppData({ selfTax: { accrued: 100, rate: 15 } }).selfTax.rate === 10],
   ['legacy docs default tracking on', normalizedLegacy.settings.trackingEnabled === true],
-  ['legacy docs default recover mode', normalizedLegacy.settings.overspendMode === 'recover'],
   ['new daily limit ignores archived spend', next.budget.dailyLimit > 0],
   [
     'new cycle carries payday keep',

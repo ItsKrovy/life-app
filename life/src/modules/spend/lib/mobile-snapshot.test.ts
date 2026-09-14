@@ -77,7 +77,6 @@ const checks: Array<[string, boolean]> = [
   ["latest expense is the food row", view.latestExpense?.id === "exp-1"],
   ["self-tax accrued 10% of spend", view.selfTax.accrued === 40_000],
   ["tracking defaults on", view.trackingEnabled === true],
-  ["overspend mode defaults to recover", view.overspendMode === "recover"],
   ["snapshot includes raw expenses", snapshot.spend.expenses.length === 1],
   ["snapshot includes budget", snapshot.spend.budget.dailyLimit === 32_258],
   ["snapshot includes revenue", snapshot.spend.revenue.endDate === "2026-08-31"],

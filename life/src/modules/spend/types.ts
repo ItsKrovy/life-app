@@ -96,9 +96,18 @@ export interface RevenueConfig {
    * Held out of leftover / survival / recovery math — not a spend or transfer.
    */
   paydayKeep?: number
+  /**
+   * Spend already taken out of the planning pot before this window.
+   * Set when the live window is reset from remaining cash so leftover
+   * and recovery restart without changing the original cycle balance.
+   */
+  absorbedSpend?: number
+  /**
+   * ISO timestamp. Live-window spend math ignores expenses created before
+   * this, so same-day overspend after a reset does not count twice.
+   */
+  countSpendAfter?: string
 }
-
-export type OverspendMode = 'recover' | 'recalculate'
 
 export interface AppSettings {
   currency: string
@@ -107,11 +116,6 @@ export interface AppSettings {
    * A new cycle turns this back on.
    */
   trackingEnabled?: boolean
-  /**
-   * recover: keep the cycle daily limit and warn how many ₮0 days are needed.
-   * recalculate: remaining ÷ days until the end date becomes the new (lower) limit.
-   */
-  overspendMode?: OverspendMode
 }
 
 /** Running “tax myself” pot — 10% of spends, paid when you choose. */
@@ -196,18 +200,11 @@ export const DEFAULT_SAVE_PERCENT = 10
 /** Cycle savings is max(10%, this). */
 export const MIN_SAVE_AMOUNT = 150_000
 export const DEFAULT_SELF_TAX_RATE = 10
-export const DEFAULT_OVERSPEND_MODE: OverspendMode = 'recover'
 
 export function isTrackingEnabled(
   settings?: Pick<AppSettings, 'trackingEnabled'> | null,
 ): boolean {
   return settings?.trackingEnabled !== false
-}
-
-export function resolveOverspendMode(
-  settings?: Pick<AppSettings, 'overspendMode'> | null,
-): OverspendMode {
-  return settings?.overspendMode === 'recalculate' ? 'recalculate' : DEFAULT_OVERSPEND_MODE
 }
 
 export const CATEGORIES: Category[] = [
@@ -250,7 +247,6 @@ export function createDefaultAppData(): AppData {
     settings: {
       currency: DEFAULT_CURRENCY,
       trackingEnabled: true,
-      overspendMode: DEFAULT_OVERSPEND_MODE,
     },
     revenue: {
       payday: DEFAULT_PAYDAY,

@@ -7,17 +7,16 @@ import {
 } from "../types";
 import {
   latestRevenue,
-  maybeLowerDailyLimit,
   resolveEndDate,
   resolveSpendFrom,
 } from "./revenue";
-import { selfTaxDeducted, spendableAmount } from "./savings";
+import { absorbedSpend, selfTaxDeducted, spendableAmount } from "./savings";
 import {
   collectSelfTax,
   isTaxableExpense,
   resolveSelfTax,
 } from "./selfTax";
-import { totalInRange } from "./stats";
+import { liveWindowExpenses, totalInRange } from "./stats";
 
 export function addExpense(
   data: AppData,
@@ -55,13 +54,12 @@ export function addExpense(
     smsKey: input.smsKey,
     ...(kind ? { kind } : {}),
   };
-  const next = maybeLowerDailyLimit({
-    ...data,
-    expenses: [expense, ...data.expenses],
-    selfTax,
-  }, now)
   return {
-    data: next,
+    data: {
+      ...data,
+      expenses: [expense, ...data.expenses],
+      selfTax,
+    },
     expense,
   };
 }
@@ -110,19 +108,21 @@ export function retargetStartBalance(
   if (end && end < today) return data;
 
   const from = resolveSpendFrom(data.revenue, data.expenses, today);
-  const spent = totalInRange(data.expenses, from, today);
-  const remaining = spendableAmount(entry.amount, data.revenue) - spent;
+  const spent = totalInRange(
+    liveWindowExpenses(data.expenses, data.revenue),
+    from,
+    today,
+  );
+  const absorbed = absorbedSpend(data.revenue);
+  const remaining = spendableAmount(entry.amount, data.revenue) - absorbed - spent;
   const target = Math.max(0, Math.round(remainingTarget));
   // Salary / credits must not inflate an unstarted (or still-open) cycle.
   if (target > remaining + 1) return data;
 
-  const amount = invertSpendable(target + spent, data.revenue);
+  const amount = invertSpendable(target + spent + absorbed, data.revenue);
   const entries = data.revenue.entries.map((row) =>
     row.id === entry.id ? { ...row, amount } : row,
   );
   const revenue = { ...data.revenue, entries };
-  return maybeLowerDailyLimit({
-    ...data,
-    revenue,
-  }, now);
+  return { ...data, revenue };
 }

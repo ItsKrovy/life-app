@@ -12,6 +12,7 @@ interface SurvivalCardProps {
   survival: SurvivalSnapshot;
   currency?: string;
   showForm?: boolean;
+  onResetWindow?: () => void;
 }
 
 type SetupPick = "balance" | "daily_default" | null;
@@ -47,6 +48,7 @@ export function SurvivalCard({
   survival,
   currency = "MNT",
   showForm = true,
+  onResetWindow,
 }: SurvivalCardProps) {
   const [setupPick, setSetupPick] = useState<SetupPick>(null);
 
@@ -211,15 +213,23 @@ export function SurvivalCard({
     );
   }
 
-  return <ActiveSurvivalCard survival={survival} currency={currency} />;
+  return (
+    <ActiveSurvivalCard
+      survival={survival}
+      currency={currency}
+      onResetWindow={onResetWindow}
+    />
+  );
 }
 
 function ActiveSurvivalCard({
   survival,
   currency,
+  onResetWindow,
 }: {
   survival: SurvivalSnapshot;
   currency: string;
+  onResetWindow?: () => void;
 }) {
   const pot = survival.spendable;
   const broke = survival.remaining <= 0;
@@ -375,6 +385,15 @@ function ActiveSurvivalCard({
           </span>
         )}
       </div>
+      {onResetWindow && (
+        <button
+          type="button"
+          className="btn secondary"
+          onClick={onResetWindow}
+        >
+          Reset from remaining
+        </button>
+      )}
     </SurvivalShell>
   );
 }

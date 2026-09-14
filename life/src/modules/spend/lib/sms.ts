@@ -9,11 +9,7 @@ import {
   type AppData,
   type Expense,
 } from "../types";
-import {
-  maybeLowerDailyLimit,
-  nextSalaryCreditAfter,
-  survivalSnapshot,
-} from "./revenue";
+import { nextSalaryCreditAfter, survivalSnapshot } from "./revenue";
 import { resolveSelfTax } from "./selfTax";
 
 export type IncomingSms = {
@@ -286,7 +282,6 @@ export function applyDebitSms(
     next = { ...next, selfTax: { ...current, accrued: 0 } };
   }
   next = retargetStartBalance(next, Math.round(parsed.balance), now);
-  next = maybeLowerDailyLimit(next, now);
   return { data: next, expense: added.expense, duplicate: false };
 }
 

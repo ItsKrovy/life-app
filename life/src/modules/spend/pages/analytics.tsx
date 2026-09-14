@@ -30,10 +30,11 @@ import {
   thisMonthTotal,
   thisWeekTotal,
   totalInRange,
+  liveWindowExpenses,
   totalOnDate,
   trackingPace,
 } from '../lib/stats'
-import { DEFAULT_PAYDAY, getCategory, resolveOverspendMode } from '../types'
+import { DEFAULT_PAYDAY, getCategory } from '../types'
 
 export function AnalyticsPage() {
   const { data: expenses = [] } = useExpenses()
@@ -41,7 +42,6 @@ export function AnalyticsPage() {
   const { data: budget } = useBudget()
   const { data: revenueConfig } = useRevenue()
   const currency = settings?.currency ?? 'MNT'
-  const overspendMode = resolveOverspendMode(settings)
   const [range, setRange] = useState<7 | 14 | 30 | 90>(30)
   const now = useMemo(() => new Date(), [])
   const survival = survivalSnapshot(
@@ -83,8 +83,9 @@ export function AnalyticsPage() {
   )
   const biggest = biggestExpense(expenses, now)
   const tracked = daysTracked(expenses)
-  const pace = trackingPace(expenses, dailyLimit, now)
-  const todayTotal = totalOnDate(expenses, now)
+  const windowExpenses = liveWindowExpenses(expenses, revenueConfig)
+  const pace = trackingPace(windowExpenses, dailyLimit, now)
+  const todayTotal = totalOnDate(windowExpenses, now)
   const rangeRecover = recoveryDays(rangeTotal, range, dailyLimit)
   const buffer = confidentSpendBuffer(survival, expenses, dailyLimit, now)
   const canSpend = buffer?.amount ?? 0
@@ -118,7 +119,6 @@ export function AnalyticsPage() {
         currency={currency}
         muteWarnings={muteWarnings}
         needsSetup={needsSetup}
-        overspendMode={overspendMode}
       />
 
       <StatGrid collapsible={false}>

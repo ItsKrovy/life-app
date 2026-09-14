@@ -8,20 +8,20 @@ import {
   startOfDay,
 } from 'date-fns'
 import type {
-  AppData,
   Expense,
   RevenueConfig,
   RevenueEntry,
   SetupMode,
 } from '../types'
-import { isSavingsExpense, resolveOverspendMode } from '../types'
+import { isSavingsExpense } from '../types'
 import {
+  absorbedSpend,
   paydayKeep,
   planningAmount,
   resolveSavePercent,
   savingsReserve,
 } from './savings'
-import { totalInRange, totalOnDate, trackingPace } from './stats'
+import { liveWindowExpenses, totalInRange } from './stats'
 
 /** Inclusive calendar days from `from` through `to`. 0 if `to` is before `from`. */
 export function daysInclusive(from: Date, to: Date): number {
@@ -314,8 +314,15 @@ export function survivalSnapshot(
 
   if (endDate < today) {
     const spendFrom = resolveSpendFrom(config, expenses, now)
-    const spentThisCycle = totalInRange(expenses, spendFrom, endDate)
-    const spendable = planningAmount(entry.amount, config)
+    const spentThisCycle = totalInRange(
+      liveWindowExpenses(expenses, config),
+      spendFrom,
+      endDate,
+    )
+    const spendable = Math.max(
+      0,
+      planningAmount(entry.amount, config) - absorbedSpend(config),
+    )
     return emptySnapshot(config, now, {
       status: 'awaiting_balance',
       setupMode: 'balance',
@@ -339,8 +346,15 @@ export function survivalSnapshot(
   const spendFrom = resolveSpendFrom(config, expenses, now)
   const daysLeft = Math.max(1, daysInclusive(today, endDate))
   const cycleDays = Math.max(1, daysInclusive(spendFrom, endDate))
-  const spentThisCycle = totalInRange(expenses, spendFrom, today)
-  const spendable = planningAmount(entry.amount, config)
+  const spentThisCycle = totalInRange(
+    liveWindowExpenses(expenses, config),
+    spendFrom,
+    today,
+  )
+  const spendable = Math.max(
+    0,
+    planningAmount(entry.amount, config) - absorbedSpend(config),
+  )
   const remaining = spendable - spentThisCycle
   const dailySurvival = remaining / daysLeft
   const baselineDaily = spendable / cycleDays
@@ -387,47 +401,11 @@ export function recalculateHardLimit(
 ): number {
   const today = startOfDay(now)
   const from = resolveSpendFrom(config, expenses, today)
-  const spent = totalInRange(expenses, from, today)
-  const spendable = planningAmount(amount, config)
+  const spent = totalInRange(liveWindowExpenses(expenses, config), from, today)
+  const spendable = Math.max(0, planningAmount(amount, config) - absorbedSpend(config))
   const remaining = spendable - spent
   const pot = remaining > 0 ? remaining : spendable > 0 ? spendable : amount
   return hardLimitFromBalance(pot, endDate, today)
-}
-
-/**
- * Mode 2: if spend is over the daily limit, replace it with remaining ÷ days left
- * (never raise the cap). Mode 1 leaves the cycle limit alone.
- */
-export function maybeLowerDailyLimit(data: AppData, now = new Date()): AppData {
-  if (resolveOverspendMode(data.settings) !== 'recalculate') return data
-  const current = data.budget.dailyLimit
-  if (!(current > 0) || !data.revenue.endDate) return data
-
-  const survival = survivalSnapshot(data.revenue, data.expenses, now)
-  if (survival.status !== 'active') return data
-
-  const todaySpend = totalOnDate(data.expenses, now)
-  const pace = trackingPace(data.expenses, current, now)
-  const overToday = todaySpend > current
-  const overPace = pace.days > 0 && pace.average > current
-  if (!overToday && !overPace) return data
-
-  const nextLimit = recalculateHardLimit(
-    survival.balance,
-    data.revenue.endDate,
-    data.revenue,
-    data.expenses,
-    now,
-  )
-  if (!(nextLimit > 0) || nextLimit >= current) return data
-  return {
-    ...data,
-    budget: {
-      ...data.budget,
-      dailyLimit: nextLimit,
-      updatedAt: now.toISOString(),
-    },
-  }
 }
 
 export function formatPaydayLabel(payday: number): string {

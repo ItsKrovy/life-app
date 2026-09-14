@@ -2,7 +2,7 @@
  * Run: npx tsx src/modules/spend/lib/overspend.test.ts
  */
 import { addExpense } from "./apply-expense";
-import { maybeLowerDailyLimit, recalculateHardLimit, survivalSnapshot } from "./revenue";
+import { recalculateHardLimit, survivalSnapshot } from "./revenue";
 import {
   foreseeThroughEnd,
   recoveryDays,
@@ -16,7 +16,7 @@ import { createDefaultAppData, type AppData, type RevenueEntry } from "../types"
 
 const now = new Date("2026-08-01T12:00:00.000Z");
 
-function cycle(mode: AppData["settings"]["overspendMode"]): AppData {
+function cycle(): AppData {
   const entry: RevenueEntry = {
     id: "rev1",
     amount: 100_000,
@@ -28,7 +28,6 @@ function cycle(mode: AppData["settings"]["overspendMode"]): AppData {
     settings: {
       currency: "MNT",
       trackingEnabled: true,
-      overspendMode: mode,
     },
     revenue: {
       payday: 22,
@@ -45,29 +44,14 @@ function cycle(mode: AppData["settings"]["overspendMode"]): AppData {
   };
 }
 
-const recover = addExpense(cycle("recover"), {
+const recover = addExpense(cycle(), {
   amount: 30_000,
   category: "food",
   note: "over",
-  date: "2026-08-01",
-  createdAt: now.toISOString(),
-}, now);
-const recalculate = addExpense(cycle("recalculate"), {
-  amount: 30_000,
-  category: "food",
-  note: "over",
-  date: "2026-08-01",
-  createdAt: now.toISOString(),
-}, now);
-const under = addExpense(cycle("recalculate"), {
-  amount: 5_000,
-  category: "food",
-  note: "ok",
   date: "2026-08-01",
   createdAt: now.toISOString(),
 }, now);
 const recoverDays = recoveryDays(30_000, 1, 10_000);
-const noOp = maybeLowerDailyLimit(cycle("recover"), now);
 
 const overWindow = foreseeThroughEnd({
   todaySpend: 70_000,
@@ -119,7 +103,7 @@ const jumpCase = foreseeThroughEnd({
 });
 
 const keepNow = new Date("2026-08-01T12:00:00.000Z");
-const keepBase = cycle("recover");
+const keepBase = cycle();
 keepBase.revenue.endDate = "2026-08-10";
 keepBase.revenue.entries = [
   {
@@ -159,7 +143,7 @@ const noKeepRecover = recoveryDays(300_000, 1, 100_000);
 // Cycle-path gate: hard dailyLimit forces leftover 0 during recovery even
 // though spending is still under the even-split plan (2M pot / 10 days = 200k/day).
 function cycleData(): AppData {
-  const base = cycle("recover");
+  const base = cycle();
   base.revenue.entries = [
     {
       id: "rev1",
@@ -224,9 +208,6 @@ const checks: Array<[string, boolean]> = [
   ["stacking plan keeps the even-split when it is tighter", stackingDailyPlan(30_000, 40_000) === 30_000],
   ["quiet window still spreads today's overspend", todayOnly[0]!.averageDaily === 250_000],
   ["quiet window day 1 is today-only span", todayOnly[0]!.averagedOver === 1],
-  ["recalculate lowers the daily limit", recalculate.data.budget.dailyLimit === 7_000],
-  ["under-limit spend does not lower", under.data.budget.dailyLimit === 10_000],
-  ["recover mode helper is a no-op", noOp.budget.dailyLimit === 10_000],
   ["self-tax on overspend is 10%", recover.data.selfTax.accrued === 3_000],
   ["payday keep holds 200k out of remaining", keepSnap.remaining === 500_000],
   ["payday keep lowers the daily limit", keepLimit === 50_000],
@@ -328,8 +309,6 @@ for (const [label, ok] of checks) {
     failed += 1;
     console.error("FAIL", label, {
       recoverLimit: recover.data.budget.dailyLimit,
-      recalculateLimit: recalculate.data.budget.dailyLimit,
-      underLimit: under.data.budget.dailyLimit,
       recoverDays,
       tax: recover.data.selfTax.accrued,
     });
@@ -342,4 +321,4 @@ if (failed) {
   console.error(`\n${failed} check(s) failed`);
   process.exit(1);
 }
-console.log("\n✅ overspend mode checks passed");
+console.log("\n✅ overspend checks passed");

@@ -8,7 +8,6 @@ import {
 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { formatMoney, pluralDays } from '../lib/format'
-import type { OverspendMode } from '../types'
 import type { PaceSnapshot, SpendBuffer } from '../lib/stats'
 import {
   recoveryDays,
@@ -27,8 +26,8 @@ interface PaceBannerProps {
   muteWarnings?: boolean
   /** No daily limit configured yet. */
   needsSetup?: boolean
-  /** recover = warn days to get back; recalculate = limit already dropped. */
-  overspendMode?: OverspendMode
+  /** Restart leftover / recovery / daily limit from remaining cash. */
+  onResetWindow?: () => void
 }
 
 type PaceTone = 'neutral' | 'good' | 'warn' | 'bad'
@@ -41,7 +40,6 @@ function resolvePace(props: {
   buffer: SpendBuffer | null
   muteWarnings: boolean
   needsSetup: boolean
-  overspendMode: OverspendMode
 }): { tone: PaceTone; icon: ReactNode; title: ReactNode; sub: ReactNode } {
   const {
     todaySpend,
@@ -51,7 +49,6 @@ function resolvePace(props: {
     buffer,
     muteWarnings,
     needsSetup,
-    overspendMode,
   } = props
 
   if (needsSetup) {
@@ -115,30 +112,6 @@ function resolvePace(props: {
             <> · {formatMoney(leftover, currency)} leftover</>
           ) : null}
           .
-        </>
-      ),
-    }
-  }
-
-  if (overspendMode === 'recalculate' && (overToday || overPace)) {
-    return {
-      tone: overToday ? 'bad' : 'warn',
-      icon: <AlertTriangle size={22} />,
-      title: (
-        <>
-          Daily limit is now {formatMoney(dailyLimit, currency)}/day
-        </>
-      ),
-      sub: (
-        <>
-          Overspend is spread across the remaining days until the end date.
-          {overToday ? (
-            <>
-              {' '}
-              Today is {formatMoney(todaySpend - dailyLimit, currency)} over
-              that new cap.
-            </>
-          ) : null}
         </>
       ),
     }
@@ -216,7 +189,7 @@ export function PaceBanner({
   buffer = null,
   muteWarnings = false,
   needsSetup = false,
-  overspendMode = 'recover',
+  onResetWindow,
 }: PaceBannerProps) {
   const { tone, icon, title, sub } = resolvePace({
     todaySpend,
@@ -226,8 +199,27 @@ export function PaceBanner({
     buffer,
     muteWarnings,
     needsSetup,
-    overspendMode,
   })
+
+  const todayRecover = todayRecoveryDays(todaySpend, dailyLimit)
+  const windowDays =
+    buffer && buffer.daysElapsed > 0 ? buffer.daysElapsed : pace.days
+  const windowSpent =
+    buffer && buffer.daysElapsed > 0 ? buffer.spent : pace.total
+  const overallRecover = recoveryDays(windowSpent, windowDays, dailyLimit)
+  const coveredByUnusedDays = unusedDaysCoverToday(
+    todaySpend,
+    dailyLimit,
+    buffer,
+    pace,
+  )
+  const showReset =
+    Boolean(onResetWindow) &&
+    !needsSetup &&
+    !muteWarnings &&
+    dailyLimit > 0 &&
+    !coveredByUnusedDays &&
+    (todayRecover > 0 || overallRecover > 0)
 
   return (
     <div className={clsx('pace-banner', `tone-${tone}`)}>
@@ -235,6 +227,15 @@ export function PaceBanner({
       <div className="pace-banner-body">
         <p className="pace-banner-title">{title}</p>
         {sub ? <p className="pace-banner-sub">{sub}</p> : null}
+        {showReset ? (
+          <button
+            type="button"
+            className="btn secondary pace-banner-action"
+            onClick={onResetWindow}
+          >
+            Reset from remaining
+          </button>
+        ) : null}
       </div>
     </div>
   )
