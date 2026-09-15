@@ -8,6 +8,7 @@ import {
 } from 'lucide-react'
 import { useRef, useState, type FormEvent } from 'react'
 import { LoanManager } from '../components/LoanManager'
+import { RefreshBalanceButton } from '../components/RefreshBalanceButton'
 import { DailyDefaultForm, RevenueForm } from '../components/RevenueForm'
 import { SpendToggles } from '../components/SpendToggles'
 import { WishManager } from '../components/WishManager'
@@ -51,9 +52,11 @@ export function SettingsPage() {
 
   const [dailyLimit, setDailyLimit] = useState('')
   const [paydayKeepDraft, setPaydayKeepDraft] = useState('')
+  const [smsSenderDraft, setSmsSenderDraft] = useState<string | null>(null)
   const [currencyDraft, setCurrency] = useState<string | null>(null)
   const [message, setMessage] = useState('')
   const currency = currencyDraft ?? settings?.currency ?? DEFAULT_CURRENCY
+  const smsSender = smsSenderDraft ?? settings?.smsSender ?? ''
 
   function handleBudget(e: FormEvent) {
     e.preventDefault()
@@ -99,6 +102,24 @@ export function SettingsPage() {
     void updateSettings
       .mutateAsync({ ...(settings ?? {}), currency })
       .then(() => setMessage('Currency updated'))
+  }
+
+  function handleSmsSender(e: FormEvent) {
+    e.preventDefault()
+    const next = smsSender.trim()
+    void updateSettings
+      .mutateAsync({
+        ...(settings ?? { currency: DEFAULT_CURRENCY }),
+        smsSender: next || undefined,
+      })
+      .then(() => {
+        setSmsSenderDraft(null)
+        setMessage(
+          next
+            ? `Bank SMS sender set to ${next}`
+            : 'Bank SMS sender cleared — Refresh balance will pick the latest debit/credit SMS',
+        )
+      })
   }
 
   function handleExport() {
@@ -325,6 +346,41 @@ export function SettingsPage() {
                   Clear
                 </button>
               )}
+            </div>
+          </form>
+        </section>
+
+        <section className="card">
+          <h2>Refresh balance</h2>
+          <p className="muted settings-desc">
+            Pings the phone over Pusher so it reads the latest bank SMS and
+            rebalances remaining, the daily limit, and recovery days. Keep
+            listening must be on. Set the sender if the inbox has more than
+            one bank thread — name or number as it appears on the phone
+            (e.g. GOLOMT).
+          </p>
+          <p className="muted settings-desc">
+            Current sender:{' '}
+            <strong>{settings?.smsSender?.trim() || 'any bank debit/credit SMS'}</strong>
+          </p>
+          <form className="settings-form" onSubmit={handleSmsSender}>
+            <label htmlFor="smsSender">Bank SMS sender</label>
+            <input
+              id="smsSender"
+              type="text"
+              placeholder="e.g. GOLOMT or 4336"
+              value={smsSender}
+              onChange={(e) => setSmsSenderDraft(e.target.value)}
+            />
+            <div className="btn-row">
+              <button
+                type="submit"
+                className="btn primary"
+                disabled={updateSettings.isPending}
+              >
+                Save sender
+              </button>
+              <RefreshBalanceButton />
             </div>
           </form>
         </section>

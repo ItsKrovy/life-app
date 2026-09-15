@@ -13,6 +13,7 @@ import java.util.concurrent.atomic.AtomicReference
 
 class LifePusher(
     private val onEvent: (String) -> Unit,
+    private val onRefreshBalance: (String) -> Unit,
     private val onState: (Boolean) -> Unit,
     private val onError: (String) -> Unit,
 ) {
@@ -20,6 +21,7 @@ class LifePusher(
     private val main = Handler(Looper.getMainLooper())
     private var boundChannel: String? = null
     private var boundEvent: String? = null
+    private var boundRefresh: String? = null
 
     @Synchronized
     fun connect(config: RealtimeConfig) {
@@ -32,13 +34,18 @@ class LifePusher(
         val cluster = cleanToken(config.cluster)
         val channelName = config.channel.trim().ifEmpty { "spend" }
         val eventName = config.event.trim().ifEmpty { "expense-added" }
+        val refreshName = config.refreshEvent.trim().ifEmpty { "refresh-balance" }
         if (key.isEmpty() || cluster.isEmpty()) {
             disconnect()
             emitState(false)
             return
         }
         val existing = current.get()
-        if (existing != null && boundChannel == channelName && boundEvent == eventName) {
+        if (existing != null &&
+            boundChannel == channelName &&
+            boundEvent == eventName &&
+            boundRefresh == refreshName
+        ) {
             return
         }
         disconnect()
@@ -51,6 +58,7 @@ class LifePusher(
             current.set(pusher)
             boundChannel = channelName
             boundEvent = eventName
+            boundRefresh = refreshName
             pusher.connect(object : ConnectionEventListener {
                 override fun onConnectionStateChange(change: ConnectionStateChange) {
                     emitState(change.currentState == ConnectionState.CONNECTED)
@@ -65,6 +73,10 @@ class LifePusher(
             channel.bind(eventName) { event: PusherEvent ->
                 val data = event.data ?: return@bind
                 onEvent(data)
+            }
+            channel.bind(refreshName) { event: PusherEvent ->
+                val data = event.data ?: return@bind
+                onRefreshBalance(data)
             }
         } catch (t: Throwable) {
             disconnect()
@@ -81,6 +93,7 @@ class LifePusher(
         }
         boundChannel = null
         boundEvent = null
+        boundRefresh = null
         emitState(false)
     }
 

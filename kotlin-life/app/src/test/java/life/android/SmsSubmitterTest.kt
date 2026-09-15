@@ -53,11 +53,41 @@ class SmsSubmitterTest {
             val request = server.takeRequest()
             assertEquals("/api", request.path)
             assertEquals("s3cret", request.getHeader("x-sms-secret"))
+            assertNull(request.getHeader("x-mobile-secret"))
             val body = request.body.readUtf8()
             assertTrue(body.contains(""""sender":"4336""""))
             assertTrue(body.contains(""""number":"4336""""))
             assertTrue(body.contains(""""message":"Debit 1000""""))
             assertTrue(body.contains(""""timestamp":"2026-09-08T00:00:00Z""""))
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
+    fun postsPayloadWithMobileSecretToKotlin() {
+        val server = MockWebServer()
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setBody("""{"ok":true,"duplicate":false,"skipped":"credit"}"""),
+        )
+        server.start()
+        try {
+            val url = server.url("/").toString().trimEnd('/')
+            val result = SmsSubmitter().submitAsMobile(
+                baseUrl = url,
+                mobileSecret = "mobile",
+                payload = SmsPayload("GOLOMT", "GOLOMT", "credited", "2026-09-08T00:00:00Z"),
+            )
+            assertTrue(result is SmsSubmitter.Result.Accepted)
+            result as SmsSubmitter.Result.Accepted
+            assertEquals("credit", result.skipped)
+
+            val request = server.takeRequest()
+            assertEquals("/api/kotlin", request.path)
+            assertEquals("mobile", request.getHeader("x-mobile-secret"))
+            assertNull(request.getHeader("x-sms-secret"))
         } finally {
             server.shutdown()
         }

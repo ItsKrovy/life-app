@@ -7,6 +7,7 @@ import {
 } from "../types";
 import {
   latestRevenue,
+  recalculateHardLimit,
   resolveEndDate,
   resolveSpendFrom,
 } from "./revenue";
@@ -91,6 +92,14 @@ export function invertSpendable(
   return dPrev < dCand ? prev : candidate;
 }
 
+export type RetargetOptions = {
+  /**
+   * Allow remaining to go up (incoming credits). Debit SMS still refuse
+   * an increase so a salary-sized bank leftover cannot inflate this cycle.
+   */
+  allowIncrease?: boolean;
+};
+
 /**
  * Patch the latest revenue entry so survival remaining equals `remainingTarget`.
  * Does not start a new cycle.
@@ -99,6 +108,7 @@ export function retargetStartBalance(
   data: AppData,
   remainingTarget: number,
   now = new Date(),
+  opts?: RetargetOptions,
 ): AppData {
   const entry = latestRevenue(data.revenue);
   if (!entry || !data.revenue.endDate) return data;
@@ -116,8 +126,8 @@ export function retargetStartBalance(
   const absorbed = absorbedSpend(data.revenue);
   const remaining = spendableAmount(entry.amount, data.revenue) - absorbed - spent;
   const target = Math.max(0, Math.round(remainingTarget));
-  // Salary / credits must not inflate an unstarted (or still-open) cycle.
-  if (target > remaining + 1) return data;
+  // Debits must not treat a salary-sized bank leftover as this cycle's pot.
+  if (!opts?.allowIncrease && target > remaining + 1) return data;
 
   const amount = invertSpendable(target + spent + absorbed, data.revenue);
   const entries = data.revenue.entries.map((row) =>
@@ -125,4 +135,47 @@ export function retargetStartBalance(
   );
   const revenue = { ...data.revenue, entries };
   return { ...data, revenue };
+}
+
+/**
+ * Rebuild the hard daily limit from remaining cash ÷ days left.
+ * Used after a credit or a skipped SMS that moved the bank balance
+ * without logging spend, so recovery days follow the new cap.
+ */
+export function reconfigureLimitsFromRemaining(
+  data: AppData,
+  now = new Date(),
+): AppData {
+  const entry = latestRevenue(data.revenue);
+  if (!entry || !data.revenue.endDate) return data;
+  const dailyLimit = recalculateHardLimit(
+    entry.amount,
+    data.revenue.endDate,
+    data.revenue,
+    data.expenses,
+    now,
+  );
+  if (dailyLimit === data.budget.dailyLimit) return data;
+  return {
+    ...data,
+    budget: {
+      ...data.budget,
+      dailyLimit,
+      updatedAt: now.toISOString(),
+    },
+  };
+}
+
+/** Match remaining to the bank, then optionally rebuild the daily limit. */
+export function applyBankBalance(
+  data: AppData,
+  remainingTarget: number,
+  now = new Date(),
+  opts?: RetargetOptions & { reconfigureLimits?: boolean },
+): AppData {
+  let next = retargetStartBalance(data, remainingTarget, now, opts);
+  if (opts?.reconfigureLimits) {
+    next = reconfigureLimitsFromRemaining(next, now);
+  }
+  return next;
 }

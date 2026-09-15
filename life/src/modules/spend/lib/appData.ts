@@ -93,6 +93,7 @@ export function normalizeAppData(raw: unknown): AppData {
     settings: {
       currency: data.settings?.currency ?? DEFAULT_CURRENCY,
       trackingEnabled: isTrackingEnabled(data.settings),
+      smsSender: normalizeSmsSender(data.settings?.smsSender),
     },
     revenue: {
       payday,
@@ -140,6 +141,12 @@ export function normalizeAppData(raw: unknown): AppData {
     updatedAt:
       typeof data.updatedAt === 'string' ? data.updatedAt : new Date().toISOString(),
   }
+}
+
+function normalizeSmsSender(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined
+  const sender = raw.trim()
+  return sender.length > 0 ? sender : undefined
 }
 
 function normalizeSeenSmsKeys(raw: unknown): string[] | undefined {

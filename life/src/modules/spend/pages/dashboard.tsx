@@ -15,6 +15,7 @@ import { ExpenseList } from "../components/ExpenseList";
 import { LoanCard } from "../components/LoanCard";
 import { WishCard } from "../components/WishCard";
 import { PaceBanner } from "../components/PaceBanner";
+import { RefreshBalanceButton } from "../components/RefreshBalanceButton";
 import { ResetWindowDialog } from "../components/ResetWindowDialog";
 import { SelfTaxCard } from "../components/SelfTaxCard";
 import { SpendToggles, TrackingPausedBanner } from "../components/SpendToggles";
@@ -163,6 +164,7 @@ export function DashboardPage() {
         </div>
         <div className="page-header-actions">
           <SpendToggles compact />
+          <RefreshBalanceButton />
           <Link
             to="/$module/$"
             params={{ module: "spend", _splat: "expenses" }}

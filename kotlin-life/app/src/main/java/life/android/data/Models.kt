@@ -19,12 +19,19 @@ data class MobileSnapshot(
 )
 
 @Serializable
+data class RefreshBalanceEvent(
+    val sender: String = "",
+    val requestedAt: String = "",
+)
+
+@Serializable
 data class RealtimeConfig(
     val enabled: Boolean = false,
     val key: String? = null,
     val cluster: String? = null,
     val channel: String = "spend",
     val event: String = "expense-added",
+    val refreshEvent: String = "refresh-balance",
 )
 
 @Serializable
@@ -136,6 +143,7 @@ data class Budget(
 @Serializable
 data class AppSettings(
     val currency: String = "MNT",
+    val smsSender: String? = null,
 )
 
 @Serializable

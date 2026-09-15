@@ -7,6 +7,7 @@ import type { AppData, Expense } from "../types";
 
 export const SPEND_PUSHER_CHANNEL = "spend";
 export const SPEND_PUSHER_EVENT = "expense-added";
+export const SPEND_PUSHER_REFRESH_EVENT = "refresh-balance";
 const MAX_PUSHER_ADDED_EXPENSES = 20;
 /** Pusher rejects event bodies over 10KB (10240 bytes) with a 413. */
 const PUSHER_BODY_LIMIT = 10_240;
@@ -18,7 +19,32 @@ export function realtimePublicConfig() {
     cluster: pusherCluster() || null,
     channel: SPEND_PUSHER_CHANNEL,
     event: SPEND_PUSHER_EVENT,
+    refreshEvent: SPEND_PUSHER_REFRESH_EVENT,
   };
+}
+
+export type RefreshBalancePayload = {
+  sender: string;
+  requestedAt: string;
+};
+
+export async function publishRefreshBalance(sender = ""): Promise<boolean> {
+  const payload: RefreshBalancePayload = {
+    sender: sender.trim(),
+    requestedAt: new Date().toISOString(),
+  };
+  try {
+    const sent = await triggerPusher(
+      SPEND_PUSHER_CHANNEL,
+      SPEND_PUSHER_REFRESH_EVENT,
+      payload,
+    );
+    if (!sent) console.error("Pusher refresh-balance failed");
+    return sent;
+  } catch (error) {
+    console.error("Pusher refresh-balance failed", error);
+    return false;
+  }
 }
 
 export async function publishExpenseAdded(

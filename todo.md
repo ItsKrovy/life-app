@@ -1,0 +1,3 @@
+- [x] now accepts credited amounts and adjust current amount even skipped sms adjusts the balance then reconfigures the limits, recovery days.
+- [x] "Reset window" doesn't really resets when there is already spendings today, which means if i had spent 90k today and resets, it still says 2 days to recover
+- [x] need a new button called "Refresh balance" on web. it should trigger pusher to kotlin to read latest message on my phone and rebalances. if it kotlin needs whose or what contact message it should read, i could enter it in the settings

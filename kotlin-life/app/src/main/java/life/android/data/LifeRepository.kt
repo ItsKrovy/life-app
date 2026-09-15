@@ -17,6 +17,7 @@ import kotlinx.coroutines.withContext
 import life.android.notify.ExpenseNotifier
 import life.android.notify.ListenService
 import life.android.realtime.LifePusher
+import life.android.sms.SmsInbox
 import life.android.work.RefreshWorker
 import android.content.Context
 
@@ -27,6 +28,8 @@ class LifeRepository(
     private val prefs: PrefsStore,
     private val cache: SnapshotCache,
     private val notifier: ExpenseNotifier,
+    private val smsSubmitter: SmsSubmitter,
+    private val smsInbox: SmsInbox = SmsInbox(appContext),
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + io)
@@ -48,6 +51,7 @@ class LifeRepository(
 
     private val pusher = LifePusher(
         onEvent = { raw -> scope.launch { handlePusher(raw) } },
+        onRefreshBalance = { raw -> scope.launch { handleRefreshBalance(raw) } },
         onState = { connected ->
             pusherConnected = connected
             val current = _state.value
@@ -302,6 +306,47 @@ class LifeRepository(
             // fail visibly on next GET; ignore this event
         } catch (_: Exception) {
             // ignore malformed payload
+        }
+    }
+
+    private suspend fun handleRefreshBalance(raw: String) {
+        val requested = runCatching {
+            LifeJson.decodeFromString(RefreshBalanceEvent.serializer(), raw)
+        }.getOrNull()
+        val sender = requested?.sender?.trim().orEmpty().ifEmpty {
+            _state.value.snapshotOrNull()?.spend?.settings?.smsSender.orEmpty()
+        }
+        if (!smsInbox.hasReadPermission()) {
+            markRefreshError("Grant SMS read so the phone can refresh the balance")
+            return
+        }
+        val payload = withContext(io) { smsInbox.latestMatching(sender) }
+        if (payload == null) {
+            markRefreshError(
+                if (sender.isBlank()) "No bank debit/credit SMS in the inbox"
+                else "No SMS from $sender in the inbox",
+            )
+            return
+        }
+        val secret = secrets.get()
+        if (secret.isNullOrBlank()) {
+            markRefreshError("Mobile secret is missing")
+            return
+        }
+        val result = withContext(io) {
+            smsSubmitter.submitAsMobile(prefs.baseUrl, secret, payload)
+        }
+        when (result) {
+            is SmsSubmitter.Result.Accepted -> refreshInternal(fromUser = false)
+            is SmsSubmitter.Result.Rejected -> markRefreshError(result.message)
+            is SmsSubmitter.Result.Network -> markRefreshError(result.message)
+        }
+    }
+
+    private fun markRefreshError(message: String) {
+        val current = _state.value
+        if (current is LifeState.Ready) {
+            _state.value = current.copy(lastError = message, live = liveStatus(current.snapshot))
         }
     }
 

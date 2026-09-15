@@ -1,5 +1,9 @@
 import { format, parseISO, startOfDay } from "date-fns";
-import { addExpense, retargetStartBalance } from "./apply-expense";
+import {
+  addExpense,
+  applyBankBalance,
+  retargetStartBalance,
+} from "./apply-expense";
 import { applyNewBalance } from "./archive";
 import {
   DEFAULT_PAYDAY,
@@ -31,7 +35,8 @@ export type ApplySmsSkipped =
   | "ignored_remarks"
   | "tracking_off"
   | "not_debit"
-  | "unparsed";
+  | "unparsed"
+  | "credit";
 
 export type ApplySmsResult = {
   data: AppData;
@@ -221,15 +226,13 @@ export function applyDebitSms(
   }
 
   if (isIgnoredSmsRemarks(parsed.remarks)) {
-    let next: AppData = {
-      ...data,
-      seenSmsKeys: rememberSeenSmsKey(data, smsKey),
-    };
-    // Savings/self-tax left checking — keep remaining in line with the bank.
-    // MONPAPOS loan payments stay out of spendable.
-    if (isSavingsOrSelfTaxRemarks(parsed.remarks)) {
-      next = retargetStartBalance(next, Math.round(parsed.balance), now);
-    }
+    // Skipped debit still follows the bank: remaining, daily limit, recovery.
+    const next = applyBankBalance(
+      { ...data, seenSmsKeys: rememberSeenSmsKey(data, smsKey) },
+      Math.round(parsed.balance),
+      now,
+      { reconfigureLimits: true },
+    );
     return {
       data: next,
       expense: null,
@@ -239,8 +242,14 @@ export function applyDebitSms(
   }
 
   if (!isTrackingEnabled(data.settings)) {
+    const next = applyBankBalance(
+      { ...data, seenSmsKeys: rememberSeenSmsKey(data, smsKey) },
+      Math.round(parsed.balance),
+      now,
+      { reconfigureLimits: true },
+    );
     return {
-      data: { ...data, seenSmsKeys: rememberSeenSmsKey(data, smsKey) },
+      data: next,
       expense: null,
       duplicate: false,
       skipped: "tracking_off",
@@ -335,6 +344,49 @@ export function applyGoogleCreditSms(
   };
 }
 
+/**
+ * Non-salary credit: raise remaining to the bank balance and rebuild
+ * the daily limit / recovery. Does not start a cycle and does not log spend.
+ */
+export function applyCreditSms(
+  data: AppData,
+  parsed: ParsedDebit,
+  message: string,
+  now = new Date(),
+): ApplySmsResult {
+  const smsKey = smsKeyFromMessage(message);
+  if (smsKeyAlreadySeen(data, smsKey)) {
+    return {
+      data,
+      expense: findExpenseBySmsKey(data, smsKey) ?? null,
+      duplicate: true,
+    };
+  }
+
+  const snap = survivalSnapshot(data.revenue, data.expenses, now);
+  if (snap.awaitingBalance) {
+    return {
+      data: { ...data, seenSmsKeys: rememberSeenSmsKey(data, smsKey) },
+      expense: null,
+      duplicate: false,
+      skipped: "awaiting_cycle",
+    };
+  }
+
+  const next = applyBankBalance(
+    { ...data, seenSmsKeys: rememberSeenSmsKey(data, smsKey) },
+    Math.round(parsed.balance),
+    now,
+    { allowIncrease: true, reconfigureLimits: true },
+  );
+  return {
+    data: next,
+    expense: null,
+    duplicate: false,
+    skipped: "credit",
+  };
+}
+
 export function applySms(
   data: AppData,
   message: string,
@@ -345,10 +397,10 @@ export function applySms(
     if (!parsed) {
       return { data, expense: null, duplicate: false, skipped: "unparsed" };
     }
-    if (!isGoogleCreditRemarks(parsed.remarks)) {
-      return { data, expense: null, duplicate: false, skipped: "not_debit" };
+    if (isGoogleCreditRemarks(parsed.remarks)) {
+      return applyGoogleCreditSms(data, parsed, message, now);
     }
-    return applyGoogleCreditSms(data, parsed, message, now);
+    return applyCreditSms(data, parsed, message, now);
   }
 
   if (!isDebitMessage(message)) {

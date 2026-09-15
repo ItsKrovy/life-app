@@ -9,6 +9,8 @@ import {
 import { loadPlannerSettings } from "@/modules/savings/lib/planner-blob";
 import { buildMobileSnapshot } from "@/modules/spend/lib/mobile-snapshot";
 import { realtimePublicConfig } from "@/modules/spend/lib/realtime";
+import { ingestBankSms } from "@/modules/spend/lib/sms-ingest";
+import type { IncomingSms } from "@/modules/spend/lib/sms";
 import { loadSpendData } from "@/modules/spend/lib/spend-blob";
 
 function mobileSecret(): string {
@@ -80,6 +82,28 @@ export const Route = createFileRoute("/api/kotlin")({
         const denied = authorize(request);
         if (denied) return denied;
         return snapshotResponse(request);
+      },
+      POST: async ({ request }) => {
+        const denied = authorize(request);
+        if (denied) return denied;
+        if (!isDatabaseConfigured()) {
+          return json({ error: "Database not configured" }, 503);
+        }
+        let body: IncomingSms;
+        try {
+          body = (await request.json()) as IncomingSms;
+        } catch {
+          return json({ error: "invalid json" }, 400);
+        }
+        try {
+          const now = nowInTimeZone(requestTimeZone(request));
+          const ingested = await ingestBankSms(body, now);
+          return json(ingested.json, ingested.status);
+        } catch (error) {
+          const message =
+            error instanceof Error ? error.message : "Failed to apply SMS";
+          return json({ error: message }, 500);
+        }
       },
     },
   },

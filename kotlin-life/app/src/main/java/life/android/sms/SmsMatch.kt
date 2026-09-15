@@ -1,0 +1,44 @@
+package life.android.sms
+
+data class InboxSms(
+    val address: String,
+    val body: String,
+    val dateMillis: Long,
+)
+
+object SmsMatch {
+    fun looksLikeBank(body: String): Boolean {
+        val text = body.trim()
+        if (text.isEmpty()) return false
+        return text.contains("has been debited", ignoreCase = true) ||
+            text.contains("has been credited", ignoreCase = true)
+    }
+
+    fun senderMatches(address: String, filter: String): Boolean {
+        val needle = filter.trim()
+        if (needle.isEmpty()) return true
+        val hay = address.trim()
+        if (hay.contains(needle, ignoreCase = true)) return true
+        val compactHay = hay.filter { it.isLetterOrDigit() }.lowercase()
+        val compactNeedle = needle.filter { it.isLetterOrDigit() }.lowercase()
+        return compactNeedle.isNotEmpty() && compactHay.contains(compactNeedle)
+    }
+
+    /**
+     * `rows` must already be newest-first. Prefer a bank SMS from the configured
+     * sender; otherwise any bank SMS; otherwise the newest row from that sender.
+     */
+    fun pickLatest(rows: List<InboxSms>, sender: String): InboxSms? {
+        if (rows.isEmpty()) return null
+        val filter = sender.trim()
+        val bank = rows.filter { looksLikeBank(it.body) }
+        if (filter.isNotEmpty()) {
+            bank.firstOrNull { senderMatches(it.address, filter) }?.let { return it }
+        }
+        bank.firstOrNull()?.let { return it }
+        if (filter.isNotEmpty()) {
+            return rows.firstOrNull { senderMatches(it.address, filter) }
+        }
+        return null
+    }
+}

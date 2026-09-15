@@ -209,6 +209,12 @@ export function mergeAppData(args: MergeArgs<AppData>): AppData {
         remote.settings.trackingEnabled,
         newer,
       ),
+      smsSender: pickScalar(
+        base?.settings.smsSender,
+        local.settings.smsSender,
+        remote.settings.smsSender,
+        newer,
+      ),
     },
     revenue: mergeRevenue(base?.revenue, local.revenue, remote.revenue, newer),
     selfTax: mergeSelfTax(args, rate, newer),

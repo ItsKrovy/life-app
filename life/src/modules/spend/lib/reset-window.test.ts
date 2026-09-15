@@ -3,8 +3,15 @@
  */
 import { format } from "date-fns";
 import { addExpense } from "./apply-expense";
-import { confidentSpendBuffer, recoveryDays, todayRecoveryDays, totalOnDate } from "./stats";
 import { normalizeAppData } from "./appData";
+import { buildSpendView } from "./mobile-snapshot";
+import {
+  confidentSpendBuffer,
+  liveWindowExpenses,
+  recoveryDays,
+  todayRecoveryDays,
+  totalOnDate,
+} from "./stats";
 import { resetSpendWindow, resetWindowPreview } from "./reset-window";
 import { survivalSnapshot } from "./revenue";
 import { createDefaultAppData, type AppData, type RevenueEntry } from "../types";
@@ -136,11 +143,52 @@ const checks: Array<[string, boolean]> = [
   ["savings new limit is remaining ÷ days", resetSaved.budget.dailyLimit === 76_000],
 ];
 
+const shifted = addExpense(
+  cycle(),
+  {
+    amount: 90_000,
+    category: "food",
+    note: "sms",
+    date: "2026-08-01",
+    createdAt: "2026-08-01T20:00:00.000Z",
+  },
+  now,
+).data;
+const resetShifted = resetSpendWindow(shifted, { paydayKeep: 0, now });
+const shiftedSnap = survivalSnapshot(
+  resetShifted.revenue,
+  resetShifted.expenses,
+  now,
+);
+const shiftedView = buildSpendView(resetShifted, now);
+
+const afterView = buildSpendView(resetNoKeep, now);
+
 const normalized = normalizeAppData(resetKeep);
 checks.push(
   ["normalize keeps payday keep", normalized.revenue.paydayKeep === 100_000],
   ["normalize keeps absorbed spend", (normalized.revenue.absorbedSpend ?? 0) > 0],
   ["normalize keeps countSpendAfter", Boolean(normalized.revenue.countSpendAfter)],
+  [
+    "cutoff covers future-stamped sms createdAt",
+    (resetShifted.revenue.countSpendAfter ?? "") >= "2026-08-01T20:00:00.000Z",
+  ],
+  ["shifted sms remaining stays 210k", shiftedSnap.remaining === 210_000],
+  ["shifted sms window spent is 0", shiftedSnap.spentThisCycle === 0],
+  ["shifted sms today total is 0", shiftedView.todayTotal === 0],
+  [
+    "shifted sms recovery is 0",
+    todayRecoveryDays(shiftedView.todayTotal, resetShifted.budget.dailyLimit) === 0,
+  ],
+  ["reset view today total is 0", afterView.todayTotal === 0],
+  [
+    "reset view recovery is 0",
+    todayRecoveryDays(afterView.todayTotal, resetNoKeep.budget.dailyLimit) === 0,
+  ],
+  [
+    "pre-reset spend is out of the live window",
+    liveWindowExpenses(resetNoKeep.expenses, resetNoKeep.revenue).length === 0,
+  ],
 );
 
 let failed = 0;

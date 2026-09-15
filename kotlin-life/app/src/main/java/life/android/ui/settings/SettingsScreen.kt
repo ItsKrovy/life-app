@@ -76,9 +76,22 @@ fun SettingsScreen(
                 PackageManager.PERMISSION_GRANTED,
         )
     }
+    var smsReadGranted by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.READ_SMS) ==
+                PackageManager.PERMISSION_GRANTED,
+        )
+    }
     val smsPermission = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) { granted -> smsGranted = granted }
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { granted ->
+        smsGranted = granted[Manifest.permission.RECEIVE_SMS] == true ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.RECEIVE_SMS) ==
+            PackageManager.PERMISSION_GRANTED
+        smsReadGranted = granted[Manifest.permission.READ_SMS] == true ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.READ_SMS) ==
+            PackageManager.PERMISSION_GRANTED
+    }
     val ready = state as? LifeState.Ready
     val snapshot = ready?.snapshot
     Column(
@@ -174,18 +187,29 @@ fun SettingsScreen(
         LifeCard {
             Eyebrow("Bank SMS relay")
             Spacer(Modifier.height(8.dp))
-            Muted("Receives the bank debit SMS and relays it to POST /api, replacing MacroDroid. Off by default; fires only when both secrets are configured.")
+            Muted("Receives the bank debit SMS and relays it to POST /api, replacing MacroDroid. Off by default; fires only when both secrets are configured. Refresh balance on the web also needs inbox read.")
             ToggleRow(
                 "Relay bank SMS",
-                if (smsGranted) "Listening for SMS" else "SMS permission not granted",
+                when {
+                    smsGranted && smsReadGranted -> "Listening + inbox read"
+                    smsGranted -> "Listening — grant Read SMS for Refresh balance"
+                    else -> "SMS permission not granted"
+                },
                 smsToggle,
             ) {
                 smsToggle = it
                 vm.setSmsSubmit(it)
-                if (it && !smsGranted) smsPermission.launch(Manifest.permission.RECEIVE_SMS)
+                if (it && (!smsGranted || !smsReadGranted)) {
+                    smsPermission.launch(
+                        arrayOf(Manifest.permission.RECEIVE_SMS, Manifest.permission.READ_SMS),
+                    )
+                }
             }
-            if (!smsGranted) {
-                Muted("Grant SMS access so the relay can read incoming bank messages.")
+            if (!smsGranted || !smsReadGranted) {
+                Muted("Grant SMS access so the relay can receive messages and Refresh balance can read the latest bank SMS.")
+            }
+            snapshot?.spend?.settings?.smsSender?.takeIf { it.isNotBlank() }?.let { sender ->
+                Muted("Web sender filter: $sender")
             }
             Spacer(Modifier.height(10.dp))
             OutlinedTextField(

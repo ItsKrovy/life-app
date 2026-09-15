@@ -37,6 +37,7 @@ import {
   upsertCycleSavings,
 } from "../lib/savings";
 import { addExpense } from "../lib/apply-expense";
+import { requestBalanceRefresh } from "../lib/refresh-balance.functions";
 import {
   applySelfTaxOnDelete,
   applySelfTaxOnUpdate,
@@ -577,6 +578,19 @@ export function useResetSpendWindow() {
     await updateAppData((d) =>
       resetSpendWindow(d, { paydayKeep: input.paydayKeep }),
     );
+  });
+}
+
+export function useRefreshBalance() {
+  return useStoreMutation(async () => {
+    const sender = spendStore.get()?.settings?.smsSender;
+    const result = await requestBalanceRefresh({ data: { sender } });
+    if (!result.ok) {
+      throw new Error(result.error);
+    }
+    await new Promise((resolve) => window.setTimeout(resolve, 3500));
+    await pullFromCloud();
+    return result;
   });
 }
 

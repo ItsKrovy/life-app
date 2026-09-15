@@ -116,6 +116,11 @@ export interface AppSettings {
    * A new cycle turns this back on.
    */
   trackingEnabled?: boolean
+  /**
+   * Bank SMS sender to read on “Refresh balance” (name or number, e.g. GOLOMT).
+   * The phone matches inbox address against this string.
+   */
+  smsSender?: string
 }
 
 /** Running “tax myself” pot — 10% of spends, paid when you choose. */

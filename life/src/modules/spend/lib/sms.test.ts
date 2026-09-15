@@ -18,7 +18,7 @@ import {
   smsKeyFromMessage,
 } from "./sms";
 import { invertSpendable } from "./apply-expense";
-import { latestRevenue, survivalSnapshot } from "./revenue";
+import { hardLimitFromBalance, latestRevenue, survivalSnapshot } from "./revenue";
 import { spendableAmount } from "./savings";
 import { applySelfTaxOnDelete, collectSelfTax, resolveSelfTax, selfTaxOnAmount } from "./selfTax";
 import { isSavingsExpense, isSelfTaxExpense } from "../types";
@@ -216,6 +216,15 @@ const googleDebit = applySms(cycle(1_000_000), GOOGLE_DEBIT, now);
 const googleClosed = applySms(ended, GOOGLE_CREDIT, now);
 const googlePaused = applySms(paused, GOOGLE_CREDIT, now);
 const googleLeftover = applySms(cycle(1_000_000), GOOGLE_CREDIT_LEFTOVER, now);
+const CASHBACK_AFTER_SPEND =
+  "110*****02 has been credited with 50,000.00. Date: 2026-08-23. Remarks: CASH BACK Balance: 401,878.57,";
+const cashback = applySms(merchant.data, CASHBACK_AFTER_SPEND, now);
+const cashbackSnap = survivalSnapshot(
+  cashback.data.revenue,
+  cashback.data.expenses,
+  now,
+);
+const cashbackAgain = applySms(cashback.data, CASHBACK_AFTER_SPEND, now);
 
 const toSaving = applyDebitSms(cycle(1_000_000), parsedToSaving!, TO_SAVING, now);
 const toSavingSnap = survivalSnapshot(
@@ -271,7 +280,11 @@ const checks: Array<[string, boolean]> = [
   ["MONPAPOS sms is skipped", ignored.skipped === "ignored_remarks" && ignored.data.expenses.length === 0],
   ["MONPAPOS sms is remembered", (ignored.data.seenSmsKeys ?? []).length === 1],
   ["MONPAPOS does not collect self-tax", ignored.data.selfTax.accrued === 0],
-  ["MONPAPOS does not retarget remaining", monpaposSnap.remaining === 1_000_000],
+  ["MONPAPOS remaining matches bank", monpaposSnap.remaining === 351879],
+  [
+    "MONPAPOS rebuilds daily limit from remaining",
+    ignored.data.budget.dailyLimit === hardLimitFromBalance(351879, "2026-08-31", now),
+  ],
   ["to saving remarks are ignored", isSavingsOrSelfTaxRemarks("to saving") && isIgnoredSmsRemarks("to saving")],
   ["to savings remarks are ignored", isSavingsOrSelfTaxRemarks("transfer to savings")],
   ["to saving sms is skipped", toSaving.skipped === "ignored_remarks" && toSaving.data.expenses.length === 0],
@@ -280,6 +293,14 @@ const checks: Array<[string, boolean]> = [
   ["to savings sms is skipped", toSavings.skipped === "ignored_remarks" && toSavings.data.expenses.length === 0],
   ["tracking off skips merchant sms", trackingOff.skipped === "tracking_off" && trackingOff.data.expenses.length === 0],
   ["tracking off remembers sms key", (trackingOff.data.seenSmsKeys ?? []).length === 1],
+  [
+    "tracking off remaining matches bank",
+    survivalSnapshot(trackingOff.data.revenue, trackingOff.data.expenses, now).remaining === 351879,
+  ],
+  [
+    "tracking off rebuilds daily limit",
+    trackingOff.data.budget.dailyLimit === hardLimitFromBalance(351879, "2026-08-31", now),
+  ],
   ["GOOGLE credit parses", parsedGoogle?.amount === 2_400_000 && parsedGoogle?.remarks === "GOOGLE"],
   ["GOOGLE leftover parses balance", parsedGoogleLeft?.balance === 2_450_123.45],
   ["GOOGLE remarks match capitalized only", isGoogleCreditRemarks("GOOGLE PAYROLL") && !isGoogleCreditRemarks("Google")],
@@ -299,12 +320,27 @@ const checks: Array<[string, boolean]> = [
   ["GOOGLE credit turns tracking on", googleCycle.data.settings.trackingEnabled === true],
   ["GOOGLE credit remaining is the bank balance", googleSnap.remaining === 2_400_000],
   ["GOOGLE credit retry is a no-op", googleAgain.duplicate === true && googleAgain.data.archives.length === 1],
-  ["lowercase google credit is skipped", googleLower.skipped === "not_debit" && googleLower.data.archives.length === 0],
-  ["other credit is skipped", otherCredit.skipped === "not_debit"],
+  ["lowercase google credit is not a new cycle", googleLower.startedCycle !== true && googleLower.data.archives.length === 0],
+  ["lowercase google credit adjusts remaining", latestRevenue(googleLower.data.revenue)?.amount === 2_400_000],
+  ["other credit is not a new cycle", otherCredit.startedCycle !== true && otherCredit.skipped === "credit"],
+  ["other credit remaining matches bank", survivalSnapshot(otherCredit.data.revenue, otherCredit.data.expenses, now).remaining === 1_050_000],
+  [
+    "other credit rebuilds daily limit",
+    otherCredit.data.budget.dailyLimit === hardLimitFromBalance(1_050_000, "2026-08-31", now),
+  ],
+  ["other credit does not log spend", otherCredit.expense === null && otherCredit.data.expenses.length === 0],
   ["GOOGLE debit is spend not a new cycle", googleDebit.startedCycle !== true && googleDebit.expense?.note === "GOOGLE PLAY"],
   ["closed cycle GOOGLE credit starts anyway", googleClosed.startedCycle === true && googleClosed.skipped == null],
   ["tracking off GOOGLE credit starts anyway", googlePaused.startedCycle === true && googlePaused.data.settings.trackingEnabled === true],
   ["GOOGLE credit uses leftover bank balance", latestRevenue(googleLeftover.data.revenue)?.amount === 2_450_123],
+  ["cashback after spend is a credit", cashback.skipped === "credit" && cashback.expense === null],
+  ["cashback remaining matches bank", cashbackSnap.remaining === 401879],
+  ["cashback keeps the spend row", cashback.data.expenses.length === 1],
+  [
+    "cashback rebuilds daily limit from remaining",
+    cashback.data.budget.dailyLimit === hardLimitFromBalance(401879, "2026-08-31", now),
+  ],
+  ["cashback retry is a no-op", cashbackAgain.duplicate === true],
 ];
 
 let failed = 0;

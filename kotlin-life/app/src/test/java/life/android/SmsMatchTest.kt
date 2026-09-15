@@ -1,0 +1,59 @@
+package life.android
+
+import life.android.sms.InboxSms
+import life.android.sms.SmsMatch
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SmsMatchTest {
+    private val debit = InboxSms(
+        address = "GOLOMT",
+        body = "110*****02 has been debited with 10,000.00. Date: 2026-08-23. Remarks: POS UB PAY Balance: 351,878.57,",
+        dateMillis = 3,
+    )
+    private val credit = InboxSms(
+        address = "4336",
+        body = "110*****02 has been credited with 50,000.00. Date: 2026-08-23. Remarks: CASH BACK Balance: 401,878.57,",
+        dateMillis = 2,
+    )
+    private val other = InboxSms(
+        address = "GOLOMT",
+        body = "Your OTP is 123456",
+        dateMillis = 1,
+    )
+
+    @Test
+    fun detectsBankBodies() {
+        assertTrue(SmsMatch.looksLikeBank(debit.body))
+        assertTrue(SmsMatch.looksLikeBank(credit.body))
+        assertFalse(SmsMatch.looksLikeBank(other.body))
+        assertFalse(SmsMatch.looksLikeBank("  "))
+    }
+
+    @Test
+    fun senderMatchIsLoose() {
+        assertTrue(SmsMatch.senderMatches("GOLOMT", "golomt"))
+        assertTrue(SmsMatch.senderMatches("GOLOMT BANK", "GOLOMT"))
+        assertTrue(SmsMatch.senderMatches("+976-4336", "4336"))
+        assertFalse(SmsMatch.senderMatches("KHAN", "GOLOMT"))
+        assertTrue(SmsMatch.senderMatches("GOLOMT", "  "))
+    }
+
+    @Test
+    fun pickPrefersConfiguredSenderBankSms() {
+        val rows = listOf(debit, credit, other)
+        assertEquals(debit, SmsMatch.pickLatest(rows, "GOLOMT"))
+        assertEquals(credit, SmsMatch.pickLatest(rows, "4336"))
+        assertEquals(debit, SmsMatch.pickLatest(rows, ""))
+        assertNull(SmsMatch.pickLatest(emptyList(), "GOLOMT"))
+    }
+
+    @Test
+    fun pickFallsBackToAnyBankSms() {
+        val rows = listOf(credit, other)
+        assertEquals(credit, SmsMatch.pickLatest(rows, "GOLOMT"))
+    }
+}

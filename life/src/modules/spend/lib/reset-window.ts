@@ -22,6 +22,26 @@ function cashOnAccount(remaining: number, keep: number): number {
   return Math.max(0, Math.round(remaining) + Math.round(keep))
 }
 
+/**
+ * Live-window cutoff that excludes every expense already in the document.
+ *
+ * SMS rows are stamped with `nowInTimeZone()` (wall-clock fields, not UTC),
+ * so their `createdAt` can be hours ahead of `now.toISOString()`. A plain
+ * `now` cutoff would leave today's overspend in the window and keep showing
+ * recovery days after a reset.
+ */
+export function spendCutoffAfterExisting(
+  expenses: Array<{ createdAt?: string }>,
+  now = new Date(),
+): string {
+  let cutoff = now.toISOString()
+  for (const expense of expenses) {
+    const created = expense.createdAt?.trim()
+    if (created && created > cutoff) cutoff = created
+  }
+  return cutoff
+}
+
 function clampKeep(keep: number, cashNow: number): number {
   if (!Number.isFinite(keep) || keep <= 0) return 0
   return Math.min(Math.round(keep), cashNow)
@@ -107,7 +127,7 @@ export function resetSpendWindow(
   const revenue = {
     ...data.revenue,
     spendFrom: today,
-    countSpendAfter: now.toISOString(),
+    countSpendAfter: spendCutoffAfterExisting(data.expenses, now),
     paydayKeep: preview.newKeep > 0 ? preview.newKeep : undefined,
     absorbedSpend: absorbed > 0 ? absorbed : undefined,
   }

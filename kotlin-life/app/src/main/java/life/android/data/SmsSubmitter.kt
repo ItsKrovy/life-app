@@ -54,8 +54,20 @@ class SmsSubmitter(
         data class Network(val message: String) : Result()
     }
 
-    fun submit(baseUrl: String, smsSecret: String, payload: SmsPayload): Result {
-        val url = baseUrl.trim().trimEnd('/') + "/api"
+    fun submit(baseUrl: String, smsSecret: String, payload: SmsPayload): Result =
+        post(baseUrl, "/api", "x-sms-secret", smsSecret, payload)
+
+    fun submitAsMobile(baseUrl: String, mobileSecret: String, payload: SmsPayload): Result =
+        post(baseUrl, "/api/kotlin", "x-mobile-secret", mobileSecret, payload)
+
+    private fun post(
+        baseUrl: String,
+        path: String,
+        secretHeader: String,
+        secret: String,
+        payload: SmsPayload,
+    ): Result {
+        val url = baseUrl.trim().trimEnd('/') + path
         val body = try {
             LifeJson.encodeToString(SmsPayload.serializer(), payload)
                 .toRequestBody(JSON)
@@ -64,7 +76,7 @@ class SmsSubmitter(
         }
         val request = Request.Builder()
             .url(url)
-            .header("x-sms-secret", smsSecret)
+            .header(secretHeader, secret)
             .header("Accept", "application/json")
             .post(body)
             .build()

@@ -24,6 +24,7 @@ class AppContainer(context: Context) {
         prefs = prefs,
         cache = cache,
         notifier = notifier,
+        smsSubmitter = smsSubmitter,
     )
 
     fun onCreate() {
