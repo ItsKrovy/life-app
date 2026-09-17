@@ -7,6 +7,7 @@ import { sanitizeEnvValue } from "../../../lib/pusher";
 import { createDefaultAppData, type AppData, type RevenueEntry } from "../types";
 import { addExpense } from "./apply-expense";
 import { createDefaultSettings } from "../../savings/lib/defaults";
+import type { ActionLogDoc } from "./action-log";
 import {
   buildMobileSnapshot,
   buildRealtimePayload,
@@ -53,6 +54,21 @@ const withSpend = addExpense(cycle(1_000_000), {
 const view = buildSpendView(withSpend, now);
 const snapshot = buildMobileSnapshot({ spend: withSpend, now });
 const realtime = buildRealtimePayload(snapshot);
+const withLogs: ActionLogDoc = {
+  version: 1,
+  updatedAt: "2026-08-16T12:00:00.000Z",
+  entries: [
+    {
+      id: "expense-added:exp-1",
+      at: "2026-08-16T03:00:00.000Z",
+      type: "expense_added",
+      source: "ui",
+      cycleId: "rev1",
+      title: "Expense added",
+    },
+  ],
+};
+const logged = buildMobileSnapshot({ spend: withSpend, now, actionLog: withLogs });
 
 const checks: Array<[string, boolean]> = [
   ["secrets match", secretsMatch("abc", "abc")],
@@ -78,6 +94,10 @@ const checks: Array<[string, boolean]> = [
   ["self-tax accrued 10% of spend", view.selfTax.accrued === 40_000],
   ["tracking defaults on", view.trackingEnabled === true],
   ["snapshot includes raw expenses", snapshot.spend.expenses.length === 1],
+  ["snapshot action log defaults empty", snapshot.actionLog.entries.length === 0],
+  ["snapshot includes action log entries", logged.actionLog.entries.length === 1],
+  ["snapshot action log has cycle id", logged.actionLog.currentCycleId === "rev1"],
+  ["realtime omits action log", !("actionLog" in realtime)],
   ["snapshot includes budget", snapshot.spend.budget.dailyLimit === 32_258],
   ["snapshot includes revenue", snapshot.spend.revenue.endDate === "2026-08-31"],
   ["added expenses default to latest", snapshot.addedExpenses[0]?.id === "exp-1"],

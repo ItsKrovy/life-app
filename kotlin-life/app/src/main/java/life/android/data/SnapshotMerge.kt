@@ -25,6 +25,7 @@ object SnapshotMerge {
             latestExpense = incoming.latestExpense
                 ?: incoming.spend.latestExpense
                 ?: previous.latestExpense,
+            actionLog = ActionLog.merge(previous.actionLog, incoming.actionLog),
         )
     }
 
@@ -36,8 +37,11 @@ object SnapshotMerge {
         val extras = previous.spend.expenses.filter { old ->
             merged.spend.expenses.none { it.id == old.id }
         }
-        return if (extras.isEmpty()) merged
-        else merged.copy(spend = merged.spend.copy(expenses = (merged.spend.expenses + extras).sortedNewest()))
+        val withLogs = merged.copy(
+            actionLog = ActionLog.merge(previous.actionLog, incoming.actionLog),
+        )
+        return if (extras.isEmpty()) withLogs
+        else withLogs.copy(spend = withLogs.spend.copy(expenses = (withLogs.spend.expenses + extras).sortedNewest()))
     }
 
     fun newExpenseIds(previousKnown: Set<String>, snapshot: MobileSnapshot): List<String> {

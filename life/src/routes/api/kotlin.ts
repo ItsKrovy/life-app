@@ -7,6 +7,7 @@ import {
   resolveTimeZone,
 } from "@/lib/timezone";
 import { loadPlannerSettings } from "@/modules/savings/lib/planner-blob";
+import { loadActionLogs } from "@/modules/spend/lib/action-log-blob";
 import { buildMobileSnapshot } from "@/modules/spend/lib/mobile-snapshot";
 import { realtimePublicConfig } from "@/modules/spend/lib/realtime";
 import { ingestBankSms } from "@/modules/spend/lib/sms-ingest";
@@ -52,15 +53,17 @@ async function snapshotResponse(request: Request) {
     const timeZone = requestTimeZone(request);
     const instant = new Date();
     const now = nowInTimeZone(timeZone, instant);
-    const [spend, savings] = await Promise.all([
+    const [spend, savings, actionLog] = await Promise.all([
       loadSpendData(),
       loadPlannerSettings(),
+      loadActionLogs(),
     ]);
     const snapshot = buildMobileSnapshot({
       spend,
       savings,
       now,
       generatedAt: instant,
+      actionLog,
     });
     return json({
       ...snapshot,

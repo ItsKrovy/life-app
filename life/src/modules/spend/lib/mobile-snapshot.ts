@@ -38,6 +38,10 @@ import {
   wishesArePaused,
 } from "./wishes";
 import {
+  serializeActionLogForMobile,
+  type ActionLogDoc,
+} from "./action-log";
+import {
   CATEGORIES,
   DEFAULT_PAYDAY,
   getCategory,
@@ -341,6 +345,7 @@ export function buildMobileSnapshot(input: {
   now?: Date;
   generatedAt?: Date;
   addedExpenses?: Expense[];
+  actionLog?: ActionLogDoc | null;
 }) {
   const now = input.now ?? new Date();
   const view = buildSpendView(input.spend, now);
@@ -372,6 +377,10 @@ export function buildMobileSnapshot(input: {
     },
     savings: buildSavingsSnapshot(input.savings, now),
     addedExpenses: added,
+    actionLog: serializeActionLogForMobile(
+      input.actionLog ?? { version: 1, updatedAt: "", entries: [] },
+      input.spend,
+    ),
   };
 }
 

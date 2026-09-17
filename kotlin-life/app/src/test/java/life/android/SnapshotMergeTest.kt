@@ -1,5 +1,8 @@
 package life.android
 
+import life.android.data.ActionLog
+import life.android.data.ActionLogEntry
+import life.android.data.ActionLogSnapshot
 import life.android.data.BadSnapshotVersion
 import life.android.data.Expense
 import life.android.data.MobileSnapshot
@@ -72,6 +75,66 @@ class SnapshotMergeTest {
         val get = snap("2026-08-16T12:00:00Z", listOf(expense("old")))
         val merged = SnapshotMerge.mergeFullGet(local, get)
         assertTrue(merged.spend.expenses.any { it.id == "new" })
+    }
+
+    @Test
+    fun pusherEmptyLogDoesNotWipe() {
+        val logged = snap("t1", listOf(expense("a"))).copy(
+            actionLog = ActionLogSnapshot(
+                updatedAt = "2026-08-16T12:00:00Z",
+                currentCycleId = "rev-1",
+                entries = listOf(
+                    ActionLogEntry(
+                        id = "expense-added:a",
+                        at = "2026-08-16T12:00:00Z",
+                        type = "expense_added",
+                        title = "Expense added",
+                    ),
+                ),
+            ),
+        )
+        val pusher = snap("t2", listOf(expense("b")))
+        val merged = SnapshotMerge.mergeRealtime(logged, pusher)
+        assertEquals(1, merged.actionLog.entries.size)
+        assertEquals("expense-added:a", merged.actionLog.entries[0].id)
+    }
+
+    @Test
+    fun logUnionNeverDrops() {
+        val local = ActionLogSnapshot(
+            updatedAt = "t1",
+            entries = listOf(
+                ActionLogEntry("a", "t1", "expense_added", title = "A"),
+            ),
+        )
+        val remote = ActionLogSnapshot(
+            updatedAt = "t2",
+            entries = listOf(
+                ActionLogEntry("b", "t2", "cycle_started", title = "B"),
+            ),
+        )
+        val merged = ActionLog.merge(local, remote)
+        assertEquals(setOf("a", "b"), merged.entries.map { it.id }.toSet())
+        val both = ActionLog.merge(
+            ActionLogSnapshot(updatedAt = "t2", entries = local.entries + remote.entries),
+            ActionLogSnapshot(updatedAt = "t3", entries = emptyList()),
+        )
+        assertEquals(2, both.entries.size)
+    }
+
+    @Test
+    fun groupsLiveCycleFirst() {
+        val entries = listOf(
+            ActionLogEntry("s1", "2026-08-01T00:00:00Z", "cycle_started", cycleId = "old", title = "Cycle started", detail = "Aug 1 – Aug 22"),
+            ActionLogEntry("e1", "2026-08-10T00:00:00Z", "expense_added", cycleId = "old", title = "Expense added"),
+            ActionLogEntry("end", "2026-08-19T00:00:00Z", "cycle_ended", cycleId = "old", title = "Cycle ended", detail = "Aug 1 – Aug 22"),
+            ActionLogEntry("s2", "2026-08-19T00:00:01Z", "cycle_started", cycleId = "new", title = "Cycle started"),
+        )
+        val groups = ActionLog.group(entries, "new")
+        assertEquals("new", groups[0].id)
+        assertTrue(groups[0].live)
+        assertEquals("old", groups[1].id)
+        assertEquals(3, groups[1].entries.size)
     }
 
     @Test(expected = BadSnapshotVersion::class)

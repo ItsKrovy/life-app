@@ -70,6 +70,7 @@ fun ActivityScreen(
         }
     }
 
+    var pane by rememberSaveable { mutableStateOf("expenses") }
     val grouped = spend.expenses
         .sortedWith(compareByDescending<Expense> { it.date }.thenByDescending { it.createdAt })
         .filter { e ->
@@ -87,10 +88,30 @@ fun ActivityScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item {
-                Text("Activity", color = colors.text, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    if (pane == "logs") "Logs" else "Activity",
+                    color = colors.text,
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.Bold,
+                )
                 Spacer(Modifier.height(4.dp))
-                Muted("${spend.expenses.size} live expenses · newest first")
-                Spacer(Modifier.height(14.dp))
+                Muted(
+                    if (pane == "logs") "Permanent action history"
+                    else "${spend.expenses.size} live expenses · newest first",
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Chip("Expenses", pane == "expenses") { pane = "expenses" }
+                    Chip("Logs", pane == "logs") { pane = "logs" }
+                }
+                Spacer(Modifier.height(12.dp))
+            }
+            if (pane == "logs") {
+                logsItems(snapshot)
+                item { Spacer(Modifier.height(28.dp)) }
+                return@LazyColumn
+            }
+            item {
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },

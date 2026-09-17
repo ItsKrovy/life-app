@@ -59,7 +59,7 @@ Spend data is `spend/data.json` (localStorage `life:spend-v1`). Lifetime summary
 
 `GET /api/cj` recomputes lifetime summary + achievements and stores them in `spend/summary.json`. Requires header `x-cron-secret: $X_CRON_SECRET` (or `Authorization: Bearer $X_CRON_SECRET`). Rejects requests outside 00:00–00:10 Asia/Ulaanbaatar. Vercel Cron hits this path at 00:02 Mongolia time (`2 16 * * *` UTC). The `/spend/summary` page reads the cached document instead of calculating on each visit.
 
-`GET /api/kotlin` returns spend + savings plus the dashboard calculations (leftover, survival, pace, foresee, loans, …). Send `x-mobile-secret: $MOBILE_SECRET`. Send `x-timezone` (IANA id, e.g. `Asia/Ulaanbaatar`) so “today” rolls over at local midnight; default is `Asia/Ulaanbaatar`. The JSON includes `realtime.key`, `realtime.cluster`, `realtime.channel` (`spend`), and `realtime.event` (`expense-added`).
+`GET /api/kotlin` returns spend + savings plus the dashboard calculations (leftover, survival, pace, foresee, loans, …) and the append-only action log (`actionLog`). Send `x-mobile-secret: $MOBILE_SECRET`. Send `x-timezone` (IANA id, e.g. `Asia/Ulaanbaatar`) so “today” rolls over at local midnight; default is `Asia/Ulaanbaatar`. The JSON includes `realtime.key`, `realtime.cluster`, `realtime.channel` (`spend`), and `realtime.event` (`expense-added`). Pusher `expense-added` events omit the log so they stay under the 10KB cap; the Android app keeps the last GET copy until the next snapshot.
 
 The Vercel project used to be Next.js. Nitro detects Vercel during `vite build` on their CI (`VERCEL=1`). If the dashboard still has Framework Preset = Next.js, switch it to Other so it does not look for `next`.
 

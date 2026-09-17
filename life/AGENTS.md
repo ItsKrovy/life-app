@@ -21,13 +21,13 @@ Read `src/modules/types.ts` and `src/modules/registry.ts` before writing code.
 
 Use `createModuleStore` from `src/lib/module-store.ts`. Every module owns one JSON document in Postgres (`documents.pathname`):
 
-| Module   | Path                  | Notes                                      |
-|----------|-----------------------|--------------------------------------------|
-| spend    | `spend/data.json`     | Also reads legacy `finance-app:app-data`   |
-| spend    | `spend/summary.json`  | Nightly lifetime summary; `life:spend-summary-v1` |
-| spend    | `spend/logs.json`     | Append-only action log; `life:spend-logs-v1`. Never deleted. |
-| savings  | `state/planner.json`  | Old calc envelope `{ updatedAt, settings }` |
-| (new)    | `<id>/data.json`      | Envelope `{ updatedAt, data }`             |
+| Module  | Path                 | Notes                                                        |
+| ------- | -------------------- | ------------------------------------------------------------ |
+| spend   | `spend/data.json`    | Also reads legacy `finance-app:app-data`                     |
+| spend   | `spend/summary.json` | Nightly lifetime summary; `life:spend-summary-v1`            |
+| spend   | `spend/logs.json`    | Append-only action log; `life:spend-logs-v1`. Never deleted. |
+| savings | `state/planner.json` | Old calc envelope `{ updatedAt, settings }`                  |
+| (new)   | `<id>/data.json`     | Envelope `{ updatedAt, data }`                               |
 
 - Never write outside your `blobPrefix`.
 - localStorage is cache only. If cloud and local differ, ask which copy to keep.
@@ -63,7 +63,7 @@ Do not import `setPlannerSettings` from other modules.
 
 - One Vercel project. `APP_PASSWORD` gates the whole hub.
 - `DATABASE_URL` is the Supabase Postgres URI (transaction pooler is fine). `SMS_SECRET` gates `POST /api` (MacroDroid bank SMS) via header `x-sms-secret` — not the session cookie.
-- `MOBILE_SECRET` gates `GET /api/kotlin` via header `x-mobile-secret`. That route returns spend + savings plus calculated dashboard fields. Send `x-timezone` (IANA, e.g. `Asia/Ulaanbaatar`) so “today” matches the phone. New expenses trigger Pusher (`spend` / `expense-added`) when `PUSHER_*` is set.
+- `MOBILE_SECRET` gates `GET /api/kotlin` via header `x-mobile-secret`. That route returns spend + savings plus calculated dashboard fields and the append-only action log (`actionLog`). Send `x-timezone` (IANA, e.g. `Asia/Ulaanbaatar`) so “today” matches the phone. New expenses trigger Pusher (`spend` / `expense-added`) when `PUSHER_*` is set. Pusher events omit the log (too large); the phone keeps the last GET copy until the next full snapshot.
 - `X_CRON_SECRET` gates `GET /api/cj` via header `x-cron-secret` (Vercel Cron may send `Authorization: Bearer` — set `CRON_SECRET` to the same value). The handler only runs 00:00–00:10 Asia/Ulaanbaatar. Vercel cron fires at 00:02 Mongolia time (`2 16 * * *` UTC) and writes `spend/summary.json`. The summary/achievements page reads that document instead of recomputing. Each run also appends to `spend/logs.json` (the Logs page next to Summary).
 - Session cookie: `life_session`.
 - Auth runs in `src/routes/_hub.tsx` (`beforeLoad`) and on storage server functions via `authMiddleware`.
@@ -73,6 +73,4 @@ Do not import `setPlannerSettings` from other modules.
 
 - Create a fourth deploy for a new personal tracker.
 - Merge module JSON into one document.
-- Port Dota here unless the user asks.
-- Edit `finance-app/` or `calc/` for features that belong in My Personal Space.
 - Add `"use server"` / `"use client"` — this is TanStack Start, not Next.js.

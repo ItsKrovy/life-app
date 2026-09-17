@@ -16,6 +16,49 @@ data class MobileSnapshot(
     val realtime: RealtimeConfig = RealtimeConfig(),
     val timeZone: String? = null,
     val calendarDate: String? = null,
+    val actionLog: ActionLogSnapshot = ActionLogSnapshot(),
+)
+
+@Serializable
+data class ActionLogAmounts(
+    val amount: Double? = null,
+    val balance: Double? = null,
+    val spent: Double? = null,
+    val saved: Double? = null,
+    val selfTax: Double? = null,
+    val spendable: Double? = null,
+    val dailyLimit: Double? = null,
+    val remaining: Double? = null,
+    val keep: Double? = null,
+    val accrued: Double? = null,
+)
+
+@Serializable
+data class ActionLogEntry(
+    val id: String,
+    val at: String,
+    val type: String,
+    val source: String = "ui",
+    val cycleId: String? = null,
+    val title: String,
+    val detail: String? = null,
+    val amounts: ActionLogAmounts? = null,
+)
+
+@Serializable
+data class ActionLogSnapshot(
+    val updatedAt: String = "",
+    val currentCycleId: String? = null,
+    val entries: List<ActionLogEntry> = emptyList(),
+)
+
+data class ActionLogGroup(
+    val id: String,
+    val kind: String,
+    val live: Boolean,
+    val label: String,
+    val amounts: ActionLogAmounts,
+    val entries: List<ActionLogEntry>,
 )
 
 @Serializable

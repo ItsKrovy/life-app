@@ -1180,3 +1180,24 @@ export function balanceRefreshLog(input: {
     meta: { sender: input.sender ?? null, ok: input.ok },
   });
 }
+
+/** Compact log payload for GET /api/kotlin. Meta is omitted. */
+export function serializeActionLogForMobile(
+  doc: ActionLogDoc,
+  spend: AppData,
+) {
+  return {
+    updatedAt: doc.updatedAt,
+    currentCycleId: liveCycleId(spend),
+    entries: doc.entries.map((row) => ({
+      id: row.id,
+      at: row.at,
+      type: row.type,
+      source: row.source,
+      cycleId: row.cycleId,
+      title: row.title,
+      detail: row.detail,
+      amounts: row.amounts,
+    })),
+  };
+}
