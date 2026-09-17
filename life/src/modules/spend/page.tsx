@@ -1,10 +1,18 @@
 import { Link } from "@tanstack/react-router";
-import { LayoutDashboard, List, PieChart, Settings, Trophy } from "lucide-react";
+import {
+  History,
+  LayoutDashboard,
+  List,
+  PieChart,
+  Settings,
+  Trophy,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ModulePageProps } from "@/modules/types";
 import { AnalyticsPage } from "@/modules/spend/pages/analytics";
 import { DashboardPage } from "@/modules/spend/pages/dashboard";
 import { ExpensesPage } from "@/modules/spend/pages/expenses";
+import { LogsPage } from "@/modules/spend/pages/logs";
 import { SettingsPage } from "@/modules/spend/pages/settings";
 import { SummaryPage } from "@/modules/spend/pages/summary";
 import "@/modules/spend/spend.css";
@@ -23,6 +31,12 @@ const subnav = [
     label: "Summary",
     icon: Trophy,
     match: "summary",
+  },
+  {
+    href: "/spend/logs",
+    label: "Logs",
+    icon: History,
+    match: "logs",
   },
   {
     href: "/spend/settings",
@@ -79,6 +93,8 @@ export function SpendPage({ segments }: ModulePageProps) {
         <AnalyticsPage />
       ) : sub === "summary" ? (
         <SummaryPage />
+      ) : sub === "logs" ? (
+        <LogsPage />
       ) : sub === "settings" ? (
         <SettingsPage />
       ) : (

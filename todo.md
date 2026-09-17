@@ -1,3 +1,6 @@
-- [x] now accepts credited amounts and adjust current amount even skipped sms adjusts the balance then reconfigures the limits, recovery days.
-- [x] "Reset window" doesn't really resets when there is already spendings today, which means if i had spent 90k today and resets, it still says 2 days to recover
-- [x] need a new button called "Refresh balance" on web. it should trigger pusher to kotlin to read latest message on my phone and rebalances. if it kotlin needs whose or what contact message it should read, i could enter it in the settings
+- fix categories. (not yet)
+  remarks including, not exact:
+  1. paying my loan - "MONPAPOS", if amount is 20k-22k, it's BePlus service bill
+  2. transfer between my own accounts - "OORIIN DANS"
+  3. sending money to saving - "saving"
+  4. Those can be put in to Bills category: internet bill - "STARLBOM", electricity bill - "TOKI POS", Temu order - "Temu", X premium - "CORMCI", Food and Drink - "TEGSHBOM"

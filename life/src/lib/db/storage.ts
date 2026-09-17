@@ -9,7 +9,8 @@ export function isDocumentPath(pathname: string): boolean {
     pathname === "state/planner.json" ||
     pathname.startsWith("state/") ||
     pathname.endsWith("/data.json") ||
-    pathname.endsWith("/summary.json")
+    pathname.endsWith("/summary.json") ||
+    pathname.endsWith("/logs.json")
   );
 }
 

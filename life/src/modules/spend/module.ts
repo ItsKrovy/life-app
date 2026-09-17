@@ -2,6 +2,7 @@ import { Wallet } from "lucide-react";
 import type { LifeModule } from "@/modules/types";
 import { SpendPage } from "@/modules/spend/page";
 import { SpendWidget } from "@/modules/spend/widget";
+import { actionLogStore } from "@/modules/spend/lib/action-log-store";
 import { spendStore } from "@/modules/spend/lib/store";
 import { summaryStore } from "@/modules/spend/lib/summary-store";
 
@@ -16,5 +17,9 @@ export const spendModule: LifeModule = {
   Page: SpendPage,
   Widget: SpendWidget,
   hydrate: () =>
-    Promise.all([spendStore.hydrate(), summaryStore.hydrate()]).then(() => undefined),
+    Promise.all([
+      spendStore.hydrate(),
+      summaryStore.hydrate(),
+      actionLogStore.hydrate(),
+    ]).then(() => undefined),
 };

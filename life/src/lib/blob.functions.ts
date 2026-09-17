@@ -17,7 +17,7 @@ import {
   normalizePlannerSettings,
   type PlannerSettings,
 } from "@/modules/savings/lib/defaults";
-import { SPEND_BLOB_PATH } from "@/modules/spend/lib/paths";
+import { SPEND_BLOB_PATH, SPEND_LOGS_PATH } from "@/modules/spend/lib/paths";
 
 export type BlobFileMeta = {
   url: string;
@@ -297,9 +297,23 @@ export const saveJsonBlob = createServerFn({
       }
       try {
         const updatedAt = new Date();
+        let valueToSave = data.value;
+        if (data.pathname === SPEND_LOGS_PATH) {
+          const previous = await loadDocument(data.pathname);
+          const prevData = previous
+            ? parseEnvelope(previous.payload)?.data
+            : undefined;
+          const { normalizeActionLogDoc, unionActionLogDocs } = await import(
+            "@/modules/spend/lib/action-log"
+          );
+          valueToSave = unionActionLogDocs(
+            normalizeActionLogDoc(prevData),
+            normalizeActionLogDoc(data.value),
+          );
+        }
         const envelope: JsonEnvelope = {
           updatedAt: updatedAt.toISOString(),
-          data: data.value,
+          data: valueToSave,
         };
         let previousSpend: unknown;
         if (data.pathname === SPEND_BLOB_PATH) {
@@ -317,6 +331,28 @@ export const saveJsonBlob = createServerFn({
             await publishSpendIfNewExpenses(previousSpend, data.value);
           } catch (error) {
             console.error("Pusher after spend save failed", error);
+          }
+          if (previousSpend !== undefined) {
+            try {
+              const { normalizeAppData } = await import(
+                "@/modules/spend/lib/appData"
+              );
+              const { diffActionLogs } = await import(
+                "@/modules/spend/lib/action-log"
+              );
+              const { appendActionLogs } = await import(
+                "@/modules/spend/lib/action-log-blob"
+              );
+              await appendActionLogs(
+                diffActionLogs(
+                  normalizeAppData(previousSpend),
+                  normalizeAppData(data.value),
+                  { source: "ui", at: envelope.updatedAt },
+                ),
+              );
+            } catch (error) {
+              console.error("Action log after spend save failed", error);
+            }
           }
         }
         return { ok: true, updatedAt: envelope.updatedAt };

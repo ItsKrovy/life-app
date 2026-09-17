@@ -2627,3 +2627,135 @@ select:focus {
     justify-content: flex-start;
   }
 }
+
+/* Action log */
+.action-log-cycle {
+  padding: 1.15rem 1.25rem;
+}
+
+.action-log-cycle-head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.action-log-cycle-title {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.action-log-cycle-title strong {
+  font-size: 1rem;
+}
+
+.action-log-cycle .collapse-body-inner {
+  padding-top: 0.75rem;
+}
+
+.action-log-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.action-log-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.75rem;
+  align-items: start;
+  padding: 0.8rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.action-log-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.action-log-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.action-log-icon.tone-good {
+  background: rgba(52, 211, 153, 0.14);
+  color: var(--good);
+}
+
+.action-log-icon.tone-warn {
+  background: rgba(251, 191, 36, 0.14);
+  color: var(--warn);
+}
+
+.action-log-icon.tone-bad {
+  background: rgba(248, 113, 113, 0.14);
+  color: var(--bad);
+}
+
+.action-log-icon.tone-accent {
+  background: var(--accent-dim);
+  color: var(--accent);
+}
+
+.action-log-body {
+  min-width: 0;
+}
+
+.action-log-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.45rem;
+}
+
+.action-log-line strong {
+  font-size: 0.95rem;
+}
+
+.action-log-source {
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-soft);
+}
+
+.action-log-detail,
+.action-log-amounts {
+  margin: 0.15rem 0 0;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.action-log-amounts {
+  font-family: var(--mono);
+  font-size: 0.8rem;
+}
+
+.action-log-time {
+  font-size: 0.75rem;
+  color: var(--text-soft);
+  white-space: nowrap;
+  text-align: right;
+}
+
+@media (max-width: 800px) {
+  .action-log-row {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .action-log-time {
+    grid-column: 2;
+    text-align: left;
+  }
+}

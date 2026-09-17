@@ -55,7 +55,7 @@ If Blob is blocked (quota), open the hub once on a browser that still has the lo
 | `PUSHER_CLUSTER` | Pusher cluster, e.g. `ap4`. |
 | `BLOB_READ_WRITE_TOKEN` | Only for `npm run migrate:blob`. Not used by the app. |
 
-Spend data is `spend/data.json` (localStorage `life:spend-v1`). Lifetime summary/achievements are `spend/summary.json` (localStorage `life:spend-summary-v1`, written nightly then resynced like spend). Planner data is `state/planner.json`.
+Spend data is `spend/data.json` (localStorage `life:spend-v1`). Lifetime summary/achievements are `spend/summary.json` (localStorage `life:spend-summary-v1`, written nightly then resynced like spend). Action logs are `spend/logs.json` (localStorage `life:spend-logs-v1`, append-only — new cycles and Clear all data do not remove them). Planner data is `state/planner.json`.
 
 `GET /api/cj` recomputes lifetime summary + achievements and stores them in `spend/summary.json`. Requires header `x-cron-secret: $X_CRON_SECRET` (or `Authorization: Bearer $X_CRON_SECRET`). Rejects requests outside 00:00–00:10 Asia/Ulaanbaatar. Vercel Cron hits this path at 00:02 Mongolia time (`2 16 * * *` UTC). The `/spend/summary` page reads the cached document instead of calculating on each visit.
 

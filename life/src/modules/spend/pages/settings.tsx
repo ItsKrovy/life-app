@@ -504,7 +504,8 @@ export function SettingsPage() {
           <h2>Danger zone</h2>
           <p className="muted settings-desc">
             Wipe expenses, archives, budget, current balance, loans, saving-for
-            goals, and settings (local + push empty to cloud).
+            goals, and settings (local + push empty to cloud). Action logs on
+            the Logs page are kept.
           </p>
           <button
             type="button"

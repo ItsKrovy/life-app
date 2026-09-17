@@ -1,8 +1,15 @@
 import { loadPlannerSettings } from "@/modules/savings/lib/planner-blob";
+import {
+  diffActionLogs,
+  liveCycleId,
+  smsActionLog,
+  type ActionLogEntry,
+} from "./action-log";
+import { appendActionLogs } from "./action-log-blob";
 import { latestRevenue, survivalSnapshot } from "./revenue";
 import { publishExpenseAdded } from "./realtime";
 import { loadSpendData, saveSpendData } from "./spend-blob";
-import { applySms, type IncomingSms } from "./sms";
+import { applySms, smsKeyFromMessage, type IncomingSms } from "./sms";
 
 export type IngestSmsJson = {
   ok: boolean;
@@ -27,12 +34,14 @@ export async function ingestBankSms(
   const current = await loadSpendData();
   const result = applySms(current, message, now);
   if (result.skipped === "not_debit") {
+    await logSmsIngest(current, result, message, now, "skipped");
     return {
       status: 200,
       json: { ok: false, skipped: "not a debit" },
     };
   }
   if (result.skipped === "unparsed") {
+    await logSmsIngest(current, result, message, now, "skipped");
     return {
       status: 200,
       json: { ok: false, skipped: "unparsed" },
@@ -52,6 +61,13 @@ export async function ingestBankSms(
       now,
     });
   }
+  await logSmsIngest(
+    current,
+    result,
+    message,
+    now,
+    result.duplicate ? "duplicate" : result.skipped ? "skipped" : "ok",
+  );
 
   const snap = survivalSnapshot(result.data.revenue, result.data.expenses, now);
   return {
@@ -72,4 +88,46 @@ export async function ingestBankSms(
       remaining: snap.remaining,
     },
   };
+}
+
+async function logSmsIngest(
+  previous: Awaited<ReturnType<typeof loadSpendData>>,
+  result: ReturnType<typeof applySms>,
+  message: string,
+  now: Date,
+  outcome: "ok" | "duplicate" | "skipped",
+): Promise<void> {
+  try {
+    const at = now.toISOString();
+    const entries: ActionLogEntry[] = [];
+    if (outcome !== "duplicate" && result.data !== previous) {
+      entries.push(
+        ...diffActionLogs(previous, result.data, { source: "sms", at }),
+      );
+    }
+    const snap = survivalSnapshot(
+      result.data.revenue,
+      result.data.expenses,
+      now,
+    );
+    entries.push(
+      smsActionLog({
+        at,
+        smsKey: smsKeyFromMessage(message),
+        cycleId: liveCycleId(result.data) ?? liveCycleId(previous),
+        outcome,
+        skipped: result.skipped ?? null,
+        startedCycle: Boolean(result.startedCycle),
+        amount:
+          result.expense?.amount ??
+          (result.startedCycle
+            ? latestRevenue(result.data.revenue)?.amount ?? null
+            : null),
+        remaining: snap.remaining,
+      }),
+    );
+    await appendActionLogs(entries);
+  } catch (error) {
+    console.error("Action log after SMS ingest failed", error);
+  }
 }

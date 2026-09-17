@@ -1,3 +1,5 @@
+import { diffActionLogs } from "@/modules/spend/lib/action-log";
+import { recordActionLogs } from "@/modules/spend/lib/action-log-store";
 import { normalizeAppData, touch } from "@/modules/spend/lib/appData";
 import { spendStore } from "@/modules/spend/lib/store";
 import {
@@ -64,8 +66,16 @@ export function getCachedAppData(): AppData {
 export async function updateAppData(
   updater: (current: AppData) => AppData
 ): Promise<AppData> {
-  const next = touch(updater(spendStore.get()));
+  const prev = spendStore.get();
+  const next = touch(updater(prev));
   spendStore.set(next);
+  try {
+    recordActionLogs(
+      diffActionLogs(prev, next, { source: "ui", at: next.updatedAt }),
+    );
+  } catch {
+    // Logging must not block spend writes.
+  }
   return next;
 }
 
