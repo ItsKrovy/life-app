@@ -24,7 +24,7 @@ export const Route = createRootRoute({
       {
         name: "description",
         content:
-          "One place for daily spending, compound savings, and whatever you add next.",
+          "One place for daily spending, compound savings.",
       },
       { name: "application-name", content: APP_NAME },
       { name: "theme-color", content: "#09090b" },
