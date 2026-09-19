@@ -65,6 +65,7 @@ fun SettingsScreen(
     val context = LocalContext.current
     var url by rememberSaveable(prefs.baseUrl) { mutableStateOf(prefs.baseUrl) }
     var notifs by rememberSaveable { mutableStateOf(prefs.notificationsEnabled) }
+    var billReminders by rememberSaveable { mutableStateOf(prefs.billRemindersEnabled) }
     var listen by rememberSaveable { mutableStateOf(prefs.keepListening) }
     var smsToggle by rememberSaveable { mutableStateOf(prefs.smsSubmitEnabled) }
     var smsSecret by rememberSaveable { mutableStateOf("") }
@@ -170,6 +171,25 @@ fun SettingsScreen(
             ) {
                 notifs = it
                 vm.setNotifications(it)
+            }
+            ToggleRow("Bill reminders", "8:00 AM the day before, using your phone’s timezone", billReminders) {
+                billReminders = it
+                vm.setBillReminders(it)
+            }
+            if (billReminders) {
+                Muted("Bills sync in the background. Reminders also work from the last synced copy while offline.")
+                if (Build.VERSION.SDK_INT >= 31) {
+                    val alarmManager = context.getSystemService(android.app.AlarmManager::class.java)
+                    Muted(if (alarmManager.canScheduleExactAlarms()) "Exact reminder timing is allowed." else "Allow Alarms & reminders for 8:00 AM delivery. Otherwise Android may delay reminders.")
+                    OutlinedButton(onClick = {
+                        context.startActivity(android.content.Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                            android.net.Uri.parse("package:${context.packageName}")))
+                    }) { Text("Alarms & reminders") }
+                }
+                OutlinedButton(onClick = {
+                    context.startActivity(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName))
+                }) { Text("Notification permissions") }
             }
             ToggleRow(
                 "Keep listening",

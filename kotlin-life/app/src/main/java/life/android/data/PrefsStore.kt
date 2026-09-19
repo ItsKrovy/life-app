@@ -17,6 +17,10 @@ class PrefsStore(context: Context) {
             prefs.edit().putBoolean(NOTIFS, value).apply()
         }
 
+    var billRemindersEnabled: Boolean
+        get() = prefs.getBoolean("bill_reminders", true)
+        set(value) { prefs.edit().putBoolean("bill_reminders", value).apply() }
+
     var keepListening: Boolean
         get() = prefs.getBoolean(LISTEN, true)
         set(value) {

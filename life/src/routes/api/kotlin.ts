@@ -14,6 +14,8 @@ import { ingestBankSms } from "@/modules/spend/lib/sms-ingest";
 import type { IncomingSms } from "@/modules/spend/lib/sms";
 import { loadSpendData } from "@/modules/spend/lib/spend-blob";
 
+import { loadSubscriptionsData } from "@/modules/subscriptions/lib/blob";
+
 function mobileSecret(): string {
   return process.env.MOBILE_SECRET?.trim() ?? "";
 }
@@ -53,10 +55,11 @@ async function snapshotResponse(request: Request) {
     const timeZone = requestTimeZone(request);
     const instant = new Date();
     const now = nowInTimeZone(timeZone, instant);
-    const [spend, savings, actionLog] = await Promise.all([
+    const [spend, savings, actionLog, subscriptions] = await Promise.all([
       loadSpendData(),
       loadPlannerSettings(),
       loadActionLogs(),
+      loadSubscriptionsData(),
     ]);
     const snapshot = buildMobileSnapshot({
       spend,
@@ -64,6 +67,7 @@ async function snapshotResponse(request: Request) {
       now,
       generatedAt: instant,
       actionLog,
+      subscriptions,
     });
     return json({
       ...snapshot,

@@ -1,4 +1,10 @@
-import { isPusherConfigured, pusherAppKey, pusherCluster, triggerPusher } from "@/lib/pusher";
+import { loadSubscriptionsData } from "@/modules/subscriptions/lib/blob";
+import {
+  isPusherConfigured,
+  pusherAppKey,
+  pusherCluster,
+  triggerPusher,
+} from "@/lib/pusher";
 import { nowInTimeZone } from "@/lib/timezone";
 import type { PlannerSettings } from "@/modules/savings/lib/defaults";
 import { normalizeAppData } from "./appData";
@@ -58,6 +64,7 @@ export async function publishExpenseAdded(
   const instant = new Date();
   const snapshot = buildMobileSnapshot({
     spend,
+    subscriptions: await loadSubscriptionsData().catch(() => undefined),
     savings: opts?.savings,
     now: opts?.now ?? nowInTimeZone(undefined, instant),
     generatedAt: instant,
@@ -92,8 +99,8 @@ export async function publishExpenseAdded(
 function isSpendLike(value: unknown): value is { expenses: unknown[] } {
   return Boolean(
     value &&
-      typeof value === "object" &&
-      Array.isArray((value as { expenses?: unknown }).expenses),
+    typeof value === "object" &&
+    Array.isArray((value as { expenses?: unknown }).expenses),
   );
 }
 
@@ -104,7 +111,9 @@ export function expensesAddedSince(
 ): Expense[] {
   const nextExpenses = next?.expenses ?? [];
   if (nextExpenses.length === 0) return [];
-  const prevIds = new Set((previous?.expenses ?? []).map((expense) => expense.id));
+  const prevIds = new Set(
+    (previous?.expenses ?? []).map((expense) => expense.id),
+  );
   return nextExpenses.filter((expense) => !prevIds.has(expense.id));
 }
 
@@ -126,9 +135,8 @@ export async function publishSpendIfNewExpenses(
   if (added.length === 0) return false;
   let savings: PlannerSettings | null = null;
   try {
-    const { loadPlannerSettings } = await import(
-      "@/modules/savings/lib/planner-blob"
-    );
+    const { loadPlannerSettings } =
+      await import("@/modules/savings/lib/planner-blob");
     savings = await loadPlannerSettings();
   } catch {
     savings = null;

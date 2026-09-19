@@ -104,6 +104,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:id="@+id/notify_can_label"
             android:text="@string/notify_can_spend"
             android:textAllCaps="true"
             android:textAppearance="@style/TextAppearance.Compat.Notification.Info" />
@@ -162,6 +163,23 @@
             android:layout_height="wrap_content"
             android:textAppearance="@style/TextAppearance.Compat.Notification.Title" />
     </LinearLayout>
+
+    <TextView
+        android:id="@+id/notify_next_bill"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingTop="6dp"
+        android:maxLines="2"
+        android:ellipsize="end"
+        android:textAppearance="@style/TextAppearance.Compat.Notification.Info" />
+    <TextView
+        android:id="@+id/notify_bill_warning"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingTop="3dp"
+        android:maxLines="3"
+        android:ellipsize="end"
+        android:textAppearance="@style/TextAppearance.Compat.Notification.Info" />
 
     <LinearLayout
         android:id="@+id/notify_latest_row"

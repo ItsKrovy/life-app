@@ -8,6 +8,7 @@
  *
  * The hub then serves `/<id>` (and `/<id>/…`) with no new route files.
  */
+import { subscriptionsModule } from "@/modules/subscriptions/module";
 import { savingsModule } from "@/modules/savings/module";
 import { spendModule } from "@/modules/spend/module";
 import { RESERVED_MODULE_IDS, type LifeModule } from "@/modules/types";
@@ -15,6 +16,7 @@ import { RESERVED_MODULE_IDS, type LifeModule } from "@/modules/types";
 export const modules: LifeModule[] = [
   spendModule,
   savingsModule,
+  subscriptionsModule,
   // import { fastingModule } from "@/modules/fasting/module"
   // fastingModule,
 ];

@@ -7,7 +7,10 @@ import {
   Wallet,
 } from "lucide-react";
 import { endOfMonth, format, startOfMonth } from "date-fns";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
+import { subscriptionsStore } from "@/modules/subscriptions/lib/store";
+import { billAdvice } from "@/modules/subscriptions/lib/advice";
+import { BillSpendCard } from "@/modules/subscriptions/spend-card";
 import { BudgetBar } from "../components/BudgetBar";
 import { CategoryChart } from "../components/CategoryChart";
 import { DashboardTabs } from "../components/DashboardTabs";
@@ -36,7 +39,12 @@ import {
   useWishes,
 } from "../hooks/useFinance";
 import { activeLoans, soonestLoan } from "../lib/loans";
-import { activeWishes, adviseWish, pickWishToTrack, wishLabel } from "../lib/wishes";
+import {
+  activeWishes,
+  adviseWish,
+  pickWishToTrack,
+  wishLabel,
+} from "../lib/wishes";
 import { formatMoney, formatShortAmount, pluralDays } from "../lib/format";
 import { survivalSnapshot } from "../lib/revenue";
 import {
@@ -64,6 +72,11 @@ export function DashboardPage() {
   const { data: selfTax } = useSelfTax();
   const { data: allLoans = [] } = useLoans();
   const { data: allWishes = [] } = useWishes();
+  const subscriptions = useSyncExternalStore(
+    subscriptionsStore.subscribe,
+    subscriptionsStore.get,
+    subscriptionsStore.getServer,
+  );
   const resetWindow = useResetSpendWindow();
   const [resetOpen, setResetOpen] = useState(false);
   const currency = settings?.currency ?? "MNT";
@@ -117,13 +130,26 @@ export function DashboardPage() {
 
   const buffer = confidentSpendBuffer(survival, expenses, dailyLimit, now);
   const canSpend = buffer?.amount ?? 0;
+  const bills = billAdvice(
+    subscriptions,
+    muteWarnings || !buffer ? null : canSpend,
+    format(now, "yyyy-MM-dd"),
+    currency,
+  );
+  const afterBills =
+    bills.dueSoonCount > 0
+      ? bills.safeToSpend
+      : muteWarnings || !buffer
+        ? null
+        : canSpend;
   const nextWish = nextLoan
     ? null
-    : pickWishToTrack(pendingWishes, muteWarnings ? undefined : canSpend);
+    : pickWishToTrack(pendingWishes, afterBills ?? undefined);
   const leftoverAdvice = nextWish
     ? adviseWish(nextWish, {
-        leftover: muteWarnings ? undefined : canSpend,
-        dailyPlan: buffer && buffer.dailyPlan > 0 ? buffer.dailyPlan : undefined,
+        leftover: afterBills ?? undefined,
+        dailyPlan:
+          buffer && buffer.dailyPlan > 0 ? buffer.dailyPlan : undefined,
       })
     : null;
 
@@ -198,6 +224,7 @@ export function DashboardPage() {
           currency={currency}
         />
       )}
+      <BillSpendCard advice={bills} />
       <LoanCard
         loans={pendingLoans}
         currency={currency}
@@ -208,14 +235,16 @@ export function DashboardPage() {
               ? dailyLimit
               : undefined
         }
-        leftover={muteWarnings ? undefined : canSpend}
+        leftover={afterBills ?? undefined}
       />
       {pendingLoans.length === 0 && pendingWishes.length > 0 && (
         <WishCard
           wishes={pendingWishes}
           currency={currency}
-          leftover={muteWarnings ? undefined : canSpend}
-          dailyPlan={buffer && buffer.dailyPlan > 0 ? buffer.dailyPlan : undefined}
+          leftover={afterBills ?? undefined}
+          dailyPlan={
+            buffer && buffer.dailyPlan > 0 ? buffer.dailyPlan : undefined
+          }
         />
       )}
       <StatGrid
@@ -237,9 +266,9 @@ export function DashboardPage() {
               }
             />
             <StatChip
-              label="Can spend"
+              label={bills.dueSoonCount > 0 ? "After bills" : "Can spend"}
               value={
-                muteWarnings || !buffer ? "—" : formatMoney(canSpend, currency)
+                afterBills === null ? "—" : formatMoney(afterBills, currency)
               }
             />
             {selfTax.accrued > 0 && (
@@ -329,10 +358,8 @@ export function DashboardPage() {
         />
         <StatCard
           className="stat-card-featured"
-          label="Leftover"
-          value={
-            muteWarnings || !buffer ? "—" : formatMoney(canSpend, currency)
-          }
+          label={bills.dueSoonCount > 0 ? "Leftover after bills" : "Leftover"}
+          value={afterBills === null ? "—" : formatMoney(afterBills, currency)}
           hint={
             muteWarnings
               ? "Set a new current balance"
@@ -346,7 +373,8 @@ export function DashboardPage() {
                       ? undefined
                       : canSpend > 0 && buffer.expected > 0
                         ? `${formatMoney(buffer.spent, currency)} of ${formatMoney(buffer.expected, currency)} planned`
-                        : buffer.daysElapsed > 0 && buffer.spent > buffer.expected
+                        : buffer.daysElapsed > 0 &&
+                            buffer.spent > buffer.expected
                           ? "Over planned pace"
                           : "On planned pace"
           }
@@ -354,7 +382,7 @@ export function DashboardPage() {
           tone={
             muteWarnings || !buffer
               ? "default"
-              : canSpend > 0
+              : (afterBills ?? 0) > 0
                 ? "good"
                 : "default"
           }

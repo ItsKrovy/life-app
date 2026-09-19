@@ -1,3 +1,5 @@
+import { billAdvice } from "@/modules/subscriptions/lib/advice";
+import type { SubscriptionsData } from "@/modules/subscriptions/lib/types";
 import { endOfMonth, format, getDaysInMonth, startOfMonth } from "date-fns";
 import {
   dailyInterest,
@@ -37,10 +39,7 @@ import {
   pickWishToTrack,
   wishesArePaused,
 } from "./wishes";
-import {
-  serializeActionLogForMobile,
-  type ActionLogDoc,
-} from "./action-log";
+import { serializeActionLogForMobile, type ActionLogDoc } from "./action-log";
 import {
   CATEGORIES,
   DEFAULT_PAYDAY,
@@ -111,7 +110,11 @@ function latestExpense(expenses: Expense[]): Expense | null {
   );
 }
 
-export function buildSpendView(data: AppData, now = new Date()) {
+export function buildSpendView(
+  data: AppData,
+  now = new Date(),
+  subscriptions?: SubscriptionsData,
+) {
   const expenses = data.expenses;
   const budget = data.budget;
   const settings = data.settings;
@@ -168,17 +171,32 @@ export function buildSpendView(data: AppData, now = new Date()) {
 
   const buffer = confidentSpendBuffer(survival, expenses, dailyLimit, now);
   const canSpend = buffer?.amount ?? 0;
+  const bills = subscriptions
+    ? billAdvice(
+        subscriptions,
+        muteWarnings || !buffer ? null : canSpend,
+        format(now, "yyyy-MM-dd"),
+        currency,
+      )
+    : undefined;
+  const discretionary =
+    bills && bills.dueSoonCount > 0
+      ? (bills.safeToSpend ?? undefined)
+      : muteWarnings || !buffer
+        ? undefined
+        : canSpend;
   const selfTax = resolveSelfTax(data.selfTax);
   const pendingLoans = activeLoans(data.loans);
   const nextLoan = soonestLoan(pendingLoans);
   const pendingWishes = activeWishes(data.wishes);
   const nextWish = nextLoan
     ? null
-    : pickWishToTrack(pendingWishes, muteWarnings ? undefined : canSpend);
+    : pickWishToTrack(pendingWishes, discretionary);
   const leftoverAdvice = nextWish
     ? adviseWish(nextWish, {
-        leftover: muteWarnings ? undefined : canSpend,
-        dailyPlan: buffer && buffer.dailyPlan > 0 ? buffer.dailyPlan : undefined,
+        leftover: discretionary,
+        dailyPlan:
+          buffer && buffer.dailyPlan > 0 ? buffer.dailyPlan : undefined,
       })
     : null;
   const todayCovered = unusedDaysCoverToday(
@@ -196,6 +214,7 @@ export function buildSpendView(data: AppData, now = new Date()) {
         : undefined;
 
   return {
+    billAdvice: bills,
     currency,
     dailyLimit,
     trackingEnabled: isTrackingEnabled(data.settings),
@@ -232,7 +251,7 @@ export function buildSpendView(data: AppData, now = new Date()) {
       advice: pendingLoans.map((loan) => {
         const advice = adviseLoan(loan, now, {
           dailyPace: loanDailyPace,
-          leftover: muteWarnings ? undefined : canSpend,
+          leftover: discretionary,
         });
         return {
           id: loan.id,
@@ -346,9 +365,10 @@ export function buildMobileSnapshot(input: {
   generatedAt?: Date;
   addedExpenses?: Expense[];
   actionLog?: ActionLogDoc | null;
+  subscriptions?: SubscriptionsData;
 }) {
   const now = input.now ?? new Date();
-  const view = buildSpendView(input.spend, now);
+  const view = buildSpendView(input.spend, now, input.subscriptions);
   const added =
     input.addedExpenses && input.addedExpenses.length > 0
       ? input.addedExpenses
@@ -360,6 +380,21 @@ export function buildMobileSnapshot(input: {
     version: 1,
     generatedAt: (input.generatedAt ?? now).toISOString(),
     currency: view.currency,
+    bills: input.subscriptions
+      ? {
+          updatedAt: input.subscriptions.updatedAt,
+          items: input.subscriptions.bills
+            .filter((b) => !b.paused)
+            .map(({ id, name, amount, nextDue, frequency, anchorDay }) => ({
+              id,
+              name,
+              amount,
+              nextDue,
+              frequency,
+              anchorDay,
+            })),
+        }
+      : undefined,
     spend: {
       updatedAt: input.spend.updatedAt,
       ...view,
@@ -422,6 +457,7 @@ export function buildRealtimePayload(
     latestExpense: s.latestExpense,
     spend: {
       updatedAt: s.updatedAt,
+      billAdvice: s.billAdvice,
       todayTotal: s.todayTotal,
       weekTotal: s.weekTotal,
       monthTotal: s.monthTotal,

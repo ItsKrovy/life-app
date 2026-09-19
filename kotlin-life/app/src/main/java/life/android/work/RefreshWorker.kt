@@ -15,6 +15,7 @@ class RefreshWorker(
 ) : CoroutineWorker(appContext, params) {
     override suspend fun doWork(): Result {
         val app = applicationContext as? LifeApp ?: return Result.retry()
+        if (!app.container.secrets.hasSecret()) return Result.success()
         return if (app.container.repository.refreshNow()) Result.success() else Result.retry()
     }
 

@@ -17,6 +17,7 @@ class AppContainer(context: Context) {
     val api = LifeApi()
     val smsSubmitter = SmsSubmitter()
     val notifier = ExpenseNotifier(app, prefs)
+    val billReminders = life.android.notify.BillReminders(app, prefs)
     val repository = LifeRepository(
         appContext = app,
         api = api,
@@ -24,6 +25,7 @@ class AppContainer(context: Context) {
         prefs = prefs,
         cache = cache,
         notifier = notifier,
+        billReminders = billReminders,
         smsSubmitter = smsSubmitter,
     )
 

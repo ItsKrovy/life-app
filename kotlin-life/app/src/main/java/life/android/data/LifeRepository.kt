@@ -28,6 +28,7 @@ class LifeRepository(
     private val prefs: PrefsStore,
     private val cache: SnapshotCache,
     private val notifier: ExpenseNotifier,
+    private val billReminders: life.android.notify.BillReminders,
     private val smsSubmitter: SmsSubmitter,
     private val smsInbox: SmsInbox = SmsInbox(appContext),
     private val io: CoroutineDispatcher = Dispatchers.IO,
@@ -82,6 +83,7 @@ class LifeRepository(
             }
             val cached = cache.load()
             if (cached != null) {
+                billReminders.reconcile(cached)
                 knownIds = cached.allExpenseIds()
                 _state.value = LifeState.Loading(cached)
                 connectPusher(cached.realtime)
@@ -154,7 +156,10 @@ class LifeRepository(
     suspend fun refreshNow(): Boolean = refreshInternal(fromUser = false)
 
     fun onResume() {
-        if (secrets.hasSecret()) refresh()
+        if (secrets.hasSecret()) {
+            billReminders.reconcile(_state.value.snapshotOrNull() ?: cache.load())
+            refresh()
+        }
     }
 
     fun ensureRealtime() {
@@ -163,6 +168,8 @@ class LifeRepository(
     }
 
     fun clearSecret() {
+        billReminders.clear()
+        RefreshWorker.cancel(appContext)
         secrets.clear()
         cache.clear()
         knownIds = emptySet()
@@ -190,7 +197,7 @@ class LifeRepository(
             RefreshWorker.schedule(appContext)
             ListenService.start(appContext)
         } else {
-            RefreshWorker.cancel(appContext)
+            if (!prefs.billRemindersEnabled) RefreshWorker.cancel(appContext)
             ListenService.stop(appContext)
         }
     }
@@ -207,6 +214,7 @@ class LifeRepository(
         }
         val result = withContext(io) { api.fetch(prefs.baseUrl, secret) }
         _refreshing.value = false
+        if (secrets.get() != secret) return false
         return when (result) {
             is ApiResult.Ok -> {
                 ingest(result.snapshot, fromPusher = false, fromCache = false)
@@ -214,6 +222,7 @@ class LifeRepository(
             }
             is ApiResult.HttpError -> {
                 if (result.unauthorized) {
+                    billReminders.cancel()
                     _state.value = LifeState.UnlockFailed("Wrong secret", wrongSecret = true)
                     false
                 } else {
@@ -277,6 +286,8 @@ class LifeRepository(
         val newIds = SnapshotMerge.newExpenseIds(knownIds, merged)
         knownIds = knownIds + merged.allExpenseIds()
         cache.save(merged)
+        billReminders.reconcile(merged)
+        if (prefs.billRemindersEnabled || prefs.keepListening) RefreshWorker.schedule(appContext)
         connectPusher(merged.realtime)
         val live = liveStatus(merged)
         _state.value = LifeState.Ready(
@@ -364,8 +375,9 @@ class LifeRepository(
     }
 
     private fun startListeningIfEnabled() {
-        if (!prefs.keepListening || !secrets.hasSecret()) return
-        runCatching { RefreshWorker.schedule(appContext) }
+        if (!secrets.hasSecret()) return
+        if (prefs.keepListening || prefs.billRemindersEnabled) runCatching { RefreshWorker.schedule(appContext) }
+        if (!prefs.keepListening) return
         main.post { ListenService.start(appContext) }
     }
 
@@ -381,7 +393,7 @@ class LifeRepository(
             while (isActive) {
                 delay(45_000)
                 val snap = _state.value.snapshotOrNull()
-                val shouldPoll = snap == null || !snap.realtime.enabled || !pusherConnected
+                val shouldPoll = prefs.billRemindersEnabled || snap == null || !snap.realtime.enabled || !pusherConnected
                 if (shouldPoll && secrets.hasSecret()) {
                     refreshInternal(fromUser = false)
                 }

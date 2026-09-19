@@ -108,6 +108,8 @@ fun HomeScreen(
                 }
             }
 
+            life.android.ui.components.BillsCard(spend.billAdvice)
+
             val savings = snapshot.savings
             if (savings != null) {
                 LifeCard(onClick = onOpenSavings) {

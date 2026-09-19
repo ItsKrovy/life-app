@@ -17,11 +17,13 @@ object SnapshotMerge {
         return incoming.copy(
             spend = incoming.spend.copy(
                 expenses = expenses,
+                billAdvice = incoming.spend.billAdvice ?: previous.spend.billAdvice?.copy(leftover = null, shortfall = null, safeToSpend = null),
                 latestExpense = incoming.latestExpense
                     ?: incoming.spend.latestExpense
                     ?: previous.spend.latestExpense,
             ),
             savings = savings,
+            bills = incoming.bills ?: previous.bills,
             latestExpense = incoming.latestExpense
                 ?: incoming.spend.latestExpense
                 ?: previous.latestExpense,
@@ -38,6 +40,12 @@ object SnapshotMerge {
             merged.spend.expenses.none { it.id == old.id }
         }
         val withLogs = merged.copy(
+            bills = incoming.bills,
+            // A full response owns bill edits/deletions; a later expense event may
+            // own newer spending numbers, so do not claim coverage using older funds.
+            spend = merged.spend.copy(billAdvice = if (newerRealtime)
+                incoming.spend.billAdvice?.copy(leftover = null, shortfall = null, safeToSpend = null)
+                else incoming.spend.billAdvice),
             actionLog = ActionLog.merge(previous.actionLog, incoming.actionLog),
         )
         return if (extras.isEmpty()) withLogs

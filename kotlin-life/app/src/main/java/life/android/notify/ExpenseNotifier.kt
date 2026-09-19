@@ -124,7 +124,7 @@ class ExpenseNotifier(
         silent: Boolean,
     ): Notification {
         val spent = board?.spent ?: context.getString(R.string.listen_title)
-        val line = board?.delta ?: context.getString(R.string.listen_text)
+        val line = board?.nextBill ?: board?.delta ?: context.getString(R.string.listen_text)
         val color = if (board?.overspend == true) {
             ContextCompat.getColor(context, R.color.notify_bad)
         } else {
@@ -165,10 +165,12 @@ class ExpenseNotifier(
 
     private fun plainBody(board: NotifyBoard): String = listOfNotNull(
         board.headline,
+        board.nextBill,
+        board.billWarning,
         "${context.getString(R.string.notify_you_spent)}  ${board.spent}",
         board.limit?.let { "${context.getString(R.string.notify_daily_limit)}  $it" },
         board.delta,
-        board.canSpend?.let { "${context.getString(R.string.notify_can_spend)}  $it" },
+        board.canSpend?.let { "${if (board.billsReserved) "After bills" else context.getString(R.string.notify_can_spend)}  $it" },
         board.remaining?.let { "${context.getString(R.string.notify_remaining)}  $it" },
         board.daysLeft?.let { "${context.getString(R.string.notify_days_left)}  $it" },
         listOfNotNull(board.latestLabel, board.latestAmount).joinToString("  ").ifBlank { null },
@@ -177,7 +179,8 @@ class ExpenseNotifier(
     private fun compactViews(board: NotifyBoard, peek: Boolean): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.notification_compact)
         views.setTextViewText(R.id.notify_spent, board.spent)
-        if (peek) {
+        bindOptionalRow(views, R.id.notify_next_bill, R.id.notify_next_bill, board.nextBill)
+        if (peek || board.nextBill != null) {
             views.setViewVisibility(R.id.notify_limit_row, View.GONE)
             return views
         }
@@ -194,6 +197,9 @@ class ExpenseNotifier(
 
     private fun expandedViews(board: NotifyBoard): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.notification_expanded)
+        bindOptionalRow(views, R.id.notify_next_bill, R.id.notify_next_bill, board.nextBill)
+        bindOptionalRow(views, R.id.notify_bill_warning, R.id.notify_bill_warning, board.billWarning, NotifyTone.Warn)
+        views.setTextViewText(R.id.notify_can_label, if (board.billsReserved) "AFTER BILLS" else context.getString(R.string.notify_can_spend))
         if (board.headline.isNullOrBlank()) {
             views.setViewVisibility(R.id.notify_headline, View.GONE)
         } else {

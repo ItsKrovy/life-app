@@ -51,11 +51,19 @@ class LifeViewModel(private val container: AppContainer) : ViewModel() {
 
     fun setKeepListening(enabled: Boolean) {
         container.repository.setKeepListening(enabled)
-        if (enabled) RefreshWorker.schedule(container.app) else RefreshWorker.cancel(container.app)
+    }
+
+    fun setBillReminders(enabled: Boolean) {
+        container.prefs.billRemindersEnabled = enabled
+        if (container.secrets.hasSecret()) container.billReminders.reconcile(container.cache.load())
+        if (container.secrets.hasSecret() && (enabled || container.prefs.keepListening)) RefreshWorker.schedule(container.app)
+        else RefreshWorker.cancel(container.app)
     }
 
     fun setBaseUrl(url: String) {
-        container.prefs.baseUrl = url.ifBlank { DEFAULT_BASE_URL }
+        val next = url.ifBlank { DEFAULT_BASE_URL }.trim().trimEnd('/')
+        if (next != container.prefs.baseUrl) container.repository.clearSecret()
+        container.prefs.baseUrl = next
     }
 
     fun useProduction() = setBaseUrl(DEFAULT_BASE_URL)

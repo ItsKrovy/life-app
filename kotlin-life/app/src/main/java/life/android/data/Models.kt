@@ -17,6 +17,7 @@ data class MobileSnapshot(
     val timeZone: String? = null,
     val calendarDate: String? = null,
     val actionLog: ActionLogSnapshot = ActionLogSnapshot(),
+    val bills: BillsSnapshot? = null,
 )
 
 @Serializable
@@ -295,6 +296,7 @@ data class ArchiveSummary(
 
 @Serializable
 data class SpendSnapshot(
+    val billAdvice: BillAdvice? = null,
     val updatedAt: String = "",
     val currency: String = "MNT",
     val dailyLimit: Double = 0.0,
@@ -416,3 +418,40 @@ fun MobileSnapshot.expenseById(id: String): Expense? {
     spend.latestExpense?.takeIf { it.id == id }?.let { return it }
     return spend.expenses.find { it.id == id }
 }
+
+@Serializable
+data class BillSummary(
+    val id: String,
+    val name: String,
+    val amount: Double,
+    val nextDue: String,
+)
+
+@Serializable
+data class BillAdvice(
+    val asOf: String,
+    val through: String,
+    val next: BillSummary? = null,
+    val dueSoonTotal: Double = 0.0,
+    val dueSoonCount: Int = 0,
+    val overdueCount: Int = 0,
+    val leftover: Double? = null,
+    val shortfall: Double? = null,
+    val safeToSpend: Double? = null,
+)
+
+@Serializable
+data class ScheduledBill(
+    val id: String,
+    val name: String,
+    val amount: Double,
+    val nextDue: String,
+    val frequency: String = "monthly",
+    val anchorDay: Int = 1,
+)
+
+@Serializable
+data class BillsSnapshot(
+    val updatedAt: String = "",
+    val items: List<ScheduledBill> = emptyList(),
+)

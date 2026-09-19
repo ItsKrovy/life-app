@@ -19,6 +19,9 @@ data class NotifyBoard(
     val headline: String? = null,
     val overspend: Boolean = false,
     val progress: Int = 0,
+    val nextBill: String? = null,
+    val billWarning: String? = null,
+    val billsReserved: Boolean = false,
 ) {
     val hasLimit: Boolean get() = limit != null
 }
@@ -29,7 +32,8 @@ object NotifyCopy {
         val currency = snapshot.currency
         val over = isOverToday(spend)
         val covered = over && spend.todayCovered
-        val can = spend.canSpend?.takeIf { spend.leftover != null }
+        val reservesBills = (spend.billAdvice?.dueSoonCount ?: 0) > 0
+        val can = if (reservesBills) spend.billAdvice?.safeToSpend else spend.canSpend?.takeIf { spend.leftover != null }
         val latest = spend.latestExpense
         val cat = latest?.let { spend.categories.findCategory(it.category) }
         val progress = if (spend.hasHardLimit && spend.dailyLimit > 0) {
@@ -63,6 +67,9 @@ object NotifyCopy {
             headline = headline,
             overspend = over && !covered,
             progress = progress,
+            nextBill = BillCopy.nextLine(spend.billAdvice),
+            billWarning = BillCopy.warning(spend.billAdvice),
+            billsReserved = reservesBills,
         )
     }
 

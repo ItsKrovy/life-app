@@ -93,6 +93,7 @@ fun SpendScreen(
                 TextButton(onClick = onOpenActivity) { Text("All expenses", color = colors.accent) }
             }
 
+            life.android.ui.components.BillsCard(spend.billAdvice)
             SurvivalBlock(spend, currency)
             ForeseeBlock(spend, currency)
             LoanOrWishBlock(spend, currency)
@@ -129,11 +130,12 @@ fun SpendScreen(
                 )
             }
             LifeCard(glow = true, tone = if (spend.canSpend != null && (spend.canSpend) > 0) Tone.Good else Tone.Default) {
-                Eyebrow("Leftover / can spend")
+                Eyebrow(if ((spend.billAdvice?.dueSoonCount ?: 0) > 0) "Leftover before bills" else "Leftover / can spend")
                 Spacer(Modifier.height(8.dp))
                 MoneyText(Copy.leftoverValue(spend), size = 30.sp, color = if (spend.canSpend != null && spend.canSpend > 0) colors.good else colors.text)
                 Spacer(Modifier.height(4.dp))
                 Muted(Copy.leftoverHint(spend))
+                life.android.data.BillCopy.warning(spend.billAdvice)?.let { Muted(it) }
             }
 
             PaceBlock(spend)
@@ -414,7 +416,7 @@ private fun LoanOrWishBlock(spend: SpendSnapshot, currency: String) {
         }
         return
     }
-    val leftover = spend.canSpend ?: 0.0
+    val leftover = if ((spend.billAdvice?.dueSoonCount ?: 0) > 0) spend.billAdvice?.safeToSpend ?: 0.0 else spend.canSpend ?: 0.0
     val progress = if (next.amount > 0) (kotlin.math.max(0.0, leftover) / next.amount).toFloat() else 0f
     LifeCard {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -423,11 +425,11 @@ private fun LoanOrWishBlock(spend: SpendSnapshot, currency: String) {
                 Eyebrow("Saving for")
                 Text(next.name, color = colors.text, fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
                 Spacer(Modifier.height(4.dp))
-                Muted(wishAdvice?.let { Copy.wishTip(it, currency) } ?: Money.format(next.amount, currency))
+                Muted(if ((spend.billAdvice?.dueSoonCount ?: 0) > 0) "${Money.format(leftover, currency)} available after bills" else wishAdvice?.let { Copy.wishTip(it, currency) } ?: Money.format(next.amount, currency))
             }
         }
         Spacer(Modifier.height(12.dp))
-        ProgressTrack(progress, tone = if (wishAdvice?.leftoverCovers == true) Tone.Good else Tone.Accent)
+        ProgressTrack(progress, tone = if (leftover >= next.amount) Tone.Good else Tone.Accent)
         Spacer(Modifier.height(6.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Muted("${Money.format(kotlin.math.max(0.0, leftover), currency)} leftover")

@@ -110,3 +110,14 @@ Set it up in **Settings → Bank SMS relay**: toggle on, grant SMS access when p
 ## Package
 
 `life.android` · minSdk 26 · targetSdk 35
+
+## Bills and spending advice (1.2)
+
+Deploy the matching web API, then refresh the app to sync bills created in the web hub. The optional `bills` snapshot contains active recurring schedules. `spend.billAdvice` contains server-computed reservations for all unpaid occurrences through the next seven days, including overdue cycles. Bills are denominated in MNT; coverage is unknown when the spending balance is unavailable or uses a different currency. Raw balance and spending history stay unchanged. The notification's “After bills” amount and wish/loan advice use the remaining discretionary money.
+
+- **Settings → Bill reminders** defaults on independently of expense notifications and Keep listening. Notifications open Spend. Allow notification permission and **Alarms & reminders** for an exact 8:00 AM reminder the day before, in the phone's current timezone. Without exact-alarm access, Android can delay delivery.
+- A daily AlarmManager wake-up works from the last synced schedules, including monthly/yearly recurrence and month-end dates. Reminders deduplicate by bill and due date. A same-day catch-up runs after 8 AM if the phone/app was unavailable at the scheduled time. Paid, paused, and deleted bills stop reminding after sync. Offline edits on another device cannot be known until the next sync.
+- Boot, app updates, clock/timezone changes, and exact-alarm permission grants restore scheduling. Clearing the secret or disabling bill reminders cancels reminders. Periodic WorkManager refresh continues with bill reminders enabled even if Keep listening is off. Full snapshots are cached atomically; trimmed Pusher events preserve schedules but do not reuse stale coverage calculations.
+- Bill amounts are estimates; mark a bill paid in the web hub once it clears. Recording a bill payment does not automatically add a Spend transaction, avoiding duplicate bank-SMS expenses.
+
+Validation: `./gradlew :app:testDebugUnitTest :app:assembleRelease`. Device-level alarm delivery still depends on Android notification settings, exact-alarm access, and the app not being force-stopped.

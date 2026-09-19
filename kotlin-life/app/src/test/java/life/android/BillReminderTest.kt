@@ -1,0 +1,87 @@
+package life.android
+
+import life.android.data.*
+import org.junit.Assert.*
+import org.junit.Test
+import java.time.ZonedDateTime
+
+class BillReminderTest {
+    private val electricity = ScheduledBill("power", "Electricity", 150000.0, "2026-09-20", "monthly", 20)
+    private val advice = BillAdvice("2026-09-19", "2026-09-26", BillSummary("power", "Electricity", 150000.0, "2026-09-20"), 150000.0, 1, 0, 50000.0, 100000.0, 0.0)
+    private fun snap(advice: BillAdvice? = this.advice, bills: BillsSnapshot? = BillsSnapshot(items = listOf(electricity))) = MobileSnapshot(
+        ok = true, version = 1, generatedAt = "2026-09-19T00:00:00Z", currency = "MNT",
+        spend = SpendSnapshot(canSpend = 50000.0, leftover = Leftover(50000.0, 100000.0, 50000.0, 2, 50000.0), billAdvice = advice), bills = bills,
+    )
+
+    @Test fun reminderIsAtEightOnDayBeforeInLocalZone() {
+        val before = ZonedDateTime.parse("2026-09-19T07:59:00+08:00[Asia/Ulaanbaatar]")
+        val atEight = before.withHour(8).withMinute(0)
+        assertEquals(atEight, BillReminderPlan.nextAlarm(before))
+        assertTrue(BillReminderPlan.dueTomorrow(listOf(electricity), before).isEmpty())
+        assertEquals(listOf(electricity), BillReminderPlan.dueTomorrow(listOf(electricity), atEight))
+        assertEquals(atEight.plusDays(1), BillReminderPlan.nextAlarm(atEight))
+        assertTrue(BillReminderPlan.dueTomorrow(listOf(electricity), atEight.plusDays(1)).isEmpty())
+    }
+
+    @Test fun schedulesCalendarEightAcrossDaylightSavingAndYearBoundary() {
+        val beforeDst = ZonedDateTime.parse("2026-03-07T09:00:00-05:00[America/New_York]")
+        assertEquals("2026-03-08T08:00-04:00[America/New_York]", BillReminderPlan.nextAlarm(beforeDst).toString())
+        val december = ZonedDateTime.parse("2026-12-31T09:00:00+08:00[Asia/Ulaanbaatar]")
+        assertEquals(2027, BillReminderPlan.nextAlarm(december).year)
+        assertEquals(8, BillReminderPlan.nextAlarm(december).hour)
+    }
+
+    @Test fun recurrenceHandlesMonthEndsLeapYearsAndMultipleBills() {
+        val monthEnd = electricity.copy(nextDue = "2024-01-31", anchorDay = 31)
+        val now = ZonedDateTime.parse("2024-02-28T08:00:00+08:00[Asia/Ulaanbaatar]")
+        assertEquals(2, BillReminderPlan.dueTomorrow(listOf(monthEnd, monthEnd.copy(id = "internet")), now).size)
+        val annual = electricity.copy(nextDue = "2024-02-29", anchorDay = 29, frequency = "yearly")
+        assertEquals(listOf(annual), BillReminderPlan.dueTomorrow(listOf(annual), ZonedDateTime.parse("2025-02-27T08:00:00+08:00[Asia/Ulaanbaatar]")))
+        assertTrue(BillReminderPlan.dueTomorrow(listOf(annual), ZonedDateTime.parse("2025-03-28T08:00:00+08:00[Asia/Ulaanbaatar]")).isEmpty())
+    }
+
+    @Test fun paidOrRemovedBillsNoLongerRemindAndKeysIdentifyCycles() {
+        val now = ZonedDateTime.parse("2026-09-19T08:00:00+08:00[Asia/Ulaanbaatar]")
+        assertTrue(BillReminderPlan.dueTomorrow(listOf(electricity.copy(nextDue = "2026-10-20")), now).isEmpty())
+        assertTrue(BillReminderPlan.dueTomorrow(emptyList(), now).isEmpty())
+        assertNotEquals(BillReminderPlan.deliveryKey(electricity, now.toLocalDate()), BillReminderPlan.deliveryKey(electricity, now.toLocalDate().plusMonths(1)))
+        assertTrue(BillReminderPlan.dueTomorrow(listOf(electricity.copy(nextDue = "broken")), now).isEmpty())
+    }
+
+    @Test fun notificationIncludesNextBillAndShortfallInsteadOfSpendableSurplus() {
+        val board = NotifyCopy.dashboard(snap())
+        assertEquals("Next Bill: Electricity on Sep 20 - ₮150,000", board.nextBill)
+        assertTrue(board.billWarning!!.contains("won't cover"))
+        assertTrue(board.billWarning!!.contains("₮100,000"))
+        assertEquals("₮0", board.canSpend)
+        assertTrue(board.billsReserved)
+        assertTrue(BillCopy.warning(advice.copy(shortfall = null))!!.contains("Update"))
+        assertFalse(BillCopy.warning(advice.copy(shortfall = 0.0, safeToSpend = 50000.0))!!.contains("won't cover"))
+    }
+
+    @Test fun partialRealtimeRetainsScheduleButInvalidatesMissingCoverageAndFullGetClearsBills() {
+        val old = snap()
+        val partial = snap(advice = null, bills = null).copy(generatedAt = "2026-09-19T00:01:00Z")
+        val merged = SnapshotMerge.mergeRealtime(old, partial)
+        assertEquals(old.bills, merged.bills)
+        assertNull(merged.spend.billAdvice?.safeToSpend)
+        val full = snap(advice = advice.copy(next = null, dueSoonCount = 0), bills = BillsSnapshot()).copy(generatedAt = "2026-09-19T00:02:00Z")
+        assertTrue(SnapshotMerge.mergeFullGet(merged, full).bills!!.items.isEmpty())
+    }
+
+    @Test fun fullGetDoesNotResurrectPaidBillsWhenAnExpenseEventIsNewer() {
+        val realtime = snap().copy(generatedAt = "2026-09-19T00:02:00Z")
+        val full = snap(advice = advice.copy(next = null, dueSoonCount = 0), bills = BillsSnapshot())
+        val merged = SnapshotMerge.mergeFullGet(realtime, full)
+        assertNull(merged.spend.billAdvice?.next)
+        assertNull(merged.spend.billAdvice?.safeToSpend)
+        assertTrue(merged.bills!!.items.isEmpty())
+    }
+
+    @Test fun oldSnapshotsDecodeWithoutBillFields() {
+        val old = """{"ok":true,"version":1,"generatedAt":"t","currency":"MNT","spend":{}}"""
+        val decoded = LifeJson.decodeFromString(MobileSnapshot.serializer(), old)
+        assertNull(decoded.bills)
+        assertNull(decoded.spend.billAdvice)
+    }
+}
