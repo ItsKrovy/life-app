@@ -23,6 +23,7 @@ import { subscriptionsStore } from "@/modules/subscriptions/lib/store";
 import { billAdvice } from "@/modules/subscriptions/lib/advice";
 import { BillSpendCard } from "@/modules/subscriptions/spend-card";
 import { ForeseeSlider } from "../components/ForeseeSlider";
+import { AddExpenseDialog } from "../components/AddExpenseDialog";
 import { LoanCard } from "../components/LoanCard";
 import { OverviewCard, type OverviewMetric } from "../components/OverviewCard";
 import { PaceBanner } from "../components/PaceBanner";
@@ -80,6 +81,7 @@ export function DashboardPage() {
   );
   const resetWindow = useResetSpendWindow();
   const [resetOpen, setResetOpen] = useState(false);
+  const [expenseOpen, setExpenseOpen] = useState(false);
   const [foreseeDay, setForeseeDay] = useState(1);
   const currency = settings?.currency ?? "MNT";
   const now = new Date();
@@ -347,15 +349,23 @@ export function DashboardPage() {
         <div className="page-header-actions">
           <SpendToggles compact />
           <RefreshBalanceButton />
-          <Link
-            to="/$module/$"
-            params={{ module: "spend", _splat: "expenses" }}
+          <button
+            type="button"
             className="btn primary v2-add-expense"
+            onClick={() => setExpenseOpen(true)}
           >
             <Plus size={17} /> Add expense
-          </Link>
+          </button>
         </div>
       </header>
+
+      {foreseePoints.length > 1 && (
+        <ForeseeSlider
+          points={foreseePoints}
+          value={selectedForeseeDay}
+          onChange={setForeseeDay}
+        />
+      )}
 
       <SavingsReminders />
       <TrackingPausedBanner />
@@ -405,14 +415,6 @@ export function DashboardPage() {
           ) : undefined
         }
       />
-
-      {foreseePoints.length > 1 && (
-        <ForeseeSlider
-          points={foreseePoints}
-          value={selectedForeseeDay}
-          onChange={setForeseeDay}
-        />
-      )}
 
       {!isForeseeMode && (
         <PaceBanner
@@ -489,6 +491,7 @@ export function DashboardPage() {
           });
         }}
       />
+      <AddExpenseDialog open={expenseOpen} onOpenChange={setExpenseOpen} />
     </div>
   );
 }

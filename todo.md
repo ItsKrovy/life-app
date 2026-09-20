@@ -1,2 +1,7 @@
-- [x] Implemented in `life-v2`: top of the spending, add a reminder when it's a new month. example, oct 1st it reminds me "It's a new month, check the interest amount of the saving and enter here: 15,000 - Add" until i add amounts, it shows that remind indefinitely
-- [x] Implemented in `life-v2`: top of the spending, add a reminder when it's a new payday. example, right after payday/new cycle, "Have you send the amount to your savings? Amount: "150k + self-tax" - Add" until i add amounts, it shows that remind indefinitely
+life-v2:
+
+- i can't see the skip button on the saving reminder logo, i can see it only when i hover over
+- remove "Log spending" component and make a dialog that does it. "Add expense" should not redirect, it should open dialog to do it
+- a bug where i switch tabs and "Today" looks like selected all the time
+- remove "Analytics" tab
+- bring "Foresee days" slider to the top. when i slide, warning appears and pushes every component to the bottom, so change the warning to something like toaster, so it doesn't misalign components

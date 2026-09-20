@@ -3,7 +3,6 @@ import {
   History,
   LayoutDashboard,
   List,
-  PieChart,
   Settings,
   Trophy,
 } from "lucide-react";
@@ -20,12 +19,6 @@ import "@/modules/spend/spend.css";
 const subnav = [
   { href: "/spend", label: "Today", icon: LayoutDashboard, match: "" },
   { href: "/spend/expenses", label: "Expenses", icon: List, match: "expenses" },
-  {
-    href: "/spend/analytics",
-    label: "Analytics",
-    icon: PieChart,
-    match: "analytics",
-  },
   {
     href: "/spend/summary",
     label: "Summary",
@@ -62,6 +55,7 @@ export function SpendPage({ segments }: ModulePageProps) {
                 key={item.href}
                 to="/$module"
                 params={{ module: "spend" }}
+                activeOptions={{ exact: true }}
                 className={className}
               >
                 <Icon className="h-3.5 w-3.5" />

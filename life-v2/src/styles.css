@@ -1138,6 +1138,9 @@ html.light .bg-black\/20 {
 .v2-action-center .v2-reminder-entry button {
   color: var(--card);
 }
+.v2-action-center .v2-reminder-entry .v2-reminder-skip {
+  color: var(--muted);
+}
 .border-violet-400 {
   border-color: var(--accent);
 }

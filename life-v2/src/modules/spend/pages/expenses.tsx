@@ -1,7 +1,6 @@
 import { Archive } from 'lucide-react'
 import { format, parseISO } from 'date-fns'
 import { Collapsible } from '../components/Collapsible'
-import { ExpenseForm } from '../components/ExpenseForm'
 import { ExpenseList } from '../components/ExpenseList'
 import { SelfTaxCard } from '../components/SelfTaxCard'
 import { TrackingPausedBanner } from '../components/SpendToggles'
@@ -70,22 +69,13 @@ export function ExpensesPage() {
         currency={currency}
       />
 
-      <div className="dashboard-grid">
-        <section className="card">
-          <ExpenseForm />
-        </section>
-        <section className="card">
-          <div className="card-header">
-            <h2>Transactions</h2>
-            <span className="muted">{expenses.length} items</span>
-          </div>
-          <ExpenseList
-            expenses={expenses}
-            currency={currency}
-            showFilters
-          />
-        </section>
-      </div>
+      <section className="card">
+        <div className="card-header">
+          <h2>Transactions</h2>
+          <span className="muted">{expenses.length} items</span>
+        </div>
+        <ExpenseList expenses={expenses} currency={currency} showFilters />
+      </section>
 
       {archives.length > 0 && (
         <section className="card archive-card">
