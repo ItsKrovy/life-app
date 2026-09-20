@@ -30,7 +30,16 @@ export function SavingsPage({}: ModulePageProps) {
   const conflict = state.storageInfo.status === "conflict";
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
+      <header className="life-page-header">
+        <div>
+          <p className="life-eyebrow">Long-term plan</p>
+          <h1 className="mt-2 text-3xl font-semibold tracking-tight">Savings</h1>
+          <p className="mt-2 text-sm text-zinc-400">
+            Your balance, forecast, and account controls—without the noise.
+          </p>
+        </div>
+      </header>
       <BalanceCard
         balance={state.settings.balance}
         projection={state.baseProjection}
@@ -44,31 +53,38 @@ export function SavingsPage({}: ModulePageProps) {
 
       <ImportantCard accountNumber={state.settings.accountNumber} />
 
-      <InterestCards
-        projection={state.baseProjection}
-        annualRate={state.settings.annualRate}
-        monthlyRate={state.settings.monthlyRate}
-        effectiveAnnualRate={state.settings.effectiveAnnualRate}
-        taxRate={state.settings.taxRate}
-        totalInterestEarned={state.settings.totalInterestEarned}
-      />
-
-      <ProjectionChart
-        base={state.baseProjection}
-        foresee={state.foreseeProjection}
-        hasForesee={state.hasForesee}
-        withInflation={state.settings.withInflation}
-        onInflationChange={(v) => state.update("withInflation", v)}
-        birthday={state.settings.birthday}
-      />
-
-      <Tabs defaultValue="foresee" className="w-full">
-        <TabsList className="grid w-full grid-cols-4 sm:inline-flex sm:w-auto">
-          <TabsTrigger value="foresee">Foresee</TabsTrigger>
-          <TabsTrigger value="controls">Controls</TabsTrigger>
+      <Tabs defaultValue="overview" className="w-full">
+        <TabsList className="flex w-full justify-start overflow-x-auto sm:w-auto">
+          <TabsTrigger value="overview" className="flex-1 sm:flex-none">
+            Overview
+          </TabsTrigger>
+          <TabsTrigger value="foresee" className="flex-1 sm:flex-none">
+            Forecast
+          </TabsTrigger>
+          <TabsTrigger value="controls" className="flex-1 sm:flex-none">
+            Setup
+          </TabsTrigger>
           <TabsTrigger value="play">Playground</TabsTrigger>
           <TabsTrigger value="files">Files</TabsTrigger>
         </TabsList>
+        <TabsContent value="overview" className="space-y-4">
+          <InterestCards
+            projection={state.baseProjection}
+            annualRate={state.settings.annualRate}
+            monthlyRate={state.settings.monthlyRate}
+            effectiveAnnualRate={state.settings.effectiveAnnualRate}
+            taxRate={state.settings.taxRate}
+            totalInterestEarned={state.settings.totalInterestEarned}
+          />
+          <ProjectionChart
+            base={state.baseProjection}
+            foresee={state.foreseeProjection}
+            hasForesee={state.hasForesee}
+            withInflation={state.settings.withInflation}
+            onInflationChange={(v) => state.update("withInflation", v)}
+            birthday={state.settings.birthday}
+          />
+        </TabsContent>
         <TabsContent value="foresee">
           <ForeseePanel state={state} />
         </TabsContent>

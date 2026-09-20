@@ -17,6 +17,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -30,6 +34,7 @@ import life.android.ui.components.IconBadge
 import life.android.ui.components.LifeCard
 import life.android.ui.components.MoneyText
 import life.android.ui.components.Muted
+import life.android.ui.components.SegmentedTabs
 import life.android.ui.components.StatTile
 import life.android.ui.components.TwoCol
 import life.android.ui.theme.lifeColors
@@ -44,6 +49,7 @@ fun SavingsScreen(
     val colors = lifeColors
     val savings = snapshot.savings
     val currency = snapshot.currency
+    var pane by rememberSaveable { mutableStateOf("overview") }
     PullToRefreshBox(isRefreshing = refreshing, onRefresh = onRefresh) {
         Column(
             Modifier
@@ -80,59 +86,66 @@ fun SavingsScreen(
                         else "APR · after ${Money.rate(savings.taxRate, 0)} interest tax",
                 )
             }
-            TwoCol {
-                StatTile(
-                    "Daily interest",
-                    Money.format(savings.dailyInterest, currency),
-                    modifier = Modifier.weight(1f),
-                    tone = Tone.Good,
-                )
-                StatTile(
-                    "This month (net)",
-                    Money.format(savings.monthlyNetInterest, currency),
-                    modifier = Modifier.weight(1f),
-                    tone = Tone.Good,
-                )
-            }
-            TwoCol {
-                StatTile(
-                    "Monthly term",
-                    Money.format(savings.monthlyContribution, currency),
-                    modifier = Modifier.weight(1f),
-                )
-                StatTile(
-                    "Term",
-                    if (savings.termMonths > 0) "${savings.termMonths} mo" else "—",
-                    modifier = Modifier.weight(1f),
-                    hint = savings.termStartDate?.let { "Started ${formatDay(it)}" },
-                )
-            }
-            TwoCol {
-                StatTile("Effective rate", Money.rate(savings.effectiveRate), modifier = Modifier.weight(1f))
-                StatTile("Base rate", Money.rate(savings.baseRate), modifier = Modifier.weight(1f))
-            }
-
-            LifeCard {
-                Eyebrow("Deposits")
-                Spacer(Modifier.height(10.dp))
-                val history = savings.depositHistory.sortedByDescending { it.date }
-                if (history.isEmpty()) {
-                    Muted("No deposit history in this snapshot.")
-                } else {
-                    history.take(30).forEach { row ->
-                        Row(
-                            Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    row.note?.takeIf { it.isNotBlank() } ?: sourceLabel(row.source),
-                                    color = colors.text,
-                                    fontWeight = FontWeight.Medium,
-                                )
-                                Muted("${formatDay(row.date)} · ${sourceLabel(row.source)}")
+            SegmentedTabs(
+                items = listOf("overview" to "Overview", "history" to "Deposit history"),
+                selected = pane,
+                onSelect = { pane = it },
+            )
+            if (pane == "overview") {
+                TwoCol {
+                    StatTile(
+                        "Daily interest",
+                        Money.format(savings.dailyInterest, currency),
+                        modifier = Modifier.weight(1f),
+                        tone = Tone.Good,
+                    )
+                    StatTile(
+                        "This month (net)",
+                        Money.format(savings.monthlyNetInterest, currency),
+                        modifier = Modifier.weight(1f),
+                        tone = Tone.Good,
+                    )
+                }
+                TwoCol {
+                    StatTile(
+                        "Monthly term",
+                        Money.format(savings.monthlyContribution, currency),
+                        modifier = Modifier.weight(1f),
+                    )
+                    StatTile(
+                        "Term",
+                        if (savings.termMonths > 0) "${savings.termMonths} mo" else "—",
+                        modifier = Modifier.weight(1f),
+                        hint = savings.termStartDate?.let { "Started ${formatDay(it)}" },
+                    )
+                }
+                TwoCol {
+                    StatTile("Effective rate", Money.rate(savings.effectiveRate), modifier = Modifier.weight(1f))
+                    StatTile("Base rate", Money.rate(savings.baseRate), modifier = Modifier.weight(1f))
+                }
+            } else {
+                LifeCard {
+                    Eyebrow("Deposits")
+                    Spacer(Modifier.height(10.dp))
+                    val history = savings.depositHistory.sortedByDescending { it.date }
+                    if (history.isEmpty()) {
+                        Muted("No deposit history in this snapshot.")
+                    } else {
+                        history.take(30).forEach { row ->
+                            Row(
+                                Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        row.note?.takeIf { it.isNotBlank() } ?: sourceLabel(row.source),
+                                        color = colors.text,
+                                        fontWeight = FontWeight.Medium,
+                                    )
+                                    Muted("${formatDay(row.date)} · ${sourceLabel(row.source)}")
+                                }
+                                MoneyText(Money.format(row.amount, currency), size = 15.sp, color = colors.good)
                             }
-                            MoneyText(Money.format(row.amount, currency), size = 15.sp, color = colors.good)
                         }
                     }
                 }

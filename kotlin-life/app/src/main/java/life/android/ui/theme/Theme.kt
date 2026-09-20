@@ -72,17 +72,17 @@ val LightLife = LifeColors(
     text = TextLight,
     muted = MutedLight,
     soft = SoftLight,
-    accent = AccentStrong,
-    accentStrong = AccentStrong,
-    accentDim = Color(0x1A10B981),
+    accent = Color(0xFF7C3AED),
+    accentStrong = Color(0xFF7C3AED),
+    accentDim = Color(0x1A7C3AED),
     warn = Color(0xFFD97706),
     bad = Color(0xFFDC2626),
-    good = AccentStrong,
+    good = Color(0xFF059669),
 )
 
 private val DarkScheme = darkColorScheme(
     primary = Accent,
-    onPrimary = Color(0xFF042F1A),
+    onPrimary = Color.White,
     background = BgDark,
     onBackground = TextDark,
     surface = CardDark,
@@ -94,7 +94,7 @@ private val DarkScheme = darkColorScheme(
 )
 
 private val LightScheme = lightColorScheme(
-    primary = AccentStrong,
+    primary = Color(0xFF7C3AED),
     onPrimary = Color.White,
     background = BgLight,
     onBackground = TextLight,

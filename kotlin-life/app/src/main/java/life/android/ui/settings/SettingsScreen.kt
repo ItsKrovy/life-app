@@ -156,7 +156,7 @@ fun SettingsScreen(
                     vm.setBaseUrl(url)
                     vm.refresh()
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = colors.accentStrong, contentColor = androidx.compose.ui.graphics.Color(0xFF042F1A)),
+                colors = ButtonDefaults.buttonColors(containerColor = colors.accentStrong, contentColor = androidx.compose.ui.graphics.Color.White),
             ) { Text("Save & refresh") }
             Spacer(Modifier.height(6.dp))
             Muted("Production is https://glpzghoo.vercel.app. Emulator local hub is http://10.0.2.2:3000.")
@@ -268,7 +268,7 @@ fun SettingsScreen(
                     enabled = smsSecret.isNotBlank(),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = colors.accentStrong,
-                        contentColor = androidx.compose.ui.graphics.Color(0xFF042F1A),
+                        contentColor = androidx.compose.ui.graphics.Color.White,
                     ),
                 ) { Text("Save secret") }
                 OutlinedButton(

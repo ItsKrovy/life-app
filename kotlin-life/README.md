@@ -12,8 +12,8 @@ It does not log expenses and does not use the website session cookie. Bank-SMS r
 - **Pusher** `expense-added` on channel `spend` for live updates. Falls back to 45s polling if realtime is off.
 - System notifications (and an in-app banner) when a new expense id arrives — a bank SMS relayed by the app or MacroDroid, or a row added on the web hub.
 - Optional foreground service so the Pusher socket can stay up while the app is backgrounded.
-- Screens: Home, Spend (survival / leftover / foresee slider / pace / 14-day trend / categories), Activity (live expenses **and** the permanent action log), Savings, Settings.
-- Dark zinc + emerald UI aligned with the web hub. Amounts formatted with `NumberFormat` as `₮1,660,000`.
+- Screens: Home, tabbed Spend (overview / plan / insights), Activity (live expenses **and** the permanent action log), tabbed Savings, and Settings.
+- Deep navy + violet UI aligned with the web hub; green is reserved for positive financial status. Amounts are formatted with `NumberFormat` as `₮1,660,000`.
 - Launcher icon matches the web favicon (emerald circle on `#09090b`, not stretched).
 
 Rebuild the APK whenever this app changes. Sideload the **release** APK, not debug — Play Protect treats the shared debug certificate as untrusted.

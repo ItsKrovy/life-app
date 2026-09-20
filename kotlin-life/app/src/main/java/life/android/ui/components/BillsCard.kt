@@ -1,8 +1,15 @@
 package life.android.ui.components
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -15,15 +22,27 @@ import life.android.ui.theme.lifeColors
 @Composable
 fun BillsCard(advice: BillAdvice?) {
     if (advice?.next == null) return
-    LifeCard(tone = if ((advice.shortfall ?: 0.0) > 0) Tone.Warn else Tone.Default) {
-        Eyebrow("Bills & subscriptions")
-        Spacer(Modifier.height(8.dp))
-        Text(BillCopy.nextLine(advice).orEmpty(), color = lifeColors.text, fontWeight = FontWeight.SemiBold)
+    LifeCard(tone = if ((advice.shortfall ?: 0.0) > 0) Tone.Warn else Tone.Accent) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            IconBadge(lifeColors.accent) {
+                Icon(Icons.Outlined.CalendarMonth, null, tint = lifeColors.accent)
+            }
+            Column(Modifier.weight(1f)) {
+                Eyebrow("Commitments", color = lifeColors.accent)
+                Spacer(Modifier.height(3.dp))
+                Text("Bills coming up", color = lifeColors.text, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Text(BillCopy.nextLine(advice).orEmpty(), color = lifeColors.text, fontWeight = FontWeight.Medium)
         BillCopy.warning(advice)?.let {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             Muted(it)
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         Muted("Estimates through ${advice.through}. Manage bills and mark payments in the web hub.")
     }
 }

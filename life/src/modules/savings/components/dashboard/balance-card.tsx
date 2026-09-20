@@ -32,13 +32,12 @@ export function BalanceCard({
   const compound = monthlyRate > 0;
 
   return (
-    <Card className="relative overflow-hidden border-emerald-500/20 bg-gradient-to-br from-zinc-900 via-zinc-900 to-emerald-950/40">
-      <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-emerald-500/10 blur-3xl" />
-      <div className="pointer-events-none absolute -bottom-20 -left-10 h-40 w-40 rounded-full bg-emerald-400/5 blur-3xl" />
+    <Card className="relative overflow-hidden border-violet-500/30 bg-gradient-to-br from-zinc-900 via-zinc-900 to-violet-950/30">
+      <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-violet-500/10 blur-3xl" />
       <CardContent className="relative p-6 sm:p-8">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="text-sm font-medium text-emerald-400/90 flex items-center gap-1.5">
+            <p className="text-sm font-medium text-violet-300 flex items-center gap-1.5">
               <Sparkles className="h-3.5 w-3.5" />
               Current balance
             </p>
@@ -58,8 +57,8 @@ export function BalanceCard({
               · after 10% interest tax
             </p>
           </div>
-          <div className="rounded-2xl bg-emerald-500/10 border border-emerald-500/20 p-3">
-            <TrendingUp className="h-6 w-6 text-emerald-400" />
+          <div className="rounded-2xl bg-violet-500/10 border border-violet-500/25 p-3">
+            <TrendingUp className="h-6 w-6 text-violet-300" />
           </div>
         </div>
 
@@ -143,7 +142,7 @@ function Stat({
       </p>
       <p
         className={`mt-1 text-sm font-semibold tabular-nums ${
-          accent ? "text-emerald-400" : "text-zinc-100"
+          accent ? "text-violet-300" : "text-zinc-100"
         }`}
       >
         {value}

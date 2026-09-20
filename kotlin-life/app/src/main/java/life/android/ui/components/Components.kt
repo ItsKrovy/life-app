@@ -257,6 +257,53 @@ fun SectionLabel(text: String, trailing: String? = null) {
 }
 
 @Composable
+fun SegmentedTabs(
+    items: List<Pair<String, String>>,
+    selected: String,
+    onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = lifeColors
+    Row(
+        modifier
+            .fillMaxWidth()
+            .clip(InnerShape)
+            .background(colors.elevated)
+            .border(1.dp, colors.border, InnerShape)
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        items.forEach { (id, label) ->
+            val active = id == selected
+            Box(
+                Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(if (active) colors.accentDim else Color.Transparent)
+                    .then(
+                        if (active) Modifier.border(
+                            1.dp,
+                            colors.accent.copy(alpha = 0.2f),
+                            RoundedCornerShape(10.dp),
+                        ) else Modifier,
+                    )
+                    .clickable { onSelect(id) }
+                    .padding(horizontal = 8.dp, vertical = 10.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    label,
+                    color = if (active) colors.accent else colors.muted,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+@Composable
 fun TwoCol(content: @Composable RowScope.() -> Unit) {
     Row(
         Modifier.fillMaxWidth(),
@@ -274,4 +321,4 @@ fun parseHex(color: String): Color = runCatching {
 
 @Composable
 fun contrastOn(color: Color): Color =
-    if (color.luminance() > 0.45f) Color(0xFF042F1A) else Color.White
+    if (color.luminance() > 0.45f) Color(0xFF171521) else Color.White

@@ -22,15 +22,6 @@ import {
 import { APP_NAME } from "@/lib/brand";
 import { hydrateAllModules, listModules } from "@/modules/registry";
 
-const accentDot: Record<string, string> = {
-  emerald: "bg-emerald-400",
-  sky: "bg-sky-400",
-  amber: "bg-amber-400",
-  violet: "bg-violet-400",
-  rose: "bg-rose-400",
-  teal: "bg-teal-400",
-};
-
 function isNavActive(pathname: string, href: string, exact: boolean) {
   return exact
     ? pathname === href
@@ -67,7 +58,13 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
   }, [router]);
 
   const nav = [
-    { href: "/", label: "Home", icon: Home, exact: true, module: undefined as string | undefined },
+    {
+      href: "/",
+      label: "Home",
+      icon: Home,
+      exact: true,
+      module: undefined as string | undefined,
+    },
     ...modules.map((m) => ({
       href: m.href,
       label: m.shortTitle ?? m.title,
@@ -80,21 +77,18 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100">
       <div className="pointer-events-none fixed inset-0 overflow-hidden">
-        <div className="absolute top-0 left-1/2 h-[420px] w-[720px] -translate-x-1/2 rounded-full bg-emerald-500/8 blur-[100px]" />
-        <div className="absolute right-0 bottom-0 h-[300px] w-[400px] rounded-full bg-sky-500/5 blur-[80px]" />
+        <div className="absolute top-0 left-1/2 h-[420px] w-[720px] -translate-x-1/2 rounded-full bg-violet-500/8 blur-[110px]" />
       </div>
 
       <div className="relative flex min-h-screen flex-col">
-        <header className="sticky top-0 z-40 border-b border-zinc-800/80 bg-zinc-950/80 backdrop-blur-xl">
+        <header className="sticky top-0 z-40 border-b border-zinc-800/70 bg-zinc-950/85 backdrop-blur-xl">
           <div className="grid min-h-14 grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 py-2 sm:h-16 sm:px-6 sm:py-0 lg:px-8">
             <Link
               to="/"
               className="flex min-w-0 items-center gap-2.5 justify-self-start"
             >
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-emerald-500/25 bg-emerald-500/15">
-                <span
-                  className={cn("h-2 w-2 rounded-full", accentDot.emerald)}
-                />
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] border border-zinc-800 bg-[#09090b]">
+                <span className="h-3.5 w-3.5 rounded-full bg-[#34d399]" />
               </div>
               <div className="min-w-0">
                 <p className="text-sm font-semibold leading-tight tracking-tight">
@@ -105,7 +99,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
 
             <nav
               aria-label="Primary"
-              className="hidden items-center rounded-full border border-zinc-800/80 bg-zinc-900/70 p-1 shadow-inner shadow-black/20 md:flex"
+              className="hidden items-center rounded-xl border border-zinc-800/80 bg-zinc-900/55 p-1 md:flex"
             >
               {nav.map((item) => {
                 const active = isNavActive(pathname, item.href, item.exact);
@@ -118,8 +112,8 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
                       className={cn(
                         "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors",
                         active
-                          ? "bg-emerald-500/15 text-emerald-300"
-                          : "text-zinc-400 hover:bg-zinc-800/80 hover:text-zinc-100"
+                          ? "bg-violet-500/15 text-violet-200"
+                          : "text-zinc-400 hover:bg-zinc-800/80 hover:text-zinc-100",
                       )}
                     >
                       <Icon className="h-3.5 w-3.5 shrink-0" />
@@ -135,8 +129,8 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
                     className={cn(
                       "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors",
                       active
-                        ? "bg-emerald-500/15 text-emerald-300"
-                        : "text-zinc-400 hover:bg-zinc-800/80 hover:text-zinc-100"
+                        ? "bg-violet-500/15 text-violet-200"
+                        : "text-zinc-400 hover:bg-zinc-800/80 hover:text-zinc-100",
                     )}
                   >
                     <Icon className="h-3.5 w-3.5 shrink-0" />
@@ -208,7 +202,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
                   to="/"
                   className={cn(
                     "flex flex-col items-center gap-0.5 px-1 py-2.5 text-[10px] font-medium",
-                    active ? "text-emerald-300" : "text-zinc-500"
+                    active ? "text-violet-300" : "text-zinc-500",
                   )}
                 >
                   <Icon className="h-4 w-4" />
@@ -223,7 +217,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
                 params={{ module: item.module }}
                 className={cn(
                   "flex flex-col items-center gap-0.5 px-1 py-2.5 text-[10px] font-medium",
-                  active ? "text-emerald-300" : "text-zinc-500"
+                  active ? "text-violet-300" : "text-zinc-500",
                 )}
               >
                 <Icon className="h-4 w-4" />

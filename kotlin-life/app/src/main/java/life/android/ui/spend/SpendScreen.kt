@@ -33,8 +33,10 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -60,6 +62,7 @@ import life.android.ui.components.MoneyText
 import life.android.ui.components.Muted
 import life.android.ui.components.ProgressTrack
 import life.android.ui.components.SectionLabel
+import life.android.ui.components.SegmentedTabs
 import life.android.ui.components.StatTile
 import life.android.ui.components.TwoCol
 import life.android.ui.components.toneColor
@@ -77,6 +80,7 @@ fun SpendScreen(
     val spend = snapshot.spend
     val currency = snapshot.currency
     val colors = lifeColors
+    var pane by rememberSaveable { mutableStateOf("overview") }
     PullToRefreshBox(isRefreshing = refreshing, onRefresh = onRefresh) {
         Column(
             Modifier
@@ -93,147 +97,201 @@ fun SpendScreen(
                 TextButton(onClick = onOpenActivity) { Text("All expenses", color = colors.accent) }
             }
 
-            life.android.ui.components.BillsCard(spend.billAdvice)
-            SurvivalBlock(spend, currency)
-            ForeseeBlock(spend, currency)
-            LoanOrWishBlock(spend, currency)
+            SegmentedTabs(
+                items = listOf("overview" to "Overview", "plan" to "Plan", "insights" to "Insights"),
+                selected = pane,
+                onSelect = { pane = it },
+            )
 
-            TwoCol {
-                StatTile(
-                    label = "Spent today",
-                    value = Money.format(spend.todayTotal, currency),
-                    hint = Copy.todayHint(spend),
-                    tone = Copy.todayTone(spend),
-                    modifier = Modifier.weight(1f),
-                )
-                StatTile(
-                    label = Copy.surviveLabel(spend),
-                    value = Copy.surviveValue(spend),
-                    hint = Copy.surviveHint(spend),
-                    tone = Copy.surviveTone(spend),
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            TwoCol {
-                StatTile(
-                    label = "This week",
-                    value = Money.format(spend.weekTotal, currency),
-                    hint = "≈ ${Money.format(spend.weekTotal / 7.0, currency)}/day this week",
-                    modifier = Modifier.weight(1f),
-                )
-                StatTile(
-                    label = "Hard daily limit",
-                    value = if (spend.hasHardLimit) Money.format(spend.dailyLimit, currency) else "Not set",
-                    hint = if (spend.hasHardLimit && spend.survival.status == "active")
-                        "Soft target ~${Money.format(spend.effectiveSoftCap, currency)}" else null,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            LifeCard(glow = true, tone = if (spend.canSpend != null && (spend.canSpend) > 0) Tone.Good else Tone.Default) {
-                Eyebrow(if ((spend.billAdvice?.dueSoonCount ?: 0) > 0) "Leftover before bills" else "Leftover / can spend")
-                Spacer(Modifier.height(8.dp))
-                MoneyText(Copy.leftoverValue(spend), size = 30.sp, color = if (spend.canSpend != null && spend.canSpend > 0) colors.good else colors.text)
-                Spacer(Modifier.height(4.dp))
-                Muted(Copy.leftoverHint(spend))
-                life.android.data.BillCopy.warning(spend.billAdvice)?.let { Muted(it) }
-            }
+            when (pane) {
+                "overview" -> {
+                    life.android.ui.components.BillsCard(spend.billAdvice)
+                    SurvivalBlock(spend, currency)
 
-            PaceBlock(spend)
-
-            if (spend.selfTax.accrued > 0) {
-                LifeCard {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        IconBadge(colors.warn) { Icon(Icons.Outlined.Bolt, null, tint = colors.warn) }
-                        Column {
-                            Eyebrow("Self-tax")
-                            Text("Total ${Money.compact(spend.selfTax.accrued)} as punishment", color = colors.text, fontWeight = FontWeight.SemiBold)
-                            Muted("${Money.rate(spend.selfTax.rate, 0)} · ${Money.format(spend.selfTax.accrued, currency)} to send")
-                        }
+                    TwoCol {
+                        StatTile(
+                            label = "Spent today",
+                            value = Money.format(spend.todayTotal, currency),
+                            hint = Copy.todayHint(spend),
+                            tone = Copy.todayTone(spend),
+                            modifier = Modifier.weight(1f),
+                        )
+                        StatTile(
+                            label = Copy.surviveLabel(spend),
+                            value = Copy.surviveValue(spend),
+                            hint = Copy.surviveHint(spend),
+                            tone = Copy.surviveTone(spend),
+                            modifier = Modifier.weight(1f),
+                        )
                     }
+                    TwoCol {
+                        StatTile(
+                            label = "This week",
+                            value = Money.format(spend.weekTotal, currency),
+                            hint = "≈ ${Money.format(spend.weekTotal / 7.0, currency)}/day this week",
+                            modifier = Modifier.weight(1f),
+                        )
+                        StatTile(
+                            label = "Hard daily limit",
+                            value = if (spend.hasHardLimit) Money.format(spend.dailyLimit, currency) else "Not set",
+                            hint = if (spend.hasHardLimit && spend.survival.status == "active") {
+                                "Soft target ~${Money.format(spend.effectiveSoftCap, currency)}"
+                            } else null,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    LifeCard(
+                        glow = true,
+                        tone = if (spend.canSpend != null && spend.canSpend > 0) Tone.Good else Tone.Default,
+                    ) {
+                        Eyebrow(
+                            if ((spend.billAdvice?.dueSoonCount ?: 0) > 0) {
+                                "Leftover before bills"
+                            } else {
+                                "Leftover / can spend"
+                            },
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        MoneyText(
+                            Copy.leftoverValue(spend),
+                            size = 30.sp,
+                            color = if (spend.canSpend != null && spend.canSpend > 0) colors.good else colors.text,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Muted(Copy.leftoverHint(spend))
+                        life.android.data.BillCopy.warning(spend.billAdvice)?.let { Muted(it) }
+                    }
+
+                    PaceBlock(spend)
                 }
-            }
 
-            LifeCard {
-                Eyebrow("Budget")
-                Spacer(Modifier.height(14.dp))
-                BudgetRow(
-                    label = "Today vs hard daily limit",
-                    spent = spend.todayTotal,
-                    limit = spend.dailyLimit,
-                    currency = currency,
-                    footerLeft = when {
-                        spend.muteWarnings -> "Set a new current balance"
-                        !spend.hasHardLimit -> "No hard limit"
-                        spend.todayTotal > spend.dailyLimit && spend.todayCovered -> "Over today — leftover covers it"
-                        spend.todayTotal > spend.dailyLimit -> "Over limit"
-                        else -> null
-                    },
-                    footerRight = if (spend.hasHardLimit) "Cap ${Money.format(spend.dailyLimit, currency)}" else "No cap",
-                    overCovered = spend.todayCovered,
-                )
-                Spacer(Modifier.height(16.dp))
-                if (spend.survival.status == "active") {
-                    BudgetRow(
-                        label = "Current balance window",
-                        spent = spend.survival.spentThisCycle,
-                        limit = spend.survival.spendable,
-                        currency = currency,
-                        footerLeft = "${Money.format(spend.survival.remaining, currency)} left",
-                        footerRight = "Until ${formatDay(spend.survival.endDate)}",
-                    )
-                } else {
-                    BudgetRow(
-                        label = "This month",
-                        spent = spend.monthTotal,
-                        limit = spend.monthlyCap,
-                        currency = currency,
-                        footerLeft = "${Money.format(spend.monthTotal, currency)} spent",
-                        footerRight = "Cap ${Money.format(spend.monthlyCap, currency)}",
-                    )
-                }
-                if (spend.pace.days > 0 && !spend.muteWarnings) {
-                    Spacer(Modifier.height(10.dp))
-                    Muted("${Money.format(spend.pace.total, currency)} over ${spend.pace.days} day${if (spend.pace.days == 1) "" else "s"}${spend.pace.start?.let { " since ${formatDay(it)}" } ?: ""}")
-                }
-            }
+                "plan" -> {
+                    ForeseeBlock(spend, currency)
+                    LoanOrWishBlock(spend, currency)
 
-            LifeCard {
-                SectionLabel("Trend", "Last 14 days")
-                Spacer(Modifier.height(8.dp))
-                DailyBars(spend.dailySeries, currency)
-            }
-
-            LifeCard {
-                SectionLabel("Categories", Money.format(spend.monthTotal, currency))
-                Spacer(Modifier.height(8.dp))
-                CategoryBars(spend.categoryBreakdown, currency)
-            }
-
-            val recent = spend.expenses.take(6)
-            LifeCard(onClick = onOpenActivity) {
-                SectionLabel("Recent")
-                Spacer(Modifier.height(8.dp))
-                if (recent.isEmpty()) {
-                    Muted("No expenses yet")
-                } else {
-                    recent.forEach { e ->
-                        val cat = spend.categories.findCategory(e.category)
-                        Row(
-                            Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                Text("${cat.emoji}  ${e.note.ifBlank { cat.label }}", color = colors.text, fontWeight = FontWeight.Medium)
-                                Muted("${cat.label} · ${formatDay(e.date)}")
+                    if (spend.selfTax.accrued > 0) {
+                        LifeCard {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                IconBadge(colors.warn) {
+                                    Icon(Icons.Outlined.Bolt, null, tint = colors.warn)
+                                }
+                                Column {
+                                    Eyebrow("Self-tax")
+                                    Text(
+                                        "Total ${Money.compact(spend.selfTax.accrued)} as punishment",
+                                        color = colors.text,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Muted(
+                                        "${Money.rate(spend.selfTax.rate, 0)} · " +
+                                            "${Money.format(spend.selfTax.accrued, currency)} to send",
+                                    )
+                                }
                             }
-                            MoneyText(Money.format(e.amount, currency), size = 15.sp)
+                        }
+                    }
+
+                    LifeCard {
+                        Eyebrow("Budget")
+                        Spacer(Modifier.height(14.dp))
+                        BudgetRow(
+                            label = "Today vs hard daily limit",
+                            spent = spend.todayTotal,
+                            limit = spend.dailyLimit,
+                            currency = currency,
+                            footerLeft = when {
+                                spend.muteWarnings -> "Set a new current balance"
+                                !spend.hasHardLimit -> "No hard limit"
+                                spend.todayTotal > spend.dailyLimit && spend.todayCovered ->
+                                    "Over today — leftover covers it"
+                                spend.todayTotal > spend.dailyLimit -> "Over limit"
+                                else -> null
+                            },
+                            footerRight = if (spend.hasHardLimit) {
+                                "Cap ${Money.format(spend.dailyLimit, currency)}"
+                            } else {
+                                "No cap"
+                            },
+                            overCovered = spend.todayCovered,
+                        )
+                        Spacer(Modifier.height(16.dp))
+                        if (spend.survival.status == "active") {
+                            BudgetRow(
+                                label = "Current balance window",
+                                spent = spend.survival.spentThisCycle,
+                                limit = spend.survival.spendable,
+                                currency = currency,
+                                footerLeft = "${Money.format(spend.survival.remaining, currency)} left",
+                                footerRight = "Until ${formatDay(spend.survival.endDate)}",
+                            )
+                        } else {
+                            BudgetRow(
+                                label = "This month",
+                                spent = spend.monthTotal,
+                                limit = spend.monthlyCap,
+                                currency = currency,
+                                footerLeft = "${Money.format(spend.monthTotal, currency)} spent",
+                                footerRight = "Cap ${Money.format(spend.monthlyCap, currency)}",
+                            )
+                        }
+                        if (spend.pace.days > 0 && !spend.muteWarnings) {
+                            Spacer(Modifier.height(10.dp))
+                            Muted(
+                                "${Money.format(spend.pace.total, currency)} over ${spend.pace.days} " +
+                                    "day${if (spend.pace.days == 1) "" else "s"}" +
+                                    (spend.pace.start?.let { " since ${formatDay(it)}" } ?: ""),
+                            )
                         }
                     }
                 }
-            }
 
-            MoreStats(spend, currency)
+                else -> {
+                    LifeCard {
+                        SectionLabel("Trend", "Last 14 days")
+                        Spacer(Modifier.height(8.dp))
+                        DailyBars(spend.dailySeries, currency)
+                    }
+
+                    LifeCard {
+                        SectionLabel("Categories", Money.format(spend.monthTotal, currency))
+                        Spacer(Modifier.height(8.dp))
+                        CategoryBars(spend.categoryBreakdown, currency)
+                    }
+
+                    val recent = spend.expenses.take(6)
+                    LifeCard(onClick = onOpenActivity) {
+                        SectionLabel("Recent")
+                        Spacer(Modifier.height(8.dp))
+                        if (recent.isEmpty()) {
+                            Muted("No expenses yet")
+                        } else {
+                            recent.forEach { e ->
+                                val cat = spend.categories.findCategory(e.category)
+                                Row(
+                                    Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            "${cat.emoji}  ${e.note.ifBlank { cat.label }}",
+                                            color = colors.text,
+                                            fontWeight = FontWeight.Medium,
+                                        )
+                                        Muted("${cat.label} · ${formatDay(e.date)}")
+                                    }
+                                    MoneyText(Money.format(e.amount, currency), size = 15.sp)
+                                }
+                            }
+                        }
+                    }
+
+                    MoreStats(spend, currency)
+                }
+            }
             Spacer(Modifier.height(28.dp))
         }
     }

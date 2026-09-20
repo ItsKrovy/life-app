@@ -244,7 +244,7 @@ private fun ErrorPane(message: String, onRetry: () -> Unit) {
                 onClick = onRetry,
                 colors = ButtonDefaults.buttonColors(
                     containerColor = colors.accentStrong,
-                    contentColor = androidx.compose.ui.graphics.Color(0xFF042F1A),
+                    contentColor = androidx.compose.ui.graphics.Color.White,
                 ),
             ) {
                 Icon(Icons.Outlined.Refresh, null, modifier = Modifier.size(18.dp))

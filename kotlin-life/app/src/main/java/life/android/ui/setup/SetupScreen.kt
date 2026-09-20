@@ -92,8 +92,8 @@ fun SetupScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Image(
-                painter = painterResource(R.drawable.brand_mark),
-                contentDescription = null,
+                painter = painterResource(R.mipmap.ic_launcher),
+                contentDescription = "My Personal Space logo",
                 modifier = Modifier
                     .size(92.dp)
                     .clip(RoundedCornerShape(24.dp)),
@@ -177,14 +177,14 @@ fun SetupScreen(
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = colors.accentStrong,
-                    contentColor = androidx.compose.ui.graphics.Color(0xFF042F1A),
+                    contentColor = androidx.compose.ui.graphics.Color.White,
                     disabledContainerColor = colors.accentStrong.copy(alpha = 0.35f),
                 ),
             ) {
                 if (unlocking) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(20.dp),
-                        color = androidx.compose.ui.graphics.Color(0xFF042F1A),
+                        color = androidx.compose.ui.graphics.Color.White,
                         strokeWidth = 2.dp,
                     )
                 } else {

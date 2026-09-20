@@ -15,6 +15,7 @@ import {
   Play,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Dialog,
   DialogContent,
@@ -34,7 +35,7 @@ import {
 
 const field =
   "w-full rounded-xl border border-zinc-700 bg-zinc-900 px-3 py-2.5 text-sm text-zinc-100 focus:outline-none focus:ring-2 focus:ring-violet-500";
-const panel = "rounded-2xl border border-zinc-800 bg-zinc-900/50 p-5";
+const panel = "rounded-[20px] border border-violet-500/20 bg-zinc-900/50 p-5";
 const presets = [
   { name: "Electricity", category: "Utilities", icon: Zap },
   { name: "Internet", category: "Internet & phone", icon: Wifi },
@@ -128,10 +129,10 @@ export function SubscriptionsPage() {
     setEditor(null);
   }
   return (
-    <div className="space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-4">
+    <div className="space-y-5">
+      <header className="life-page-header">
         <div>
-          <p className="text-xs font-medium uppercase tracking-widest text-violet-400">
+          <p className="life-eyebrow">
             A little less to remember
           </p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight">
@@ -193,20 +194,28 @@ export function SubscriptionsPage() {
           </div>
         ))}
       </section>
-      <div className="flex flex-wrap gap-2">
-        {presets.map(({ name, category, icon: Icon }) => (
-          <Button
-            key={name}
-            variant="outline"
-            size="sm"
-            onClick={() => setEditor(blankBill(name, category))}
-          >
-            <Icon className="h-3.5 w-3.5" />
-            Add {name.toLowerCase()}
-          </Button>
-        ))}
-      </div>
-      <section className="space-y-3" aria-label="Recurring bills">
+      <Tabs defaultValue="bills">
+        <TabsList className="grid w-full grid-cols-2 sm:w-auto">
+          <TabsTrigger value="bills">Bills · {data.bills.length}</TabsTrigger>
+          <TabsTrigger value="history">
+            Payment history · {data.payments.length}
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent value="bills" className="space-y-4">
+          <div className="flex flex-wrap gap-2">
+            {presets.map(({ name, category, icon: Icon }) => (
+              <Button
+                key={name}
+                variant="outline"
+                size="sm"
+                onClick={() => setEditor(blankBill(name, category))}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                Add {name.toLowerCase()}
+              </Button>
+            ))}
+          </div>
+          <section className="space-y-3" aria-label="Recurring bills">
         <div className="flex flex-wrap items-center gap-3">
           <h2 className="mr-auto text-lg font-semibold">
             Your recurring bills
@@ -333,8 +342,10 @@ export function SubscriptionsPage() {
           Autopay is a label: confirm each payment after it clears. Recording a
           payment here does not add a Spend transaction.
         </p>
-      </section>
-      <section className={panel}>
+          </section>
+        </TabsContent>
+        <TabsContent value="history">
+          <section className={panel}>
         <h2 className="text-lg font-semibold">Payment history</h2>
         {!data.payments.length ? (
           <p className="mt-3 text-sm text-zinc-500">
@@ -380,7 +391,9 @@ export function SubscriptionsPage() {
             })}
           </ul>
         )}
-      </section>
+          </section>
+        </TabsContent>
+      </Tabs>
       <Dialog
         open={!!editor}
         onOpenChange={(open) => {

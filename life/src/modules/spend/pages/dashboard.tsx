@@ -201,52 +201,88 @@ export function DashboardPage() {
         </div>
       </header>
       <TrackingPausedBanner />
-      <section className="card survival-section">
-        <SurvivalCard
-          survival={survival}
-          currency={currency}
-          onResetWindow={openReset}
-        />
-      </section>
-      {survival.status === "active" && survival.daysLeft > 1 && (
-        <ForeseeSlider
-          points={foreseeThroughEnd({
-            todaySpend: todayTotal,
-            dailyLimit,
-            remaining: survival.remaining,
-            daysLeft: survival.daysLeft,
-            leftoverToday: muteWarnings || !buffer ? 0 : canSpend,
-            dailyPlan: buffer && buffer.dailyPlan > 0 ? buffer.dailyPlan : 0,
-            today: now,
-            ...foreseeSpendWindow(buffer, pace, todayTotal),
-          })}
-          dailyLimit={dailyLimit}
-          currency={currency}
-        />
-      )}
-      <BillSpendCard advice={bills} />
-      <LoanCard
-        loans={pendingLoans}
-        currency={currency}
-        dailyPace={
-          survival.status === "active" && survival.dailySurvival > 0
-            ? survival.dailySurvival
-            : hasHardLimit
-              ? dailyLimit
-              : undefined
-        }
-        leftover={afterBills ?? undefined}
+      <DashboardTabs
+        storageKey="home-focus-tab"
+        ariaLabel="Daily planning views"
+        className="dashboard-focus-tabs"
+        tabs={[
+          {
+            id: "overview",
+            label: "Overview",
+            content: (
+              <div className="dashboard-focus-pane">
+                <section className="card survival-section">
+                  <SurvivalCard
+                    survival={survival}
+                    currency={currency}
+                    onResetWindow={openReset}
+                  />
+                </section>
+                {survival.status === "active" && survival.daysLeft > 1 && (
+                  <ForeseeSlider
+                    points={foreseeThroughEnd({
+                      todaySpend: todayTotal,
+                      dailyLimit,
+                      remaining: survival.remaining,
+                      daysLeft: survival.daysLeft,
+                      leftoverToday: muteWarnings || !buffer ? 0 : canSpend,
+                      dailyPlan: buffer && buffer.dailyPlan > 0 ? buffer.dailyPlan : 0,
+                      today: now,
+                      ...foreseeSpendWindow(buffer, pace, todayTotal),
+                    })}
+                    dailyLimit={dailyLimit}
+                    currency={currency}
+                  />
+                )}
+              </div>
+            ),
+          },
+          {
+            id: "commitments",
+            label: `Commitments${bills.dueSoonCount > 0 ? ` · ${bills.dueSoonCount}` : ""}`,
+            content: (
+              <div className="dashboard-focus-pane">
+                <BillSpendCard advice={bills} />
+                <LoanCard
+                  loans={pendingLoans}
+                  currency={currency}
+                  dailyPace={
+                    survival.status === "active" && survival.dailySurvival > 0
+                      ? survival.dailySurvival
+                      : hasHardLimit
+                        ? dailyLimit
+                        : undefined
+                  }
+                  leftover={afterBills ?? undefined}
+                />
+              </div>
+            ),
+          },
+          {
+            id: "goals",
+            label: "Goals",
+            content: (
+              <div className="dashboard-focus-pane">
+                {pendingLoans.length === 0 && pendingWishes.length > 0 ? (
+                  <WishCard
+                    wishes={pendingWishes}
+                    currency={currency}
+                    leftover={afterBills ?? undefined}
+                    dailyPlan={
+                      buffer && buffer.dailyPlan > 0 ? buffer.dailyPlan : undefined
+                    }
+                  />
+                ) : (
+                  <div className="card empty-state">
+                    <p>{pendingLoans.length > 0 ? "Clear commitments first" : "No active goals"}</p>
+                    <span>{pendingLoans.length > 0 ? "Wish planning resumes after the current loan is cleared." : "Add a wish in Settings when you have something to plan for."}</span>
+                  </div>
+                )}
+              </div>
+            ),
+          },
+        ]}
       />
-      {pendingLoans.length === 0 && pendingWishes.length > 0 && (
-        <WishCard
-          wishes={pendingWishes}
-          currency={currency}
-          leftover={afterBills ?? undefined}
-          dailyPlan={
-            buffer && buffer.dailyPlan > 0 ? buffer.dailyPlan : undefined
-          }
-        />
-      )}
       <StatGrid
         storageKey="home-stat-grid-open"
         summary={
