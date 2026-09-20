@@ -1,0 +1,70 @@
+import Pusher from "pusher";
+
+/** Trim and drop wrapping quotes so `.env` / Vercel values like `"ap4"` still work. */
+export function sanitizeEnvValue(raw: string | undefined | null): string {
+  if (!raw) return "";
+  let value = raw.trim();
+  if (
+    (value.startsWith('"') && value.endsWith('"') && value.length >= 2) ||
+    (value.startsWith("'") && value.endsWith("'") && value.length >= 2)
+  ) {
+    value = value.slice(1, -1).trim();
+  }
+  return value;
+}
+
+function env(...names: string[]): string {
+  for (const name of names) {
+    const value = sanitizeEnvValue(process.env[name]);
+    if (value) return value;
+  }
+  return "";
+}
+
+export function pusherAppKey(): string {
+  return env("PUSHER_KEY", "PUSHER_APP_KEY", "key");
+}
+
+export function pusherCluster(): string {
+  return env("PUSHER_CLUSTER", "cluster");
+}
+
+function pusherAppId(): string {
+  return env("PUSHER_APP_ID", "PUSHER_APPID", "app_id");
+}
+
+function pusherSecret(): string {
+  return env("PUSHER_SECRET", "PUSHER_APP_SECRET", "secret");
+}
+
+export function isPusherConfigured(): boolean {
+  return Boolean(
+    pusherAppId() && pusherAppKey() && pusherSecret() && pusherCluster(),
+  );
+}
+
+let client: Pusher | null = null;
+
+function getClient(): Pusher | null {
+  if (!isPusherConfigured()) return null;
+  if (client) return client;
+  client = new Pusher({
+    appId: pusherAppId(),
+    key: pusherAppKey(),
+    secret: pusherSecret(),
+    cluster: pusherCluster(),
+    useTLS: true,
+  });
+  return client;
+}
+
+export async function triggerPusher(
+  channel: string,
+  event: string,
+  payload: unknown,
+): Promise<boolean> {
+  const pusher = getClient();
+  if (!pusher) return false;
+  await pusher.trigger(channel, event, payload);
+  return true;
+}

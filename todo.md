@@ -1,5 +1,2 @@
-- "Foresee days" need to be only slider and instead of giving me information on the cards itself, it can change the whole page with warning "Foresee mode is on - Reset"
-- "Overview" component needs to be on top. and it has a bunch of small components. put them in one card and design it like "Bills coming up"
-- "Survival" component needs to be removed and take the useful info and put them in overview
-- also previous change is not really applied. i wanted all the component to be like "Bills coming up" but they are still green and Dark navy blue background.
-- remove "DashboardTabs" and take the useful info into Overview. You dont need to put all of the texts in it, just put the icon and number into it and can be able to see more info when i hover over cursor
+- [x] Implemented in `life-v2`: top of the spending, add a reminder when it's a new month. example, oct 1st it reminds me "It's a new month, check the interest amount of the saving and enter here: 15,000 - Add" until i add amounts, it shows that remind indefinitely
+- [x] Implemented in `life-v2`: top of the spending, add a reminder when it's a new payday. example, right after payday/new cycle, "Have you send the amount to your savings? Amount: "150k + self-tax" - Add" until i add amounts, it shows that remind indefinitely

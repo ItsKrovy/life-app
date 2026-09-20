@@ -1,0 +1,223 @@
+import { format } from 'date-fns'
+import { Plus, Save, X } from 'lucide-react'
+import { useState, type FormEvent } from 'react'
+import {
+  SPEND_CATEGORIES,
+  isTrackingEnabled,
+  type CategoryId,
+  type Expense,
+} from '../types'
+import {
+  useAddExpense,
+  useSelfTax,
+  useSettings,
+  useUpdateExpense,
+} from '../hooks/useFinance'
+import { formatShortAmount } from '../lib/format'
+import { selfTaxOnAmount } from '../lib/selfTax'
+
+interface ExpenseFormProps {
+  initial?: Expense | null
+  onDone?: () => void
+  compact?: boolean
+}
+
+export function ExpenseForm({ initial, onDone, compact }: ExpenseFormProps) {
+  const add = useAddExpense()
+  const update = useUpdateExpense()
+  const { data: settings } = useSettings()
+  const { data: selfTax } = useSelfTax()
+  const currency = settings?.currency ?? 'MNT'
+  const tracking = isTrackingEnabled(settings)
+  const isEdit = Boolean(initial)
+
+  const [amount, setAmount] = useState(
+    initial ? String(initial.amount) : '',
+  )
+  const [category, setCategory] = useState<CategoryId>(
+    initial?.category ?? 'food',
+  )
+  const [note, setNote] = useState(initial?.note ?? '')
+  const [date, setDate] = useState(
+    initial?.date ?? format(new Date(), 'yyyy-MM-dd'),
+  )
+  const [error, setError] = useState('')
+  const [justSaved, setJustSaved] = useState(false)
+  const [punishmentTotal, setPunishmentTotal] = useState<number | null>(null)
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault()
+    setError('')
+    const num = Number(amount)
+    if (!Number.isFinite(num) || num <= 0) {
+      setError('Enter a valid amount greater than 0')
+      return
+    }
+
+    if (!isEdit && !tracking) {
+      setError('Tracking is off — expenses are not recorded')
+      return
+    }
+
+    try {
+      if (isEdit && initial) {
+        await update.mutateAsync({
+          id: initial.id,
+          amount: num,
+          category,
+          note,
+          date,
+        })
+        onDone?.()
+      } else {
+        const result = await add.mutateAsync({
+          amount: num,
+          category,
+          note,
+          date,
+        })
+        setAmount('')
+        setNote('')
+        setCategory('food')
+        setDate(format(new Date(), 'yyyy-MM-dd'))
+        setPunishmentTotal(result.selfTaxAccrued)
+        setJustSaved(true)
+        window.setTimeout(() => setJustSaved(false), 2800)
+        onDone?.()
+      }
+    } catch {
+      setError('Could not save expense')
+    }
+  }
+
+  const pending = add.isPending || update.isPending
+  const typedAmount = Number(amount)
+  const thisTax =
+    !isEdit && Number.isFinite(typedAmount)
+      ? selfTaxOnAmount(typedAmount, selfTax.rate)
+      : 0
+  const projectedPot = selfTax.accrued + thisTax
+
+  return (
+    <form
+      className={compact ? 'expense-form compact' : 'expense-form'}
+      onSubmit={(e) => void handleSubmit(e)}
+    >
+      {!compact && (
+        <div className="form-header">
+          <h2>{isEdit ? 'Edit expense' : 'Log spending'}</h2>
+        </div>
+      )}
+
+      <div className="form-row amount-row">
+        <label htmlFor="amount">Amount ({currency})</label>
+        <div className="amount-input-wrap">
+          <span className="currency-prefix">
+            {currency === 'MNT' ? '₮' : currency === 'USD' ? '$' : currency}
+          </span>
+          <input
+            id="amount"
+            type="number"
+            inputMode="numeric"
+            min="0"
+            step={currency === 'MNT' ? '100' : '0.01'}
+            placeholder={currency === 'MNT' ? '50000' : '0.00'}
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            autoFocus={!isEdit && tracking}
+            required
+            disabled={!isEdit && !tracking}
+          />
+        </div>
+        {!isEdit && thisTax > 0 && (
+          <p className="form-hint self-tax-hint">
+            +{formatShortAmount(thisTax)} punishment · total{' '}
+            {formatShortAmount(projectedPot)}
+          </p>
+        )}
+      </div>
+
+      <div className="form-row">
+        <label>Category</label>
+        <div className="category-grid">
+          {SPEND_CATEGORIES.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              className={
+                category === c.id ? 'category-chip active' : 'category-chip'
+              }
+              style={
+                category === c.id
+                  ? {
+                      borderColor: c.color,
+                      background: `${c.color}22`,
+                    }
+                  : undefined
+              }
+              onClick={() => setCategory(c.id)}
+            >
+              <span>{c.emoji}</span>
+              <span>{c.label}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="form-grid-2">
+        <div className="form-row">
+          <label htmlFor="date">Date</label>
+          <input
+            id="date"
+            type="date"
+            value={date}
+            max={format(new Date(), 'yyyy-MM-dd')}
+            onChange={(e) => setDate(e.target.value)}
+            required
+          />
+        </div>
+        <div className="form-row">
+          <label htmlFor="note">Note (optional)</label>
+          <input
+            id="note"
+            type="text"
+            placeholder="Coffee, Uber, groceries…"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            maxLength={120}
+          />
+        </div>
+      </div>
+
+      {!isEdit && !tracking && (
+        <p className="form-hint">
+          Tracking is off. Turn it on (or start a new cycle) to add expenses.
+        </p>
+      )}
+      {error && <p className="form-error">{error}</p>}
+      {justSaved && !isEdit && (
+        <p className="form-success">
+          {punishmentTotal != null && punishmentTotal > 0
+            ? `Total ${formatShortAmount(punishmentTotal)} as punishment`
+            : 'Saved'}
+        </p>
+      )}
+
+      <div className="form-actions">
+        {isEdit && (
+          <button type="button" className="btn ghost" onClick={onDone}>
+            <X size={16} /> Cancel
+          </button>
+        )}
+        <button
+          type="submit"
+          className="btn primary"
+          disabled={pending || (!isEdit && !tracking)}
+        >
+          {isEdit ? <Save size={16} /> : <Plus size={16} />}
+          {pending ? 'Saving…' : isEdit ? 'Save changes' : 'Add expense'}
+        </button>
+      </div>
+    </form>
+  )
+}

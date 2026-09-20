@@ -1,0 +1,46 @@
+# Life 02
+
+A redesigned edition of the existing Life web hub, built on the same TanStack Start app, module routes, authentication, APIs, and document storage. The original `life/` source stays separate.
+
+## Run
+
+```bash
+cd life-v2
+npm ci
+npm run dev -- --port 3002
+```
+
+Local preview: http://localhost:3002. Dependencies have already been prepared in this workspace.
+
+The `.env` file is intentionally not copied. For your existing account and data, configure the same variables as `life/.env` in a gitignored `life-v2/.env`; see `.env.example`. Without database configuration, the app works with the existing offline/local storage behavior. No demo records are bundled. Browser checks use disposable local fixtures.
+
+For production, switch the existing Vercel project's root directory to `life-v2` when ready and keep the existing environment variables. Both editions use the same document keys when connected to the same database.
+
+## Design
+
+Warm ivory canvas, forest-green actions and balance card, sage supporting surfaces, and a deep green dark theme. Desktop navigation uses a sidebar; phones use bottom navigation. The dashboard gives money values visible labels, a balance overview, daily budget status, a 7/14-day spending chart, and recent transactions. Savings and Bills share the same surfaces and controls.
+
+Amber means an action is due. Red means overdue bills, a shortfall, or overspending. Healthy status uses green. Warnings include explanatory text and icons. Keyboard focus, screen-reader labels, reduced motion, and browser zoom are supported.
+
+## Two todo features
+
+- **Monthly interest:** at the top of Spending (also Home), enter actual credited interest. Outstanding months remain until recorded, including months when the app was closed. Enrollment starts with the first month using v2; no historical obligations are invented before that month. Zero interest is allowed.
+- **Payday savings:** a reminder on the configured payday or a new recorded cycle suggests ₮150,000 plus self-tax. Enter the amount actually transferred. A cycle within seven days of payday shares that payday's receipt, including an early salary, to prevent duplicate reminders. Other cycles get their own reminder. Payday 29–31 clamps to the last valid day of short months.
+
+Each completion is one persistent Savings ledger entry. It updates Savings balance and, for interest, total logged interest. It does not move money at a bank or deduct Spending a second time. Ordinary automatic savings reservations retain the original app behavior. All reminder amounts are MNT, the Savings account currency.
+
+The Savings planner owns reminder enrollment and receipts in `state/planner.json`. The existing store writes a local cache immediately and syncs to the cloud when configured. Duplicate submissions and concurrent confirmations of the same period merge into one ledger entry and one balance contribution. Unpaid reminders have no dismiss action.
+
+## Validation
+
+```bash
+npm run typecheck
+npm test
+npm run build
+```
+
+The suite includes eight new reminder scenarios for month/payday boundaries, missed periods, leap years, early cycles, validation, reloads, and concurrent device merges. One inherited archive-test expectation was corrected: 2,400,000 minus 150,000 savings and 3,000 self-tax is 2,247,000.
+
+Browser verification covers reminder submission and reload, actual Savings totals, chart period selection, light/dark mode, six app routes, and 390/768/1440px layouts. Live database writes and production deployment are not part of local verification.
+
+Set `VITE_ROUTER_DEVTOOLS=true` to show router developer tools during development.

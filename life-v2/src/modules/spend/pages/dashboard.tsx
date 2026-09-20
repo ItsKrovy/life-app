@@ -1,0 +1,494 @@
+import { SavingsReminders } from "../components/SavingsReminders";
+import { BalanceHero } from "../components/BalanceHero";
+import { SpendingActivity } from "../components/SpendingActivity";
+import { Link } from "@tanstack/react-router";
+import {
+  Plus,
+  CalendarDays,
+  CalendarRange,
+  Gift,
+  HandCoins,
+  Hourglass,
+  Landmark,
+  PiggyBank,
+  RotateCcw,
+  Scale,
+  TrendingUp,
+  Wallet,
+  Zap,
+} from "lucide-react";
+import { format } from "date-fns";
+import { useState, useSyncExternalStore } from "react";
+import { subscriptionsStore } from "@/modules/subscriptions/lib/store";
+import { billAdvice } from "@/modules/subscriptions/lib/advice";
+import { BillSpendCard } from "@/modules/subscriptions/spend-card";
+import { ForeseeSlider } from "../components/ForeseeSlider";
+import { LoanCard } from "../components/LoanCard";
+import { OverviewCard, type OverviewMetric } from "../components/OverviewCard";
+import { PaceBanner } from "../components/PaceBanner";
+import { RefreshBalanceButton } from "../components/RefreshBalanceButton";
+import { ResetWindowDialog } from "../components/ResetWindowDialog";
+import { SelfTaxCard } from "../components/SelfTaxCard";
+import { SpendToggles, TrackingPausedBanner } from "../components/SpendToggles";
+import { WishCard } from "../components/WishCard";
+import {
+  useAppData,
+  useBudget,
+  useExpenses,
+  useLoans,
+  useResetSpendWindow,
+  useRevenue,
+  useSelfTax,
+  useSettings,
+  useWishes,
+} from "../hooks/useFinance";
+import { activeLoans, soonestLoan } from "../lib/loans";
+import {
+  activeWishes,
+  adviseWish,
+  pickWishToTrack,
+  wishLabel,
+} from "../lib/wishes";
+import { formatMoney, formatShortAmount, pluralDays } from "../lib/format";
+import { survivalSnapshot } from "../lib/revenue";
+import {
+  confidentSpendBuffer,
+  foreseeSpendWindow,
+  foreseeThroughEnd,
+  liveWindowExpenses,
+  thisMonthTotal,
+  thisWeekTotal,
+  totalOnDate,
+  trackingPace,
+} from "../lib/stats";
+import { canResetSpendWindow } from "../lib/reset-window";
+import { DEFAULT_PAYDAY } from "../types";
+
+export function DashboardPage() {
+  const { data: appData } = useAppData();
+  const { data: expenses = [] } = useExpenses();
+  const { data: budget } = useBudget();
+  const { data: settings } = useSettings();
+  const { data: revenueConfig } = useRevenue();
+  const { data: selfTax } = useSelfTax();
+  const { data: allLoans = [] } = useLoans();
+  const { data: allWishes = [] } = useWishes();
+  const subscriptions = useSyncExternalStore(
+    subscriptionsStore.subscribe,
+    subscriptionsStore.get,
+    subscriptionsStore.getServer,
+  );
+  const resetWindow = useResetSpendWindow();
+  const [resetOpen, setResetOpen] = useState(false);
+  const [foreseeDay, setForeseeDay] = useState(1);
+  const currency = settings?.currency ?? "MNT";
+  const now = new Date();
+  const pendingLoans = activeLoans(allLoans);
+  const nextLoan = soonestLoan(pendingLoans);
+  const pendingWishes = activeWishes(allWishes);
+
+  const survival = survivalSnapshot(
+    revenueConfig ?? { payday: DEFAULT_PAYDAY, entries: [] },
+    expenses,
+    now,
+  );
+  const dailyLimit =
+    budget && budget.dailyLimit > 0
+      ? budget.dailyLimit
+      : survival.status === "active" && survival.baselineDaily > 0
+        ? Math.round(survival.baselineDaily)
+        : 0;
+  const hasHardLimit = dailyLimit > 0;
+  const muteWarnings = survival.awaitingBalance;
+  const needsSetup = !hasHardLimit && survival.status !== "active";
+
+  const windowExpenses = liveWindowExpenses(expenses, revenueConfig);
+  const todayTotal = totalOnDate(windowExpenses, now);
+  const pace = trackingPace(windowExpenses, dailyLimit, now);
+  const canReset = Boolean(appData && canResetSpendWindow(appData, now));
+  const openReset = canReset ? () => setResetOpen(true) : undefined;
+  const weekTotal = thisWeekTotal(expenses, now);
+  const monthTotal = thisMonthTotal(expenses, now);
+  const buffer = confidentSpendBuffer(survival, expenses, dailyLimit, now);
+  const canSpend = buffer?.amount ?? 0;
+
+  const foreseePoints =
+    survival.status === "active" && survival.daysLeft > 1
+      ? foreseeThroughEnd({
+          todaySpend: todayTotal,
+          dailyLimit,
+          remaining: survival.remaining,
+          daysLeft: survival.daysLeft,
+          leftoverToday: muteWarnings || !buffer ? 0 : canSpend,
+          dailyPlan: buffer && buffer.dailyPlan > 0 ? buffer.dailyPlan : 0,
+          today: now,
+          ...foreseeSpendWindow(buffer, pace, todayTotal),
+        })
+      : [];
+  const selectedForeseeDay = Math.min(
+    Math.max(1, foreseeDay),
+    Math.max(1, foreseePoints.length),
+  );
+  const foreseePoint =
+    foreseePoints.find((point) => point.day === selectedForeseeDay) ?? null;
+  const isForeseeMode = Boolean(foreseePoint && selectedForeseeDay > 1);
+  const viewDate =
+    isForeseeMode && foreseePoint
+      ? new Date(`${foreseePoint.date}T12:00:00`)
+      : now;
+  const availableForAdvice = isForeseeMode
+    ? (foreseePoint?.leftover ?? 0)
+    : muteWarnings || !buffer
+      ? null
+      : canSpend;
+
+  const bills = billAdvice(
+    subscriptions,
+    availableForAdvice,
+    format(viewDate, "yyyy-MM-dd"),
+    currency,
+  );
+  const afterBills =
+    bills.dueSoonCount > 0 ? bills.safeToSpend : availableForAdvice;
+  const nextWish = nextLoan
+    ? null
+    : pickWishToTrack(pendingWishes, afterBills ?? undefined);
+  const leftoverAdvice = nextWish
+    ? adviseWish(nextWish, {
+        leftover: afterBills ?? undefined,
+        dailyPlan:
+          buffer && buffer.dailyPlan > 0 ? buffer.dailyPlan : undefined,
+      })
+    : null;
+
+  const displayAverage = isForeseeMode
+    ? (foreseePoint?.averageDaily ?? pace.average)
+    : pace.average;
+  const displaySurvival = isForeseeMode
+    ? (foreseePoint?.dailySurvival ?? survival.dailySurvival)
+    : survival.dailySurvival;
+  const displayRemaining = isForeseeMode
+    ? (foreseePoint?.remaining ?? survival.remaining)
+    : survival.remaining;
+  const displayDaysLeft = isForeseeMode
+    ? (foreseePoint?.daysLeft ?? survival.daysLeft)
+    : survival.daysLeft;
+
+  const metrics: OverviewMetric[] = [
+    {
+      label: isForeseeMode ? "Projected daily average" : "Spent today",
+      value: formatMoney(isForeseeMode ? displayAverage : todayTotal, currency),
+      detail: isForeseeMode
+        ? `Average after ${selectedForeseeDay - 1} no-spend day${selectedForeseeDay === 2 ? "" : "s"}.`
+        : hasHardLimit
+          ? `${formatMoney(Math.max(0, dailyLimit - todayTotal), currency)} remains under today's hard limit.`
+          : "Today's recorded expenses.",
+      icon: Wallet,
+      tone:
+        !hasHardLimit || muteWarnings
+          ? "default"
+          : (isForeseeMode ? displayAverage : todayTotal) > dailyLimit
+            ? "bad"
+            : "good",
+    },
+    {
+      label:
+        survival.status === "active" ? "Survive on per day" : "Daily average",
+      value:
+        survival.status === "active"
+          ? formatMoney(Math.max(0, displaySurvival), currency)
+          : formatMoney(displayAverage, currency),
+      detail:
+        survival.status === "active"
+          ? `${formatMoney(displayRemaining, currency)} divided across ${pluralDays(displayDaysLeft)}.`
+          : pace.days > 0
+            ? `Average across ${pluralDays(pace.days)}.`
+            : "No spending pace is available yet.",
+      icon: Scale,
+      tone:
+        survival.status === "active" && displayRemaining <= 0
+          ? "bad"
+          : "default",
+    },
+    {
+      label: bills.dueSoonCount > 0 ? "Safe after bills" : "Can spend",
+      value: afterBills === null ? "—" : formatMoney(afterBills, currency),
+      detail:
+        bills.dueSoonCount > 0
+          ? `${formatMoney(bills.dueSoonTotal, currency)} reserved for ${bills.dueSoonCount} upcoming bill${bills.dueSoonCount === 1 ? "" : "s"}.`
+          : isForeseeMode
+            ? `Projected leftover on ${foreseePoint?.label}.`
+            : "Unused planned spending available now.",
+      icon: HandCoins,
+      tone: afterBills != null && afterBills > 0 ? "good" : "default",
+    },
+    {
+      label: "Remaining balance",
+      value:
+        survival.status === "active"
+          ? formatMoney(displayRemaining, currency)
+          : "—",
+      detail:
+        survival.status === "active"
+          ? `${formatMoney(survival.spentThisCycle, currency)} spent from ${formatMoney(survival.spendable, currency)} this window.`
+          : "Set a current balance to track the remaining window amount.",
+      icon: PiggyBank,
+      tone:
+        survival.status === "active" && displayRemaining <= 0
+          ? "bad"
+          : "default",
+    },
+    {
+      label: "Hard daily limit",
+      value: hasHardLimit ? formatMoney(dailyLimit, currency) : "—",
+      detail: hasHardLimit
+        ? "Your fixed daily ceiling."
+        : "No hard daily limit is configured.",
+      icon: TrendingUp,
+    },
+    {
+      label: "This week",
+      value: formatMoney(weekTotal, currency),
+      detail: `${formatMoney(weekTotal / 7, currency)} per calendar day this week.`,
+      icon: CalendarDays,
+    },
+    {
+      label: "This month",
+      value: formatMoney(monthTotal, currency),
+      detail: "All recorded expenses in the current calendar month.",
+      icon: CalendarRange,
+    },
+    {
+      label: "Days left",
+      value: survival.status === "active" ? String(displayDaysLeft) : "—",
+      detail:
+        survival.status === "active" && survival.endDate
+          ? `Balance must last through ${format(survival.endDate, "MMMM d")}.`
+          : "Set a balance end date to start a spending window.",
+      icon: Hourglass,
+      tone:
+        survival.status === "active" && displayDaysLeft <= 3
+          ? "warn"
+          : "default",
+    },
+  ];
+
+  if (selfTax.accrued > 0) {
+    metrics.push({
+      label: "Self-tax accrued",
+      value: formatShortAmount(selfTax.accrued),
+      detail: `${selfTax.rate}% self-tax, ${formatMoney(selfTax.accrued, currency)} total.`,
+      icon: Zap,
+      tone: "warn",
+    });
+  }
+  if (nextLoan) {
+    metrics.push({
+      label: "Next loan payment",
+      value: formatShortAmount(nextLoan.amount),
+      detail: `Due ${format(new Date(`${nextLoan.dueDate}T12:00:00`), "MMMM d")}.`,
+      icon: Landmark,
+      tone: "warn",
+    });
+  }
+  if (nextWish) {
+    metrics.push({
+      label: `Saving for ${wishLabel(nextWish)}`,
+      value: formatShortAmount(nextWish.amount),
+      detail: leftoverAdvice?.leftoverCovers
+        ? "Your available leftover covers this goal."
+        : leftoverAdvice?.daysToCover != null
+          ? `About ${pluralDays(leftoverAdvice.daysToCover)} away at the current pace.`
+          : "Tracked savings goal.",
+      icon: Gift,
+    });
+  }
+
+  const overviewNotice =
+    survival.status === "awaiting_balance" ? (
+      <>
+        This balance window has ended. Add a new current balance in{" "}
+        <Link
+          to="/$module/$"
+          params={{ module: "spend", _splat: "settings" }}
+          className="text-link"
+        >
+          Settings
+        </Link>
+        .
+      </>
+    ) : survival.status === "no_setup" ? (
+      <>
+        Add a current balance or default daily amount in{" "}
+        <Link
+          to="/$module/$"
+          params={{ module: "spend", _splat: "settings" }}
+          className="text-link"
+        >
+          Settings
+        </Link>
+        .
+      </>
+    ) : null;
+
+  return (
+    <div className={`page${isForeseeMode ? " foresee-mode" : ""}`}>
+      <header className="page-header">
+        <div>
+          <p className="eyebrow">
+            {format(viewDate, "EEEE, MMMM d")}
+            {isForeseeMode ? " · no-spend forecast" : ""}
+          </p>
+          <h1>{isForeseeMode ? "Projected pace" : "Make today count."}</h1>
+          <p className="v2-page-description">
+            Your money, a little more intentional.
+          </p>
+        </div>
+        <div className="page-header-actions">
+          <SpendToggles compact />
+          <RefreshBalanceButton />
+          <Link
+            to="/$module/$"
+            params={{ module: "spend", _splat: "expenses" }}
+            className="btn primary v2-add-expense"
+          >
+            <Plus size={17} /> Add expense
+          </Link>
+        </div>
+      </header>
+
+      <SavingsReminders />
+      <TrackingPausedBanner />
+      <BalanceHero
+        remaining={survival.status === "active" ? displayRemaining : null}
+        spent={survival.spentThisCycle}
+        total={survival.spendable}
+        daysLeft={displayDaysLeft}
+        today={isForeseeMode ? displayAverage : todayTotal}
+        dailyLimit={dailyLimit}
+        safe={afterBills}
+        currency={currency}
+        forecast={isForeseeMode}
+      />
+
+      {isForeseeMode && foreseePoint && (
+        <div className="foresee-mode-banner" role="status">
+          <span>
+            <strong>Foresee mode is on</strong> · Showing the page as of{" "}
+            {foreseePoint.label}, assuming no new spending.
+          </span>
+          <button type="button" onClick={() => setForeseeDay(1)}>
+            <RotateCcw size={14} aria-hidden="true" />
+            Reset
+          </button>
+        </div>
+      )}
+
+      <OverviewCard
+        metrics={metrics.filter(
+          (m) =>
+            ![
+              "Spent today",
+              "Projected daily average",
+              "Can spend",
+              "Safe after bills",
+              "Remaining balance",
+            ].includes(m.label),
+        )}
+        forecast={isForeseeMode}
+        notice={overviewNotice}
+        action={
+          openReset && !isForeseeMode ? (
+            <button type="button" className="btn ghost" onClick={openReset}>
+              Reset window
+            </button>
+          ) : undefined
+        }
+      />
+
+      {foreseePoints.length > 1 && (
+        <ForeseeSlider
+          points={foreseePoints}
+          value={selectedForeseeDay}
+          onChange={setForeseeDay}
+        />
+      )}
+
+      {!isForeseeMode && (
+        <PaceBanner
+          todaySpend={todayTotal}
+          dailyLimit={dailyLimit}
+          pace={pace}
+          buffer={buffer}
+          currency={currency}
+          muteWarnings={muteWarnings}
+          needsSetup={needsSetup}
+          onResetWindow={openReset}
+        />
+      )}
+
+      <SpendingActivity
+        expenses={expenses}
+        currency={currency}
+        dailyLimit={dailyLimit}
+      />
+
+      {(bills.next ||
+        pendingLoans.length > 0 ||
+        pendingWishes.length > 0 ||
+        selfTax.accrued > 0) && (
+        <div className="v2-section-title">
+          <div>
+            <p className="v2-eyebrow">LOOKING AHEAD</p>
+            <h2>Your commitments & goals</h2>
+          </div>
+          <span>A place for every priority</span>
+        </div>
+      )}
+      <div className="dashboard-card-stack">
+        <BillSpendCard advice={bills} />
+        <LoanCard
+          loans={pendingLoans}
+          currency={currency}
+          now={viewDate}
+          dailyPace={
+            survival.status === "active" && displaySurvival > 0
+              ? displaySurvival
+              : hasHardLimit
+                ? dailyLimit
+                : undefined
+          }
+          leftover={afterBills ?? undefined}
+        />
+        {pendingLoans.length === 0 && pendingWishes.length > 0 && (
+          <WishCard
+            wishes={pendingWishes}
+            currency={currency}
+            leftover={afterBills ?? undefined}
+            dailyPlan={
+              buffer && buffer.dailyPlan > 0 ? buffer.dailyPlan : undefined
+            }
+          />
+        )}
+        <SelfTaxCard
+          accrued={selfTax.accrued}
+          rate={selfTax.rate}
+          currency={currency}
+        />
+      </div>
+
+      <ResetWindowDialog
+        open={resetOpen}
+        data={appData}
+        currency={currency}
+        pending={resetWindow.isPending}
+        onCancel={() => setResetOpen(false)}
+        onConfirm={(paydayKeep) => {
+          void resetWindow.mutateAsync({ paydayKeep }).then(() => {
+            setResetOpen(false);
+          });
+        }}
+      />
+    </div>
+  );
+}

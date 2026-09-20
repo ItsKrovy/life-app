@@ -1,0 +1,271 @@
+export type CategoryId =
+  | 'food'
+  | 'transport'
+  | 'shopping'
+  | 'bills'
+  | 'entertainment'
+  | 'health'
+  | 'savings'
+  | 'self_tax'
+  | 'other'
+
+export type ExpenseKind = 'spend' | 'savings' | 'self_tax'
+
+export interface Category {
+  id: CategoryId
+  label: string
+  emoji: string
+  color: string
+}
+
+export interface Expense {
+  id: string
+  amount: number
+  category: CategoryId
+  note: string
+  date: string // yyyy-MM-dd
+  createdAt: string // ISO
+  /** Default spend. Savings transfers show in history but are excluded from spending totals. */
+  kind?: ExpenseKind
+  /** Revenue entry this savings transfer was created from. */
+  revenueEntryId?: string
+  /**
+   * Spend amount already collected into the self-tax pot.
+   * Omitted on older rows and on savings / self-tax payments.
+   */
+  taxedAmount?: number
+  /** Stable id from a bank SMS so MacroDroid retries do not double-log. */
+  smsKey?: string
+}
+
+export type SetupMode = 'balance' | 'daily_default'
+
+export interface Budget {
+  /** Soft daily cap — going way over is “disastrous”. 0 = not set. */
+  dailyLimit: number
+  /** Optional monthly ceiling (defaults to dailyLimit × days in month in UI). */
+  monthlyLimit?: number
+  updatedAt: string
+}
+
+/** One current-balance snapshot for a survival window. */
+export interface RevenueEntry {
+  id: string
+  amount: number
+  /** When this balance was recorded (yyyy-MM-dd). */
+  receivedOn: string
+  createdAt: string
+}
+
+/**
+ * Current balance + the date it must last through.
+ * Remaining = balance − spendings from `spendFrom` (not from the day you typed it in).
+ */
+export interface RevenueConfig {
+  /**
+   * Legacy day-of-month payday (1–31). Used only to infer an end date
+   * when `endDate` is missing on older documents.
+   */
+  payday: number
+  entries: RevenueEntry[]
+  /** Inclusive last day the current balance must last (yyyy-MM-dd). */
+  endDate?: string
+  /**
+   * Expenses on/after this date (yyyy-MM-dd) count against the balance.
+   * Set to the earliest existing expense when you first save a balance so
+   * spendings logged before the balance entry are not ignored.
+   */
+  spendFrom?: string
+  setupMode?: SetupMode
+  /** Reserve a percent of the current balance for a savings transfer this cycle. */
+  saveThisMonth?: boolean
+  /** Percent of earnings to reserve. Defaults to 10. */
+  savePercent?: number
+  /**
+   * Floor on the cycle savings transfer (₮). New cycles use MIN_SAVE_AMOUNT.
+   * Omitted on older documents — those keep percent-only.
+   */
+  saveMinAmount?: number
+  /**
+   * Self-tax sent to savings when this cycle started.
+   * Deducted from spendable; not counted as daily spend.
+   */
+  selfTaxDeducted?: number
+  /**
+   * Cash to still have on the account at the end date.
+   * Held out of leftover / survival / recovery math — not a spend or transfer.
+   */
+  paydayKeep?: number
+  /**
+   * Spend already taken out of the planning pot before this window.
+   * Set when the live window is reset from remaining cash so leftover
+   * and recovery restart without changing the original cycle balance.
+   */
+  absorbedSpend?: number
+  /**
+   * ISO timestamp. Live-window spend math ignores expenses created before
+   * this, so same-day overspend after a reset does not count twice.
+   */
+  countSpendAfter?: string
+}
+
+export interface AppSettings {
+  currency: string
+  /**
+   * When false, SMS and the add-expense form are ignored.
+   * A new cycle turns this back on.
+   */
+  trackingEnabled?: boolean
+  /**
+   * Bank SMS sender to read on “Refresh balance” (name or number, e.g. GOLOMT).
+   * The phone matches inbox address against this string.
+   */
+  smsSender?: string
+}
+
+/** Running “tax myself” pot — 10% of spends, paid when you choose. */
+export interface SelfTax {
+  /** Punishment not yet sent to savings. */
+  accrued: number
+  /** Percent of each spend collected. Defaults to 10. */
+  rate: number
+}
+
+/**
+ * A pending loan payment reminder.
+ * Never deducted from spendable / daily limit — warnings and tips only.
+ */
+export interface Loan {
+  id: string
+  amount: number
+  /** Inclusive due date (yyyy-MM-dd). */
+  dueDate: string
+  /** Optional label, e.g. "Car loan". */
+  note: string
+  createdAt: string
+  /** ISO timestamp when the reminder was cleared. Omitted while pending. */
+  paidAt?: string
+}
+
+/**
+ * A side “saving for” goal (e.g. 2nd monitor).
+ * Never deducted from spendable / daily limit. Hidden while a loan is pending.
+ */
+export interface Wish {
+  id: string
+  /** What you want to buy, e.g. "2nd monitor". */
+  name: string
+  amount: number
+  createdAt: string
+  /** ISO timestamp when marked bought. Omitted while active. */
+  boughtAt?: string
+}
+
+/**
+ * One closed spend cycle, snapshotted when a new current balance is set.
+ * Live totals never read this — it is history only.
+ */
+export interface CycleArchive {
+  id: string
+  archivedAt: string
+  expenses: Expense[]
+  revenue: RevenueConfig
+  /** Pending loans that were dropped when the cycle closed. */
+  loans: Loan[]
+  selfTax: SelfTax
+  budget: Budget
+}
+
+/** Full document persisted to Postgres (and cached locally). */
+export interface AppData {
+  version: 1
+  expenses: Expense[]
+  budget: Budget
+  settings: AppSettings
+  revenue: RevenueConfig
+  selfTax: SelfTax
+  loans: Loan[]
+  wishes: Wish[]
+  archives: CycleArchive[]
+  /**
+   * SMS keys seen while a cycle was closed (end date passed).
+   * MacroDroid retries must not replay those as a new cycle's spend.
+   */
+  seenSmsKeys?: string[]
+  updatedAt: string
+}
+
+export type SyncStatus = 'local' | 'synced' | 'syncing' | 'error' | 'offline' | 'conflict'
+
+/** No implicit daily cap — the user must set a balance or a default amount. */
+export const DEFAULT_DAILY_LIMIT = 0
+export const DEFAULT_CURRENCY = 'MNT'
+export const DEFAULT_PAYDAY = 22
+export const DEFAULT_SAVE_PERCENT = 10
+/** Cycle savings is max(10%, this). */
+export const MIN_SAVE_AMOUNT = 150_000
+export const DEFAULT_SELF_TAX_RATE = 10
+
+export function isTrackingEnabled(
+  settings?: Pick<AppSettings, 'trackingEnabled'> | null,
+): boolean {
+  return settings?.trackingEnabled !== false
+}
+
+export const CATEGORIES: Category[] = [
+  { id: 'food', label: 'Food & Drink', emoji: '🍔', color: '#f97316' },
+  { id: 'transport', label: 'Transport', emoji: '🚗', color: '#3b82f6' },
+  { id: 'shopping', label: 'Shopping', emoji: '🛍️', color: '#ec4899' },
+  { id: 'bills', label: 'Bills', emoji: '📄', color: '#8b5cf6' },
+  { id: 'entertainment', label: 'Fun', emoji: '🎬', color: '#14b8a6' },
+  { id: 'health', label: 'Health', emoji: '💊', color: '#ef4444' },
+  { id: 'savings', label: 'Savings', emoji: '🏦', color: '#22c55e' },
+  { id: 'self_tax', label: 'Self-tax', emoji: '⚡', color: '#f59e0b' },
+  { id: 'other', label: 'Other', emoji: '📦', color: '#64748b' },
+]
+
+/** Categories the user can pick when logging a spend. Savings / self-tax are automatic. */
+export const SPEND_CATEGORIES: Category[] = CATEGORIES.filter(
+  (c) => c.id !== 'savings' && c.id !== 'self_tax',
+)
+
+export function getCategory(id: CategoryId): Category {
+  return CATEGORIES.find((c) => c.id === id) ?? CATEGORIES[CATEGORIES.length - 1]!
+}
+
+export function isSavingsExpense(e: Pick<Expense, 'kind' | 'category'>): boolean {
+  return e.kind === 'savings' || e.category === 'savings'
+}
+
+export function isSelfTaxExpense(e: Pick<Expense, 'kind' | 'category'>): boolean {
+  return e.kind === 'self_tax' || e.category === 'self_tax'
+}
+
+export function createDefaultAppData(): AppData {
+  return {
+    version: 1,
+    expenses: [],
+    budget: {
+      dailyLimit: DEFAULT_DAILY_LIMIT,
+      updatedAt: new Date().toISOString(),
+    },
+    settings: {
+      currency: DEFAULT_CURRENCY,
+      trackingEnabled: true,
+    },
+    revenue: {
+      payday: DEFAULT_PAYDAY,
+      entries: [],
+      saveThisMonth: false,
+      savePercent: DEFAULT_SAVE_PERCENT,
+    },
+    selfTax: {
+      accrued: 0,
+      rate: DEFAULT_SELF_TAX_RATE,
+    },
+    loans: [],
+    wishes: [],
+    archives: [],
+    updatedAt: new Date().toISOString(),
+  }
+}

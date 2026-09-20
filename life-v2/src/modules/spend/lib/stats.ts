@@ -1,0 +1,533 @@
+import {
+  addDays,
+  differenceInCalendarDays,
+  eachDayOfInterval,
+  endOfMonth,
+  endOfWeek,
+  format,
+  isSameDay,
+  isSameMonth,
+  isWithinInterval,
+  parseISO,
+  startOfDay,
+  startOfMonth,
+  startOfWeek,
+  subDays,
+  subMonths,
+} from 'date-fns'
+import {
+  isSavingsExpense,
+  isSelfTaxExpense,
+  type CategoryId,
+  type Expense,
+} from '../types'
+
+/**
+ * Spending only — savings transfers and cycle-start self-tax stay in history
+ * but never enter daily / leftover totals. Mid-cycle self-tax still counts.
+ */
+export function spendingExpenses(expenses: Expense[]): Expense[] {
+  return expenses.filter((e) => {
+    if (isSavingsExpense(e)) return false
+    if (isSelfTaxExpense(e) && e.revenueEntryId) return false
+    return true
+  })
+}
+
+/**
+ * Spend that counts against the live window (spendFrom + optional reset cut).
+ * History still keeps the older rows — leftover / recovery just ignore them.
+ */
+export function liveWindowExpenses(
+  expenses: Expense[],
+  config?: { spendFrom?: string; countSpendAfter?: string } | null,
+): Expense[] {
+  const from = config?.spendFrom
+  const after = config?.countSpendAfter
+  return spendingExpenses(expenses).filter((e) => {
+    if (from && e.date < from) return false
+    if (after && (!e.createdAt || e.createdAt <= after)) return false
+    return true
+  })
+}
+
+export function sum(amounts: number[]): number {
+  return amounts.reduce((a, b) => a + b, 0)
+}
+
+export function expensesOnDate(expenses: Expense[], date: Date): Expense[] {
+  return spendingExpenses(expenses).filter((e) =>
+    isSameDay(parseISO(e.date), date),
+  )
+}
+
+export function totalOnDate(expenses: Expense[], date: Date): number {
+  return sum(expensesOnDate(expenses, date).map((e) => e.amount))
+}
+
+export function totalInRange(
+  expenses: Expense[],
+  start: Date,
+  end: Date,
+): number {
+  return sum(
+    spendingExpenses(expenses)
+      .filter((e) => {
+        const d = parseISO(e.date)
+        return isWithinInterval(d, { start: startOfDay(start), end })
+      })
+      .map((e) => e.amount),
+  )
+}
+
+export function thisWeekTotal(expenses: Expense[], now = new Date()): number {
+  const start = startOfWeek(now, { weekStartsOn: 1 })
+  const end = endOfWeek(now, { weekStartsOn: 1 })
+  return totalInRange(expenses, start, end)
+}
+
+export function thisMonthTotal(expenses: Expense[], now = new Date()): number {
+  return totalInRange(expenses, startOfMonth(now), endOfMonth(now))
+}
+
+export function lastMonthTotal(expenses: Expense[], now = new Date()): number {
+  const prev = subMonths(now, 1)
+  return totalInRange(expenses, startOfMonth(prev), endOfMonth(prev))
+}
+
+/**
+ * Calendar daily average including zero-spend days.
+ * Example: spent 50k day 1, 0 day 2 → average 25k.
+ */
+export function dailyAverage(
+  expenses: Expense[],
+  options?: { lastDays?: number; onlyDaysWithSpend?: boolean },
+  now = new Date(),
+): number {
+  const lastDays = options?.lastDays ?? 30
+  const start = startOfDay(subDays(now, lastDays - 1))
+  const days = eachDayOfInterval({ start, end: startOfDay(now) })
+
+  if (options?.onlyDaysWithSpend) {
+    const spentDays = days
+      .map((d) => totalOnDate(expenses, d))
+      .filter((t) => t > 0)
+    if (spentDays.length === 0) return 0
+    return sum(spentDays) / spentDays.length
+  }
+
+  const total = totalInRange(expenses, start, now)
+  return total / lastDays
+}
+
+export interface PaceSnapshot {
+  /** First expense date (or null if empty). */
+  start: Date | null
+  end: Date
+  /** Calendar days from first log through today (includes zero-spend days). */
+  days: number
+  total: number
+  /** total / days — zero-spend days pull this down. */
+  average: number
+  /** Allowed total so far if you hit the daily limit every day. */
+  allowed: number
+  /** total - allowed (positive = over budget pace). */
+  overBudget: number
+}
+
+/**
+ * Pace from the first expense date through today.
+ * Zero-spend days count and lower the average.
+ */
+export interface SpendBuffer {
+  /** Unused planned spend so far. 0 if on/over pace. */
+  amount: number
+  /** Planned spend through today in this window. */
+  expected: number
+  spent: number
+  daysElapsed: number
+  /** Leftover stacking rate: min(even-split, hard daily cap) when a cap is set. */
+  dailyPlan: number
+}
+
+/**
+ * Rate leftover actually stacks at. A hard daily cap always wins over the
+ * even-split plan — otherwise leftover jumps by the plan-minus-limit gap
+ * the moment recovery ends (e.g. 80k plan, 40k limit, 60k spent → 100k
+ * leftover after one idle day).
+ */
+export function stackingDailyPlan(dailyPlan: number, dailyLimit?: number): number {
+  if (!(dailyPlan > 0)) return 0
+  if (dailyLimit && dailyLimit > 0) return Math.min(dailyPlan, dailyLimit)
+  return dailyPlan
+}
+
+/**
+ * Money left unused because spending ran under the daily allowance.
+ *
+ * Example: 100k/day plan, 16 days, 1.4M spent → expected 1.6M → 200k buffer.
+ * Spending that lump still leaves remaining days on the original pace.
+ * When `remaining` is set (current-balance window), the buffer never
+ * exceeds cash still in the pot. When `dailyLimit` is set, leftover stacks
+ * against min(plan, limit) and stays 0 while the running average is still
+ * over the cap, so it waits out recovery days before growing — at most
+ * one day's cap per idle day, never the unused even-split dump.
+ */
+export function spendBuffer(
+  spent: number,
+  dailyPlan: number,
+  daysElapsed: number,
+  remaining?: number,
+  dailyLimit?: number,
+): SpendBuffer {
+  const pace = stackingDailyPlan(dailyPlan, dailyLimit)
+  const expected = pace > 0 && daysElapsed > 0 ? pace * daysElapsed : 0
+  let amount = expected > 0 ? expected - spent : 0
+  if (amount < 0) amount = 0
+  if (
+    dailyLimit &&
+    dailyLimit > 0 &&
+    daysElapsed > 0 &&
+    spent / daysElapsed > dailyLimit
+  ) {
+    amount = 0
+  }
+  if (remaining !== undefined) {
+    amount = Math.min(amount, Math.max(0, remaining))
+  }
+  return {
+    amount: Math.round(amount),
+    expected,
+    spent,
+    daysElapsed,
+    dailyPlan: pace,
+  }
+}
+
+/**
+ * Buffer for an active current-balance window: even split of the
+ * spendable pot across spendFrom → endDate, minus spend so far.
+ */
+export function cycleSpendBuffer(
+  spendable: number,
+  spent: number,
+  remaining: number,
+  start: Date,
+  end: Date,
+  now = new Date(),
+  dailyLimit = 0,
+): SpendBuffer {
+  const from = startOfDay(start)
+  const until = startOfDay(end)
+  const today = startOfDay(now)
+  const fullDays = Math.max(0, differenceInCalendarDays(until, from) + 1)
+  const daysElapsed = Math.max(
+    0,
+    differenceInCalendarDays(today < until ? today : until, from) + 1,
+  )
+  const dailyPlan = fullDays > 0 && spendable > 0 ? spendable / fullDays : 0
+  return spendBuffer(spent, dailyPlan, daysElapsed, remaining, dailyLimit || undefined)
+}
+
+/** Unused planned spend so far in the current window. */
+export function confidentSpendBuffer(
+  survival: {
+    status: string
+    spendable: number
+    spentThisCycle: number
+    remaining: number
+    cycleStart: Date | null
+    endDate: Date | null
+    awaitingBalance?: boolean
+  },
+  expenses: Expense[],
+  dailyLimit: number,
+  now = new Date(),
+): SpendBuffer | null {
+  if (survival.status === 'active' && survival.cycleStart && survival.endDate) {
+    return cycleSpendBuffer(
+      survival.spendable,
+      survival.spentThisCycle,
+      survival.remaining,
+      survival.cycleStart,
+      survival.endDate,
+      now,
+      dailyLimit,
+    )
+  }
+  if (dailyLimit > 0) return monthSpendBuffer(expenses, dailyLimit, now)
+  return null
+}
+
+/**
+ * Buffer vs a hard daily limit for the current month (zero days included).
+ */
+export function monthSpendBuffer(
+  expenses: Expense[],
+  dailyLimit: number,
+  now = new Date(),
+): SpendBuffer {
+  const start = startOfMonth(now)
+  const today = startOfDay(now)
+  const daysElapsed = Math.max(1, differenceInCalendarDays(today, start) + 1)
+  const spent = thisMonthTotal(expenses, now)
+  return spendBuffer(spent, dailyLimit, daysElapsed, undefined, dailyLimit)
+}
+
+export function trackingPace(
+  expenses: Expense[],
+  dailyLimit: number,
+  now = new Date(),
+): PaceSnapshot {
+  const end = startOfDay(now)
+  const spends = spendingExpenses(expenses)
+  if (spends.length === 0) {
+    return {
+      start: null,
+      end,
+      days: 0,
+      total: 0,
+      average: 0,
+      allowed: 0,
+      overBudget: 0,
+    }
+  }
+
+  const earliest = spends.reduce(
+    (min, e) => (e.date < min ? e.date : min),
+    spends[0]!.date,
+  )
+  const start = startOfDay(parseISO(earliest))
+  const days = Math.max(1, differenceInCalendarDays(end, start) + 1)
+  const total = totalInRange(spends, start, end)
+  const average = total / days
+  const allowed = dailyLimit * days
+  const overBudget = total - allowed
+
+  return { start, end, days, total, average, allowed, overBudget }
+}
+
+/**
+ * Days of zero spending needed so average ≤ dailyLimit.
+ *
+ * Example: total 50k over 1 day, limit 100k → 0 recovery days.
+ * Example: total 250k over 1 day, limit 100k → need 2 days
+ *   (250k / 3 days ≈ 83k ≤ 100k).
+ */
+export function recoveryDays(
+  totalSpend: number,
+  daysElapsed: number,
+  dailyLimit: number,
+): number {
+  if (dailyLimit <= 0 || daysElapsed <= 0 || totalSpend <= 0) return 0
+  if (totalSpend / daysElapsed <= dailyLimit) return 0
+  // min d: totalSpend / (daysElapsed + d) ≤ dailyLimit
+  // d ≥ totalSpend/dailyLimit - daysElapsed
+  return Math.max(0, Math.ceil(totalSpend / dailyLimit - daysElapsed))
+}
+
+/** Recovery if only today’s spend mattered (same math with 1 day). */
+export function todayRecoveryDays(todaySpend: number, dailyLimit: number): number {
+  return recoveryDays(todaySpend, 1, dailyLimit)
+}
+
+/**
+ * Today is over the daily cap, but quieter earlier days still keep
+ * the planned window (or running average) on pace.
+ *
+ * `buffer.expected` is already capped at the hard daily limit, so being
+ * under the even-split plan does not count as covering an over-limit day.
+ */
+export function unusedDaysCoverToday(
+  todaySpend: number,
+  dailyLimit: number,
+  buffer: SpendBuffer | null | undefined,
+  pace: PaceSnapshot,
+): boolean {
+  if (!(dailyLimit > 0) || todaySpend <= dailyLimit) return false
+  if (buffer && buffer.daysElapsed > 1) {
+    if (buffer.expected > 0 && buffer.spent <= buffer.expected) return true
+  }
+  return pace.days > 1 && pace.average <= dailyLimit
+}
+
+export function categoryBreakdown(
+  expenses: Expense[],
+  start: Date,
+  end: Date,
+): { category: CategoryId; total: number }[] {
+  const map = new Map<CategoryId, number>()
+  for (const e of spendingExpenses(expenses)) {
+    const d = parseISO(e.date)
+    if (!isWithinInterval(d, { start: startOfDay(start), end })) continue
+    map.set(e.category, (map.get(e.category) ?? 0) + e.amount)
+  }
+  return [...map.entries()]
+    .map(([category, total]) => ({ category, total }))
+    .sort((a, b) => b.total - a.total)
+}
+
+export function dailySeries(
+  expenses: Expense[],
+  days: number,
+  now = new Date(),
+): { date: string; label: string; total: number; limit: number }[] {
+  const start = startOfDay(subDays(now, days - 1))
+  return eachDayOfInterval({ start, end: startOfDay(now) }).map((d) => ({
+    date: format(d, 'yyyy-MM-dd'),
+    label: format(d, 'MMM d'),
+    total: totalOnDate(expenses, d),
+    limit: 0, // filled by caller if needed
+  }))
+}
+
+export function monthOverMonthChange(
+  expenses: Expense[],
+  now = new Date(),
+): number | null {
+  const current = thisMonthTotal(expenses, now)
+  const previous = lastMonthTotal(expenses, now)
+  if (previous === 0) return current === 0 ? 0 : null
+  return ((current - previous) / previous) * 100
+}
+
+export function daysTracked(expenses: Expense[]): number {
+  return new Set(spendingExpenses(expenses).map((e) => e.date)).size
+}
+
+export function currentStreak(expenses: Expense[], now = new Date()): number {
+  const dates = new Set(spendingExpenses(expenses).map((e) => e.date))
+  let streak = 0
+  let cursor = startOfDay(now)
+  if (!dates.has(format(cursor, 'yyyy-MM-dd'))) {
+    cursor = subDays(cursor, 1)
+  }
+  while (dates.has(format(cursor, 'yyyy-MM-dd'))) {
+    streak += 1
+    cursor = subDays(cursor, 1)
+  }
+  return streak
+}
+
+export function biggestExpense(
+  expenses: Expense[],
+  now = new Date(),
+): Expense | null {
+  const month = spendingExpenses(expenses).filter((e) =>
+    isSameMonth(parseISO(e.date), now),
+  )
+  if (month.length === 0) return null
+  return month.reduce((max, e) => (e.amount > max.amount ? e : max))
+}
+
+export function projectedMonthSpend(
+  expenses: Expense[],
+  now = new Date(),
+): number {
+  const start = startOfMonth(now)
+  const dayOfMonth = now.getDate()
+  const daysInMonth = endOfMonth(now).getDate()
+  const soFar = totalInRange(expenses, start, now)
+  if (dayOfMonth === 0) return 0
+  return (soFar / dayOfMonth) * daysInMonth
+}
+
+export type ForeseePoint = {
+  /** 1 = today, 2 = tomorrow, … through the end date. */
+  day: number
+  date: string
+  label: string
+  /** Spend averaged over `averagedOver` idle-inclusive days. */
+  averageDaily: number
+  /** Calendar days the average is spread across (past window + idle). */
+  averagedOver: number
+  underLimit: boolean
+  remaining: number
+  leftover: number
+  daysLeft: number
+  dailySurvival: number
+}
+
+/** Same spend window the pace / recovery banner uses. */
+export function foreseeSpendWindow(
+  buffer: SpendBuffer | null | undefined,
+  pace: PaceSnapshot,
+  todaySpend: number,
+): { windowSpent: number; windowDays: number } {
+  if (buffer && buffer.daysElapsed > 0) {
+    return { windowSpent: buffer.spent, windowDays: buffer.daysElapsed }
+  }
+  if (pace.days > 0) {
+    return { windowSpent: pace.total, windowDays: pace.days }
+  }
+  return { windowSpent: Math.max(0, todaySpend), windowDays: 1 }
+}
+
+/**
+ * What leftover / daily average look like if you spend ₮0 from tomorrow
+ * through a chosen day (today → end date, inclusive).
+ *
+ * When the recovery-banner window is already over the daily limit, the
+ * average includes those overspent days (not only today). Leftover waits
+ * out the deficit, then stacks unused cap (min of even-split and the
+ * hard daily limit) — not the unused even-split dump.
+ */
+export function foreseeThroughEnd(input: {
+  todaySpend: number
+  dailyLimit: number
+  remaining: number
+  daysLeft: number
+  leftoverToday: number
+  dailyPlan: number
+  today: Date
+  windowSpent?: number
+  windowDays?: number
+}): ForeseePoint[] {
+  const days = Math.max(0, Math.floor(input.daysLeft))
+  if (days <= 0) return []
+  const today = startOfDay(input.today)
+  const remaining = input.remaining
+  const windowDays =
+    input.windowDays && input.windowDays > 0 ? Math.floor(input.windowDays) : 1
+  const windowSpent =
+    typeof input.windowSpent === 'number' && input.windowSpent >= 0
+      ? input.windowSpent
+      : input.todaySpend
+  const windowAverage = windowDays > 0 ? windowSpent / windowDays : input.todaySpend
+  const useWindowAverage = input.dailyLimit > 0 && windowAverage > input.dailyLimit
+  const points: ForeseePoint[] = []
+  for (let day = 1; day <= days; day++) {
+    const date = addDays(today, day - 1)
+    const elapsed = windowDays + day - 1
+    const averagedOver = useWindowAverage ? elapsed : day
+    const spendForAverage = useWindowAverage ? windowSpent : input.todaySpend
+    const averageDaily = averagedOver > 0 ? spendForAverage / averagedOver : 0
+    const leftoverRaw =
+      input.dailyPlan > 0
+        ? spendBuffer(
+            windowSpent,
+            input.dailyPlan,
+            elapsed,
+            remaining,
+            input.dailyLimit || undefined,
+          ).amount
+        : input.leftoverToday + input.dailyPlan * (day - 1)
+    const leftover = Math.round(
+      Math.min(Math.max(0, leftoverRaw), Math.max(0, remaining)),
+    )
+    const daysLeft = days - day + 1
+    points.push({
+      day,
+      date: format(date, 'yyyy-MM-dd'),
+      label: format(date, 'MMM d'),
+      averageDaily,
+      averagedOver,
+      underLimit: !(input.dailyLimit > 0) || averageDaily <= input.dailyLimit,
+      remaining,
+      leftover,
+      daysLeft,
+      dailySurvival: daysLeft > 0 ? remaining / daysLeft : 0,
+    })
+  }
+  return points
+}

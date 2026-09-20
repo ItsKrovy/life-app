@@ -1,0 +1,219 @@
+import {
+  Link,
+  useNavigate,
+  useRouter,
+  useRouterState,
+} from "@tanstack/react-router";
+import { useEffect, useSyncExternalStore, useTransition } from "react";
+import { Home, LogOut, Moon, Sun, Settings, ChevronRight } from "lucide-react";
+import { logout } from "@/lib/auth.functions";
+import { clearCachedAuthStatus } from "@/lib/offline";
+import { StorageIndicator } from "@/components/shell/storage-indicator";
+import { SyncConflictDialog } from "@/components/shell/sync-conflict-dialog";
+import { cn } from "@/lib/utils";
+import {
+  applyThemeToDom,
+  getServerThemeSnapshot,
+  getThemeSnapshot,
+  subscribeTheme,
+  toggleTheme,
+} from "@/lib/theme";
+import { hydrateAllModules, listModules } from "@/modules/registry";
+
+function isNavActive(pathname: string, href: string, exact: boolean) {
+  return exact
+    ? pathname === href
+    : pathname === href || pathname.startsWith(`${href}/`);
+}
+
+export function AppFrame({ children }: { children: React.ReactNode }) {
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const router = useRouter();
+  const navigate = useNavigate();
+  const [logoutPending, startLogout] = useTransition();
+  const theme = useSyncExternalStore(
+    subscribeTheme,
+    getThemeSnapshot,
+    getServerThemeSnapshot,
+  );
+  const modules = listModules();
+
+  useEffect(() => {
+    applyThemeToDom();
+    document.body.style.pointerEvents = "";
+    document.body.removeAttribute("inert");
+    document.body.removeAttribute("data-scroll-locked");
+  }, []);
+
+  useEffect(() => {
+    void hydrateAllModules();
+    for (const mod of listModules()) {
+      void router.preloadRoute({
+        to: "/$module",
+        params: { module: mod.id },
+      });
+    }
+  }, [router]);
+
+  const nav = [
+    {
+      href: "/",
+      label: "Home",
+      icon: Home,
+      exact: true,
+      module: undefined as string | undefined,
+    },
+    ...modules.map((m) => ({
+      href: m.href,
+      label: m.shortTitle ?? m.title,
+      icon: m.icon,
+      exact: false,
+      module: m.id,
+    })),
+  ];
+
+  const renderNav = () =>
+    nav.map((item) => {
+      const active = isNavActive(pathname, item.href, item.exact);
+      const Icon = item.icon;
+      const content = (
+        <>
+          <Icon size={19} />
+          <span>{item.label}</span>
+          {active && <span className="nav-active-dot" />}
+        </>
+      );
+      return item.module ? (
+        <Link
+          key={item.href}
+          to="/$module"
+          params={{ module: item.module }}
+          className={cn("v2-nav-link", active && "active")}
+          aria-current={active ? "page" : undefined}
+        >
+          {content}
+        </Link>
+      ) : (
+        <Link
+          key="home"
+          to="/"
+          className={cn("v2-nav-link", active && "active")}
+          aria-current={active ? "page" : undefined}
+        >
+          {content}
+        </Link>
+      );
+    });
+
+  return (
+    <div className="v2-app">
+      <a href="#main-content" className="skip-link">
+        Skip to content
+      </a>
+      <aside className="v2-sidebar">
+        <Link to="/" className="v2-brand" aria-label="Life home">
+          <span className="v2-brand-mark">
+            l<span>ı</span>
+          </span>
+          <span>
+            life<span className="v2-brand-period">.</span>
+          </span>
+          <sup>02</sup>
+        </Link>
+        <p className="v2-sidebar-caption">A LITTLE MORE INTENTIONAL</p>
+        <p className="v2-nav-label">YOUR SPACE</p>
+        <nav aria-label="Primary">{renderNav()}</nav>
+        <div className="v2-sidebar-note">
+          <span className="v2-note-art" aria-hidden="true">
+            ✳
+          </span>
+          <p>
+            Small steps.
+            <br />
+            <strong>A fuller life.</strong>
+          </p>
+          <span>Make room for what matters.</span>
+        </div>
+        <Link
+          to="/$module/$"
+          params={{ module: "spend", _splat: "settings" }}
+          className="v2-nav-link v2-settings"
+        >
+          <Settings size={18} />
+          <span>Settings</span>
+        </Link>
+        <div className="v2-profile">
+          <div className="v2-avatar">Y</div>
+          <div>
+            <strong>Your personal space</strong>
+            <span>One day at a time</span>
+          </div>
+        </div>
+      </aside>
+      <div className="v2-workspace">
+        <header className="v2-topbar">
+          <div className="v2-breadcrumb">
+            <span>My space</span>
+            <ChevronRight size={14} />
+            <strong>
+              {pathname === "/"
+                ? "Overview"
+                : (modules.find((m) => pathname.startsWith(m.href))?.title ??
+                  "Overview")}
+            </strong>
+          </div>
+          <div className="v2-tools">
+            <StorageIndicator />
+            <button
+              className="v2-icon-button"
+              onClick={toggleTheme}
+              aria-label={
+                theme === "dark" ? "Use light theme" : "Use dark theme"
+              }
+            >
+              {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
+            </button>
+            <button
+              className="v2-icon-button"
+              aria-label="Log out"
+              disabled={logoutPending}
+              onClick={() =>
+                startLogout(async () => {
+                  try {
+                    await logout();
+                  } catch {
+                    /* Existing offline logout behavior. */
+                  }
+                  clearCachedAuthStatus();
+                  await navigate({
+                    to: "/login",
+                    search: { from: undefined },
+                    replace: true,
+                  });
+                })
+              }
+            >
+              <LogOut size={17} />
+            </button>
+            <div className="v2-avatar small" aria-hidden="true">
+              Y
+            </div>
+          </div>
+        </header>
+        <main id="main-content" className="v2-main">
+          {children}
+          <footer className="v2-footer">
+            <span>
+              life. <span>A little clarity, every day.</span>
+            </span>
+            <span>MADE FOR YOUR EVERYDAY</span>
+          </footer>
+        </main>
+      </div>
+      <nav aria-label="Mobile primary" className="v2-mobile-nav">
+        {renderNav()}
+      </nav>
+      <SyncConflictDialog />
+    </div>
+  );
+}
