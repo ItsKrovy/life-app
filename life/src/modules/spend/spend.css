@@ -2630,7 +2630,7 @@ select:focus {
 
 .tracking-switch.on {
   background: var(--accent-dim);
-  border-color: rgba(52, 211, 153, 0.55);
+  border-color: rgba(167, 139, 250, 0.55);
 }
 
 .tracking-switch-knob {
@@ -2785,6 +2785,314 @@ select:focus {
   color: var(--text-soft);
   white-space: nowrap;
   text-align: right;
+}
+
+/* Consolidated dashboard */
+.overview-card {
+  border: 1px solid rgba(139, 92, 246, 0.3);
+  border-radius: var(--radius);
+  padding: 1.25rem;
+  background: linear-gradient(
+    135deg,
+    rgba(139, 92, 246, 0.11),
+    rgba(139, 92, 246, 0.025)
+  );
+  box-shadow: var(--shadow);
+}
+
+.overview-card.forecast {
+  border-color: rgba(167, 139, 250, 0.52);
+  box-shadow: 0 18px 50px rgba(76, 29, 149, 0.16);
+}
+
+.overview-card-head,
+.overview-card-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.overview-card-head {
+  justify-content: space-between;
+}
+
+.overview-card-heading {
+  min-width: 0;
+}
+
+.overview-card-heading h2 {
+  margin: 0.15rem 0 0;
+  font-size: 1.05rem;
+  letter-spacing: -0.02em;
+}
+
+.overview-card-icon {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(139, 92, 246, 0.25);
+  border-radius: 12px;
+  color: #c4b5fd;
+  background: rgba(139, 92, 246, 0.1);
+}
+
+.overview-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.65rem;
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(139, 92, 246, 0.16);
+}
+
+.overview-metric {
+  position: relative;
+  min-width: 0;
+  min-height: 58px;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid rgba(139, 92, 246, 0.16);
+  border-radius: 12px;
+  color: #a1a1aa;
+  background: rgba(139, 92, 246, 0.055);
+  cursor: help;
+  outline: none;
+  transition: border-color 0.15s ease, background 0.15s ease,
+    transform 0.15s ease;
+}
+
+.overview-metric:hover,
+.overview-metric:focus-visible {
+  z-index: 4;
+  border-color: rgba(167, 139, 250, 0.48);
+  background: rgba(139, 92, 246, 0.12);
+  transform: translateY(-1px);
+}
+
+.overview-metric > svg {
+  flex: 0 0 auto;
+  color: #a78bfa;
+}
+
+.overview-metric strong {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 0.98rem;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.overview-metric.tone-good > svg {
+  color: #c4b5fd;
+}
+
+.overview-metric.tone-warn > svg {
+  color: var(--warn);
+}
+
+.overview-metric.tone-bad > svg,
+.overview-metric.tone-bad strong {
+  color: var(--bad);
+}
+
+.overview-tooltip {
+  position: absolute;
+  left: 0.65rem;
+  bottom: calc(100% + 0.45rem);
+  width: max-content;
+  max-width: min(18rem, 80vw);
+  padding: 0.6rem 0.7rem;
+  border: 1px solid rgba(139, 92, 246, 0.35);
+  border-radius: 10px;
+  color: #d4d4d8;
+  background: #18151f;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.3);
+  font-size: 0.76rem;
+  line-height: 1.4;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 0.12s ease, transform 0.12s ease;
+}
+
+.overview-tooltip b {
+  display: block;
+  margin-bottom: 0.18rem;
+  color: #f5f3ff;
+}
+
+.overview-metric:hover .overview-tooltip,
+.overview-metric:focus-visible .overview-tooltip {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.overview-metric:nth-child(4n) .overview-tooltip {
+  right: 0.65rem;
+  left: auto;
+}
+
+.overview-notice {
+  margin-top: 0.9rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid rgba(139, 92, 246, 0.16);
+  color: var(--text-muted);
+  font-size: 0.84rem;
+}
+
+.foresee-slider {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.1rem 0.25rem;
+}
+
+.foresee-slider-label {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  min-width: 7.5rem;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.foresee-slider-label strong {
+  color: #c4b5fd;
+  font-size: 0.86rem;
+}
+
+.foresee-mode-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid rgba(167, 139, 250, 0.42);
+  border-radius: 12px;
+  color: #ddd6fe;
+  background: rgba(139, 92, 246, 0.12);
+  font-size: 0.86rem;
+}
+
+.foresee-mode-banner button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex: 0 0 auto;
+  padding: 0.35rem 0.55rem;
+  border: 0;
+  border-radius: 8px;
+  color: #ede9fe;
+  background: rgba(139, 92, 246, 0.2);
+  font-weight: 650;
+}
+
+.dashboard-card-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+/* Dashboard cards now share the same neutral violet surface as Bills coming up. */
+.page > .pace-banner,
+.dashboard-card-stack > .self-tax-card,
+.dashboard-card-stack > .loan-card,
+.dashboard-card-stack > .wish-card,
+.dashboard-card-stack > .empty-state,
+.dashboard-card-stack > .loan-card.tone-warn,
+.dashboard-card-stack > .loan-card.tone-bad {
+  border-color: rgba(139, 92, 246, 0.3);
+  background: linear-gradient(
+    135deg,
+    rgba(139, 92, 246, 0.1),
+    rgba(139, 92, 246, 0.025)
+  );
+}
+
+.page > .pace-banner .pace-banner-icon,
+.page > .pace-banner.tone-good .pace-banner-icon,
+.page > .pace-banner.tone-warn .pace-banner-icon,
+.page > .pace-banner.tone-bad .pace-banner-icon,
+.dashboard-card-stack .pace-banner-icon,
+.dashboard-card-stack .self-tax-card .pace-banner-icon,
+.dashboard-card-stack .loan-card .pace-banner-icon,
+.dashboard-card-stack .loan-card.tone-warn .pace-banner-icon,
+.dashboard-card-stack .loan-card.tone-bad .pace-banner-icon,
+.dashboard-card-stack .wish-card .pace-banner-icon {
+  color: #c4b5fd;
+  background: rgba(139, 92, 246, 0.14);
+}
+
+.dashboard-card-stack .btn.primary,
+.dashboard-card-stack .self-tax-card .btn.primary {
+  color: #f5f3ff;
+  background: linear-gradient(135deg, #8b5cf6, #7c3aed);
+}
+
+.dashboard-card-stack .progress-fill,
+.dashboard-card-stack .progress-fill.tone-good,
+.dashboard-card-stack .progress-fill.tone-wish {
+  background: linear-gradient(90deg, #a78bfa, #7c3aed);
+}
+
+@media (max-width: 800px) {
+  .overview-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .overview-metric:nth-child(4n) .overview-tooltip {
+    right: auto;
+    left: 0.65rem;
+  }
+
+  .overview-metric:nth-child(2n) .overview-tooltip {
+    right: 0.65rem;
+    left: auto;
+  }
+
+  .foresee-slider {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 0.65rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .overview-card {
+    padding: 1rem;
+  }
+
+  .overview-card-head {
+    align-items: flex-start;
+  }
+
+  .overview-card-head > .btn {
+    padding-inline: 0.65rem;
+  }
+
+  .overview-metrics {
+    gap: 0.5rem;
+  }
+
+  .overview-metric {
+    padding: 0.6rem;
+  }
+
+  .overview-metric strong {
+    font-size: 0.86rem;
+  }
+
+  .foresee-mode-banner {
+    align-items: flex-start;
+  }
 }
 
 @media (max-width: 800px) {
