@@ -32,6 +32,14 @@ npm run dev    # http://localhost:3000
 
 Storage is **Supabase Postgres** (Drizzle). JSON documents live in `documents`; uploads in `files`. All spend/savings math runs on Vercel or in the browser — not on Supabase compute.
 
+Before submitting web changes, run the local checks:
+
+```bash
+cd life-v2
+npm test
+npm run typecheck
+```
+
 If Vercel Blob still holds `spend/data.json` / `state/planner.json` and is readable:
 
 ```bash
