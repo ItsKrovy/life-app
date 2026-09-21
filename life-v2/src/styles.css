@@ -209,6 +209,25 @@ input,
 select {
   -webkit-tap-highlight-color: transparent;
 }
+
+/*
+ * Native select popovers do not reliably use the select's Tailwind background.
+ * Give the browser-owned menu an explicit theme so its inherited text never
+ * ends up white on the user-agent's default white option background.
+ */
+select {
+  color-scheme: dark;
+}
+
+select option,
+select optgroup {
+  background-color: var(--card);
+  color: var(--foreground);
+}
+
+html.light select {
+  color-scheme: light;
+}
 button:disabled {
   cursor: wait;
   opacity: 0.55;
