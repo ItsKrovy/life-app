@@ -27,6 +27,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import life.android.R
 import life.android.data.LifeState
+import life.android.data.DEFAULT_BASE_URL
 import life.android.ui.components.Muted
 import life.android.ui.theme.lifeColors
 
@@ -55,10 +57,13 @@ import life.android.ui.theme.lifeColors
 fun SetupScreen(
     state: LifeState,
     onUnlock: (String) -> Unit,
+    baseUrl: String,
+    onUseProduction: () -> Unit,
 ) {
     val colors = lifeColors
     var secret by rememberSaveable { mutableStateOf("") }
     var visible by rememberSaveable { mutableStateOf(false) }
+    var server by rememberSaveable(baseUrl) { mutableStateOf(baseUrl) }
     val unlocking = state is LifeState.Unlocking
     val error = (state as? LifeState.UnlockFailed)?.message
     val wrong = (state as? LifeState.UnlockFailed)?.wrongSecret == true
@@ -92,11 +97,13 @@ fun SetupScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Image(
-                painter = painterResource(R.mipmap.ic_launcher),
+                // Launcher mipmaps resolve to adaptive-icon XML, which painterResource cannot load.
+                painter = painterResource(R.drawable.brand_photo),
                 contentDescription = "My Personal Space logo",
                 modifier = Modifier
                     .size(92.dp)
-                    .clip(RoundedCornerShape(24.dp)),
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(androidx.compose.ui.graphics.Color(0xFF09090B)),
                 contentScale = ContentScale.Crop,
             )
             Spacer(Modifier.height(20.dp))
@@ -125,6 +132,17 @@ fun SetupScreen(
                 modifier = Modifier.padding(horizontal = 8.dp),
             )
             Spacer(Modifier.height(22.dp))
+            if (server != DEFAULT_BASE_URL) {
+                Muted("Server: $server")
+                OutlinedButton(
+                    enabled = !unlocking,
+                    onClick = {
+                        onUseProduction()
+                        server = DEFAULT_BASE_URL
+                    },
+                ) { Text("Use production server") }
+                Spacer(Modifier.height(12.dp))
+            }
             OutlinedTextField(
                 value = secret,
                 onValueChange = { secret = it },

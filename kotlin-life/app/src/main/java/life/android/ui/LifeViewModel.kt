@@ -8,7 +8,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import life.android.AppContainer
 import life.android.data.DEFAULT_BASE_URL
-import life.android.data.LOCAL_EMULATOR_URL
 import life.android.work.RefreshWorker
 
 class LifeViewModel(private val container: AppContainer) : ViewModel() {
@@ -67,8 +66,6 @@ class LifeViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun useProduction() = setBaseUrl(DEFAULT_BASE_URL)
-
-    fun useEmulator() = setBaseUrl(LOCAL_EMULATOR_URL)
 
     fun clearSecret() = container.repository.clearSecret()
 

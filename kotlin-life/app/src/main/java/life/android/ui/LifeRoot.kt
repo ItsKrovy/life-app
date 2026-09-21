@@ -10,6 +10,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,6 +47,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
+import life.android.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -86,8 +89,8 @@ fun LifeRoot(vm: LifeViewModel) {
         Box(Modifier.fillMaxSize().background(lifeColors.bg)) {
             when (val s = state) {
                 LifeState.Booting -> Splash("Starting…")
-                LifeState.NeedsSecret, LifeState.Unlocking -> SetupScreen(s, vm::unlock)
-                is LifeState.UnlockFailed -> SetupScreen(s, vm::unlock)
+                LifeState.NeedsSecret, LifeState.Unlocking -> SetupScreen(s, vm::unlock, vm.prefs.baseUrl, vm::useProduction)
+                is LifeState.UnlockFailed -> SetupScreen(s, vm::unlock, vm.prefs.baseUrl, vm::useProduction)
                 is LifeState.Loading -> {
                     if (s.cached != null) {
                         MainShell(vm, s, s.cached, LiveStatus.Connecting, null, true, tab, refreshing, emptySet())
@@ -102,7 +105,7 @@ fun LifeRoot(vm: LifeViewModel) {
                     if (s.cached != null) {
                         MainShell(vm, s, s.cached, LiveStatus.Offline, s.message, true, tab, refreshing, emptySet())
                     } else if (s.unauthorized) {
-                        SetupScreen(LifeState.UnlockFailed("Wrong secret", true), vm::unlock)
+                        SetupScreen(LifeState.UnlockFailed("Wrong secret", true), vm::unlock, vm.prefs.baseUrl, vm::useProduction)
                     } else {
                         ErrorPane(s.message, vm::refresh)
                     }
@@ -222,6 +225,12 @@ private fun Splash(message: String) {
     val colors = lifeColors
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Image(
+                painterResource(R.drawable.brand_photo),
+                contentDescription = "My Personal Space logo",
+                modifier = Modifier.size(92.dp).clip(RoundedCornerShape(24.dp)),
+            )
+            Spacer(Modifier.height(20.dp))
             CircularProgressIndicator(color = colors.accent, modifier = Modifier.size(36.dp), strokeWidth = 3.dp)
             Spacer(Modifier.height(16.dp))
             Text("My Personal Space", color = colors.text, fontWeight = FontWeight.Bold, fontSize = 22.sp, textAlign = TextAlign.Center)

@@ -14,7 +14,7 @@ It does not log expenses and does not use the website session cookie. Bank-SMS r
 - Optional foreground service so the Pusher socket can stay up while the app is backgrounded.
 - Screens: Home, tabbed Spend (overview / plan / insights), Activity (live expenses **and** the permanent action log), tabbed Savings, and Settings.
 - Deep navy + violet UI aligned with the web hub; green is reserved for positive financial status. Amounts are formatted with `NumberFormat` as `₮1,660,000`.
-- Launcher icon matches the web favicon (emerald circle on `#09090b`, not stretched).
+- Launcher, sign-in, loading, and Settings use the photo from the web favicon. Notifications use only Android's monochrome status icon so their content stays aligned.
 
 Rebuild the APK whenever this app changes. Sideload the **release** APK, not debug — Play Protect treats the shared debug certificate as untrusted.
 
@@ -70,6 +70,8 @@ export ANDROID_HOME=/home/adiya/Android/Sdk
 3. A 200 snapshot opens the dashboard. **401** stays on setup with “Wrong secret” and does **not** save. **503/500** shows the server `error` string.
 
 Default server is `https://glpzghoo.vercel.app`. In Settings you can point at `http://10.0.2.2:3000` for an emulator talking to a local hub.
+
+Server presets only edit the URL field; apply with **Save & refresh**. Changing servers requires signing in again. Sign-in offers **Use production server** when a different server is selected. Version 1.2.1 fixes the sign-in crash caused by passing an adaptive launcher icon to Compose's `painterResource`; in-app branding uses a PNG instead.
 
 ## API contract
 

@@ -6,6 +6,11 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
+import life.android.R
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -46,6 +51,8 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import life.android.BuildConfig
 import life.android.data.LifeState
+import life.android.data.DEFAULT_BASE_URL
+import life.android.data.LOCAL_EMULATOR_URL
 import life.android.data.LiveStatus
 import life.android.data.formatStamp
 import life.android.ui.LifeViewModel
@@ -143,11 +150,11 @@ fun SettingsScreen(
             )
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { vm.useProduction(); url = vm.prefs.baseUrl }) {
+                OutlinedButton(onClick = { url = DEFAULT_BASE_URL }) {
                     Text("Production")
                 }
-                OutlinedButton(onClick = { vm.useEmulator(); url = vm.prefs.baseUrl }) {
-                    Text("Emulator")
+                OutlinedButton(onClick = { url = LOCAL_EMULATOR_URL }) {
+                    Text("Emulator (local)")
                 }
             }
             Spacer(Modifier.height(8.dp))
@@ -159,7 +166,7 @@ fun SettingsScreen(
                 colors = ButtonDefaults.buttonColors(containerColor = colors.accentStrong, contentColor = androidx.compose.ui.graphics.Color.White),
             ) { Text("Save & refresh") }
             Spacer(Modifier.height(6.dp))
-            Muted("Production is https://glpzghoo.vercel.app. Emulator local hub is http://10.0.2.2:3000.")
+            Muted("Production is the normal server. Emulator is for Android emulator development on a computer. Changing servers takes effect when you save and requires signing in again.")
         }
 
         LifeCard {
@@ -297,6 +304,11 @@ fun SettingsScreen(
         LifeCard {
             Eyebrow("About")
             Spacer(Modifier.height(8.dp))
+            Image(
+                painterResource(R.drawable.brand_photo),
+                contentDescription = "My Personal Space logo",
+                modifier = Modifier.size(56.dp).clip(RoundedCornerShape(14.dp)),
+            )
             Text("My Personal Space ${BuildConfig.VERSION_NAME}", color = colors.text, fontWeight = FontWeight.SemiBold)
             Muted("Android client for My Personal Space. Currency ₮ · snapshot v1.")
             snapshot?.spend?.archives?.size?.let { Muted("$it archived cycle${if (it == 1) "" else "s"} on the server") }
