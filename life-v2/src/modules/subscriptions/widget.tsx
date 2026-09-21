@@ -1,21 +1,25 @@
 import { useSyncExternalStore } from "react";
-import { formatMNT } from "@/lib/format";
+import { useEstimates } from "./lib/use-estimates";
+import { FxWarning } from "./fx-warning";
+import { estimateLabel } from "./lib/calc";
 import { subscriptionsStore } from "./lib/store";
 import { monthlyCost } from "./lib/calc";
 export function SubscriptionsWidget() {
-  const data = useSyncExternalStore(
+  const rawData = useSyncExternalStore(
     subscriptionsStore.subscribe,
     subscriptionsStore.get,
     subscriptionsStore.getServer,
   );
+  const data = useEstimates(rawData);
   const active = data.bills.filter((b) => !b.paused);
   const next = [...active].sort((a, b) =>
     a.nextDue.localeCompare(b.nextDue),
   )[0];
   return (
     <div className="space-y-2">
+      <FxWarning status={data.fxStatus} />
       <p className="text-2xl font-semibold text-zinc-50">
-        {formatMNT(monthlyCost(active))}
+        {estimateLabel(monthlyCost(active))}
         <span className="text-xs font-normal text-zinc-500"> / month</span>
       </p>
       <p className="text-xs text-zinc-500">

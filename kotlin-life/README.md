@@ -95,9 +95,9 @@ Pusher key is public. Channel is public `spend` (not `private-spend`). Event `ex
 
 ## Out of scope (v1)
 
-Logging expenses, paying self-tax, editing loans/wishes, hub cookie login, and recomputing leftover/survival on device. Trust the snapshot. If a screen needs a field, add it to `GET /api/kotlin` in `life/` — do not approximate it here.
+Logging expenses, paying self-tax, editing loans/wishes, hub cookie login, and recomputing leftover/survival on device. Trust the snapshot. If a screen needs a field, add it to `GET /api/kotlin` in `life-v2/` — do not approximate it here.
 
-The bank-SMS relay is intentionally thin: it forwards the raw SMS to the same `POST /api` MacroDroid uses. All parsing, dedup, and cycle math stay in `life/` (`src/modules/spend/lib/sms.ts`), so the phone never becomes the source of truth.
+The bank-SMS relay is intentionally thin: it forwards the raw SMS to the same `POST /api` MacroDroid uses. All parsing, dedup, and cycle math stay in `life-v2/` (`src/modules/spend/lib/sms.ts`), so the phone never becomes the source of truth.
 
 ## Bank SMS relay
 
@@ -123,3 +123,5 @@ Deploy the matching web API, then refresh the app to sync bills created in the w
 - Bill amounts are estimates; mark a bill paid in the web hub once it clears. Recording a bill payment does not automatically add a Spend transaction, avoiding duplicate bank-SMS expenses.
 
 Validation: `./gradlew :app:testDebugUnitTest :app:assembleRelease`. Device-level alarm delivery still depends on Android notification settings, exact-alarm access, and the app not being force-stopped.
+
+Bills cards show one stale exchange-rate warning above converted amounts, using the server’s last successful FX refresh status. Install the rebuilt release APK to receive this UI change.

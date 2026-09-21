@@ -1,4 +1,4 @@
-import { advanceDue, todayKey } from "./calc";
+import { advanceDue, todayKey, billAmount } from "./calc";
 import type { Bill, SubscriptionsData } from "./types";
 
 /** Reserve unpaid occurrences through the next seven days, without creating expenses. */
@@ -22,7 +22,7 @@ export function billAdvice(
   for (const bill of active) {
     let occurrence: Bill = bill;
     while (occurrence.nextDue <= through) {
-      dueSoonTotal += bill.amount;
+      dueSoonTotal += billAmount(bill);
       dueSoonCount++;
       if (occurrence.nextDue < today) overdueCount++;
       occurrence = { ...occurrence, nextDue: advanceDue(occurrence) };
@@ -30,17 +30,21 @@ export function billAdvice(
   }
   // Bills are entered in MNT. Do not compare against a different spending currency.
   const available =
-    currency === "MNT" && leftover !== null && Number.isFinite(leftover)
+    Number.isFinite(dueSoonTotal) &&
+    currency === "MNT" &&
+    leftover !== null &&
+    Number.isFinite(leftover)
       ? Math.max(0, leftover)
       : null;
   return {
+    fxStatus: data.fxStatus,
     asOf: today,
     through,
     next: active[0]
       ? {
           id: active[0].id,
           name: active[0].name.slice(0, 100),
-          amount: active[0].amount,
+          amount: billAmount(active[0]),
           nextDue: active[0].nextDue,
         }
       : null,

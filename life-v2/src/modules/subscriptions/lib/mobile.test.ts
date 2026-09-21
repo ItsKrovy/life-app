@@ -48,3 +48,38 @@ test("omitted bills remain compatible with older callers; empty bills explicitly
   assert.deepEqual(empty.bills?.items, []);
   assert.equal(empty.spend.billAdvice?.next, null);
 });
+
+test("mobile keeps MNT contract and carries original FX metadata", () => {
+  const conversion = {
+    originalAmount: 7.99,
+    originalCurrency: "USD",
+    convertedAmount: 28740.03,
+    convertedCurrency: "MNT" as const,
+    exchangeRate: "3597",
+    exchangeRateDate: "2026-09-19",
+    exchangeRateProvider: "golomt" as const,
+    exchangeRateType: "non_cash_sell" as const,
+  };
+  const subscriptions = {
+    ...createDefaultSubscriptionsData(),
+    bills: [{ ...bill, amount: 7.99, currency: "USD", conversion }],
+  };
+  const snapshot = buildMobileSnapshot({
+    spend: createDefaultAppData(),
+    now: new Date(2026, 8, 19, 8),
+    subscriptions,
+  });
+  assert.equal(snapshot.bills?.items[0].amount, 28740.03);
+  assert.equal(snapshot.bills?.items[0].originalAmount, 7.99);
+  assert.equal(snapshot.spend.billAdvice?.dueSoonTotal, 28740.03);
+  const unavailable = buildMobileSnapshot({
+    spend: createDefaultAppData(),
+    subscriptions: {
+      ...subscriptions,
+      bills: [{ ...subscriptions.bills[0], conversion: undefined }],
+    },
+  });
+  assert.deepEqual(unavailable.bills?.items, []);
+  assert.deepEqual(unavailable.bills?.unavailableBillIds, [bill.id]);
+  assert.equal(unavailable.spend.billAdvice, undefined);
+});

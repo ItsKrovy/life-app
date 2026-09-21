@@ -1,3 +1,5 @@
+import { FxWarning } from "./fx-warning";
+import { estimateLabel } from "./lib/calc";
 import { Link } from "@tanstack/react-router";
 import { CalendarClock, ChevronRight } from "lucide-react";
 import { formatMNT } from "@/lib/format";
@@ -11,6 +13,7 @@ export function BillSpendCard({ advice }: { advice: BillAdvice }) {
       aria-label="Upcoming bills"
       role={advice.overdueCount > 0 ? "alert" : "region"}
     >
+      <FxWarning status={advice.fxStatus} />
       <div className="flex items-start gap-3">
         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-violet-500/25 bg-violet-500/10 text-violet-300">
           <CalendarClock className="h-4.5 w-4.5" />
@@ -39,13 +42,13 @@ export function BillSpendCard({ advice }: { advice: BillAdvice }) {
           <p className="mt-1 text-sm font-medium">{advice.next.name}</p>
         </div>
         <p className="font-mono text-lg font-semibold tabular-nums">
-          {formatMNT(advice.next.amount)}
+          {estimateLabel(advice.next.amount)}
         </p>
       </div>
       {advice.dueSoonCount > 0 && (
         <div className="mt-3 space-y-2 rounded-xl bg-black/20 p-3">
           <p className="text-sm text-zinc-400">
-            {formatMNT(advice.dueSoonTotal)} to set aside through{" "}
+            {estimateLabel(advice.dueSoonTotal)} to set aside through{" "}
             {advice.through}
             {advice.overdueCount > 0
               ? `, including ${advice.overdueCount} overdue payment(s)`

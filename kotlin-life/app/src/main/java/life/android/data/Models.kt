@@ -428,6 +428,13 @@ data class BillSummary(
 )
 
 @Serializable
+data class FxStatus(
+    val lastSuccessfulRefreshAt: String? = null,
+    val isStale: Boolean = false,
+    val staleDays: Int = 0,
+)
+
+@Serializable
 data class BillAdvice(
     val asOf: String,
     val through: String,
@@ -438,6 +445,7 @@ data class BillAdvice(
     val leftover: Double? = null,
     val shortfall: Double? = null,
     val safeToSpend: Double? = null,
+    val fxStatus: FxStatus? = null,
 )
 
 @Serializable
@@ -454,4 +462,5 @@ data class ScheduledBill(
 data class BillsSnapshot(
     val updatedAt: String = "",
     val items: List<ScheduledBill> = emptyList(),
+    val fxStatus: FxStatus? = null,
 )

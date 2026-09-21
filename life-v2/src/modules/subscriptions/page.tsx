@@ -1,3 +1,7 @@
+import { currencies } from "@/lib/fx/types";
+import { useEstimates } from "./lib/use-estimates";
+import { FxWarning } from "./fx-warning";
+import { billAmount, estimateLabel } from "./lib/calc";
 import {
   useEffect,
   useState,
@@ -57,11 +61,12 @@ function blankBill(name = "", category: Category = "Utilities"): Bill {
   };
 }
 export function SubscriptionsPage() {
-  const data = useSyncExternalStore(
+  const rawData = useSyncExternalStore(
     store.subscribe,
     store.get,
     store.getServer,
   );
+  const data = useEstimates(rawData);
   const storage = useSyncExternalStore(
     store.subscribeStorage,
     store.getStorage,
@@ -109,6 +114,8 @@ export function SubscriptionsPage() {
       ...editor,
       name,
       amount,
+      currency: String(values.get("currency")),
+      conversion: undefined,
       nextDue,
       anchorDay:
         nextDue === editor.nextDue
@@ -132,9 +139,7 @@ export function SubscriptionsPage() {
     <div className="space-y-5">
       <header className="life-page-header">
         <div>
-          <p className="life-eyebrow">
-            A little less to remember
-          </p>
+          <p className="life-eyebrow">A little less to remember</p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight">
             Bills & subscriptions
           </h1>
@@ -159,6 +164,7 @@ export function SubscriptionsPage() {
                 : "Saved on this device · cloud sync unavailable"}
         {storage.error ? ` · ${storage.error}` : ""}
       </p>
+      <FxWarning status={data.fxStatus} />
       <section
         className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
         aria-label="Bill overview"
@@ -166,18 +172,18 @@ export function SubscriptionsPage() {
         {[
           {
             label: "Monthly estimate",
-            value: formatMNT(monthly),
-            detail: `${formatMNT(monthly * 12)} / year · active bills`,
+            value: estimateLabel(monthly),
+            detail: `${estimateLabel(monthly * 12)} / year · active bills`,
           },
           {
             label: "Due in 7 days",
-            value: formatMNT(soon.reduce((s, b) => s + b.amount, 0)),
+            value: estimateLabel(soon.reduce((s, b) => s + billAmount(b), 0)),
             detail: `${soon.length} upcoming payment${soon.length === 1 ? "" : "s"}`,
           },
           {
             label: "Overdue",
             value: String(overdue.length),
-            detail: `${formatMNT(overdue.reduce((s, b) => s + b.amount, 0))} · oldest unpaid cycles`,
+            detail: `${estimateLabel(overdue.reduce((s, b) => s + billAmount(b), 0))} · oldest unpaid cycles`,
           },
           {
             label: "Paid this month",
@@ -216,181 +222,186 @@ export function SubscriptionsPage() {
             ))}
           </div>
           <section className="space-y-3" aria-label="Recurring bills">
-        <div className="flex flex-wrap items-center gap-3">
-          <h2 className="mr-auto text-lg font-semibold">
-            Your recurring bills
-          </h2>
-          <input
-            className={`${field} sm:!w-52`}
-            aria-label="Search bills"
-            placeholder="Search bills…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          <select
-            className={`${field} !w-auto`}
-            aria-label="Filter bills"
-            value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-          >
-            <option value="active">Active</option>
-            <option value="paused">Paused</option>
-            <option value="all">All bills</option>
-          </select>
-        </div>
-        {!bills.length ? (
-          <div className={`${panel} py-12 text-center`}>
-            <CalendarClock className="mx-auto h-9 w-9 text-violet-400" />
-            <h3 className="mt-4 font-medium">
-              {data.bills.length
-                ? "No matching bills"
-                : "Give your monthly bills a home"}
-            </h3>
-            <p className="mx-auto mt-2 max-w-md text-sm text-zinc-400">
-              {data.bills.length
-                ? "Try another search or filter."
-                : "Start with electricity or internet, then add the subscriptions you want to keep an eye on."}
-            </p>
-          </div>
-        ) : (
-          bills.map((bill) => {
-            const days = daysUntil(bill.nextDue, today);
-            const status = bill.paused
-              ? "Paused"
-              : days < 0
-                ? `${-days}d overdue`
-                : days === 0
-                  ? "Due today"
-                  : `Due in ${days}d`;
-            return (
-              <article
-                key={bill.id}
-                className={`${panel} flex flex-wrap items-center gap-4`}
+            <div className="flex flex-wrap items-center gap-3">
+              <h2 className="mr-auto text-lg font-semibold">
+                Your recurring bills
+              </h2>
+              <input
+                className={`${field} sm:!w-52`}
+                aria-label="Search bills"
+                placeholder="Search bills…"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+              <select
+                className={`${field} !w-auto`}
+                aria-label="Filter bills"
+                value={filter}
+                onChange={(e) => setFilter(e.target.value)}
               >
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-violet-500/10 text-violet-300">
-                  <CalendarClock className="h-5 w-5" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <h3 className="break-words font-medium">{bill.name}</h3>
-                  <p className="mt-1 text-xs text-zinc-500">
-                    {bill.category} · {bill.frequency}
-                    {bill.autopay ? " · Autopay" : ""}
-                  </p>
-                  {bill.notes && (
-                    <p className="mt-2 whitespace-pre-wrap break-words text-xs text-zinc-400">
-                      {bill.notes}
-                    </p>
-                  )}
-                </div>
-                <div className="text-right">
-                  <p className="font-semibold tabular-nums">
-                    {formatMNT(bill.amount)}
-                  </p>
-                  <p
-                    className={`mt-1 text-xs ${!bill.paused && days < 0 ? "text-rose-400" : !bill.paused && days <= 7 ? "text-amber-400" : "text-zinc-400"}`}
+                <option value="active">Active</option>
+                <option value="paused">Paused</option>
+                <option value="all">All bills</option>
+              </select>
+            </div>
+            {!bills.length ? (
+              <div className={`${panel} py-12 text-center`}>
+                <CalendarClock className="mx-auto h-9 w-9 text-violet-400" />
+                <h3 className="mt-4 font-medium">
+                  {data.bills.length
+                    ? "No matching bills"
+                    : "Give your monthly bills a home"}
+                </h3>
+                <p className="mx-auto mt-2 max-w-md text-sm text-zinc-400">
+                  {data.bills.length
+                    ? "Try another search or filter."
+                    : "Start with electricity or internet, then add the subscriptions you want to keep an eye on."}
+                </p>
+              </div>
+            ) : (
+              bills.map((bill) => {
+                const days = daysUntil(bill.nextDue, today);
+                const status = bill.paused
+                  ? "Paused"
+                  : days < 0
+                    ? `${-days}d overdue`
+                    : days === 0
+                      ? "Due today"
+                      : `Due in ${days}d`;
+                return (
+                  <article
+                    key={bill.id}
+                    className={`${panel} flex flex-wrap items-center gap-4`}
                   >
-                    {status} · {bill.nextDue}
-                  </p>
-                </div>
-                <div className="flex w-full flex-wrap gap-2 border-t border-zinc-800 pt-3 sm:w-auto sm:border-0 sm:pt-0">
-                  {!bill.paused && (
-                    <Button
-                      size="sm"
-                      variant="soft"
-                      onClick={() => setPayment(bill)}
-                    >
-                      Mark paid
-                    </Button>
-                  )}
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label={`Edit ${bill.name}`}
-                    onClick={() => setEditor(bill)}
-                  >
-                    <Pencil className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label={`${bill.paused ? "Resume" : "Pause"} ${bill.name}`}
-                    onClick={() =>
-                      store.set((prev) => ({
-                        ...prev,
-                        updatedAt: new Date().toISOString(),
-                        bills: prev.bills.map((b) =>
-                          b.id === bill.id ? { ...b, paused: !b.paused } : b,
-                        ),
-                      }))
-                    }
-                  >
-                    {bill.paused ? (
-                      <Play className="h-4 w-4" />
-                    ) : (
-                      <Pause className="h-4 w-4" />
-                    )}
-                    {bill.paused ? "Resume" : "Pause"}
-                  </Button>
-                </div>
-              </article>
-            );
-          })
-        )}
-        <p className="text-xs leading-relaxed text-zinc-500">
-          Estimates use your saved amounts; yearly bills are spread over 12
-          months. Pausing excludes a bill from totals and keeps its due date.
-          Autopay is a label: confirm each payment after it clears. Recording a
-          payment here does not add a Spend transaction.
-        </p>
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-violet-500/10 text-violet-300">
+                      <CalendarClock className="h-5 w-5" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <h3 className="break-words font-medium">{bill.name}</h3>
+                      <p className="mt-1 text-xs text-zinc-500">
+                        {bill.category} · {bill.frequency}
+                        {bill.autopay ? " · Autopay" : ""}
+                      </p>
+                      {bill.notes && (
+                        <p className="mt-2 whitespace-pre-wrap break-words text-xs text-zinc-400">
+                          {bill.notes}
+                        </p>
+                      )}
+                    </div>
+                    <div className="text-right">
+                      <p className="font-semibold tabular-nums">
+                        {bill.currency && bill.currency !== "MNT"
+                          ? `${bill.amount} ${bill.currency} ≈ ${estimateLabel(billAmount(bill))}`
+                          : formatMNT(bill.amount)}
+                      </p>
+                      <p
+                        className={`mt-1 text-xs ${!bill.paused && days < 0 ? "text-rose-400" : !bill.paused && days <= 7 ? "text-amber-400" : "text-zinc-400"}`}
+                      >
+                        {status} · {bill.nextDue}
+                      </p>
+                    </div>
+                    <div className="flex w-full flex-wrap gap-2 border-t border-zinc-800 pt-3 sm:w-auto sm:border-0 sm:pt-0">
+                      {!bill.paused && (
+                        <Button
+                          size="sm"
+                          variant="soft"
+                          onClick={() => setPayment(bill)}
+                        >
+                          Mark paid
+                        </Button>
+                      )}
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        aria-label={`Edit ${bill.name}`}
+                        onClick={() => setEditor(bill)}
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        aria-label={`${bill.paused ? "Resume" : "Pause"} ${bill.name}`}
+                        onClick={() =>
+                          store.set((prev) => ({
+                            ...prev,
+                            updatedAt: new Date().toISOString(),
+                            bills: prev.bills.map((b) =>
+                              b.id === bill.id
+                                ? { ...b, paused: !b.paused }
+                                : b,
+                            ),
+                          }))
+                        }
+                      >
+                        {bill.paused ? (
+                          <Play className="h-4 w-4" />
+                        ) : (
+                          <Pause className="h-4 w-4" />
+                        )}
+                        {bill.paused ? "Resume" : "Pause"}
+                      </Button>
+                    </div>
+                  </article>
+                );
+              })
+            )}
+            <p className="text-xs leading-relaxed text-zinc-500">
+              Estimates use your saved amounts; yearly bills are spread over 12
+              months. Pausing excludes a bill from totals and keeps its due
+              date. Autopay is a label: confirm each payment after it clears.
+              Recording a payment here does not add a Spend transaction.
+            </p>
           </section>
         </TabsContent>
         <TabsContent value="history">
           <section className={panel}>
-        <h2 className="text-lg font-semibold">Payment history</h2>
-        {!data.payments.length ? (
-          <p className="mt-3 text-sm text-zinc-500">
-            Recorded payments will appear here, including the actual amount
-            paid.
-          </p>
-        ) : (
-          <ul className="mt-3 divide-y divide-zinc-800">
-            {[...data.payments].reverse().map((p) => {
-              const bill = data.bills.find((b) => b.id === p.billId);
-              const canUndo =
-                bill?.nextDue === p.nextDue &&
-                data.payments.filter((item) => item.billId === p.billId).at(-1)
-                  ?.id === p.id;
-              return (
-                <li
-                  key={p.id}
-                  className="flex flex-wrap items-center gap-3 py-3"
-                >
-                  <div className="min-w-0 flex-1">
-                    <p className="break-words text-sm">{p.name}</p>
-                    <p className="text-xs text-zinc-500">
-                      Paid {p.paidOn} · cycle due {p.dueDate}
-                    </p>
-                  </div>
-                  <span className="text-sm tabular-nums">
-                    {formatMNT(p.amount)}
-                  </span>
-                  {canUndo && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      aria-label={`Undo payment for ${p.name} due ${p.dueDate}`}
-                      onClick={() =>
-                        store.set((prev) => undoPayment(prev, p.id))
-                      }
+            <h2 className="text-lg font-semibold">Payment history</h2>
+            {!data.payments.length ? (
+              <p className="mt-3 text-sm text-zinc-500">
+                Recorded payments will appear here, including the actual amount
+                paid.
+              </p>
+            ) : (
+              <ul className="mt-3 divide-y divide-zinc-800">
+                {[...data.payments].reverse().map((p) => {
+                  const bill = data.bills.find((b) => b.id === p.billId);
+                  const canUndo =
+                    bill?.nextDue === p.nextDue &&
+                    data.payments
+                      .filter((item) => item.billId === p.billId)
+                      .at(-1)?.id === p.id;
+                  return (
+                    <li
+                      key={p.id}
+                      className="flex flex-wrap items-center gap-3 py-3"
                     >
-                      Undo
-                    </Button>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
+                      <div className="min-w-0 flex-1">
+                        <p className="break-words text-sm">{p.name}</p>
+                        <p className="text-xs text-zinc-500">
+                          Paid {p.paidOn} · cycle due {p.dueDate}
+                        </p>
+                      </div>
+                      <span className="text-sm tabular-nums">
+                        {formatMNT(p.amount)}
+                      </span>
+                      {canUndo && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          aria-label={`Undo payment for ${p.name} due ${p.dueDate}`}
+                          onClick={() =>
+                            store.set((prev) => undoPayment(prev, p.id))
+                          }
+                        >
+                          Undo
+                        </Button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
           </section>
         </TabsContent>
       </Tabs>
@@ -424,9 +435,21 @@ export function SubscriptionsPage() {
                   placeholder="e.g. Electricity"
                 />
               </label>
+              <label className="block space-y-1 text-sm">
+                <span>Currency · estimates in MNT</span>
+                <select
+                  name="currency"
+                  className={field}
+                  defaultValue={editor.currency ?? "MNT"}
+                >
+                  {currencies.map((currency) => (
+                    <option key={currency}>{currency}</option>
+                  ))}
+                </select>
+              </label>
               <div className="grid grid-cols-2 gap-3">
                 <label className="space-y-1 text-sm">
-                  <span>Amount (₮)</span>
+                  <span>Original amount</span>
                   <input
                     className={field}
                     name="amount"
@@ -557,6 +580,7 @@ export function SubscriptionsPage() {
                     amount,
                     paidOn,
                     payment.nextDue,
+                    payment.conversion,
                   ),
                 );
                 setPayment(null);
@@ -571,7 +595,11 @@ export function SubscriptionsPage() {
                   min="0"
                   step="0.01"
                   required
-                  defaultValue={payment.amount}
+                  defaultValue={
+                    Number.isFinite(billAmount(payment))
+                      ? billAmount(payment)
+                      : ""
+                  }
                 />
               </label>
               <label className="block space-y-1 text-sm">

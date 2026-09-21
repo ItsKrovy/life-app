@@ -78,6 +78,15 @@ class BillReminderTest {
         assertTrue(merged.bills!!.items.isEmpty())
     }
 
+    @Test fun fxWarningUsesServerSuccessfulRefreshAndClearsAfterRecovery() {
+        val stale = FxStatus("2026-09-19T00:00:00Z", true, 2)
+        assertEquals("Exchange rates · Last Updated: 2 days ago", BillCopy.fxWarning(stale))
+        assertEquals("Exchange rates · Last Updated: 1 day ago", BillCopy.fxWarning(stale.copy(staleDays = 1)))
+        assertNull(BillCopy.fxWarning(stale.copy(isStale = false, staleDays = 0)))
+        assertNull(BillCopy.fxWarning(null))
+        assertTrue(BillCopy.fxWarning(FxStatus(isStale = true))!!.contains("unavailable"))
+    }
+
     @Test fun oldSnapshotsDecodeWithoutBillFields() {
         val old = """{"ok":true,"version":1,"generatedAt":"t","currency":"MNT","spend":{}}"""
         val decoded = LifeJson.decodeFromString(MobileSnapshot.serializer(), old)

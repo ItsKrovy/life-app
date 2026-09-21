@@ -1,0 +1,51 @@
+export const currencies = [
+  "MNT",
+  "USD",
+  "EUR",
+  "CNY",
+  "RUB",
+  "JPY",
+  "GBP",
+  "CHF",
+  "KRW",
+  "HKD",
+  "AUD",
+  "CAD",
+  "SGD",
+  "SEK",
+  "NZD",
+  "TRY",
+  "AED",
+] as const;
+export type ExchangeRate = {
+  baseCurrency: string;
+  quoteCurrency: "MNT";
+  rate: string;
+  rateType: "non_cash_sell";
+  provider: "golomt";
+  rateDate: string;
+  fetchedAt: string;
+};
+export type Conversion = {
+  originalAmount: number;
+  originalCurrency: string;
+  convertedAmount: number;
+  convertedCurrency: "MNT";
+  exchangeRate: string;
+  exchangeRateDate: string;
+  exchangeRateProvider: "golomt";
+  exchangeRateType: "non_cash_sell";
+};
+export type FxStatus = {
+  lastSuccessfulRefreshAt: string | null;
+  isStale: boolean;
+  staleDays: number;
+};
+export function warningText(status?: FxStatus): string | null {
+  if (!status) return null;
+  if (!status.lastSuccessfulRefreshAt)
+    return "Exchange rates unavailable. Foreign bill estimates are unavailable.";
+  return status.isStale
+    ? `Exchange rates · Last Updated: ${status.staleDays} day${status.staleDays === 1 ? "" : "s"} ago`
+    : null;
+}

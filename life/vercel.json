@@ -1,8 +1,0 @@
-{
-  "crons": [
-    {
-      "path": "/api/cj",
-      "schedule": "2 16 * * *"
-    }
-  ]
-}

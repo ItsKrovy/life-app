@@ -14,15 +14,24 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import life.android.data.FxStatus
 import life.android.data.BillAdvice
 import life.android.data.BillCopy
 import life.android.data.Tone
 import life.android.ui.theme.lifeColors
 
 @Composable
-fun BillsCard(advice: BillAdvice?) {
-    if (advice?.next == null) return
+fun BillsCard(advice: BillAdvice?, fxStatus: FxStatus? = null) {
+    val fxWarning = BillCopy.fxWarning(advice?.fxStatus ?: fxStatus)
+    if (advice?.next == null) {
+        if (fxWarning != null) LifeCard(tone = Tone.Warn) { Text(fxWarning, color = lifeColors.warn) }
+        return
+    }
     LifeCard(tone = if ((advice.shortfall ?: 0.0) > 0) Tone.Warn else Tone.Accent) {
+        if (fxWarning != null) {
+            Text(fxWarning, color = lifeColors.warn)
+            Spacer(Modifier.height(8.dp))
+        }
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),

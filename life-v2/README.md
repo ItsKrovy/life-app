@@ -1,6 +1,6 @@
 # Life 02
 
-A redesigned edition of the existing Life web hub, built on the same TanStack Start app, module routes, authentication, APIs, and document storage. The original `life/` source stays separate.
+A redesigned edition of the existing Life web hub, built on the same TanStack Start app, module routes, authentication, APIs, and document storage. The retired `life/` version has been removed; this is the active web app.
 
 ## Run
 
@@ -12,9 +12,9 @@ npm run dev -- --port 3002
 
 Local preview: http://localhost:3002. Dependencies have already been prepared in this workspace.
 
-The `.env` file is intentionally not copied. For your existing account and data, configure the same variables as `life/.env` in a gitignored `life-v2/.env`; see `.env.example`. Without database configuration, the app works with the existing offline/local storage behavior. No demo records are bundled. Browser checks use disposable local fixtures.
+Configure your account and data in the gitignored `life-v2/.env`; see `.env.example`. The retired app’s local environment was preserved in `.env.legacy-backup` without overwriting the active configuration. Without database configuration, the app works with the existing offline/local storage behavior. No demo records are bundled. Browser checks use disposable local fixtures.
 
-For production, switch the existing Vercel project's root directory to `life-v2` when ready and keep the existing environment variables. Both editions use the same document keys when connected to the same database.
+For production, switch the existing Vercel project's root directory to `life-v2` when ready and keep the existing environment variables. Existing document keys and stored user data are preserved.
 
 ## Design
 

@@ -4,7 +4,7 @@ Two projects, one personal hub:
 
 | Folder | What | Deploy |
 |--------|------|--------|
-| `life/` | Web hub (spend + savings). TanStack Start on Vercel. | `https://glpzghoo.vercel.app` |
+| `life-v2/` | Web hub (spend + savings). TanStack Start on Vercel. | `https://glpzghoo.vercel.app` |
 | `kotlin-life/` | Android app. Same numbers live via `GET /api/kotlin` + Pusher; optional bank-SMS relay to `POST /api` (off by default). | Sideload the **release** APK (same signing key every time) |
 
 The website is the source of truth. The phone never uses the hub login cookie. Bank SMS hits `POST /api` from MacroDroid or (opt-in, requires `SMS_SECRET` + setup) the Android app’s own relay; the server dedups by message hash, so running both is safe and the phone never logs expenses by default.
@@ -24,7 +24,7 @@ APK: `kotlin-life/app/build/outputs/apk/release/app-release.apk`. Needs `keystor
 ## Run the web hub
 
 ```bash
-cd life
+cd life-v2
 npm install
 # .env needs APP_PASSWORD, DATABASE_URL (Supabase), SMS_SECRET, MOBILE_SECRET, PUSHER_*
 npm run dev    # http://localhost:3000
@@ -35,7 +35,7 @@ Storage is **Supabase Postgres** (Drizzle). JSON documents live in `documents`; 
 If Vercel Blob still holds `spend/data.json` / `state/planner.json` and is readable:
 
 ```bash
-cd life
+cd life-v2
 npm run migrate:blob
 ```
 
@@ -57,4 +57,4 @@ Full notes: [`kotlin-life/README.md`](kotlin-life/README.md).
 
 - Web: TanStack Start, Vite, Nitro, Tailwind, Drizzle + `postgres`, Pusher
 - Android: Kotlin, Jetpack Compose, OkHttp, kotlinx.serialization, Pusher
-- Currency: MNT (`₮`)
+- Base currency: MNT (`₮`); Bills support foreign currencies using stored Golomt non-cash sell estimates.

@@ -105,7 +105,7 @@ fun SpendScreen(
 
             when (pane) {
                 "overview" -> {
-                    life.android.ui.components.BillsCard(spend.billAdvice)
+                    life.android.ui.components.BillsCard(spend.billAdvice, snapshot.bills?.fxStatus)
                     SurvivalBlock(spend, currency)
 
                     TwoCol {

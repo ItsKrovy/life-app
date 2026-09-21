@@ -1,3 +1,4 @@
+import type { Conversion, FxStatus } from "@/lib/fx/types";
 export const categories = [
   "Utilities",
   "Internet & phone",
@@ -11,6 +12,8 @@ export type Bill = {
   id: string;
   name: string;
   amount: number;
+  currency?: string;
+  conversion?: Conversion;
   category: Category;
   frequency: "monthly" | "yearly";
   nextDue: string;
@@ -20,6 +23,7 @@ export type Bill = {
   notes: string;
 };
 export type Payment = {
+  conversion?: Conversion;
   id: string;
   billId: string;
   name: string;
@@ -29,6 +33,7 @@ export type Payment = {
   nextDue: string;
 };
 export type SubscriptionsData = {
+  fxStatus?: FxStatus;
   version: 1;
   updatedAt: string;
   bills: Bill[];
@@ -72,6 +77,11 @@ export function normalizeSubscriptionsData(raw: unknown): SubscriptionsData {
           )
           .map((b) => ({
             ...b,
+            currency:
+              typeof b.currency === "string" && /^[A-Z]{3}$/.test(b.currency)
+                ? b.currency
+                : "MNT",
+            conversion: undefined,
             category: categories.includes(b.category) ? b.category : "Other",
             anchorDay:
               Number.isInteger(b.anchorDay) &&

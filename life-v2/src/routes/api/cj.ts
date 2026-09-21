@@ -1,9 +1,6 @@
+import { exchangeRateService } from "@/lib/fx/repository";
 import { createFileRoute } from "@tanstack/react-router";
-import {
-  cronAuthorized,
-  cronSecret,
-  isCronWindow,
-} from "@/lib/cron";
+import { cronAuthorized, cronSecret, isCronWindow } from "@/lib/cron";
 import { isDatabaseConfigured } from "@/lib/db/storage";
 import { calendarDateInTimeZone, DEFAULT_TIME_ZONE } from "@/lib/timezone";
 import { cronActionLog, liveCycleId } from "@/modules/spend/lib/action-log";
@@ -56,31 +53,49 @@ async function runCron(instant = new Date()) {
     );
     return json({ error: "outside cron window" }, 403);
   }
+  let fxError: string | null = null;
+  try {
+    await exchangeRateService.refresh(
+      calendarDateInTimeZone(DEFAULT_TIME_ZONE, instant),
+      instant,
+    );
+  } catch (error) {
+    fxError = error instanceof Error ? error.message : "FX refresh failed";
+    console.error(
+      "Daily Golomt refresh failed; retaining last valid rates",
+      error,
+    );
+  }
   try {
     const spend = await loadSpendData();
     const cache = buildLifetimeCache(spend, instant, DEFAULT_TIME_ZONE);
     const updatedAt = await saveLifetimeCache(cache);
-    const earnedCount = cache.summary.achievements.filter((a) => a.earned)
-      .length;
+    const earnedCount = cache.summary.achievements.filter(
+      (a) => a.earned,
+    ).length;
     await logCron(
       cronActionLog({
         at: instant.toISOString(),
         calendarDate: cache.calendarDate,
         cycleId: liveCycleId(spend),
-        outcome: "ok",
-        detail: `${earnedCount} achievements earned`,
+        outcome: fxError ? "failed" : "ok",
+        detail: fxError ?? `${earnedCount} achievements earned; FX refreshed`,
         achievementCount: cache.summary.achievements.length,
         earnedCount,
       }),
     );
-    return json({
-      ok: true,
-      updatedAt,
-      calendarDate: cache.calendarDate,
-      timeZone: cache.timeZone,
-      achievementCount: cache.summary.achievements.length,
-      earnedCount,
-    });
+    return json(
+      {
+        ok: !fxError,
+        fxError,
+        updatedAt,
+        calendarDate: cache.calendarDate,
+        timeZone: cache.timeZone,
+        achievementCount: cache.summary.achievements.length,
+        earnedCount,
+      },
+      fxError ? 502 : 200,
+    );
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Failed to save summary";

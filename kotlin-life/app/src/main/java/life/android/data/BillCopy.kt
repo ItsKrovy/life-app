@@ -5,6 +5,13 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 object BillCopy {
+    fun fxWarning(status: FxStatus?): String? = when {
+        status == null -> null
+        status.lastSuccessfulRefreshAt == null -> "Exchange rates unavailable. Foreign bill estimates are unavailable."
+        status.isStale -> "Exchange rates · Last Updated: ${status.staleDays} day${if (status.staleDays == 1) "" else "s"} ago"
+        else -> null
+    }
+
     fun nextLine(advice: BillAdvice?): String? = advice?.next?.let {
         val date = runCatching { LocalDate.parse(it.nextDue).format(DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH)) }.getOrDefault(it.nextDue)
         "Next Bill: ${it.name} on $date - ${Money.format(it.amount, "MNT")}"

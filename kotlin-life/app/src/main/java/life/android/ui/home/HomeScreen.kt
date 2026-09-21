@@ -108,7 +108,7 @@ fun HomeScreen(
                 }
             }
 
-            life.android.ui.components.BillsCard(spend.billAdvice)
+            life.android.ui.components.BillsCard(spend.billAdvice, snapshot.bills?.fxStatus)
 
             val savings = snapshot.savings
             if (savings != null) {

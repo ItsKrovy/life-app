@@ -1,3 +1,4 @@
+import { useEstimates } from "@/modules/subscriptions/lib/use-estimates";
 import { SavingsReminders } from "../components/SavingsReminders";
 import { BalanceHero } from "../components/BalanceHero";
 import { SpendingActivity } from "../components/SpendingActivity";
@@ -74,11 +75,13 @@ export function DashboardPage() {
   const { data: selfTax } = useSelfTax();
   const { data: allLoans = [] } = useLoans();
   const { data: allWishes = [] } = useWishes();
-  const subscriptions = useSyncExternalStore(
+  const rawSubscriptions = useSyncExternalStore(
     subscriptionsStore.subscribe,
     subscriptionsStore.get,
     subscriptionsStore.getServer,
   );
+
+  const subscriptions = useEstimates(rawSubscriptions);
   const resetWindow = useResetSpendWindow();
   const [resetOpen, setResetOpen] = useState(false);
   const [expenseOpen, setExpenseOpen] = useState(false);

@@ -1,5 +1,7 @@
 import {
   customType,
+  numeric,
+  primaryKey,
   integer,
   jsonb,
   pgTable,
@@ -34,3 +36,27 @@ export const files = pgTable("files", {
     .notNull()
     .defaultNow(),
 });
+
+export const exchangeRates = pgTable(
+  "exchange_rates",
+  {
+    baseCurrency: text("base_currency").notNull(),
+    quoteCurrency: text("quote_currency").notNull(),
+    rate: numeric("rate").notNull(),
+    rateType: text("rate_type").notNull(),
+    provider: text("provider").notNull(),
+    rateDate: text("rate_date").notNull(),
+    fetchedAt: text("fetched_at").notNull(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [
+        table.baseCurrency,
+        table.quoteCurrency,
+        table.rateType,
+        table.provider,
+        table.rateDate,
+      ],
+    }),
+  ],
+);

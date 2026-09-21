@@ -1,3 +1,4 @@
+import { billAmount } from "@/modules/subscriptions/lib/calc";
 import { billAdvice } from "@/modules/subscriptions/lib/advice";
 import type { SubscriptionsData } from "@/modules/subscriptions/lib/types";
 import { endOfMonth, format, getDaysInMonth, startOfMonth } from "date-fns";
@@ -171,16 +172,22 @@ export function buildSpendView(
 
   const buffer = confidentSpendBuffer(survival, expenses, dailyLimit, now);
   const canSpend = buffer?.amount ?? 0;
-  const bills = subscriptions
-    ? billAdvice(
-        subscriptions,
-        muteWarnings || !buffer ? null : canSpend,
-        format(now, "yyyy-MM-dd"),
-        currency,
-      )
-    : undefined;
-  const discretionary =
-    bills && bills.dueSoonCount > 0
+  const missingBillRates =
+    subscriptions?.bills.some(
+      (b) => !b.paused && !Number.isFinite(billAmount(b)),
+    ) ?? false;
+  const bills =
+    subscriptions && !missingBillRates
+      ? billAdvice(
+          subscriptions,
+          muteWarnings || !buffer ? null : canSpend,
+          format(now, "yyyy-MM-dd"),
+          currency,
+        )
+      : undefined;
+  const discretionary = missingBillRates
+    ? undefined
+    : bills && bills.dueSoonCount > 0
       ? (bills.safeToSpend ?? undefined)
       : muteWarnings || !buffer
         ? undefined
@@ -383,16 +390,26 @@ export function buildMobileSnapshot(input: {
     bills: input.subscriptions
       ? {
           updatedAt: input.subscriptions.updatedAt,
+          fxStatus: input.subscriptions.fxStatus,
+          unavailableBillIds: input.subscriptions.bills
+            .filter((b) => !b.paused && !Number.isFinite(billAmount(b)))
+            .map((b) => b.id),
           items: input.subscriptions.bills
-            .filter((b) => !b.paused)
-            .map(({ id, name, amount, nextDue, frequency, anchorDay }) => ({
-              id,
-              name,
-              amount,
-              nextDue,
-              frequency,
-              anchorDay,
-            })),
+            .filter((b) => !b.paused && Number.isFinite(billAmount(b)))
+            .map((bill) => {
+              const { id, name, nextDue, frequency, anchorDay } = bill;
+              return {
+                id,
+                name,
+                amount: billAmount(bill),
+                originalAmount: bill.amount,
+                originalCurrency: bill.currency ?? "MNT",
+                conversion: bill.conversion,
+                nextDue,
+                frequency,
+                anchorDay,
+              };
+            }),
         }
       : undefined,
     spend: {
