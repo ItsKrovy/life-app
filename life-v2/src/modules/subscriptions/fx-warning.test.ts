@@ -41,3 +41,16 @@ test("subscriptions view places a single warning before the overview, outside bi
   );
   assert.ok(source.indexOf("<FxWarning ") < source.indexOf("bills.map((bill)"));
 });
+test("banner shows today's exchange-rate movement", () => {
+  const markup = renderToStaticMarkup(
+    createElement(FxWarning, {
+      status: {
+        lastSuccessfulRefreshAt: new Date().toISOString(),
+        isStale: false,
+        staleDays: 0,
+        dailyChanges: [{ currency: "USD", direction: "up", amount: 15.7 }],
+      },
+    }),
+  );
+  assert.match(markup, /USD value is up 15.7 MNT/);
+});

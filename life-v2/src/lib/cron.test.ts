@@ -6,6 +6,11 @@ import {
   cronSecretFromRequest,
   isCronWindow,
 } from "./cron";
+import {
+  calculateDailyRateChanges,
+  exchangeRateRetentionCutoff,
+} from "./fx/maintenance";
+import type { ExchangeRate } from "./fx/types";
 
 const secret = "cron-test-secret";
 
@@ -68,6 +73,39 @@ checks.push(
   ["00:11 Mongolia is outside the window", !isCronWindow(after)],
   ["23:59 Mongolia is outside the window", !isCronWindow(before)],
   ["00:02 UTC is outside the Mongolia window", !isCronWindow(utcMidnight)],
+  [
+    "FX retention keeps exactly seven days and deletes older dates",
+    exchangeRateRetentionCutoff("2026-09-22") === "2026-09-15",
+  ],
+);
+
+const rate = (rateDate: string, value: string): ExchangeRate => ({
+  baseCurrency: "USD",
+  quoteCurrency: "MNT",
+  rate: value,
+  rateType: "non_cash_sell",
+  provider: "golomt",
+  rateDate,
+  fetchedAt: `${rateDate}T00:00:00.000Z`,
+});
+const dailyChanges = calculateDailyRateChanges(
+  [rate("2026-09-21", "3580.1"), rate("2026-09-22", "3595.8")],
+  "2026-09-22",
+  ["USD"],
+);
+checks.push(
+  [
+    "FX banner reports today's change from exactly one day earlier",
+    dailyChanges[0]?.direction === "up" && dailyChanges[0]?.amount === 15.7,
+  ],
+  [
+    "FX banner change disappears the next day without a new rate",
+    calculateDailyRateChanges(
+      [rate("2026-09-21", "3580.1"), rate("2026-09-22", "3595.8")],
+      "2026-09-23",
+      ["USD"],
+    ).length === 0,
+  ],
 );
 
 let failed = 0;

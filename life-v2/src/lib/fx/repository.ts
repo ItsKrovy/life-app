@@ -1,8 +1,53 @@
-import { and, desc, eq, lte } from "drizzle-orm";
+import { and, desc, eq, inArray, lt, lte } from "drizzle-orm";
 import { ensureSchema, getDb } from "../db/client";
 import { exchangeRates } from "../db/schema";
 import { ExchangeRateService, type RateRepository } from "./service";
 import type { ExchangeRate } from "./types";
+import {
+  calculateDailyRateChanges,
+  exchangeRateRetentionCutoff,
+} from "./maintenance";
+import type { FxDailyChange } from "./types";
+
+export async function deleteExpiredExchangeRates(calendarDate: string): Promise<{
+  cutoff: string;
+  deletedCount: number;
+}> {
+  const cutoff = exchangeRateRetentionCutoff(calendarDate);
+  await ensureSchema();
+  const deleted = await getDb()
+    .delete(exchangeRates)
+    .where(lt(exchangeRates.rateDate, cutoff))
+    .returning({ rateDate: exchangeRates.rateDate });
+  return { cutoff, deletedCount: deleted.length };
+}
+
+export async function loadDailyExchangeRateChanges(
+  calendarDate: string,
+  currencies: string[],
+): Promise<FxDailyChange[]> {
+  if (!currencies.length) return [];
+  const previousDate = exchangeRateRetentionCutoff(calendarDate, 1);
+  await ensureSchema();
+  const rows = await getDb()
+    .select()
+    .from(exchangeRates)
+    .where(
+      and(
+        inArray(exchangeRates.baseCurrency, currencies),
+        inArray(exchangeRates.rateDate, [previousDate, calendarDate]),
+        eq(exchangeRates.quoteCurrency, "MNT"),
+        eq(exchangeRates.provider, "golomt"),
+        eq(exchangeRates.rateType, "non_cash_sell"),
+      ),
+    );
+  return calculateDailyRateChanges(
+    rows as ExchangeRate[],
+    calendarDate,
+    currencies,
+  );
+}
+
 export const rateRepository: RateRepository = {
   async latest(date) {
     await ensureSchema();

@@ -3,6 +3,11 @@ import { Button } from "@/components/ui/button";
 import { RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { refreshExchangeRates } from "./lib/fx.functions";
+
+const changeNumber = new Intl.NumberFormat("en-US", {
+  maximumFractionDigits: 4,
+});
+
 export function FxWarning({ status }: { status?: FxStatus }) {
   const text = warningText(status);
   const healthy = Boolean(status?.lastSuccessfulRefreshAt && !status.isStale);
@@ -51,6 +56,11 @@ export function FxWarning({ status }: { status?: FxStatus }) {
           {refreshing ? "Updating…" : "Update now"}
         </Button>
       </div>
+      {status?.dailyChanges?.map((change) => (
+        <p key={change.currency} className="mt-2 text-xs">
+          {change.currency} value is {change.direction} {changeNumber.format(change.amount)} MNT
+        </p>
+      ))}
       {error && <p className="mt-2 text-xs text-red-300">{error}</p>}
     </div>
   ) : null;

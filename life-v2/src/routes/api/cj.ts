@@ -1,4 +1,7 @@
-import { exchangeRateService } from "@/lib/fx/repository";
+import {
+  deleteExpiredExchangeRates,
+  exchangeRateService,
+} from "@/lib/fx/repository";
 import { createFileRoute } from "@tanstack/react-router";
 import { cronAuthorized, cronSecret, isCronWindow } from "@/lib/cron";
 import { isDatabaseConfigured } from "@/lib/db/storage";
@@ -54,16 +57,28 @@ async function runCron(instant = new Date()) {
     return json({ error: "outside cron window" }, 403);
   }
   let fxError: string | null = null;
+  let cleanupError: string | null = null;
+  let deletedRateCount = 0;
+  let retentionCutoff: string | null = null;
   const rateDate = calendarDateInTimeZone(DEFAULT_TIME_ZONE, instant);
   try {
     await exchangeRateService.refresh(rateDate, instant);
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
-    fxError = `FX refresh for ${rateDate} failed: ${reason}. Last valid rates were retained; the nightly summary was still updated.`;
+    fxError = `FX refresh for ${rateDate} failed: ${reason}. The failed refresh did not overwrite saved rates.`;
     console.error(
       "Daily Golomt refresh failed; retaining last valid rates",
       error,
     );
+  }
+  try {
+    const cleanup = await deleteExpiredExchangeRates(rateDate);
+    deletedRateCount = cleanup.deletedCount;
+    retentionCutoff = cleanup.cutoff;
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    cleanupError = `Exchange-rate cleanup failed: ${reason}. Existing rate history was retained.`;
+    console.error("Deleting expired exchange rates failed", error);
   }
   try {
     const spend = await loadSpendData();
@@ -72,29 +87,46 @@ async function runCron(instant = new Date()) {
     const earnedCount = cache.summary.achievements.filter(
       (a) => a.earned,
     ).length;
+    const maintenanceErrors = [fxError, cleanupError].filter(Boolean);
+    const cleanupDetail = cleanupError
+      ? null
+      : `${deletedRateCount} exchange-rate row${deletedRateCount === 1 ? "" : "s"} older than ${retentionCutoff} deleted`;
+    const failed = maintenanceErrors.length > 0;
     await logCron(
       cronActionLog({
         at: instant.toISOString(),
         calendarDate: cache.calendarDate,
         cycleId: liveCycleId(spend),
-        outcome: fxError ? "failed" : "ok",
-        detail: fxError ?? `${earnedCount} achievements earned; FX refreshed`,
-        title: fxError ? "Exchange rate refresh failed" : undefined,
+        outcome: failed ? "failed" : "ok",
+        detail: failed
+          ? `${maintenanceErrors.join(" ")} Nightly summary was still updated${cleanupDetail ? `; ${cleanupDetail}` : ""}.`
+          : `${earnedCount} achievements earned; FX refreshed; ${cleanupDetail}`,
+        title:
+          fxError && cleanupError
+            ? "Nightly exchange-rate maintenance failed"
+            : fxError
+              ? "Exchange rate refresh failed"
+              : cleanupError
+                ? "Exchange rate cleanup failed"
+                : undefined,
         achievementCount: cache.summary.achievements.length,
         earnedCount,
       }),
     );
     return json(
       {
-        ok: !fxError,
+        ok: !failed,
         fxError,
+        cleanupError,
+        deletedRateCount,
+        retentionCutoff,
         updatedAt,
         calendarDate: cache.calendarDate,
         timeZone: cache.timeZone,
         achievementCount: cache.summary.achievements.length,
         earnedCount,
       },
-      fxError ? 502 : 200,
+      failed ? 502 : 200,
     );
   } catch (error) {
     const message =

@@ -42,6 +42,12 @@ export type FxStatus = {
   lastSuccessfulRefreshAt: string | null;
   isStale: boolean;
   staleDays: number;
+  dailyChanges?: FxDailyChange[];
+};
+export type FxDailyChange = {
+  currency: string;
+  direction: "up" | "down";
+  amount: number;
 };
 export function warningText(status?: FxStatus, now = new Date()): string | null {
   if (!status) return "Exchange rates · Checking last update…";
