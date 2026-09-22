@@ -40,7 +40,7 @@ test("new month reminder remains due throughout month and across missed months",
     ["2026-09-01", "2026-10-01", "2026-11-01"],
   );
 });
-test("payday fires on the due day and keeps prior unpaid periods", () => {
+test("configured payday does not trigger a transfer before a new cycle", () => {
   assert.equal(
     pendingSavingsReminders(data, settings, now("2026-09-21")).filter(
       (r) => r.kind === "transfer",
@@ -51,33 +51,16 @@ test("payday fires on the due day and keeps prior unpaid periods", () => {
     pendingSavingsReminders(data, settings, now("2026-09-22")).filter(
       (r) => r.kind === "transfer",
     ).length,
-    1,
+    0,
   );
   assert.equal(
     pendingSavingsReminders(data, settings, now("2026-10-23")).filter(
       (r) => r.kind === "transfer",
     ).length,
-    2,
+    0,
   );
 });
-test("payday 31 is clamped in February including leap years", () => {
-  const d = { ...data, revenue: { ...data.revenue, payday: 31 } };
-  for (const [year, day] of [
-    [2027, 28],
-    [2028, 29],
-  ]) {
-    const result = pendingSavingsReminders(
-      d,
-      { ...settings, reminderStartMonth: `${year}-02` },
-      now(`${year}-02-${day}`),
-    );
-    assert.equal(
-      result.find((r) => r.kind === "transfer")?.dueDate,
-      `${year}-02-${day}`,
-    );
-  }
-});
-test("new cycle triggers early; recording a balance after payday shares one receipt", () => {
+test("new cycle triggers a transfer reminder and uses one receipt near payday", () => {
   const d = {
     ...data,
     selfTax: { accrued: 12000, rate: 10 },

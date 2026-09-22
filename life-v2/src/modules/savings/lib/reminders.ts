@@ -7,7 +7,6 @@ import {
 import type { AppData } from "@/modules/spend/types";
 import { MIN_SAVE_AMOUNT } from "@/modules/spend/types";
 import {
-  dateOnPayday,
   lastPaydayOnOrBefore,
   nextPaydayAfter,
 } from "@/modules/spend/lib/revenue";
@@ -50,22 +49,10 @@ export function pendingSavingsReminders(
       label: format(cursor, "MMMM yyyy"),
       suggestedAmount: 0,
     });
-    const payday = dateOnPayday(
-      cursor.getFullYear(),
-      cursor.getMonth(),
-      data.revenue.payday,
-    );
-    const date = format(payday, "yyyy-MM-dd");
-    add({
-      id: `reminder:transfer:${date}`,
-      kind: "transfer",
-      dueDate: date,
-      label: format(payday, "MMM d"),
-      suggestedAmount: MIN_SAVE_AMOUNT + Math.max(0, data.selfTax.accrued),
-    });
   }
-  // A newly recorded cycle also triggers the reminder. A cycle and its payday
-  // share a key, so recording a balance after payday does not ask for money twice.
+  // Savings transfers follow an actual recorded cycle, not the configured
+  // calendar payday. The payday is still used to give early/late salary cycles
+  // a stable reminder identity.
   for (const cycle of [...data.archives, data]) {
     for (const entry of cycle.revenue.entries) {
       if (entry.receivedOn.slice(0, 7) < start || entry.receivedOn > today)

@@ -25,7 +25,7 @@ Amber means an action is due. Red means overdue bills, a shortfall, or overspend
 ## Two todo features
 
 - **Monthly interest:** at the top of Spending (also Home), enter actual credited interest. Outstanding months remain until recorded, including months when the app was closed. Enrollment starts with the first month using v2; no historical obligations are invented before that month. Zero interest is allowed.
-- **Payday savings:** a reminder on the configured payday or a new recorded cycle suggests ₮150,000 plus self-tax. Enter the amount actually transferred. A cycle within seven days of payday shares that payday's receipt, including an early salary, to prevent duplicate reminders. Other cycles get their own reminder. Payday 29–31 clamps to the last valid day of short months.
+- **Payday savings:** a reminder appears only after a new cycle is recorded and suggests ₮150,000 plus self-tax. A credited bank SMS whose remarks contain case-sensitive `GOOGLE` starts that cycle automatically; the configured payday alone does not show the reminder. Enter the amount actually transferred. Cycles within seven days of payday use a stable payday-based receipt identity; other cycles get their own identity.
 
 Each completion is one persistent Savings ledger entry. It updates Savings balance and, for interest, total logged interest. It does not move money at a bank or deduct Spending a second time. Ordinary automatic savings reservations retain the original app behavior. All reminder amounts are MNT, the Savings account currency.
 
