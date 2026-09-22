@@ -30,6 +30,7 @@ test("mobile sends active schedules, while realtime carries bounded advice witho
   assert.equal(snapshot.bills?.items.length, 1);
   assert.equal(snapshot.spend.billAdvice?.dueSoonTotal, 150000);
   assert.equal(snapshot.spend.billAdvice?.shortfall, null);
+  assert.equal(snapshot.spend.billAdvice?.markedCount, 1);
   const realtime = buildRealtimePayload(snapshot);
   assert.deepEqual(realtime.spend.billAdvice, snapshot.spend.billAdvice);
   assert.equal("bills" in realtime, false);
@@ -81,7 +82,7 @@ test("mobile keeps MNT contract and carries original FX metadata", () => {
   });
   assert.deepEqual(unavailable.bills?.items, []);
   assert.deepEqual(unavailable.bills?.unavailableBillIds, [bill.id]);
-  assert.equal(unavailable.spend.billAdvice?.markedCount, 0);
+  assert.equal(unavailable.spend.billAdvice?.markedCount, 1);
   assert.equal(unavailable.spend.billAdvice?.spendableAfterBills, null);
 });
 

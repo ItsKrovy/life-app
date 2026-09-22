@@ -1,9 +1,19 @@
 import { advanceDue, billAmount, daysUntil, todayKey } from "./calc";
 import type { Bill, SubscriptionsData } from "./types";
 
-/** Informational only. Explicitly marked occurrences reserve at any distance. */
-export const INFORMATIONAL_HORIZON_DAYS = 7;
+/** Upcoming occurrences are automatically held from leftover inside this window. */
+export const AUTO_COVER_HORIZON_DAYS = 10;
 export type CoverageState = "covered" | "partial" | "shortfall" | "unknown";
+
+export function isBillAutoCovered(bill: Bill, today = todayKey()): boolean {
+  return !bill.paused && daysUntil(bill.nextDue, today) <= AUTO_COVER_HORIZON_DAYS;
+}
+
+export function isBillCovered(bill: Bill, today = todayKey()): boolean {
+  return !bill.paused && (
+    bill.coverFromLeftoverDue === bill.nextDue || isBillAutoCovered(bill, today)
+  );
+}
 
 export function billAdvice(
   data: SubscriptionsData,
@@ -16,7 +26,7 @@ export function billAdvice(
     (a, b) => a.nextDue.localeCompare(b.nextDue) || a.id.localeCompare(b.id),
   );
   const end = new Date(`${today}T00:00:00Z`);
-  end.setUTCDate(end.getUTCDate() + INFORMATIONAL_HORIZON_DAYS);
+  end.setUTCDate(end.getUTCDate() + AUTO_COVER_HORIZON_DAYS);
   const through = end.toISOString().slice(0, 10);
   let dueSoonTotal = 0;
   let dueSoonCount = 0;
@@ -32,7 +42,7 @@ export function billAdvice(
     }
   }
 
-  const markedBills = active.filter((bill) => bill.coverFromLeftoverDue === bill.nextDue);
+  const markedBills = active.filter((bill) => isBillCovered(bill, today));
   const amountsKnown = markedBills.every((bill) => Number.isFinite(billAmount(bill)));
   const rawLeftover = leftover !== null && Number.isFinite(leftover)
     ? Math.max(0, leftover) : null;

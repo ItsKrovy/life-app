@@ -3,6 +3,11 @@ import { useEstimates } from "./lib/use-estimates";
 import { FxWarning } from "./fx-warning";
 import { billAmount, estimateLabel } from "./lib/calc";
 import {
+  AUTO_COVER_HORIZON_DAYS,
+  isBillAutoCovered,
+  isBillCovered,
+} from "./lib/advice";
+import {
   useEffect,
   useState,
   useSyncExternalStore,
@@ -89,7 +94,8 @@ export function SubscriptionsPage() {
   const monthly = monthlyCost(active);
   const overdue = active.filter((b) => b.nextDue < today);
   const soon = active.filter(
-    (b) => daysUntil(b.nextDue, today) >= 0 && daysUntil(b.nextDue, today) <= 7,
+    (b) => daysUntil(b.nextDue, today) >= 0 &&
+      daysUntil(b.nextDue, today) <= AUTO_COVER_HORIZON_DAYS,
   );
   const paid = data.payments
     .filter((p) => p.paidOn.slice(0, 7) === today.slice(0, 7))
@@ -103,7 +109,7 @@ export function SubscriptionsPage() {
     .sort(
       (a, b) =>
         Number(a.paused) - Number(b.paused) ||
-        Number(b.coverFromLeftoverDue === b.nextDue) - Number(a.coverFromLeftoverDue === a.nextDue) ||
+        Number(isBillCovered(b, today)) - Number(isBillCovered(a, today)) ||
         a.nextDue.localeCompare(b.nextDue),
     );
   const spendView = spendData ? buildSpendView(spendData, new Date(), data) : null;
@@ -194,7 +200,7 @@ export function SubscriptionsPage() {
             detail: `${displayEstimate(monthly * 12)} / year · active bills`,
           },
           {
-            label: "Due in 7 days",
+            label: `Due in ${AUTO_COVER_HORIZON_DAYS} days`,
             value: displayEstimate(soon.reduce((s, b) => s + billAmount(b), 0)),
             detail: `${soon.length} upcoming payment${soon.length === 1 ? "" : "s"}`,
           },
@@ -280,7 +286,8 @@ export function SubscriptionsPage() {
             ) : (
               bills.map((bill) => {
                 const days = daysUntil(bill.nextDue, today);
-                const marked = bill.coverFromLeftoverDue === bill.nextDue && !bill.paused;
+                const autoCovered = isBillAutoCovered(bill, today);
+                const marked = isBillCovered(bill, today);
                 const status = bill.paused
                   ? "Paused"
                   : days < 0
@@ -315,7 +322,7 @@ export function SubscriptionsPage() {
                           : formatMNT(bill.amount)}
                       </p>
                       <p
-                        className={`mt-1 text-xs ${!bill.paused && days < 0 ? "text-rose-400" : !bill.paused && days <= 7 ? "text-amber-400" : "text-zinc-400"}`}
+                        className={`mt-1 text-xs ${!bill.paused && days < 0 ? "text-rose-400" : !bill.paused && days <= AUTO_COVER_HORIZON_DAYS ? "text-amber-400" : "text-zinc-400"}`}
                       >
                         {status} · {bill.nextDue}
                       </p>
@@ -324,10 +331,14 @@ export function SubscriptionsPage() {
                       <Button
                         size="sm"
                         variant={marked ? "soft" : "outline"}
-                        disabled={bill.paused}
-                        aria-label={`${marked ? "Covered from leftover" : "Cover from leftover"}: ${bill.name}, due ${bill.nextDue}, ${marked ? "checked" : "unchecked"}`}
+                        disabled={bill.paused || autoCovered}
+                        aria-label={`${autoCovered ? "Automatically covered from leftover" : marked ? "Covered from leftover" : "Cover from leftover"}: ${bill.name}, due ${bill.nextDue}, ${marked ? "checked" : "unchecked"}`}
                         aria-pressed={marked}
-                        title={bill.paused ? "Resume this bill before marking it for coverage." : undefined}
+                        title={bill.paused
+                          ? "Resume this bill before marking it for coverage."
+                          : autoCovered
+                            ? `Bills due within ${AUTO_COVER_HORIZON_DAYS} days are covered automatically.`
+                            : undefined}
                         onClick={() => store.set((prev) => ({
                           ...prev,
                           updatedAt: new Date().toISOString(),
@@ -337,7 +348,11 @@ export function SubscriptionsPage() {
                           } : b),
                         }))}
                       >
-                        {marked ? `Covered from leftover · ${displayEstimate(billAmount(bill))}` : "Cover from leftover"}
+                        {autoCovered
+                          ? `Auto-covered · ${displayEstimate(billAmount(bill))}`
+                          : marked
+                            ? `Covered from leftover · ${displayEstimate(billAmount(bill))}`
+                            : "Cover from leftover"}
                       </Button>
                       {!bill.paused && (
                         <Button

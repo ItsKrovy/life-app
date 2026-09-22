@@ -11,11 +11,22 @@ const bill: Bill = {
 const doc = (...bills: Bill[]) => ({ ...createDefaultSubscriptionsData(), bills });
 const marked = (value: Bill): Bill => ({ ...value, coverFromLeftoverDue: value.nextDue });
 
-test("unmarked upcoming bills stay informational and do not reduce leftover", () => {
+test("bills due within ten days are automatically covered from leftover", () => {
   const advice = billAdvice(doc(bill), 200000, "2026-09-19", "MNT", 10000);
   assert.equal(advice.dueSoonCount, 1);
-  assert.equal(advice.markedCount, 0);
-  assert.equal(advice.spendableAfterBills, 200000);
+  assert.equal(advice.markedCount, 1);
+  assert.equal(advice.spendableAfterBills, 50000);
+});
+
+test("future bills warn at ten days, but remain unheld before the window", () => {
+  const future = { ...bill, nextDue: "2026-09-29", amount: 150000 };
+  const early = billAdvice(doc(future), 100000, "2026-09-18", "MNT", 10000);
+  assert.equal(early.markedCount, 0);
+  assert.equal(early.spendableAfterBills, 100000);
+  const window = billAdvice(doc(future), 100000, "2026-09-19", "MNT", 10000);
+  assert.equal(window.markedCount, 1);
+  assert.equal(window.shortfall, 50000);
+  assert.equal(window.marked[0].achievableByDue, true);
 });
 
 test("marked bills support full, exact, and recoverable shortfall coverage", () => {
@@ -25,7 +36,7 @@ test("marked bills support full, exact, and recoverable shortfall coverage", () 
   assert.equal(short.shortfall, 40000);
   assert.equal(short.zeroSpendDays, 4);
   assert.equal(short.marked[0].achievableByDue, true);
-  assert.equal(short.dueSoonCount, 0);
+  assert.equal(short.dueSoonCount, 1);
 });
 
 test("combined allocation is due-date then id order and overdue marks remain held", () => {
@@ -39,7 +50,7 @@ test("combined allocation is due-date then id order and overdue marks remain hel
 });
 
 test("paused, stale markers, unknown balances, currency and FX never claim coverage", () => {
-  const stale = { ...bill, coverFromLeftoverDue: "2026-08-20" };
+  const stale = { ...bill, nextDue: "2026-10-20", coverFromLeftoverDue: "2026-08-20" };
   assert.equal(billAdvice(doc(stale), 200000, "2026-09-19").markedCount, 0);
   assert.equal(billAdvice(doc(marked({ ...bill, paused: true })), 200000, "2026-09-19").markedCount, 0);
   assert.equal(billAdvice(doc(marked(bill)), null, "2026-09-19").shortfall, null);

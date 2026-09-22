@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { CalendarClock, ChevronRight } from "lucide-react";
 import { formatMoney } from "@/modules/spend/lib/format";
-import type { BillAdvice } from "./lib/advice";
+import { AUTO_COVER_HORIZON_DAYS, type BillAdvice } from "./lib/advice";
 
 export function dueText(days: number) {
   if (days < 0) return `${-days} day${days === -1 ? "" : "s"} overdue`;
@@ -12,7 +12,7 @@ export function dueText(days: number) {
 
 export function billGuidance(advice: BillAdvice) {
   const first = advice.marked[0];
-  if (!first) return "Mark an active bill to hold its estimate from your Spend leftover.";
+  if (!first) return `Bills due within ${AUTO_COVER_HORIZON_DAYS} days are held automatically. You can mark a later bill early to hold it now.`;
   const when = dueText(first.daysUntil);
   if (first.coverage === "unknown") return `Your bill is ${when}. Set or update the MNT spending balance and FX estimate to check coverage.`;
   if (advice.shortfall === 0 && advice.spendableAfterBills === 0) return `Your bill is ${when} — marked bills are covered exactly and spendable after marked bills is ${formatMoney(0, "MNT")}.`;
@@ -42,7 +42,7 @@ export function BillSpendCard({ advice }: { advice: BillAdvice }) {
         </div>
         <div className="min-w-0 flex-1">
           <p className="life-eyebrow">Commitments</p>
-          <h2 className="mt-1 font-semibold">{first ? "Marked bills" : "No bills marked"}</h2>
+          <h2 className="mt-1 font-semibold">{first ? "Covered bills" : "No bills to cover yet"}</h2>
         </div>
         <Link to="/$module" params={{ module: "subscriptions" }} className="inline-flex items-center gap-1 text-sm font-medium text-violet-300">
           Manage <ChevronRight className="h-3.5 w-3.5" />

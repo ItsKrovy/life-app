@@ -24,15 +24,16 @@ and realtime snapshots:
 - `zeroSpendDays = ceil(shortfall / dailyPlan)` only with a trustworthy positive
   stacking plan.
 
-Marked occurrences reserve regardless of distance or overdue status. The
-seven-day horizon is informational only. Multiple marks are allocated by due
-date, then bill id. Coverage is unknown if Spend warnings are muted, Spend is
-not MNT, the buffer is unavailable, or a marked foreign bill lacks an FX
-estimate. Copy must say **spendable after marked bills**, never imply that this
-is the bank balance. Reservations are virtual: they do not move money, create
-an expense, or change historical Spend totals.
+Manually marked occurrences reserve regardless of distance. Active occurrences
+due within ten days, including overdue bills, are marked for coverage
+automatically. Multiple marks are allocated by due date, then bill id. Coverage
+is unknown if Spend warnings are muted, Spend is not MNT, the buffer is
+unavailable, or a covered foreign bill lacks an FX estimate. Copy must say
+**spendable after marked bills**, never imply that this is the bank balance.
+Reservations are virtual: they do not move money, create an expense, or change
+historical Spend totals.
 
-Spend consumes `billAdvice` from `lib/advice.ts` to reserve unpaid bills through the next seven days, including overdue cycles. The web dashboard and authenticated `/api/kotlin` share that calculation. The mobile API includes active schedules; compact Pusher updates include just bill advice to stay within the event size limit. Missing balances and non-MNT spending currencies report unknown coverage rather than comparing incompatible amounts. Bill reservations affect discretionary advice, not the bank balance or expense ledger.
+Spend consumes `billAdvice` from `lib/advice.ts` to reserve unpaid bills through the next ten days, including overdue cycles. Later occurrences can still be marked manually. The web dashboard and authenticated `/api/kotlin` share that calculation, so a future-leftover shortfall becomes visible as soon as the bill enters the automatic window. The mobile API includes active schedules; compact Pusher updates include just bill advice to stay within the event size limit. Missing balances and non-MNT spending currencies report unknown coverage rather than comparing incompatible amounts. Bill reservations affect discretionary advice, not the bank balance or expense ledger.
 
 Android reminders run locally at 8 AM the day before, using the last synced schedule and device timezone. Deploy the updated API and install the matching APK to enable the mobile feature.
 
