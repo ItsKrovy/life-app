@@ -166,7 +166,6 @@ export function SubscriptionsPage() {
         {storage.error ? ` · ${storage.error}` : ""}
       </p>
       {isLoading && <p className="text-xs text-zinc-500" role="status">Loading bill estimates…</p>}
-      {!isLoading && <FxWarning status={data.fxStatus} />}
       <section
         className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
         aria-label="Bill overview"
@@ -210,6 +209,7 @@ export function SubscriptionsPage() {
           </TabsTrigger>
         </TabsList>
         <TabsContent value="bills" className="space-y-4">
+          {!isLoading && <FxWarning status={data.fxStatus} />}
           <div className="flex flex-wrap gap-2">
             {presets.map(({ name, category, icon: Icon }) => (
               <Button

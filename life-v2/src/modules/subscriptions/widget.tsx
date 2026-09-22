@@ -1,7 +1,6 @@
 import { DataLoading } from "@/components/ui/data-loading";
 import { useSyncExternalStore } from "react";
 import { useEstimates } from "./lib/use-estimates";
-import { FxWarning } from "./fx-warning";
 import { estimateLabel } from "./lib/calc";
 import { subscriptionsStore } from "./lib/store";
 import { monthlyCost } from "./lib/calc";
@@ -19,7 +18,6 @@ export function SubscriptionsWidget() {
   if (isLoading) return <DataLoading label="Loading bill estimates…" compact />;
   return (
     <div className="space-y-2">
-      <FxWarning status={data.fxStatus} />
       <p className="text-2xl font-semibold text-zinc-50">
         {estimateLabel(monthlyCost(active))}
         <span className="text-xs font-normal text-zinc-500"> / month</span>

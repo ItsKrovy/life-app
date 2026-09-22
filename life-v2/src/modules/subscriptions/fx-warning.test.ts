@@ -32,14 +32,24 @@ test("banner renders relative age and remains visible on success", () => {
     /Last Updated: less than a minute ago/,
   );
 });
-test("subscriptions view places a single warning before the overview, outside bill rows", () => {
+test("subscriptions view places a single warning inside the bills tab", () => {
   const source = readFileSync(new URL("./page.tsx", import.meta.url), "utf8");
   assert.equal(source.match(/<FxWarning /g)?.length, 1);
   assert.ok(
-    source.indexOf("<FxWarning ") <
-      source.indexOf('aria-label="Bill overview"'),
+    source.indexOf('<TabsContent value="bills"') <
+      source.indexOf("<FxWarning "),
   );
   assert.ok(source.indexOf("<FxWarning ") < source.indexOf("bills.map((bill)"));
+});
+
+test("dashboard bill cards and the home widget do not show the FX banner", () => {
+  const spendCard = readFileSync(
+    new URL("./spend-card.tsx", import.meta.url),
+    "utf8",
+  );
+  const widget = readFileSync(new URL("./widget.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(spendCard, /FxWarning/);
+  assert.doesNotMatch(widget, /FxWarning/);
 });
 test("banner shows today's exchange-rate movement", () => {
   const markup = renderToStaticMarkup(

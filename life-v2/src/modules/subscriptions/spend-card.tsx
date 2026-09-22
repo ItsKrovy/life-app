@@ -1,4 +1,3 @@
-import { FxWarning } from "./fx-warning";
 import { estimateLabel } from "./lib/calc";
 import { Link } from "@tanstack/react-router";
 import { CalendarClock, ChevronRight } from "lucide-react";
@@ -13,7 +12,6 @@ export function BillSpendCard({ advice }: { advice: BillAdvice }) {
       aria-label="Upcoming bills"
       role={advice.overdueCount > 0 ? "alert" : "region"}
     >
-      <FxWarning status={advice.fxStatus} />
       <div className="flex items-start gap-3">
         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-violet-500/25 bg-violet-500/10 text-violet-300">
           <CalendarClock className="h-4.5 w-4.5" />
