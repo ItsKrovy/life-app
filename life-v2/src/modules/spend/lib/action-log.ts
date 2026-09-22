@@ -48,6 +48,8 @@ export type ActionLogType =
   | "cron_ran"
   | "cron_skipped"
   | "cron_failed"
+  | "fx_refresh_succeeded"
+  | "fx_refresh_failed"
   | "api_sms"
   | "api_sms_skipped"
   | "api_sms_duplicate"
@@ -120,6 +122,8 @@ const LOG_TYPES = new Set<ActionLogType>([
   "cron_ran",
   "cron_skipped",
   "cron_failed",
+  "fx_refresh_succeeded",
+  "fx_refresh_failed",
   "api_sms",
   "api_sms_skipped",
   "api_sms_duplicate",
@@ -1129,6 +1133,7 @@ export function cronActionLog(input: {
   detail?: string;
   achievementCount?: number;
   earnedCount?: number;
+  title?: string;
 }): ActionLogEntry {
   const type: ActionLogType =
     input.outcome === "ok"
@@ -1148,13 +1153,35 @@ export function cronActionLog(input: {
     type,
     source: "cron",
     cycleId: input.cycleId,
-    title,
+    title: input.title ?? title,
     detail: input.detail,
     meta: {
       calendarDate: input.calendarDate,
       achievementCount: input.achievementCount ?? 0,
       earnedCount: input.earnedCount ?? 0,
     },
+  });
+}
+
+export function fxRefreshActionLog(input: {
+  at: string;
+  calendarDate: string;
+  outcome: "ok" | "failed";
+  detail: string;
+}): ActionLogEntry {
+  return entry({
+    id: `fx-refresh:${input.at}:${input.outcome}`,
+    at: input.at,
+    type:
+      input.outcome === "ok" ? "fx_refresh_succeeded" : "fx_refresh_failed",
+    source: "ui",
+    cycleId: null,
+    title:
+      input.outcome === "ok"
+        ? "Exchange rates refreshed"
+        : "Exchange rate refresh failed",
+    detail: input.detail,
+    meta: { calendarDate: input.calendarDate },
   });
 }
 

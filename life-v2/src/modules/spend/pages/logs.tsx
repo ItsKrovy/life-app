@@ -88,6 +88,8 @@ function logIcon(type: ActionLogType): ReactNode {
     case "cron_ran":
     case "cron_skipped":
     case "cron_failed":
+    case "fx_refresh_succeeded":
+    case "fx_refresh_failed":
       return <Clock size={size} />;
     case "api_sms":
     case "api_sms_skipped":
@@ -107,6 +109,7 @@ function logTone(type: ActionLogType): "good" | "warn" | "bad" | "accent" | unde
     case "savings_deleted":
     case "self_tax_deleted":
     case "cron_failed":
+    case "fx_refresh_failed":
     case "api_sms_failed":
     case "data_cleared":
       return "bad";
@@ -120,6 +123,7 @@ function logTone(type: ActionLogType): "good" | "warn" | "bad" | "accent" | unde
     case "savings_added":
     case "cycle_started":
     case "cron_ran":
+    case "fx_refresh_succeeded":
     case "wish_bought":
     case "loan_paid":
       return "good";

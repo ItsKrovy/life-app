@@ -10,6 +10,27 @@ export const FX_CONFIG = {
   timeout: 10000,
   provider: "golomt",
 } as const;
+
+function errorMessage(error: unknown): string {
+  if (!(error instanceof Error)) return String(error);
+  const parts = [`${error.name}: ${error.message}`];
+  let cause = error.cause;
+  const seen = new Set<unknown>([error]);
+  while (cause && !seen.has(cause)) {
+    seen.add(cause);
+    if (cause instanceof Error) {
+      const code = (cause as Error & { code?: unknown }).code;
+      parts.push(
+        `${cause.name}${typeof code === "string" ? ` ${code}` : ""}: ${cause.message}`,
+      );
+      cause = cause.cause;
+    } else {
+      parts.push(String(cause));
+      break;
+    }
+  }
+  return parts.join("; caused by ");
+}
 export interface RateRepository {
   latest(date: string): Promise<ExchangeRate[]>;
   save(rates: ExchangeRate[]): Promise<void>;
@@ -124,13 +145,45 @@ export class ExchangeRateService {
       new Date(date).toISOString().slice(0, 10) !== date
     )
       throw new Error("Invalid rate date");
-    const response = await this.fetcher(
-      `${FX_CONFIG.endpoint}?date=${date.replaceAll("-", "")}`,
-      { signal: AbortSignal.timeout(FX_CONFIG.timeout) },
-    );
-    if (!response.ok) throw new Error(`Golomt HTTP ${response.status}`);
-    const rates = parseRates(await response.json(), date, now.toISOString());
-    await this.repository.save(rates);
+    let response: Response;
+    try {
+      response = await this.fetcher(
+        `${FX_CONFIG.endpoint}?date=${date.replaceAll("-", "")}`,
+        { signal: AbortSignal.timeout(FX_CONFIG.timeout) },
+      );
+    } catch (error) {
+      throw new Error(`Golomt request failed: ${errorMessage(error)}`, {
+        cause: error,
+      });
+    }
+    if (!response.ok) {
+      throw new Error(
+        `Golomt request returned HTTP ${response.status}${response.statusText ? ` ${response.statusText}` : ""}`,
+      );
+    }
+    let payload: unknown;
+    try {
+      payload = await response.json();
+    } catch (error) {
+      throw new Error(`Golomt response was not valid JSON: ${errorMessage(error)}`, {
+        cause: error,
+      });
+    }
+    let rates: ExchangeRate[];
+    try {
+      rates = parseRates(payload, date, now.toISOString());
+    } catch (error) {
+      throw new Error(`Golomt response validation failed: ${errorMessage(error)}`, {
+        cause: error,
+      });
+    }
+    try {
+      await this.repository.save(rates);
+    } catch (error) {
+      throw new Error(`Saving exchange rates failed: ${errorMessage(error)}`, {
+        cause: error,
+      });
+    }
     return rates;
   }
   async rates(requested: string[], now = new Date()) {

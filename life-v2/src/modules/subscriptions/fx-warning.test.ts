@@ -14,6 +14,10 @@ test("warning renders correct relative age and disappears on success", () => {
     renderToStaticMarkup(createElement(FxWarning, { status })),
     /Last Updated: 2 days ago/,
   );
+  assert.match(
+    renderToStaticMarkup(createElement(FxWarning, { status })),
+    /Update now/,
+  );
   assert.equal(
     renderToStaticMarkup(
       createElement(FxWarning, {

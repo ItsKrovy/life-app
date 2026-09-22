@@ -94,6 +94,25 @@ test("refresh is date-aware and upserts; successful timestamp advances only on s
     "2026-09-20T00:00:00.000Z",
   );
 });
+test("refresh errors identify the failing stage and retain nested network causes", async () => {
+  const nested = Object.assign(new Error("socket disconnected"), {
+    code: "ECONNRESET",
+  });
+  const f = fixture(async () => {
+    throw new TypeError("fetch failed", { cause: nested });
+  });
+  await assert.rejects(
+    f.service.refresh(day),
+    /Golomt request failed: TypeError: fetch failed; caused by Error ECONNRESET: socket disconnected/,
+  );
+  const http = fixture(async () =>
+    new Response("", { status: 503, statusText: "Service Unavailable" }),
+  );
+  await assert.rejects(
+    http.service.refresh(day),
+    /Golomt request returned HTTP 503 Service Unavailable/,
+  );
+});
 for (const [name, fetcher] of Object.entries({
   network: async () => {
     throw new Error("offline");

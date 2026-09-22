@@ -54,13 +54,12 @@ async function runCron(instant = new Date()) {
     return json({ error: "outside cron window" }, 403);
   }
   let fxError: string | null = null;
+  const rateDate = calendarDateInTimeZone(DEFAULT_TIME_ZONE, instant);
   try {
-    await exchangeRateService.refresh(
-      calendarDateInTimeZone(DEFAULT_TIME_ZONE, instant),
-      instant,
-    );
+    await exchangeRateService.refresh(rateDate, instant);
   } catch (error) {
-    fxError = error instanceof Error ? error.message : "FX refresh failed";
+    const reason = error instanceof Error ? error.message : String(error);
+    fxError = `FX refresh for ${rateDate} failed: ${reason}. Last valid rates were retained; the nightly summary was still updated.`;
     console.error(
       "Daily Golomt refresh failed; retaining last valid rates",
       error,
@@ -80,6 +79,7 @@ async function runCron(instant = new Date()) {
         cycleId: liveCycleId(spend),
         outcome: fxError ? "failed" : "ok",
         detail: fxError ?? `${earnedCount} achievements earned; FX refreshed`,
+        title: fxError ? "Exchange rate refresh failed" : undefined,
         achievementCount: cache.summary.achievements.length,
         earnedCount,
       }),
