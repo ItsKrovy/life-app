@@ -4,7 +4,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { FxWarning } from "./fx-warning";
 import { readFileSync } from "node:fs";
-test("warning renders correct relative age and disappears on success", () => {
+test("banner renders relative age and remains visible on success", () => {
   const status = {
     lastSuccessfulRefreshAt: "2026-09-19T00:00:00Z",
     isStale: true,
@@ -18,13 +18,18 @@ test("warning renders correct relative age and disappears on success", () => {
     renderToStaticMarkup(createElement(FxWarning, { status })),
     /Update now/,
   );
-  assert.equal(
+  assert.match(
     renderToStaticMarkup(
       createElement(FxWarning, {
-        status: { ...status, isStale: false, staleDays: 0 },
+        status: {
+          ...status,
+          lastSuccessfulRefreshAt: new Date().toISOString(),
+          isStale: false,
+          staleDays: 0,
+        },
       }),
     ),
-    "",
+    /Last Updated: less than a minute ago/,
   );
 });
 test("subscriptions view places a single warning before the overview, outside bill rows", () => {

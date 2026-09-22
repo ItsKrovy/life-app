@@ -5,6 +5,7 @@ import { useState } from "react";
 import { refreshExchangeRates } from "./lib/fx.functions";
 export function FxWarning({ status }: { status?: FxStatus }) {
   const text = warningText(status);
+  const healthy = Boolean(status?.lastSuccessfulRefreshAt && !status.isStale);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   async function refresh() {
@@ -25,8 +26,12 @@ export function FxWarning({ status }: { status?: FxStatus }) {
   }
   return text ? (
     <div
-      role="alert"
-      className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-300"
+      role={healthy ? "status" : "alert"}
+      className={`rounded-xl border p-3 text-sm ${
+        healthy
+          ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-300"
+          : "border-amber-500/30 bg-amber-500/10 text-amber-300"
+      }`}
     >
       <div className="flex flex-wrap items-center gap-3">
         <span className="min-w-0 flex-1">{text}</span>
@@ -34,7 +39,11 @@ export function FxWarning({ status }: { status?: FxStatus }) {
           type="button"
           variant="outline"
           size="sm"
-          className="border-amber-400/30 text-amber-200 hover:bg-amber-400/10"
+          className={
+            healthy
+              ? "border-emerald-400/30 text-emerald-200 hover:bg-emerald-400/10"
+              : "border-amber-400/30 text-amber-200 hover:bg-amber-400/10"
+          }
           disabled={refreshing}
           onClick={refresh}
         >

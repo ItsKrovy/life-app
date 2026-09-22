@@ -9,16 +9,17 @@ export async function projectSubscriptions(
       data.bills.map((b) => b.currency ?? "MNT").filter((c) => c !== "MNT"),
     ),
   ];
-  if (!requested.length) return data;
+  // Keep the global FX status visible even when every current bill is in MNT.
+  const statusCurrencies = requested.length ? requested : ["USD"];
   let rates: Awaited<ReturnType<typeof exchangeRateService.rates>> = [];
   try {
-    rates = await exchangeRateService.rates(requested);
+    rates = await exchangeRateService.rates(statusCurrencies);
   } catch (error) {
     console.error("Unable to read saved exchange rates", error);
   }
   return {
     ...data,
-    fxStatus: fxStatus(rates, requested),
+    fxStatus: fxStatus(rates, statusCurrencies),
     bills: data.bills.map((b) => {
       const rate = rates.find((r) => r.baseCurrency === b.currency);
       try {

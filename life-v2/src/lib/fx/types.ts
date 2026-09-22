@@ -1,3 +1,5 @@
+import { formatDistance } from "date-fns";
+
 export const currencies = [
   "MNT",
   "USD",
@@ -41,11 +43,15 @@ export type FxStatus = {
   isStale: boolean;
   staleDays: number;
 };
-export function warningText(status?: FxStatus): string | null {
-  if (!status) return null;
+export function warningText(status?: FxStatus, now = new Date()): string | null {
+  if (!status) return "Exchange rates · Checking last update…";
   if (!status.lastSuccessfulRefreshAt)
     return "Exchange rates unavailable. Foreign bill estimates are unavailable.";
   return status.isStale
     ? `Exchange rates · Last Updated: ${status.staleDays} day${status.staleDays === 1 ? "" : "s"} ago`
-    : null;
+    : `Exchange rates · Last Updated: ${formatDistance(
+        new Date(status.lastSuccessfulRefreshAt),
+        now,
+        { addSuffix: true },
+      )}`;
 }

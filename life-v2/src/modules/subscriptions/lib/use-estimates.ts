@@ -27,7 +27,6 @@ export function useEstimates(data: SubscriptionsData) {
               },
             });
         });
-    if (!data.bills.some((b) => b.currency && b.currency !== "MNT")) return;
     void refresh();
     const timer = setInterval(refresh, 60_000);
     return () => {

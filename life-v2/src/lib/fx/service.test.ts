@@ -156,12 +156,28 @@ test("staleness uses rate date and successful refresh; successful refresh clears
   await f.repo.save(rates);
   await f.service.refresh("2026-09-21", now);
   assert.equal(
-    warningText(fxStatus(await f.repo.latest("2026-09-21"), ["USD"], now)),
-    null,
+    warningText(
+      fxStatus(await f.repo.latest("2026-09-21"), ["USD"], now),
+      now,
+    ),
+    "Exchange rates · Last Updated: less than a minute ago",
   );
   assert.equal(
     fxStatus(rates, ["USD", "JPY"], now).lastSuccessfulRefreshAt,
     null,
+  );
+});
+test("fresh status uses date-fns relative time", () => {
+  assert.equal(
+    warningText(
+      {
+        lastSuccessfulRefreshAt: "2026-09-21T00:00:00.000Z",
+        isStale: false,
+        staleDays: 0,
+      },
+      new Date("2026-09-21T00:05:00.000Z"),
+    ),
+    "Exchange rates · Last Updated: 5 minutes ago",
   );
 });
 test("bill originals and payment history remain stable when FX changes", () => {
