@@ -1,0 +1,41 @@
+import type { ReactNode } from "react";
+import { useSyncExternalStore } from "react";
+import type { StorageInfo } from "@/lib/module-store";
+
+export function DataLoading({ label = "Loading your data…", compact = false }: { label?: string; compact?: boolean }) {
+  return (
+    <div className={`data-loading ${compact ? "data-loading-compact" : ""}`} role="status" aria-live="polite" aria-busy="true">
+      <p className="data-loading-label"><span className="data-loading-spinner" aria-hidden="true" />{label}</p>
+      <div className="data-loading-blocks" aria-hidden="true">
+        <div /><div /><div />
+      </div>
+    </div>
+  );
+}
+
+export type DataSource = {
+  subscribeStorage: (listener: () => void) => () => void;
+  getStorage: () => StorageInfo;
+  getServerStorage: () => StorageInfo;
+  refresh: () => Promise<void>;
+};
+
+/** Gate only the initial read; retain usable content during background sync. */
+export function DataBoundary({ source, label, compact, children }: {
+  source: DataSource;
+  label: string;
+  compact?: boolean;
+  children: ReactNode;
+}) {
+  const storage = useSyncExternalStore(source.subscribeStorage, source.getStorage, source.getServerStorage);
+  if (storage.status === "boot" || (storage.status === "loading" && (!storage.source || storage.source === "default"))) {
+    return <DataLoading label={label} compact={compact} />;
+  }
+  if ((storage.status === "error" || storage.status === "local-only") && (!storage.source || storage.source === "default")) {
+    return <div className="data-loading" role="status">
+      <p>Couldn’t load your data. Check your connection and try again.</p>
+      <button className="v2-primary-button mt-3" onClick={() => void source.refresh()}>Try again</button>
+    </div>;
+  }
+  return children;
+}

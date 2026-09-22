@@ -1,3 +1,4 @@
+import { ModuleDataBoundary } from "@/components/shell/module-data-boundary";
 import { Link } from "@tanstack/react-router";
 import {
   History,
@@ -76,6 +77,7 @@ export function SpendPage({ segments }: ModulePageProps) {
           );
         })}
       </nav>
+      <ModuleDataBoundary module="spend" segment={sub}>
       {sub === "expenses" ? (
         <ExpensesPage />
       ) : sub === "analytics" ? (
@@ -89,6 +91,7 @@ export function SpendPage({ segments }: ModulePageProps) {
       ) : (
         <DashboardPage />
       )}
+      </ModuleDataBoundary>
     </div>
   );
 }

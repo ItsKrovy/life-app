@@ -1,3 +1,4 @@
+import { ModuleDataBoundary } from "./module-data-boundary";
 import { Link } from "@tanstack/react-router";
 import { format } from "date-fns";
 import { ArrowUpRight, ArrowRight, Sparkles, Plus } from "lucide-react";
@@ -91,7 +92,7 @@ export function HomeHub() {
               </div>
               <h3>{mod.title}</h3>
               <p>{mod.description}</p>
-              <div className="v2-widget">{Widget && <Widget />}</div>
+              <div className="v2-widget">{Widget && <ModuleDataBoundary module={mod.id} compact><Widget /></ModuleDataBoundary>}</div>
               <div className="v2-module-bottom">
                 {mod.id === "spend"
                   ? "Make room for today"

@@ -1,3 +1,4 @@
+import { DataLoading, DataBoundary } from "@/components/ui/data-loading";
 import { useEstimates } from "@/modules/subscriptions/lib/use-estimates";
 import { SavingsReminders } from "../components/SavingsReminders";
 import { BalanceHero } from "../components/BalanceHero";
@@ -81,7 +82,7 @@ export function DashboardPage() {
     subscriptionsStore.getServer,
   );
 
-  const subscriptions = useEstimates(rawSubscriptions);
+  const { data: subscriptions, isLoading: estimatesLoading } = useEstimates(rawSubscriptions);
   const resetWindow = useResetSpendWindow();
   const [resetOpen, setResetOpen] = useState(false);
   const [expenseOpen, setExpenseOpen] = useState(false);
@@ -451,7 +452,9 @@ export function DashboardPage() {
         </div>
       )}
       <div className="dashboard-card-stack">
-        <BillSpendCard advice={bills} />
+        <DataBoundary source={subscriptionsStore} label="Loading bills…" compact>
+          {estimatesLoading ? <DataLoading label="Loading bill estimates…" compact /> : <BillSpendCard advice={bills} />}
+        </DataBoundary>
         <LoanCard
           loans={pendingLoans}
           currency={currency}

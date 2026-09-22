@@ -1,3 +1,4 @@
+import { DataLoading } from "@/components/ui/data-loading";
 import { useSyncExternalStore } from "react";
 import { useEstimates } from "./lib/use-estimates";
 import { FxWarning } from "./fx-warning";
@@ -10,11 +11,12 @@ export function SubscriptionsWidget() {
     subscriptionsStore.get,
     subscriptionsStore.getServer,
   );
-  const data = useEstimates(rawData);
+  const { data, isLoading } = useEstimates(rawData);
   const active = data.bills.filter((b) => !b.paused);
   const next = [...active].sort((a, b) =>
     a.nextDue.localeCompare(b.nextDue),
   )[0];
+  if (isLoading) return <DataLoading label="Loading bill estimates…" compact />;
   return (
     <div className="space-y-2">
       <FxWarning status={data.fxStatus} />

@@ -43,6 +43,7 @@ export function CategoryChart({
         <ResponsiveContainer width="100%" height={200}>
           <PieChart>
             <Pie
+            isAnimationActive={false}
               data={chartData}
               dataKey="value"
               nameKey="name"

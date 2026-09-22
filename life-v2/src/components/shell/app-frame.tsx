@@ -1,3 +1,4 @@
+import { ModuleDataBoundary } from "./module-data-boundary";
 import {
   Link,
   useNavigate,
@@ -28,6 +29,7 @@ function isNavActive(pathname: string, href: string, exact: boolean) {
 
 export function AppFrame({ children }: { children: React.ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const navigating = useRouterState({ select: (s) => s.status === "pending" });
   const router = useRouter();
   const navigate = useNavigate();
   const [logoutPending, startLogout] = useTransition();
@@ -107,6 +109,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="v2-app">
+      {navigating && <div className="navigation-progress" role="status" aria-label="Loading page"><span /></div>}
       <a href="#main-content" className="skip-link">
         Skip to content
       </a>
@@ -201,7 +204,9 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
           </div>
         </header>
         <main id="main-content" className="v2-main">
-          {children}
+          <ModuleDataBoundary module={pathname.split("/")[1] === "spend" ? "" : pathname.split("/")[1]}>
+            {children}
+          </ModuleDataBoundary>
           <footer className="v2-footer">
             <span>
               life. <span>A little clarity, every day.</span>

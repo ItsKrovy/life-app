@@ -1,38 +1,63 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { estimateBills } from "./fx.functions";
+import { subscriptionsStore } from "./store";
 import type { SubscriptionsData } from "./types";
+
+type Entry = {
+  value: SubscriptionsData | null;
+  updatedAt: number;
+  pending: Promise<void> | null;
+  listeners: Set<() => void>;
+};
+// Share estimates across the home card, bills page, and spending dashboard.
+// Weak keys release obsolete versions after bill edits.
+const entries = new WeakMap<SubscriptionsData, Entry>();
+function entryFor(data: SubscriptionsData): Entry {
+  let entry = entries.get(data);
+  if (!entry) {
+    entry = { value: null, updatedAt: 0, pending: null, listeners: new Set() };
+    entries.set(data, entry);
+  }
+  return entry;
+}
+
+function refresh(data: SubscriptionsData, entry: Entry) {
+  if (entry.pending || Date.now() - entry.updatedAt < 60_000) return;
+  entry.pending = estimateBills({ data })
+    .then((value) => { entry.value = value; })
+    .catch(() => {
+      entry.value = {
+        ...(entry.value ?? data),
+        fxStatus: {
+          lastSuccessfulRefreshAt: entry.value?.fxStatus?.lastSuccessfulRefreshAt ?? null,
+          isStale: true,
+          staleDays: entry.value?.fxStatus?.staleDays ?? 0,
+        },
+      };
+    })
+    .finally(() => {
+      entry.updatedAt = Date.now();
+      entry.pending = null;
+      entry.listeners.forEach((listener) => listener());
+    });
+}
+const serverEstimate = () => null;
+
 export function useEstimates(data: SubscriptionsData) {
-  const [result, setResult] = useState<{
-    source: SubscriptionsData;
-    value: SubscriptionsData;
-  } | null>(null);
+  const storage = useSyncExternalStore(subscriptionsStore.subscribeStorage, subscriptionsStore.getStorage, subscriptionsStore.getServerStorage);
+  const ready = storage.status !== "boot" && storage.status !== "loading";
+  const entry = entryFor(data);
+  const subscribe = useCallback((listener: () => void) => {
+    entry.listeners.add(listener);
+    return () => { entry.listeners.delete(listener); };
+  }, [entry]);
+  const getSnapshot = useCallback(() => entry.value, [entry]);
+  const value = useSyncExternalStore(subscribe, getSnapshot, serverEstimate);
   useEffect(() => {
-    let active = true;
-    const refresh = () =>
-      estimateBills({ data })
-        .then((value) => {
-          if (active) setResult({ source: data, value });
-        })
-        .catch(() => {
-          if (active)
-            setResult({
-              source: data,
-              value: {
-                ...data,
-                fxStatus: {
-                  lastSuccessfulRefreshAt: null,
-                  isStale: true,
-                  staleDays: 0,
-                },
-              },
-            });
-        });
-    void refresh();
-    const timer = setInterval(refresh, 60_000);
-    return () => {
-      active = false;
-      clearInterval(timer);
-    };
-  }, [data]);
-  return result?.source === data ? result.value : data;
+    if (!ready) return;
+    refresh(data, entry);
+    const timer = setInterval(() => refresh(data, entry), 60_000);
+    return () => clearInterval(timer);
+  }, [data, entry, ready]);
+  return { data: value ?? data, isLoading: !value };
 }

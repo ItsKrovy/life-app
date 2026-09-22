@@ -66,7 +66,8 @@ export function SubscriptionsPage() {
     store.get,
     store.getServer,
   );
-  const data = useEstimates(rawData);
+  const { data, isLoading } = useEstimates(rawData);
+  const displayEstimate = (value: number) => isLoading ? "Calculating…" : estimateLabel(value);
   const storage = useSyncExternalStore(
     store.subscribeStorage,
     store.getStorage,
@@ -164,7 +165,8 @@ export function SubscriptionsPage() {
                 : "Saved on this device · cloud sync unavailable"}
         {storage.error ? ` · ${storage.error}` : ""}
       </p>
-      <FxWarning status={data.fxStatus} />
+      {isLoading && <p className="text-xs text-zinc-500" role="status">Loading bill estimates…</p>}
+      {!isLoading && <FxWarning status={data.fxStatus} />}
       <section
         className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
         aria-label="Bill overview"
@@ -172,18 +174,18 @@ export function SubscriptionsPage() {
         {[
           {
             label: "Monthly estimate",
-            value: estimateLabel(monthly),
-            detail: `${estimateLabel(monthly * 12)} / year · active bills`,
+            value: displayEstimate(monthly),
+            detail: `${displayEstimate(monthly * 12)} / year · active bills`,
           },
           {
             label: "Due in 7 days",
-            value: estimateLabel(soon.reduce((s, b) => s + billAmount(b), 0)),
+            value: displayEstimate(soon.reduce((s, b) => s + billAmount(b), 0)),
             detail: `${soon.length} upcoming payment${soon.length === 1 ? "" : "s"}`,
           },
           {
             label: "Overdue",
             value: String(overdue.length),
-            detail: `${estimateLabel(overdue.reduce((s, b) => s + billAmount(b), 0))} · oldest unpaid cycles`,
+            detail: `${displayEstimate(overdue.reduce((s, b) => s + billAmount(b), 0))} · oldest unpaid cycles`,
           },
           {
             label: "Paid this month",
@@ -291,7 +293,7 @@ export function SubscriptionsPage() {
                     <div className="text-right">
                       <p className="font-semibold tabular-nums">
                         {bill.currency && bill.currency !== "MNT"
-                          ? `${bill.amount} ${bill.currency} ≈ ${estimateLabel(billAmount(bill))}`
+                          ? `${bill.amount} ${bill.currency} ≈ ${displayEstimate(billAmount(bill))}`
                           : formatMNT(bill.amount)}
                       </p>
                       <p

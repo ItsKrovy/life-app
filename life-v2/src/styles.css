@@ -1186,3 +1186,24 @@ html.light .bg-black\/20 {
   color: var(--accent);
   box-shadow: none;
 }
+
+/* Real loading states never display placeholder financial amounts. */
+.data-loading { min-height: 22rem; padding: 1.5rem; border: 1px solid var(--border, #8883); border-radius: 20px; }
+.data-loading-compact { min-height: 7rem; padding: 0; border: 0; }
+.data-loading-label { display: flex; align-items: center; gap: .6rem; font-size: .875rem; opacity: .7; }
+.data-loading-spinner { width: 1rem; height: 1rem; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: data-spin .8s linear infinite; }
+.data-loading-blocks { display: grid; gap: 1rem; margin-top: 1.5rem; }
+.data-loading-blocks > div { height: 4rem; border-radius: 12px; background: currentColor; opacity: .07; animation: data-pulse 1.6s ease-in-out infinite; }
+.data-loading-blocks > div:nth-child(2) { width: 80%; animation-delay: .15s; }
+.data-loading-blocks > div:nth-child(3) { width: 60%; animation-delay: .3s; }
+.data-loading-compact .data-loading-blocks { margin-top: .75rem; gap: .5rem; }
+.data-loading-compact .data-loading-blocks > div { height: .8rem; }
+.navigation-progress { position: fixed; inset: 0 0 auto; height: 3px; z-index: 100; overflow: hidden; }
+.navigation-progress > span { display: block; width: 35%; height: 100%; background: #8b9d67; animation: navigation-slide 1.2s ease-in-out infinite; }
+@keyframes data-spin { to { transform: rotate(360deg); } }
+@keyframes data-pulse { 50% { opacity: .14; } }
+@keyframes navigation-slide { from { transform: translateX(-100%); } to { transform: translateX(390%); } }
+@media (prefers-reduced-motion: reduce) {
+  .data-loading-spinner, .data-loading-blocks > div, .navigation-progress > span { animation: none; }
+  .navigation-progress > span { width: 100%; }
+}

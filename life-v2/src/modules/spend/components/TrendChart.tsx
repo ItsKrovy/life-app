@@ -82,6 +82,7 @@ export function TrendChart({
             />
           )}
           <Area
+            isAnimationActive={false}
             type="monotone"
             dataKey="total"
             stroke="#34d399"

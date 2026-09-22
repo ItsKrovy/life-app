@@ -1,5 +1,5 @@
 import clsx from 'clsx'
-import type { ReactNode } from 'react'
+import { Activity, type ReactNode } from 'react'
 import { usePersistedValue } from '../hooks/usePersistedValue'
 
 export interface DashboardTab {
@@ -48,23 +48,36 @@ export function DashboardTabs({
               tabIndex={selected ? 0 : -1}
               className={clsx('dashboard-tab', selected && 'active')}
               onClick={() => setActive(tab.id)}
+              onKeyDown={(event) => {
+                const index = tabs.findIndex((item) => item.id === current.id)
+                const next = event.key === 'ArrowRight' ? (index + 1) % tabs.length
+                  : event.key === 'ArrowLeft' ? (index + tabs.length - 1) % tabs.length
+                  : event.key === 'Home' ? 0
+                  : event.key === 'End' ? tabs.length - 1 : -1
+                if (next < 0) return
+                event.preventDefault()
+                setActive(tabs[next].id)
+                document.getElementById(`${domId}-tab-${tabs[next].id}`)?.focus()
+              }}
             >
               {tab.label}
             </button>
           )
         })}
       </div>
-      <div
-        role="tabpanel"
-        id={`${domId}-panel-${current.id}`}
-        aria-labelledby={`${domId}-tab-${current.id}`}
-        className="dashboard-tab-panel"
-      >
-        {current.extra && (
-          <div className="dashboard-tab-extra">{current.extra}</div>
-        )}
-        {current.content}
-      </div>
+      {tabs.map((tab) => (
+        <Activity key={tab.id} mode={tab.id === current.id ? 'visible' : 'hidden'}>
+          <div
+            role="tabpanel"
+            id={`${domId}-panel-${tab.id}`}
+            aria-labelledby={`${domId}-tab-${tab.id}`}
+            className="dashboard-tab-panel"
+          >
+            {tab.extra && <div className="dashboard-tab-extra">{tab.extra}</div>}
+            {tab.content}
+          </div>
+        </Activity>
+      ))}
     </section>
   )
 }
