@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import { format, parseISO } from 'date-fns'
-import { Pencil, Trash2 } from 'lucide-react'
+import { Pencil, PiggyBank, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import {
   getCategory,
@@ -9,7 +9,11 @@ import {
   type Expense,
 } from '../types'
 import { formatMoney } from '../lib/format'
-import { useDeleteExpense, useSelfTax } from '../hooks/useFinance'
+import {
+  useDeleteExpense,
+  useMarkExpenseAsSavings,
+  useSelfTax,
+} from '../hooks/useFinance'
 import { isTaxableExpense, selfTaxOnAmount } from '../lib/selfTax'
 import { ExpenseForm } from './ExpenseForm'
 
@@ -29,6 +33,7 @@ export function ExpenseList({
   readOnly = false,
 }: ExpenseListProps) {
   const del = useDeleteExpense()
+  const markAsSavings = useMarkExpenseAsSavings()
   const { data: selfTax } = useSelfTax()
   const listCurrency = currency
   const [editing, setEditing] = useState<Expense | null>(null)
@@ -141,7 +146,7 @@ export function ExpenseList({
                     {selfTax
                       ? 'Self-tax · sent to savings'
                       : savings
-                        ? 'Savings transfer · send this to your savings account'
+                        ? 'Savings transfer · excluded from spending totals'
                         : cat.label}{' '}
                     · {format(parseISO(e.date), 'MMM d, yyyy')}
                   </div>
@@ -152,14 +157,35 @@ export function ExpenseList({
                 {!readOnly && (
                   <div className="expense-actions">
                     {!savings && !selfTax && (
-                      <button
-                        type="button"
-                        className="icon-btn"
-                        aria-label="Edit"
-                        onClick={() => setEditing(e)}
-                      >
-                        <Pencil size={15} />
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          className="icon-btn savings-action"
+                          aria-label="Mark as savings"
+                          title="Mark as savings"
+                          disabled={markAsSavings.isPending}
+                          onClick={() => {
+                            if (
+                              confirm(
+                                `Mark ${formatMoney(e.amount, listCurrency)} as savings? It will no longer count as spending.`,
+                              )
+                            ) {
+                              void markAsSavings.mutateAsync(e.id)
+                            }
+                          }}
+                        >
+                          <PiggyBank size={15} />
+                        </button>
+                        <button
+                          type="button"
+                          className="icon-btn"
+                          aria-label="Edit"
+                          title="Edit"
+                          onClick={() => setEditing(e)}
+                        >
+                          <Pencil size={15} />
+                        </button>
+                      </>
                     )}
                     <button
                       type="button"

@@ -46,6 +46,7 @@ import {
 } from "../lib/selfTax";
 import { createLoan } from "../lib/loans";
 import { createWish } from "../lib/wishes";
+import { markExpenseAsSavings } from "../lib/reclassify-expense";
 
 function uid(): string {
   return crypto.randomUUID();
@@ -232,6 +233,13 @@ export function useUpdateExpense() {
       return input.id;
     }
   );
+}
+
+export function useMarkExpenseAsSavings() {
+  return useStoreMutation(async (id: string) => {
+    await updateAppData((data) => markExpenseAsSavings(data, id));
+    return id;
+  });
 }
 
 export function useDeleteExpense() {

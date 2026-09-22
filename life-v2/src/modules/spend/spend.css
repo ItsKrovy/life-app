@@ -738,6 +738,11 @@ select:focus {
   color: var(--bad);
 }
 
+.icon-btn.savings-action:hover {
+  background: rgba(34, 197, 94, 0.15);
+  color: var(--accent);
+}
+
 /* Expense list */
 .list-filters {
   display: grid;
