@@ -17,7 +17,7 @@ object SnapshotMerge {
         return incoming.copy(
             spend = incoming.spend.copy(
                 expenses = expenses,
-                billAdvice = incoming.spend.billAdvice ?: previous.spend.billAdvice?.copy(leftover = null, shortfall = null, safeToSpend = null),
+                billAdvice = incoming.spend.billAdvice ?: previous.spend.billAdvice?.copy(leftover = null, rawLeftover = null, shortfall = null, safeToSpend = null, spendableAfterBills = null),
                 latestExpense = incoming.latestExpense
                     ?: incoming.spend.latestExpense
                     ?: previous.spend.latestExpense,
@@ -44,7 +44,7 @@ object SnapshotMerge {
             // A full response owns bill edits/deletions; a later expense event may
             // own newer spending numbers, so do not claim coverage using older funds.
             spend = merged.spend.copy(billAdvice = if (newerRealtime)
-                incoming.spend.billAdvice?.copy(leftover = null, shortfall = null, safeToSpend = null)
+                incoming.spend.billAdvice?.copy(leftover = null, rawLeftover = null, shortfall = null, safeToSpend = null, spendableAfterBills = null)
                 else incoming.spend.billAdvice),
             actionLog = ActionLog.merge(previous.actionLog, incoming.actionLog),
         )

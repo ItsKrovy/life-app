@@ -17,6 +17,7 @@ export type Bill = {
   category: Category;
   frequency: "monthly" | "yearly";
   nextDue: string;
+  coverFromLeftoverDue?: string;
   anchorDay: number;
   paused: boolean;
   autopay: boolean;
@@ -31,6 +32,7 @@ export type Payment = {
   dueDate: string;
   paidOn: string;
   nextDue: string;
+  coverFromLeftoverDue?: string;
 };
 export type SubscriptionsData = {
   fxStatus?: FxStatus;
@@ -90,6 +92,11 @@ export function normalizeSubscriptionsData(raw: unknown): SubscriptionsData {
                 ? b.anchorDay
                 : Number(b.nextDue.slice(8)),
             paused: b.paused === true,
+            coverFromLeftoverDue:
+              b.paused !== true && validDate(b.coverFromLeftoverDue) &&
+              b.coverFromLeftoverDue === b.nextDue
+                ? b.coverFromLeftoverDue
+                : undefined,
             autopay: b.autopay === true,
             notes: typeof b.notes === "string" ? b.notes : "",
           }))
@@ -106,7 +113,12 @@ export function normalizeSubscriptionsData(raw: unknown): SubscriptionsData {
             validDate(p.dueDate) &&
             validDate(p.paidOn) &&
             validDate(p.nextDue),
-        )
+        ).map((p) => ({
+          ...p,
+          coverFromLeftoverDue: validDate(p.coverFromLeftoverDue)
+            ? p.coverFromLeftoverDue
+            : undefined,
+        }))
       : [],
   };
 }

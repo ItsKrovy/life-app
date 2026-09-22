@@ -18,12 +18,20 @@ object BillCopy {
     }
 
     fun warning(advice: BillAdvice?): String? {
-        if (advice == null || advice.dueSoonCount == 0) return null
-        val whenDue = if (advice.overdueCount > 0) "You have overdue bills" else "Your bill${if (advice.dueSoonCount > 1) "s are" else " is"} due soon"
+        if (advice == null || advice.markedCount == 0) return null
+        val first = advice.marked.firstOrNull()
+        val whenDue = when (first?.daysUntil) {
+            null -> "Your marked bill"
+            in Int.MIN_VALUE..-1 -> "Your marked bill is overdue"
+            0 -> "Your marked bill is due today"
+            1 -> "Your marked bill is due tomorrow"
+            else -> "Your marked bill is due in ${first.daysUntil} days"
+        }
         return when {
             advice.shortfall == null -> "$whenDue. Update your MNT spending balance to check coverage."
-            advice.shortfall > 0 -> "$whenDue. Leftover money won't cover ${Money.format(advice.dueSoonTotal, "MNT")}; short by ${Money.format(advice.shortfall, "MNT")}."
-            else -> "Set aside ${Money.format(advice.dueSoonTotal, "MNT")} for bills due within 7 days. ${Money.format(advice.safeToSpend ?: 0.0, "MNT")} safe to spend."
+            advice.shortfall > 0 && advice.zeroSpendDays != null && first?.achievableByDue == true -> "$whenDue. ${advice.zeroSpendDays} zero-spend day${if (advice.zeroSpendDays == 1) "" else "s"} will cover it."
+            advice.shortfall > 0 -> "$whenDue. Short by ${Money.format(advice.shortfall, "MNT")}; the current zero-spend pace will not cover it in time."
+            else -> "$whenDue. ${Money.format(advice.spendableAfterBills ?: advice.safeToSpend ?: 0.0, "MNT")} spendable after marked bills."
         }
     }
 }

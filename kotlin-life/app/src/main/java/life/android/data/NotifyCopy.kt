@@ -32,8 +32,8 @@ object NotifyCopy {
         val currency = snapshot.currency
         val over = isOverToday(spend)
         val covered = over && spend.todayCovered
-        val reservesBills = (spend.billAdvice?.dueSoonCount ?: 0) > 0
-        val can = if (reservesBills) spend.billAdvice?.safeToSpend else spend.canSpend?.takeIf { spend.leftover != null }
+        val reservesBills = (spend.billAdvice?.markedCount ?: 0) > 0
+        val can = if (reservesBills) spend.billAdvice?.spendableAfterBills else spend.canSpend?.takeIf { spend.leftover != null }
         val latest = spend.latestExpense
         val cat = latest?.let { spend.categories.findCategory(it.category) }
         val progress = if (spend.hasHardLimit && spend.dailyLimit > 0) {

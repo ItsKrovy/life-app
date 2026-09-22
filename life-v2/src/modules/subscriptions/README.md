@@ -6,6 +6,32 @@ Monthly and yearly bills retain their original billing day through shorter month
 
 Run recurrence and payment tests: `npx tsx --test src/modules/subscriptions/lib/calc.test.ts`.
 
+## Leftover coverage
+
+An active bill can be explicitly marked **Cover from leftover**. The marker is
+bound to that bill's current `nextDue` occurrence. Recording payment snapshots
+the marker, advances the cycle, and clears the live reservation; undoing the
+latest payment restores both the due date and its marker. Changing the due date,
+pausing, or deleting the bill also releases it.
+
+The Spend calculation is shared by the dashboard, Foresee mode, `/api/kotlin`,
+and realtime snapshots:
+
+- `rawLeftover` is `confidentSpendBuffer(...).amount`.
+- `markedTotal` is the combined current MNT estimate of active marked bills.
+- `spendableAfterBills = max(0, rawLeftover - markedTotal)`.
+- `shortfall = max(0, markedTotal - rawLeftover)`.
+- `zeroSpendDays = ceil(shortfall / dailyPlan)` only with a trustworthy positive
+  stacking plan.
+
+Marked occurrences reserve regardless of distance or overdue status. The
+seven-day horizon is informational only. Multiple marks are allocated by due
+date, then bill id. Coverage is unknown if Spend warnings are muted, Spend is
+not MNT, the buffer is unavailable, or a marked foreign bill lacks an FX
+estimate. Copy must say **spendable after marked bills**, never imply that this
+is the bank balance. Reservations are virtual: they do not move money, create
+an expense, or change historical Spend totals.
+
 Spend consumes `billAdvice` from `lib/advice.ts` to reserve unpaid bills through the next seven days, including overdue cycles. The web dashboard and authenticated `/api/kotlin` share that calculation. The mobile API includes active schedules; compact Pusher updates include just bill advice to stay within the event size limit. Missing balances and non-MNT spending currencies report unknown coverage rather than comparing incompatible amounts. Bill reservations affect discretionary advice, not the bank balance or expense ledger.
 
 Android reminders run locally at 8 AM the day before, using the last synced schedule and device timezone. Deploy the updated API and install the matching APK to enable the mobile feature.

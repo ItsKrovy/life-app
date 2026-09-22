@@ -81,5 +81,18 @@ test("mobile keeps MNT contract and carries original FX metadata", () => {
   });
   assert.deepEqual(unavailable.bills?.items, []);
   assert.deepEqual(unavailable.bills?.unavailableBillIds, [bill.id]);
-  assert.equal(unavailable.spend.billAdvice, undefined);
+  assert.equal(unavailable.spend.billAdvice?.markedCount, 0);
+  assert.equal(unavailable.spend.billAdvice?.spendableAfterBills, null);
+});
+
+test("mobile carries optional occurrence marker and server-computed marked advice", () => {
+  const marked = { ...bill, coverFromLeftoverDue: bill.nextDue };
+  const snapshot = buildMobileSnapshot({
+    spend: createDefaultAppData(),
+    now: new Date(2026, 8, 19, 8),
+    subscriptions: { ...createDefaultSubscriptionsData(), bills: [marked] },
+  });
+  assert.equal(snapshot.bills?.items[0].coverFromLeftoverDue, bill.nextDue);
+  assert.equal(snapshot.spend.billAdvice?.markedCount, 1);
+  assert.equal(snapshot.spend.billAdvice?.marked[0].id, bill.id);
 });

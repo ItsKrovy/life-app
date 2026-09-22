@@ -104,13 +104,13 @@ export function BalanceHero({
             <span className="v2-metric-icon positive">
               <ArrowDownRight size={19} />
             </span>
-            <span>Safe after bills</span>
+            <span>Spendable after marked bills</span>
           </div>
           <strong>{safe === null ? "—" : formatMoney(safe, currency)}</strong>
           <p>
             {safe === null
               ? "Set up your balance to see your available budget."
-              : "Your available buffer, with upcoming bills reserved."}
+              : "Your available buffer after explicitly marked bills."}
           </p>
         </section>
       </div>

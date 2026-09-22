@@ -153,9 +153,9 @@ export function DashboardPage() {
     availableForAdvice,
     format(viewDate, "yyyy-MM-dd"),
     currency,
+    buffer?.dailyPlan,
   );
-  const afterBills =
-    bills.dueSoonCount > 0 ? bills.safeToSpend : availableForAdvice;
+  const afterBills = bills.spendableAfterBills;
   const nextWish = nextLoan
     ? null
     : pickWishToTrack(pendingWishes, afterBills ?? undefined);
@@ -217,11 +217,11 @@ export function DashboardPage() {
           : "default",
     },
     {
-      label: bills.dueSoonCount > 0 ? "Safe after bills" : "Can spend",
+      label: "Spendable after marked bills",
       value: afterBills === null ? "—" : formatMoney(afterBills, currency),
       detail:
-        bills.dueSoonCount > 0
-          ? `${formatMoney(bills.dueSoonTotal, currency)} reserved for ${bills.dueSoonCount} upcoming bill${bills.dueSoonCount === 1 ? "" : "s"}.`
+        bills.markedCount > 0
+          ? `${formatMoney(bills.markedTotal ?? 0, currency)} held for ${bills.markedCount} marked bill${bills.markedCount === 1 ? "" : "s"}.`
           : isForeseeMode
             ? `Projected leftover on ${foreseePoint?.label}.`
             : "Unused planned spending available now.",
@@ -405,7 +405,7 @@ export function DashboardPage() {
               "Spent today",
               "Projected daily average",
               "Can spend",
-              "Safe after bills",
+              "Spendable after marked bills",
               "Remaining balance",
             ].includes(m.label),
         )}

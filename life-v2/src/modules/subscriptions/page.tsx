@@ -27,6 +27,8 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { formatMNT } from "@/lib/format";
+import { useAppData } from "@/modules/spend/hooks/useFinance";
+import { buildSpendView } from "@/modules/spend/lib/mobile-snapshot";
 import { subscriptionsStore as store } from "./lib/store";
 import { categories, validDate, type Bill, type Category } from "./lib/types";
 import {
@@ -67,6 +69,7 @@ export function SubscriptionsPage() {
     store.getServer,
   );
   const { data, isLoading } = useEstimates(rawData);
+  const { data: spendData } = useAppData();
   const displayEstimate = (value: number) => isLoading ? "Calculating…" : estimateLabel(value);
   const storage = useSyncExternalStore(
     store.subscribeStorage,
@@ -100,8 +103,11 @@ export function SubscriptionsPage() {
     .sort(
       (a, b) =>
         Number(a.paused) - Number(b.paused) ||
+        Number(b.coverFromLeftoverDue === b.nextDue) - Number(a.coverFromLeftoverDue === a.nextDue) ||
         a.nextDue.localeCompare(b.nextDue),
     );
+  const spendView = spendData ? buildSpendView(spendData, new Date(), data) : null;
+  const coverage = spendView?.billAdvice;
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!editor) return;
@@ -126,6 +132,8 @@ export function SubscriptionsPage() {
       frequency: String(values.get("frequency")) as Bill["frequency"],
       autopay: values.get("autopay") === "on",
       notes: String(values.get("notes")).trim(),
+      coverFromLeftoverDue:
+        nextDue === editor.nextDue ? editor.coverFromLeftoverDue : undefined,
     };
     store.set((prev) => ({
       ...prev,
@@ -166,6 +174,15 @@ export function SubscriptionsPage() {
         {storage.error ? ` · ${storage.error}` : ""}
       </p>
       {isLoading && <p className="text-xs text-zinc-500" role="status">Loading bill estimates…</p>}
+      <section className={panel} aria-label="Marked bill coverage summary">
+        <p className="life-eyebrow">Marked for coverage</p>
+        <div className="mt-3 grid gap-3 sm:grid-cols-4">
+          <div><p className="text-xs text-zinc-500">Marked</p><p className="mt-1 font-semibold">{coverage?.markedCount ?? 0}</p></div>
+          <div><p className="text-xs text-zinc-500">Marked total</p><p className="mt-1 font-semibold">{coverage?.markedTotal == null ? "—" : formatMNT(coverage.markedTotal)}</p></div>
+          <div><p className="text-xs text-zinc-500">Current leftover</p><p className="mt-1 font-semibold">{coverage?.rawLeftover == null ? "—" : formatMNT(coverage.rawLeftover)}</p></div>
+          <div><p className="text-xs text-zinc-500">Spendable after marked bills</p><p className="mt-1 font-semibold">{coverage?.spendableAfterBills == null ? "—" : formatMNT(coverage.spendableAfterBills)}</p></div>
+        </div>
+      </section>
       <section
         className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
         aria-label="Bill overview"
@@ -263,6 +280,7 @@ export function SubscriptionsPage() {
             ) : (
               bills.map((bill) => {
                 const days = daysUntil(bill.nextDue, today);
+                const marked = bill.coverFromLeftoverDue === bill.nextDue && !bill.paused;
                 const status = bill.paused
                   ? "Paused"
                   : days < 0
@@ -273,7 +291,7 @@ export function SubscriptionsPage() {
                 return (
                   <article
                     key={bill.id}
-                    className={`${panel} flex flex-wrap items-center gap-4`}
+                    className={`${panel} flex flex-wrap items-center gap-4 ${marked ? "border-emerald-500/40" : ""} ${!bill.paused && days < 0 ? "border-rose-500/40" : ""}`}
                   >
                     <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-violet-500/10 text-violet-300">
                       <CalendarClock className="h-5 w-5" />
@@ -303,6 +321,24 @@ export function SubscriptionsPage() {
                       </p>
                     </div>
                     <div className="flex w-full flex-wrap gap-2 border-t border-zinc-800 pt-3 sm:w-auto sm:border-0 sm:pt-0">
+                      <Button
+                        size="sm"
+                        variant={marked ? "soft" : "outline"}
+                        disabled={bill.paused}
+                        aria-label={`${marked ? "Covered from leftover" : "Cover from leftover"}: ${bill.name}, due ${bill.nextDue}, ${marked ? "checked" : "unchecked"}`}
+                        aria-pressed={marked}
+                        title={bill.paused ? "Resume this bill before marking it for coverage." : undefined}
+                        onClick={() => store.set((prev) => ({
+                          ...prev,
+                          updatedAt: new Date().toISOString(),
+                          bills: prev.bills.map((b) => b.id === bill.id ? {
+                            ...b,
+                            coverFromLeftoverDue: marked ? undefined : b.nextDue,
+                          } : b),
+                        }))}
+                      >
+                        {marked ? `Covered from leftover · ${displayEstimate(billAmount(bill))}` : "Cover from leftover"}
+                      </Button>
                       {!bill.paused && (
                         <Button
                           size="sm"
@@ -330,7 +366,7 @@ export function SubscriptionsPage() {
                             updatedAt: new Date().toISOString(),
                             bills: prev.bills.map((b) =>
                               b.id === bill.id
-                                ? { ...b, paused: !b.paused }
+                                ? { ...b, paused: !b.paused, coverFromLeftoverDue: undefined }
                                 : b,
                             ),
                           }))
@@ -524,7 +560,7 @@ export function SubscriptionsPage() {
                     onClick={() => {
                       if (
                         window.confirm(
-                          `Delete ${editor.name}? Payment history will be kept.`,
+                          `Delete ${editor.name}? Payment history will be kept${editor.coverFromLeftoverDue === editor.nextDue ? " and its leftover reservation will be released" : ""}.`,
                         )
                       ) {
                         store.set((prev) => ({
@@ -557,7 +593,8 @@ export function SubscriptionsPage() {
           <DialogTitle>Record payment</DialogTitle>
           <DialogDescription>
             {payment?.name} · cycle due {payment?.nextDue}. This records one
-            cycle and advances the due date.
+            cycle, advances the due date, and releases this occurrence’s
+            leftover reservation. It does not create a Spend transaction.
           </DialogDescription>
           {payment && (
             <form

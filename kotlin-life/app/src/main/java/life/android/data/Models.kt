@@ -428,6 +428,20 @@ data class BillSummary(
 )
 
 @Serializable
+data class MarkedBillAdvice(
+    val id: String,
+    val name: String,
+    val amount: Double,
+    val nextDue: String,
+    val daysUntil: Int = 0,
+    val allocated: Double? = null,
+    val shortfall: Double? = null,
+    val zeroSpendDays: Int? = null,
+    val achievableByDue: Boolean? = null,
+    val coverage: String = "unknown",
+)
+
+@Serializable
 data class FxStatus(
     val lastSuccessfulRefreshAt: String? = null,
     val isStale: Boolean = false,
@@ -445,6 +459,13 @@ data class BillAdvice(
     val leftover: Double? = null,
     val shortfall: Double? = null,
     val safeToSpend: Double? = null,
+    val marked: List<MarkedBillAdvice> = emptyList(),
+    val markedCount: Int = 0,
+    val markedTotal: Double? = null,
+    val rawLeftover: Double? = null,
+    val spendableAfterBills: Double? = null,
+    val zeroSpendDays: Int? = null,
+    val dailyPlan: Double? = null,
     val fxStatus: FxStatus? = null,
 )
 
@@ -456,6 +477,7 @@ data class ScheduledBill(
     val nextDue: String,
     val frequency: String = "monthly",
     val anchorDay: Int = 1,
+    val coverFromLeftoverDue: String? = null,
 )
 
 @Serializable

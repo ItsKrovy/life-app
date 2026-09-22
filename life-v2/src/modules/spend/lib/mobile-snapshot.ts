@@ -172,26 +172,19 @@ export function buildSpendView(
 
   const buffer = confidentSpendBuffer(survival, expenses, dailyLimit, now);
   const canSpend = buffer?.amount ?? 0;
-  const missingBillRates =
-    subscriptions?.bills.some(
-      (b) => !b.paused && !Number.isFinite(billAmount(b)),
-    ) ?? false;
   const bills =
-    subscriptions && !missingBillRates
+    subscriptions
       ? billAdvice(
           subscriptions,
           muteWarnings || !buffer ? null : canSpend,
           format(now, "yyyy-MM-dd"),
           currency,
+          buffer?.dailyPlan,
         )
       : undefined;
-  const discretionary = missingBillRates
-    ? undefined
-    : bills && bills.dueSoonCount > 0
-      ? (bills.safeToSpend ?? undefined)
-      : muteWarnings || !buffer
-        ? undefined
-        : canSpend;
+  const discretionary = bills
+    ? (bills.spendableAfterBills ?? undefined)
+    : muteWarnings || !buffer ? undefined : canSpend;
   const selfTax = resolveSelfTax(data.selfTax);
   const pendingLoans = activeLoans(data.loans);
   const nextLoan = soonestLoan(pendingLoans);
@@ -397,7 +390,7 @@ export function buildMobileSnapshot(input: {
           items: input.subscriptions.bills
             .filter((b) => !b.paused && Number.isFinite(billAmount(b)))
             .map((bill) => {
-              const { id, name, nextDue, frequency, anchorDay } = bill;
+              const { id, name, nextDue, frequency, anchorDay, coverFromLeftoverDue } = bill;
               return {
                 id,
                 name,
@@ -408,6 +401,7 @@ export function buildMobileSnapshot(input: {
                 nextDue,
                 frequency,
                 anchorDay,
+                coverFromLeftoverDue,
               };
             }),
         }

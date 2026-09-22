@@ -170,7 +170,7 @@ class ExpenseNotifier(
         "${context.getString(R.string.notify_you_spent)}  ${board.spent}",
         board.limit?.let { "${context.getString(R.string.notify_daily_limit)}  $it" },
         board.delta,
-        board.canSpend?.let { "${if (board.billsReserved) "After bills" else context.getString(R.string.notify_can_spend)}  $it" },
+        board.canSpend?.let { "${if (board.billsReserved) "Spendable after marked bills" else context.getString(R.string.notify_can_spend)}  $it" },
         board.remaining?.let { "${context.getString(R.string.notify_remaining)}  $it" },
         board.daysLeft?.let { "${context.getString(R.string.notify_days_left)}  $it" },
         listOfNotNull(board.latestLabel, board.latestAmount).joinToString("  ").ifBlank { null },
@@ -199,7 +199,7 @@ class ExpenseNotifier(
         val views = RemoteViews(context.packageName, R.layout.notification_expanded)
         bindOptionalRow(views, R.id.notify_next_bill, R.id.notify_next_bill, board.nextBill)
         bindOptionalRow(views, R.id.notify_bill_warning, R.id.notify_bill_warning, board.billWarning, NotifyTone.Warn)
-        views.setTextViewText(R.id.notify_can_label, if (board.billsReserved) "AFTER BILLS" else context.getString(R.string.notify_can_spend))
+        views.setTextViewText(R.id.notify_can_label, if (board.billsReserved) "AFTER MARKED BILLS" else context.getString(R.string.notify_can_spend))
         if (board.headline.isNullOrBlank()) {
             views.setViewVisibility(R.id.notify_headline, View.GONE)
         } else {

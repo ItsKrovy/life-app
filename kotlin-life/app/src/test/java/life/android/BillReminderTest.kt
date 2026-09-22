@@ -7,7 +7,9 @@ import java.time.ZonedDateTime
 
 class BillReminderTest {
     private val electricity = ScheduledBill("power", "Electricity", 150000.0, "2026-09-20", "monthly", 20)
-    private val advice = BillAdvice("2026-09-19", "2026-09-26", BillSummary("power", "Electricity", 150000.0, "2026-09-20"), 150000.0, 1, 0, 50000.0, 100000.0, 0.0)
+    private val advice = BillAdvice("2026-09-19", "2026-09-26", BillSummary("power", "Electricity", 150000.0, "2026-09-20"), 150000.0, 1, 0, 50000.0, 100000.0, 0.0,
+        marked = listOf(MarkedBillAdvice("power", "Electricity", 150000.0, "2026-09-20", 1, 50000.0, 100000.0, 2, false, "partial")),
+        markedCount = 1, markedTotal = 150000.0, rawLeftover = 50000.0, spendableAfterBills = 0.0, zeroSpendDays = 2, dailyPlan = 50000.0)
     private fun snap(advice: BillAdvice? = this.advice, bills: BillsSnapshot? = BillsSnapshot(items = listOf(electricity))) = MobileSnapshot(
         ok = true, version = 1, generatedAt = "2026-09-19T00:00:00Z", currency = "MNT",
         spend = SpendSnapshot(canSpend = 50000.0, leftover = Leftover(50000.0, 100000.0, 50000.0, 2, 50000.0), billAdvice = advice), bills = bills,
@@ -51,12 +53,12 @@ class BillReminderTest {
     @Test fun notificationIncludesNextBillAndShortfallInsteadOfSpendableSurplus() {
         val board = NotifyCopy.dashboard(snap())
         assertEquals("Next Bill: Electricity on Sep 20 - ₮150,000", board.nextBill)
-        assertTrue(board.billWarning!!.contains("won't cover"))
+        assertTrue(board.billWarning!!.contains("Short by"))
         assertTrue(board.billWarning!!.contains("₮100,000"))
         assertEquals("₮0", board.canSpend)
         assertTrue(board.billsReserved)
         assertTrue(BillCopy.warning(advice.copy(shortfall = null))!!.contains("Update"))
-        assertFalse(BillCopy.warning(advice.copy(shortfall = 0.0, safeToSpend = 50000.0))!!.contains("won't cover"))
+        assertFalse(BillCopy.warning(advice.copy(shortfall = 0.0, safeToSpend = 50000.0, spendableAfterBills = 50000.0))!!.contains("Short by"))
     }
 
     @Test fun partialRealtimeRetainsScheduleButInvalidatesMissingCoverageAndFullGetClearsBills() {

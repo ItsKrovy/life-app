@@ -145,7 +145,7 @@ fun SpendScreen(
                         tone = if (spend.canSpend != null && spend.canSpend > 0) Tone.Good else Tone.Default,
                     ) {
                         Eyebrow(
-                            if ((spend.billAdvice?.dueSoonCount ?: 0) > 0) {
+                            if ((spend.billAdvice?.markedCount ?: 0) > 0) {
                                 "Leftover before bills"
                             } else {
                                 "Leftover / can spend"
@@ -474,7 +474,7 @@ private fun LoanOrWishBlock(spend: SpendSnapshot, currency: String) {
         }
         return
     }
-    val leftover = if ((spend.billAdvice?.dueSoonCount ?: 0) > 0) spend.billAdvice?.safeToSpend ?: 0.0 else spend.canSpend ?: 0.0
+    val leftover = if ((spend.billAdvice?.markedCount ?: 0) > 0) spend.billAdvice?.spendableAfterBills ?: 0.0 else spend.canSpend ?: 0.0
     val progress = if (next.amount > 0) (kotlin.math.max(0.0, leftover) / next.amount).toFloat() else 0f
     LifeCard {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -483,7 +483,7 @@ private fun LoanOrWishBlock(spend: SpendSnapshot, currency: String) {
                 Eyebrow("Saving for")
                 Text(next.name, color = colors.text, fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
                 Spacer(Modifier.height(4.dp))
-                Muted(if ((spend.billAdvice?.dueSoonCount ?: 0) > 0) "${Money.format(leftover, currency)} available after bills" else wishAdvice?.let { Copy.wishTip(it, currency) } ?: Money.format(next.amount, currency))
+                Muted(if ((spend.billAdvice?.markedCount ?: 0) > 0) "${Money.format(leftover, currency)} spendable after marked bills" else wishAdvice?.let { Copy.wishTip(it, currency) } ?: Money.format(next.amount, currency))
             }
         }
         Spacer(Modifier.height(12.dp))

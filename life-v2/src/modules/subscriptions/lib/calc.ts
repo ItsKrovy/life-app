@@ -58,7 +58,9 @@ export function recordPayment(
   return {
     ...data,
     updatedAt: new Date().toISOString(),
-    bills: data.bills.map((b) => (b.id === billId ? { ...b, nextDue } : b)),
+    bills: data.bills.map((b) => b.id === billId
+      ? { ...b, nextDue, coverFromLeftoverDue: undefined }
+      : b),
     payments: [
       ...data.payments,
       {
@@ -70,6 +72,7 @@ export function recordPayment(
         dueDate: bill.nextDue,
         paidOn,
         nextDue,
+        coverFromLeftoverDue: bill.coverFromLeftoverDue,
       },
     ],
   };
@@ -90,7 +93,13 @@ export function undoPayment(
     ...data,
     updatedAt: new Date().toISOString(),
     bills: data.bills.map((b) =>
-      b.id === bill.id ? { ...b, nextDue: payment.dueDate } : b,
+      b.id === bill.id ? {
+        ...b,
+        nextDue: payment.dueDate,
+        coverFromLeftoverDue: payment.coverFromLeftoverDue === payment.dueDate
+          ? payment.coverFromLeftoverDue
+          : undefined,
+      } : b,
     ),
     payments: data.payments.filter((p) => p.id !== paymentId),
   };

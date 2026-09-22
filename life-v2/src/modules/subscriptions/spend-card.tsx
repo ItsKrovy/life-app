@@ -1,16 +1,40 @@
-import { estimateLabel } from "./lib/calc";
 import { Link } from "@tanstack/react-router";
 import { CalendarClock, ChevronRight } from "lucide-react";
-import { formatMNT } from "@/lib/format";
+import { formatMoney } from "@/modules/spend/lib/format";
 import type { BillAdvice } from "./lib/advice";
 
+export function dueText(days: number) {
+  if (days < 0) return `${-days} day${days === -1 ? "" : "s"} overdue`;
+  if (days === 0) return "due today";
+  if (days === 1) return "due tomorrow";
+  return `due in ${days} days`;
+}
+
+export function billGuidance(advice: BillAdvice) {
+  const first = advice.marked[0];
+  if (!first) return "Mark an active bill to hold its estimate from your Spend leftover.";
+  const when = dueText(first.daysUntil);
+  if (first.coverage === "unknown") return `Your bill is ${when}. Set or update the MNT spending balance and FX estimate to check coverage.`;
+  if (advice.shortfall === 0 && advice.spendableAfterBills === 0) return `Your bill is ${when} — marked bills are covered exactly and spendable after marked bills is ${formatMoney(0, "MNT")}.`;
+  if (advice.shortfall === 0) return `Your bill is ${when} — spendable after marked bills is ${formatMoney(advice.spendableAfterBills ?? 0, "MNT")}.`;
+  if (advice.zeroSpendDays !== null && first.achievableByDue) return `Your bill is ${when} — ${advice.zeroSpendDays} zero-spend day${advice.zeroSpendDays === 1 ? "" : "s"} will cover it.`;
+  return `Your bill is ${when} — short by ${formatMoney(advice.shortfall ?? 0, "MNT")}. The current zero-spend pace will not cover it in time.`;
+}
+
 export function BillSpendCard({ advice }: { advice: BillAdvice }) {
-  if (!advice.next) return null;
+  const first = advice.marked[0];
+  const urgent = advice.marked.some(
+    (bill) => bill.daysUntil < 0 || (bill.shortfall ?? 0) > 0 && bill.achievableByDue === false,
+  );
+  const actionable = advice.marked.some(
+    (bill) => (bill.shortfall ?? 0) > 0 && bill.achievableByDue === true,
+  );
+  const guidance = billGuidance(advice);
   return (
     <section
-      className={`v2-bill-card p-5 ${advice.overdueCount > 0 || (advice.shortfall ?? 0) > 0 ? "critical" : advice.dueSoonCount > 0 ? "warning" : ""}`}
-      aria-label="Upcoming bills"
-      role={advice.overdueCount > 0 ? "alert" : "region"}
+      className={`v2-bill-card p-5 ${urgent ? "critical" : actionable ? "warning" : ""}`}
+      aria-label="Marked bill commitments"
+      role={urgent ? "alert" : "region"}
     >
       <div className="flex items-start gap-3">
         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-violet-500/25 bg-violet-500/10 text-violet-300">
@@ -18,56 +42,26 @@ export function BillSpendCard({ advice }: { advice: BillAdvice }) {
         </div>
         <div className="min-w-0 flex-1">
           <p className="life-eyebrow">Commitments</p>
-          <h2 className="mt-1 font-semibold">
-            {advice.overdueCount > 0
-              ? "Overdue bills need attention"
-              : "Bills coming up"}
-          </h2>
+          <h2 className="mt-1 font-semibold">{first ? "Marked bills" : "No bills marked"}</h2>
         </div>
-        <Link
-          to="/$module"
-          params={{ module: "subscriptions" }}
-          className="inline-flex items-center gap-1 text-sm font-medium text-violet-300"
-        >
+        <Link to="/$module" params={{ module: "subscriptions" }} className="inline-flex items-center gap-1 text-sm font-medium text-violet-300">
           Manage <ChevronRight className="h-3.5 w-3.5" />
         </Link>
       </div>
-      <div className="mt-4 flex flex-wrap items-baseline justify-between gap-2 border-t border-violet-500/15 pt-4">
-        <div>
-          <p className="text-xs text-zinc-500">
-            Next unpaid · {advice.next.nextDue}
-          </p>
-          <p className="mt-1 text-sm font-medium">{advice.next.name}</p>
-        </div>
-        <p className="font-mono text-lg font-semibold tabular-nums">
-          {estimateLabel(advice.next.amount)}
-        </p>
-      </div>
-      {advice.dueSoonCount > 0 && (
-        <div className="mt-3 space-y-2 rounded-xl bg-black/20 p-3">
-          <p className="text-sm text-zinc-400">
-            {estimateLabel(advice.dueSoonTotal)} to set aside through{" "}
-            {advice.through}
-            {advice.overdueCount > 0
-              ? `, including ${advice.overdueCount} overdue payment(s)`
-              : ""}
-            .
-          </p>
-          <p
-            className={`text-sm ${advice.shortfall && advice.shortfall > 0 ? "text-red-400" : "text-zinc-300"}`}
-          >
-            {advice.shortfall === null
-              ? "Update your MNT spending balance to check whether leftover money covers these bills."
-              : advice.shortfall > 0
-                ? `Your bills are due soon. Leftover money won’t cover them — short by ${formatMNT(advice.shortfall)}.`
-                : `${formatMNT(advice.safeToSpend ?? 0)} safe to spend after setting aside bill money.`}
-          </p>
+      {first && (
+        <div className="mt-4 space-y-3 border-t border-violet-500/15 pt-4">
+          {advice.marked.map((bill) => (
+            <div key={bill.id} className="flex flex-wrap items-baseline justify-between gap-2">
+              <div><p className="text-sm font-medium">{bill.name}</p><p className="text-xs text-zinc-500">{dueText(bill.daysUntil)}</p></div>
+              <p className="font-mono font-semibold tabular-nums">{formatMoney(bill.amount, "MNT")}</p>
+            </div>
+          ))}
+          <p className="text-sm text-zinc-300">{guidance}</p>
+          {advice.markedCount > 1 && <p className="text-xs text-zinc-500">Combined held estimate: {advice.markedTotal === null ? "unavailable" : formatMoney(advice.markedTotal, "MNT")}.</p>}
         </div>
       )}
-      <p className="mt-3 text-xs text-zinc-500">
-        Estimates based on unpaid bills. Mark bills paid after payment so they
-        are no longer reserved.
-      </p>
+      {!first && <p className="mt-3 text-sm text-zinc-400">{guidance}</p>}
+      <p className="mt-3 text-xs text-zinc-500">Reservations are virtual and never create a Spend transaction or change your bank balance.</p>
     </section>
   );
 }

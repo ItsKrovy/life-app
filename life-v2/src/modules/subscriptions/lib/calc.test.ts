@@ -52,11 +52,14 @@ test("estimates normalize annual charges and exclude paused bills", () => {
   assert.equal(daysUntil("2026-09-18", "2026-09-19"), -1);
 });
 test("payment records actual amount, advances one overdue cycle, rejects stale duplicate and supports undo", () => {
-  const data = { ...createDefaultSubscriptionsData(), bills: [bill] };
+  const markedBill = { ...bill, coverFromLeftoverDue: bill.nextDue };
+  const data = { ...createDefaultSubscriptionsData(), bills: [markedBill] };
   const paid = recordPayment(data, bill.id, 42000, "2024-04-01", bill.nextDue);
   assert.equal(paid.bills[0].nextDue, "2024-02-29");
   assert.equal(paid.payments[0].amount, 42000);
   assert.equal(paid.bills[0].amount, 50000);
+  assert.equal(paid.bills[0].coverFromLeftoverDue, undefined);
+  assert.equal(paid.payments[0].coverFromLeftoverDue, bill.nextDue);
   assert.equal(
     recordPayment(paid, bill.id, 42000, "2024-04-01", bill.nextDue),
     paid,
@@ -86,4 +89,15 @@ test("invalid persisted rows are filtered and invalid dates rejected", () => {
   });
   assert.equal(normalized.bills.length, 1);
   assert.equal(normalized.payments.length, 0);
+});
+test("normalization keeps only a valid active current-occurrence marker", () => {
+  const valid = normalizeSubscriptionsData({ bills: [{ ...bill, coverFromLeftoverDue: bill.nextDue }] });
+  assert.equal(valid.bills[0].coverFromLeftoverDue, bill.nextDue);
+  for (const candidate of [
+    { ...bill, coverFromLeftoverDue: "broken" },
+    { ...bill, coverFromLeftoverDue: "2024-02-29" },
+    { ...bill, coverFromLeftoverDue: bill.nextDue, paused: true },
+  ]) {
+    assert.equal(normalizeSubscriptionsData({ bills: [candidate] }).bills[0].coverFromLeftoverDue, undefined);
+  }
 });
