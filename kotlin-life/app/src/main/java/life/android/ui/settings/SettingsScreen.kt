@@ -35,11 +35,15 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -51,6 +55,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import life.android.BuildConfig
 import life.android.data.LifeState
+import life.android.notify.BatteryExemption
 import life.android.data.DEFAULT_BASE_URL
 import life.android.data.LOCAL_EMULATOR_URL
 import life.android.data.LiveStatus
@@ -90,6 +95,20 @@ fun SettingsScreen(
                 PackageManager.PERMISSION_GRANTED,
         )
     }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var unrestricted by remember { mutableStateOf(BatteryExemption.isUnrestricted(context)) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                unrestricted = BatteryExemption.isUnrestricted(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    val batteryPrompt = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { unrestricted = BatteryExemption.isUnrestricted(context) }
     val smsPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { granted ->
@@ -205,6 +224,14 @@ fun SettingsScreen(
             ) {
                 listen = it
                 vm.setKeepListening(it)
+            }
+            if (unrestricted) {
+                Muted("Unrestricted battery use is on.")
+            } else {
+                Muted("Android can still sleep this app. Allow unrestricted battery so listening stays up.")
+                OutlinedButton(onClick = {
+                    runCatching { batteryPrompt.launch(BatteryExemption.requestIntent(context)) }
+                }) { Text("Allow unrestricted battery") }
             }
             if (Build.VERSION.SDK_INT >= 33 && !vm.notifier.canPost()) {
                 Muted("Notification permission is off — enable it in system settings.")

@@ -4,6 +4,8 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import life.android.notify.BatteryExemption
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -44,6 +46,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -76,12 +81,29 @@ fun LifeRoot(vm: LifeViewModel) {
         val refreshing by vm.refreshing.collectAsStateWithLifecycle()
         val tab by vm.tab.collectAsStateWithLifecycle()
 
+        val context = LocalContext.current
         val permission = rememberLauncherForActivityResult(
             ActivityResultContracts.RequestPermission(),
         ) { }
+        var batteryStarted by rememberSaveable { mutableStateOf(false) }
+        var batterySettled by rememberSaveable { mutableStateOf(false) }
+        val batteryPrompt = rememberLauncherForActivityResult(
+            ActivityResultContracts.StartActivityForResult(),
+        ) { batterySettled = true }
 
-        LaunchedEffect(state is LifeState.Ready) {
-            if (state is LifeState.Ready && Build.VERSION.SDK_INT >= 33) {
+        LaunchedEffect(Unit) {
+            if (BatteryExemption.isUnrestricted(context)) {
+                batterySettled = true
+                return@LaunchedEffect
+            }
+            if (batteryStarted || batterySettled) return@LaunchedEffect
+            batteryStarted = true
+            runCatching { batteryPrompt.launch(BatteryExemption.requestIntent(context)) }
+                .onFailure { batterySettled = true }
+        }
+
+        LaunchedEffect(state is LifeState.Ready, batterySettled) {
+            if (batterySettled && state is LifeState.Ready && Build.VERSION.SDK_INT >= 33) {
                 runCatching { permission.launch(Manifest.permission.POST_NOTIFICATIONS) }
             }
         }
