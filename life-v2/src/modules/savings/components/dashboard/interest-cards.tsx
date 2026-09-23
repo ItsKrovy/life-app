@@ -30,6 +30,12 @@ export function InterestCards({
   const cards = compound
     ? [
         {
+          title: "Daily interest",
+          value: formatMNT(projection.dailyInterestNow),
+          sub: "What the bank shows today",
+          tone: "green" as const,
+        },
+        {
           title: "Monthly rate",
           value: formatPercent(monthlyRate),
           sub: `Nominal ${formatPercent(annualRate)} · effective ${formatPercent(effectiveAnnualRate)}`,

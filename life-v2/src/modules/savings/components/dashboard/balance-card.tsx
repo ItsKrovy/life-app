@@ -62,9 +62,18 @@ export function BalanceCard({
           </div>
         </div>
 
-        <div className="mt-6 grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div
+          className={`mt-6 grid grid-cols-2 gap-3 ${
+            compound ? "sm:grid-cols-3 lg:grid-cols-5" : "sm:grid-cols-4"
+          }`}
+        >
           {compound ? (
             <>
+              <Stat
+                label="Daily interest"
+                value={formatMNT(projection.dailyInterestNow)}
+                accent
+              />
               <Stat
                 label="This month (net)"
                 value={formatMNT(projection.thisMonthNet)}
