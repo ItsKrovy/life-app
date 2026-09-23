@@ -74,7 +74,7 @@ The `Distribute Android APK` workflow runs manually or for tags matching
 APK with the existing release key, uploads it to Firebase App Distribution, and
 saves a copy as a GitHub Actions artifact.
 
-In GitHub, add a repository variable named `FIREBASE_TESTERS` containing the
+In GitHub, add a repository secret named `FIREBASE_TESTERS` containing the
 comma-separated tester email addresses. The workflow uses the signing and
 Firebase secrets documented in the repository setup. To publish, open
 **Actions → Distribute Android APK → Run workflow** and optionally enter a

@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      FIREBASE_TESTERS: ${{ vars.FIREBASE_TESTERS }}
+      FIREBASE_TESTERS: ${{ secrets.FIREBASE_TESTERS }}
 
     steps:
       - name: Check out repository
