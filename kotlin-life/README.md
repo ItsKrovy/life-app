@@ -41,10 +41,10 @@ keytool -genkeypair -v \
 ```bash
 export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
 export ANDROID_HOME=/home/adiya/Android/Sdk
-./gradlew :app:assembleRelease
+./gradlew :app:assembleFirebaseRelease
 ```
 
-APK: `app/build/outputs/apk/release/app-release.apk`
+APK: `app/build/outputs/apk/firebase/release/app-firebase-release.apk`
 
 Uninstall the debug build first (`life.android` signed with the Android Debug cert). Android will not update across different signing keys.
 
@@ -59,9 +59,26 @@ Or from the command line:
 ```bash
 export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
 export ANDROID_HOME=/home/adiya/Android/Sdk
-./gradlew :app:assembleRelease
-./gradlew :app:testDebugUnitTest
+./gradlew :app:assembleFirebaseRelease
+./gradlew :app:testFirebaseDebugUnitTest
 ```
+
+The `firebase` variant includes Firebase App Distribution's in-app updater. The
+`play` variant intentionally excludes the self-update implementation and is the
+variant to use for any future Google Play release.
+
+## GitHub phone updates
+
+The `Distribute Android APK` workflow runs manually or for tags matching
+`android-v*`. It assigns every CI build a higher Android `versionCode`, signs the
+APK with the existing release key, uploads it to Firebase App Distribution, and
+saves a copy as a GitHub Actions artifact.
+
+In GitHub, add a repository variable named `FIREBASE_TESTERS` containing the
+comma-separated tester email addresses. The workflow uses the signing and
+Firebase secrets documented in the repository setup. To publish, open
+**Actions → Distribute Android APK → Run workflow** and optionally enter a
+visible version such as `1.2.2`.
 
 ## First launch
 
@@ -122,6 +139,6 @@ Deploy the matching web API before the Android build, then refresh the app to sy
 - Boot, app updates, clock/timezone changes, and exact-alarm permission grants restore scheduling. Clearing the secret or disabling bill reminders cancels reminders. Periodic WorkManager refresh continues with bill reminders enabled even if Keep listening is off. Full snapshots are cached atomically; trimmed Pusher events preserve schedules but do not reuse stale coverage calculations.
 - Bill amounts are estimates; mark a bill paid in the web hub once it clears. Recording a bill payment does not automatically add a Spend transaction, avoiding duplicate bank-SMS expenses.
 
-Validation: `./gradlew :app:testDebugUnitTest :app:assembleRelease`. Device-level alarm delivery still depends on Android notification settings, exact-alarm access, and the app not being force-stopped.
+Validation: `./gradlew :app:testFirebaseDebugUnitTest :app:assembleFirebaseRelease`. Device-level alarm delivery still depends on Android notification settings, exact-alarm access, and the app not being force-stopped.
 
 Bills cards show one stale exchange-rate warning above converted amounts, using the server’s last successful FX refresh status. Install the rebuilt release APK to receive this UI change.

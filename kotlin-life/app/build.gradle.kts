@@ -1,7 +1,10 @@
 import java.util.Properties
+import com.google.firebase.appdistribution.gradle.firebaseAppDistribution
 
 plugins {
     id("com.android.application")
+    id("com.google.gms.google-services")
+    id("com.google.firebase.appdistribution")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
@@ -13,6 +16,9 @@ if (keystorePropertiesFile.exists()) {
     keystorePropertiesFile.inputStream().use { keystoreProperties.load(it) }
 }
 
+val configuredVersionCode = providers.gradleProperty("versionCode").orNull?.toIntOrNull() ?: 4
+val configuredVersionName = providers.gradleProperty("versionName").orNull ?: "1.2.1"
+
 android {
     namespace = "life.android"
     compileSdk = 35
@@ -21,8 +27,8 @@ android {
         applicationId = "life.android"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.2.1"
+        versionCode = configuredVersionCode
+        versionName = configuredVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
     }
@@ -54,6 +60,21 @@ android {
             if (keystorePropertiesFile.exists()) {
                 signingConfig = signingConfigs.getByName("release")
             }
+        }
+    }
+
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("firebase") {
+            dimension = "distribution"
+            firebaseAppDistribution {
+                artifactType = "APK"
+                providers.gradleProperty("firebaseAppId").orNull?.let { appId = it }
+                providers.gradleProperty("firebaseTesters").orNull?.let { testers = it }
+            }
+        }
+        create("play") {
+            dimension = "distribution"
         }
     }
 
@@ -101,6 +122,10 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("com.pusher:pusher-java-client:2.4.4")
+
+    // Calls compile in every variant, but self-update code ships only in Firebase builds.
+    implementation("com.google.firebase:firebase-appdistribution-api:16.0.0-beta20")
+    add("firebaseImplementation", "com.google.firebase:firebase-appdistribution:16.0.0-beta20")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")

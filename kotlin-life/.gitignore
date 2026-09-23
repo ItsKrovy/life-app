@@ -17,3 +17,5 @@
 keystore.properties
 *.jks
 *.keystore
+*.base64
+firebase-service-account.json

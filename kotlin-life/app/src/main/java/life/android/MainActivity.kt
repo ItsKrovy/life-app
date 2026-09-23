@@ -10,6 +10,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.google.firebase.appdistribution.FirebaseAppDistribution
 import kotlinx.coroutines.launch
 import life.android.ui.LifeRoot
 import life.android.ui.LifeViewModel
@@ -34,6 +35,13 @@ class MainActivity : ComponentActivity() {
             }
         }
         setContent { LifeRoot(vm) }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (BuildConfig.FLAVOR == "firebase") {
+            FirebaseAppDistribution.getInstance().updateIfNewReleaseAvailable()
+        }
     }
 
     override fun onNewIntent(intent: android.content.Intent) {
