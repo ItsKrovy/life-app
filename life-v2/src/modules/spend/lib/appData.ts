@@ -76,7 +76,7 @@ export function normalizeAppData(raw: unknown): AppData {
       : undefined
 
   const expenses = Array.isArray(data.expenses)
-    ? data.expenses.map(normalizeExpense)
+    ? dedupeExpenses(data.expenses.map(normalizeExpense))
     : []
 
   return {
@@ -254,6 +254,30 @@ function normalizeCycleArchive(raw: unknown): CycleArchive | null {
       updatedAt: r.budget?.updatedAt ?? new Date().toISOString(),
     },
   }
+}
+
+/** One row per id, and one row per bank-SMS key. Keeps the newer createdAt. */
+export function dedupeExpenses(expenses: Expense[]): Expense[] {
+  const winner = new Map<string, Expense>()
+  const keyOf = (expense: Expense) => {
+    const sms = expense.smsKey?.trim()
+    return sms ? `sms:${sms}` : `id:${expense.id}`
+  }
+  for (const expense of expenses) {
+    if (!expense?.id) continue
+    const key = keyOf(expense)
+    const prior = winner.get(key)
+    if (!prior || expense.createdAt >= prior.createdAt) winner.set(key, expense)
+  }
+  const seen = new Set<string>()
+  const result: Expense[] = []
+  for (const expense of expenses) {
+    if (!expense?.id || seen.has(expense.id)) continue
+    if (winner.get(keyOf(expense)) !== expense) continue
+    seen.add(expense.id)
+    result.push(expense)
+  }
+  return result
 }
 
 function normalizeExpense(raw: Expense): Expense {

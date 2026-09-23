@@ -3,7 +3,7 @@ package life.android.data
 object SnapshotMerge {
     fun mergeRealtime(previous: MobileSnapshot?, incoming: MobileSnapshot): MobileSnapshot {
         requireVersion(incoming)
-        if (previous == null) return incoming.copy(spend = incoming.spend.copy(expenses = incoming.spend.expenses.sortedNewest()))
+        if (previous == null) return dedupe(incoming)
 
         val byId = LinkedHashMap<String, Expense>()
         previous.spend.expenses.forEach { byId[it.id] = it }
@@ -12,7 +12,7 @@ object SnapshotMerge {
         incoming.latestExpense?.let { byId[it.id] = it }
         incoming.spend.latestExpense?.let { byId[it.id] = it }
 
-        val expenses = byId.values.sortedNewest()
+        val expenses = byId.values.deduped()
         val savings = mergeSavings(previous.savings, incoming.savings)
         return incoming.copy(
             spend = incoming.spend.copy(
@@ -28,34 +28,56 @@ object SnapshotMerge {
                 ?: incoming.spend.latestExpense
                 ?: previous.latestExpense,
             actionLog = ActionLog.merge(previous.actionLog, incoming.actionLog),
-        )
+        ).let(::dedupe)
     }
 
     fun mergeFullGet(previous: MobileSnapshot?, incoming: MobileSnapshot): MobileSnapshot {
         requireVersion(incoming)
-        if (previous == null) return incoming
+        if (previous == null) return dedupe(incoming)
         val newerRealtime = previous.generatedAt > incoming.generatedAt
+        // A stale GET must not wipe an expense that just arrived on the socket.
+        // A newer GET is the server's list: keeping local-only rows resurrected
+        // deleted expenses and copies whose save lost a race.
         val merged = if (newerRealtime) mergeRealtime(incoming, previous) else incoming
-        val extras = previous.spend.expenses.filter { old ->
-            merged.spend.expenses.none { it.id == old.id }
-        }
-        val withLogs = merged.copy(
-            bills = incoming.bills,
-            // A full response owns bill edits/deletions; a later expense event may
-            // own newer spending numbers, so do not claim coverage using older funds.
-            spend = merged.spend.copy(billAdvice = if (newerRealtime)
-                incoming.spend.billAdvice?.copy(leftover = null, rawLeftover = null, shortfall = null, safeToSpend = null, spendableAfterBills = null)
-                else incoming.spend.billAdvice),
-            actionLog = ActionLog.merge(previous.actionLog, incoming.actionLog),
+        return dedupe(
+            merged.copy(
+                bills = incoming.bills,
+                // A full response owns bill edits/deletions; a later expense event may
+                // own newer spending numbers, so do not claim coverage using older funds.
+                spend = merged.spend.copy(billAdvice = if (newerRealtime)
+                    incoming.spend.billAdvice?.copy(leftover = null, rawLeftover = null, shortfall = null, safeToSpend = null, spendableAfterBills = null)
+                    else incoming.spend.billAdvice),
+                actionLog = ActionLog.merge(previous.actionLog, incoming.actionLog),
+            ),
         )
-        return if (extras.isEmpty()) withLogs
-        else withLogs.copy(spend = withLogs.spend.copy(expenses = (withLogs.spend.expenses + extras).sortedNewest()))
     }
 
-    fun newExpenseIds(previousKnown: Set<String>, snapshot: MobileSnapshot): List<String> {
-        val incoming = snapshot.allExpenseIds()
+    fun newExpenseIds(
+        previousKnown: Set<String>,
+        snapshot: MobileSnapshot,
+        knownSmsKeys: Set<String> = emptySet(),
+    ): List<String> {
         if (previousKnown.isEmpty()) return emptyList()
-        return incoming.filter { it !in previousKnown }
+        return snapshot.spend.expenses.mapNotNull { expense ->
+            val smsKey = expense.smsKey?.takeIf { it.isNotBlank() }
+            if (expense.id in previousKnown) return@mapNotNull null
+            if (smsKey != null && smsKey in knownSmsKeys) return@mapNotNull null
+            expense.id
+        }
+    }
+
+    /** Collapse duplicate ids and the same bank SMS stored under two ids. */
+    fun dedupe(snapshot: MobileSnapshot): MobileSnapshot {
+        val expenses = snapshot.spend.expenses.deduped()
+        val ids = expenses.map { it.id }.toSet()
+        val latest = listOfNotNull(snapshot.latestExpense, snapshot.spend.latestExpense)
+            .firstOrNull { it.id in ids }
+            ?: expenses.firstOrNull()
+        return snapshot.copy(
+            addedExpenses = snapshot.addedExpenses.deduped(),
+            latestExpense = latest,
+            spend = snapshot.spend.copy(expenses = expenses, latestExpense = latest),
+        )
     }
 
     fun requireVersion(snapshot: MobileSnapshot) {
@@ -74,6 +96,26 @@ class BadSnapshotVersion(val version: Int) : IllegalStateException(
 
 private fun Iterable<Expense>.sortedNewest(): List<Expense> =
     sortedWith(compareByDescending<Expense> { it.createdAt }.thenByDescending { it.id })
+
+private fun Iterable<Expense>.deduped(): List<Expense> {
+    val byId = LinkedHashMap<String, Expense>()
+    for (expense in this) {
+        val prior = byId[expense.id]
+        if (prior == null || expense.createdAt >= prior.createdAt) byId[expense.id] = expense
+    }
+    val plain = ArrayList<Expense>()
+    val bySms = LinkedHashMap<String, Expense>()
+    for (expense in byId.values) {
+        val sms = expense.smsKey?.takeIf { it.isNotBlank() }
+        if (sms == null) {
+            plain += expense
+        } else {
+            val prior = bySms[sms]
+            if (prior == null || expense.createdAt >= prior.createdAt) bySms[sms] = expense
+        }
+    }
+    return (plain + bySms.values).sortedNewest()
+}
 
 private fun mergeSavings(old: SavingsSnapshot?, incoming: SavingsSnapshot?): SavingsSnapshot? {
     if (incoming == null) return old

@@ -139,7 +139,7 @@ class ExpenseNotifier(
             .setOngoing(ongoing)
             .setSilent(silent)
             .setAutoCancel(!ongoing)
-            .setOnlyAlertOnce(ongoing)
+            .setOnlyAlertOnce(true)
             .setPriority(if (ongoing) NotificationCompat.PRIORITY_LOW else NotificationCompat.PRIORITY_HIGH)
             .setCategory(if (ongoing) NotificationCompat.CATEGORY_SERVICE else NotificationCompat.CATEGORY_MESSAGE)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)

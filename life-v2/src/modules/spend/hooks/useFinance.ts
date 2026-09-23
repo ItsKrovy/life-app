@@ -1,5 +1,5 @@
 import { format, startOfDay } from "date-fns";
-import { useCallback, useState, useSyncExternalStore } from "react";
+import { useCallback, useRef, useState, useSyncExternalStore } from "react";
 import type {
   AppData,
   AppSettings,
@@ -56,14 +56,19 @@ function useStoreMutation<TArg = void, TResult = void>(
   fn: (arg: TArg) => Promise<TResult>
 ) {
   const [isPending, setIsPending] = useState(false);
+  const inflight = useRef<Promise<TResult> | null>(null);
   const mutateAsync = useCallback(
-    async (arg?: TArg) => {
+    (arg?: TArg) => {
+      // The button stays enabled until the next paint, so a double tap
+      // would otherwise log the same expense two or three times.
+      if (inflight.current) return inflight.current;
       setIsPending(true);
-      try {
-        return await fn(arg as TArg);
-      } finally {
+      const run = fn(arg as TArg).finally(() => {
+        inflight.current = null;
         setIsPending(false);
-      }
+      });
+      inflight.current = run;
+      return run;
     },
     [fn]
   );

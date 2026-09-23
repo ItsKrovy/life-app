@@ -10,16 +10,17 @@ type SpendEnvelope = {
   data: unknown;
 };
 
+export function spendDataFromDocument(payload: unknown): AppData {
+  if (!payload || typeof payload !== "object") return createDefaultAppData();
+  const parsed = payload as Partial<SpendEnvelope>;
+  if (parsed.data !== undefined) return normalizeAppData(parsed.data);
+  return normalizeAppData(parsed);
+}
+
 export async function loadSpendData(): Promise<AppData> {
   const row = await loadDocument(SPEND_BLOB_PATH);
-  if (!row) {
-    return createDefaultAppData();
-  }
-  const parsed = row.payload as Partial<SpendEnvelope>;
-  if (parsed && typeof parsed === "object" && parsed.data !== undefined) {
-    return normalizeAppData(parsed.data);
-  }
-  return normalizeAppData(parsed);
+  if (!row) return createDefaultAppData();
+  return spendDataFromDocument(row.payload);
 }
 
 export async function saveSpendData(data: AppData): Promise<string> {

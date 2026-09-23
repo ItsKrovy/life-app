@@ -78,6 +78,35 @@ class SnapshotMergeTest {
     }
 
     @Test
+    fun newerGetDropsCopiesTheServerDoesNotHave() {
+        val local = snap(
+            "2026-08-16T12:00:02Z",
+            listOf(expense("ghost", created = "2026-08-16T03:00:00.000Z"), expense("kept")),
+        )
+        val get = snap("2026-08-16T12:00:05Z", listOf(expense("kept")))
+        val merged = SnapshotMerge.mergeFullGet(local, get)
+        assertEquals(listOf("kept"), merged.spend.expenses.map { it.id })
+    }
+
+    @Test
+    fun sameSmsKeyCollapsesToOneRow() {
+        val older = expense("a", created = "2026-08-16T03:00:00.000Z").copy(smsKey = "sms:1")
+        val newer = expense("b", amount = 2500.0, created = "2026-08-16T03:00:01.000Z").copy(smsKey = "sms:1")
+        val merged = SnapshotMerge.mergeRealtime(
+            snap("2026-08-16T12:00:00Z", listOf(older)),
+            snap("2026-08-16T12:00:01Z", listOf(newer), added = listOf(newer)),
+        )
+        assertEquals(listOf("b"), merged.spend.expenses.map { it.id })
+    }
+
+    @Test
+    fun repeatOfTheSameSmsDoesNotCountAsNew() {
+        val row = expense("b").copy(smsKey = "sms:1")
+        val incoming = snap("t2", listOf(row))
+        assertTrue(SnapshotMerge.newExpenseIds(setOf("a"), incoming, setOf("sms:1")).isEmpty())
+    }
+
+    @Test
     fun pusherEmptyLogDoesNotWipe() {
         val logged = snap("t1", listOf(expense("a"))).copy(
             actionLog = ActionLogSnapshot(

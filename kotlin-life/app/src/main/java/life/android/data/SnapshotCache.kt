@@ -16,7 +16,7 @@ class SnapshotCache(context: Context) {
             val text = atomic.openRead().bufferedReader().use { it.readText() }
             val snapshot = LifeJson.decodeFromString(MobileSnapshot.serializer(), text)
             SnapshotMerge.requireVersion(snapshot)
-            snapshot
+            SnapshotMerge.dedupe(snapshot)
         }.getOrNull()
     }
 

@@ -75,6 +75,52 @@ export async function saveDocument(
   return updatedAt;
 }
 
+export type StoredDocument = { payload: unknown; updatedAt: Date };
+
+export type DocumentUpdate<T> = {
+  /** Null leaves the row unchanged. */
+  save: { payload: unknown; updatedAt?: Date } | null;
+  value: T;
+};
+
+/**
+ * Read-modify-write one document under a transaction advisory lock.
+ * Concurrent SMS deliveries and log appends otherwise each load the old
+ * row and the last save drops the other one's expense or log line.
+ * The callback must not touch the database — this connection is held.
+ */
+export async function modifyDocument<T>(
+  pathname: string,
+  modify: (current: StoredDocument | null) => DocumentUpdate<T> | Promise<DocumentUpdate<T>>,
+): Promise<T> {
+  await ensureSchema();
+  return getDb().transaction(async (tx) => {
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtext(${pathname}), 0)`,
+    );
+    const [row] = await tx
+      .select()
+      .from(documents)
+      .where(eq(documents.pathname, pathname))
+      .limit(1);
+    const current = row
+      ? { payload: row.payload, updatedAt: row.updatedAt }
+      : null;
+    const outcome = await modify(current);
+    if (outcome.save) {
+      const updatedAt = outcome.save.updatedAt ?? new Date();
+      await tx
+        .insert(documents)
+        .values({ pathname, payload: outcome.save.payload, updatedAt })
+        .onConflictDoUpdate({
+          target: documents.pathname,
+          set: { payload: outcome.save.payload, updatedAt },
+        });
+    }
+    return outcome.value;
+  });
+}
+
 export async function listStoredFiles(prefix?: string): Promise<
   Array<{
     pathname: string;

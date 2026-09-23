@@ -412,6 +412,19 @@ fun MobileSnapshot.allExpenseIds(): Set<String> {
     return ids
 }
 
+fun MobileSnapshot.smsKeys(): Set<String> {
+    val keys = LinkedHashSet<String>()
+    fun add(expense: Expense?) {
+        val key = expense?.smsKey?.takeIf { it.isNotBlank() } ?: return
+        keys += key
+    }
+    spend.expenses.forEach { add(it) }
+    addedExpenses.forEach { add(it) }
+    add(latestExpense)
+    add(spend.latestExpense)
+    return keys
+}
+
 fun MobileSnapshot.expenseById(id: String): Expense? {
     addedExpenses.find { it.id == id }?.let { return it }
     latestExpense?.takeIf { it.id == id }?.let { return it }

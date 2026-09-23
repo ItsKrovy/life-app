@@ -45,7 +45,9 @@ class LifeRepository(
     private val _refreshing = MutableStateFlow(false)
     val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
 
+    private val ingestLock = Any()
     private var knownIds: Set<String> = emptySet()
+    private var knownSmsKeys: Set<String> = emptySet()
     @Volatile private var pusherConnected = false
     private var pollJob: Job? = null
     private var reconcileJob: Job? = null
@@ -85,6 +87,7 @@ class LifeRepository(
             if (cached != null) {
                 billReminders.reconcile(cached)
                 knownIds = cached.allExpenseIds()
+                knownSmsKeys = cached.smsKeys()
                 _state.value = LifeState.Loading(cached)
                 connectPusher(cached.realtime)
             } else {
@@ -173,6 +176,7 @@ class LifeRepository(
         secrets.clear()
         cache.clear()
         knownIds = emptySet()
+        knownSmsKeys = emptySet()
         pusher.disconnect()
         stopPolling()
         ListenService.stop(appContext)
@@ -277,29 +281,36 @@ class LifeRepository(
     }
 
     private fun ingest(incoming: MobileSnapshot, fromPusher: Boolean, fromCache: Boolean) {
-        val previousSnap = _state.value.snapshotOrNull()
-        val merged = if (fromPusher) {
-            SnapshotMerge.mergeRealtime(previousSnap, incoming)
-        } else {
-            SnapshotMerge.mergeFullGet(previousSnap, incoming)
+        // Pusher and a refresh can land together. Merging both from the same
+        // previous snapshot dropped one copy and posted two notifications.
+        val applied = synchronized(ingestLock) {
+            val previousSnap = _state.value.snapshotOrNull()
+            val merged = if (fromPusher) {
+                SnapshotMerge.mergeRealtime(previousSnap, incoming)
+            } else {
+                SnapshotMerge.mergeFullGet(previousSnap, incoming)
+            }
+            val newIds = SnapshotMerge.newExpenseIds(knownIds, merged, knownSmsKeys)
+            knownIds = knownIds + merged.allExpenseIds()
+            knownSmsKeys = knownSmsKeys + merged.smsKeys()
+            cache.save(merged)
+            val live = liveStatus(merged)
+            _state.value = LifeState.Ready(
+                snapshot = merged,
+                fromCache = fromCache,
+                live = live,
+                lastError = null,
+                highlightedIds = if (fromPusher) newIds.toSet() else emptySet(),
+            )
+            Applied(merged, live, newIds)
         }
-        val newIds = SnapshotMerge.newExpenseIds(knownIds, merged)
-        knownIds = knownIds + merged.allExpenseIds()
-        cache.save(merged)
+        val merged = applied.snapshot
         billReminders.reconcile(merged)
         if (prefs.billRemindersEnabled || prefs.keepListening) RefreshWorker.schedule(appContext)
         connectPusher(merged.realtime)
-        val live = liveStatus(merged)
-        _state.value = LifeState.Ready(
-            snapshot = merged,
-            fromCache = fromCache,
-            live = live,
-            lastError = null,
-            highlightedIds = if (fromPusher) newIds.toSet() else emptySet(),
-        )
-        runCatching { notifier.updateListen(merged, live) }
-        if (newIds.isNotEmpty()) {
-            val rows = newIds.mapNotNull { merged.expenseById(it) }
+        runCatching { notifier.updateListen(merged, applied.live) }
+        if (applied.newIds.isNotEmpty()) {
+            val rows = applied.newIds.mapNotNull { merged.expenseById(it) }
             if (rows.isNotEmpty()) {
                 runCatching { notifier.notifyNew(rows, merged) }
                 val first = rows.first()
@@ -308,6 +319,12 @@ class LifeRepository(
         }
         if (fromPusher) scheduleReconcile()
     }
+
+    private data class Applied(
+        val snapshot: MobileSnapshot,
+        val live: LiveStatus,
+        val newIds: List<String>,
+    )
 
     private suspend fun handlePusher(raw: String) {
         try {

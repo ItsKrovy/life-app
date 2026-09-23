@@ -1,4 +1,6 @@
+import { modifyDocument } from "@/lib/db/storage";
 import { loadPlannerSettings } from "@/modules/savings/lib/planner-blob";
+import { createDefaultAppData, type AppData } from "../types";
 import {
   diffActionLogs,
   liveCycleId,
@@ -6,10 +8,22 @@ import {
   type ActionLogEntry,
 } from "./action-log";
 import { appendActionLogs } from "./action-log-blob";
+import { SPEND_BLOB_PATH } from "./paths";
 import { latestRevenue, survivalSnapshot } from "./revenue";
 import { publishExpenseAdded } from "./realtime";
-import { loadSpendData, saveSpendData } from "./spend-blob";
-import { applySms, smsKeyFromMessage, type IncomingSms } from "./sms";
+import { spendDataFromDocument } from "./spend-blob";
+import {
+  applySms,
+  smsKeyFromMessage,
+  type ApplySmsResult,
+  type IncomingSms,
+} from "./sms";
+
+type SmsIngestWrite = {
+  current: AppData;
+  result: ApplySmsResult;
+  saved: boolean;
+};
 
 export type IngestSmsJson = {
   ok: boolean;
@@ -31,8 +45,29 @@ export async function ingestBankSms(
     return { status: 400, json: { ok: false, error: "missing message" } };
   }
 
-  const current = await loadSpendData();
-  const result = applySms(current, message, now);
+  // Lock the spend row so two deliveries of one SMS cannot each insert
+  // their own id. The last unlocked save used to keep one row on the server
+  // and publish both, which the phone then showed as copies.
+  const outcome = await modifyDocument<SmsIngestWrite>(SPEND_BLOB_PATH, (row) => {
+    const current = row
+      ? spendDataFromDocument(row.payload)
+      : createDefaultAppData();
+    const result = applySms(current, message, now);
+    // not_debit / unparsed return the same object and must not be rewritten.
+    if (result.duplicate || result.data === current) {
+      return { save: null, value: { current, result, saved: false as const } };
+    }
+    const updatedAt = new Date();
+    return {
+      save: {
+        payload: { updatedAt: updatedAt.toISOString(), data: result.data },
+        updatedAt,
+      },
+      value: { current, result, saved: true as const },
+    };
+  });
+  const { current, result } = outcome;
+
   if (result.skipped === "not_debit") {
     await logSmsIngest(current, result, message, now, "skipped");
     return {
@@ -48,8 +83,7 @@ export async function ingestBankSms(
     };
   }
 
-  if (!result.duplicate) {
-    await saveSpendData(result.data);
+  if (outcome.saved) {
     const addedNew =
       !result.skipped &&
       Boolean(result.expense) &&
@@ -91,7 +125,7 @@ export async function ingestBankSms(
 }
 
 async function logSmsIngest(
-  previous: Awaited<ReturnType<typeof loadSpendData>>,
+  previous: AppData,
   result: ReturnType<typeof applySms>,
   message: string,
   now: Date,

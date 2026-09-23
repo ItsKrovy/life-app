@@ -1,4 +1,4 @@
-import { loadDocument, saveDocument } from "@/lib/db/storage";
+import { loadDocument, modifyDocument, saveDocument } from "@/lib/db/storage";
 import {
   emptyActionLogDoc,
   normalizeActionLogDoc,
@@ -18,11 +18,7 @@ type LogsEnvelope = {
 export async function loadActionLogs(): Promise<ActionLogDoc> {
   const row = await loadDocument(SPEND_LOGS_PATH);
   if (!row) return emptyActionLogDoc();
-  const parsed = row.payload as Partial<LogsEnvelope>;
-  if (parsed && typeof parsed === "object" && parsed.data !== undefined) {
-    return normalizeActionLogDoc(parsed.data);
-  }
-  return normalizeActionLogDoc(parsed);
+  return actionLogFromDocument(row.payload);
 }
 
 export async function saveActionLogs(doc: ActionLogDoc): Promise<string> {
@@ -40,16 +36,36 @@ export async function saveActionLogs(doc: ActionLogDoc): Promise<string> {
   return next.updatedAt;
 }
 
-/** Load ∪ incoming, never delete. Safe to call from cron / SMS. */
+function actionLogFromDocument(payload: unknown): ActionLogDoc {
+  if (!payload || typeof payload !== "object") return emptyActionLogDoc();
+  const parsed = payload as Partial<LogsEnvelope>;
+  if (parsed.data !== undefined) return normalizeActionLogDoc(parsed.data);
+  return normalizeActionLogDoc(parsed);
+}
+
+/** Load ∪ incoming, never delete. Serialized so two writers cannot drop a line. */
 export async function appendActionLogs(
   entries: ActionLogEntry[],
 ): Promise<void> {
   if (!entries.length) return;
-  const current = await loadActionLogs();
-  const incoming: ActionLogDoc = {
-    version: 1,
-    updatedAt: new Date().toISOString(),
-    entries,
-  };
-  await saveActionLogs(unionActionLogDocs(current, incoming));
+  await modifyDocument(SPEND_LOGS_PATH, (row) => {
+    const current = row ? actionLogFromDocument(row.payload) : emptyActionLogDoc();
+    const updatedAt = new Date();
+    const next: ActionLogDoc = {
+      ...unionActionLogDocs(current, {
+        version: 1,
+        updatedAt: updatedAt.toISOString(),
+        entries,
+      }),
+      version: 1,
+      updatedAt: updatedAt.toISOString(),
+    };
+    return {
+      save: {
+        payload: { updatedAt: next.updatedAt, data: next },
+        updatedAt,
+      },
+      value: undefined,
+    };
+  });
 }
