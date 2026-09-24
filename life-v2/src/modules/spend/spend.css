@@ -3523,6 +3523,9 @@ html.light .spend-module {
 .spend-module .dashboard-card-stack > * {
   min-width: 0;
 }
+.spend-module .dashboard-card-stack > .self-tax-card {
+  align-self: start;
+}
 .spend-module .pace-banner {
   box-shadow: none;
   border-radius: 11px;

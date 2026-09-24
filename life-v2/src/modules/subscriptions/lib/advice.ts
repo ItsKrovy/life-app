@@ -60,13 +60,17 @@ export function billAdvice(
     ? Math.ceil(shortfall / trustedPlan) : shortfall === 0 ? 0 : null;
 
   let remaining = rawLeftover ?? 0;
+  let cumulativeShortfall = 0;
   const marked = markedBills.map((bill) => {
     const amount = Math.max(0, billAmount(bill));
     const allocated = known ? Math.min(remaining, amount) : null;
     if (known) remaining = Math.max(0, remaining - amount);
     const itemShortfall = allocated === null ? null : Math.max(0, amount - allocated);
-    const itemZeroSpendDays = itemShortfall && trustedPlan
-      ? Math.ceil(itemShortfall / trustedPlan) : itemShortfall === 0 ? 0 : null;
+    // Future savings are shared: later bills must also fund earlier commitments.
+    if (itemShortfall !== null) cumulativeShortfall += itemShortfall;
+    const itemZeroSpendDays = itemShortfall === null ? null
+      : cumulativeShortfall === 0 ? 0
+      : trustedPlan ? Math.ceil(cumulativeShortfall / trustedPlan) : null;
     const until = daysUntil(bill.nextDue, today);
     const coverage: CoverageState = allocated === null ? "unknown"
       : allocated >= amount ? "covered" : allocated > 0 ? "partial" : "shortfall";

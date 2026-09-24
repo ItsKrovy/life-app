@@ -65,3 +65,28 @@ test("missing daily plan never invents recovery days and impossible pace is urge
   assert.equal(urgent.zeroSpendDays, 5);
   assert.equal(urgent.marked[0].achievableByDue, false);
 });
+
+test("bills share future saving capacity, including bills due on the same day", () => {
+  const first = { ...bill, id: "a", amount: 60000, nextDue: "2026-09-25" };
+  const second = { ...first, id: "b" };
+  const advice = billAdvice(doc(second, first), 20000, "2026-09-19", "MNT", 10000);
+  assert.deepEqual(advice.marked.map((item) => item.shortfall), [40000, 60000]);
+  assert.deepEqual(advice.marked.map((item) => item.zeroSpendDays), [4, 10]);
+  assert.deepEqual(advice.marked.map((item) => item.achievableByDue), [true, false]);
+  assert.equal(advice.zeroSpendDays, 10);
+});
+
+test("later deadlines can accommodate cumulative recovery without double counting cash", () => {
+  const first = { ...bill, id: "a", amount: 60000, nextDue: "2026-09-23" };
+  const second = { ...first, id: "b", nextDue: "2026-09-29" };
+  const advice = billAdvice(doc(first, second), 20000, "2026-09-19", "MNT", 10000);
+  assert.deepEqual(advice.marked.map((item) => item.zeroSpendDays), [4, 10]);
+  assert.ok(advice.marked.every((item) => item.achievableByDue));
+});
+
+test("unknown FX does not turn cumulative recovery into a zero-day promise", () => {
+  const foreign = { ...bill, id: "foreign", currency: "USD" };
+  const advice = billAdvice(doc(bill, foreign), 200000, "2026-09-19", "MNT", 10000);
+  assert.ok(advice.marked.every((item) => item.zeroSpendDays === null));
+  assert.ok(advice.marked.every((item) => item.achievableByDue === null));
+});

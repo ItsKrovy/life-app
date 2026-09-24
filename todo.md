@@ -1,14 +1,19 @@
 # Todo
 
-## Phone updates from GitHub
+## Priority 1: Trustworthy bill coverage and recovery planning
 
-Push to GitHub, let GitHub Actions build a signed APK, publish it with Firebase App Distribution, and have the Kotlin app offer the update.
+Prioritize this before adding another tracker: Spend uses bill reservations to report money available to spend, so optimistic coverage advice can directly mislead daily decisions.
 
-- GitHub Actions builds the release APK and uploads it with the Firebase CLI, the App Distribution Gradle plugin, or fastlane. APK, not an app bundle, so the phone can install it directly.
-- Add the App Distribution Android SDK to that distributed build only, and call `updateIfNewReleaseAvailable()` when the app resumes.
-- Invite this Google account as a tester. The first launch asks for that sign-in; later launches can show the update dialog.
-- Each upload needs a higher `versionCode` and the same signing key as the installed app.
-- The in-app check runs when the app is open. Firebase’s email is the alert that arrives while it is closed. Installing the APK still goes through Android’s installer, including the one-time “install unknown apps” permission.
-- Releases stay available for 150 days.
+- [x] Share future saving capacity across bills in due-date order. Recovery days for each bill include the shortfalls of earlier commitments; two bills cannot both claim the same future savings.
+- [x] Check every held bill's deadline in the web guidance, including when the first bill is already funded. Distinguish missing daily-plan information from an unaffordable deadline.
+- [x] Label the card “Bill commitments” rather than implying all bills are covered, and show unavailable FX estimates explicitly.
+- [x] Add regression tests for shared deadlines, staggered deadlines, missing FX, missing daily plans, and misleading combined guidance. Verified with `npm test` and `npm run typecheck`.
+- [ ] Reconcile overdue recurring occurrences: `billAdvice` counts each recurrence in `dueSoonTotal`, but reserves only the next unpaid occurrence per bill. Define whether arrears accumulate, then make totals, reservations, and payment reconciliation agree. Cover month-end and annual leap-day recurrence cases.
+- [ ] Update Android `BillCopy` to inspect every commitment's deadline instead of using the first bill to describe the combined shortfall; add Kotlin regression tests and rebuild the release APK. The shared server calculation is corrected, but existing Android copy still needs this change.
+- [ ] Make clear that recovery assumes a constant daily plan and no additional spending; test how guidance should behave when a funding window ends before a bill's deadline.
 
-Play internal testing is the alternative if the install should go through the Play Store instead.
+## Priority 2: Protect edits during cloud synchronization
+
+Inspection of `createModuleStore` found asynchronous saves that mark the current cache as the synced base rather than the exact saved payload. A newer edit made during a save can therefore be treated as already synced.
+
+- [ ] Track the exact acknowledged payload and serialize/coalesce writes. Add delayed-response tests proving that edits during a save survive, failed writes stay dirty, and stale responses cannot mark newer edits synced.

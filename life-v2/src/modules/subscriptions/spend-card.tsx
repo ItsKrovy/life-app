@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { CalendarClock, ChevronRight } from "lucide-react";
 import { formatMoney } from "@/modules/spend/lib/format";
+import { estimateLabel } from "./lib/calc";
 import { AUTO_COVER_HORIZON_DAYS, type BillAdvice } from "./lib/advice";
 
 export function dueText(days: number) {
@@ -17,8 +18,14 @@ export function billGuidance(advice: BillAdvice) {
   if (first.coverage === "unknown") return `Your bill is ${when}. Set or update the MNT spending balance and FX estimate to check coverage.`;
   if (advice.shortfall === 0 && advice.spendableAfterBills === 0) return `Your bill is ${when} — marked bills are covered exactly and spendable after marked bills is ${formatMoney(0, "MNT")}.`;
   if (advice.shortfall === 0) return `Your bill is ${when} — spendable after marked bills is ${formatMoney(advice.spendableAfterBills ?? 0, "MNT")}.`;
-  if (advice.zeroSpendDays !== null && first.achievableByDue) return `Your bill is ${when} — ${advice.zeroSpendDays} zero-spend day${advice.zeroSpendDays === 1 ? "" : "s"} will cover it.`;
-  return `Your bill is ${when} — short by ${formatMoney(advice.shortfall ?? 0, "MNT")}. The current zero-spend pace will not cover it in time.`;
+  const unfunded = advice.marked.filter((bill) => (bill.shortfall ?? 0) > 0);
+  const missed = unfunded.find((bill) => bill.achievableByDue === false);
+  if (missed) return `${missed.name} is ${dueText(missed.daysUntil)} — the current zero-spend pace cannot fund it alongside earlier commitments. Total shortfall: ${formatMoney(advice.shortfall ?? 0, "MNT")}.`;
+  if (advice.zeroSpendDays !== null && unfunded.every((bill) => bill.achievableByDue === true)) {
+    const target = advice.marked.length === 1 ? "it" : "all marked bills by their deadlines";
+    return `Your bill is ${when} — ${advice.zeroSpendDays} zero-spend day${advice.zeroSpendDays === 1 ? "" : "s"} will cover ${target}.`;
+  }
+  return `Marked bills are short by ${formatMoney(advice.shortfall ?? 0, "MNT")}. Set a daily spending plan to estimate recovery time.`;
 }
 
 export function BillSpendCard({ advice }: { advice: BillAdvice }) {
@@ -42,7 +49,7 @@ export function BillSpendCard({ advice }: { advice: BillAdvice }) {
         </div>
         <div className="min-w-0 flex-1">
           <p className="life-eyebrow">Commitments</p>
-          <h2 className="mt-1 font-semibold">{first ? "Covered bills" : "No bills to cover yet"}</h2>
+          <h2 className="mt-1 font-semibold">{first ? "Bill commitments" : "No bills to cover yet"}</h2>
         </div>
         <Link to="/$module" params={{ module: "subscriptions" }} className="inline-flex items-center gap-1 text-sm font-medium text-violet-300">
           Manage <ChevronRight className="h-3.5 w-3.5" />
@@ -53,7 +60,7 @@ export function BillSpendCard({ advice }: { advice: BillAdvice }) {
           {advice.marked.map((bill) => (
             <div key={bill.id} className="flex flex-wrap items-baseline justify-between gap-2">
               <div><p className="text-sm font-medium">{bill.name}</p><p className="text-xs text-zinc-500">{dueText(bill.daysUntil)}</p></div>
-              <p className="font-mono font-semibold tabular-nums">{formatMoney(bill.amount, "MNT")}</p>
+              <p className="font-mono font-semibold tabular-nums">{estimateLabel(bill.amount)}</p>
             </div>
           ))}
           <p className="text-sm text-zinc-300">{guidance}</p>
