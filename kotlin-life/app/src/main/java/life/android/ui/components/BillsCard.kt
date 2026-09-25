@@ -47,6 +47,10 @@ fun BillsCard(advice: BillAdvice?, fxStatus: FxStatus? = null) {
         }
         Spacer(Modifier.height(14.dp))
         Text(BillCopy.nextLine(advice).orEmpty(), color = lifeColors.text, fontWeight = FontWeight.Medium)
+        BillCopy.periodLine(advice.next?.periodStart, advice.next?.periodEnd)?.let {
+            Spacer(Modifier.height(4.dp))
+            Muted(it)
+        }
         BillCopy.warning(advice)?.let {
             Spacer(Modifier.height(8.dp))
             Muted(it)

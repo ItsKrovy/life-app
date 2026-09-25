@@ -1,5 +1,11 @@
 import { advanceDue, billAmount, daysUntil, todayKey } from "./calc";
+import { servicePeriod } from "./period";
 import type { Bill, SubscriptionsData } from "./types";
+
+function periodFields(bill: Bill) {
+  const period = servicePeriod(bill);
+  return period ? { periodStart: period.start, periodEnd: period.end } : {};
+}
 
 /** Upcoming occurrences are automatically held from leftover inside this window. */
 export const AUTO_COVER_HORIZON_DAYS = 10;
@@ -81,6 +87,7 @@ export function billAdvice(
       achievableByDue: itemZeroSpendDays === null ? null
         : until >= 0 && itemZeroSpendDays <= until,
       coverage,
+      ...periodFields(bill),
     };
   });
 
@@ -89,6 +96,7 @@ export function billAdvice(
     next: active[0] ? {
       id: active[0].id, name: active[0].name.slice(0, 100),
       amount: billAmount(active[0]), nextDue: active[0].nextDue,
+      ...periodFields(active[0]),
     } : null,
     dueSoonTotal: Math.max(0, dueSoonTotal), dueSoonCount, overdueCount,
     marked, markedCount: marked.length, markedTotal, rawLeftover,

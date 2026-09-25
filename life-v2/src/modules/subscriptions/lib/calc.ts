@@ -1,5 +1,6 @@
 import type { Conversion } from "@/lib/fx/types";
-import type { Bill, SubscriptionsData } from "./types";
+import { advanceServiceWindow, servicePeriod } from "./period";
+import type { Bill, ServiceWindow, SubscriptionsData } from "./types";
 export function todayKey(date = new Date()): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
@@ -44,6 +45,7 @@ export function recordPayment(
   paidOn: string,
   expectedDue: string,
   conversion?: Conversion,
+  serviceWindow?: ServiceWindow | null,
 ): SubscriptionsData {
   const bill = data.bills.find((b) => b.id === billId);
   if (
@@ -55,12 +57,19 @@ export function recordPayment(
   )
     return data;
   const nextDue = advanceDue(bill);
+  const chosen = serviceWindow === undefined ? bill.serviceWindow : serviceWindow ?? undefined;
+  const current = { ...bill, serviceWindow: chosen };
+  const period = servicePeriod(current);
+  const nextWindow = advanceServiceWindow(current);
   return {
     ...data,
     updatedAt: new Date().toISOString(),
-    bills: data.bills.map((b) => b.id === billId
-      ? { ...b, nextDue, coverFromLeftoverDue: undefined }
-      : b),
+    bills: data.bills.map((b) => {
+      if (b.id !== billId) return b;
+      const next: Bill = { ...b, nextDue, coverFromLeftoverDue: undefined, serviceWindow: nextWindow };
+      if (!nextWindow) delete next.serviceWindow;
+      return next;
+    }),
     payments: [
       ...data.payments,
       {
@@ -73,6 +82,8 @@ export function recordPayment(
         paidOn,
         nextDue,
         coverFromLeftoverDue: bill.coverFromLeftoverDue,
+        ...(period ? { periodStart: period.start, periodEnd: period.end } : {}),
+        previousServiceWindow: bill.serviceWindow ?? null,
       },
     ],
   };
@@ -92,15 +103,21 @@ export function undoPayment(
   return {
     ...data,
     updatedAt: new Date().toISOString(),
-    bills: data.bills.map((b) =>
-      b.id === bill.id ? {
+    bills: data.bills.map((b) => {
+      if (b.id !== bill.id) return b;
+      const restored: Bill = {
         ...b,
         nextDue: payment.dueDate,
         coverFromLeftoverDue: payment.coverFromLeftoverDue === payment.dueDate
           ? payment.coverFromLeftoverDue
           : undefined,
-      } : b,
-    ),
+      };
+      if (payment.previousServiceWindow !== undefined) {
+        if (payment.previousServiceWindow) restored.serviceWindow = payment.previousServiceWindow;
+        else delete restored.serviceWindow;
+      }
+      return restored;
+    }),
     payments: data.payments.filter((p) => p.id !== paymentId),
   };
 }

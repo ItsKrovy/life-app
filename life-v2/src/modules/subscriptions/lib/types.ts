@@ -8,6 +8,9 @@ export const categories = [
   "Other",
 ] as const;
 export type Category = (typeof categories)[number];
+export type ServiceWindow =
+  | { kind: "prepaid" | "postpaid" | "calendar" | "previous-calendar" }
+  | { kind: "custom"; start: string; end: string; startDay: number; endDay: number };
 export type Bill = {
   id: string;
   name: string;
@@ -18,6 +21,7 @@ export type Bill = {
   frequency: "monthly" | "yearly";
   nextDue: string;
   coverFromLeftoverDue?: string;
+  serviceWindow?: ServiceWindow;
   anchorDay: number;
   paused: boolean;
   autopay: boolean;
@@ -33,6 +37,10 @@ export type Payment = {
   paidOn: string;
   nextDue: string;
   coverFromLeftoverDue?: string;
+  periodStart?: string;
+  periodEnd?: string;
+  /** The bill's service rule before this payment. Null means there was none. */
+  previousServiceWindow?: ServiceWindow | null;
 };
 export type SubscriptionsData = {
   fxStatus?: FxStatus;
@@ -48,6 +56,31 @@ export function validDate(value: unknown): value is string {
     Number.isFinite(Date.parse(value)) &&
     new Date(value).toISOString().slice(0, 10) === value
   );
+}
+function dayInMonth(value: unknown, fallback: number): number {
+  return Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 31
+    ? (value as number)
+    : fallback;
+}
+export function normalizeServiceWindow(value: unknown): ServiceWindow | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const window = value as Partial<ServiceWindow> & { start?: unknown; end?: unknown; startDay?: unknown; endDay?: unknown };
+  if (
+    window.kind === "prepaid" ||
+    window.kind === "postpaid" ||
+    window.kind === "calendar" ||
+    window.kind === "previous-calendar"
+  ) return { kind: window.kind };
+  if (window.kind !== "custom" || !validDate(window.start) || !validDate(window.end) || window.start > window.end) {
+    return undefined;
+  }
+  return {
+    kind: "custom",
+    start: window.start,
+    end: window.end,
+    startDay: dayInMonth(window.startDay, Number(window.start.slice(8))),
+    endDay: dayInMonth(window.endDay, Number(window.end.slice(8))),
+  };
 }
 export function createDefaultSubscriptionsData(): SubscriptionsData {
   return {
@@ -99,6 +132,7 @@ export function normalizeSubscriptionsData(raw: unknown): SubscriptionsData {
                 : undefined,
             autopay: b.autopay === true,
             notes: typeof b.notes === "string" ? b.notes : "",
+            serviceWindow: normalizeServiceWindow(b.serviceWindow),
           }))
       : [],
     payments: Array.isArray(data.payments)
@@ -113,12 +147,26 @@ export function normalizeSubscriptionsData(raw: unknown): SubscriptionsData {
             validDate(p.dueDate) &&
             validDate(p.paidOn) &&
             validDate(p.nextDue),
-        ).map((p) => ({
-          ...p,
-          coverFromLeftoverDue: validDate(p.coverFromLeftoverDue)
-            ? p.coverFromLeftoverDue
-            : undefined,
-        }))
+        ).map((p) => {
+          const periodStart = validDate(p.periodStart) ? p.periodStart : undefined;
+          const periodEnd = validDate(p.periodEnd) && periodStart && p.periodEnd >= periodStart
+            ? p.periodEnd
+            : undefined;
+          const previous = !("previousServiceWindow" in p) || p.previousServiceWindow === undefined
+            ? undefined
+            : p.previousServiceWindow == null
+              ? null
+              : normalizeServiceWindow(p.previousServiceWindow) ?? null;
+          return {
+            ...p,
+            coverFromLeftoverDue: validDate(p.coverFromLeftoverDue)
+              ? p.coverFromLeftoverDue
+              : undefined,
+            periodStart: periodStart && periodEnd ? periodStart : undefined,
+            periodEnd: periodStart && periodEnd ? periodEnd : undefined,
+            ...(previous !== undefined ? { previousServiceWindow: previous } : {}),
+          };
+        })
       : [],
   };
 }

@@ -33,6 +33,23 @@ unavailable, or a covered foreign bill lacks an FX estimate. Copy must say
 Reservations are virtual: they do not move money, create an expense, or change
 historical Spend totals.
 
+## Service period
+
+A bill can say which stretch of service the current payment buys. Presets derive
+that stretch from the due date: it starts on the due date, ends the day before
+the due date, covers the calendar month or year of the due date, or covers the
+previous calendar month or year. Custom dates describe this occurrence and
+repeat on the same days next cycle, clamping short months the same way the due
+date does. Recording a payment stores the period it covered and, for custom
+dates, shifts the rule forward one cycle. Undoing that payment restores the
+previous rule.
+
+Commitments show the period beside the due date. The leftover reservation still
+uses the due date, so a service period never moves, splits, or releases held
+money. New utility and phone bills suggest the previous calendar month; home
+bills suggest the calendar month of the due date; other bills suggest a period
+that starts on the due date. Existing bills stay unset until you choose one.
+
 Spend consumes `billAdvice` from `lib/advice.ts` to reserve unpaid bills through the next ten days, including overdue cycles. Later occurrences can still be marked manually. The web dashboard and authenticated `/api/kotlin` share that calculation, so a future-leftover shortfall becomes visible as soon as the bill enters the automatic window. The mobile API includes active schedules; compact Pusher updates include just bill advice to stay within the event size limit. Missing balances and non-MNT spending currencies report unknown coverage rather than comparing incompatible amounts. Bill reservations affect discretionary advice, not the bank balance or expense ledger.
 
 Android reminders run locally at 8 AM the day before, using the last synced schedule and device timezone. Deploy the updated API and install the matching APK to enable the mobile feature.

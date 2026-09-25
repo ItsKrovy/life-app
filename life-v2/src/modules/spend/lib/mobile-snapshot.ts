@@ -1,4 +1,5 @@
 import { billAmount } from "@/modules/subscriptions/lib/calc";
+import { servicePeriod } from "@/modules/subscriptions/lib/period";
 import { billAdvice } from "@/modules/subscriptions/lib/advice";
 import type { SubscriptionsData } from "@/modules/subscriptions/lib/types";
 import { endOfMonth, format, getDaysInMonth, startOfMonth } from "date-fns";
@@ -391,6 +392,7 @@ export function buildMobileSnapshot(input: {
             .filter((b) => !b.paused && Number.isFinite(billAmount(b)))
             .map((bill) => {
               const { id, name, nextDue, frequency, anchorDay, coverFromLeftoverDue } = bill;
+              const period = servicePeriod(bill);
               return {
                 id,
                 name,
@@ -402,6 +404,7 @@ export function buildMobileSnapshot(input: {
                 frequency,
                 anchorDay,
                 coverFromLeftoverDue,
+                ...(period ? { periodStart: period.start, periodEnd: period.end } : {}),
               };
             }),
         }

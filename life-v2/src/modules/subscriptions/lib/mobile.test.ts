@@ -96,4 +96,17 @@ test("mobile carries optional occurrence marker and server-computed marked advic
   assert.equal(snapshot.bills?.items[0].coverFromLeftoverDue, bill.nextDue);
   assert.equal(snapshot.spend.billAdvice?.markedCount, 1);
   assert.equal(snapshot.spend.billAdvice?.marked[0].id, bill.id);
+  const dated = {
+    ...marked,
+    serviceWindow: { kind: "previous-calendar" as const },
+  };
+  const withPeriod = buildMobileSnapshot({
+    spend: createDefaultAppData(),
+    now: new Date(2026, 8, 19, 8),
+    subscriptions: { ...createDefaultSubscriptionsData(), bills: [dated] },
+  });
+  assert.equal(withPeriod.bills?.items[0].periodStart, "2026-08-01");
+  assert.equal(withPeriod.bills?.items[0].periodEnd, "2026-08-31");
+  assert.equal(withPeriod.spend.billAdvice?.marked[0].periodStart, "2026-08-01");
+  assert.equal(withPeriod.spend.billAdvice?.next?.periodEnd, "2026-08-31");
 });

@@ -1,18 +1,13 @@
-import { currencies } from "@/lib/fx/types";
 import { useEstimates } from "./lib/use-estimates";
 import { FxWarning } from "./fx-warning";
-import { billAmount, estimateLabel } from "./lib/calc";
+import { BillEditor, PaymentRecorder } from "./bill-editor";
+import { formatPeriod, servicePeriod, suggestedServiceWindow } from "./lib/period";
 import {
   AUTO_COVER_HORIZON_DAYS,
   isBillAutoCovered,
   isBillCovered,
 } from "./lib/advice";
-import {
-  useEffect,
-  useState,
-  useSyncExternalStore,
-  type FormEvent,
-} from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import {
   CalendarClock,
   Plus,
@@ -35,9 +30,11 @@ import { formatMNT } from "@/lib/format";
 import { useAppData } from "@/modules/spend/hooks/useFinance";
 import { buildSpendView } from "@/modules/spend/lib/mobile-snapshot";
 import { subscriptionsStore as store } from "./lib/store";
-import { categories, validDate, type Bill, type Category } from "./lib/types";
+import { type Bill, type Category } from "./lib/types";
 import {
+  billAmount,
   daysUntil,
+  estimateLabel,
   monthlyCost,
   recordPayment,
   todayKey,
@@ -62,6 +59,7 @@ function blankBill(name = "", category: Category = "Utilities"): Bill {
     frequency: "monthly",
     nextDue: today,
     anchorDay: Number(today.slice(8)),
+    serviceWindow: suggestedServiceWindow(category),
     paused: false,
     autopay: false,
     notes: "",
@@ -114,42 +112,6 @@ export function SubscriptionsPage() {
     );
   const spendView = spendData ? buildSpendView(spendData, new Date(), data) : null;
   const coverage = spendView?.billAdvice;
-  function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!editor) return;
-    const values = new FormData(event.currentTarget);
-    const name = String(values.get("name")).trim();
-    const amount = Number(values.get("amount"));
-    const nextDue = String(values.get("nextDue"));
-    if (!name || !Number.isFinite(amount) || amount < 0 || !validDate(nextDue))
-      return;
-    const bill: Bill = {
-      ...editor,
-      name,
-      amount,
-      currency: String(values.get("currency")),
-      conversion: undefined,
-      nextDue,
-      anchorDay:
-        nextDue === editor.nextDue
-          ? editor.anchorDay
-          : Number(nextDue.slice(8)),
-      category: String(values.get("category")) as Category,
-      frequency: String(values.get("frequency")) as Bill["frequency"],
-      autopay: values.get("autopay") === "on",
-      notes: String(values.get("notes")).trim(),
-      coverFromLeftoverDue:
-        nextDue === editor.nextDue ? editor.coverFromLeftoverDue : undefined,
-    };
-    store.set((prev) => ({
-      ...prev,
-      updatedAt: new Date().toISOString(),
-      bills: prev.bills.some((b) => b.id === bill.id)
-        ? prev.bills.map((b) => (b.id === bill.id ? bill : b))
-        : [...prev.bills, bill],
-    }));
-    setEditor(null);
-  }
   return (
     <div className="space-y-5">
       <header className="life-page-header">
@@ -286,6 +248,7 @@ export function SubscriptionsPage() {
             ) : (
               bills.map((bill) => {
                 const days = daysUntil(bill.nextDue, today);
+                const period = servicePeriod(bill);
                 const autoCovered = isBillAutoCovered(bill, today);
                 const marked = isBillCovered(bill, today);
                 const status = bill.paused
@@ -326,6 +289,11 @@ export function SubscriptionsPage() {
                       >
                         {status} · {bill.nextDue}
                       </p>
+                      {period && (
+                        <p className="mt-1 text-xs text-zinc-400">
+                          Covers {formatPeriod(period.start, period.end)}
+                        </p>
+                      )}
                     </div>
                     <div className="flex w-full flex-wrap gap-2 border-t border-zinc-800 pt-3 sm:w-auto sm:border-0 sm:pt-0">
                       <Button
@@ -401,9 +369,11 @@ export function SubscriptionsPage() {
             )}
             <p className="text-xs leading-relaxed text-zinc-500">
               Estimates use your saved amounts; yearly bills are spread over 12
-              months. Pausing excludes a bill from totals and keeps its due
-              date. Autopay is a label: confirm each payment after it clears.
-              Recording a payment here does not add a Spend transaction.
+              months. A service period repeats with the bill and shows on
+              commitments; held money still follows the due date. Pausing
+              excludes a bill from totals and keeps its due date. Autopay is a
+              label: confirm each payment after it clears. Recording a payment
+              here does not add a Spend transaction.
             </p>
           </section>
         </TabsContent>
@@ -433,6 +403,9 @@ export function SubscriptionsPage() {
                         <p className="break-words text-sm">{p.name}</p>
                         <p className="text-xs text-zinc-500">
                           Paid {p.paidOn} · cycle due {p.dueDate}
+                          {p.periodStart && p.periodEnd
+                            ? ` · covers ${formatPeriod(p.periodStart, p.periodEnd)}`
+                            : ""}
                         </p>
                       </div>
                       <span className="text-sm tabular-nums">
@@ -471,130 +444,34 @@ export function SubscriptionsPage() {
               : "Add a recurring bill"}
           </DialogTitle>
           <DialogDescription>
-            Use an estimated amount for variable bills. You can record the
-            actual amount when paying.
+            Use an estimated amount for variable bills, and set the service
+            period this payment buys. You can record the actual amount when
+            paying.
           </DialogDescription>
           {editor && (
-            <form key={editor.id} onSubmit={save} className="space-y-4">
-              <label className="block space-y-1 text-sm">
-                <span>Name</span>
-                <input
-                  autoFocus
-                  className={field}
-                  name="name"
-                  required
-                  maxLength={100}
-                  defaultValue={editor.name}
-                  placeholder="e.g. Electricity"
-                />
-              </label>
-              <label className="block space-y-1 text-sm">
-                <span>Currency · estimates in MNT</span>
-                <select
-                  name="currency"
-                  className={field}
-                  defaultValue={editor.currency ?? "MNT"}
-                >
-                  {currencies.map((currency) => (
-                    <option key={currency}>{currency}</option>
-                  ))}
-                </select>
-              </label>
-              <div className="grid grid-cols-2 gap-3">
-                <label className="space-y-1 text-sm">
-                  <span>Original amount</span>
-                  <input
-                    className={field}
-                    name="amount"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    required
-                    defaultValue={editor.amount || ""}
-                  />
-                </label>
-                <label className="space-y-1 text-sm">
-                  <span>Repeats</span>
-                  <select
-                    className={field}
-                    name="frequency"
-                    defaultValue={editor.frequency}
-                  >
-                    <option value="monthly">Monthly</option>
-                    <option value="yearly">Yearly</option>
-                  </select>
-                </label>
-              </div>
-              <label className="block space-y-1 text-sm">
-                <span>Next unpaid due date</span>
-                <input
-                  className={field}
-                  name="nextDue"
-                  type="date"
-                  required
-                  min="1900-01-01"
-                  max="9998-12-31"
-                  defaultValue={editor.nextDue}
-                />
-              </label>
-              <label className="block space-y-1 text-sm">
-                <span>Category</span>
-                <select
-                  className={field}
-                  name="category"
-                  defaultValue={editor.category}
-                >
-                  {categories.map((c) => (
-                    <option key={c}>{c}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  name="autopay"
-                  defaultChecked={editor.autopay}
-                />
-                Autopay is set up with the provider
-              </label>
-              <label className="block space-y-1 text-sm">
-                <span>Notes (optional)</span>
-                <textarea
-                  className={field}
-                  name="notes"
-                  maxLength={1000}
-                  defaultValue={editor.notes}
-                  placeholder="Account reference or payment instructions"
-                />
-              </label>
-              <div className="flex justify-between gap-2">
-                {data.bills.some((b) => b.id === editor.id) && (
-                  <Button
-                    type="button"
-                    variant="destructive"
-                    onClick={() => {
-                      if (
-                        window.confirm(
-                          `Delete ${editor.name}? Payment history will be kept${editor.coverFromLeftoverDue === editor.nextDue ? " and its leftover reservation will be released" : ""}.`,
-                        )
-                      ) {
-                        store.set((prev) => ({
-                          ...prev,
-                          updatedAt: new Date().toISOString(),
-                          bills: prev.bills.filter((b) => b.id !== editor.id),
-                        }));
-                        setEditor(null);
-                      }
-                    }}
-                  >
-                    Delete bill
-                  </Button>
-                )}
-                <Button type="submit" className="ml-auto">
-                  Save bill
-                </Button>
-              </div>
-            </form>
+            <BillEditor
+              key={editor.id}
+              bill={editor}
+              isNew={!data.bills.some((b) => b.id === editor.id)}
+              onSave={(bill) => {
+                store.set((prev) => ({
+                  ...prev,
+                  updatedAt: new Date().toISOString(),
+                  bills: prev.bills.some((b) => b.id === bill.id)
+                    ? prev.bills.map((b) => (b.id === bill.id ? bill : b))
+                    : [...prev.bills, bill],
+                }));
+                setEditor(null);
+              }}
+              onDelete={() => {
+                store.set((prev) => ({
+                  ...prev,
+                  updatedAt: new Date().toISOString(),
+                  bills: prev.bills.filter((b) => b.id !== editor.id),
+                }));
+                setEditor(null);
+              }}
+            />
           )}
         </DialogContent>
       </Dialog>
@@ -608,25 +485,16 @@ export function SubscriptionsPage() {
           <DialogTitle>Record payment</DialogTitle>
           <DialogDescription>
             {payment?.name} · cycle due {payment?.nextDue}. This records one
-            cycle, advances the due date, and releases this occurrence’s
-            leftover reservation. It does not create a Spend transaction.
+            cycle and the service period it covers, advances the due date, and
+            releases this occurrence’s leftover reservation. It does not create
+            a Spend transaction.
           </DialogDescription>
           {payment && (
-            <form
+            <PaymentRecorder
               key={`${payment.id}-${payment.nextDue}`}
-              className="space-y-4"
-              onSubmit={(event) => {
-                event.preventDefault();
-                const values = new FormData(event.currentTarget);
-                const amount = Number(values.get("amount"));
-                const paidOn = String(values.get("paidOn"));
-                if (
-                  !Number.isFinite(amount) ||
-                  amount < 0 ||
-                  !validDate(paidOn) ||
-                  paidOn > today
-                )
-                  return;
+              bill={payment}
+              today={today}
+              onConfirm={(amount, paidOn, serviceWindow) => {
                 store.set((prev) =>
                   recordPayment(
                     prev,
@@ -635,43 +503,12 @@ export function SubscriptionsPage() {
                     paidOn,
                     payment.nextDue,
                     payment.conversion,
+                    serviceWindow,
                   ),
                 );
                 setPayment(null);
               }}
-            >
-              <label className="block space-y-1 text-sm">
-                <span>Actual amount (₮)</span>
-                <input
-                  className={field}
-                  name="amount"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  required
-                  defaultValue={
-                    Number.isFinite(billAmount(payment))
-                      ? billAmount(payment)
-                      : ""
-                  }
-                />
-              </label>
-              <label className="block space-y-1 text-sm">
-                <span>Paid on</span>
-                <input
-                  className={field}
-                  name="paidOn"
-                  type="date"
-                  min="1900-01-01"
-                  max={today}
-                  required
-                  defaultValue={today}
-                />
-              </label>
-              <Button type="submit" className="w-full">
-                Confirm payment
-              </Button>
-            </form>
+            />
           )}
         </DialogContent>
       </Dialog>

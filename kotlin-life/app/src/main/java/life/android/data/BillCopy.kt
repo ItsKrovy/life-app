@@ -17,6 +17,16 @@ object BillCopy {
         "Next Bill: ${it.name} on $date - ${Money.format(it.amount, "MNT")}"
     }
 
+    fun periodLine(start: String?, end: String?): String? {
+        val startDate = start?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: return null
+        val endDate = end?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: return null
+        val format = DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH)
+        val left = startDate.format(format)
+        val right = endDate.format(format)
+        return if (startDate.year == endDate.year) "Covers $left – $right, ${endDate.year}"
+        else "Covers $left, ${startDate.year} – $right, ${endDate.year}"
+    }
+
     fun warning(advice: BillAdvice?): String? {
         if (advice == null || advice.markedCount == 0) return null
         val first = advice.marked.firstOrNull()

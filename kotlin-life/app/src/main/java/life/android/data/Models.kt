@@ -438,6 +438,8 @@ data class BillSummary(
     val name: String,
     val amount: Double,
     val nextDue: String,
+    val periodStart: String? = null,
+    val periodEnd: String? = null,
 )
 
 @Serializable
@@ -452,6 +454,8 @@ data class MarkedBillAdvice(
     val zeroSpendDays: Int? = null,
     val achievableByDue: Boolean? = null,
     val coverage: String = "unknown",
+    val periodStart: String? = null,
+    val periodEnd: String? = null,
 )
 
 @Serializable
@@ -491,6 +495,8 @@ data class ScheduledBill(
     val frequency: String = "monthly",
     val anchorDay: Int = 1,
     val coverFromLeftoverDue: String? = null,
+    val periodStart: String? = null,
+    val periodEnd: String? = null,
 )
 
 @Serializable

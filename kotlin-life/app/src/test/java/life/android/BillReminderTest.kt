@@ -80,6 +80,13 @@ class BillReminderTest {
         assertTrue(merged.bills!!.items.isEmpty())
     }
 
+    @Test fun periodLineShowsTheServiceThePaymentBuys() {
+        assertEquals("Covers Sep 1 – Sep 30, 2026", BillCopy.periodLine("2026-09-01", "2026-09-30"))
+        assertEquals("Covers Dec 15, 2025 – Jan 14, 2026", BillCopy.periodLine("2025-12-15", "2026-01-14"))
+        assertNull(BillCopy.periodLine(null, "2026-09-30"))
+        assertNull(BillCopy.periodLine("broken", "2026-09-30"))
+    }
+
     @Test fun fxWarningUsesServerSuccessfulRefreshAndClearsAfterRecovery() {
         val stale = FxStatus("2026-09-19T00:00:00Z", true, 2)
         assertEquals("Exchange rates · Last Updated: 2 days ago", BillCopy.fxWarning(stale))

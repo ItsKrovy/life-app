@@ -11,6 +11,18 @@ const bill: Bill = {
 const doc = (...bills: Bill[]) => ({ ...createDefaultSubscriptionsData(), bills });
 const marked = (value: Bill): Bill => ({ ...value, coverFromLeftoverDue: value.nextDue });
 
+test("a service period explains the commitment without changing the hold", () => {
+  const withPeriod = { ...bill, serviceWindow: { kind: "previous-calendar" as const } };
+  const advice = billAdvice(doc(withPeriod), 200000, "2026-09-19", "MNT", 10000);
+  const plain = billAdvice(doc(bill), 200000, "2026-09-19", "MNT", 10000);
+  assert.equal(advice.marked[0].periodStart, "2026-08-01");
+  assert.equal(advice.marked[0].periodEnd, "2026-08-31");
+  assert.equal(advice.next?.periodStart, "2026-08-01");
+  assert.equal(advice.spendableAfterBills, plain.spendableAfterBills);
+  assert.equal(advice.shortfall, plain.shortfall);
+  assert.equal(plain.marked[0].periodStart, undefined);
+});
+
 test("bills due within ten days are automatically covered from leftover", () => {
   const advice = billAdvice(doc(bill), 200000, "2026-09-19", "MNT", 10000);
   assert.equal(advice.dueSoonCount, 1);

@@ -1,9 +1,9 @@
 import { DataLoading } from "@/components/ui/data-loading";
 import { useSyncExternalStore } from "react";
 import { useEstimates } from "./lib/use-estimates";
-import { estimateLabel } from "./lib/calc";
+import { estimateLabel, monthlyCost } from "./lib/calc";
+import { formatPeriod, servicePeriod } from "./lib/period";
 import { subscriptionsStore } from "./lib/store";
-import { monthlyCost } from "./lib/calc";
 export function SubscriptionsWidget() {
   const rawData = useSyncExternalStore(
     subscriptionsStore.subscribe,
@@ -15,6 +15,7 @@ export function SubscriptionsWidget() {
   const next = [...active].sort((a, b) =>
     a.nextDue.localeCompare(b.nextDue),
   )[0];
+  const period = next ? servicePeriod(next) : null;
   if (isLoading) return <DataLoading label="Loading bill estimates…" compact />;
   return (
     <div className="space-y-2">
@@ -24,7 +25,7 @@ export function SubscriptionsWidget() {
       </p>
       <p className="text-xs text-zinc-500">
         {next
-          ? `Next unpaid: ${next.name} · ${next.nextDue}`
+          ? `Next unpaid: ${next.name} · ${next.nextDue}${period ? ` · covers ${formatPeriod(period.start, period.end)}` : ""}`
           : "Add your electricity, internet, and everyday subscriptions."}
       </p>
     </div>

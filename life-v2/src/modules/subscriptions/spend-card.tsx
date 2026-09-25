@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { CalendarClock, ChevronRight } from "lucide-react";
 import { formatMoney } from "@/modules/spend/lib/format";
 import { estimateLabel } from "./lib/calc";
+import { formatPeriod } from "./lib/period";
 import { AUTO_COVER_HORIZON_DAYS, type BillAdvice } from "./lib/advice";
 
 export function dueText(days: number) {
@@ -59,7 +60,13 @@ export function BillSpendCard({ advice }: { advice: BillAdvice }) {
         <div className="mt-4 space-y-3 border-t border-violet-500/15 pt-4">
           {advice.marked.map((bill) => (
             <div key={bill.id} className="flex flex-wrap items-baseline justify-between gap-2">
-              <div><p className="text-sm font-medium">{bill.name}</p><p className="text-xs text-zinc-500">{dueText(bill.daysUntil)}</p></div>
+              <div>
+                <p className="text-sm font-medium">{bill.name}</p>
+                <p className="text-xs text-zinc-500">{dueText(bill.daysUntil)}</p>
+                {bill.periodStart && bill.periodEnd && (
+                  <p className="text-xs text-zinc-400">Covers {formatPeriod(bill.periodStart, bill.periodEnd)}</p>
+                )}
+              </div>
               <p className="font-mono font-semibold tabular-nums">{estimateLabel(bill.amount)}</p>
             </div>
           ))}
