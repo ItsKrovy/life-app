@@ -1,6 +1,5 @@
 import {
   DEFAULT_SAVE_PERCENT,
-  MIN_SAVE_AMOUNT,
   isSavingsExpense,
   type Expense,
   type RevenueConfig,
@@ -15,24 +14,12 @@ export function resolveSavePercent(
   return DEFAULT_SAVE_PERCENT
 }
 
-/** 0 on older cycles (percent only). New cycles persist MIN_SAVE_AMOUNT. */
-export function resolveSaveMinAmount(
-  config: Pick<RevenueConfig, 'saveMinAmount'> | undefined,
-): number {
-  const n = config?.saveMinAmount
-  if (typeof n === 'number' && Number.isFinite(n) && n >= 0) return Math.round(n)
-  return 0
-}
-
-export function savingsAmountFor(
-  amount: number,
-  _percent: number,
-  minAmount = 0,
-): number {
+/** Percent of the balance, never more than the balance. A stored flat floor is ignored. */
+export function savingsAmountFor(amount: number, percent: number): number {
   if (!Number.isFinite(amount) || amount <= 0) return 0
   const rounded = Math.round(amount)
-  const floor = minAmount > 0 ? Math.round(minAmount) : MIN_SAVE_AMOUNT
-  return Math.min(rounded, floor)
+  const rate = Number.isFinite(percent) && percent > 0 ? percent : 0
+  return Math.min(rounded, Math.round((rounded * rate) / 100))
 }
 
 export function savingsReserve(
@@ -41,11 +28,7 @@ export function savingsReserve(
 ): number {
   if (!config?.saveThisMonth) return 0
   if (!Number.isFinite(amount) || amount <= 0) return 0
-  return savingsAmountFor(
-    amount,
-    resolveSavePercent(config),
-    resolveSaveMinAmount(config),
-  )
+  return savingsAmountFor(amount, resolveSavePercent(config))
 }
 
 export function selfTaxDeducted(
@@ -108,18 +91,10 @@ export function planningAmount(
   return Math.max(0, spendableAmount(amount, config) - paydayKeep(config))
 }
 
-export function savingsNote(
-  _percent: number,
-  opts?: { minAmount?: number; amount?: number },
-): string {
-  const minAmount = opts?.minAmount ?? 0
-  if (minAmount > 0) {
-    if (opts?.amount != null && opts.amount <= minAmount) {
-      return `Send to savings (₮${minAmount.toLocaleString('en-US')} min)`
-    }
-    return `Send to savings (₮${minAmount.toLocaleString('en-US')} min)`
-  }
-  return `Send to savings`
+export function savingsNote(percent: number): string {
+  const shown =
+    Number.isFinite(percent) && percent > 0 ? percent : DEFAULT_SAVE_PERCENT
+  return `Send to savings (${shown}%)`
 }
 
 /**
@@ -132,7 +107,7 @@ export function upsertCycleSavings(
   entry: RevenueEntry,
   saveThisMonth: boolean,
   percent: number,
-  opts?: { reuseId?: string; minAmount?: number },
+  opts?: { reuseId?: string },
 ): Expense[] {
   const liveIds = new Set(entries.map((e) => e.id))
   const cleaned = expenses.filter((e) => {
@@ -144,8 +119,7 @@ export function upsertCycleSavings(
   })
   if (!saveThisMonth) return cleaned
 
-  const minAmount = opts?.minAmount ?? 0
-  const amount = savingsAmountFor(entry.amount, percent, minAmount)
+  const amount = savingsAmountFor(entry.amount, percent)
   if (amount <= 0) return cleaned
 
   const row: Expense = {
@@ -153,7 +127,7 @@ export function upsertCycleSavings(
     amount,
     category: 'savings',
     kind: 'savings',
-    note: savingsNote(percent, { minAmount, amount }),
+    note: savingsNote(percent),
     date: entry.receivedOn,
     createdAt: new Date().toISOString(),
     revenueEntryId: entry.id,

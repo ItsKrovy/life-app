@@ -91,7 +91,7 @@ const checks: Array<[string, boolean]> = [
   ["leftover is unused planned spend", (view.leftover?.amount ?? -1) >= 0],
   ["can spend matches leftover", view.canSpend === view.leftover?.amount],
   ["latest expense is the food row", view.latestExpense?.id === "exp-1"],
-  ["self-tax accrued 10% of spend", view.selfTax.accrued === 40_000],
+  ["self-tax accrued 15% of spend", view.selfTax.accrued === 60_000],
   ["tracking defaults on", view.trackingEnabled === true],
   ["snapshot includes raw expenses", snapshot.spend.expenses.length === 1],
   ["snapshot action log defaults empty", snapshot.actionLog.entries.length === 0],

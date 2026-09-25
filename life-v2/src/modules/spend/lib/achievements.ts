@@ -54,7 +54,7 @@ export const ACHIEVEMENT_CATEGORIES: Array<{
 }> = [
   { id: 'discipline', title: 'Daily discipline', blurb: 'Stay under the line' },
   { id: 'recovery', title: 'Recovery & zero days', blurb: '₮0 days and bounce-backs' },
-  { id: 'self-tax', title: 'Self-tax pot', blurb: 'The 10% system' },
+  { id: 'self-tax', title: 'Self-tax pot', blurb: 'The 15% system' },
   { id: 'savings', title: 'Savings transfers', blurb: 'Park money for later' },
   { id: 'cycles', title: 'Cycle management', blurb: 'Payday windows' },
   { id: 'logging', title: 'Expense tracking', blurb: 'Keep the books' },
@@ -673,7 +673,7 @@ export function evaluateAchievements(
     a('half-month-freeze', 'Half-Month Freeze', '15 total ₮0 days in a single calendar month', 3, 'recovery', halfMonthFreeze),
 
     // Category 3 — Self-tax
-    a('tax-collector', 'Tax Collector', 'Paid your first 10% self-tax entry into the pot', 1, 'self-tax', taxPaid > 0),
+    a('tax-collector', 'Tax Collector', 'Paid your first 15% self-tax entry into the pot', 1, 'self-tax', taxPaid > 0),
     a('under-the-pot', 'Under the Pot', 'Finished a cycle below the self-tax planning pot limit', 1, 'self-tax', closed.some((c) => c.spendable > 0 && c.spend < c.spendable)),
     a('pot-seedling', 'Pot Seedling', 'Accumulated ₮1,000 in your self-tax pot', 1, 'self-tax', taxGenerated >= 1_000),
     a('first-tithe', 'First Tithe', 'Taxed yourself ₮5,000 across multiple entries', 1, 'self-tax', taxGenerated >= 5_000 && spendRows.length >= 2),
@@ -692,7 +692,7 @@ export function evaluateAchievements(
     a('tax-mastermind', 'Tax Mastermind', 'Generated over ₮10,000,000 total in lifetime self-tax pot accumulation', 3, 'self-tax', taxGenerated >= 10_000_000),
 
     // Category 4 — Savings
-    a('sent-to-savings', 'Sent to Savings', 'Made your first official savings transfer from the 10% pot', 1, 'savings', totalSaved > 0),
+    a('sent-to-savings', 'Sent to Savings', 'Made your first official savings transfer from the 15% pot', 1, 'savings', totalSaved > 0),
     a('first-deposit', 'First Deposit', 'Transferred 10% of cycle balance directly into long-term savings', 1, 'savings', cycles.some((c) => c.cycleStartSavings)),
     a('savings-starter', 'Savings Starter', 'Parked ₮10,000 into savings in a single transfer', 1, 'savings', savingsRows.some((e) => e.amount >= 10_000)),
     a('parked-and-locked', 'Parked & Locked', 'Successfully closed 1 cycle savings transfer', 1, 'savings', closed.some((c) => c.saved > 0)),
@@ -785,7 +785,7 @@ export function evaluateAchievements(
     a('ninja-recovery', 'Ninja Recovery', 'Over-spent by >50% of daily limit, then recovered in 24 hours with a ₮0 day', 2, 'secret', someSeq(days, 2, (w) => w[0]!.severeOver && w[1]!.spend <= 0), true),
     a('double-double', 'Double Double', '2 consecutive ₮0 days followed by 2 days at exactly 50% daily limit', 2, 'secret', someSeq(days, 4, (w) => w[0]!.spend <= 0 && w[1]!.spend <= 0 && halfLimit(w[2]!) && halfLimit(w[3]!)), true),
     a('tax-engine', 'Tax Engine', 'Taxed yourself over ₮50,000 in a single day without going over daily limit', 2, 'secret', days.some((d) => d.taxGenerated > 50_000 && d.underLimit), true),
-    a('surplus-pot-combo', 'Surplus Pot Combo', 'Transferred both surplus balance AND 10% pot to savings on cycle end', 2, 'secret', cycles.some((c) => c.cycleStartSavings && c.cycleStartSelfTax), true),
+    a('surplus-pot-combo', 'Surplus Pot Combo', 'Transferred both surplus balance AND 15% pot to savings on cycle end', 2, 'secret', cycles.some((c) => c.cycleStartSavings && c.cycleStartSelfTax), true),
     a('perfect-storm', 'The Perfect Storm', 'Ended cycle with >20% surplus, 10+ ₮0 days, and 0 over-limit warnings', 3, 'secret', closed.some((c) => c.spendable > 0 && c.remaining > c.spendable * 0.2 && c.zeroDays >= 10 && c.overLimitDays === 0), true),
     a('financial-zen', 'Financial Zen', 'Maintained a 30-day streak of under-limit spending while saving 15%+ to pot', 3, 'secret', longestUnder >= 30 && cycles.some((c) => c.salary > 0 && c.saved >= c.salary * 0.15), true),
   ]

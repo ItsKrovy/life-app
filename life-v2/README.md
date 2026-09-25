@@ -25,7 +25,7 @@ Amber means an action is due. Red means overdue bills, a shortfall, or overspend
 ## Two todo features
 
 - **Monthly interest:** at the top of Spending (also Home), enter actual credited interest. Outstanding months remain until recorded, including months when the app was closed. Enrollment starts with the first month using v2; no historical obligations are invented before that month. Zero interest is allowed.
-- **Payday savings:** a reminder appears only after a new cycle is recorded and suggests ₮150,000 plus self-tax. A credited bank SMS whose remarks contain case-sensitive `GOOGLE` starts that cycle automatically; the configured payday alone does not show the reminder. Enter the amount actually transferred. Cycles within seven days of payday use a stable payday-based receipt identity; other cycles get their own identity.
+- **Payday savings:** a reminder appears only after a new cycle is recorded and suggests 10% of that cycle's balance plus self-tax. A credited bank SMS whose remarks contain case-sensitive `GOOGLE` starts that cycle automatically; the configured payday alone does not show the reminder. Enter the amount actually transferred. Cycles within seven days of payday use a stable payday-based receipt identity; other cycles get their own identity.
 
 Each completion is one persistent Savings ledger entry. It updates Savings balance and, for interest, total logged interest. It does not move money at a bank or deduct Spending a second time. Ordinary automatic savings reservations retain the original app behavior. All reminder amounts are MNT, the Savings account currency.
 
@@ -39,7 +39,7 @@ npm test
 npm run build
 ```
 
-The suite includes eight new reminder scenarios for month/payday boundaries, missed periods, leap years, early cycles, validation, reloads, and concurrent device merges. One inherited archive-test expectation was corrected: 2,400,000 minus 150,000 savings and 3,000 self-tax is 2,247,000.
+The suite includes eight new reminder scenarios for month/payday boundaries, missed periods, leap years, early cycles, validation, reloads, and concurrent device merges. One inherited archive-test expectation was corrected: 2,400,000 minus 240,000 savings (10%) and 3,000 self-tax is 2,157,000.
 
 Browser verification covers reminder submission and reload, actual Savings totals, chart period selection, light/dark mode, six app routes, and 390/768/1440px layouts. Live database writes and production deployment are not part of local verification.
 

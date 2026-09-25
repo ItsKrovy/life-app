@@ -79,7 +79,7 @@ function ReminderRow({
         <p>
           {interest
             ? "Check your savings interest and record the amount received."
-            : `Have you sent ${formatMoney(reminder.suggestedAmount, currency)} to savings? ₮150,000 + self-tax.`}
+            : `Have you sent ${formatMoney(reminder.suggestedAmount, currency)} to savings? That's this cycle's savings percent plus self-tax.`}
         </p>
       </div>
       <div className="v2-reminder-entry">

@@ -32,7 +32,6 @@ import {
   recalculateHardLimit,
 } from "../lib/revenue";
 import {
-  resolveSaveMinAmount,
   resolveSavePercent,
   upsertCycleSavings,
 } from "../lib/savings";
@@ -544,12 +543,10 @@ export function useSetSaveThisMonth() {
   return useStoreMutation(async (saveThisMonth: boolean) => {
     await updateAppData((d) => {
       const savePercent = resolveSavePercent(d.revenue);
-      const saveMinAmount = resolveSaveMinAmount(d.revenue);
       const revenue: RevenueConfig = {
         ...d.revenue,
         saveThisMonth,
         savePercent,
-        saveMinAmount,
       };
       const entry = latestRevenue(revenue);
       const expenses = entry
@@ -559,7 +556,6 @@ export function useSetSaveThisMonth() {
             entry,
             saveThisMonth,
             savePercent,
-            { minAmount: saveMinAmount },
           )
         : d.expenses;
       if (!entry || !revenue.endDate) {

@@ -82,8 +82,8 @@ export interface RevenueConfig {
   /** Percent of earnings to reserve. Defaults to 10. */
   savePercent?: number
   /**
-   * Floor on the cycle savings transfer (₮). New cycles use MIN_SAVE_AMOUNT.
-   * Omitted on older documents — those keep percent-only.
+   * Older cycles stored a flat savings amount here. It is not applied;
+   * the transfer is `savePercent` of the balance.
    */
   saveMinAmount?: number
   /**
@@ -123,11 +123,11 @@ export interface AppSettings {
   smsSender?: string
 }
 
-/** Running “tax myself” pot — 10% of spends, paid when you choose. */
+/** Running “tax myself” pot — 15% of spends, paid when you choose. */
 export interface SelfTax {
   /** Punishment not yet sent to savings. */
   accrued: number
-  /** Percent of each spend collected. Defaults to 10. */
+  /** Percent of each spend collected. Defaults to 15. */
   rate: number
 }
 
@@ -202,9 +202,7 @@ export const DEFAULT_DAILY_LIMIT = 0
 export const DEFAULT_CURRENCY = 'MNT'
 export const DEFAULT_PAYDAY = 22
 export const DEFAULT_SAVE_PERCENT = 10
-/** Cycle savings is max(10%, this). */
-export const MIN_SAVE_AMOUNT = 150_000
-export const DEFAULT_SELF_TAX_RATE = 10
+export const DEFAULT_SELF_TAX_RATE = 15
 
 export function isTrackingEnabled(
   settings?: Pick<AppSettings, 'trackingEnabled'> | null,

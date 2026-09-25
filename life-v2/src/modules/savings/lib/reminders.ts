@@ -5,7 +5,10 @@ import {
   startOfMonth,
 } from "date-fns";
 import type { AppData } from "@/modules/spend/types";
-import { MIN_SAVE_AMOUNT } from "@/modules/spend/types";
+import {
+  resolveSavePercent,
+  savingsAmountFor,
+} from "@/modules/spend/lib/savings";
 import {
   lastPaydayOnOrBefore,
   nextPaydayAfter,
@@ -75,7 +78,7 @@ export function pendingSavingsReminders(
         dueDate: entry.receivedOn,
         label: `Cycle · ${format(new Date(`${entry.receivedOn}T12:00:00`), "MMM d")}`,
         suggestedAmount:
-          MIN_SAVE_AMOUNT +
+          savingsAmountFor(entry.amount, resolveSavePercent(cycle.revenue)) +
           Math.max(0, cycle.revenue.selfTaxDeducted ?? cycle.selfTax.accrued),
       });
     }

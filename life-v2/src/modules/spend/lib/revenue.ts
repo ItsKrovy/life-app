@@ -210,7 +210,7 @@ export interface SurvivalSnapshot {
   awaitingRevenue: boolean
   saveThisMonth: boolean
   savePercent: number
-  /** Percent (or savePercent) reserved from the recorded balance, floored by saveMinAmount. */
+  /** Percent of the recorded balance reserved for savings. */
   savingsReserved: number
   /**
    * Planning pot: balance after savings, self-tax, and payday keep.

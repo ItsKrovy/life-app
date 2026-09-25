@@ -208,7 +208,7 @@ const checks: Array<[string, boolean]> = [
   ["stacking plan keeps the even-split when it is tighter", stackingDailyPlan(30_000, 40_000) === 30_000],
   ["quiet window still spreads today's overspend", todayOnly[0]!.averageDaily === 250_000],
   ["quiet window day 1 is today-only span", todayOnly[0]!.averagedOver === 1],
-  ["self-tax on overspend is 10%", recover.data.selfTax.accrued === 3_000],
+  ["self-tax on overspend is 15%", recover.data.selfTax.accrued === 4_500],
   ["payday keep holds 200k out of remaining", keepSnap.remaining === 500_000],
   ["payday keep lowers the daily limit", keepLimit === 50_000],
   ["without keep, 300k needs 2 zero days", noKeepRecover === 2],

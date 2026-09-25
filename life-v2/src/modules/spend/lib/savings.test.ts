@@ -1,7 +1,6 @@
 /**
  * Run: npx tsx src/modules/spend/lib/savings.test.ts
  */
-import { MIN_SAVE_AMOUNT } from '../types'
 import {
   paydayKeep,
   planningAmount,
@@ -14,40 +13,32 @@ import {
 const keepCfg = { saveThisMonth: false, paydayKeep: 200_000 }
 
 const checks: Array<[string, boolean]> = [
-  ['flat 150k above amount', savingsAmountFor(2_400_000, 10, MIN_SAVE_AMOUNT) === 150_000],
-  ['flat 150k below amount uses amount', savingsAmountFor(1_200_000, 10, MIN_SAVE_AMOUNT) === 150_000],
-  ['flat 150k below balance uses balance', savingsAmountFor(100_000, 10, MIN_SAVE_AMOUNT) === 100_000],
-  ['no floor uses flat min', savingsAmountFor(1_500_000, 10, 0) === 150_000],
+  ['10% of 2.4M', savingsAmountFor(2_400_000, 10) === 240_000],
+  ['10% of 1.2M', savingsAmountFor(1_200_000, 10) === 120_000],
+  ['10% of 100k', savingsAmountFor(100_000, 10) === 10_000],
+  ['15% of 1.5M', savingsAmountFor(1_500_000, 15) === 225_000],
+  ['percent cannot exceed the balance', savingsAmountFor(50_000, 200) === 50_000],
   [
-    'reserve uses stored min',
+    'stored floor is ignored',
     savingsReserve(1_200_000, {
       saveThisMonth: true,
       savePercent: 10,
-      saveMinAmount: MIN_SAVE_AMOUNT,
-    }) === 150_000,
+      saveMinAmount: 150_000,
+    }) === 120_000,
   ],
   [
-    'legacy cycle without min stays 15%',
-    savingsReserve(1_500_000, { saveThisMonth: true, savePercent: 15 }) === 150_000,
+    'legacy cycle without a floor stays on its percent',
+    savingsReserve(1_500_000, { saveThisMonth: true, savePercent: 15 }) === 225_000,
   ],
   [
-    'spendable after 150k floor',
+    'spendable after 10%',
     spendableAmount(1_200_000, {
       saveThisMonth: true,
       savePercent: 10,
-      saveMinAmount: MIN_SAVE_AMOUNT,
-    }) === 1_050_000,
+      saveMinAmount: 150_000,
+    }) === 1_080_000,
   ],
-  [
-    'note names the floor when it binds',
-    savingsNote(10, { minAmount: MIN_SAVE_AMOUNT, amount: 150_000 }) ===
-      'Send to savings (₮150,000 min)',
-  ],
-  [
-    'note keeps percent when above the floor',
-    savingsNote(10, { minAmount: MIN_SAVE_AMOUNT, amount: 240_000 }) ===
-      'Send to savings (₮150,000 min)',
-  ],
+  ['note names the percent', savingsNote(10) === 'Send to savings (10%)'],
   ['payday keep ignores junk', paydayKeep({ paydayKeep: -1 }) === 0],
   [
     'spendable ignores payday keep (cash still on the account)',
@@ -62,13 +53,13 @@ const checks: Array<[string, boolean]> = [
     planningAmount(100_000, { paydayKeep: 200_000 }) === 0,
   ],
   [
-    'planning stacks keep after the savings floor',
+    'planning stacks keep after the percent',
     planningAmount(1_200_000, {
       saveThisMonth: true,
       savePercent: 10,
-      saveMinAmount: MIN_SAVE_AMOUNT,
+      saveMinAmount: 150_000,
       paydayKeep: 200_000,
-    }) === 850_000,
+    }) === 880_000,
   ],
 ]
 
@@ -86,4 +77,4 @@ if (failed) {
   console.error(`\n${failed} check(s) failed`)
   process.exit(1)
 }
-console.log('\n✅ Savings floor checks passed')
+console.log('\n✅ Savings percent checks passed')

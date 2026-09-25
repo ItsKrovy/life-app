@@ -356,7 +356,7 @@ function isTaxableCheck(): boolean {
     id: "t1",
   });
   const logs = diffActionLogs(prev, added.data, { source: "sms" });
-  return (logs[0]?.amounts?.selfTax ?? 0) === 1_000;
+  return (logs[0]?.amounts?.selfTax ?? 0) === 1_500;
 }
 
 let failed = 0;

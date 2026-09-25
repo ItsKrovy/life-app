@@ -248,7 +248,6 @@ export function CycleStartDialog({
         {step === 'savings' && (
           <SavingsStep
             percent={preview.savePercent}
-            minAmount={preview.saveMinAmount}
             amount={preview.potentialSavings}
             currency={currency}
             accountNumber={savingsAccount}
@@ -374,7 +373,6 @@ function BackRow({
 
 function SavingsStep({
   percent,
-  minAmount,
   amount,
   currency,
   accountNumber,
@@ -383,7 +381,6 @@ function SavingsStep({
   onNo,
 }: {
   percent: number
-  minAmount: number
   amount: number
   currency: string
   accountNumber?: string
@@ -391,8 +388,6 @@ function SavingsStep({
   onYes: () => void
   onNo: () => void
 }) {
-  const belowMin = minAmount > 0 && amount < minAmount
-  const atMin = minAmount > 0 && amount === minAmount
   return (
     <>
       <div className="cycle-dialog-icon">
@@ -403,11 +398,7 @@ function SavingsStep({
         <strong>{formatMoney(amount, currency)}</strong>
       </p>
       <p className="muted">
-        {belowMin
-          ? `Yes deducts the whole balance — below the ${formatMoney(minAmount, currency)} national-savings minimum.`
-          : atMin
-            ? `Yes deducts the ${formatMoney(minAmount, currency)} national-savings minimum (${percent}% would be less) and logs the transfer.`
-            : `Yes deducts ${percent}% (minimum ${formatMoney(minAmount, currency)}) from this starting balance and logs the transfer.`}{' '}
+        {`Yes deducts ${percent}% from this starting balance and logs the transfer.`}{' '}
         If you already sent it and typed what&apos;s left in the bank, tap No.
       </p>
       <CycleAccountCopy accountNumber={accountNumber ?? ''} />
@@ -616,13 +607,7 @@ function ConfirmStep({
         </li>
         {preview.savingsAmount > 0 && (
           <li>
-            <span>
-              Savings{' '}
-              {preview.saveMinAmount > 0 &&
-              preview.savingsAmount <= preview.saveMinAmount
-                ? `${formatMoney(preview.saveMinAmount, currency)} min`
-                : `${preview.savePercent}%`}
-            </span>
+            <span>Savings {preview.savePercent}%</span>
             <span>−{formatMoney(preview.savingsAmount, currency)}</span>
           </li>
         )}

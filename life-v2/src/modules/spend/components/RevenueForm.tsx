@@ -146,8 +146,8 @@ export function RevenueForm({
           </p>
         ) : (
           <p className="form-hint">
-            Next you&apos;ll be asked about savings (₮150,000 flat,
-            self-tax), and any pending loan. No on the
+            Next you&apos;ll be asked about savings (10% of what you typed),
+            self-tax, and any pending loan. No on the
             last step cancels everything.
           </p>
         )}

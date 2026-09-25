@@ -227,7 +227,7 @@ export function SettingsPage() {
           <h2>Current balance / end date</h2>
           <p className="muted settings-desc">
             Saving a new balance opens a few Yes/No questions: whether to
-            subtract ₮150,000 flat and self-tax from the number you typed (only if that
+            subtract 10% savings and self-tax from the number you typed (only if that
             number still includes them), and whether a loan is still pending.
             The last step shows the final starting balance — No cancels
             everything. Daily spending and leftover reset, wishlist goals
@@ -261,13 +261,7 @@ export function SettingsPage() {
               <>
                 {' '}
                 Saving{' '}
-                <strong>
-                  {revenueConfig.savePercent ?? 10}%
-                  {(revenueConfig.saveMinAmount ?? 0) > 0
-                    ? ` or ₮${(revenueConfig.saveMinAmount ?? 0).toLocaleString('en-US')} min`
-                    : ''}
-                </strong>{' '}
-                this cycle.
+                <strong>{revenueConfig.savePercent ?? 10}%</strong> this cycle.
               </>
             )}
             {(revenueConfig?.paydayKeep ?? 0) > 0 && (

@@ -345,14 +345,7 @@ function ActiveSurvivalCard({
           {survival.savingsReserved > 0
             ? ` (${formatMoney(survival.savingsReserved, currency)})`
             : ""}{" "}
-          this cycle
-          {survival.savingsReserved > 0 &&
-          Math.round(
-            (survival.balance ?? 0) * (survival.savePercent / 100),
-          ) < survival.savingsReserved
-            ? ` — ${formatMoney(survival.savingsReserved, currency)} national-savings minimum`
-            : ""}
-          . Change that when you start a new cycle in Settings.
+          this cycle. Change that when you start a new cycle in Settings.
         </p>
       )}
       {survival.paydayKeep > 0 && (

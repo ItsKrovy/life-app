@@ -80,11 +80,11 @@ test("new cycle triggers a transfer reminder and uses one receipt near payday", 
     (r) => r.kind === "transfer",
   );
   assert.equal(early.length, 1);
-  assert.equal(early[0].suggestedAmount, 162000);
+  assert.equal(early[0].suggestedAmount, 112000);
   const paidEarly = recordSavingsReminder(
     settings,
     early[0],
-    162000,
+    112000,
     "2026-09-20",
   );
   assert.equal(

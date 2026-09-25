@@ -3,7 +3,6 @@ import {
   DEFAULT_SAVE_PERCENT,
   isSavingsExpense,
   isSelfTaxExpense,
-  MIN_SAVE_AMOUNT,
   type AppData,
   type CycleArchive,
   type Expense,
@@ -41,14 +40,13 @@ export function cycleStartPreview(
   answers: { sentSavings: boolean; sentSelfTax: boolean },
 ): CycleStartPreview {
   const savePercent = DEFAULT_SAVE_PERCENT
-  const saveMinAmount = MIN_SAVE_AMOUNT
   const selfTaxAccrued = resolveSelfTax(data.selfTax).accrued
-  const potentialSavings = savingsAmountFor(amount, savePercent, saveMinAmount)
+  const potentialSavings = savingsAmountFor(amount, savePercent)
   const savingsAmount = answers.sentSavings ? potentialSavings : 0
   const selfTaxAmount = answers.sentSelfTax ? selfTaxAccrued : 0
   return {
     savePercent,
-    saveMinAmount,
+    saveMinAmount: 0,
     savingsAmount,
     potentialSavings,
     selfTaxAccrued,
@@ -121,7 +119,6 @@ export function applyNewBalance(data: AppData, input: NewBalanceInput): AppData 
   const today = startOfDay(now)
   const receivedOn = input.receivedOn ?? format(today, 'yyyy-MM-dd')
   const savePercent = DEFAULT_SAVE_PERCENT
-  const saveMinAmount = MIN_SAVE_AMOUNT
   const preview = cycleStartPreview(input.amount, data, {
     sentSavings: input.saveThisMonth,
     sentSelfTax: Boolean(input.paySelfTax),
@@ -155,7 +152,6 @@ export function applyNewBalance(data: AppData, input: NewBalanceInput): AppData 
       setupMode: 'balance',
       saveThisMonth: input.saveThisMonth,
       savePercent,
-      saveMinAmount,
       selfTaxDeducted: preview.selfTaxAmount > 0 ? preview.selfTaxAmount : undefined,
       paydayKeep: paydayKeep(data.revenue) || undefined,
     },
@@ -171,7 +167,7 @@ export function applyNewBalance(data: AppData, input: NewBalanceInput): AppData 
       entry,
       input.saveThisMonth,
       savePercent,
-      { reuseId: reuseSavingsId, minAmount: saveMinAmount },
+      { reuseId: reuseSavingsId },
     )
     expenses = upsertCycleSelfTax(
       expenses,

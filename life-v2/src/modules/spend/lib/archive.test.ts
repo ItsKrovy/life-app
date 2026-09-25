@@ -228,42 +228,42 @@ const checks = [
   ],
   ["self-tax accrued kept when not sent", next.selfTax.accrued === 3_000],
   ["self-tax accrued clears when sent", paid.selfTax.accrued === 0],
-  ["self-tax rate kept", next.selfTax.rate === 10],
+  ["self-tax rate is 15%", next.selfTax.rate === 15],
   [
-    "preview savings flat 150k of entered",
-    previewBoth.savingsAmount === 150_000,
+    "preview savings is 10% of entered",
+    previewBoth.savingsAmount === 240_000,
   ],
   [
-    "preview floors 10% to 150k min",
+    "preview uses 10% with no floor",
     cycleStartPreview(1_200_000, cycle, {
       sentSavings: true,
       sentSelfTax: false,
-    }).savingsAmount === 150_000,
+    }).savingsAmount === 120_000,
   ],
-  ["new cycle stores 150k min", next.revenue.saveMinAmount === 150_000],
+  ["new cycle does not store a savings floor", next.revenue.saveMinAmount == null],
   [
-    "floored cycle logs 150k not 10%",
+    "cycle logs 10% not a flat amount",
     applyNewBalance(fresh, {
       amount: 1_200_000,
       endDate: "2026-09-01",
       saveThisMonth: true,
       now,
-    }).expenses[0]?.amount === 150_000,
+    }).expenses[0]?.amount === 120_000,
   ],
   ["preview self-tax uses accrued", previewBoth.selfTaxAmount === 3_000],
-  // 2,400,000 − 150,000 savings − 3,000 self-tax.
-  ["preview final deducts both", previewBoth.finalBalance === 2_247_000],
+  // 2,400,000 − 240,000 savings − 3,000 self-tax.
+  ["preview final deducts both", previewBoth.finalBalance === 2_157_000],
   [
     "preview neither leaves full amount",
     previewNeither.finalBalance === 2_400_000,
   ],
   [
     "paid cycle deducts self-tax from spendable",
-    spendableAmount(2_400_000, paid.revenue) === 2_247_000,
+    spendableAmount(2_400_000, paid.revenue) === 2_157_000,
   ],
   [
     "unpaid cycle does not deduct self-tax",
-    spendableAmount(2_400_000, next.revenue) === 2_250_000,
+    spendableAmount(2_400_000, next.revenue) === 2_160_000,
   ],
   [
     "cycle-start self-tax is not daily spend",
@@ -293,7 +293,7 @@ const checks = [
   ["same-day correction reuses savings id", sameDaySavings?.id === "sav-today"],
   [
     "same-day correction updates savings amount",
-    sameDaySavings?.amount === 150_000,
+    sameDaySavings?.amount === 240_000,
   ],
   [
     "legacy documents get empty archives",
@@ -305,9 +305,9 @@ const checks = [
     trackingOff.settings.trackingEnabled === true,
   ],
   [
-    "legacy 15% self-tax becomes 10%",
-    normalizeAppData({ selfTax: { accrued: 100, rate: 15 } }).selfTax.rate ===
-      10,
+    "stored self-tax rate becomes 15%",
+    normalizeAppData({ selfTax: { accrued: 100, rate: 10 } }).selfTax.rate ===
+      15,
   ],
   [
     "legacy docs default tracking on",
