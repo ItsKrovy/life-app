@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   buildMobileSnapshot,
+  buildSpendView,
   buildRealtimePayload,
 } from "../../spend/lib/mobile-snapshot";
 import { createDefaultAppData } from "../../spend/types";
+import { recordPayment } from "./calc";
 import { createDefaultSubscriptionsData, type Bill } from "./types";
 const bill: Bill = {
   id: "power",
@@ -109,4 +111,30 @@ test("mobile carries optional occurrence marker and server-computed marked advic
   assert.equal(withPeriod.bills?.items[0].periodEnd, "2026-08-31");
   assert.equal(withPeriod.spend.billAdvice?.marked[0].periodStart, "2026-08-01");
   assert.equal(withPeriod.spend.billAdvice?.next?.periodEnd, "2026-08-31");
+});
+
+
+test("mobile and web share arrears, payment reconciliation, and cycle-limited funding", () => {
+  const now = new Date(2026, 8, 19, 8);
+  const spend = { ...createDefaultAppData(),
+    revenue: { payday: 22, entries: [{ id: "income", amount: 500000, receivedOn: "2026-09-19", createdAt: now.toISOString() }],
+      endDate: "2026-09-21", spendFrom: "2026-09-19", setupMode: "balance" as const, saveThisMonth: false },
+    budget: { dailyLimit: 10000, updatedAt: now.toISOString() },
+  };
+  const subscriptions = { ...createDefaultSubscriptionsData(), bills: [{ ...bill, amount: 40000, nextDue: "2026-09-29" }] };
+  const snapshot = buildMobileSnapshot({ spend, subscriptions, now });
+  const web = buildSpendView(spend, now, subscriptions);
+  assert.deepEqual(snapshot.spend.billAdvice, web.billAdvice);
+  assert.equal(web.billAdvice?.fundingEnd, "2026-09-21");
+  assert.equal(web.billAdvice?.fundingDays, 2);
+  assert.equal(web.billAdvice?.marked[0].achievableByDue, false);
+  const arrears = { ...subscriptions, bills: [{ ...bill, nextDue: "2026-07-20" }] };
+  const before = buildMobileSnapshot({ spend, subscriptions: arrears, now });
+  assert.equal(before.spend.billAdvice?.markedCount, 3);
+  assert.equal(before.spend.billAdvice?.markedTotal, before.spend.billAdvice?.dueSoonTotal);
+  const paid = recordPayment(arrears, bill.id, bill.amount, "2026-09-19", "2026-07-20");
+  const after = buildMobileSnapshot({ spend, subscriptions: { ...paid, bills: arrears.bills }, now });
+  assert.equal(after.spend.billAdvice?.markedCount, 2);
+  assert.equal(after.bills?.items[0].nextDue, "2026-08-20");
+  assert.equal(after.spend.billAdvice?.next?.nextDue, "2026-08-20");
 });

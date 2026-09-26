@@ -4,6 +4,7 @@ import { BillEditor, PaymentRecorder } from "./bill-editor";
 import { formatPeriod, servicePeriod, suggestedServiceWindow } from "./lib/period";
 import {
   AUTO_COVER_HORIZON_DAYS,
+  billAdvice,
   isBillAutoCovered,
   isBillCovered,
 } from "./lib/advice";
@@ -90,11 +91,8 @@ export function SubscriptionsPage() {
   }, []);
   const active = data.bills.filter((b) => !b.paused);
   const monthly = monthlyCost(active);
-  const overdue = active.filter((b) => b.nextDue < today);
-  const soon = active.filter(
-    (b) => daysUntil(b.nextDue, today) >= 0 &&
-      daysUntil(b.nextDue, today) <= AUTO_COVER_HORIZON_DAYS,
-  );
+  const occurrenceAdvice = billAdvice(data, null, today);
+  const overdue = occurrenceAdvice.marked.filter((b) => b.daysUntil < 0);
   const paid = data.payments
     .filter((p) => p.paidOn.slice(0, 7) === today.slice(0, 7))
     .reduce((sum, p) => sum + p.amount, 0);
@@ -163,13 +161,13 @@ export function SubscriptionsPage() {
           },
           {
             label: `Due in ${AUTO_COVER_HORIZON_DAYS} days`,
-            value: displayEstimate(soon.reduce((s, b) => s + billAmount(b), 0)),
-            detail: `${soon.length} upcoming payment${soon.length === 1 ? "" : "s"}`,
+            value: occurrenceAdvice.dueSoonTotal === null ? "Estimate unavailable" : displayEstimate(occurrenceAdvice.dueSoonTotal),
+            detail: `${occurrenceAdvice.dueSoonCount} unpaid occurrence${occurrenceAdvice.dueSoonCount === 1 ? "" : "s"}, including overdue`,
           },
           {
             label: "Overdue",
             value: String(overdue.length),
-            detail: `${displayEstimate(overdue.reduce((s, b) => s + billAmount(b), 0))} · oldest unpaid cycles`,
+            detail: `${displayEstimate(overdue.reduce((s, b) => s + b.amount, 0))} · unpaid occurrences`,
           },
           {
             label: "Paid this month",

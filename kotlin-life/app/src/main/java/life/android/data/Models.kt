@@ -436,7 +436,7 @@ fun MobileSnapshot.expenseById(id: String): Expense? {
 data class BillSummary(
     val id: String,
     val name: String,
-    val amount: Double,
+    val amount: Double?,
     val nextDue: String,
     val periodStart: String? = null,
     val periodEnd: String? = null,
@@ -446,7 +446,7 @@ data class BillSummary(
 data class MarkedBillAdvice(
     val id: String,
     val name: String,
-    val amount: Double,
+    val amount: Double?,
     val nextDue: String,
     val daysUntil: Int = 0,
     val allocated: Double? = null,
@@ -456,6 +456,7 @@ data class MarkedBillAdvice(
     val coverage: String = "unknown",
     val periodStart: String? = null,
     val periodEnd: String? = null,
+    val occurrenceId: String? = null,
 )
 
 @Serializable
@@ -470,7 +471,7 @@ data class BillAdvice(
     val asOf: String,
     val through: String,
     val next: BillSummary? = null,
-    val dueSoonTotal: Double = 0.0,
+    val dueSoonTotal: Double? = 0.0,
     val dueSoonCount: Int = 0,
     val overdueCount: Int = 0,
     val leftover: Double? = null,
@@ -484,6 +485,8 @@ data class BillAdvice(
     val zeroSpendDays: Int? = null,
     val dailyPlan: Double? = null,
     val fxStatus: FxStatus? = null,
+    val fundingEnd: String? = null,
+    val fundingDays: Int? = null,
 )
 
 @Serializable

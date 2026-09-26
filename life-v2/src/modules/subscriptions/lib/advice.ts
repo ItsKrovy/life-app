@@ -1,6 +1,8 @@
-import { advanceDue, billAmount, daysUntil, todayKey } from "./calc";
+import { billAmount, daysUntil, todayKey, occurrenceId, unpaidOccurrences, unpaidSchedules } from "./calc";
 import { servicePeriod } from "./period";
-import type { Bill, SubscriptionsData } from "./types";
+import { validDate, type Bill, type SubscriptionsData } from "./types";
+
+export type BillFundingWindow = { endDate: string; remaining: number; recoveryDeficit?: number };
 
 function periodFields(bill: Bill) {
   const period = servicePeriod(bill);
@@ -27,28 +29,19 @@ export function billAdvice(
   today = todayKey(),
   currency = "MNT",
   dailyPlan?: number | null,
+  funding?: BillFundingWindow | null,
 ) {
-  const active = data.bills.filter((b) => !b.paused).sort(
-    (a, b) => a.nextDue.localeCompare(b.nextDue) || a.id.localeCompare(b.id),
-  );
+  const active = unpaidSchedules(data);
   const end = new Date(`${today}T00:00:00Z`);
   end.setUTCDate(end.getUTCDate() + AUTO_COVER_HORIZON_DAYS);
   const through = end.toISOString().slice(0, 10);
-  let dueSoonTotal = 0;
-  let dueSoonCount = 0;
-  let overdueCount = 0;
-  for (const bill of active) {
-    let occurrence: Bill = bill;
-    while (occurrence.nextDue <= through) {
-      const amount = billAmount(bill);
-      if (Number.isFinite(amount)) dueSoonTotal += Math.max(0, amount);
-      dueSoonCount++;
-      if (occurrence.nextDue < today) overdueCount++;
-      occurrence = { ...occurrence, nextDue: advanceDue(occurrence) };
-    }
-  }
-
-  const markedBills = active.filter((bill) => isBillCovered(bill, today));
+  const occurrences = unpaidOccurrences(data, through);
+  const dueSoon = occurrences.filter((bill) => bill.nextDue <= through);
+  const dueSoonTotal = dueSoon.every((bill) => Number.isFinite(billAmount(bill)))
+    ? dueSoon.reduce((sum, bill) => sum + Math.max(0, billAmount(bill)), 0) : null;
+  const dueSoonCount = dueSoon.length;
+  const overdueCount = dueSoon.filter((bill) => bill.nextDue < today).length;
+  const markedBills = occurrences;
   const amountsKnown = markedBills.every((bill) => Number.isFinite(billAmount(bill)));
   const rawLeftover = leftover !== null && Number.isFinite(leftover)
     ? Math.max(0, leftover) : null;
@@ -62,8 +55,11 @@ export function billAdvice(
     ? null : Math.max(0, markedTotal - rawLeftover);
   const trustedPlan = Number.isFinite(dailyPlan) && (dailyPlan ?? 0) > 0
     ? Math.max(0, dailyPlan!) : null;
+  const fundingKnown = !!funding && validDate(funding.endDate) && Number.isFinite(funding.remaining);
+  const fundingDays = fundingKnown ? Math.max(0, daysUntil(funding!.endDate, today)) : null;
+  const recoveryDeficit = Math.max(0, funding?.recoveryDeficit ?? 0);
   const zeroSpendDays = shortfall && trustedPlan
-    ? Math.ceil(shortfall / trustedPlan) : shortfall === 0 ? 0 : null;
+    ? Math.ceil((shortfall + recoveryDeficit) / trustedPlan) : shortfall === 0 ? 0 : null;
 
   let remaining = rawLeftover ?? 0;
   let cumulativeShortfall = 0;
@@ -76,16 +72,20 @@ export function billAdvice(
     if (itemShortfall !== null) cumulativeShortfall += itemShortfall;
     const itemZeroSpendDays = itemShortfall === null ? null
       : cumulativeShortfall === 0 ? 0
-      : trustedPlan ? Math.ceil(cumulativeShortfall / trustedPlan) : null;
+      : trustedPlan ? Math.ceil((cumulativeShortfall + recoveryDeficit) / trustedPlan) : null;
     const until = daysUntil(bill.nextDue, today);
     const coverage: CoverageState = allocated === null ? "unknown"
       : allocated >= amount ? "covered" : allocated > 0 ? "partial" : "shortfall";
     return {
-      id: bill.id, name: bill.name.slice(0, 100), amount,
+      id: bill.id, occurrenceId: occurrenceId(bill.id, bill.nextDue), name: bill.name.slice(0, 100), amount,
       nextDue: bill.nextDue, daysUntil: until, allocated,
       shortfall: itemShortfall, zeroSpendDays: itemZeroSpendDays,
-      achievableByDue: itemZeroSpendDays === null ? null
-        : until >= 0 && itemZeroSpendDays <= until,
+      achievableByDue: itemShortfall === null ? null
+        : cumulativeShortfall === 0 ? true
+        : until <= 0 ? false
+        : itemZeroSpendDays === null || fundingDays === null ? null
+        : itemZeroSpendDays <= Math.min(until, fundingDays) &&
+          cumulativeShortfall + (rawLeftover ?? 0) <= Math.max(0, funding!.remaining),
       coverage,
       ...periodFields(bill),
     };
@@ -98,9 +98,10 @@ export function billAdvice(
       amount: billAmount(active[0]), nextDue: active[0].nextDue,
       ...periodFields(active[0]),
     } : null,
-    dueSoonTotal: Math.max(0, dueSoonTotal), dueSoonCount, overdueCount,
+    dueSoonTotal, dueSoonCount, overdueCount,
     marked, markedCount: marked.length, markedTotal, rawLeftover,
     spendableAfterBills, shortfall, zeroSpendDays, dailyPlan: trustedPlan,
+    fundingEnd: fundingKnown ? funding!.endDate : null, fundingDays,
     // Compatibility aliases for older clients during rollout.
     leftover: rawLeftover, safeToSpend: spendableAfterBills,
   };

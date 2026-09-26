@@ -1,4 +1,4 @@
-import { billAmount } from "@/modules/subscriptions/lib/calc";
+import { billAmount, unpaidSchedules } from "@/modules/subscriptions/lib/calc";
 import { servicePeriod } from "@/modules/subscriptions/lib/period";
 import { billAdvice } from "@/modules/subscriptions/lib/advice";
 import type { SubscriptionsData } from "@/modules/subscriptions/lib/types";
@@ -17,6 +17,7 @@ import {
   biggestExpense,
   categoryBreakdown,
   confidentSpendBuffer,
+  billFundingWindow,
   currentStreak,
   dailyAverage,
   dailySeries,
@@ -181,6 +182,7 @@ export function buildSpendView(
           format(now, "yyyy-MM-dd"),
           currency,
           buffer?.dailyPlan,
+          billFundingWindow(survival, buffer, now),
         )
       : undefined;
   const discretionary = bills
@@ -388,7 +390,7 @@ export function buildMobileSnapshot(input: {
           unavailableBillIds: input.subscriptions.bills
             .filter((b) => !b.paused && !Number.isFinite(billAmount(b)))
             .map((b) => b.id),
-          items: input.subscriptions.bills
+          items: unpaidSchedules(input.subscriptions)
             .filter((b) => !b.paused && Number.isFinite(billAmount(b)))
             .map((bill) => {
               const { id, name, nextDue, frequency, anchorDay, coverFromLeftoverDue } = bill;

@@ -28,6 +28,7 @@ export type Bill = {
   notes: string;
 };
 export type Payment = {
+  occurrenceId?: string;
   conversion?: Conversion;
   id: string;
   billId: string;
@@ -159,6 +160,7 @@ export function normalizeSubscriptionsData(raw: unknown): SubscriptionsData {
               : normalizeServiceWindow(p.previousServiceWindow) ?? null;
           return {
             ...p,
+            occurrenceId: JSON.stringify([p.billId, p.dueDate]),
             coverFromLeftoverDue: validDate(p.coverFromLeftoverDue)
               ? p.coverFromLeftoverDue
               : undefined,

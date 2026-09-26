@@ -16,16 +16,17 @@ export function billGuidance(advice: BillAdvice) {
   const first = advice.marked[0];
   if (!first) return `Bills due within ${AUTO_COVER_HORIZON_DAYS} days are held automatically. You can mark a later bill early to hold it now.`;
   const when = dueText(first.daysUntil);
-  if (first.coverage === "unknown") return `Your bill is ${when}. Set or update the MNT spending balance and FX estimate to check coverage.`;
+  if (advice.shortfall === null || advice.marked.some((bill) => bill.coverage === "unknown")) return `Your bill is ${when}. Set or update the MNT spending balance and FX estimate to check coverage.`;
   if (advice.shortfall === 0 && advice.spendableAfterBills === 0) return `Your bill is ${when} — marked bills are covered exactly and spendable after marked bills is ${formatMoney(0, "MNT")}.`;
   if (advice.shortfall === 0) return `Your bill is ${when} — spendable after marked bills is ${formatMoney(advice.spendableAfterBills ?? 0, "MNT")}.`;
   const unfunded = advice.marked.filter((bill) => (bill.shortfall ?? 0) > 0);
   const missed = unfunded.find((bill) => bill.achievableByDue === false);
-  if (missed) return `${missed.name} is ${dueText(missed.daysUntil)} — the current zero-spend pace cannot fund it alongside earlier commitments. Total shortfall: ${formatMoney(advice.shortfall ?? 0, "MNT")}.`;
+  if (missed) return `${missed.name} is ${dueText(missed.daysUntil)} — the current zero-spend pace cannot fund it alongside earlier commitments within the recorded funding window. Total shortfall: ${formatMoney(advice.shortfall ?? 0, "MNT")}.`;
   if (advice.zeroSpendDays !== null && unfunded.every((bill) => bill.achievableByDue === true)) {
     const target = advice.marked.length === 1 ? "it" : "all marked bills by their deadlines";
-    return `Your bill is ${when} — ${advice.zeroSpendDays} zero-spend day${advice.zeroSpendDays === 1 ? "" : "s"} will cover ${target}.`;
+    return `Your bill is ${when} — ${advice.zeroSpendDays} zero-spend day${advice.zeroSpendDays === 1 ? "" : "s"} will cover ${target}, assuming a constant daily plan and no additional discretionary spending through ${advice.fundingEnd}.`;
   }
+  if (advice.dailyPlan !== null) return "Recovery coverage is unknown. Set an active balance and cycle end to establish the funding window; future income is not assumed.";
   return `Marked bills are short by ${formatMoney(advice.shortfall ?? 0, "MNT")}. Set a daily spending plan to estimate recovery time.`;
 }
 
@@ -59,7 +60,7 @@ export function BillSpendCard({ advice }: { advice: BillAdvice }) {
       {first && (
         <div className="mt-4 space-y-3 border-t border-violet-500/15 pt-4">
           {advice.marked.map((bill) => (
-            <div key={bill.id} className="flex flex-wrap items-baseline justify-between gap-2">
+            <div key={bill.occurrenceId} className="flex flex-wrap items-baseline justify-between gap-2">
               <div>
                 <p className="text-sm font-medium">{bill.name}</p>
                 <p className="text-xs text-zinc-500">{dueText(bill.daysUntil)}</p>

@@ -48,16 +48,23 @@ The previous plan recorded the following as complete, and corresponding calculat
 
 The previous plan also recorded successful `npm test` and `npm run typecheck` runs; that is historical status, not validation from this review.
 
-### Remaining work
+### Completed work
 
-- [ ] Define overdue recurrence behavior before changing calculations. Decide whether each missed occurrence remains payable, whether a payment clears one occurrence or several, and how explicitly skipped/cancelled occurrences behave. Do not invent or forgive arrears implicitly.
-- [ ] Use the same occurrence rules for due-soon totals, reservations, payment reconciliation, and mobile output. Currently, `dueSoonTotal` expands recurrences while reservations include only the next unpaid occurrence per bill.
-- [ ] Give each occurrence a stable identity so payments and reservations refer to the same obligation. Preserve month-end and annual leap-day behavior without recurrence drift.
-- [ ] Bound recovery guidance by the actual funding window. A daily plan cannot create savings after its applicable cycle ends. State that recovery estimates assume a constant daily plan and no additional discretionary spending; do not promise future income that has not been recorded.
-- [ ] Update Android `BillCopy` to inspect every commitment and distinguish unknown coverage, missing plans, and missed deadlines. Continue consuming shared server calculations rather than recreating financial logic in Kotlin.
-- [ ] Add Kotlin regression tests and rebuild the release APK after validation. Publishing or installing it is a separate rollout step.
+- [x] Define overdue recurrence behavior before changing calculations. Decide whether each missed occurrence remains payable, whether a payment clears one occurrence or several, and how explicitly skipped/cancelled occurrences behave. Do not invent or forgive arrears implicitly.
+- [x] Use the same occurrence rules for due-soon totals, reservations, payment reconciliation, and mobile output. Currently, `dueSoonTotal` expands recurrences while reservations include only the next unpaid occurrence per bill.
+- [x] Give each occurrence a stable identity so payments and reservations refer to the same obligation. Preserve month-end and annual leap-day behavior without recurrence drift.
+- [x] Bound recovery guidance by the actual funding window. A daily plan cannot create savings after its applicable cycle ends. State that recovery estimates assume a constant daily plan and no additional discretionary spending; do not promise future income that has not been recorded.
+- [x] Update Android `BillCopy` to inspect every commitment and distinguish unknown coverage, missing plans, and missed deadlines. Continue consuming shared server calculations rather than recreating financial logic in Kotlin.
+- [x] Add Kotlin regression tests and rebuild the release APK after validation. Publishing or installing it is a separate rollout step.
 
 **Acceptance:** totals and reservations agree for the same set of occurrences; earlier shortfalls constrain later bills; unknown inputs never produce reassuring coverage advice. Tests include arrears, payment reconciliation, month-end/leap-day recurrence, a funded first bill with an unfundable later bill, and a funding window that ends before the deadline.
+
+Validated 2026-09-26: web test suite and TypeScript checks pass; all 28 web test
+files also pass when executed directly. Android Firebase debug unit tests pass,
+and the signed Firebase release APK was rebuilt. Occurrence, pause/resume,
+payment, and funding-window rules are documented in
+`life-v2/src/modules/subscriptions/README.md`. No deployment or APK installation
+was performed.
 
 ## Priority 2 — Protect edits during cloud synchronization
 

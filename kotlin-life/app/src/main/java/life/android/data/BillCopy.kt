@@ -14,7 +14,7 @@ object BillCopy {
 
     fun nextLine(advice: BillAdvice?): String? = advice?.next?.let {
         val date = runCatching { LocalDate.parse(it.nextDue).format(DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH)) }.getOrDefault(it.nextDue)
-        "Next Bill: ${it.name} on $date - ${Money.format(it.amount, "MNT")}"
+        "Next Bill: ${it.name} on $date - ${it.amount?.let { amount -> Money.format(amount, "MNT") } ?: "Estimate unavailable"}"
     }
 
     fun periodLine(start: String?, end: String?): String? {
@@ -37,11 +37,17 @@ object BillCopy {
             1 -> "Your marked bill is due tomorrow"
             else -> "Your marked bill is due in ${first.daysUntil} days"
         }
+        val unfunded = advice.marked.filter { (it.shortfall ?: 0.0) > 0 }
+        val missed = unfunded.firstOrNull { it.achievableByDue == false }
         return when {
-            advice.shortfall == null -> "$whenDue. Update your MNT spending balance to check coverage."
-            advice.shortfall > 0 && advice.zeroSpendDays != null && first?.achievableByDue == true -> "$whenDue. ${advice.zeroSpendDays} zero-spend day${if (advice.zeroSpendDays == 1) "" else "s"} will cover it."
-            advice.shortfall > 0 -> "$whenDue. Short by ${Money.format(advice.shortfall, "MNT")}; the current zero-spend pace will not cover it in time."
-            else -> "$whenDue. ${Money.format(advice.spendableAfterBills ?: advice.safeToSpend ?: 0.0, "MNT")} spendable after marked bills."
+            advice.shortfall == null || advice.marked.size != advice.markedCount || advice.marked.any { it.coverage == "unknown" } ->
+                "$whenDue. Update your MNT spending balance and FX estimates to check coverage."
+            advice.shortfall == 0.0 -> "$whenDue. ${Money.format(advice.spendableAfterBills ?: advice.safeToSpend ?: 0.0, "MNT")} spendable after marked bills."
+            missed != null -> "${missed.name}: Short by ${Money.format(advice.shortfall, "MNT")} across bill commitments; the current zero-spend pace cannot fund every deadline within the recorded funding window."
+            advice.zeroSpendDays != null && unfunded.isNotEmpty() && unfunded.all { it.achievableByDue == true } && advice.fundingEnd != null ->
+                "$whenDue. ${advice.zeroSpendDays} zero-spend day${if (advice.zeroSpendDays == 1) "" else "s"} will cover all marked bills by their deadlines, assuming a constant daily plan and no additional discretionary spending through ${advice.fundingEnd}."
+            advice.dailyPlan == null || advice.dailyPlan <= 0.0 -> "Bill commitments are short by ${Money.format(advice.shortfall, "MNT")}. Set a daily spending plan to estimate recovery time."
+            else -> "Recovery coverage is unknown. Set an active balance and cycle end to establish the funding window; future income is not assumed."
         }
     }
 }

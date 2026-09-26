@@ -96,6 +96,35 @@ class BillReminderTest {
         assertTrue(BillCopy.fxWarning(FxStatus(isStale = true))!!.contains("unavailable"))
     }
 
+    @Test fun laterUnfundableBillCannotHideBehindCoveredFirstBill() {
+        val first = advice.marked.first().copy(shortfall = 0.0, coverage = "covered", achievableByDue = true)
+        val later = first.copy(id = "rent", name = "Rent", shortfall = 100000.0, coverage = "shortfall", achievableByDue = false)
+        val warning = BillCopy.warning(advice.copy(marked = listOf(first, later), markedCount = 2))!!
+        assertTrue(warning.contains("Rent"))
+        assertTrue(warning.contains("cannot fund"))
+        assertFalse(warning.contains("will cover"))
+    }
+
+    @Test fun allDeadlinesMustBeAchievableAndRecoveryStatesStayDistinct() {
+        val recoverable = advice.copy(marked = advice.marked.map { it.copy(achievableByDue = true) }, fundingEnd = "2026-09-30")
+        assertTrue(BillCopy.warning(recoverable)!!.contains("all marked bills"))
+        assertTrue(BillCopy.warning(recoverable)!!.contains("constant daily plan"))
+        val noPlan = recoverable.copy(dailyPlan = null, zeroSpendDays = null,
+            marked = recoverable.marked.map { it.copy(achievableByDue = null, zeroSpendDays = null) })
+        assertTrue(BillCopy.warning(noPlan)!!.contains("Set a daily spending plan"))
+        assertFalse(BillCopy.warning(noPlan)!!.contains("cannot fund"))
+        assertTrue(BillCopy.warning(noPlan.copy(dailyPlan = 50000.0, fundingEnd = null))!!.contains("coverage is unknown"))
+        assertTrue(BillCopy.warning(recoverable.copy(marked = listOf(recoverable.marked.first().copy(coverage = "unknown"))))!!.contains("FX"))
+    }
+
+    @Test fun missingFxAmountsDecodeAndDisplayAsUnavailable() {
+        val json = """{"asOf":"2026-09-19","through":"2026-09-29","dueSoonTotal":null,"next":{"id":"usd","name":"Foreign","amount":null,"nextDue":"2026-09-20"},"marked":[{"id":"usd","name":"Foreign","amount":null,"nextDue":"2026-09-20","occurrenceId":"usd-date"}],"markedCount":1}"""
+        val decoded = LifeJson.decodeFromString(BillAdvice.serializer(), json)
+        assertTrue(BillCopy.nextLine(decoded)!!.contains("Estimate unavailable"))
+        assertTrue(BillCopy.warning(decoded)!!.contains("FX"))
+        assertEquals("usd-date", decoded.marked.first().occurrenceId)
+    }
+
     @Test fun oldSnapshotsDecodeWithoutBillFields() {
         val old = """{"ok":true,"version":1,"generatedAt":"t","currency":"MNT","spend":{}}"""
         val decoded = LifeJson.decodeFromString(MobileSnapshot.serializer(), old)

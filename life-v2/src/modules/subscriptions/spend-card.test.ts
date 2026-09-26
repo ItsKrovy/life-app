@@ -19,11 +19,11 @@ test("friendly due copy handles overdue, today, tomorrow, and plural days", () =
 });
 
 test("coverage copy includes spendable, zero-spend, and exact outcomes", () => {
-  const covered = billAdvice(doc, 100000, "2026-09-22", "MNT", 10000);
+  const covered = billAdvice(doc, 100000, "2026-09-22", "MNT", 10000, { endDate: "2026-09-30", remaining: 1000000 });
   assert.match(billGuidance(covered), /spendable after marked bills is ₮25,000/);
-  const short = billAdvice(doc, 35000, "2026-09-17", "MNT", 10000);
+  const short = billAdvice(doc, 35000, "2026-09-17", "MNT", 10000, { endDate: "2026-09-30", remaining: 1000000 });
   assert.match(billGuidance(short), /4 zero-spend days will cover it/);
-  const exact = billAdvice(doc, 75000, "2026-09-22", "MNT", 10000);
+  const exact = billAdvice(doc, 75000, "2026-09-22", "MNT", 10000, { endDate: "2026-09-30", remaining: 1000000 });
   assert.match(billGuidance(exact), /covered exactly/);
 });
 
@@ -32,7 +32,7 @@ test("guidance checks later deadlines even when the first bill is already funded
     { ...bill, amount: 10000, nextDue: "2026-09-22" },
     { ...bill, id: "later", name: "Rent", amount: 100000, nextDue: "2026-09-23" },
   ] };
-  const advice = billAdvice(data, 10000, "2026-09-22", "MNT", 10000);
+  const advice = billAdvice(data, 10000, "2026-09-22", "MNT", 10000, { endDate: "2026-09-30", remaining: 1000000 });
   assert.match(billGuidance(advice), /Rent is due tomorrow/);
   assert.doesNotMatch(billGuidance(advice), /will cover/);
 });
@@ -42,7 +42,7 @@ test("a missed early deadline cannot be hidden by a recoverable total", () => {
     { ...bill, amount: 20000, nextDue: "2026-09-22" },
     { ...bill, id: "later", amount: 20000, nextDue: "2026-09-27" },
   ] };
-  assert.match(billGuidance(billAdvice(data, 0, "2026-09-22", "MNT", 10000)), /cannot fund/);
+  assert.match(billGuidance(billAdvice(data, 0, "2026-09-22", "MNT", 10000, { endDate: "2026-09-30", remaining: 1000000 })), /cannot fund/);
 });
 
 test("missing daily plan is uncertainty, not an impossible deadline", () => {
@@ -52,5 +52,15 @@ test("missing daily plan is uncertainty, not an impossible deadline", () => {
 
 test("combined recovery names all bills when every deadline is achievable", () => {
   const data = { ...doc, bills: [bill, { ...bill, id: "second" }] };
-  assert.match(billGuidance(billAdvice(data, 100000, "2026-09-22", "MNT", 10000)), /5 zero-spend days will cover all marked bills by their deadlines/);
+  assert.match(billGuidance(billAdvice(data, 100000, "2026-09-22", "MNT", 10000, { endDate: "2026-09-30", remaining: 1000000 })), /5 zero-spend days will cover all marked bills by their deadlines/);
+});
+
+
+test("unknown funding windows and missing FX never promise recovery", () => {
+  assert.match(billGuidance(billAdvice(doc, 0, "2026-09-22", "MNT", 10000)), /funding window/);
+  const foreign = { ...doc, bills: [{ ...bill, currency: "USD" }] };
+  assert.match(billGuidance(billAdvice(foreign, 100000, "2026-09-22")), /FX estimate/);
+  const limited = billAdvice(doc, 0, "2026-09-22", "MNT", 10000, { endDate: "2026-09-23", remaining: 100000 });
+  assert.match(billGuidance(limited), /cannot fund/);
+  assert.doesNotMatch(billGuidance(limited), /will cover/);
 });

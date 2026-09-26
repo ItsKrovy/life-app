@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { billFundingWindow, spendBuffer } from "../../spend/lib/stats";
+import { recordPayment, undoPayment } from "./calc";
 import { billAdvice } from "./advice";
 import { createDefaultSubscriptionsData, type Bill } from "./types";
 
@@ -13,8 +15,8 @@ const marked = (value: Bill): Bill => ({ ...value, coverFromLeftoverDue: value.n
 
 test("a service period explains the commitment without changing the hold", () => {
   const withPeriod = { ...bill, serviceWindow: { kind: "previous-calendar" as const } };
-  const advice = billAdvice(doc(withPeriod), 200000, "2026-09-19", "MNT", 10000);
-  const plain = billAdvice(doc(bill), 200000, "2026-09-19", "MNT", 10000);
+  const advice = billAdvice(doc(withPeriod), 200000, "2026-09-19", "MNT", 10000, { endDate: "2026-09-30", remaining: 1000000 });
+  const plain = billAdvice(doc(bill), 200000, "2026-09-19", "MNT", 10000, { endDate: "2026-09-30", remaining: 1000000 });
   assert.equal(advice.marked[0].periodStart, "2026-08-01");
   assert.equal(advice.marked[0].periodEnd, "2026-08-31");
   assert.equal(advice.next?.periodStart, "2026-08-01");
@@ -24,7 +26,7 @@ test("a service period explains the commitment without changing the hold", () =>
 });
 
 test("bills due within ten days are automatically covered from leftover", () => {
-  const advice = billAdvice(doc(bill), 200000, "2026-09-19", "MNT", 10000);
+  const advice = billAdvice(doc(bill), 200000, "2026-09-19", "MNT", 10000, { endDate: "2026-09-30", remaining: 1000000 });
   assert.equal(advice.dueSoonCount, 1);
   assert.equal(advice.markedCount, 1);
   assert.equal(advice.spendableAfterBills, 50000);
@@ -32,10 +34,10 @@ test("bills due within ten days are automatically covered from leftover", () => 
 
 test("future bills warn at ten days, but remain unheld before the window", () => {
   const future = { ...bill, nextDue: "2026-09-29", amount: 150000 };
-  const early = billAdvice(doc(future), 100000, "2026-09-18", "MNT", 10000);
+  const early = billAdvice(doc(future), 100000, "2026-09-18", "MNT", 10000, { endDate: "2026-09-30", remaining: 1000000 });
   assert.equal(early.markedCount, 0);
   assert.equal(early.spendableAfterBills, 100000);
-  const window = billAdvice(doc(future), 100000, "2026-09-19", "MNT", 10000);
+  const window = billAdvice(doc(future), 100000, "2026-09-19", "MNT", 10000, { endDate: "2026-09-30", remaining: 1000000 });
   assert.equal(window.markedCount, 1);
   assert.equal(window.shortfall, 50000);
   assert.equal(window.marked[0].achievableByDue, true);
@@ -44,7 +46,7 @@ test("future bills warn at ten days, but remain unheld before the window", () =>
 test("marked bills support full, exact, and recoverable shortfall coverage", () => {
   assert.equal(billAdvice(doc(marked(bill)), 200000, "2026-09-19").spendableAfterBills, 50000);
   assert.equal(billAdvice(doc(marked(bill)), 150000, "2026-09-19").spendableAfterBills, 0);
-  const short = billAdvice(doc(marked({ ...bill, nextDue: "2026-09-29", coverFromLeftoverDue: "2026-09-29" })), 110000, "2026-09-19", "MNT", 10000);
+  const short = billAdvice(doc(marked({ ...bill, nextDue: "2026-09-29", coverFromLeftoverDue: "2026-09-29" })), 110000, "2026-09-19", "MNT", 10000, { endDate: "2026-09-30", remaining: 1000000 });
   assert.equal(short.shortfall, 40000);
   assert.equal(short.zeroSpendDays, 4);
   assert.equal(short.marked[0].achievableByDue, true);
@@ -54,7 +56,7 @@ test("marked bills support full, exact, and recoverable shortfall coverage", () 
 test("combined allocation is due-date then id order and overdue marks remain held", () => {
   const later = marked({ ...bill, id: "z", amount: 100000, nextDue: "2026-09-25" });
   const earlier = marked({ ...bill, id: "a", amount: 100000, nextDue: "2026-09-18" });
-  const advice = billAdvice(doc(later, earlier), 150000, "2026-09-19", "MNT", 10000);
+  const advice = billAdvice(doc(later, earlier), 150000, "2026-09-19", "MNT", 10000, { endDate: "2026-09-30", remaining: 1000000 });
   assert.deepEqual(advice.marked.map((item) => item.id), ["a", "z"]);
   assert.deepEqual(advice.marked.map((item) => item.allocated), [100000, 50000]);
   assert.equal(advice.markedTotal, 200000);
@@ -73,7 +75,7 @@ test("paused, stale markers, unknown balances, currency and FX never claim cover
 
 test("missing daily plan never invents recovery days and impossible pace is urgent", () => {
   assert.equal(billAdvice(doc(marked(bill)), 100000, "2026-09-19", "MNT", 0).zeroSpendDays, null);
-  const urgent = billAdvice(doc(marked(bill)), 100000, "2026-09-19", "MNT", 10000);
+  const urgent = billAdvice(doc(marked(bill)), 100000, "2026-09-19", "MNT", 10000, { endDate: "2026-09-30", remaining: 1000000 });
   assert.equal(urgent.zeroSpendDays, 5);
   assert.equal(urgent.marked[0].achievableByDue, false);
 });
@@ -81,7 +83,7 @@ test("missing daily plan never invents recovery days and impossible pace is urge
 test("bills share future saving capacity, including bills due on the same day", () => {
   const first = { ...bill, id: "a", amount: 60000, nextDue: "2026-09-25" };
   const second = { ...first, id: "b" };
-  const advice = billAdvice(doc(second, first), 20000, "2026-09-19", "MNT", 10000);
+  const advice = billAdvice(doc(second, first), 20000, "2026-09-19", "MNT", 10000, { endDate: "2026-09-30", remaining: 1000000 });
   assert.deepEqual(advice.marked.map((item) => item.shortfall), [40000, 60000]);
   assert.deepEqual(advice.marked.map((item) => item.zeroSpendDays), [4, 10]);
   assert.deepEqual(advice.marked.map((item) => item.achievableByDue), [true, false]);
@@ -91,14 +93,79 @@ test("bills share future saving capacity, including bills due on the same day", 
 test("later deadlines can accommodate cumulative recovery without double counting cash", () => {
   const first = { ...bill, id: "a", amount: 60000, nextDue: "2026-09-23" };
   const second = { ...first, id: "b", nextDue: "2026-09-29" };
-  const advice = billAdvice(doc(first, second), 20000, "2026-09-19", "MNT", 10000);
+  const advice = billAdvice(doc(first, second), 20000, "2026-09-19", "MNT", 10000, { endDate: "2026-09-30", remaining: 1000000 });
   assert.deepEqual(advice.marked.map((item) => item.zeroSpendDays), [4, 10]);
   assert.ok(advice.marked.every((item) => item.achievableByDue));
 });
 
 test("unknown FX does not turn cumulative recovery into a zero-day promise", () => {
   const foreign = { ...bill, id: "foreign", currency: "USD" };
-  const advice = billAdvice(doc(bill, foreign), 200000, "2026-09-19", "MNT", 10000);
+  const advice = billAdvice(doc(bill, foreign), 200000, "2026-09-19", "MNT", 10000, { endDate: "2026-09-30", remaining: 1000000 });
   assert.ok(advice.marked.every((item) => item.zeroSpendDays === null));
   assert.ok(advice.marked.every((item) => item.achievableByDue === null));
+});
+
+
+test("arrears totals and reservations share occurrence identities and payment reconciliation", () => {
+  const overdue = { ...bill, nextDue: "2024-01-31", anchorDay: 31, amount: 100 };
+  const data = doc(overdue);
+  const before = billAdvice(data, 1000, "2024-03-25");
+  assert.equal(before.dueSoonTotal, 300);
+  assert.equal(before.markedTotal, before.dueSoonTotal);
+  assert.equal(before.overdueCount, 2);
+  assert.deepEqual(before.marked.map((b) => b.nextDue), ["2024-01-31", "2024-02-29", "2024-03-31"]);
+  assert.equal(new Set(before.marked.map((b) => b.occurrenceId)).size, 3);
+  const paid = recordPayment(data, bill.id, 100, "2024-03-25", overdue.nextDue);
+  assert.equal(paid.payments[0].occurrenceId, before.marked[0].occurrenceId);
+  const after = billAdvice(paid, 1000, "2024-03-25");
+  assert.equal(after.markedTotal, 200);
+  assert.deepEqual(after.marked.map((b) => b.occurrenceId), before.marked.slice(1).map((b) => b.occurrenceId));
+  assert.equal(billAdvice(undoPayment(paid, paid.payments[0].id), 1000, "2024-03-25").markedTotal, 300);
+  // A retained payment wins over a stale schedule cursor; never reserve it twice.
+  const stale = { ...paid, bills: data.bills };
+  assert.equal(billAdvice(stale, 1000, "2024-03-25").markedTotal, 200);
+  assert.equal(recordPayment(stale, bill.id, 100, "2024-03-25", overdue.nextDue), stale);
+});
+
+test("annual leap day returns without drift and custom periods follow each occurrence", () => {
+  const annual = { ...bill, nextDue: "2024-02-29", anchorDay: 29, frequency: "yearly" as const };
+  const result = billAdvice(doc(annual), 1000000, "2028-02-20");
+  assert.deepEqual(result.marked.map((b) => b.nextDue), ["2024-02-29", "2025-02-28", "2026-02-28", "2027-02-28", "2028-02-29"]);
+  const custom = { ...bill, nextDue: "2024-01-31", anchorDay: 31,
+    serviceWindow: { kind: "custom" as const, start: "2024-01-01", end: "2024-01-31", startDay: 1, endDay: 31 } };
+  assert.deepEqual(billAdvice(doc(custom), 0, "2024-03-25").marked.map((b) => b.periodEnd), ["2024-01-31", "2024-02-29", "2024-03-31"]);
+});
+
+test("manual marks deduplicate, paused schedules retain arrears on resume, missing FX totals are unknown", () => {
+  assert.equal(billAdvice(doc(marked(bill)), 0, "2026-09-19").markedCount, 1);
+  const paused = { ...bill, paused: true, nextDue: "2026-07-20" };
+  assert.equal(billAdvice(doc(paused), 0, "2026-09-19").dueSoonCount, 0);
+  assert.equal(billAdvice(doc({ ...paused, paused: false }), 0, "2026-09-19").markedCount, 3);
+  assert.equal(billAdvice(doc({ ...bill, currency: "USD" }), 0, "2026-09-19").dueSoonTotal, null);
+});
+
+test("recovery stops at the recorded funding end and never exceeds remaining cash", () => {
+  const future = { ...bill, nextDue: "2026-09-29", amount: 50000 };
+  const check = (endDate: string, remaining = 100000, recoveryDeficit = 0) =>
+    billAdvice(doc(future), 0, "2026-09-19", "MNT", 10000, { endDate, remaining, recoveryDeficit });
+  assert.equal(check("2026-09-23").marked[0].achievableByDue, false);
+  assert.equal(check("2026-09-24").marked[0].achievableByDue, true);
+  assert.equal(check("2026-09-30", 40000).marked[0].achievableByDue, false);
+  assert.equal(check("2026-09-24", 100000, 10000).marked[0].achievableByDue, false);
+  assert.equal(check("2026-09-24", 100000, 10000).zeroSpendDays, 6);
+  assert.equal(check("2026-09-19").fundingDays, 0);
+  assert.equal(check("2026-09-18").marked[0].achievableByDue, false);
+  assert.equal(billAdvice(doc(future), 0, "2026-09-19", "MNT", 10000).marked[0].achievableByDue, null);
+  assert.equal(billAdvice(doc(bill), 0, "2026-09-21").marked[0].achievableByDue, false);
+});
+
+
+test("funding context carries recovery debt into today and reduces it in Foresee", () => {
+  const now = new Date(2026, 8, 19);
+  const buffer = spendBuffer(50000, 10000, 2, 100000);
+  const cycle = { status: "active", endDate: new Date(2026, 8, 24), remaining: 100000 };
+  assert.equal(billFundingWindow(cycle, buffer, now)?.recoveryDeficit, 30000);
+  assert.equal(billFundingWindow(cycle, buffer, now, new Date(2026, 8, 21))?.recoveryDeficit, 10000);
+  assert.equal(billFundingWindow({ ...cycle, status: "expired" }, buffer, now), null);
+  assert.equal(billFundingWindow({ ...cycle, endDate: null }, buffer, now), null);
 });

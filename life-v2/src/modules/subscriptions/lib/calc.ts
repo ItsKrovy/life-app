@@ -4,6 +4,37 @@ import type { Bill, ServiceWindow, SubscriptionsData } from "./types";
 export function todayKey(date = new Date()): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
+/** Stable obligation identity; never depends on payment time or list position. */
+export function occurrenceId(billId: string, dueDate: string): string {
+  return JSON.stringify([billId, dueDate]);
+}
+
+/** Reconcile retained payments with stale cursors without mutating stored records. */
+export function unpaidSchedules(data: SubscriptionsData): Bill[] {
+  const paid = new Set(data.payments.map((p) => occurrenceId(p.billId, p.dueDate)));
+  return data.bills.filter((bill) => !bill.paused).map((bill) => {
+    let current = bill;
+    while (paid.has(occurrenceId(current.id, current.nextDue))) {
+      current = { ...current, nextDue: advanceDue(current), serviceWindow: advanceServiceWindow(current) };
+    }
+    return current;
+  }).sort((a, b) => a.nextDue.localeCompare(b.nextDue) || a.id.localeCompare(b.id));
+}
+
+/** nextDue is the oldest unpaid occurrence. Never infer debt before it. */
+export function unpaidOccurrences(data: SubscriptionsData, through: string): Bill[] {
+  const paid = new Set(data.payments.map((p) => occurrenceId(p.billId, p.dueDate)));
+  const result: Bill[] = [];
+  for (const bill of unpaidSchedules(data)) {
+    let current = bill;
+    while (current.nextDue <= through || current.nextDue === bill.coverFromLeftoverDue) {
+      if (!paid.has(occurrenceId(current.id, current.nextDue))) result.push(current);
+      current = { ...current, nextDue: advanceDue(current), serviceWindow: advanceServiceWindow(current) };
+    }
+  }
+  return result.sort((a, b) => a.nextDue.localeCompare(b.nextDue) || a.id.localeCompare(b.id));
+}
+
 export function advanceDue(bill: Bill): string {
   const [year, month] = bill.nextDue.split("-").map(Number);
   const target = new Date(
@@ -52,6 +83,7 @@ export function recordPayment(
     !bill ||
     bill.paused ||
     bill.nextDue !== expectedDue ||
+    data.payments.some((p) => p.billId === billId && p.dueDate === expectedDue) ||
     !Number.isFinite(amount) ||
     amount < 0
   )
@@ -76,6 +108,7 @@ export function recordPayment(
         conversion,
         id: crypto.randomUUID(),
         billId,
+        occurrenceId: occurrenceId(billId, bill.nextDue),
         name: bill.name,
         amount,
         dueDate: bill.nextDue,

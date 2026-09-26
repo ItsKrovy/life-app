@@ -1,7 +1,7 @@
 import { DataLoading } from "@/components/ui/data-loading";
 import { useSyncExternalStore } from "react";
 import { useEstimates } from "./lib/use-estimates";
-import { estimateLabel, monthlyCost } from "./lib/calc";
+import { estimateLabel, monthlyCost, unpaidSchedules } from "./lib/calc";
 import { formatPeriod, servicePeriod } from "./lib/period";
 import { subscriptionsStore } from "./lib/store";
 export function SubscriptionsWidget() {
@@ -12,9 +12,7 @@ export function SubscriptionsWidget() {
   );
   const { data, isLoading } = useEstimates(rawData);
   const active = data.bills.filter((b) => !b.paused);
-  const next = [...active].sort((a, b) =>
-    a.nextDue.localeCompare(b.nextDue),
-  )[0];
+  const next = unpaidSchedules(data)[0];
   const period = next ? servicePeriod(next) : null;
   if (isLoading) return <DataLoading label="Loading bill estimates…" compact />;
   return (

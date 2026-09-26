@@ -229,6 +229,22 @@ export function cycleSpendBuffer(
   return spendBuffer(spent, dailyPlan, daysElapsed, remaining, dailyLimit || undefined)
 }
 
+/** Only an active recorded balance can fund future bill recovery. */
+export function billFundingWindow(
+  survival: { status: string; endDate: Date | null; remaining: number },
+  buffer: SpendBuffer | null,
+  now = new Date(),
+  viewDate = now,
+) {
+  if (survival.status !== 'active' || !survival.endDate || !buffer) return null
+  const elapsed = Math.max(0, differenceInCalendarDays(viewDate, now))
+  return {
+    endDate: format(survival.endDate, 'yyyy-MM-dd'),
+    remaining: survival.remaining,
+    recoveryDeficit: Math.max(0, buffer.spent - buffer.expected - elapsed * buffer.dailyPlan),
+  }
+}
+
 /** Unused planned spend so far in the current window. */
 export function confidentSpendBuffer(
   survival: {

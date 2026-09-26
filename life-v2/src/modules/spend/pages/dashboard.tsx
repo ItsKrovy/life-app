@@ -56,6 +56,7 @@ import { formatMoney, formatShortAmount, pluralDays } from "../lib/format";
 import { survivalSnapshot } from "../lib/revenue";
 import {
   confidentSpendBuffer,
+  billFundingWindow,
   foreseeSpendWindow,
   foreseeThroughEnd,
   liveWindowExpenses,
@@ -154,6 +155,7 @@ export function DashboardPage() {
     format(viewDate, "yyyy-MM-dd"),
     currency,
     buffer?.dailyPlan,
+    billFundingWindow(survival, buffer, now, viewDate),
   );
   const afterBills = bills.spendableAfterBills;
   const nextWish = nextLoan

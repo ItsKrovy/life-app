@@ -6,6 +6,41 @@ Monthly and yearly bills retain their original billing day through shorter month
 
 Run recurrence and payment tests: `npx tsx --test src/modules/subscriptions/lib/calc.test.ts`.
 
+## Occurrence and arrears rules
+
+The saved `nextDue` is the oldest unpaid occurrence. Every recurrence from that
+date remains payable until recorded as paid; there is no inferred debt before
+that cursor and no automatic forgiveness when today passes a deadline. One
+confirmed payment settles exactly one occurrence (the actual amount can differ
+from the estimate; partial-payment tracking is not supported). Its identity is
+`JSON.stringify([billId, dueDate])`, shared by payments and reservations. Legacy
+payments derive that identity from their existing fields. Retained payments are
+excluded from projections even if a stale schedule cursor still points to them.
+Undo restores only the most recent unchanged occurrence.
+
+There is no per-occurrence skip/cancel operation: no missing record is treated
+as a skip. Pause retains the cursor and temporarily excludes the schedule;
+resume brings its unpaid recurrences back. Explicitly editing the due date
+resets the schedule cursor, and deleting a bill removes its projected schedule
+while retaining payments. Neither action creates a payment. These remain
+explicit user actions, never automatic arrears cleanup.
+
+Totals, reservations, and server mobile advice use the same unpaid occurrence
+expansion. Automatic holds include every overdue occurrence and every one due
+through ten days ahead; a manual hold adds the current occurrence once. Due-soon
+totals include arrears and are unknown when any included FX estimate is missing.
+Month-end and leap-day anchors, including custom service periods, advance from
+the original day rather than a clamped February date.
+
+Recovery first clears any existing overspending deficit, then funds commitments
+in due-date order. It uses only the recorded active balance, capped by remaining
+cash and the days after today through the cycle end (inclusive). It cannot
+borrow a later cycle's income. An absent daily plan or funding window means
+unknown recovery; an already missed unfunded deadline is a known failure.
+Estimates assume a constant daily plan and no additional discretionary spending.
+Android displays the server result for every commitment and never reconstructs
+coverage calculations locally.
+
 ## Leftover coverage
 
 An active bill can be explicitly marked **Cover from leftover**. The marker is
@@ -18,11 +53,12 @@ The Spend calculation is shared by the dashboard, Foresee mode, `/api/kotlin`,
 and realtime snapshots:
 
 - `rawLeftover` is `confidentSpendBuffer(...).amount`.
-- `markedTotal` is the combined current MNT estimate of active marked bills.
+- `markedTotal` is the combined current MNT estimate of held unpaid occurrences.
 - `spendableAfterBills = max(0, rawLeftover - markedTotal)`.
 - `shortfall = max(0, markedTotal - rawLeftover)`.
-- `zeroSpendDays = ceil(shortfall / dailyPlan)` only with a trustworthy positive
-  stacking plan.
+- `zeroSpendDays = ceil((shortfall + recoveryDeficit) / dailyPlan)` only with a trustworthy positive
+  stacking plan. This is the required time, not a promise: each deadline must
+  also fit the recorded funding window and remaining cash.
 
 Manually marked occurrences reserve regardless of distance. Active occurrences
 due within ten days, including overdue bills, are marked for coverage
