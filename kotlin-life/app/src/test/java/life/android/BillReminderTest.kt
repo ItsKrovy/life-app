@@ -131,4 +131,22 @@ class BillReminderTest {
         assertNull(decoded.bills)
         assertNull(decoded.spend.billAdvice)
     }
+
+    @Test fun reservedFundCopyKeepsNewAndOldSnapshotsCompatible() {
+        val fund = ReservedFund(
+            status = "active",
+            cycleStart = "2026-09-01",
+            cycleEnd = "2026-09-30",
+            occurrenceCount = 2,
+            required = 200000.0,
+            funded = 150000.0,
+            shortfall = 50000.0,
+        )
+        val line = BillCopy.reservedFundLine(advice.copy(reservedFund = fund))!!
+        assertTrue(line.contains("₮200,000 required"))
+        assertTrue(line.contains("₮150,000 funded"))
+        assertTrue(line.contains("₮50,000 short"))
+        assertNull(BillCopy.reservedFundLine(advice))
+        assertTrue(BillCopy.reservedFundLine(advice.copy(reservedFund = ReservedFund()))!!.contains("start a financial cycle"))
+    }
 }

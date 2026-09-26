@@ -6,6 +6,7 @@ import { SpendingActivity } from "../components/SpendingActivity";
 import { Link } from "@tanstack/react-router";
 import {
   Plus,
+  CalendarClock,
   CalendarDays,
   CalendarRange,
   Gift,
@@ -156,6 +157,12 @@ export function DashboardPage() {
     currency,
     buffer?.dailyPlan,
     billFundingWindow(survival, buffer, now, viewDate),
+    survival.status === "active" && survival.cycleStart && survival.endDate
+      ? {
+          startDate: format(survival.cycleStart, "yyyy-MM-dd"),
+          endDate: format(survival.endDate, "yyyy-MM-dd"),
+        }
+      : null,
   );
   const afterBills = bills.spendableAfterBills;
   const nextWish = nextLoan
@@ -200,6 +207,28 @@ export function DashboardPage() {
             : "good",
     },
     {
+      label: "Reserved Fund",
+      value:
+        bills.reservedFund.required === null
+          ? "—"
+          : formatMoney(bills.reservedFund.required, currency),
+      detail:
+        bills.reservedFund.status === "no_cycle"
+          ? "Start a financial cycle to calculate its unpaid bills."
+          : bills.reservedFund.status === "incomplete"
+            ? "Some bill estimates are unavailable; the required fund is incomplete."
+            : bills.reservedFund.funded === null
+              ? "Set an active MNT spending balance to measure funding and shortfall."
+              : `${formatMoney(bills.reservedFund.funded, currency)} funded · ${formatMoney(bills.reservedFund.shortfall ?? 0, currency)} short.`,
+      icon: CalendarClock,
+      tone:
+        (bills.reservedFund.shortfall ?? 0) > 0
+          ? "warn"
+          : bills.reservedFund.status === "active"
+            ? "good"
+            : "default",
+    },
+    {
       label:
         survival.status === "active" ? "Survive on per day" : "Daily average",
       value:
@@ -219,11 +248,11 @@ export function DashboardPage() {
           : "default",
     },
     {
-      label: "Spendable after marked bills",
+      label: "Spendable after commitments",
       value: afterBills === null ? "—" : formatMoney(afterBills, currency),
       detail:
         bills.markedCount > 0
-          ? `${formatMoney(bills.markedTotal ?? 0, currency)} held for ${bills.markedCount} marked bill${bills.markedCount === 1 ? "" : "s"}.`
+          ? `${formatMoney(bills.markedTotal ?? 0, currency)} held once across ${bills.markedCount} bill occurrence${bills.markedCount === 1 ? "" : "s"}.`
           : isForeseeMode
             ? `Projected leftover on ${foreseePoint?.label}.`
             : "Unused planned spending available now.",
@@ -407,7 +436,7 @@ export function DashboardPage() {
               "Spent today",
               "Projected daily average",
               "Can spend",
-              "Spendable after marked bills",
+              "Spendable after commitments",
               "Remaining balance",
             ].includes(m.label),
         )}

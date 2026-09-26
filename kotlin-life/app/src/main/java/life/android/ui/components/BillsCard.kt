@@ -55,6 +55,10 @@ fun BillsCard(advice: BillAdvice?, fxStatus: FxStatus? = null) {
             Spacer(Modifier.height(8.dp))
             Muted(it)
         }
+        BillCopy.reservedFundLine(advice)?.let {
+            Spacer(Modifier.height(8.dp))
+            Muted(it)
+        }
         Spacer(Modifier.height(8.dp))
         Muted("Estimates through ${advice.through}. Manage bills and mark payments in the web hub.")
     }

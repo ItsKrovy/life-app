@@ -50,4 +50,22 @@ object BillCopy {
             else -> "Recovery coverage is unknown. Set an active balance and cycle end to establish the funding window; future income is not assumed."
         }
     }
+
+    fun reservedFundLine(advice: BillAdvice?): String? {
+        val fund = advice?.reservedFund ?: return null
+        return when (fund.status) {
+            "no_cycle" -> "Reserved Fund: start a financial cycle to calculate it."
+            "incomplete" -> "Reserved Fund: estimate incomplete because an FX rate is unavailable."
+            else -> {
+                val required = fund.required ?: return "Reserved Fund estimate unavailable."
+                val funded = fund.funded
+                val shortfall = fund.shortfall
+                buildString {
+                    append("Reserved Fund: ${Money.format(required, "MNT")} required")
+                    if (funded != null) append(" · ${Money.format(funded, "MNT")} funded")
+                    if (shortfall != null) append(" · ${Money.format(shortfall, "MNT")} short")
+                }
+            }
+        }
+    }
 }

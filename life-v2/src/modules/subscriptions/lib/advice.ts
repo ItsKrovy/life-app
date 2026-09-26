@@ -3,6 +3,8 @@ import { servicePeriod } from "./period";
 import { validDate, type Bill, type SubscriptionsData } from "./types";
 
 export type BillFundingWindow = { endDate: string; remaining: number; recoveryDeficit?: number };
+export type FinancialCycle = { startDate: string; endDate: string };
+export type ReservedFundStatus = "active" | "incomplete" | "no_cycle";
 
 function periodFields(bill: Bill) {
   const period = servicePeriod(bill);
@@ -30,6 +32,7 @@ export function billAdvice(
   currency = "MNT",
   dailyPlan?: number | null,
   funding?: BillFundingWindow | null,
+  cycle?: FinancialCycle | null,
 ) {
   const active = unpaidSchedules(data);
   const end = new Date(`${today}T00:00:00Z`);
@@ -41,7 +44,26 @@ export function billAdvice(
     ? dueSoon.reduce((sum, bill) => sum + Math.max(0, billAmount(bill)), 0) : null;
   const dueSoonCount = dueSoon.length;
   const overdueCount = dueSoon.filter((bill) => bill.nextDue < today).length;
-  const markedBills = occurrences;
+  const validCycle = cycle && validDate(cycle.startDate) && validDate(cycle.endDate) && cycle.startDate <= cycle.endDate
+    ? cycle : null;
+  // A cycle includes its inclusive end date. Arrears before the start remain
+  // payable and join the fund; the following cycle begins the next day.
+  const cycleBills = validCycle
+    ? unpaidOccurrences(data, validCycle.endDate).filter((bill) => bill.nextDue <= validCycle.endDate)
+    : [];
+  const manuallyHeld = unpaidSchedules(data).filter(
+    (bill) => bill.coverFromLeftoverDue === bill.nextDue,
+  );
+  const byOccurrence = new Map<string, Bill>();
+  for (const occurrence of [...cycleBills, ...dueSoon, ...manuallyHeld]) {
+    byOccurrence.set(occurrenceId(occurrence.id, occurrence.nextDue), occurrence);
+  }
+  const markedBills = [...byOccurrence.values()].sort(
+    (a, b) => a.nextDue.localeCompare(b.nextDue) || a.id.localeCompare(b.id),
+  );
+  const cycleIds = new Set(
+    cycleBills.map((bill) => occurrenceId(bill.id, bill.nextDue)),
+  );
   const amountsKnown = markedBills.every((bill) => Number.isFinite(billAmount(bill)));
   const rawLeftover = leftover !== null && Number.isFinite(leftover)
     ? Math.max(0, leftover) : null;
@@ -49,6 +71,18 @@ export function billAdvice(
   const markedTotal = amountsKnown
     ? markedBills.reduce((sum, bill) => sum + Math.max(0, billAmount(bill)), 0)
     : null;
+  const cycleAmountsKnown = cycleBills.every((bill) => Number.isFinite(billAmount(bill)));
+  const reservedRequired = validCycle && cycleAmountsKnown
+    ? cycleBills.reduce((sum, bill) => sum + Math.max(0, billAmount(bill)), 0)
+    : null;
+  const reservedFunded = reservedRequired === null || !known
+    ? null : Math.min(rawLeftover, reservedRequired);
+  const reservedShortfall = reservedRequired === null || reservedFunded === null
+    ? null : Math.max(0, reservedRequired - reservedFunded);
+  const additionalCommitments = markedTotal === null || reservedRequired === null
+    ? null : Math.max(0, markedTotal - reservedRequired);
+  const reservedStatus: ReservedFundStatus = !validCycle
+    ? "no_cycle" : cycleAmountsKnown ? "active" : "incomplete";
   const spendableAfterBills = !known || markedTotal === null
     ? null : Math.max(0, rawLeftover - markedTotal);
   const shortfall = !known || markedTotal === null
@@ -87,6 +121,7 @@ export function billAdvice(
         : itemZeroSpendDays <= Math.min(until, fundingDays) &&
           cumulativeShortfall + (rawLeftover ?? 0) <= Math.max(0, funding!.remaining),
       coverage,
+      inReservedFund: cycleIds.has(occurrenceId(bill.id, bill.nextDue)),
       ...periodFields(bill),
     };
   });
@@ -102,6 +137,16 @@ export function billAdvice(
     marked, markedCount: marked.length, markedTotal, rawLeftover,
     spendableAfterBills, shortfall, zeroSpendDays, dailyPlan: trustedPlan,
     fundingEnd: fundingKnown ? funding!.endDate : null, fundingDays,
+    reservedFund: {
+      status: reservedStatus,
+      cycleStart: validCycle?.startDate ?? null,
+      cycleEnd: validCycle?.endDate ?? null,
+      occurrenceCount: cycleBills.length,
+      required: reservedRequired,
+      funded: reservedFunded,
+      shortfall: reservedShortfall,
+      additionalCommitments,
+    },
     // Compatibility aliases for older clients during rollout.
     leftover: rawLeftover, safeToSpend: spendableAfterBills,
   };

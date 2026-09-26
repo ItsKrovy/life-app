@@ -140,14 +140,24 @@ export function SubscriptionsPage() {
         {storage.error ? ` · ${storage.error}` : ""}
       </p>
       {isLoading && <p className="text-xs text-zinc-500" role="status">Loading bill estimates…</p>}
-      <section className={panel} aria-label="Marked bill coverage summary">
-        <p className="life-eyebrow">Marked for coverage</p>
-        <div className="mt-3 grid gap-3 sm:grid-cols-4">
-          <div><p className="text-xs text-zinc-500">Marked</p><p className="mt-1 font-semibold">{coverage?.markedCount ?? 0}</p></div>
-          <div><p className="text-xs text-zinc-500">Marked total</p><p className="mt-1 font-semibold">{coverage?.markedTotal == null ? "—" : formatMNT(coverage.markedTotal)}</p></div>
-          <div><p className="text-xs text-zinc-500">Current leftover</p><p className="mt-1 font-semibold">{coverage?.rawLeftover == null ? "—" : formatMNT(coverage.rawLeftover)}</p></div>
-          <div><p className="text-xs text-zinc-500">Spendable after marked bills</p><p className="mt-1 font-semibold">{coverage?.spendableAfterBills == null ? "—" : formatMNT(coverage.spendableAfterBills)}</p></div>
+      <section className={panel} aria-label="Reserved Fund and bill commitments summary">
+        <p className="life-eyebrow">Reserved Fund</p>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+          <div><p className="text-xs text-zinc-500">Required this cycle</p><p className="mt-1 font-semibold">{coverage?.reservedFund.required == null ? "—" : formatMNT(coverage.reservedFund.required)}</p></div>
+          <div><p className="text-xs text-zinc-500">Currently funded</p><p className="mt-1 font-semibold">{coverage?.reservedFund.funded == null ? "—" : formatMNT(coverage.reservedFund.funded)}</p></div>
+          <div><p className="text-xs text-zinc-500">Shortfall</p><p className="mt-1 font-semibold">{coverage?.reservedFund.shortfall == null ? "—" : formatMNT(coverage.reservedFund.shortfall)}</p></div>
+          <div><p className="text-xs text-zinc-500">All commitments</p><p className="mt-1 font-semibold">{coverage?.markedTotal == null ? "—" : formatMNT(coverage.markedTotal)}</p></div>
+          <div><p className="text-xs text-zinc-500">Spendable after commitments</p><p className="mt-1 font-semibold">{coverage?.spendableAfterBills == null ? "—" : formatMNT(coverage.spendableAfterBills)}</p></div>
         </div>
+        <p className="mt-3 text-xs text-zinc-500">
+          {coverage?.reservedFund.status === "no_cycle"
+            ? "Start a financial cycle in Spend to calculate Reserved Fund. Ten-day and manually held commitments still apply."
+            : coverage?.reservedFund.status === "incomplete"
+              ? "The cycle estimate is incomplete because at least one FX conversion is unavailable."
+              : coverage?.reservedFund.cycleStart && coverage.reservedFund.cycleEnd
+                ? `${coverage.reservedFund.occurrenceCount} unpaid occurrence${coverage.reservedFund.occurrenceCount === 1 ? "" : "s"} due through ${coverage.reservedFund.cycleEnd}, including arrears. Bills due on the end date are included.`
+                : "Loading the current financial cycle…"}
+        </p>
       </section>
       <section
         className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"

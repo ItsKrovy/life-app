@@ -165,21 +165,31 @@ Required tests cover healthy preference, mirroring, quota and write-only failure
 
 ## Priority 4 — Reserved Fund
 
+Implemented locally 2026-09-27. Reserved Fund now uses the active recorded
+Spend cycle, includes arrears and the inclusive cycle-end boundary, expands all
+unpaid recurring occurrences through that boundary, and unions them with the
+existing ten-day and manual commitments by stable occurrence identity. The
+cycle subtotal, funded amount, shortfall, additional commitments, and spendable
+amount remain distinct. Missing cycles and FX are explicit. Web, mobile
+snapshots, Android cards/reminders, and discretionary advice consume the shared
+server result; older mobile fields remain available. See
+`life-v2/src/modules/subscriptions/README.md` for the finalized rules.
+
 ### Purpose and proposed scope
 
 **Reserved Fund** is the amount required for unpaid bills in the current financial cycle. It is derived from bills, payment state, cycle boundaries, and FX estimates. It reduces discretionary spending advice without moving money or changing the actual account balance.
 
 The previous document referred to a detailed specification “below this heading,” but no such specification was present. The following is a proposed scope, with unresolved rules identified explicitly.
 
-- [ ] Use the recorded financial cycle rather than assuming a calendar month. Define which boundary includes bills due exactly when the next cycle begins and what to show before a cycle exists.
-- [ ] Use the occurrence and arrears rules established in Priority 1. Decide how unpaid bills carried from earlier cycles enter the fund.
-- [ ] Reserve each unpaid occurrence due in the cycle once, including multiple occurrences of a recurring bill when applicable. Define treatment of paused, cancelled, edited, or partially paid obligations.
-- [ ] Replace or extend the existing reservation calculation with one shared set of occurrences. Current-cycle bills, automatic ten-day commitments, and manual commitments must be deduplicated by occurrence identity before affecting spendable money.
-- [ ] Decide whether the ten-day window still includes next-cycle bills and whether manually marked bills outside the cycle remain additional commitments. Keep the current-cycle subtotal distinct from total commitments if both are displayed.
-- [ ] Recalculate after bill creation/edit/deletion, payments, cycle changes, and FX updates. Show incomplete/unknown estimates explicitly; never treat missing FX as zero.
-- [ ] Keep required reservation, currently funded amount, shortfall, and spendable amount distinct. Define the input balance/leftover carefully so existing savings and bill deductions are not applied twice.
-- [ ] On payment, clear the matching unpaid obligation and apply the existing payment/accounting behavior exactly once. Releasing a reservation must not create income or a second balance adjustment.
-- [ ] Expose the shared result consistently in Home, Spend, Bills, Android snapshots, notifications, and discretionary advice where relevant. Preserve compatibility with older mobile clients during rollout.
+- [x] Use the recorded financial cycle rather than assuming a calendar month. Define which boundary includes bills due exactly when the next cycle begins and what to show before a cycle exists.
+- [x] Use the occurrence and arrears rules established in Priority 1. Decide how unpaid bills carried from earlier cycles enter the fund.
+- [x] Reserve each unpaid occurrence due in the cycle once, including multiple occurrences of a recurring bill when applicable. Define treatment of paused, cancelled, edited, or partially paid obligations.
+- [x] Replace or extend the existing reservation calculation with one shared set of occurrences. Current-cycle bills, automatic ten-day commitments, and manual commitments must be deduplicated by occurrence identity before affecting spendable money.
+- [x] Decide whether the ten-day window still includes next-cycle bills and whether manually marked bills outside the cycle remain additional commitments. Keep the current-cycle subtotal distinct from total commitments if both are displayed.
+- [x] Recalculate after bill creation/edit/deletion, payments, cycle changes, and FX updates. Show incomplete/unknown estimates explicitly; never treat missing FX as zero.
+- [x] Keep required reservation, currently funded amount, shortfall, and spendable amount distinct. Define the input balance/leftover carefully so existing savings and bill deductions are not applied twice.
+- [x] On payment, clear the matching unpaid obligation and apply the existing payment/accounting behavior exactly once. Releasing a reservation must not create income or a second balance adjustment.
+- [x] Expose the shared result consistently in Home, Spend, Bills, Android snapshots, notifications, and discretionary advice where relevant. Preserve compatibility with older mobile clients during rollout.
 
 **Acceptance:** a bill appearing in both Reserved Fund and existing commitments reduces spendable money once. Paying it does not deduct twice or create a windfall. Tests cover empty cycles, boundary dates, multiple occurrences, arrears, paused/deleted bills, partial payments if supported, FX changes/missing rates, insufficient funds, cycle rollover, reload, and web/Android agreement.
 

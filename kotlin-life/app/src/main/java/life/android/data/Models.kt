@@ -457,6 +457,19 @@ data class MarkedBillAdvice(
     val periodStart: String? = null,
     val periodEnd: String? = null,
     val occurrenceId: String? = null,
+    val inReservedFund: Boolean = false,
+)
+
+@Serializable
+data class ReservedFund(
+    val status: String = "no_cycle",
+    val cycleStart: String? = null,
+    val cycleEnd: String? = null,
+    val occurrenceCount: Int = 0,
+    val required: Double? = null,
+    val funded: Double? = null,
+    val shortfall: Double? = null,
+    val additionalCommitments: Double? = null,
 )
 
 @Serializable
@@ -487,6 +500,7 @@ data class BillAdvice(
     val fxStatus: FxStatus? = null,
     val fundingEnd: String? = null,
     val fundingDays: Int? = null,
+    val reservedFund: ReservedFund? = null,
 )
 
 @Serializable

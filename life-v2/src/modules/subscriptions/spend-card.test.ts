@@ -20,7 +20,7 @@ test("friendly due copy handles overdue, today, tomorrow, and plural days", () =
 
 test("coverage copy includes spendable, zero-spend, and exact outcomes", () => {
   const covered = billAdvice(doc, 100000, "2026-09-22", "MNT", 10000, { endDate: "2026-09-30", remaining: 1000000 });
-  assert.match(billGuidance(covered), /spendable after marked bills is ₮25,000/);
+  assert.match(billGuidance(covered), /spendable after commitments is ₮25,000/);
   const short = billAdvice(doc, 35000, "2026-09-17", "MNT", 10000, { endDate: "2026-09-30", remaining: 1000000 });
   assert.match(billGuidance(short), /4 zero-spend days will cover it/);
   const exact = billAdvice(doc, 75000, "2026-09-22", "MNT", 10000, { endDate: "2026-09-30", remaining: 1000000 });

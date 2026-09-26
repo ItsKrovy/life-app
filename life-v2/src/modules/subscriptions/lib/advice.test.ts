@@ -169,3 +169,94 @@ test("funding context carries recovery debt into today and reduces it in Foresee
   assert.equal(billFundingWindow({ ...cycle, status: "expired" }, buffer, now), null);
   assert.equal(billFundingWindow({ ...cycle, endDate: null }, buffer, now), null);
 });
+
+test("reserved fund uses the recorded inclusive cycle, carries arrears, and expands recurring occurrences", () => {
+  const monthly = { ...bill, nextDue: "2026-07-31", anchorDay: 31, amount: 100 };
+  const advice = billAdvice(
+    doc(monthly),
+    250,
+    "2026-09-10",
+    "MNT",
+    10,
+    { endDate: "2026-09-30", remaining: 1000 },
+    { startDate: "2026-09-01", endDate: "2026-09-30" },
+  );
+  assert.equal(advice.reservedFund.status, "active");
+  assert.equal(advice.reservedFund.required, 300);
+  assert.equal(advice.reservedFund.funded, 250);
+  assert.equal(advice.reservedFund.shortfall, 50);
+  assert.equal(advice.reservedFund.occurrenceCount, 3);
+  assert.deepEqual(advice.marked.map((item) => item.nextDue), ["2026-07-31", "2026-08-31", "2026-09-30"]);
+  assert.ok(advice.marked.every((item) => item.inReservedFund));
+});
+
+test("cycle and ten-day/manual commitments deduplicate by occurrence identity", () => {
+  const inCycle = marked({ ...bill, amount: 100, nextDue: "2026-09-20" });
+  const nextCycle = marked({ ...bill, id: "later", amount: 40, nextDue: "2026-10-15" });
+  const advice = billAdvice(
+    doc(inCycle, nextCycle),
+    200,
+    "2026-09-19",
+    "MNT",
+    null,
+    null,
+    { startDate: "2026-09-01", endDate: "2026-09-30" },
+  );
+  assert.equal(advice.reservedFund.required, 100);
+  assert.equal(advice.reservedFund.additionalCommitments, 40);
+  assert.equal(advice.markedTotal, 140);
+  assert.equal(advice.markedCount, 2);
+  assert.equal(advice.spendableAfterBills, 60);
+  assert.deepEqual(advice.marked.map((item) => item.inReservedFund), [true, false]);
+});
+
+test("missing cycles and FX are explicit, while paused and paid occurrences leave the fund", () => {
+  const foreign = { ...bill, currency: "USD", conversion: undefined };
+  assert.equal(billAdvice(doc(bill), 1000, "2026-09-19").reservedFund.status, "no_cycle");
+  const incomplete = billAdvice(doc(foreign), 1000, "2026-09-19", "MNT", null, null, {
+    startDate: "2026-09-01", endDate: "2026-09-30",
+  });
+  assert.equal(incomplete.reservedFund.status, "incomplete");
+  assert.equal(incomplete.reservedFund.required, null);
+  const paused = billAdvice(doc({ ...bill, paused: true }), 1000, "2026-09-19", "MNT", null, null, {
+    startDate: "2026-09-01", endDate: "2026-09-30",
+  });
+  assert.equal(paused.reservedFund.required, 0);
+  const deleted = billAdvice(doc(), 1000, "2026-09-19", "MNT", null, null, {
+    startDate: "2026-09-01", endDate: "2026-09-30",
+  });
+  assert.equal(deleted.reservedFund.required, 0);
+  const paid = recordPayment(doc(bill), bill.id, bill.amount, "2026-09-19", bill.nextDue);
+  const after = billAdvice(paid, 1000, "2026-09-19", "MNT", null, null, {
+    startDate: "2026-09-01", endDate: "2026-09-30",
+  });
+  assert.equal(after.reservedFund.required, 0);
+});
+
+test("cycle rollover changes the fund without changing the ten-day commitment", () => {
+  const next = { ...bill, amount: 125, nextDue: "2026-10-02" };
+  const current = billAdvice(doc(next), 500, "2026-09-25", "MNT", null, null, {
+    startDate: "2026-09-01", endDate: "2026-09-30",
+  });
+  assert.equal(current.reservedFund.required, 0);
+  assert.equal(current.reservedFund.additionalCommitments, 125);
+  assert.equal(current.markedTotal, 125);
+  const rolled = billAdvice(doc(next), 500, "2026-10-01", "MNT", null, null, {
+    startDate: "2026-10-01", endDate: "2026-10-31",
+  });
+  assert.equal(rolled.reservedFund.required, 125);
+  assert.equal(rolled.reservedFund.additionalCommitments, 0);
+  assert.equal(rolled.markedTotal, 125);
+});
+
+test("a paid occurrence releases its hold while the recorded spend reduces cash once", () => {
+  const cycle = { startDate: "2026-09-01", endDate: "2026-09-30" };
+  const before = billAdvice(doc(bill), 200000, "2026-09-19", "MNT", null, null, cycle);
+  assert.equal(before.spendableAfterBills, 50000);
+  const paid = recordPayment(doc(bill), bill.id, bill.amount, "2026-09-19", bill.nextDue);
+  // Spend/SMS accounting lowers the buffer by the actual payment; bill payment
+  // reconciliation only releases the virtual occurrence hold.
+  const after = billAdvice(paid, 50000, "2026-09-19", "MNT", null, null, cycle);
+  assert.equal(after.reservedFund.required, 0);
+  assert.equal(after.spendableAfterBills, 50000);
+});

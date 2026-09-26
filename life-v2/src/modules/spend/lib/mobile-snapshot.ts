@@ -183,6 +183,9 @@ export function buildSpendView(
           currency,
           buffer?.dailyPlan,
           billFundingWindow(survival, buffer, now),
+          survival.status === "active" && survival.cycleStart && survival.endDate
+            ? { startDate: isoDay(survival.cycleStart)!, endDate: isoDay(survival.endDate)! }
+            : null,
         )
       : undefined;
   const discretionary = bills

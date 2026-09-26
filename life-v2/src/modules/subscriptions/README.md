@@ -41,7 +41,38 @@ Estimates assume a constant daily plan and no additional discretionary spending.
 Android displays the server result for every commitment and never reconstructs
 coverage calculations locally.
 
-## Leftover coverage
+## Reserved Fund and additional commitments
+
+Reserved Fund is the sum of unpaid occurrences due on or before the inclusive
+end of the active recorded Spend cycle. The cycle is `[spendFrom, endDate]`;
+the next cycle begins the following day, so a bill due on `endDate` belongs to
+the current fund. Arrears before `spendFrom` remain payable and are included.
+Before a cycle exists, the fund is explicitly unavailable rather than falling
+back to a calendar month.
+
+The cycle set, automatic ten-day set, and manual-hold set are unioned by stable
+occurrence identity. Ten-day holds can therefore include a bill in the next
+cycle, and a manual hold can include a later bill; these are shown as additional
+commitments and do not inflate the Reserved Fund subtotal. An occurrence that
+belongs to more than one set reduces spendable money once. Paused and deleted
+bills are excluded. Editing a due date moves the projected occurrence. There is
+no separate cancellation or partial-payment state: recording a payment settles
+one full occurrence, while its actual recorded amount may differ from the
+estimate.
+
+`required`, `funded`, and `shortfall` describe only Reserved Fund. `markedTotal`
+is the union of Reserved Fund and additional commitments, retained for older
+clients. `rawLeftover` is the confident Spend buffer after Savings, self-tax,
+payday keep, and recorded expenses have already affected the planning pot.
+`spendableAfterBills` subtracts the union once. Missing FX makes the relevant
+totals incomplete; it is never converted to zero.
+
+Recording a bill payment keeps the existing accounting rule: it advances the
+bill and releases the virtual reservation but does not create a Spend expense,
+income, or balance adjustment. A bank/SMS expense is still recorded through the
+normal Spend path and must not be duplicated here.
+
+## Manual and automatic coverage
 
 An active bill can be explicitly marked **Cover from leftover**. The marker is
 bound to that bill's current `nextDue` occurrence. Recording payment snapshots
@@ -65,7 +96,7 @@ due within ten days, including overdue bills, are marked for coverage
 automatically. Multiple marks are allocated by due date, then bill id. Coverage
 is unknown if Spend warnings are muted, Spend is not MNT, the buffer is
 unavailable, or a covered foreign bill lacks an FX estimate. Copy must say
-**spendable after marked bills**, never imply that this is the bank balance.
+**spendable after commitments**, never imply that this is the bank balance.
 Reservations are virtual: they do not move money, create an expense, or change
 historical Spend totals.
 

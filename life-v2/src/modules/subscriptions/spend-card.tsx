@@ -14,11 +14,13 @@ export function dueText(days: number) {
 
 export function billGuidance(advice: BillAdvice) {
   const first = advice.marked[0];
-  if (!first) return `Bills due within ${AUTO_COVER_HORIZON_DAYS} days are held automatically. You can mark a later bill early to hold it now.`;
+  if (!first) return advice.reservedFund.status === "no_cycle"
+    ? `Start a financial cycle to calculate Reserved Fund. Bills due within ${AUTO_COVER_HORIZON_DAYS} days are still held automatically.`
+    : `No unpaid bills are due in this financial cycle. Bills due within ${AUTO_COVER_HORIZON_DAYS} days are held automatically.`;
   const when = dueText(first.daysUntil);
   if (advice.shortfall === null || advice.marked.some((bill) => bill.coverage === "unknown")) return `Your bill is ${when}. Set or update the MNT spending balance and FX estimate to check coverage.`;
-  if (advice.shortfall === 0 && advice.spendableAfterBills === 0) return `Your bill is ${when} — marked bills are covered exactly and spendable after marked bills is ${formatMoney(0, "MNT")}.`;
-  if (advice.shortfall === 0) return `Your bill is ${when} — spendable after marked bills is ${formatMoney(advice.spendableAfterBills ?? 0, "MNT")}.`;
+  if (advice.shortfall === 0 && advice.spendableAfterBills === 0) return `Your bill is ${when} — commitments are covered exactly and spendable after commitments is ${formatMoney(0, "MNT")}.`;
+  if (advice.shortfall === 0) return `Your bill is ${when} — spendable after commitments is ${formatMoney(advice.spendableAfterBills ?? 0, "MNT")}.`;
   const unfunded = advice.marked.filter((bill) => (bill.shortfall ?? 0) > 0);
   const missed = unfunded.find((bill) => bill.achievableByDue === false);
   if (missed) return `${missed.name} is ${dueText(missed.daysUntil)} — the current zero-spend pace cannot fund it alongside earlier commitments within the recorded funding window. Total shortfall: ${formatMoney(advice.shortfall ?? 0, "MNT")}.`;
@@ -50,7 +52,7 @@ export function BillSpendCard({ advice }: { advice: BillAdvice }) {
           <CalendarClock className="h-4.5 w-4.5" />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="life-eyebrow">Commitments</p>
+          <p className="life-eyebrow">Reserved Fund</p>
           <h2 className="mt-1 font-semibold">{first ? "Bill commitments" : "No bills to cover yet"}</h2>
         </div>
         <Link to="/$module" params={{ module: "subscriptions" }} className="inline-flex items-center gap-1 text-sm font-medium text-violet-300">
@@ -63,7 +65,7 @@ export function BillSpendCard({ advice }: { advice: BillAdvice }) {
             <div key={bill.occurrenceId} className="flex flex-wrap items-baseline justify-between gap-2">
               <div>
                 <p className="text-sm font-medium">{bill.name}</p>
-                <p className="text-xs text-zinc-500">{dueText(bill.daysUntil)}</p>
+                <p className="text-xs text-zinc-500">{dueText(bill.daysUntil)}{bill.inReservedFund ? " · this cycle" : " · additional commitment"}</p>
                 {bill.periodStart && bill.periodEnd && (
                   <p className="text-xs text-zinc-400">Covers {formatPeriod(bill.periodStart, bill.periodEnd)}</p>
                 )}
@@ -72,6 +74,13 @@ export function BillSpendCard({ advice }: { advice: BillAdvice }) {
             </div>
           ))}
           <p className="text-sm text-zinc-300">{guidance}</p>
+          {advice.reservedFund.required != null && (
+            <p className="text-xs text-zinc-500">
+              Reserved Fund: {formatMoney(advice.reservedFund.required, "MNT")} required{advice.reservedFund.funded === null
+                ? " · funding unavailable."
+                : ` · ${formatMoney(advice.reservedFund.funded, "MNT")} funded · ${formatMoney(advice.reservedFund.shortfall ?? 0, "MNT")} short.`}
+            </p>
+          )}
           {advice.markedCount > 1 && <p className="text-xs text-zinc-500">Combined held estimate: {advice.markedTotal === null ? "unavailable" : formatMoney(advice.markedTotal, "MNT")}.</p>}
         </div>
       )}

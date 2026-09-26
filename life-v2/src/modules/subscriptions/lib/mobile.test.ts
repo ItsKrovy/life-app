@@ -125,6 +125,8 @@ test("mobile and web share arrears, payment reconciliation, and cycle-limited fu
   const snapshot = buildMobileSnapshot({ spend, subscriptions, now });
   const web = buildSpendView(spend, now, subscriptions);
   assert.deepEqual(snapshot.spend.billAdvice, web.billAdvice);
+  assert.equal(web.billAdvice?.reservedFund.required, 0);
+  assert.equal(web.billAdvice?.reservedFund.status, "active");
   assert.equal(web.billAdvice?.fundingEnd, "2026-09-21");
   assert.equal(web.billAdvice?.fundingDays, 2);
   assert.equal(web.billAdvice?.marked[0].achievableByDue, false);
