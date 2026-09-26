@@ -11,7 +11,7 @@ Blob is deliberately skipped during bootstrap, so this error means the Supabase
 **replica path** failed:
 
 ```
-migration -> Cloudflare Worker -> https://glpzghoo.space/api/storage -> Supabase document_replicas
+migration -> Cloudflare Worker -> https://glpzghoo.vercel.app/api/storage -> Supabase document_replicas
 ```
 
 The existing five rows in `documents` and `document_storage_control.mode=legacy`
@@ -30,19 +30,19 @@ below before retrying. Do not infer successful replication from `/health` alone.
 
 ## Environment ownership
 
-| Setting | Local `life-v2/.env` | Vercel Production | Cloudflare Worker |
-| --- | --- | --- | --- |
-| `DATABASE_URL` | Existing production Postgres URI | Same database | Not needed |
-| `DOCUMENT_STORAGE` | `legacy` for migration | `legacy` until cutover | Not used |
-| `COORDINATOR_URL` | `https://life-storage-coordinator.my-as-glpzghoo.workers.dev` | Same URL | Not needed |
-| `COORDINATOR_SECRET` | Existing random secret, at least 32 characters | Same secret | Same secret |
-| `REPLICA_SECRET` | Existing separate random secret, at least 32 characters | Same secret | Same secret |
-| `REPLICA_NAMESPACE` | `production` | `production` | `production` |
-| `STORAGE_NAMESPACE` | Not used | Not used | `production` |
-| `REPLICA_URL` | Not used | Not used | `https://glpzghoo.space/api/storage` |
-| `BLOB_READ_WRITE_TOKEN` | Source for Worker setup | Not needed by document adapter | Token for a **private** Blob store |
-| `BOOTSTRAP_PROVIDER` | Not used | Not used | `supabase` while Blob quota is constrained; later `blob` |
-| `STORAGE_MODE` | Not used | Not used | `bootstrap` until activation; then `live` |
+| Setting                 | Local `life-v2/.env`                                          | Vercel Production              | Cloudflare Worker                                        |
+| ----------------------- | ------------------------------------------------------------- | ------------------------------ | -------------------------------------------------------- |
+| `DATABASE_URL`          | Existing production Postgres URI                              | Same database                  | Not needed                                               |
+| `DOCUMENT_STORAGE`      | `legacy` for migration                                        | `legacy` until cutover         | Not used                                                 |
+| `COORDINATOR_URL`       | `https://life-storage-coordinator.my-as-glpzghoo.workers.dev` | Same URL                       | Not needed                                               |
+| `COORDINATOR_SECRET`    | Existing random secret, at least 32 characters                | Same secret                    | Same secret                                              |
+| `REPLICA_SECRET`        | Existing separate random secret, at least 32 characters       | Same secret                    | Same secret                                              |
+| `REPLICA_NAMESPACE`     | `production`                                                  | `production`                   | `production`                                             |
+| `STORAGE_NAMESPACE`     | Not used                                                      | Not used                       | `production`                                             |
+| `REPLICA_URL`           | Not used                                                      | Not used                       | `https://glpzghoo.vercel.app/api/storage`                |
+| `BLOB_READ_WRITE_TOKEN` | Source for Worker setup                                       | Not needed by document adapter | Token for a **private** Blob store                       |
+| `BOOTSTRAP_PROVIDER`    | Not used                                                      | Not used                       | `supabase` while Blob quota is constrained; later `blob` |
+| `STORAGE_MODE`          | Not used                                                      | Not used                       | `bootstrap` until activation; then `live`                |
 
 Local `.env` and `.dev.vars` values do not upload themselves to either host.
 The checked-in Worker config contains non-secret variables. Never change the
@@ -72,7 +72,7 @@ Keep the existing credentials in `.env`. Do not run the old Blob migration or it
 
 ## 2. Configure and deploy the web endpoint first
 
-Link to the **existing Vercel project serving glpzghoo.space** when prompted.
+Link to the **existing Vercel project serving glpzghoo.vercel.app** when prompted.
 Do not create another project. Run the deployment from the same root used by that
 project (the commands below assume its linked root is `life-v2`).
 
@@ -134,18 +134,18 @@ an authenticated GET and prints safe metadata for all five heads. Require
 `production`, and five `uninitialized` heads for this first cutover. A previous
 partial bootstrap can also be resumed after examining its metadata.
 
-| Diagnostic | Fix |
-| --- | --- |
-| `replica_not_configured` | Set Worker `REPLICA_SECRET` and `REPLICA_URL`, then deploy. |
-| `replica_http_401:unauthorized` | Synchronize `REPLICA_SECRET` on Worker and Vercel Production; redeploy Vercel. |
-| `replica_http_503:not_configured` | Vercel's deployed `REPLICA_SECRET` is absent or shorter than 32 characters. |
-| `replica_http_400:namespace_mismatch` | Set Vercel Production `REPLICA_NAMESPACE=production`, then redeploy. |
-| `replica_http_404` / `405` / `replica_invalid_response` | Wrong URL, old app deployment, or missing new GET route. |
-| `replica_http_301` / `307` / `308` | Use the final canonical HTTPS URL; the adapter refuses redirects. |
-| `replica_http_503:replica_unavailable` | Check Vercel `DATABASE_URL`, connectivity, table permissions, and run `--prepare`. |
-| `timeout` / `provider_unavailable` | Inspect network/firewall/deployment protection and Vercel function logs. |
-| `blob_not_configured` | Worker lacks a private-store Blob token; optional only for Supabase bootstrap. |
-| `no_provider_accepted` with no provider details | The Worker is still running the old code. Deploy this version. |
+| Diagnostic                                              | Fix                                                                                |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `replica_not_configured`                                | Set Worker `REPLICA_SECRET` and `REPLICA_URL`, then deploy.                        |
+| `replica_http_401:unauthorized`                         | Synchronize `REPLICA_SECRET` on Worker and Vercel Production; redeploy Vercel.     |
+| `replica_http_503:not_configured`                       | Vercel's deployed `REPLICA_SECRET` is absent or shorter than 32 characters.        |
+| `replica_http_400:namespace_mismatch`                   | Set Vercel Production `REPLICA_NAMESPACE=production`, then redeploy.               |
+| `replica_http_404` / `405` / `replica_invalid_response` | Wrong URL, old app deployment, or missing new GET route.                           |
+| `replica_http_301` / `307` / `308`                      | Use the final canonical HTTPS URL; the adapter refuses redirects.                  |
+| `replica_http_503:replica_unavailable`                  | Check Vercel `DATABASE_URL`, connectivity, table permissions, and run `--prepare`. |
+| `timeout` / `provider_unavailable`                      | Inspect network/firewall/deployment protection and Vercel function logs.           |
+| `blob_not_configured`                                   | Worker lacks a private-store Blob token; optional only for Supabase bootstrap.     |
+| `no_provider_accepted` with no provider details         | The Worker is still running the old code. Deploy this version.                     |
 
 The health probe checks authentication, namespace, and table reads. Actual seed
 writes additionally prove INSERT permission and read-back integrity. Provider

@@ -3,7 +3,7 @@
 // Runtime types generated with workerd@1.20260925.1 2026-09-26 nodejs_compat
 interface __BaseEnv_WorkerBindings {
 	STORAGE_NAMESPACE: "production";
-	REPLICA_URL: "https://glpzghoo.space/api/storage";
+	REPLICA_URL: "https://glpzghoo.vercel.app/api/storage";
 	REPLICA_NAMESPACE: "production";
 	BOOTSTRAP_PROVIDER: "supabase";
 	STORAGE_MODE: "bootstrap";
