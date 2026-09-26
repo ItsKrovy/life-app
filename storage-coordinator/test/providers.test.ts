@@ -16,6 +16,12 @@ it("reports endpoint auth/namespace errors without leaking response bodies", asy
   await expect(new Providers(config).health()).rejects.toThrow("replica_http_400:namespace_mismatch");
   expect(providerFailure(new Error("credentials=secret"))).toBe("provider_unavailable");
 });
+it("probes PUT transport with a payload that cannot reach database writes", async () => {
+  const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ error: "invalid_replica" }, { status: 400 }));
+  await new Providers(config).transportProbe();
+  expect(fetch.mock.calls[0][1]?.method).toBe("PUT");
+  expect(String(fetch.mock.calls[0][1]?.body)).toContain("diagnostic/invalid");
+});
 it("a replica write is not accepted unless a subsequent read verifies the payload", async () => {
   const snapshot: Snapshot = { pathname: "state/planner.json", payload: null, deleted: true,
     revision: 1, generation: "test-generation-0001", operationId: "test-operation-0001", updatedAt: new Date(0).toISOString(),

@@ -11,7 +11,7 @@
     "REPLICA_URL": "https://glpzghoo.vercel.app/api/storage",
     "REPLICA_NAMESPACE": "production",
     "BOOTSTRAP_PROVIDER": "supabase",
-    "STORAGE_MODE": "bootstrap",
+    "STORAGE_MODE": "live",
   },
   "durable_objects": {
     "bindings": [

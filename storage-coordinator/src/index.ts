@@ -234,6 +234,10 @@ export default {
           try { return json({ ok: true, ...info, replica: await new Providers(env).health() }); }
           catch (error) { return json({ ok: false, ...info, error: providerFailure(error) }, 503); }
         }
+        if (url.searchParams.get("check") === "transport") {
+          try { await new Providers(env).transportProbe(); return json({ ok: true, ...info, transport: "put" }); }
+          catch (error) { return json({ ok: false, ...info, error: providerFailure(error) }, 503); }
+        }
         return json({ ok: true, ...info });
       }
       if (url.pathname === "/commit" && request.method === "POST") {

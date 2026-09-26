@@ -27,12 +27,32 @@ export class Providers {
     return result;
   }
 
+  async transportProbe(): Promise<void> {
+    if (!this.env.REPLICA_URL || !this.env.REPLICA_SECRET) throw new Error("replica_not_configured");
+    const url = new URL(this.env.REPLICA_URL);
+    const response = await fetch(url, {
+      method: "PUT", redirect: "manual", signal: AbortSignal.timeout(15_000),
+      headers: { authorization: `Bearer ${this.env.REPLICA_SECRET}`, "content-type": "application/json" },
+      // Deliberately invalid and rejected before database access. This verifies
+      // Worker-to-Vercel PUT transport without creating a replica.
+      body: JSON.stringify({ namespace: this.env.REPLICA_NAMESPACE ?? this.env.STORAGE_NAMESPACE,
+        snapshot: { pathname: "diagnostic/invalid", payload: null } }),
+    });
+    if (response.status !== 400 || !response.headers.get("content-type")?.includes("application/json")) {
+      throw new Error(`transport_http_${response.status}`);
+    }
+    const result = await response.json() as { error?: string };
+    if (result.error !== "invalid_replica") throw new Error("transport_invalid_response");
+  }
+
   private async supabase(method: string, snapshot: Snapshot, extra: Record<string, unknown> = {}): Promise<Response> {
     if (!this.env.REPLICA_URL || !this.env.REPLICA_SECRET) throw new Error("replica_not_configured");
     const url = new URL(this.env.REPLICA_URL);
     if (url.protocol !== "https:") throw new Error("https_required");
     return fetch(url, {
-      method, redirect: "error",
+      // Observe redirects as errors. Never automatically forward the replica
+      // bearer secret to a different origin.
+      method, redirect: "manual",
       headers: { authorization: `Bearer ${this.env.REPLICA_SECRET}`, "content-type": "application/json" },
       body: JSON.stringify({ namespace: this.env.REPLICA_NAMESPACE ?? this.env.STORAGE_NAMESPACE, snapshot, ...extra }),
       // A Vercel cold start plus a fresh Supabase TLS connection can exceed
@@ -98,6 +118,14 @@ export function providerFailure(error: unknown): string {
   if (/^(replica_(not_configured|invalid_response|mismatch)|https_required|blob_(not_configured|missing))$/.test(code) ||
       /^replica_http_\d{3}(:(not_configured|unauthorized|namespace_mismatch|invalid_replica|database_timeout|replica_unavailable|replica_conflict|missing))?$/.test(code)) return code;
   if (error instanceof Error && ["TimeoutError", "AbortError"].includes(error.name)) return "timeout";
+  const cause = error instanceof Error && error.cause && typeof error.cause === "object" && "code" in error.cause
+    ? String(error.cause.code) : "";
+  if (["ECONNRESET", "ECONNREFUSED", "EAI_AGAIN", "ENOTFOUND", "ETIMEDOUT"].includes(cause)) {
+    return `network_${cause.toLowerCase()}`;
+  }
+  if (/network connection lost/i.test(code)) return "network_connection_lost";
+  if (/redirect/i.test(code)) return "redirect_rejected";
+  if (/fetch failed/i.test(code)) return "fetch_failed";
   return "provider_unavailable";
 }
 
