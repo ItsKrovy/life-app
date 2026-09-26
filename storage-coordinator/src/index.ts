@@ -1,0 +1,231 @@
+import { DurableObject } from "cloudflare:workers";
+import { timingSafeEqual } from "node:crypto";
+import { Providers } from "./providers";
+import {
+  DOCUMENT_PATHS, ProtocolError, hash, matches, retryDelay, validateCommit, unionLogPayload,
+  type Commit, type Snapshot, type Receipt, type Provider,
+} from "./protocol";
+
+type Job = { id: string; provider: string; snapshot: string; previous: string;
+  source: string; attempts: number; since: number; next_at: number };
+const json = (body: unknown, status = 200) => Response.json(body, {
+  status, headers: { "cache-control": "no-store" },
+});
+
+export class DocumentCoordinator extends DurableObject<Env> {
+  private providers: Providers;
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    this.providers = new Providers(env);
+    ctx.blockConcurrencyWhile(async () => {
+      ctx.storage.sql.exec(`CREATE TABLE IF NOT EXISTS state (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS receipts (id TEXT PRIMARY KEY, value TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY, provider TEXT NOT NULL,
+          snapshot TEXT NOT NULL, previous TEXT NOT NULL, source TEXT NOT NULL,
+          attempts INTEGER NOT NULL, since INTEGER NOT NULL, next_at INTEGER NOT NULL);`);
+      if (!this.state<string>("generation")) this.setState("generation", crypto.randomUUID());
+    });
+  }
+
+  private state<T>(key: string): T | null {
+    const row = this.ctx.storage.sql.exec<{ value: string }>("SELECT value FROM state WHERE key = ?", key).toArray()[0];
+    return row ? JSON.parse(row.value) as T : null;
+  }
+  private setState(key: string, value: unknown) {
+    this.ctx.storage.sql.exec("INSERT OR REPLACE INTO state VALUES (?, ?)", key, JSON.stringify(value));
+  }
+
+  async fetch(request: Request): Promise<Response> {
+    try {
+      const url = new URL(request.url);
+      if (url.pathname === "/commit" && request.method === "POST") {
+        return Response.json(await this.commit(validateCommit(await body(request))));
+      }
+      if (url.pathname === "/read") return Response.json(await this.read());
+      if (url.pathname === "/status") return Response.json(this.status());
+      return Response.json({ error: "not_found" }, { status: 404 });
+    } catch (error) {
+      const code = error instanceof Error ? error.message : "unavailable";
+      return Response.json({ error: code }, { status: code === "revision_conflict" || code === "operation_reused" ? 409 : 503 });
+    }
+  }
+  private receipt(id: string): Receipt | null {
+    const row = this.ctx.storage.sql.exec<{ value: string }>("SELECT value FROM receipts WHERE id = ?", id).toArray()[0];
+    return row ? JSON.parse(row.value) : null;
+  }
+  private enqueue(provider: string, snapshot: Snapshot, previous: Snapshot | null, source: string) {
+    // Keep each effect. Provider replicas may coalesce to the newest head because
+    // receipts retain every accepted payload and immutable older copies never win reads.
+    const id = provider === "effects" ? `effects:${snapshot.operationId}` : provider;
+    this.ctx.storage.sql.exec(`INSERT INTO jobs VALUES (?, ?, ?, ?, ?, 0, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET snapshot=excluded.snapshot, previous=excluded.previous,
+      source=excluded.source, next_at=excluded.next_at`, id, provider, JSON.stringify(snapshot),
+      JSON.stringify(previous), source, Date.now(), Date.now() + 1_000);
+  }
+
+  async commit(input: Commit) {
+    const c = validateCommit(input);
+    const requestHash = await hash(c);
+    const check = () => {
+      const receipt = this.receipt(c.operationId);
+      if (receipt) {
+        if (receipt.requestHash !== requestHash) throw new ProtocolError(409, "operation_reused");
+        return receipt.snapshot;
+      }
+      const head = this.state<Snapshot>("head");
+      if (head && head.pathname !== c.pathname) throw new ProtocolError(400, "path_mismatch");
+      if (!matches(head, c.expected)) throw new ProtocolError(409, "revision_conflict");
+      return null;
+    };
+    const existing = check();
+    if (existing) return { snapshot: existing, state: "durablyAccepted" as const };
+    const payload = c.pathname === "spend/logs.json" && !c.deleted
+      ? unionLogPayload(this.state<Snapshot>("head")?.payload, c.payload) : c.payload;
+    if (new TextEncoder().encode(JSON.stringify(payload)).length > 900_000) throw new ProtocolError(413, "document_too_large");
+    const snapshot: Snapshot = {
+      pathname: c.pathname, generation: this.state<string>("generation")!,
+      revision: (c.expected?.revision ?? 0) + 1, operationId: c.operationId,
+      payload: JSON.parse(JSON.stringify(payload)), deleted: c.deleted, updatedAt: c.updatedAt,
+      hash: await hash({ payload, deleted: c.deleted }),
+    };
+    let staged: Provider = "blob";
+    try { await this.providers.write("blob", snapshot); }
+    catch {
+      staged = "supabase";
+      try { await this.providers.write("supabase", snapshot); }
+      catch { throw new ProtocolError(503, "no_provider_accepted"); }
+    }
+    // External I/O above can interleave with other callers. Compare again inside
+    // the durable transaction; the losing staged object is never a current head.
+    const accepted = await this.ctx.storage.transaction(async () => {
+      const duplicate = check();
+      if (duplicate) return duplicate;
+      const previous = this.state<Snapshot>("head");
+      this.setState("head", snapshot);
+      this.ctx.storage.sql.exec("INSERT INTO receipts VALUES (?, ?)", c.operationId,
+        JSON.stringify({ requestHash, snapshot } satisfies Receipt));
+      this.enqueue("blob", snapshot, previous, c.source!);
+      this.enqueue("supabase", snapshot, previous, c.source!);
+      this.ctx.storage.sql.exec("DELETE FROM jobs WHERE id = ?", staged);
+      if (c.pathname === "spend/data.json" && c.source !== "bootstrap" && !c.deleted) {
+        this.enqueue("effects", snapshot, previous, c.source!);
+      }
+      await this.ctx.storage.setAlarm(Date.now() + 1_000);
+      return snapshot;
+    });
+    return { snapshot: accepted, state: "durablyAccepted" as const };
+  }
+
+  async read() {
+    const head = this.state<Snapshot>("head");
+    if (!head) return { snapshot: null, source: "uninitialized" };
+    for (const provider of ["blob", "supabase"] as const) {
+      try { return { snapshot: await this.providers.read(provider, head), source: provider }; }
+      catch {
+        // Missing/corrupt copies discovered after initial replication also need repair.
+        await this.ctx.storage.transaction(async () => {
+          if (!matches(this.state<Snapshot>("head"), head)) return;
+          const pending = this.ctx.storage.sql.exec("SELECT id FROM jobs WHERE id = ?", provider).toArray();
+          if (!pending.length) {
+            this.enqueue(provider, head, null, "system");
+            await this.ctx.storage.setAlarm(Date.now() + 1_000);
+          }
+        });
+      }
+    }
+    // Head includes the recoverable payload, not only a pointer to a failed provider.
+    return { snapshot: head, source: "recovery" };
+  }
+
+  status() {
+    const head = this.state<Snapshot>("head");
+    const jobs = this.ctx.storage.sql.exec<{ provider: string; attempts: number; since: number; next_at: number }>(
+      "SELECT provider, attempts, since, next_at FROM jobs ORDER BY since").toArray();
+    return { version: head ? { generation: head.generation, revision: head.revision } : null,
+      hash: head?.hash ?? null, deleted: head?.deleted ?? null,
+      pending: jobs, state: jobs.some(j => j.provider !== "effects") ? "durablyAccepted" : head ? "replicated" : "uninitialized",
+      oldestPendingMs: jobs.length ? Date.now() - jobs[0].since : 0 };
+  }
+
+  async alarm() {
+    // Re-arm before external I/O. A crash or exhausted platform retry budget
+    // leaves durable work discoverable and another scheduled attempt.
+    await this.ctx.storage.setAlarm(Date.now() + 60_000);
+    const jobs = this.ctx.storage.sql.exec<Job>("SELECT * FROM jobs WHERE next_at <= ? ORDER BY since LIMIT 10", Date.now()).toArray();
+    for (const job of jobs) {
+      const snapshot: Snapshot = JSON.parse(job.snapshot);
+      try {
+        if (job.provider === "effects") await this.providers.effect(snapshot, JSON.parse(job.previous), job.source);
+        else await this.providers.write(job.provider as Provider, snapshot);
+        // An old completion cannot erase work queued by a newer commit.
+        this.ctx.storage.sql.exec("DELETE FROM jobs WHERE id = ? AND snapshot = ?", job.id, job.snapshot);
+      } catch {
+        const attempts = job.attempts + 1;
+        this.ctx.storage.sql.exec("UPDATE jobs SET attempts = ?, next_at = ? WHERE id = ? AND snapshot = ?",
+          attempts, Date.now() + retryDelay(attempts), job.id, job.snapshot);
+        console.warn(JSON.stringify({ event: "replication_pending", pathname: snapshot.pathname,
+          provider: job.provider, revision: snapshot.revision, operationId: snapshot.operationId,
+          attempts, lagMs: Date.now() - job.since, alert: Date.now() - job.since > 300_000 }));
+      }
+    }
+    await this.ctx.storage.transaction(async () => {
+      const row = this.ctx.storage.sql.exec<{ next_at: number | null }>("SELECT MIN(next_at) AS next_at FROM jobs").one();
+      if (row.next_at === null) await this.ctx.storage.deleteAlarm();
+      else await this.ctx.storage.setAlarm(Math.max(Date.now() + 100, row.next_at));
+    });
+  }
+}
+
+async function body(request: Request): Promise<unknown> {
+  const reader = request.body?.getReader();
+  if (!reader) throw new ProtocolError(400, "missing_body");
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > 900_000) { await reader.cancel(); throw new ProtocolError(413, "document_too_large"); }
+    chunks.push(value);
+  }
+  try { return JSON.parse(Buffer.concat(chunks).toString("utf8")); }
+  catch { throw new ProtocolError(400, "invalid_json"); }
+}
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const expected = env.COORDINATOR_SECRET;
+    if (!expected || expected.length < 32) return json({ error: "not_configured" }, 503);
+    const supplied = request.headers.get("authorization") ?? "";
+    const a = Buffer.from(supplied); const b = Buffer.from(`Bearer ${expected}`);
+    if (a.length !== b.length || !timingSafeEqual(a, b)) return json({ error: "unauthorized" }, 401);
+    try {
+      const url = new URL(request.url);
+      if (url.pathname === "/health" && request.method === "GET") return json({ ok: true, namespace: env.STORAGE_NAMESPACE });
+      if (url.pathname === "/commit" && request.method === "POST") {
+        const input = validateCommit(await body(request));
+        const stub = env.DOCUMENTS.getByName(input.pathname);
+        const response = await stub.fetch("https://coordinator.internal/commit", { method: "POST", body: JSON.stringify(input) });
+        return new Response(response.body, { status: response.status, headers: response.headers });
+      }
+      const pathname = url.searchParams.get("pathname") ?? "";
+      if (!DOCUMENT_PATHS.has(pathname)) return json({ error: "invalid_path" }, 400);
+      const stub = env.DOCUMENTS.getByName(pathname);
+      if (url.pathname === "/document" && request.method === "GET") {
+        const response = await stub.fetch("https://coordinator.internal/read");
+        return new Response(response.body, { status: response.status, headers: response.headers });
+      }
+      if (url.pathname === "/status" && request.method === "GET") {
+        const response = await stub.fetch("https://coordinator.internal/status");
+        return new Response(response.body, { status: response.status, headers: response.headers });
+      }
+      return json({ error: "not_found" }, 404);
+    } catch (error) {
+      // RPC preserves Error.message but may not preserve custom properties.
+      const code = error instanceof Error ? error.message : "unavailable";
+      const status = error instanceof ProtocolError ? error.status :
+        ["revision_conflict", "operation_reused"].includes(code) ? 409 : 503;
+      return json({ error: ["revision_conflict", "operation_reused", "no_provider_accepted", "invalid_request", "invalid_json", "document_too_large"].includes(code) ? code : "unavailable" }, status);
+    }
+  },
+} satisfies ExportedHandler<Env>;

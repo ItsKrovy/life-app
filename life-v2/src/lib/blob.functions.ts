@@ -7,6 +7,7 @@ import {
   isDatabaseConfigured,
   listStoredFiles,
   loadDocument,
+  loadDocumentState,
   pingDatabase,
   putStoredFile,
   randomSuffix,
@@ -46,6 +47,9 @@ export type PlannerCloudEnvelope = {
   settings: PlannerSettings;
 };
 
+import { coordinatorEnabled, coordinatorRequest, documentsConfigured, readCoordinated, commitCoordinated, RevisionConflict, type SaveContext } from "./coordinator-client";
+import { DOCUMENT_PATHS, type Version } from "./storage-protocol";
+
 const STATE_PATH = "state/planner.json";
 
 function toFileMeta(row: {
@@ -78,6 +82,10 @@ function parseEnvelope(payload: unknown): JsonEnvelope | null {
 export const getBlobStatus = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .handler(async (): Promise<BlobStatus> => {
+    if (coordinatorEnabled()) {
+      try { await coordinatorRequest("/health"); return { configured: true, connected: true }; }
+      catch { return { configured: documentsConfigured(), connected: false, error: "Cannot reach document storage" }; }
+    }
     if (!isDatabaseConfigured()) {
       return {
         configured: false,
@@ -102,7 +110,7 @@ export const getBlobStatus = createServerFn({ method: "GET" })
 
 export const isBlobConfigured = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
-  .handler(async () => isDatabaseConfigured());
+  .handler(async () => documentsConfigured());
 
 export const uploadBlobFile = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
@@ -256,19 +264,19 @@ export const loadJsonBlob = createServerFn({
     async ({
       data,
     }): Promise<
-      | { ok: true; envelope: JsonEnvelope | null; source: "blob" }
+      | { ok: true; envelope: JsonEnvelope | null; source: "blob"; version?: Version }
       | { ok: false; error: string; configured: boolean }
     > => {
-      if (!isDatabaseConfigured()) {
+      if (!documentsConfigured()) {
         return { ok: false, error: "Database not configured", configured: false };
       }
       try {
-        const row = await loadDocument(data.pathname);
+        const row = await loadDocumentState(data.pathname);
         if (!row) {
           return { ok: true, envelope: null, source: "blob" };
         }
-        const envelope = parseEnvelope(row.payload);
-        return { ok: true, envelope, source: "blob" };
+        const envelope = row.deleted ? null : parseEnvelope(row.payload);
+        return { ok: true, envelope, source: "blob", version: row.version };
       } catch (e) {
         const message =
           e instanceof Error ? e.message : "Failed to load JSON document";
@@ -282,7 +290,7 @@ export const saveJsonBlob = createServerFn({
   strict: { input: false, output: false },
 })
   .middleware([authMiddleware])
-  .validator((data: { pathname: string; value: unknown }) => {
+  .validator((data: { pathname: string; value: unknown; context?: SaveContext }) => {
     if (!data || typeof data.pathname !== "string") {
       throw new Error("Invalid save payload");
     }
@@ -291,11 +299,19 @@ export const saveJsonBlob = createServerFn({
   .handler(
     async ({
       data,
-    }): Promise<{ ok: true; updatedAt: string } | { ok: false; error: string }> => {
-      if (!isDatabaseConfigured()) {
+    }): Promise<{ ok: true; updatedAt: string; value: unknown; version?: Version } | { ok: false; error: string; conflict?: boolean }> => {
+      if (!documentsConfigured()) {
         return { ok: false, error: "Database not configured" };
       }
       try {
+        if (!DOCUMENT_PATHS.has(data.pathname)) throw new Error("Unregistered document path");
+        if (coordinatorEnabled()) {
+          if (!data.context) throw new Error("Reload this client before saving");
+          const accepted = await commitCoordinated({ pathname: data.pathname, ...data.context,
+            payload: { updatedAt: data.context.updatedAt, data: data.value }, deleted: false, source: "ui" });
+          return { ok: true, updatedAt: accepted.updatedAt, value: parseEnvelope(accepted.payload)?.data,
+            version: { generation: accepted.generation, revision: accepted.revision } };
+        }
         const updatedAt = new Date();
         let valueToSave = data.value;
         if (data.pathname === SPEND_LOGS_PATH) {
@@ -355,8 +371,9 @@ export const saveJsonBlob = createServerFn({
             }
           }
         }
-        return { ok: true, updatedAt: envelope.updatedAt };
+        return { ok: true, updatedAt: envelope.updatedAt, value: valueToSave };
       } catch (e) {
+        if (e instanceof RevisionConflict) return { ok: false, conflict: true, error: e.message };
         const message =
           e instanceof Error ? e.message : "Failed to save JSON document";
         return { ok: false, error: message };
@@ -368,20 +385,20 @@ export const loadPlannerStateFromBlob = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .handler(
     async (): Promise<
-      | { ok: true; envelope: PlannerCloudEnvelope | null; source: "blob" }
+      | { ok: true; envelope: PlannerCloudEnvelope | null; source: "blob"; version?: Version }
       | { ok: false; error: string; configured: boolean }
     > => {
-      if (!isDatabaseConfigured()) {
+      if (!documentsConfigured()) {
         return { ok: false, error: "Database not configured", configured: false };
       }
       try {
-        const row = await loadDocument(STATE_PATH);
+        const row = await loadDocumentState(STATE_PATH);
         if (!row) {
           return { ok: true, envelope: null, source: "blob" };
         }
         const parsed = row.payload as Partial<PlannerCloudEnvelope>;
-        if (!parsed?.settings || !parsed?.updatedAt) {
-          return { ok: true, envelope: null, source: "blob" };
+        if (row.deleted || !parsed?.settings || !parsed?.updatedAt) {
+          return { ok: true, envelope: null, source: "blob", version: row.version };
         }
         const settings: PlannerSettings = normalizePlannerSettings({
           ...createDefaultSettings(),
@@ -392,7 +409,7 @@ export const loadPlannerStateFromBlob = createServerFn({ method: "GET" })
         return {
           ok: true,
           envelope: { updatedAt: parsed.updatedAt, settings },
-          source: "blob",
+          source: "blob", version: row.version,
         };
       } catch (e) {
         const message =
@@ -404,23 +421,34 @@ export const loadPlannerStateFromBlob = createServerFn({ method: "GET" })
 
 export const savePlannerStateToBlob = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator((data: PlannerSettings) => data)
+  .validator((data: PlannerSettings | { settings: PlannerSettings; context: SaveContext }) => data)
   .handler(
     async ({
       data,
-    }): Promise<{ ok: true; updatedAt: string } | { ok: false; error: string }> => {
-      if (!isDatabaseConfigured()) {
+    }): Promise<{ ok: true; updatedAt: string; version?: Version } | { ok: false; error: string; conflict?: boolean }> => {
+      if (!documentsConfigured()) {
         return { ok: false, error: "Database not configured" };
       }
       try {
+        const wrapped = "context" in data;
+        const settings = wrapped ? data.settings : data;
+        const context = wrapped ? data.context : undefined;
+        if (coordinatorEnabled()) {
+          if (!context) throw new Error("Reload this client before saving");
+          const accepted = await commitCoordinated({ pathname: STATE_PATH, ...context,
+            payload: { updatedAt: context.updatedAt, settings }, deleted: false, source: "ui" });
+          return { ok: true, updatedAt: accepted.updatedAt,
+            version: { generation: accepted.generation, revision: accepted.revision } };
+        }
         const updatedAt = new Date();
         const envelope: PlannerCloudEnvelope = {
           updatedAt: updatedAt.toISOString(),
-          settings: data,
+          settings,
         };
         await saveDocument(STATE_PATH, envelope, updatedAt);
         return { ok: true, updatedAt: envelope.updatedAt };
       } catch (e) {
+        if (e instanceof RevisionConflict) return { ok: false, conflict: true, error: e.message };
         const message =
           e instanceof Error ? e.message : "Failed to save planner state";
         return { ok: false, error: message };

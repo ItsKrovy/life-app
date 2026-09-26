@@ -16,6 +16,7 @@ import { Route as HubModuleRouteImport } from './routes/_hub/$module'
 import { Route as ApiIndexRouteImport } from './routes/api/index'
 import { Route as ApiCjRouteImport } from './routes/api/cj'
 import { Route as ApiKotlinRouteImport } from './routes/api/kotlin'
+import { Route as ApiStorageRouteImport } from './routes/api/storage'
 import { Route as HubModuleIndexRouteImport } from './routes/_hub/$module/index'
 import { Route as HubModuleSplatRouteImport } from './routes/_hub/$module/$'
 import { Route as ApiBlobDownloadRouteImport } from './routes/api/blob/download'
@@ -54,6 +55,11 @@ const ApiKotlinRoute = ApiKotlinRouteImport.update({
   path: '/api/kotlin',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiStorageRoute = ApiStorageRouteImport.update({
+  id: '/api/storage',
+  path: '/api/storage',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const HubModuleIndexRoute = HubModuleIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -76,6 +82,7 @@ export interface FileRoutesByFullPath {
   '/$module': typeof HubModuleRouteWithChildren
   '/api/cj': typeof ApiCjRoute
   '/api/kotlin': typeof ApiKotlinRoute
+  '/api/storage': typeof ApiStorageRoute
   '/api/': typeof ApiIndexRoute
   '/$module/$': typeof HubModuleSplatRoute
   '/api/blob/download': typeof ApiBlobDownloadRoute
@@ -85,6 +92,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/api/cj': typeof ApiCjRoute
   '/api/kotlin': typeof ApiKotlinRoute
+  '/api/storage': typeof ApiStorageRoute
   '/': typeof HubIndexRoute
   '/api': typeof ApiIndexRoute
   '/$module/$': typeof HubModuleSplatRoute
@@ -98,6 +106,7 @@ export interface FileRoutesById {
   '/_hub/$module': typeof HubModuleRouteWithChildren
   '/api/cj': typeof ApiCjRoute
   '/api/kotlin': typeof ApiKotlinRoute
+  '/api/storage': typeof ApiStorageRoute
   '/_hub/': typeof HubIndexRoute
   '/api/': typeof ApiIndexRoute
   '/_hub/$module/$': typeof HubModuleSplatRoute
@@ -112,6 +121,7 @@ export interface FileRouteTypes {
     | '/$module'
     | '/api/cj'
     | '/api/kotlin'
+    | '/api/storage'
     | '/api/'
     | '/$module/$'
     | '/api/blob/download'
@@ -121,6 +131,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/api/cj'
     | '/api/kotlin'
+    | '/api/storage'
     | '/'
     | '/api'
     | '/$module/$'
@@ -133,6 +144,7 @@ export interface FileRouteTypes {
     | '/_hub/$module'
     | '/api/cj'
     | '/api/kotlin'
+    | '/api/storage'
     | '/_hub/'
     | '/api/'
     | '/_hub/$module/$'
@@ -145,6 +157,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   ApiCjRoute: typeof ApiCjRoute
   ApiKotlinRoute: typeof ApiKotlinRoute
+  ApiStorageRoute: typeof ApiStorageRoute
   ApiIndexRoute: typeof ApiIndexRoute
   ApiBlobDownloadRoute: typeof ApiBlobDownloadRoute
 }
@@ -198,6 +211,13 @@ declare module '@tanstack/react-router' {
       path: '/api/kotlin'
       fullPath: '/api/kotlin'
       preLoaderRoute: typeof ApiKotlinRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/storage': {
+      id: '/api/storage'
+      path: '/api/storage'
+      fullPath: '/api/storage'
+      preLoaderRoute: typeof ApiStorageRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_hub/$module/': {
@@ -255,6 +275,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   ApiCjRoute: ApiCjRoute,
   ApiKotlinRoute: ApiKotlinRoute,
+  ApiStorageRoute: ApiStorageRoute,
   ApiIndexRoute: ApiIndexRoute,
   ApiBlobDownloadRoute: ApiBlobDownloadRoute,
 }

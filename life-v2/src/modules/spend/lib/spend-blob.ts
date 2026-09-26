@@ -1,3 +1,4 @@
+import type { SaveContext } from "@/lib/coordinator-client";
 import { loadDocument, saveDocument } from "@/lib/db/storage";
 import { normalizeAppData } from "@/modules/spend/lib/appData";
 import { createDefaultAppData, type AppData } from "@/modules/spend/types";
@@ -23,12 +24,12 @@ export async function loadSpendData(): Promise<AppData> {
   return spendDataFromDocument(row.payload);
 }
 
-export async function saveSpendData(data: AppData): Promise<string> {
+export async function saveSpendData(data: AppData, context?: SaveContext): Promise<string> {
   const updatedAt = new Date();
   const envelope: SpendEnvelope = {
     updatedAt: updatedAt.toISOString(),
     data,
   };
-  await saveDocument(SPEND_BLOB_PATH, envelope, updatedAt);
+  await saveDocument(SPEND_BLOB_PATH, envelope, updatedAt, context);
   return envelope.updatedAt;
 }

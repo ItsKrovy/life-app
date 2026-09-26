@@ -1,6 +1,8 @@
 import { eq, like, sql } from "drizzle-orm";
-import { files, documents } from "./schema";
+import { files, documents, documentStorageControl } from "./schema";
 import { ensureSchema, getDb, isDatabaseConfigured } from "./client";
+import { coordinatorEnabled, readCoordinated, commitCoordinated, RevisionConflict, type SaveContext } from "../coordinator-client";
+import type { Version } from "../storage-protocol";
 
 export { isDatabaseConfigured };
 
@@ -48,8 +50,21 @@ export async function pingDatabase(): Promise<
 
 export async function loadDocument(
   pathname: string,
-): Promise<{ payload: unknown; updatedAt: Date } | null> {
+): Promise<StoredDocument | null> {
+  const row = await loadDocumentState(pathname);
+  return row?.deleted ? null : row;
+}
+
+/** Includes tombstone versions so browser CAS cannot recreate a deleted document blindly. */
+export async function loadDocumentState(pathname: string): Promise<StoredDocument | null> {
+  if (coordinatorEnabled()) {
+    const row = await readCoordinated(pathname);
+    return { payload: row.payload, updatedAt: new Date(row.updatedAt),
+      version: { generation: row.generation, revision: row.revision }, deleted: row.deleted };
+  }
   await ensureSchema();
+  const [control] = await getDb().select().from(documentStorageControl).where(eq(documentStorageControl.id, 1));
+  if (control?.mode !== "legacy") throw new Error("Document authority changed; this server must use the coordinator");
   const [row] = await getDb()
     .select()
     .from(documents)
@@ -63,19 +78,29 @@ export async function saveDocument(
   pathname: string,
   payload: unknown,
   updatedAt = new Date(),
+  context?: SaveContext,
 ): Promise<Date> {
+  if (coordinatorEnabled()) {
+    if (!context) throw new Error("Conditional save required. Reload this client before saving.");
+    const accepted = await commitCoordinated({ pathname, payload, deleted: false,
+      ...context, source: "ui" });
+    return new Date(accepted.updatedAt);
+  }
   await ensureSchema();
-  await getDb()
+  await getDb().transaction(async tx => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${pathname}), 0)`);
+    await tx
     .insert(documents)
     .values({ pathname, payload, updatedAt })
     .onConflictDoUpdate({
       target: documents.pathname,
       set: { payload, updatedAt },
     });
+  });
   return updatedAt;
 }
 
-export type StoredDocument = { payload: unknown; updatedAt: Date };
+export type StoredDocument = { payload: unknown; updatedAt: Date; version?: Version; deleted?: boolean };
 
 export type DocumentUpdate<T> = {
   /** Null leaves the row unchanged. */
@@ -92,7 +117,24 @@ export type DocumentUpdate<T> = {
 export async function modifyDocument<T>(
   pathname: string,
   modify: (current: StoredDocument | null) => DocumentUpdate<T> | Promise<DocumentUpdate<T>>,
+  source: "sms" | "system" = "system",
 ): Promise<T> {
+  if (coordinatorEnabled()) {
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const row = await readCoordinated(pathname);
+      const outcome = await modify(row.deleted ? null : { payload: row.payload,
+        updatedAt: new Date(row.updatedAt), version: { generation: row.generation, revision: row.revision } });
+      if (!outcome.save) return outcome.value;
+      const updatedAt = outcome.save.updatedAt ?? new Date();
+      try {
+        await commitCoordinated({ pathname, payload: outcome.save.payload, deleted: false,
+          expected: { generation: row.generation, revision: row.revision },
+          operationId: crypto.randomUUID(), updatedAt: updatedAt.toISOString(), source });
+        return outcome.value;
+      } catch (error) { if (!(error instanceof RevisionConflict)) throw error; }
+    }
+    throw new RevisionConflict();
+  }
   await ensureSchema();
   return getDb().transaction(async (tx) => {
     await tx.execute(

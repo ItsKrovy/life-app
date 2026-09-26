@@ -1,0 +1,35 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "life-storage-coordinator",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-09-26",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "vars": {
+    "STORAGE_NAMESPACE": "production",
+    "REPLICA_URL": "https://glpzghoo.space/api/storage",
+    "REPLICA_NAMESPACE": "production",
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "DOCUMENTS",
+        "class_name": "DocumentCoordinator",
+      },
+    ],
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["DocumentCoordinator"],
+    },
+  ],
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.1,
+    },
+  },
+}

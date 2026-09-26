@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { isDatabaseConfigured } from "@/lib/db/storage";
+import { documentsConfigured } from "@/lib/coordinator-client";
 import { secretsMatch } from "@/lib/secrets";
 import { nowInTimeZone } from "@/lib/timezone";
 import { ingestBankSms } from "@/modules/spend/lib/sms-ingest";
@@ -25,7 +25,7 @@ export const Route = createFileRoute("/api/")({
             { status: 503 },
           );
         }
-        if (!isDatabaseConfigured()) {
+        if (!documentsConfigured()) {
           return Response.json(
             { error: "Database not configured" },
             { status: 503 },

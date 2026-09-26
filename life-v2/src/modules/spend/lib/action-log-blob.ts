@@ -1,4 +1,4 @@
-import { loadDocument, modifyDocument, saveDocument } from "@/lib/db/storage";
+import { loadDocument, modifyDocument } from "@/lib/db/storage";
 import {
   emptyActionLogDoc,
   normalizeActionLogDoc,
@@ -32,7 +32,7 @@ export async function saveActionLogs(doc: ActionLogDoc): Promise<string> {
     updatedAt: next.updatedAt,
     data: next,
   };
-  await saveDocument(SPEND_LOGS_PATH, envelope, updatedAt);
+  await appendActionLogs(doc.entries);
   return next.updatedAt;
 }
 

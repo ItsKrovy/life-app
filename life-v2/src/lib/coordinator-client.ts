@@ -1,0 +1,48 @@
+import { DOCUMENT_PATHS, type Commit, type Snapshot, type Version } from "./storage-protocol";
+
+export type SaveContext = { operationId: string; expected: Version | null; updatedAt: string };
+export class RevisionConflict extends Error {
+  constructor() { super("Another device changed this document. Refresh and retry your edit."); }
+}
+export function coordinatorEnabled() { return process.env.DOCUMENT_STORAGE === "coordinator"; }
+export function documentsConfigured() {
+  return coordinatorEnabled()
+    ? Boolean(process.env.COORDINATOR_URL && process.env.COORDINATOR_SECRET)
+    : Boolean(process.env.DATABASE_URL);
+}
+export async function coordinatorRequest<T>(path: string, body?: unknown): Promise<T> {
+  const base = process.env.COORDINATOR_URL;
+  const secret = process.env.COORDINATOR_SECRET;
+  if (!base || !secret) throw new Error("Coordinator not configured");
+  const url = new URL(path, base);
+  if (url.protocol !== "https:" && url.hostname !== "127.0.0.1" && url.hostname !== "localhost") {
+    throw new Error("Coordinator requires HTTPS");
+  }
+  const response = await fetch(url, {
+    method: body === undefined ? "GET" : "POST", redirect: "error", cache: "no-store",
+    headers: { authorization: `Bearer ${secret}`, "content-type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(45_000),
+  });
+  if (!response.ok) {
+    const result = await response.json().catch(() => ({})) as { error?: string };
+    if (response.status === 409 && result.error === "revision_conflict") throw new RevisionConflict();
+    throw new Error(`Storage request failed (${response.status}: ${result.error ?? "unavailable"})`);
+  }
+  return response.json() as Promise<T>;
+}
+export async function readCoordinated(pathname: string): Promise<Snapshot> {
+  if (!DOCUMENT_PATHS.has(pathname)) throw new Error("Document path is not registered for replication");
+  const result = await coordinatorRequest<{ snapshot: Snapshot | null }>(`/document?pathname=${encodeURIComponent(pathname)}`);
+  if (!result.snapshot) throw new Error("Document has not been migrated; refusing an empty replacement");
+  return result.snapshot;
+}
+export async function commitCoordinated(input: Commit): Promise<Snapshot> {
+  // A timeout can follow a successful commit. Repeat this exact operation once;
+  // never generate another ID or fall back to an independent database write.
+  let last: unknown;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try { return (await coordinatorRequest<{ snapshot: Snapshot }>("/commit", input)).snapshot; }
+    catch (error) { if (error instanceof RevisionConflict) throw error; last = error; }
+  }
+  throw last;
+}

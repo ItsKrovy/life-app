@@ -24,6 +24,16 @@ export const documents = pgTable("documents", {
     .defaultNow(),
 });
 
+/** Immutable replicas are separate from legacy documents; staging never updates live rows. */
+export const documentReplicas = pgTable("document_replicas", {
+  key: text("key").primaryKey(),
+  snapshot: jsonb("snapshot").notNull(),
+});
+export const documentStorageControl = pgTable("document_storage_control", {
+  id: integer("id").primaryKey(),
+  mode: text("mode").notNull().default("legacy"),
+});
+
 /** Binary uploads (exports, snapshots, statements). */
 export const files = pgTable("files", {
   pathname: text("pathname").primaryKey(),

@@ -1,0 +1,713 @@
+import type { SaveContext } from "./coordinator-client";
+import type { Version } from "./storage-protocol";
+/**
+ * Client store factory for My Personal Space modules.
+ *
+ * Each module gets its own JSON document in Postgres and a localStorage
+ * cache. Agents should call this instead of inventing a new persistence layer.
+ *
+ *   const store = createModuleStore({
+ *     id: "fasting",
+ *     blobPath: "fasting/data.json",
+ *     localKey: "life:fasting-v1",
+ *     defaultValue: createDefaultFasting,
+ *     normalize: normalizeFasting,
+ *   })
+ */
+
+import type { BlobStatus } from "@/lib/blob.functions";
+import type { MergeArgs } from "@/lib/merge";
+import {
+  byteSize,
+  clearConflict,
+  registerConflict,
+  samePayload,
+  type SyncConflictChoice,
+} from "@/lib/sync-conflict";
+
+export type StorageSyncStatus =
+  | "boot"
+  | "loading"
+  | "synced"
+  | "syncing"
+  | "local-only"
+  | "error"
+  | "not-configured"
+  | "conflict";
+
+export type StorageInfo = {
+  status: StorageSyncStatus;
+  blob: BlobStatus | null;
+  lastSyncedAt: string | null;
+  error: string | null;
+  source: "blob" | "local" | "default" | null;
+};
+
+export type StoreTransport<T> = {
+  status: () => Promise<BlobStatus>;
+  load: () => Promise<
+    | { ok: true; envelope: { data: T; updatedAt: string } | null; version?: Version }
+    | { ok: false; error: string; conflict?: boolean }
+  >;
+  save: (value: T, context?: SaveContext) => Promise<
+    | { ok: true; updatedAt: string; value?: T; version?: Version }
+    | { ok: false; error: string; conflict?: boolean }
+  >;
+};
+
+export type ModuleStoreConfig<T> = {
+  transport?: StoreTransport<T>;
+  /** Compatibility hooks for stores with existing metadata formats. */
+  baseKey?: string;
+  readSyncTime?: () => string | null;
+  writeSyncTime?: (time: string) => void;
+  readLocalTime?: () => string | null;
+  writeLocalTime?: (time: string) => void;
+  id: string;
+  blobPath: string;
+  localKey: string;
+  defaultValue: () => T;
+  normalize: (raw: unknown) => T;
+  /** Shown in the keep-this-copy dialog. Defaults to `id`. */
+  title?: string;
+  /** Last-modified for conflict comparison. Never used to auto-overwrite. */
+  getUpdatedAt?: (value: T) => string | undefined;
+  /** Extra localStorage keys to try on first load (old apps). */
+  legacyLocalKeys?: string[];
+  /**
+   * 3-way merge when local and Blob diverged. If omitted, the keep-this-copy
+   * dialog still asks. Spend and savings both provide this.
+   */
+  merge?: (args: MergeArgs<T>) => T;
+  /** Runs after cached value changes (hydrate, merge, set). */
+  onCommit?: (prev: T, next: T) => void;
+  /** Runs after a successful Blob push. */
+  afterSave?: (value: T) => void | Promise<void>;
+};
+
+export type ModuleStore<T> = {
+  id: string;
+  blobPath: string;
+  subscribe: (listener: () => void) => () => void;
+  subscribeStorage: (listener: () => void) => () => void;
+  get: () => T;
+  getServer: () => T;
+  getStorage: () => StorageInfo;
+  getServerStorage: () => StorageInfo;
+  set: (next: T | ((prev: T) => T)) => T;
+  hydrate: () => Promise<void>;
+  refresh: () => Promise<void>;
+  pull: () => Promise<T>;
+  push: () => Promise<void>;
+  resolveConflict: (choice: SyncConflictChoice) => Promise<void>;
+};
+
+const BLOB_SAVE_DEBOUNCE_MS = 800;
+
+export function createStore<T>(
+  config: ModuleStoreConfig<T>,
+  transport: StoreTransport<T>,
+  registerSyncRetry: (retry: () => void) => unknown,
+  isNetworkFailure: (error: unknown) => boolean,
+): ModuleStore<T> {
+  const serverSnapshot = config.defaultValue();
+  const serverStorage: StorageInfo = {
+    status: "boot",
+    blob: null,
+    lastSyncedAt: null,
+    error: null,
+    source: null,
+  };
+
+  const listeners = new Set<() => void>();
+  const syncListeners = new Set<() => void>();
+
+  let cached: T | null = null;
+  let storageInfo: StorageInfo = serverStorage;
+  let hydrateStarted = false;
+  let saveTimer: ReturnType<typeof setTimeout> | null = null;
+  let saveGeneration = 0;
+  let pendingRemote: { value: T; updatedAt: string } | null = null;
+  let resolvingConflict = false;
+  const title = config.title ?? config.id;
+  const baseKey = config.baseKey ?? `${config.localKey}:base`;
+  const pendingKey = `${config.localKey}:pending`;
+  const operationKey = `${config.localKey}:operation`;
+  let remoteVersion: Version | undefined;
+  async function loadRemote() {
+    const result = await transport.load();
+    if (result.ok) remoteVersion = result.version;
+    return result;
+  }
+  let localRevision = 0;
+  let queue: Promise<unknown> = Promise.resolve();
+  function enqueue<R>(operation: () => Promise<R>): Promise<R> {
+    const result = queue.then(operation);
+    queue = result.catch(() => {});
+    return result;
+  }
+  const snapshot = (value: T): T => JSON.parse(JSON.stringify(value));
+
+  function notify() {
+    listeners.forEach((l) => l());
+  }
+
+  function notifySync() {
+    syncListeners.forEach((l) => l());
+  }
+
+  function setStorageInfo(partial: Partial<StorageInfo>) {
+    storageInfo = { ...storageInfo, ...partial };
+    notifySync();
+  }
+
+  function readLocal(): T {
+    if (typeof window === "undefined") return serverSnapshot;
+    const keys = [config.localKey, ...(config.legacyLocalKeys ?? [])];
+    for (const key of keys) {
+      try {
+        const raw = localStorage.getItem(key);
+        if (!raw) continue;
+        const parsed: unknown = JSON.parse(raw);
+        // Unwrap `{ updatedAt, data }` if a previous save wrote the envelope.
+        const body =
+          parsed &&
+          typeof parsed === "object" &&
+          "data" in parsed &&
+          (parsed as { data: unknown }).data !== undefined
+            ? (parsed as { data: unknown }).data
+            : parsed;
+        return config.normalize(body);
+      } catch {
+        // try next key
+      }
+    }
+    return config.defaultValue();
+  }
+
+  function writeLocal(value: T) {
+    if (typeof window === "undefined") return;
+    localStorage.setItem(config.localKey, JSON.stringify(value));
+    config.writeLocalTime?.(new Date().toISOString());
+  }
+
+  const syncMetaKey = `${config.localKey}:sync`;
+
+  function readLastSynced(): string | null {
+    if (config.readSyncTime) return config.readSyncTime();
+    if (typeof window === "undefined") return null;
+    try {
+      const raw = localStorage.getItem(syncMetaKey);
+      if (!raw) return null;
+      const parsed: unknown = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object") return null;
+      const ts = (parsed as { lastSyncedAt?: unknown }).lastSyncedAt;
+      return typeof ts === "string" && ts ? ts : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function writeLastSynced(updatedAt: string) {
+    if (config.writeSyncTime) return config.writeSyncTime(updatedAt);
+    if (typeof window === "undefined") return;
+    localStorage.setItem(
+      syncMetaKey,
+      JSON.stringify({ lastSyncedAt: updatedAt })
+    );
+  }
+
+  function readBase(): T | null {
+    if (typeof window === "undefined") return null;
+    try {
+      const raw = localStorage.getItem(baseKey);
+      if (!raw) return null;
+      return config.normalize(JSON.parse(raw));
+    } catch {
+      return null;
+    }
+  }
+
+  function writeBase(value: T) {
+    if (typeof window === "undefined") return;
+    localStorage.setItem(baseKey, JSON.stringify(value));
+  }
+
+  function cancelPendingSave() {
+    if (saveTimer) {
+      clearTimeout(saveTimer);
+      saveTimer = null;
+    }
+    saveGeneration += 1;
+  }
+
+  function commit(next: T) {
+    const prev = cached ?? readLocal();
+    writeLocal(next);
+    cached = next;
+    localRevision += 1;
+    notify();
+    if (!config.onCommit) return;
+    try {
+      config.onCommit(prev, cached);
+    } catch {
+      // Module side-effects must not block persistence.
+    }
+  }
+
+  function restoreLastSynced() {
+    if (storageInfo.lastSyncedAt) return;
+    const ts = readLastSynced();
+    if (ts) storageInfo = { ...storageInfo, lastSyncedAt: ts };
+  }
+
+  function markSynced(updatedAt: string, accepted: T, source: StorageInfo["source"] = "blob") {
+    writeBase(accepted);
+    writeLastSynced(updatedAt);
+    setStorageInfo({
+      status: samePayload(get(), accepted) ? "synced" : "syncing",
+      lastSyncedAt: updatedAt,
+      error: null,
+      source,
+    });
+  }
+
+  function markUnreachable(source: StorageInfo["source"], error: string) {
+    setStorageInfo({
+      status: "local-only",
+      source,
+      error,
+    });
+  }
+
+  function getUpdatedAt(value: T): string | null {
+    const raw = config.getUpdatedAt?.(value);
+    return raw || null;
+  }
+
+  function hasStoredLocal(): boolean {
+    if (typeof window === "undefined") return false;
+    const keys = [config.localKey, ...(config.legacyLocalKeys ?? [])];
+    return keys.some((key) => {
+      const raw = localStorage.getItem(key);
+      return Boolean(raw && raw !== "null" && raw !== "undefined");
+    });
+  }
+
+  /** Raw last-modified from disk — do not use normalize(), which may invent "now". */
+  function readLocalTimestamp(): string | null {
+    if (config.readLocalTime) return config.readLocalTime();
+    if (typeof window === "undefined") return null;
+    const keys = [config.localKey, ...(config.legacyLocalKeys ?? [])];
+    for (const key of keys) {
+      try {
+        const raw = localStorage.getItem(key);
+        if (!raw) continue;
+        const parsed: unknown = JSON.parse(raw);
+        if (!parsed || typeof parsed !== "object") continue;
+        const obj = parsed as {
+          updatedAt?: unknown;
+          data?: { updatedAt?: unknown };
+        };
+        if (typeof obj.updatedAt === "string" && obj.updatedAt) {
+          return obj.updatedAt;
+        }
+        if (
+          obj.data &&
+          typeof obj.data === "object" &&
+          typeof obj.data.updatedAt === "string" &&
+          obj.data.updatedAt
+        ) {
+          return obj.data.updatedAt;
+        }
+      } catch {
+        // try next key
+      }
+    }
+    return getUpdatedAt(readLocal());
+  }
+
+  function publishConflict(localValue: T, remoteValue: T, remoteTs: string) {
+    pendingRemote = { value: remoteValue, updatedAt: remoteTs };
+    registerConflict({
+      id: config.id,
+      title,
+      local: {
+        updatedAt: readLocalTimestamp(),
+        sizeBytes: byteSize(localValue),
+        payload: localValue,
+      },
+      remote: {
+        updatedAt: remoteTs,
+        sizeBytes: byteSize(remoteValue),
+        payload: remoteValue,
+      },
+      resolve: (choice) => enqueue(() => resolveConflict(choice)),
+    });
+    setStorageInfo({
+      status: "conflict",
+      source: "local",
+      error: null,
+    });
+  }
+
+  function dropConflict() {
+    pendingRemote = null;
+    clearConflict(config.id);
+  }
+
+  // A failed response may follow a committed write. Recognize the same
+  // snapshot on retry before applying any additive three-way merge again.
+  function recoverPending(remote: T, updatedAt: string): boolean {
+    const raw = localStorage.getItem(pendingKey);
+    if (!raw) return true;
+    let pending: T;
+    try { pending = JSON.parse(raw); }
+    catch { return true; }
+    if (samePayload(pending, remote)) {
+      markSynced(updatedAt, remote);
+      localStorage.removeItem(pendingKey);
+    } else if (!samePayload(readBase(), remote) && !samePayload(get(), remote)) {
+      // The uncertain write may have committed before another writer changed
+      // the document. Without server operation IDs, replaying an additive
+      // delta is unsafe. Preserve both copies for explicit reconciliation.
+      publishConflict(get(), remote, updatedAt);
+      return false;
+    }
+    return true;
+  }
+
+  async function mergeIfRemoteChanged(): Promise<void> {
+    const remote = await loadRemote();
+    if (!remote.ok) throw new Error(remote.error);
+    if (!remote.envelope) return;
+    const remoteValue = config.normalize(remote.envelope.data);
+    const remoteTs = remote.envelope.updatedAt;
+    if (!recoverPending(remoteValue, remoteTs)) return;
+    const value = get(); // Edits made during the read participate in the merge.
+    if (samePayload(readBase(), remoteValue)) return;
+    if (!samePayload(value, remoteValue)) {
+      if (!config.merge) { publishConflict(value, remoteValue, remoteTs); return; }
+      commit(config.merge({
+        base: readBase(), local: value, remote: remoteValue,
+        localUpdatedAt: readLocalTimestamp(), remoteUpdatedAt: remoteTs,
+      }));
+    }
+    markSynced(remoteTs, remoteValue);
+  }
+
+  async function pushLocal(
+    source: StorageInfo["source"] = "local",
+    opts?: { skipRemoteMerge?: boolean; conflicts?: number }
+  ) {
+    setStorageInfo({ status: "syncing", source, error: null });
+    try {
+      const pendingRaw = localStorage.getItem(operationKey);
+      const pending = pendingRaw ? JSON.parse(pendingRaw) as { value: T; context: SaveContext } : null;
+      if (!pending && !opts?.skipRemoteMerge) await mergeIfRemoteChanged();
+      if (pendingRemote) return;
+      const toSave = pending ? pending.value : snapshot(get());
+      const context = pending?.context ?? (remoteVersion ? {
+        operationId: crypto.randomUUID(), expected: remoteVersion, updatedAt: new Date().toISOString(),
+      } : undefined);
+      const revision = localRevision;
+      localStorage.setItem(pendingKey, JSON.stringify(toSave));
+      if (context) localStorage.setItem(operationKey, JSON.stringify({ value: toSave, context }));
+      const res = await transport.save(snapshot(toSave), context);
+      if (!res.ok && res.conflict) {
+        localStorage.removeItem(operationKey);
+        localStorage.removeItem(pendingKey);
+        if ((opts?.conflicts ?? 0) < 3) {
+          await pushLocal(source, { conflicts: (opts?.conflicts ?? 0) + 1 });
+          return;
+        }
+      }
+      if (res.ok) {
+        remoteVersion = res.version;
+        localStorage.removeItem(operationKey);
+        const accepted = res.value === undefined ? toSave : config.normalize(res.value);
+        if (!samePayload(accepted, toSave)) {
+          if (revision === localRevision && (!pending || samePayload(get(), toSave))) commit(accepted);
+          else if (config.merge) commit(config.merge({
+            base: toSave, local: get(), remote: accepted,
+            // New local edits must win scalar conflicts with this old request.
+            localUpdatedAt: res.updatedAt, remoteUpdatedAt: res.updatedAt,
+          }));
+          else {
+            markSynced(res.updatedAt, accepted);
+            localStorage.removeItem(pendingKey);
+            publishConflict(get(), accepted, res.updatedAt);
+            return;
+          }
+        }
+        markSynced(res.updatedAt, accepted);
+        localStorage.removeItem(pendingKey);
+        if (!samePayload(get(), accepted)) scheduleBlobSave();
+        if (config.afterSave) {
+          try { await config.afterSave(snapshot(accepted)); }
+          catch { /* Side effects must not fail persistence. */ }
+        }
+        return;
+      }
+      setStorageInfo({
+        status: res.error.includes("not configured") ? "not-configured" : "error",
+        source: "local", error: res.error,
+      });
+    } catch (err) {
+      markUnreachable("local", isNetworkFailure(err) ? "Offline"
+        : err instanceof Error ? err.message : "Cannot reach cloud");
+    }
+  }
+
+  function scheduleBlobSave() {
+    if (typeof window === "undefined") return;
+    if (pendingRemote || storageInfo.status === "conflict") return;
+    if (storageInfo.status === "loading") return;
+    if (storageInfo.blob && !storageInfo.blob.configured) return;
+
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      markUnreachable("local", "Offline");
+      return;
+    }
+
+    if (saveTimer) clearTimeout(saveTimer);
+    const gen = ++saveGeneration;
+    setStorageInfo({ status: "syncing", error: null });
+
+    saveTimer = setTimeout(() => {
+      void (async () => {
+        if (gen !== saveGeneration) return;
+        saveTimer = null;
+        await enqueue(async () => {
+          if (gen === saveGeneration && !pendingRemote) await pushLocal();
+        });
+      })();
+    }, BLOB_SAVE_DEBOUNCE_MS);
+  }
+
+  function get(): T {
+    if (cached) return cached;
+    cached = readLocal();
+    return cached;
+  }
+
+  function set(next: T | ((prev: T) => T)): T {
+    const prev = get();
+    const resolved =
+      typeof next === "function" ? (next as (p: T) => T)(prev) : next;
+    commit(resolved);
+    scheduleBlobSave();
+    return cached!;
+  }
+
+  async function hydrate(): Promise<void> {
+    if (typeof window === "undefined" || hydrateStarted) return;
+    hydrateStarted = true;
+    restoreLastSynced();
+
+    setStorageInfo({ status: "loading", error: null });
+
+    get();
+    // Resolve a lost response by replaying the persisted exact operation before
+    // reading/merging newer remote state. Receipts survive other device writes.
+    if (localStorage.getItem(operationKey)) {
+      await pushLocal();
+      if (storageInfo.error || pendingRemote) return;
+    }
+    const revision = localRevision;
+    const hasLocal = hasStoredLocal();
+    const localSource = hasLocal ? "local" : "default";
+
+    let status: BlobStatus;
+    try {
+      status = await transport.status();
+    } catch (err) {
+      markUnreachable(
+        localSource,
+        isNetworkFailure(err)
+          ? "Offline"
+          : err instanceof Error
+            ? err.message
+            : "Cannot reach cloud"
+      );
+      return;
+    }
+    setStorageInfo({ blob: status });
+
+    if (!status.configured) {
+      setStorageInfo({
+        status: "not-configured",
+        source: localSource,
+        error: status.error ?? null,
+      });
+      return;
+    }
+
+    if (!status.connected) {
+      markUnreachable(localSource, status.error ?? "Cannot reach cloud");
+      return;
+    }
+
+    let remote: Awaited<ReturnType<typeof transport.load>>;
+    try {
+      remote = await loadRemote();
+    } catch (err) {
+      markUnreachable(
+        localSource,
+        isNetworkFailure(err)
+          ? "Offline"
+          : err instanceof Error
+            ? err.message
+            : "Cannot reach cloud"
+      );
+      return;
+    }
+    if (!remote.ok) {
+      markUnreachable(localSource, remote.error);
+      return;
+    }
+
+    if (remote.envelope) {
+      const remoteValue = config.normalize(remote.envelope.data);
+      const remoteTs = remote.envelope.updatedAt;
+
+      if (!recoverPending(remoteValue, remoteTs)) return;
+      if (!hasLocal && revision === localRevision) {
+        cancelPendingSave();
+        commit(remoteValue);
+        markSynced(remoteTs, remoteValue);
+        return;
+      }
+
+      const localNow = get();
+      if (samePayload(localNow, remoteValue)) {
+        markSynced(remoteTs, remoteValue);
+        return;
+      }
+
+      // Blob is still the copy we last synced — local edits are ours to push.
+      if (samePayload(readBase(), remoteValue)) {
+        await pushLocal();
+        return;
+      }
+
+      if (config.merge) {
+        const merged = config.merge({
+          base: readBase(),
+          local: localNow,
+          remote: remoteValue,
+          localUpdatedAt: readLocalTimestamp(),
+          remoteUpdatedAt: remoteTs,
+        });
+        cancelPendingSave();
+        commit(merged);
+        markSynced(remoteTs, remoteValue);
+        await pushLocal("local", { skipRemoteMerge: true });
+        return;
+      }
+
+      publishConflict(localNow, remoteValue, remoteTs);
+      return;
+    }
+
+    if (hasLocal || revision !== localRevision) {
+      await pushLocal();
+      return;
+    }
+
+    setStorageInfo({
+      status: "synced",
+      source: "default",
+      lastSyncedAt: null,
+      error: null,
+    });
+  }
+
+  async function resolveConflict(choice: SyncConflictChoice): Promise<void> {
+    if (!pendingRemote || resolvingConflict) return;
+    resolvingConflict = true;
+    const remote = pendingRemote;
+
+    try {
+      if (choice === "blob") {
+        cancelPendingSave();
+        commit(remote.value);
+        dropConflict();
+        markSynced(remote.updatedAt, remote.value);
+        localStorage.removeItem(pendingKey);
+        localStorage.removeItem(operationKey);
+        return;
+      }
+
+      dropConflict();
+      await pushLocal("local", { skipRemoteMerge: true });
+      if (storageInfo.error) {
+        const error = storageInfo.error;
+        publishConflict(get(), remote.value, remote.updatedAt);
+        setStorageInfo({ error });
+        throw new Error(error);
+      }
+    } finally {
+      resolvingConflict = false;
+    }
+  }
+
+  async function refresh(): Promise<void> {
+    hydrateStarted = false;
+    dropConflict();
+    await hydrate();
+  }
+
+  async function pull(): Promise<T> {
+    // A pull uses the same reconciliation as refresh, including local edits
+    // made while the remote read is pending.
+    await refresh();
+    if (storageInfo.error || pendingRemote) throw new Error(storageInfo.error ?? "Resolve the cloud conflict first");
+    return get();
+  }
+
+  async function push(): Promise<void> {
+    cancelPendingSave();
+    dropConflict();
+    await pushLocal();
+    if (storageInfo.error || pendingRemote) throw new Error(storageInfo.error ?? "Resolve the cloud conflict first");
+  }
+
+  function retryFromOffline() {
+    if (resolvingConflict) return;
+    if (pendingRemote || storageInfo.status === "conflict") return;
+    if (storageInfo.status !== "local-only" && storageInfo.status !== "error") {
+      return;
+    }
+    hydrateStarted = false;
+    void enqueue(hydrate);
+  }
+
+  if (typeof window !== "undefined") {
+    restoreLastSynced();
+    registerSyncRetry(retryFromOffline);
+  }
+
+  return {
+    id: config.id,
+    blobPath: config.blobPath,
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    subscribeStorage: (listener) => {
+      syncListeners.add(listener);
+      return () => syncListeners.delete(listener);
+    },
+    get,
+    getServer: () => serverSnapshot,
+    getStorage: () => storageInfo,
+    getServerStorage: () => serverStorage,
+    set,
+    hydrate: () => enqueue(hydrate),
+    refresh: () => enqueue(refresh),
+    pull: () => enqueue(pull),
+    push: () => enqueue(push),
+    resolveConflict: (choice) => enqueue(() => resolveConflict(choice)),
+  };
+}

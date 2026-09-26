@@ -1,0 +1,263 @@
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, test, mock } from "node:test";
+import { createStore, type ModuleStoreConfig, type StoreTransport } from "./module-store-core";
+import { mergeById, pickScalar, type MergeArgs } from "./merge";
+import { createDefaultSettings, normalizePlannerSettings, type PlannerSettings } from "../modules/savings/lib/defaults";
+import { mergePlannerSettings } from "../modules/savings/lib/merge";
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((yes) => { resolve = yes; });
+  return { promise, resolve };
+}
+const tick = () => new Promise<void>((resolve) => setImmediate(resolve));
+const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value));
+type Doc = { revision: number; rows: { id: string }[] };
+const doc = (revision: number, ...ids: string[]): Doc => ({ revision, rows: ids.map((id) => ({ id })) });
+function merge({ base, local, remote }: MergeArgs<Doc>): Doc {
+  return {
+    revision: pickScalar(base?.revision, local.revision, remote.revision, "local"),
+    rows: mergeById(base?.rows, local.rows, remote.rows, "local"),
+  };
+}
+let disk: Map<string, string>;
+const originals = ["window", "localStorage", "navigator"].map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
+beforeEach(() => {
+  disk = new Map();
+  Object.defineProperty(globalThis, "window", { configurable: true, value: {} });
+  Object.defineProperty(globalThis, "navigator", { configurable: true, value: { onLine: true } });
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: {
+    getItem: (key: string) => disk.get(key) ?? null,
+    setItem: (key: string, value: string) => disk.set(key, value),
+    removeItem: (key: string) => disk.delete(key),
+  } });
+  mock.timers.enable({ apis: ["setTimeout"] });
+});
+afterEach(() => {
+  mock.timers.reset();
+  for (const [key, descriptor] of originals) {
+    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+    else Reflect.deleteProperty(globalThis, key);
+  }
+});
+function harness<T = Doc>(options?: { initial?: T; config?: Partial<ModuleStoreConfig<T>> }) {
+  const initial = options?.initial ?? doc(0) as T;
+  let remote: { data: T; updatedAt: string } | null = { data: clone(initial), updatedAt: "r0" };
+  let count = 0;
+  const writes: T[] = [];
+  const transport: StoreTransport<T> = {
+    status: async () => ({ configured: true, connected: true }),
+    load: async () => ({ ok: true, envelope: clone(remote) }),
+    save: async (value) => {
+      writes.push(clone(value));
+      remote = { data: clone(value), updatedAt: `r${++count}` };
+      return { ok: true, updatedAt: remote.updatedAt };
+    },
+  };
+  const config: ModuleStoreConfig<T> = {
+    id: "test", localKey: "test", blobPath: "test/data.json",
+    defaultValue: () => clone(initial), normalize: (raw) => raw as T,
+    merge: merge as unknown as (args: MergeArgs<T>) => T,
+    ...options?.config,
+  };
+  const makeStore = () => createStore(config, transport, () => {}, () => true);
+  return { store: makeStore(), makeStore, transport, writes,
+    setRemote: (data: T | null, time = "remote") => { remote = data === null ? null : { data, updatedAt: time }; },
+  };
+}
+
+test("revision 10 acknowledgement leaves revision 11 dirty and persists the exact base", async () => {
+  const h = harness();
+  await h.store.hydrate();
+  h.store.set(doc(10, "a"));
+  const response = deferred<{ ok: true; updatedAt: string }>();
+  let sent!: Doc;
+  h.transport.save = async (value) => { sent = value; return response.promise; };
+  const save = h.store.push();
+  await tick();
+  h.store.set(doc(11, "a", "b"));
+  assert.deepEqual(sent, doc(10, "a"));
+  response.resolve({ ok: true, updatedAt: "r10" });
+  await save;
+  assert.deepEqual(JSON.parse(disk.get("test:base")!), doc(10, "a"));
+  assert.deepEqual(h.store.get(), doc(11, "a", "b"));
+  assert.equal(h.store.getStorage().status, "syncing");
+  assert.deepEqual(h.makeStore().get(), doc(11, "a", "b"));
+});
+
+test("queued writes and refresh run after acknowledgement and save latest edits", async () => {
+  const h = harness();
+  await h.store.hydrate();
+  const response = deferred<void>();
+  const normalSave = h.transport.save;
+  let calls = 0;
+  h.transport.save = async (value) => {
+    if (++calls === 1) await response.promise;
+    return normalSave(value);
+  };
+  h.store.set(doc(10, "a"));
+  const first = h.store.push();
+  await tick();
+  const refresh = h.store.refresh();
+  h.store.set(doc(11, "a", "b"));
+  const second = h.store.push();
+  h.store.set(doc(12, "b", "c"));
+  await tick();
+  assert.equal(calls, 1);
+  response.resolve();
+  await Promise.all([first, refresh, second]);
+  assert.deepEqual(h.store.get(), doc(12, "b", "c"));
+  assert.deepEqual(JSON.parse(disk.get("test:base")!), doc(12, "b", "c"));
+  assert.equal(h.store.getStorage().status, "synced");
+});
+
+test("edits during pre-save load are merged from the current cache", async () => {
+  const h = harness();
+  await h.store.hydrate();
+  const read = deferred<Awaited<ReturnType<typeof h.transport.load>>>();
+  h.transport.load = () => read.promise;
+  h.store.set(doc(1, "a"));
+  const save = h.store.push();
+  await tick();
+  h.store.set(doc(2, "a", "b"));
+  read.resolve({ ok: true, envelope: { data: doc(0, "remote"), updatedAt: "remote" } });
+  await save;
+  assert.deepEqual(h.writes[0], doc(2, "remote", "a", "b"));
+});
+
+for (const empty of [false, true]) {
+  test(`first hydration preserves in-flight edits with ${empty ? "empty" : "populated"} cloud`, async () => {
+    const h = harness();
+    const read = deferred<Awaited<ReturnType<typeof h.transport.load>>>();
+    h.transport.load = () => read.promise;
+    const hydration = h.store.hydrate();
+    await tick();
+    h.store.set(doc(1, "local"));
+    read.resolve({ ok: true, envelope: empty ? null : { data: doc(0, "remote"), updatedAt: "remote" } });
+    await hydration;
+    assert.ok(h.store.get().rows.some((row) => row.id === "local"));
+    assert.deepEqual(h.writes.at(-1), h.store.get());
+  });
+}
+
+test("canonical server content becomes the base and rebases newer local edits", async () => {
+  const h = harness();
+  await h.store.hydrate();
+  const response = deferred<{ ok: true; updatedAt: string; value: Doc }>();
+  h.transport.save = () => response.promise;
+  h.store.set(doc(10, "a"));
+  const save = h.store.push();
+  await tick();
+  h.store.set(doc(11, "a", "b"));
+  response.resolve({ ok: true, updatedAt: "r10", value: doc(10, "server", "a") });
+  await save;
+  assert.deepEqual(JSON.parse(disk.get("test:base")!), doc(10, "server", "a"));
+  assert.deepEqual(h.store.get(), doc(11, "server", "a", "b"));
+  assert.equal(h.store.getStorage().status, "syncing");
+});
+
+test("failure remains dirty after reload and retry does not duplicate rows", async () => {
+  const h = harness();
+  await h.store.hydrate();
+  const saveNormally = h.transport.save;
+  h.transport.save = async () => ({ ok: false, error: "unavailable" });
+  h.store.set(doc(1, "a"));
+  await assert.rejects(h.store.push(), /unavailable/);
+  assert.equal(h.store.getStorage().status, "error");
+  assert.deepEqual(JSON.parse(disk.get("test:base")!), doc(0));
+  h.transport.save = saveNormally;
+  const reloaded = h.makeStore();
+  await reloaded.hydrate();
+  assert.deepEqual(reloaded.get(), doc(1, "a"));
+  assert.equal(reloaded.getStorage().status, "synced");
+});
+
+test("Savings merge retries and a lost acknowledgement do not double balance deltas", async () => {
+  const initial = { ...createDefaultSettings(), balance: 100, depositHistory: [] };
+  const h = harness<PlannerSettings>({ initial, config: { merge: mergePlannerSettings, normalize: normalizePlannerSettings } });
+  await h.store.hydrate();
+  h.store.set({ ...initial, balance: 110 });
+  h.setRemote({ ...initial, balance: 120 });
+  const normalSave = h.transport.save;
+  h.transport.save = async () => ({ ok: false, error: "unavailable" });
+  await assert.rejects(h.store.push());
+  assert.equal(h.store.get().balance, 130);
+  await assert.rejects(h.store.push());
+  assert.equal(h.store.get().balance, 130);
+  h.transport.save = async (value) => { await normalSave(value); throw new TypeError("Failed to fetch"); };
+  await assert.rejects(h.store.push());
+  h.transport.save = normalSave;
+  const reloaded = h.makeStore();
+  await reloaded.hydrate();
+  assert.equal(reloaded.get().balance, 130);
+  assert.equal(reloaded.getStorage().status, "synced");
+});
+
+test("pull protects local changes made during the remote read", async () => {
+  const h = harness();
+  await h.store.hydrate();
+  const read = deferred<Awaited<ReturnType<typeof h.transport.load>>>();
+  h.transport.load = () => read.promise;
+  const pull = h.store.pull();
+  await tick();
+  h.store.set(doc(1, "local"));
+  read.resolve({ ok: true, envelope: { data: doc(0, "remote"), updatedAt: "remote" } });
+  await pull;
+  assert.deepEqual(h.store.get(), doc(1, "remote", "local"));
+});
+
+test("debounce coalesces the latest complete document including deletion", async () => {
+  const h = harness();
+  await h.store.hydrate();
+  h.store.set(doc(1, "a"));
+  h.store.set(doc(2, "a", "b"));
+  h.store.set(doc(3, "b"));
+  mock.timers.tick(800);
+  await tick();
+  assert.deepEqual(h.writes, [doc(3, "b")]);
+});
+
+test("uncertain save followed by another writer asks for reconciliation", async () => {
+  const h = harness();
+  await h.store.hydrate();
+  h.store.set(doc(1, "local"));
+  h.transport.save = async () => { throw new TypeError("Failed to fetch"); };
+  await assert.rejects(h.store.push());
+  h.setRemote(doc(2, "other"));
+  const reloaded = h.makeStore();
+  await reloaded.hydrate();
+  assert.equal(reloaded.getStorage().status, "conflict");
+  assert.deepEqual(reloaded.get(), doc(1, "local"));
+});
+
+test("keep-local conflict resolution acknowledges only its outgoing copy", async () => {
+  const h = harness({ config: { merge: undefined } });
+  h.store.set(doc(1, "local"));
+  await h.store.hydrate();
+  assert.equal(h.store.getStorage().status, "conflict");
+  const response = deferred<{ ok: true; updatedAt: string }>();
+  h.transport.save = () => response.promise;
+  const resolving = h.store.resolveConflict("local");
+  await tick();
+  h.store.set(doc(2, "local", "new"));
+  response.resolve({ ok: true, updatedAt: "r1" });
+  await resolving;
+  assert.deepEqual(JSON.parse(disk.get("test:base")!), doc(1, "local"));
+  assert.equal(h.store.getStorage().status, "syncing");
+});
+
+test("Savings canonical acknowledgement rebases a later deposit once", async () => {
+  const initial = { ...createDefaultSettings(), balance: 100, depositHistory: [] };
+  const h = harness<PlannerSettings>({ initial, config: { merge: mergePlannerSettings, normalize: normalizePlannerSettings } });
+  await h.store.hydrate();
+  h.store.set({ ...initial, balance: 110 });
+  const response = deferred<{ ok: true; updatedAt: string; value: PlannerSettings }>();
+  h.transport.save = () => response.promise;
+  const save = h.store.push();
+  await tick();
+  h.store.set({ ...initial, balance: 115 });
+  response.resolve({ ok: true, updatedAt: "2026-09-26T00:00:00Z", value: { ...initial, balance: 130 } });
+  await save;
+  assert.equal(h.store.get().balance, 135);
+  assert.equal(JSON.parse(disk.get("test:base")!).balance, 130);
+});

@@ -1,0 +1,6 @@
+# Generate separate random values. Never use the app login password.
+COORDINATOR_SECRET=
+REPLICA_SECRET=
+REPLICA_NAMESPACE=staging
+# Must belong to a PRIVATE Vercel Blob store.
+BLOB_READ_WRITE_TOKEN=

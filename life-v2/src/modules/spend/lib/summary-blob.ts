@@ -1,4 +1,4 @@
-import { loadDocument, saveDocument } from "@/lib/db/storage";
+import { loadDocument, modifyDocument } from "@/lib/db/storage";
 import {
   parseLifetimeCache,
   type LifetimeCache,
@@ -30,6 +30,9 @@ export async function saveLifetimeCache(
     updatedAt: updatedAt.toISOString(),
     data: cache,
   };
-  await saveDocument(SPEND_SUMMARY_PATH, envelope, updatedAt);
+  await modifyDocument(SPEND_SUMMARY_PATH, row => {
+    const previous = row ? parseLifetimeCache((row.payload as SummaryEnvelope)?.data) : null;
+    return { save: previous && previous.generatedAt > cache.generatedAt ? null : { payload: envelope, updatedAt }, value: undefined };
+  });
   return envelope.updatedAt;
 }

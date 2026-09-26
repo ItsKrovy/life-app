@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { isDatabaseConfigured } from "@/lib/db/storage";
+import { documentsConfigured } from "@/lib/coordinator-client";
 import { secretsMatch } from "@/lib/secrets";
 import {
   calendarDateInTimeZone,
@@ -48,7 +48,7 @@ function requestTimeZone(request: Request): string {
 }
 
 async function snapshotResponse(request: Request) {
-  if (!isDatabaseConfigured()) {
+  if (!documentsConfigured()) {
     return json({ error: "Database not configured" }, 503);
   }
   try {
@@ -93,7 +93,7 @@ export const Route = createFileRoute("/api/kotlin")({
       POST: async ({ request }) => {
         const denied = authorize(request);
         if (denied) return denied;
-        if (!isDatabaseConfigured()) {
+        if (!documentsConfigured()) {
           return json({ error: "Database not configured" }, 503);
         }
         let body: IncomingSms;

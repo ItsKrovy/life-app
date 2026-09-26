@@ -14,6 +14,26 @@ CREATE TABLE IF NOT EXISTS documents (
   payload jsonb NOT NULL,
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+CREATE TABLE IF NOT EXISTS document_replicas (key text PRIMARY KEY, snapshot jsonb NOT NULL);
+CREATE TABLE IF NOT EXISTS document_storage_control (
+  id integer PRIMARY KEY CHECK (id = 1), mode text NOT NULL DEFAULT 'legacy'
+  CHECK (mode IN ('legacy', 'frozen', 'coordinator'))
+);
+INSERT INTO document_storage_control (id, mode) VALUES (1, 'legacy') ON CONFLICT DO NOTHING;
+CREATE OR REPLACE FUNCTION fence_legacy_documents() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM 1 FROM document_storage_control WHERE id = 1 AND mode = 'legacy' FOR SHARE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Document storage migrated or frozen; legacy writes are disabled'; END IF;
+  IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
+  RETURN NEW;
+END $$;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'documents_authority_fence'
+    AND tgrelid = 'documents'::regclass) THEN
+    CREATE TRIGGER documents_authority_fence BEFORE INSERT OR UPDATE OR DELETE ON documents
+      FOR EACH ROW EXECUTE FUNCTION fence_legacy_documents();
+  END IF;
+END $$;
 CREATE TABLE IF NOT EXISTS files (
   pathname text PRIMARY KEY,
   content bytea NOT NULL,

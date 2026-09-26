@@ -1,3 +1,4 @@
+import { coordinatorEnabled } from "@/lib/coordinator-client";
 import { modifyDocument } from "@/lib/db/storage";
 import { loadPlannerSettings } from "@/modules/savings/lib/planner-blob";
 import { createDefaultAppData, type AppData } from "../types";
@@ -65,7 +66,7 @@ export async function ingestBankSms(
       },
       value: { current, result, saved: true as const },
     };
-  });
+  }, "sms");
   const { current, result } = outcome;
 
   if (result.skipped === "not_debit") {
@@ -83,7 +84,7 @@ export async function ingestBankSms(
     };
   }
 
-  if (outcome.saved) {
+  if (outcome.saved && !coordinatorEnabled()) {
     const addedNew =
       !result.skipped &&
       Boolean(result.expense) &&
@@ -134,7 +135,7 @@ async function logSmsIngest(
   try {
     const at = now.toISOString();
     const entries: ActionLogEntry[] = [];
-    if (outcome !== "duplicate" && result.data !== previous) {
+    if (!coordinatorEnabled() && outcome !== "duplicate" && result.data !== previous) {
       entries.push(
         ...diffActionLogs(previous, result.data, { source: "sms", at }),
       );

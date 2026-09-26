@@ -70,17 +70,38 @@ was performed.
 
 A save acknowledgement must describe the exact state the server accepted. It must not mark newer local edits as synchronized.
 
-- [ ] Capture an immutable outgoing payload and its local generation/revision for each save.
-- [ ] Update the synchronized base from the acknowledged payload, or the canonical server result if the server merged it. Keep any newer local changes dirty.
-- [ ] Serialize writes per document or coalesce pending snapshots safely. Coalescing must preserve every logical edit that still belongs in the document.
-- [ ] Ensure remote refreshes and merge operations cannot replace edits made while a save/load is in flight.
-- [ ] Inspect the separate Savings planner store for equivalent acknowledgement races.
-- [ ] Preserve dirty state across failed saves and reloads, and retry without duplicating records.
-- [ ] Separate local save ordering from cross-device concurrency. A browser queue alone does not protect against another device, SMS handler, or cron writer; define server-side conditional updates and conflict handling in Priority 3.
+- [x] Capture an immutable outgoing payload and its local generation/revision for each save.
+- [x] Update the synchronized base from the acknowledged payload, or the canonical server result if the server merged it. Keep any newer local changes dirty.
+- [x] Serialize writes per document or coalesce pending snapshots safely. Coalescing must preserve every logical edit that still belongs in the document.
+- [x] Ensure remote refreshes and merge operations cannot replace edits made while a save/load is in flight.
+- [x] Inspect the separate Savings planner store for equivalent acknowledgement races.
+- [x] Preserve dirty state across failed saves and reloads, and retry without duplicating records.
+- [x] Separate local save ordering from cross-device concurrency. A browser queue alone does not protect against another device, SMS handler, or cron writer; define server-side conditional updates and conflict handling in Priority 3.
 
 **Acceptance:** delayed-response tests prove that revision 10 being acknowledged leaves revision 11 dirty; failures remain retryable; stale responses cannot regress the base; and server-merged content is represented correctly. Include rapid edits, refresh during save, retries, and reload recovery.
 
+Implemented locally 2026-09-26: modules and Savings share serialized sync
+operations, immutable outgoing snapshots, exact/canonical acknowledgement bases,
+and recovery for recognized lost responses. Uncertain writes followed by a
+changed remote copy require explicit reconciliation. Existing Savings cache keys
+and its cloud envelope are preserved. No deployment was performed.
+
+Validation: 13 delayed-response/reload regression tests pass; TypeScript, the full
+web test runner, and the production build pass. ESLint was attempted, but the
+repository configuration does not lint TypeScript files. See
+`life-v2/docs/cloud-sync.md` for local metadata and concurrency limits, and
+`life-v2/docs/storage-architecture.md` for the proposed server protocol.
+
 ## Priority 3 — Blob-first storage with Supabase replication
+
+Architecture checkpoint prepared 2026-09-26:
+`life-v2/docs/storage-architecture.md` inventories readers/writers and proposes
+versioning, conditional commits, operation receipts, replication, recovery,
+validation, and rollback. **Priority 3 is not implemented.** The decision remains
+between an independent durable coordinator (preserves Blob-first staging and
+provider-outage writes) and Supabase authority with a Blob read replica (simpler,
+but changes the requested write/failover behavior). Live benchmarks, account
+verification, external worker setup, migration, and rollout remain unchecked.
 
 ### Intended behavior
 
@@ -90,8 +111,8 @@ This is a proposed architecture change from the inspected database-backed implem
 
 ### Design decisions required before implementation
 
-- [ ] Inventory every reader and writer: web module stores, Savings planner, Android APIs, SMS ingestion, cron, logs, summaries, uploads, exports, and direct database calls. Identify which must participate in replication.
-- [ ] Define initial scope. Start with application documents; decide separately how uploaded files and database-only data such as FX history are handled. Do not claim full-backend failover while required data or routes still depend on the failed provider.
+- [x] Inventory every reader and writer: web module stores, Savings planner, Android APIs, SMS ingestion, cron, logs, summaries, uploads, exports, and direct database calls. Identify which must participate in replication.
+- [x] Define initial scope. Replicate the five active application documents and their tombstones; future modules must explicitly join the protocol. Uploaded files, snapshots, exports, and FX history remain Postgres-backed and outside this phase. This is document failover, not full-backend failover. See `life-v2/docs/storage-architecture.md`.
 - [ ] Define one authoritative ordering mechanism per document, including conditional writes, operation IDs, and an authority generation that prevents an old writer from committing after failover. Timestamps and hashes alone cannot establish safe concurrent ordering.
 - [ ] Specify how that authority remains available during a provider outage. A coordinator or retry queue hosted only in the unavailable database cannot guarantee independent Blob writes.
 - [ ] Define acknowledgement states: saved locally, durably accepted remotely, and replicated to both providers. A remote save may be acknowledged before replication only if both the accepted update and its retry obligation are durable and recoverable.
