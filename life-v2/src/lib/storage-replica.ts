@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { ensureSchema, getDb, getSql } from "./db/client";
+import { getDb, getSql } from "./db/client";
 import { documentReplicas } from "./db/schema";
 import { DOCUMENT_PATHS, replicaKey, hash, validReplica, type Snapshot } from "./storage-protocol";
 import { secretsMatch } from "./secrets";
@@ -53,7 +53,9 @@ export async function handleReplicaRequest(request: Request): Promise<Response> 
       return Response.json({ ok: true });
     }
     const key = replicaKey(input.namespace, s);
-    await ensureSchema();
+    // Migration prepares this schema before the endpoint is deployed. Avoid
+    // rerunning the full DDL bundle on every serverless replica request: it can
+    // wait on Postgres DDL locks long enough for the coordinator to time out.
     const db = getDb();
     if (request.method === "PUT") {
       await db.insert(documentReplicas).values({ key, snapshot: s }).onConflictDoNothing();

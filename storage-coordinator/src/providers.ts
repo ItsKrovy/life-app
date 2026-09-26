@@ -16,7 +16,7 @@ export class Providers {
     const url = new URL(this.env.REPLICA_URL);
     if (url.protocol !== "https:") throw new Error("https_required");
     url.searchParams.set("namespace", this.env.REPLICA_NAMESPACE ?? this.env.STORAGE_NAMESPACE);
-    const response = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(8_000),
+    const response = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(15_000),
       headers: { authorization: `Bearer ${this.env.REPLICA_SECRET}` } });
     await checkResponse(response);
     if (!response.headers.get("content-type")?.includes("application/json")) {
@@ -32,9 +32,13 @@ export class Providers {
     const url = new URL(this.env.REPLICA_URL);
     if (url.protocol !== "https:") throw new Error("https_required");
     return fetch(url, {
-      method, redirect: "error", signal: AbortSignal.timeout(8_000),
+      method, redirect: "error",
       headers: { authorization: `Bearer ${this.env.REPLICA_SECRET}`, "content-type": "application/json" },
       body: JSON.stringify({ namespace: this.env.REPLICA_NAMESPACE ?? this.env.STORAGE_NAMESPACE, snapshot, ...extra }),
+      // A Vercel cold start plus a fresh Supabase TLS connection can exceed
+      // eight seconds. Coordinator clients already allow 45 seconds, while
+      // this bound still leaves time for a safe error response and retry.
+      signal: AbortSignal.timeout(30_000),
     });
   }
 
