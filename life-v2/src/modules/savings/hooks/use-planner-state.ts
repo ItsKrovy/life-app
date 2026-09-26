@@ -24,6 +24,8 @@ import {
   type ProjectionInput,
   type ProjectionResult,
 } from "@/modules/savings/lib/calc";
+import { calculateMonthlyAccrual } from "@/modules/savings/lib/interest-accrual";
+import { format } from "date-fns";
 
 const subscribeHydrated = () => () => {};
 const getHydratedClient = () => true;
@@ -97,6 +99,11 @@ export function usePlannerState() {
     () => projectSavings(baseInput),
     [baseInput]
   );
+
+  const interestAccrual = useMemo(() => {
+    const today = format(new Date(), "yyyy-MM-dd");
+    return calculateMonthlyAccrual(settings, today.slice(0, 7), today);
+  }, [settings]);
 
   const activeScenarios = useMemo(
     () =>
@@ -190,11 +197,11 @@ export function usePlannerState() {
     });
   }, []);
 
-  const addDeposit = useCallback((amount: number, note?: string) => {
+  const addDeposit = useCallback((amount: number, note?: string, date?: string) => {
     const entry: DepositLogEntry = {
       id: crypto.randomUUID(),
       amount,
-      date: new Date().toISOString().slice(0, 10),
+      date: date ?? format(new Date(), "yyyy-MM-dd"),
       note,
     };
     setPlannerSettings((prev) => ({
@@ -202,6 +209,21 @@ export function usePlannerState() {
       balance: Math.round((prev.balance + amount) * 100) / 100,
       depositHistory: [entry, ...prev.depositHistory],
     }));
+  }, []);
+
+  const removeDeposit = useCallback((id: string) => {
+    setPlannerSettings((prev) => {
+      const row = prev.depositHistory.find((entry) => entry.id === id);
+      if (!row) return prev;
+      return {
+        ...prev,
+        balance: Math.round((prev.balance - row.amount) * 100) / 100,
+        totalInterestEarned: row.reminderKind === "interest"
+          ? Math.round((prev.totalInterestEarned - row.amount) * 100) / 100
+          : prev.totalInterestEarned,
+        depositHistory: prev.depositHistory.filter((entry) => entry.id !== id),
+      };
+    });
   }, []);
 
   const foreseeComparison = useMemo(
@@ -243,6 +265,7 @@ export function usePlannerState() {
     resetToReal,
     baseInput,
     baseProjection,
+    interestAccrual,
     foreseeProjection,
     hasForesee,
     activeForeseeIds,
@@ -251,6 +274,7 @@ export function usePlannerState() {
     removeScenario,
     applyScenarioToReal,
     addDeposit,
+    removeDeposit,
     foreseeComparison,
     goalMonthly,
     sensitivityProjection,

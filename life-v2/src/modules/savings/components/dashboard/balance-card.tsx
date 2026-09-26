@@ -5,6 +5,7 @@ import { TrendingUp, Calendar, Sparkles } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatMNT, formatPercent } from "@/lib/format";
 import type { ProjectionResult } from "@/modules/savings/lib/calc";
+import type { MonthlyAccrual } from "@/modules/savings/lib/interest-accrual";
 
 type Props = {
   balance: number;
@@ -15,6 +16,7 @@ type Props = {
   targetAge: number;
   monthlyContribution?: number;
   productName?: string;
+  accrual: MonthlyAccrual;
 };
 
 export function BalanceCard({
@@ -26,6 +28,7 @@ export function BalanceCard({
   targetAge,
   monthlyContribution = 0,
   productName,
+  accrual,
 }: Props) {
   const yearsLeft = projection.yearsToRetirement;
   const age = projection.ageNow;
@@ -75,8 +78,8 @@ export function BalanceCard({
                 accent
               />
               <Stat
-                label="This month (net)"
-                value={formatMNT(projection.thisMonthNet)}
+                label="Accrued this month (net est.)"
+                value={accrual.netAccrued == null ? "Needs opening balance" : formatMNT(accrual.netAccrued)}
                 accent
               />
               <Stat
@@ -105,13 +108,13 @@ export function BalanceCard({
                 accent
               />
               <Stat
-                label="This month (net)"
-                value={formatMNT(projection.thisMonthNet)}
+                label="Accrued this month (net est.)"
+                value={accrual.netAccrued == null ? "Needs opening balance" : formatMNT(accrual.netAccrued)}
                 accent
               />
               <Stat
-                label="Month-end bal."
-                value={formatMNT(projection.thisMonthEndBalance)}
+                label="Projected month-end payout"
+                value={accrual.projectedNet == null ? "—" : formatMNT(accrual.projectedNet)}
               />
             </>
           )}

@@ -51,6 +51,7 @@ export function SavingsPage({}: ModulePageProps) {
         targetAge={state.settings.targetRetirementAge}
         monthlyContribution={state.settings.monthlyContribution}
         productName={state.settings.productName}
+        accrual={state.interestAccrual}
       />
 
       <ImportantCard accountNumber={state.settings.accountNumber} />
@@ -77,6 +78,7 @@ export function SavingsPage({}: ModulePageProps) {
             effectiveAnnualRate={state.settings.effectiveAnnualRate}
             taxRate={state.settings.taxRate}
             totalInterestEarned={state.settings.totalInterestEarned}
+            accrual={state.interestAccrual}
           />
           <ProjectionChart
             base={state.baseProjection}

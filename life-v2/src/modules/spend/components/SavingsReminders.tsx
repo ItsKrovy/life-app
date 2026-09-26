@@ -34,6 +34,7 @@ function ReminderRow({
   const [amount, setAmount] = useState("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const [creditDate, setCreditDate] = useState(() => format(new Date(), "yyyy-MM-dd"));
   const interest = reminder.kind === "interest";
   return (
     <form
@@ -48,7 +49,7 @@ function ReminderRow({
           completeSavingsReminder(
             reminder,
             Number(amount),
-            format(new Date(), "yyyy-MM-dd"),
+            creditDate,
           );
           onComplete(
             `${interest ? "Interest" : "Transfer"} recorded in Savings: ${formatMoney(Number(amount), currency)}.`,
@@ -78,7 +79,7 @@ function ReminderRow({
         </div>
         <p>
           {interest
-            ? "Check your savings interest and record the amount received."
+            ? `Does this match your bank? Earning period ${reminder.earningMonth}. Gross ${formatMoney(reminder.estimatedGross ?? 0, currency)} · estimated tax ${formatMoney(reminder.estimatedTax ?? 0, currency)} · expected net credit ${formatMoney(reminder.estimatedNet ?? 0, currency)}. Enter the actual net credit; tax will not be deducted again.`
             : `Have you sent ${formatMoney(reminder.suggestedAmount, currency)} to savings? That's this cycle's savings percent plus self-tax.`}
         </p>
       </div>
@@ -96,21 +97,30 @@ function ReminderRow({
             min={interest ? 0 : 0.01}
             step="0.01"
             required
-            placeholder={interest ? "15,000" : String(reminder.suggestedAmount)}
+            placeholder={String(reminder.suggestedAmount || (interest ? "0" : ""))}
             value={amount}
             onChange={(event) => setAmount(event.target.value)}
             aria-describedby={error ? `${reminder.id}-error` : undefined}
           />
         </div>
+        {interest ? (
+          <input
+            type="date"
+            aria-label={`Actual credit date for ${reminder.label}`}
+            value={creditDate}
+            onChange={(event) => setCreditDate(event.target.value)}
+            required
+          />
+        ) : null}
         <button type="submit" disabled={pending}>
           {pending ? (
             <LoaderCircle size={15} className="animate-spin" />
           ) : (
             <Check size={15} />
           )}
-          Record
+          {interest ? "Confirm and apply to Savings" : "Record"}
         </button>
-        <button
+        {!interest ? <button
           type="button"
           className="v2-reminder-skip"
           disabled={pending}
@@ -135,7 +145,7 @@ function ReminderRow({
           }}
         >
           Skip
-        </button>
+        </button> : null}
       </div>
       {error && (
         <p id={`${reminder.id}-error`} className="v2-form-error" role="alert">

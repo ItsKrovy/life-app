@@ -30,6 +30,27 @@ export function ControlPanel({ state }: Props) {
     ? settings.openingChannel
     : TDBM_COMPOUND.openingChannel;
   const rates = tdbmRates(term, channel);
+  const currentMonth = new Date().toLocaleDateString("sv-SE", {
+    timeZone: settings.interestAccrualRules.timezone,
+    year: "numeric",
+    month: "2-digit",
+  }).slice(0, 7);
+  const baseline = settings.interestBaselines.find((row) => row.month === currentMonth);
+  const updateBaseline = (partial: Partial<NonNullable<typeof baseline>>) => {
+    const next = {
+      month: currentMonth,
+      amount: baseline?.amount ?? 0,
+      kind: baseline?.kind ?? ("gross" as const),
+      accruedThrough: baseline?.accruedThrough ?? `${currentMonth}-01`,
+      updatedAt: new Date().toISOString(),
+      ...baseline,
+      ...partial,
+    };
+    update("interestBaselines", [
+      ...settings.interestBaselines.filter((row) => row.month !== currentMonth),
+      next,
+    ]);
+  };
 
   const applyProduct = (nextTerm: TdbmTerm, nextChannel: TdbmChannel) => {
     const next = tdbmRates(nextTerm, nextChannel);
@@ -76,6 +97,123 @@ export function ControlPanel({ state }: Props) {
             onChange={(e) => update("balance", Number(e.target.value) || 0)}
           />
         </Field>
+
+        <div className="space-y-3 rounded-xl border border-zinc-800 bg-zinc-950/40 p-3">
+          <div>
+            <p className="text-sm font-medium text-zinc-100">Daily-interest history</p>
+            <p className="mt-1 text-[11px] leading-relaxed text-zinc-500">
+              The opening amount is principal before transactions on its effective date.
+              Only dated, recorded transactions change later daily balances; forecasts do not.
+            </p>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Confirmed opening balance">
+              <Input
+                type="number"
+                step="0.01"
+                placeholder="1632000"
+                value={settings.accrualOpeningBalance?.amount ?? ""}
+                onChange={(e) =>
+                  update("accrualOpeningBalance", e.target.value === "" ? undefined : {
+                    amount: Number(e.target.value),
+                    effectiveDate: settings.accrualOpeningBalance?.effectiveDate ?? `${currentMonth}-01`,
+                  })
+                }
+              />
+            </Field>
+            <Field label="Opening effective date">
+              <Input
+                type="date"
+                value={settings.accrualOpeningBalance?.effectiveDate ?? ""}
+                onChange={(e) =>
+                  update("accrualOpeningBalance", e.target.value === "" ? undefined : {
+                    amount: settings.accrualOpeningBalance?.amount ?? settings.balance,
+                    effectiveDate: e.target.value,
+                  })
+                }
+              />
+            </Field>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label={`${currentMonth} bank accumulated interest`}>
+              <Input
+                type="number"
+                min="0"
+                step="0.01"
+                placeholder="Optional, zero is valid"
+                value={baseline?.amount ?? ""}
+                onChange={(e) => updateBaseline({ amount: Number(e.target.value) || 0 })}
+              />
+            </Field>
+            <Field label="Accrued through (inclusive)">
+              <Input
+                type="date"
+                min={`${currentMonth}-01`}
+                max={`${currentMonth}-31`}
+                value={baseline?.accruedThrough ?? ""}
+                onChange={(e) => updateBaseline({ accruedThrough: e.target.value })}
+              />
+            </Field>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-400">
+            <select
+              className="h-9 rounded-md border border-zinc-800 bg-zinc-950 px-3"
+              value={baseline?.kind ?? "gross"}
+              onChange={(e) => updateBaseline({ kind: e.target.value === "net" ? "net" : "gross" })}
+            >
+              <option value="gross">Entered amount is gross</option>
+              <option value="net">Entered amount is after tax</option>
+            </select>
+            {baseline ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => update("interestBaselines", settings.interestBaselines.filter((row) => row.month !== currentMonth))}
+              >
+                Clear baseline
+              </Button>
+            ) : null}
+          </div>
+          <p className="text-[11px] leading-relaxed text-zinc-500">
+            A baseline replaces calculated interest through the selected date. The next day is
+            the first calculated day, so the covered date is never counted twice. Net entries
+            stay net and are not taxed again.
+          </p>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Day-count basis">
+              <select
+                className="flex h-9 w-full rounded-md border border-zinc-800 bg-zinc-950 px-3 text-sm"
+                value={settings.interestAccrualRules.dayCountBasis}
+                onChange={(e) => update("interestAccrualRules", {
+                  ...settings.interestAccrualRules,
+                  dayCountBasis: e.target.value === "366" ? 366 : 365,
+                })}
+              >
+                <option value="365">365 days</option>
+                <option value="366">366 days</option>
+              </select>
+            </Field>
+            <Field label="Bank timezone">
+              <Input
+                value={settings.interestAccrualRules.timezone}
+                onChange={(e) => update("interestAccrualRules", { ...settings.interestAccrualRules, timezone: e.target.value })}
+              />
+            </Field>
+          </div>
+          <label className="flex items-center gap-2 text-xs text-zinc-400">
+            <input type="checkbox" checked={settings.interestAccrualRules.includeToday} onChange={(e) => update("interestAccrualRules", { ...settings.interestAccrualRules, includeToday: e.target.checked })} />
+            Include today in accrued interest
+          </label>
+          <label className="flex items-center gap-2 text-xs text-zinc-400">
+            <input type="checkbox" checked={settings.interestAccrualRules.transactionEligibleSameDay} onChange={(e) => update("interestAccrualRules", { ...settings.interestAccrualRules, transactionEligibleSameDay: e.target.checked })} />
+            Deposits and withdrawals change eligible balance on their value date
+          </label>
+          <label className="flex items-center gap-2 text-xs text-zinc-400">
+            <input type="checkbox" checked={settings.interestAccrualRules.roundDaily} onChange={(e) => update("interestAccrualRules", { ...settings.interestAccrualRules, roundDaily: e.target.checked })} />
+            Round each day to two decimals before summing
+          </label>
+        </div>
 
         <Field label="Savings account number">
           <div className="flex items-center gap-2">

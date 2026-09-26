@@ -20,24 +20,30 @@ const interest: SavingsReminder = {
   suggestedAmount: 0,
 };
 
-test("new month reminder remains due throughout month and across missed months", () => {
+test("previous-month review appears on the 1st and remains pending across missed months", () => {
   assert.equal(
     pendingSavingsReminders(data, settings, now("2026-09-01")).filter(
       (r) => r.kind === "interest",
     ).length,
-    1,
+    0,
   );
   assert.equal(
     pendingSavingsReminders(data, settings, now("2026-09-30")).filter(
       (r) => r.kind === "interest",
     ).length,
-    1,
+    0,
+  );
+  assert.deepEqual(
+    pendingSavingsReminders(data, settings, now("2026-10-01"))
+      .filter((r) => r.kind === "interest")
+      .map((r) => [r.earningMonth, r.dueDate]),
+    [["2026-09", "2026-10-01"]],
   );
   assert.deepEqual(
     pendingSavingsReminders(data, settings, now("2026-11-12"))
       .filter((r) => r.kind === "interest")
       .map((r) => r.dueDate),
-    ["2026-09-01", "2026-10-01", "2026-11-01"],
+    ["2026-10-01", "2026-11-01"],
   );
 });
 test("configured payday does not trigger a transfer before a new cycle", () => {
@@ -111,7 +117,7 @@ test("interest completion updates real balance and earned interest exactly once,
   );
   const reloaded = normalizePlannerSettings(JSON.parse(JSON.stringify(saved)));
   assert.equal(
-    pendingSavingsReminders(data, reloaded, now("2026-10-01")).filter(
+    pendingSavingsReminders(data, reloaded, now("2026-11-01")).filter(
       (r) => r.kind === "interest",
     ).length,
     1,

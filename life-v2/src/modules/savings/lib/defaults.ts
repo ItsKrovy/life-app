@@ -87,6 +87,34 @@ export type DepositLogEntry = {
   source?: "spend" | "manual" | "foresee";
   /** Stable id from the source module (usually a spend expense id). */
   sourceId?: string;
+  /** Bank value date. Falls back to `date` for older rows. */
+  valueDate?: string;
+  /** Month whose interest this bank credit settles (YYYY-MM). */
+  earningMonth?: string;
+  /** Earlier confirmed values retained when a bank credit is corrected. */
+  corrections?: { amount: number; date: string; correctedAt: string }[];
+};
+
+export type InterestBaseline = {
+  month: string;
+  amount: number;
+  kind: "gross" | "net";
+  /** The bank amount includes interest through this date, inclusive. */
+  accruedThrough: string;
+  updatedAt: string;
+};
+
+export type InterestRateChange = {
+  effectiveDate: string;
+  annualRate: number;
+};
+
+export type InterestAccrualRules = {
+  dayCountBasis: 365 | 366;
+  roundDaily: boolean;
+  includeToday: boolean;
+  transactionEligibleSameDay: boolean;
+  timezone: string;
 };
 
 export type PlannerSettings = {
@@ -116,6 +144,11 @@ export type PlannerSettings = {
   termStartDate: string | null;
   /** TDBM deposit account number — stored so it can be copied without internet bank. */
   accountNumber: string;
+  /** Confirmed eligible principal at the start of this date. */
+  accrualOpeningBalance?: { amount: number; effectiveDate: string };
+  interestBaselines: InterestBaseline[];
+  interestRateHistory: InterestRateChange[];
+  interestAccrualRules: InterestAccrualRules;
 };
 
 export function createDefaultSettings(): PlannerSettings {
@@ -143,6 +176,15 @@ export function createDefaultSettings(): PlannerSettings {
     assumeBonus: REAL_ACCOUNT.assumeBonus,
     termStartDate: REAL_ACCOUNT.termStartDate,
     accountNumber: REAL_ACCOUNT.accountNumber,
+    interestBaselines: [],
+    interestRateHistory: [],
+    interestAccrualRules: {
+      dayCountBasis: 365,
+      roundDaily: true,
+      includeToday: true,
+      transactionEligibleSameDay: true,
+      timezone: "Asia/Ulaanbaatar",
+    },
   };
 }
 
@@ -192,6 +234,40 @@ export function normalizePlannerSettings(raw: unknown): PlannerSettings {
       typeof s.accountNumber === "string"
         ? s.accountNumber.trim()
         : defaults.accountNumber,
+    accrualOpeningBalance:
+      s.accrualOpeningBalance &&
+      Number.isFinite(s.accrualOpeningBalance.amount) &&
+      /^\d{4}-\d{2}-\d{2}$/.test(s.accrualOpeningBalance.effectiveDate)
+        ? s.accrualOpeningBalance
+        : undefined,
+    interestBaselines: Array.isArray(s.interestBaselines)
+      ? s.interestBaselines.filter(
+          (row): row is InterestBaseline =>
+            Boolean(row) &&
+            typeof row.month === "string" &&
+            typeof row.accruedThrough === "string" &&
+            Number.isFinite(row.amount) &&
+            (row.kind === "gross" || row.kind === "net"),
+        )
+      : [],
+    interestRateHistory: Array.isArray(s.interestRateHistory)
+      ? s.interestRateHistory.filter(
+          (row): row is InterestRateChange =>
+            Boolean(row) &&
+            typeof row.effectiveDate === "string" &&
+            Number.isFinite(row.annualRate),
+        )
+      : [],
+    interestAccrualRules: {
+      ...defaults.interestAccrualRules,
+      ...(s.interestAccrualRules ?? {}),
+      dayCountBasis:
+        s.interestAccrualRules?.dayCountBasis === 366 ? 366 : 365,
+      timezone:
+        typeof s.interestAccrualRules?.timezone === "string"
+          ? s.interestAccrualRules.timezone
+          : defaults.interestAccrualRules.timezone,
+    },
   };
   return migrateClosedLegacyAccount(merged, s);
 }

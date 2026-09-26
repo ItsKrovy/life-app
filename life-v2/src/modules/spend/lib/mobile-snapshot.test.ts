@@ -152,6 +152,7 @@ const savingsSettings = {
   annualRate: 12.7,
   monthlyRate: 1.06,
   effectiveAnnualRate: 13.35,
+  accrualOpeningBalance: { amount: 1_310_907.25, effectiveDate: "2026-09-01" },
 };
 const savingsSnap = buildSavingsSnapshot(
   savingsSettings,
@@ -163,8 +164,8 @@ checks.push(
     savingsSnap?.dailyInterest === 456.12,
   ],
   [
-    "compound monthly gross stays 1.06%",
-    savingsSnap?.monthlyGrossInterest === 13_895.62,
+    "mobile monthly value is earned-to-date from daily balances",
+    savingsSnap?.monthlyGrossInterest === 3_192.84,
   ],
 );
 

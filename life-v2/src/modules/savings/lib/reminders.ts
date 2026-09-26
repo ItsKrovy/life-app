@@ -3,6 +3,7 @@ import {
   differenceInCalendarDays,
   format,
   startOfMonth,
+  endOfMonth,
 } from "date-fns";
 import type { AppData } from "@/modules/spend/types";
 import {
@@ -14,6 +15,7 @@ import {
   nextPaydayAfter,
 } from "@/modules/spend/lib/revenue";
 import type { PlannerSettings } from "./defaults";
+import { calculateMonthlyAccrual } from "./interest-accrual";
 
 export type SavingsReminder = {
   id: string;
@@ -21,6 +23,10 @@ export type SavingsReminder = {
   dueDate: string;
   label: string;
   suggestedAmount: number;
+  earningMonth?: string;
+  estimatedGross?: number | null;
+  estimatedTax?: number | null;
+  estimatedNet?: number | null;
 };
 
 /** Generate all outstanding periods, including months when the app wasn't opened. */
@@ -41,16 +47,25 @@ export function pendingSavingsReminders(
   };
   for (
     let cursor = startOfMonth(monthStart);
-    cursor <= currentMonth;
+    cursor < currentMonth;
     cursor = addMonths(cursor, 1)
   ) {
     const month = format(cursor, "yyyy-MM");
+    const estimate = calculateMonthlyAccrual(
+      settings,
+      month,
+      format(endOfMonth(cursor), "yyyy-MM-dd"),
+    );
     add({
       id: `reminder:interest:${month}`,
       kind: "interest",
-      dueDate: `${month}-01`,
+      dueDate: format(addMonths(cursor, 1), "yyyy-MM-01"),
       label: format(cursor, "MMMM yyyy"),
-      suggestedAmount: 0,
+      suggestedAmount: estimate.projectedNet ?? estimate.netAccrued ?? 0,
+      earningMonth: month,
+      estimatedGross: estimate.projectedGross ?? estimate.grossAccrued,
+      estimatedTax: estimate.projectedTax ?? estimate.estimatedTax,
+      estimatedNet: estimate.projectedNet ?? estimate.netAccrued,
     });
   }
   // Savings transfers follow an actual recorded cycle, not the configured
@@ -108,9 +123,32 @@ export function recordSavingsReminder(
         : "Enter the amount you actually transferred, greater than 0.",
     );
   }
-  if (settings.depositHistory.some((row) => row.sourceId === reminder.id))
-    return settings;
   const rounded = Math.round((amount + Number.EPSILON) * 100) / 100;
+  const existing = settings.depositHistory.find((row) => row.sourceId === reminder.id);
+  if (existing) {
+    if (reminder.kind !== "interest" || existing.amount === rounded) return settings;
+    const delta = roundMoney(rounded - existing.amount);
+    return {
+      ...settings,
+      balance: roundMoney(settings.balance + delta),
+      totalInterestEarned: roundMoney(settings.totalInterestEarned + delta),
+      depositHistory: settings.depositHistory.map((row) =>
+        row.sourceId === reminder.id
+          ? {
+              ...row,
+              amount: rounded,
+              date,
+              valueDate: date,
+              earningMonth: reminder.earningMonth ?? reminder.id.slice(-7),
+              corrections: [
+                ...(row.corrections ?? []),
+                { amount: row.amount, date: row.date, correctedAt: new Date().toISOString() },
+              ],
+            }
+          : row,
+      ),
+    };
+  }
   return {
     ...settings,
     balance: Math.round((settings.balance + rounded) * 100) / 100,
@@ -125,6 +163,8 @@ export function recordSavingsReminder(
         reminderKind: reminder.kind,
         amount: rounded,
         date,
+        valueDate: date,
+        earningMonth: reminder.kind === "interest" ? (reminder.earningMonth ?? reminder.id.slice(-7)) : undefined,
         note:
           reminder.kind === "interest"
             ? `Interest received · ${reminder.label}`
@@ -133,6 +173,10 @@ export function recordSavingsReminder(
       ...settings.depositHistory,
     ],
   };
+}
+
+function roundMoney(value: number): number {
+  return Math.round((value + Number.EPSILON) * 100) / 100;
 }
 
 /** Dismiss a reminder without recording money or changing the savings balance. */

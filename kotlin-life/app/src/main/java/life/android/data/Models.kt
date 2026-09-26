@@ -381,6 +381,12 @@ data class SavingsSnapshot(
     val dailyInterest: Double = 0.0,
     val monthlyGrossInterest: Double = 0.0,
     val monthlyNetInterest: Double = 0.0,
+    val accruedThrough: String = "",
+    val accrualComplete: Boolean = false,
+    val accrualUnknownReason: String? = null,
+    val estimatedInterestTax: Double? = null,
+    val projectedMonthEndInterest: Double? = null,
+    val interestCredited: Double = 0.0,
     val depositHistory: List<DepositLogEntry> = emptyList(),
     val foreseeScenarios: List<ForeseeScenario> = emptyList(),
 )

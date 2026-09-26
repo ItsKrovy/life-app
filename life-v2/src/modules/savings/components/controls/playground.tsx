@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Calculator, Zap, History, RotateCcw } from "lucide-react";
+import { Calculator, Zap, History, RotateCcw, Trash2 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,11 +24,13 @@ export function Playground({ state }: Props) {
     sensitivityProjection,
     goalMonthly,
     addDeposit,
+    removeDeposit,
   } = state;
 
   const [goal, setGoal] = useState("10000000");
   const [depositAmt, setDepositAmt] = useState("");
   const [depositNote, setDepositNote] = useState("");
+  const [depositDate, setDepositDate] = useState(() => new Date().toLocaleDateString("sv-SE"));
 
   const goalNum = Number(String(goal).replace(/,/g, "").trim());
   const hasGoal = Number.isFinite(goalNum) && goalNum > 0;
@@ -259,14 +261,22 @@ export function Playground({ state }: Props) {
             accountNumber={settings.accountNumber}
             emptyHint="Add the TDBM account number in Controls, then copy it here before you log a transfer."
           />
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             <div className="space-y-1.5">
-              <Label>Amount</Label>
+              <Label>Amount (+ deposit / − withdrawal)</Label>
               <Input
                 value={depositAmt}
                 onChange={(e) => setDepositAmt(e.target.value)}
                 placeholder="100000"
                 inputMode="decimal"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Bank value date</Label>
+              <Input
+                type="date"
+                value={depositDate}
+                onChange={(e) => setDepositDate(e.target.value)}
               />
             </div>
             <div className="space-y-1.5">
@@ -282,13 +292,13 @@ export function Playground({ state }: Props) {
             size="sm"
             onClick={() => {
               const n = Number(depositAmt.replace(/,/g, ""));
-              if (!n) return;
-              addDeposit(n, depositNote || undefined);
+              if (!Number.isFinite(n) || n === 0 || !depositDate) return;
+              addDeposit(n, depositNote || undefined, depositDate);
               setDepositAmt("");
               setDepositNote("");
             }}
           >
-            Log & add to balance
+            Log actual transaction
           </Button>
 
           {settings.depositHistory.length === 0 ? (
@@ -304,9 +314,17 @@ export function Playground({ state }: Props) {
                     {d.date}
                     {d.note ? ` · ${d.note}` : ""}
                   </span>
-                  <span className="text-emerald-400 font-medium tabular-nums">
-                    +{formatMNT(d.amount)}
+                  <span className={`font-medium tabular-nums ${d.amount >= 0 ? "text-emerald-400" : "text-red-400"}`}>
+                    {d.amount >= 0 ? "+" : ""}{formatMNT(d.amount)}
                   </span>
+                  <button
+                    type="button"
+                    className="text-zinc-600 hover:text-red-400"
+                    aria-label={`Remove transaction from ${d.date}`}
+                    onClick={() => removeDeposit(d.id)}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
                 </li>
               ))}
             </ul>

@@ -3,6 +3,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatMNT, formatPercent } from "@/lib/format";
 import { effectiveMonthlyRatePercent, type ProjectionResult } from "@/modules/savings/lib/calc";
+import type { MonthlyAccrual } from "@/modules/savings/lib/interest-accrual";
 
 type Props = {
   projection: ProjectionResult;
@@ -11,6 +12,7 @@ type Props = {
   effectiveAnnualRate: number;
   taxRate: number;
   totalInterestEarned: number;
+  accrual: MonthlyAccrual;
 };
 
 export function InterestCards({
@@ -20,12 +22,43 @@ export function InterestCards({
   effectiveAnnualRate,
   taxRate,
   totalInterestEarned,
+  accrual,
 }: Props) {
   const compound = monthlyRate > 0;
   const thisYearNet = estimateYearNet(projection);
-  const taxThisMonth =
-    Math.round((projection.thisMonthGross - projection.thisMonthNet) * 100) / 100;
   const netMonthly = round2(monthlyRate * (1 - taxRate / 100));
+  const monthCards = [
+    {
+      title: "Accrued this month (gross)",
+      value: accrual.grossAccrued == null ? "Unknown" : formatMNT(accrual.grossAccrued),
+      sub: accrual.unknownReason ?? `Through ${accrual.throughDate} · ${accrual.daysCalculated} calculated day${accrual.daysCalculated === 1 ? "" : "s"}`,
+      tone: "green" as const,
+    },
+    {
+      title: "Estimated tax",
+      value: accrual.estimatedTax == null ? "Unknown" : `−${formatMNT(accrual.estimatedTax)}`,
+      sub: `${formatPercent(taxRate, 0)} estimate · applied once when comparing gross and net`,
+      tone: "neutral" as const,
+    },
+    {
+      title: "Accrued this month (net estimate)",
+      value: accrual.netAccrued == null ? "Unknown" : formatMNT(accrual.netAccrued),
+      sub: "Unpaid accrual · not included in principal",
+      tone: "green" as const,
+    },
+    {
+      title: "Projected month-end payout",
+      value: accrual.projectedNet == null ? "Unknown" : formatMNT(accrual.projectedNet),
+      sub: "Assumes the reconstructed balance and configured rate continue; planned transfers excluded",
+      tone: "neutral" as const,
+    },
+    {
+      title: "Interest credited",
+      value: formatMNT(accrual.creditedNet),
+      sub: accrual.creditedDate ? `Actual bank credit posted ${accrual.creditedDate}` : "No actual credit recorded for this earning month",
+      tone: "neutral" as const,
+    },
+  ];
 
   const cards = compound
     ? [
@@ -41,17 +74,7 @@ export function InterestCards({
           sub: `Nominal ${formatPercent(annualRate)} · effective ${formatPercent(effectiveAnnualRate)}`,
           tone: "green" as const,
         },
-        {
-          title: "This month",
-          value: formatMNT(projection.thisMonthNet),
-          sub: (
-            <>
-              Gross {formatMNT(projection.thisMonthGross)} ·{" "}
-              <span className="text-red-400">tax −{formatMNT(taxThisMonth)}</span>
-            </>
-          ),
-          tone: "green" as const,
-        },
+        ...monthCards,
         {
           title: "This term payout",
           value:
@@ -94,17 +117,7 @@ export function InterestCards({
           sub: "Accrues every day on principal",
           tone: "green" as const,
         },
-        {
-          title: "This month",
-          value: formatMNT(projection.thisMonthNet),
-          sub: (
-            <>
-              Gross {formatMNT(projection.thisMonthGross)} ·{" "}
-              <span className="text-red-400">tax −{formatMNT(taxThisMonth)}</span>
-            </>
-          ),
-          tone: "green" as const,
-        },
+        ...monthCards,
         {
           title: "This year (est.)",
           value: formatMNT(thisYearNet),

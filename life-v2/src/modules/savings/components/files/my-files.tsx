@@ -42,7 +42,7 @@ export function MyFiles({ state, chartElementId = "projection-chart" }: Props) {
   const [message, setMessage] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const { settings, baseProjection, foreseeProjection, storageInfo } = state;
+  const { settings, baseProjection, foreseeProjection, interestAccrual, storageInfo } = state;
 
   // Prefer live global storage status (header indicator); fall back until it hydrates
   const blobReady =
@@ -159,7 +159,10 @@ export function MyFiles({ state, chartElementId = "projection-chart" }: Props) {
             : settings.termMonths > 0
               ? `This term payout: ${formatMNT(baseProjection.termPayout ?? 0)}`
               : `Daily interest: ${formatMNT(baseProjection.dailyInterestNow)}`,
-          `This month net: ${formatMNT(baseProjection.thisMonthNet)}`,
+          `Accrued this month (gross): ${interestAccrual.grossAccrued == null ? "unknown" : formatMNT(interestAccrual.grossAccrued)}`,
+          `Estimated tax: ${interestAccrual.estimatedTax == null ? "unknown" : formatMNT(interestAccrual.estimatedTax)}`,
+          `Accrued this month (net estimate): ${interestAccrual.netAccrued == null ? "unknown" : formatMNT(interestAccrual.netAccrued)}`,
+          `Projected month-end payout: ${interestAccrual.projectedNet == null ? "unknown" : formatMNT(interestAccrual.projectedNet)}`,
           `Projected at ${age}: ${formatMNT(baseProjection.finalBalance)}`,
           `Total interest: ${formatMNT(baseProjection.totalInterest)}`,
           `Total contributions: ${formatMNT(baseProjection.totalContributions)}`,

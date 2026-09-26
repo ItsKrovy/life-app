@@ -91,6 +91,22 @@ export function mergePlannerSettings(
     assumeBonus: pick("assumeBonus"),
     termStartDate: pick("termStartDate"),
     accountNumber: pick("accountNumber"),
+    accrualOpeningBalance: pick("accrualOpeningBalance"),
+    interestBaselines: mergeByKey(
+      base?.interestBaselines ?? null,
+      local.interestBaselines,
+      remote.interestBaselines,
+      newer,
+      (row) => row.month,
+    ),
+    interestRateHistory: mergeByKey(
+      base?.interestRateHistory ?? null,
+      local.interestRateHistory,
+      remote.interestRateHistory,
+      newer,
+      (row) => row.effectiveDate,
+    ),
+    interestAccrualRules: pick("interestAccrualRules"),
     foreseeScenarios: mergeById(
       base?.foreseeScenarios ?? null,
       local.foreseeScenarios,

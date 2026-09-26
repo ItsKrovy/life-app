@@ -2,13 +2,11 @@ import { billAmount, unpaidSchedules } from "@/modules/subscriptions/lib/calc";
 import { servicePeriod } from "@/modules/subscriptions/lib/period";
 import { billAdvice } from "@/modules/subscriptions/lib/advice";
 import type { SubscriptionsData } from "@/modules/subscriptions/lib/types";
-import { endOfMonth, format, getDaysInMonth, startOfMonth } from "date-fns";
+import { endOfMonth, format, startOfMonth } from "date-fns";
 import {
   dailyInterest,
-  monthlyCompoundInterest,
-  monthlyGrossInterest,
-  netAfterTax,
 } from "@/modules/savings/lib/calc";
+import { calculateMonthlyAccrual } from "@/modules/savings/lib/interest-accrual";
 import type { PlannerSettings } from "@/modules/savings/lib/defaults";
 import { activeLoans, adviseLoan, soonestLoan } from "./loans";
 import { survivalSnapshot, type SurvivalSnapshot } from "./revenue";
@@ -315,16 +313,14 @@ export function buildSavingsSnapshot(
   now = new Date(),
 ) {
   if (!settings) return null;
-  const days = getDaysInMonth(now);
   const compound = settings.monthlyRate > 0;
   const effectiveRate = compound
     ? settings.effectiveAnnualRate
     : settings.assumeBonus
       ? settings.annualRate
       : settings.baseRate;
-  const grossMonth = compound
-    ? monthlyCompoundInterest(settings.balance, settings.monthlyRate)
-    : monthlyGrossInterest(settings.balance, effectiveRate, days);
+  const today = format(now, "yyyy-MM-dd");
+  const accrual = calculateMonthlyAccrual(settings, today.slice(0, 7), today);
   // Daily display matches TDBM: principal × nominal annual / 365.
   // Monthly credit still uses the published 1.06% compound rate.
   const daily = dailyInterest(
@@ -355,8 +351,14 @@ export function buildSavingsSnapshot(
     totalInterestEarned: settings.totalInterestEarned,
     withInflation: settings.withInflation,
     dailyInterest: daily,
-    monthlyGrossInterest: grossMonth,
-    monthlyNetInterest: netAfterTax(grossMonth, settings.taxRate),
+    monthlyGrossInterest: accrual.grossAccrued ?? 0,
+    monthlyNetInterest: accrual.netAccrued ?? 0,
+    accruedThrough: accrual.throughDate,
+    accrualComplete: accrual.complete,
+    accrualUnknownReason: accrual.unknownReason,
+    estimatedInterestTax: accrual.estimatedTax,
+    projectedMonthEndInterest: accrual.projectedNet,
+    interestCredited: accrual.creditedNet,
     depositHistory: settings.depositHistory,
     foreseeScenarios: settings.foreseeScenarios,
   };
