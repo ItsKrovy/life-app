@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { CalendarClock, ChevronRight } from "lucide-react";
+import type { CSSProperties } from "react";
 import { formatMoney } from "@/modules/spend/lib/format";
 import { estimateLabel } from "./lib/calc";
 import { formatPeriod } from "./lib/period";
@@ -10,6 +11,27 @@ export function dueText(days: number) {
   if (days === 0) return "due today";
   if (days === 1) return "due tomorrow";
   return `due in ${days} days`;
+}
+
+export function billCoveragePercent(amount: number, allocated: number | null) {
+  if (allocated === null || !Number.isFinite(amount) || !Number.isFinite(allocated)) return null;
+  if (amount <= 0) return 100;
+  return Math.min(100, Math.max(0, allocated / amount * 100));
+}
+
+type CoverageStyle = CSSProperties & {
+  "--bill-coverage-width": string;
+  "--bill-coverage-color": string;
+};
+
+function coverageStyle(percent: number | null): CoverageStyle | undefined {
+  if (percent === null) return undefined;
+  // Move continuously from red through amber to green as funding increases.
+  const hue = Math.round(percent * 1.2);
+  return {
+    "--bill-coverage-width": `${percent}%`,
+    "--bill-coverage-color": `hsl(${hue} 68% 45%)`,
+  };
 }
 
 export function billGuidance(advice: BillAdvice) {
@@ -61,18 +83,30 @@ export function BillSpendCard({ advice }: { advice: BillAdvice }) {
       </div>
       {first && (
         <div className="mt-4 space-y-3 border-t border-violet-500/15 pt-4">
-          {advice.marked.map((bill) => (
-            <div key={bill.occurrenceId} className="flex flex-wrap items-baseline justify-between gap-2">
-              <div>
-                <p className="text-sm font-medium">{bill.name}</p>
-                <p className="text-xs text-zinc-500">{dueText(bill.daysUntil)}{bill.inReservedFund ? " · this cycle" : " · additional commitment"}</p>
-                {bill.periodStart && bill.periodEnd && (
-                  <p className="text-xs text-zinc-400">Covers {formatPeriod(bill.periodStart, bill.periodEnd)}</p>
-                )}
+          {advice.marked.map((bill) => {
+            const covered = billCoveragePercent(bill.amount, bill.allocated);
+            const coverageLabel = covered === null ? "Coverage unavailable" : `${Math.round(covered)}% covered`;
+            return (
+              <div
+                key={bill.occurrenceId}
+                className={`v2-bill-coverage ${covered === null ? "unknown" : ""}`}
+                style={coverageStyle(covered)}
+              >
+                <div className="v2-bill-coverage-fill" aria-hidden="true" />
+                <div className="relative z-1 flex flex-wrap items-baseline justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium">{bill.name}</p>
+                    <p className="text-xs text-zinc-500">{dueText(bill.daysUntil)}{bill.inReservedFund ? " · this cycle" : " · additional commitment"}</p>
+                    {bill.periodStart && bill.periodEnd && (
+                      <p className="text-xs text-zinc-400">Covers {formatPeriod(bill.periodStart, bill.periodEnd)}</p>
+                    )}
+                    <span className="sr-only">{coverageLabel}</span>
+                  </div>
+                  <p className="font-mono font-semibold tabular-nums">{estimateLabel(bill.amount)}</p>
+                </div>
               </div>
-              <p className="font-mono font-semibold tabular-nums">{estimateLabel(bill.amount)}</p>
-            </div>
-          ))}
+            );
+          })}
           <p className="text-sm text-zinc-300">{guidance}</p>
           {advice.reservedFund.required != null && (
             <p className="text-xs text-zinc-500">

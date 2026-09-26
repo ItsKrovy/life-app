@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { billAdvice } from "./lib/advice";
 import { createDefaultSubscriptionsData, type Bill } from "./lib/types";
-import { billGuidance, dueText } from "./spend-card";
+import { billCoveragePercent, billGuidance, dueText } from "./spend-card";
 
 const bill: Bill = {
   id: "bill", name: "Internet", amount: 75000, category: "Internet & phone",
@@ -16,6 +16,14 @@ test("friendly due copy handles overdue, today, tomorrow, and plural days", () =
   assert.equal(dueText(0), "due today");
   assert.equal(dueText(1), "due tomorrow");
   assert.equal(dueText(5), "due in 5 days");
+});
+
+test("bill coverage percent is clamped and preserves unknown funding", () => {
+  assert.equal(billCoveragePercent(100, 25), 25);
+  assert.equal(billCoveragePercent(100, 150), 100);
+  assert.equal(billCoveragePercent(100, -10), 0);
+  assert.equal(billCoveragePercent(0, 0), 100);
+  assert.equal(billCoveragePercent(100, null), null);
 });
 
 test("coverage copy includes spendable, zero-spend, and exact outcomes", () => {

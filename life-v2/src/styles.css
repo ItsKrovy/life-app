@@ -1139,6 +1139,29 @@ html.light .border-zinc-800 {
   border-color: color-mix(in srgb, var(--danger) 40%, transparent);
   background: color-mix(in srgb, var(--danger) 4%, var(--card));
 }
+.v2-bill-coverage {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: color-mix(in srgb, var(--danger) 5%, transparent);
+}
+.v2-bill-coverage-fill {
+  position: absolute;
+  z-index: 0;
+  inset: 0 auto 0 0;
+  width: var(--bill-coverage-width, 0%);
+  background: color-mix(in srgb, var(--bill-coverage-color) 16%, transparent);
+  border-right: 1px solid color-mix(in srgb, var(--bill-coverage-color) 38%, transparent);
+  transition: width 300ms ease, background-color 300ms ease;
+}
+.v2-bill-coverage.unknown {
+  background: color-mix(in srgb, var(--border) 32%, transparent);
+}
+.v2-bill-coverage.unknown .v2-bill-coverage-fill {
+  display: none;
+}
 html.light .text-amber-300,
 html.light .text-amber-400 {
   color: #93672c;
