@@ -1,16 +1,17 @@
-import { eq } from "drizzle-orm";
-import { getDb, getSql } from "./db/client";
-import { documentReplicas } from "./db/schema";
+import { getSql } from "./db/client";
 import { DOCUMENT_PATHS, replicaKey, hash, validReplica, type Snapshot } from "./storage-protocol";
 import { secretsMatch } from "./secrets";
 
 export async function handleReplicaRequest(request: Request): Promise<Response> {
+  const startedAt = Date.now();
+  let stage = "authorize";
   const secret = process.env.REPLICA_SECRET;
   if (!secret || secret.length < 32) return Response.json({ error: "not_configured" }, { status: 503 });
   if (!secretsMatch(request.headers.get("authorization"), `Bearer ${secret}`)) {
     return Response.json({ error: "unauthorized" }, { status: 401 });
   }
   try {
+    stage = "parse";
     if (request.method === "GET") {
       const namespace = new URL(request.url).searchParams.get("namespace");
       if (namespace !== (process.env.REPLICA_NAMESPACE ?? "staging")) {
@@ -53,18 +54,34 @@ export async function handleReplicaRequest(request: Request): Promise<Response> 
       return Response.json({ ok: true });
     }
     const key = replicaKey(input.namespace, s);
-    // Migration prepares this schema before the endpoint is deployed. Avoid
-    // rerunning the full DDL bundle on every serverless replica request: it can
-    // wait on Postgres DDL locks long enough for the coordinator to time out.
-    const db = getDb();
+    const sql = getSql();
+    let stored: unknown;
     if (request.method === "PUT") {
-      await db.insert(documentReplicas).values({ key, snapshot: s }).onConflictDoNothing();
+      stage = "write";
+      await sql.begin(async tx => {
+        await tx`set local statement_timeout = '10s'`;
+        await tx`set local lock_timeout = '3s'`;
+        await tx`insert into document_replicas (key, snapshot)
+          values (${key}, cast(${JSON.stringify(s)} as jsonb))
+          on conflict (key) do nothing`;
+        const [row] = await tx`select snapshot from document_replicas where key = ${key}`;
+        stored = row?.snapshot;
+      });
+    } else {
+      stage = "read";
+      const [row] = await sql`select snapshot from document_replicas where key = ${key}`;
+      stored = row?.snapshot;
     }
-    const [row] = await db.select().from(documentReplicas).where(eq(documentReplicas.key, key)).limit(1);
-    if (!row) return Response.json({ error: "missing" }, { status: 404 });
-    if (!await validReplica(row.snapshot, s)) return Response.json({ error: "replica_conflict" }, { status: 409 });
-    return Response.json(row.snapshot, { headers: { "cache-control": "no-store" } });
-  } catch {
-    return Response.json({ error: "replica_unavailable" }, { status: 503 });
+    if (!stored) return Response.json({ error: "missing" }, { status: 404 });
+    if (!await validReplica(stored, s)) return Response.json({ error: "replica_conflict" }, { status: 409 });
+    console.info(JSON.stringify({ event: "replica_request", stage: "complete", method: request.method,
+      pathname: s.pathname, operationId: s.operationId, elapsedMs: Date.now() - startedAt }));
+    return Response.json(stored, { headers: { "cache-control": "no-store" } });
+  } catch (error) {
+    const code = error && typeof error === "object" && "code" in error ? String(error.code) : "unknown";
+    const timeout = code === "57014" || code === "55P03" || error instanceof DOMException && error.name === "TimeoutError";
+    console.error(JSON.stringify({ event: "replica_request_failed", stage, code,
+      elapsedMs: Date.now() - startedAt }));
+    return Response.json({ error: timeout ? "database_timeout" : "replica_unavailable" }, { status: 503 });
   }
 }

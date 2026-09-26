@@ -96,7 +96,7 @@ export class Providers {
 export function providerFailure(error: unknown): string {
   const code = error instanceof Error ? error.message : "";
   if (/^(replica_(not_configured|invalid_response|mismatch)|https_required|blob_(not_configured|missing))$/.test(code) ||
-      /^replica_http_\d{3}(:(not_configured|unauthorized|namespace_mismatch|invalid_replica|replica_unavailable|replica_conflict|missing))?$/.test(code)) return code;
+      /^replica_http_\d{3}(:(not_configured|unauthorized|namespace_mismatch|invalid_replica|database_timeout|replica_unavailable|replica_conflict|missing))?$/.test(code)) return code;
   if (error instanceof Error && ["TimeoutError", "AbortError"].includes(error.name)) return "timeout";
   return "provider_unavailable";
 }
@@ -113,7 +113,7 @@ async function checkResponse(response: Response): Promise<void> {
       if (value && value.length < 1024) {
         try {
           const { error } = JSON.parse(new TextDecoder().decode(value));
-          if (["not_configured", "unauthorized", "namespace_mismatch", "invalid_replica", "replica_unavailable", "replica_conflict", "missing"].includes(error)) detail = `:${error}`;
+          if (["not_configured", "unauthorized", "namespace_mismatch", "invalid_replica", "database_timeout", "replica_unavailable", "replica_conflict", "missing"].includes(error)) detail = `:${error}`;
         } catch { /* Status remains useful for non-JSON proxy responses. */ }
       }
     }
