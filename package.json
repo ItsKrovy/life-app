@@ -1,0 +1,22 @@
+{
+  "name": "life-app",
+  "private": true,
+  "scripts": {
+    "dev": "npm --prefix life-v2 run dev --",
+    "build": "npm --prefix life-v2 run build --",
+    "start": "npm --prefix life-v2 run start --",
+    "lint": "npm --prefix life-v2 run lint --",
+    "typecheck": "npm --prefix life-v2 run typecheck --",
+    "test": "npm --prefix life-v2 run test --",
+    "db:push": "npm --prefix life-v2 run db:push --",
+    "migrate:blob": "npm --prefix life-v2 run migrate:blob --",
+    "migrate:blob:delete": "npm --prefix life-v2 run migrate:blob:delete --",
+    "migrate:coordinator": "npm --prefix life-v2 run migrate:coordinator --",
+    "coordinator:dev": "npm --prefix storage-coordinator run dev --",
+    "coordinator:build": "npm --prefix storage-coordinator run build --",
+    "coordinator:typecheck": "npm --prefix storage-coordinator run typecheck --",
+    "coordinator:test": "npm --prefix storage-coordinator run test --",
+    "coordinator:deploy": "npm --prefix storage-coordinator run deploy --",
+    "coordinator:types": "npm --prefix storage-coordinator run types --"
+  }
+}
