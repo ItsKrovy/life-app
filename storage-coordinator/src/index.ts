@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { timingSafeEqual } from "node:crypto";
-import { Providers } from "./providers";
+import { Providers, providerFailure } from "./providers";
 import {
   DOCUMENT_PATHS, ProtocolError, hash, matches, retryDelay, validateCommit, unionLogPayload,
   type Commit, type Snapshot, type Receipt, type Provider,
@@ -11,6 +11,10 @@ type Job = { id: string; provider: string; snapshot: string; previous: string;
 const json = (body: unknown, status = 200) => Response.json(body, {
   status, headers: { "cache-control": "no-store" },
 });
+
+class ProviderCommitError extends ProtocolError {
+  constructor(public providers: Record<string, string>) { super(503, "no_provider_accepted"); }
+}
 
 export class DocumentCoordinator extends DurableObject<Env> {
   private providers: Providers;
@@ -46,7 +50,9 @@ export class DocumentCoordinator extends DurableObject<Env> {
       return Response.json({ error: "not_found" }, { status: 404 });
     } catch (error) {
       const code = error instanceof Error ? error.message : "unavailable";
-      return Response.json({ error: code }, { status: code === "revision_conflict" || code === "operation_reused" ? 409 : 503 });
+      return Response.json({ error: error instanceof ProtocolError ? code : "unavailable",
+        ...(error instanceof ProviderCommitError ? { providers: error.providers } : {}) },
+        { status: error instanceof ProtocolError ? error.status : 503 });
     }
   }
   private receipt(id: string): Receipt | null {
@@ -65,6 +71,8 @@ export class DocumentCoordinator extends DurableObject<Env> {
 
   async commit(input: Commit) {
     const c = validateCommit(input);
+    if (this.env.STORAGE_MODE !== "live" && c.source !== "bootstrap") throw new ProtocolError(503, "bootstrap_only");
+    if (this.env.STORAGE_MODE === "live" && c.source === "bootstrap") throw new ProtocolError(409, "bootstrap_disabled");
     const requestHash = await hash(c);
     const check = () => {
       const receipt = this.receipt(c.operationId);
@@ -79,7 +87,7 @@ export class DocumentCoordinator extends DurableObject<Env> {
     };
     const existing = check();
     if (existing) return { snapshot: existing, state: "durablyAccepted" as const };
-    const payload = c.pathname === "spend/logs.json" && !c.deleted
+    const payload = c.pathname === "spend/logs.json" && !c.deleted && c.source !== "bootstrap"
       ? unionLogPayload(this.state<Snapshot>("head")?.payload, c.payload) : c.payload;
     if (new TextEncoder().encode(JSON.stringify(payload)).length > 900_000) throw new ProtocolError(413, "document_too_large");
     const snapshot: Snapshot = {
@@ -89,11 +97,20 @@ export class DocumentCoordinator extends DurableObject<Env> {
       hash: await hash({ payload, deleted: c.deleted }),
     };
     let staged: Provider = "blob";
-    try { await this.providers.write("blob", snapshot); }
-    catch {
+    const bootstrapSupabase = c.source === "bootstrap" && this.env.BOOTSTRAP_PROVIDER === "supabase";
+    try {
+      if (bootstrapSupabase) throw new Error("bootstrap_provider_supabase");
+      await this.providers.write("blob", snapshot);
+    } catch (blobError) {
       staged = "supabase";
       try { await this.providers.write("supabase", snapshot); }
-      catch { throw new ProtocolError(503, "no_provider_accepted"); }
+      catch (supabaseError) {
+        const providers = { blob: bootstrapSupabase ? "skipped_bootstrap" : providerFailure(blobError),
+          supabase: providerFailure(supabaseError) };
+        console.warn(JSON.stringify({ event: "no_provider_accepted", pathname: c.pathname,
+          operationId: c.operationId, providers }));
+        throw new ProviderCommitError(providers);
+      }
     }
     // External I/O above can interleave with other callers. Compare again inside
     // the durable transaction; the losing staged object is never a current head.
@@ -120,6 +137,7 @@ export class DocumentCoordinator extends DurableObject<Env> {
     const head = this.state<Snapshot>("head");
     if (!head) return { snapshot: null, source: "uninitialized" };
     for (const provider of ["blob", "supabase"] as const) {
+      if (provider === "blob" && this.env.BOOTSTRAP_PROVIDER === "supabase" && head.operationId.startsWith("bootstrap-")) continue;
       try { return { snapshot: await this.providers.read(provider, head), source: provider }; }
       catch {
         // Missing/corrupt copies discovered after initial replication also need repair.
@@ -154,6 +172,14 @@ export class DocumentCoordinator extends DurableObject<Env> {
     const jobs = this.ctx.storage.sql.exec<Job>("SELECT * FROM jobs WHERE next_at <= ? ORDER BY since LIMIT 10", Date.now()).toArray();
     for (const job of jobs) {
       const snapshot: Snapshot = JSON.parse(job.snapshot);
+      if (job.provider === "blob" && job.source === "bootstrap" && this.env.BOOTSTRAP_PROVIDER === "supabase") {
+        // Keep the repair obligation durable without spending Blob quota during
+        // this month's restricted bootstrap window. It becomes runnable when
+        // BOOTSTRAP_PROVIDER is changed back to blob.
+        this.ctx.storage.sql.exec("UPDATE jobs SET next_at = ? WHERE id = ? AND snapshot = ?",
+          Date.now() + 3_600_000, job.id, job.snapshot);
+        continue;
+      }
       try {
         if (job.provider === "effects") await this.providers.effect(snapshot, JSON.parse(job.previous), job.source);
         else await this.providers.write(job.provider as Provider, snapshot);
@@ -201,7 +227,15 @@ export default {
     if (a.length !== b.length || !timingSafeEqual(a, b)) return json({ error: "unauthorized" }, 401);
     try {
       const url = new URL(request.url);
-      if (url.pathname === "/health" && request.method === "GET") return json({ ok: true, namespace: env.STORAGE_NAMESPACE });
+      if (url.pathname === "/health" && request.method === "GET") {
+        const info = { namespace: env.STORAGE_NAMESPACE, mode: env.STORAGE_MODE ?? "bootstrap",
+          bootstrapProvider: env.BOOTSTRAP_PROVIDER ?? "blob", blobConfigured: Boolean(env.BLOB_READ_WRITE_TOKEN) };
+        if (url.searchParams.get("check") === "providers") {
+          try { return json({ ok: true, ...info, replica: await new Providers(env).health() }); }
+          catch (error) { return json({ ok: false, ...info, error: providerFailure(error) }, 503); }
+        }
+        return json({ ok: true, ...info });
+      }
       if (url.pathname === "/commit" && request.method === "POST") {
         const input = validateCommit(await body(request));
         const stub = env.DOCUMENTS.getByName(input.pathname);

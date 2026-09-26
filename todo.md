@@ -94,14 +94,19 @@ repository configuration does not lint TypeScript files. See
 
 ## Priority 3 — Blob-first storage with Supabase replication
 
-Architecture checkpoint prepared 2026-09-26:
-`life-v2/docs/storage-architecture.md` inventories readers/writers and proposes
-versioning, conditional commits, operation receipts, replication, recovery,
-validation, and rollback. **Priority 3 is not implemented.** The decision remains
-between an independent durable coordinator (preserves Blob-first staging and
-provider-outage writes) and Supabase authority with a Blob read replica (simpler,
-but changes the requested write/failover behavior). Live benchmarks, account
-verification, external worker setup, migration, and rollout remain unchecked.
+Implementation updated 2026-09-27: the independent Cloudflare Durable Object
+coordinator, Blob-first staging, Supabase replica endpoint, durable retry alarms,
+conditional app writes, and migration tooling are implemented. Migration now
+freezes legacy writes before copying, resumes partial bootstraps, preserves exact
+legacy log contents, verifies real Supabase replicas, and requires explicit
+activation. Provider failures expose safe diagnostic codes.
+
+See `life-v2/docs/storage-setup.md` for the exact setup/cutover commands and current
+limitations. Local web tests/typechecks/build and Worker runtime tests/typechecks/
+dry-run build pass. Live inspection found five legacy documents, no replicas,
+and no initialized coordinator heads. **Production migration and dual-provider
+rollout are not complete.** Deployed benchmarks, provider-outage exercises,
+Blob quota/access verification, and cutover remain explicit rollout gates.
 
 ### Intended behavior
 
@@ -113,12 +118,12 @@ This is a proposed architecture change from the inspected database-backed implem
 
 - [x] Inventory every reader and writer: web module stores, Savings planner, Android APIs, SMS ingestion, cron, logs, summaries, uploads, exports, and direct database calls. Identify which must participate in replication.
 - [x] Define initial scope. Replicate the five active application documents and their tombstones; future modules must explicitly join the protocol. Uploaded files, snapshots, exports, and FX history remain Postgres-backed and outside this phase. This is document failover, not full-backend failover. See `life-v2/docs/storage-architecture.md`.
-- [ ] Define one authoritative ordering mechanism per document, including conditional writes, operation IDs, and an authority generation that prevents an old writer from committing after failover. Timestamps and hashes alone cannot establish safe concurrent ordering.
-- [ ] Specify how that authority remains available during a provider outage. A coordinator or retry queue hosted only in the unavailable database cannot guarantee independent Blob writes.
-- [ ] Define acknowledgement states: saved locally, durably accepted remotely, and replicated to both providers. A remote save may be acknowledged before replication only if both the accepted update and its retry obligation are durable and recoverable.
-- [ ] Choose a durable replication mechanism with a discoverable backlog and an automatic worker/schedule. A supported post-response callback may accelerate processing; it is not sufficient by itself to guarantee crash recovery.
-- [ ] Define a measurable replication-lag target, retry schedule, and escalation threshold. “Always current” is incompatible with asynchronous mirroring during outages; pending replication must remain tracked until repaired.
-- [ ] Verify current provider capabilities, conditional-write semantics, service-limit errors, caching behavior, runtime limits, and scheduler availability against official documentation when implementing. Do not hard-code assumed free-tier limits into this plan.
+- [x] Define one authoritative ordering mechanism per document, including conditional writes, operation IDs, and an authority generation that prevents an old writer from committing after failover. Timestamps and hashes alone cannot establish safe concurrent ordering.
+- [x] Specify how that authority remains available during a provider outage. A coordinator or retry queue hosted only in the unavailable database cannot guarantee independent Blob writes.
+- [x] Define acknowledgement states: saved locally, durably accepted remotely, and replicated to both providers. A remote save may be acknowledged before replication only if both the accepted update and its retry obligation are durable and recoverable.
+- [x] Choose a durable replication mechanism with a discoverable backlog and an automatic worker/schedule. A supported post-response callback may accelerate processing; it is not sufficient by itself to guarantee crash recovery.
+- [x] Define a measurable replication-lag target, retry schedule, and escalation threshold. “Always current” is incompatible with asynchronous mirroring during outages; pending replication must remain tracked until repaired.
+- [x] Verify current provider capabilities, conditional-write semantics, service-limit errors, caching behavior, runtime limits, and scheduler availability against official documentation when implementing. Do not hard-code assumed free-tier limits into this plan.
 - [ ] Measure representative read/write latency and request cost before selecting the final path.
 
 **Design checkpoint:** document the proposed write protocol, failure handling, and concurrency guarantees with examples. If safe independent Blob writes require disproportionate infrastructure, explicitly compare a Supabase commit authority with a Blob read replica. That alternative changes the Blob-first write goal and must be presented as a tradeoff, not silently substituted.
@@ -150,8 +155,8 @@ Keep ordinary successful failover invisible. Show a user-facing warning when sav
 
 ### Implementation stages and acceptance
 
-- [ ] **Protocol first:** add version/operation metadata and concurrency tests while retaining current storage behavior. Audit all writers so none bypass the protocol.
-- [ ] **Replication next:** introduce the shared persistence layer, durable backlog, retries, and reconciliation. Preserve existing merge and transaction behavior.
+- [x] **Protocol first:** add version/operation metadata and concurrency tests while retaining current storage behavior. Audit all writers so none bypass the protocol.
+- [x] **Replication next:** introduce the shared persistence layer, durable backlog, retries, and reconciliation. Preserve existing merge and transaction behavior.
 - [ ] **Backfill:** establish a verified baseline from current data; capture writes made during backfill and verify deletions, counts, revisions, and content. Do not assume old Blob data is current.
 - [ ] **Shadow validation:** compare replicated state without serving it as authoritative. Test crash recovery and replica lag before enabling failover.
 - [ ] **Controlled routing:** enable Blob preference and automatic fallback only after correctness checks pass. Keep a rollback path that preserves the newest accepted writes.

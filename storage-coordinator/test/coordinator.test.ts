@@ -112,3 +112,70 @@ it("denies unauthenticated HTTP access before reading documents", async () => {
   const response = await exports.default.fetch("https://coordinator.test/document?pathname=spend/data.json");
   expect([401, 503]).toContain(response.status);
 });
+
+it("rejects ordinary commits during bootstrap without writing providers", async () => {
+  const s = stub();
+  await expect(Promise.resolve(s.commit({ ...request(), source: "ui" }))).rejects.toThrow("bootstrap_only");
+  expect(blobs.size + database.size).toBe(0);
+});
+
+it("returns safe provider diagnostics over HTTP and leaves no committed head", async () => {
+  const s = stub();
+  vi.mocked(Providers.prototype.write).mockImplementation(async p => {
+    throw new Error(p === "blob" ? "blob_not_configured" : "replica_http_401:unauthorized");
+  });
+  const response = await s.fetch("https://coordinator.internal/commit", { method: "POST", body: JSON.stringify(request()) });
+  expect(response.status).toBe(503);
+  expect(await response.json()).toEqual({ error: "no_provider_accepted", providers: {
+    blob: "blob_not_configured", supabase: "replica_http_401:unauthorized" } });
+  expect((await s.status()).version).toBeNull();
+});
+
+it("bootstrap preserves legacy log ordering exactly for hash verification", async () => {
+  const s = stub();
+  const payload = { data: { entries: [{ id: "old", at: "2020-01-01" }, { id: "new", at: "2026-01-01" }] } };
+  const result = await s.commit({ ...request(null, payload), pathname: "spend/logs.json" });
+  expect(result.snapshot.payload).toEqual(payload);
+});
+
+it("Supabase bootstrap skips Blob reads/writes and retains deferred repair across eviction", async () => {
+  const s = stub();
+  const bootstrapEnv = async () => runInDurableObject(s, instance => {
+    Object.assign(instance, { env: { ...env, STORAGE_MODE: "bootstrap", BOOTSTRAP_PROVIDER: "supabase" } });
+  });
+  await bootstrapEnv();
+  await s.commit({ ...request(), operationId: `bootstrap-${crypto.randomUUID()}` });
+  expect(blobs.size).toBe(0);
+  expect((await s.read()).source).toBe("supabase");
+  expect(vi.mocked(Providers.prototype.read).mock.calls.some(([p]) => p === "blob")).toBe(false);
+  await due(s);
+  expect(blobs.size).toBe(0);
+  expect((await s.status()).pending.map(j => j.provider)).toEqual(["blob"]);
+  await evictDurableObject(s); await bootstrapEnv();
+  expect((await s.status()).pending.map(j => j.provider)).toEqual(["blob"]);
+  await runInDurableObject(s, instance => {
+    Object.assign(instance, { env: { ...env, STORAGE_MODE: "bootstrap", BOOTSTRAP_PROVIDER: "blob" } });
+  });
+  await due(s);
+  expect((await s.status()).state).toBe("replicated");
+  expect((await s.read()).source).toBe("blob");
+});
+
+it("live mode rejects bootstrap and retries durable spend effects without repeating the commit", async () => {
+  const s = stub();
+  await runInDurableObject(s, instance => {
+    Object.assign(instance, { env: { ...env, STORAGE_MODE: "live" } });
+  });
+  await expect(Promise.resolve(s.commit(request()))).rejects.toThrow("bootstrap_disabled");
+  const effect = vi.spyOn(Providers.prototype, "effect").mockRejectedValueOnce(new Error("temporary failure"))
+    .mockResolvedValue(undefined);
+  const input = { ...request(), pathname: "spend/data.json", source: "sms" as const };
+  const accepted = await s.commit(input);
+  await due(s);
+  expect((await s.status()).pending.some(j => j.provider === "effects")).toBe(true);
+  expect(await s.commit(input)).toEqual(accepted);
+  await due(s);
+  expect((await s.status()).pending).toEqual([]);
+  expect(effect).toHaveBeenCalledTimes(2);
+  expect((await s.read()).snapshot?.revision).toBe(1);
+});

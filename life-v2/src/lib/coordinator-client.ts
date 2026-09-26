@@ -24,9 +24,10 @@ export async function coordinatorRequest<T>(path: string, body?: unknown): Promi
     body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(45_000),
   });
   if (!response.ok) {
-    const result = await response.json().catch(() => ({})) as { error?: string };
+    const result = await response.json().catch(() => ({})) as { error?: string; providers?: Record<string, string> };
     if (response.status === 409 && result.error === "revision_conflict") throw new RevisionConflict();
-    throw new Error(`Storage request failed (${response.status}: ${result.error ?? "unavailable"})`);
+    const details = result.providers ? `; ${JSON.stringify(result.providers)}` : "";
+    throw new Error(`Storage request failed (${response.status}: ${result.error ?? "unavailable"}${details})`);
   }
   return response.json() as Promise<T>;
 }

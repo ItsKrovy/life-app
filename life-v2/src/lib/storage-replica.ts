@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { ensureSchema, getDb } from "./db/client";
+import { ensureSchema, getDb, getSql } from "./db/client";
 import { documentReplicas } from "./db/schema";
 import { DOCUMENT_PATHS, replicaKey, hash, validReplica, type Snapshot } from "./storage-protocol";
 import { secretsMatch } from "./secrets";
@@ -11,6 +11,19 @@ export async function handleReplicaRequest(request: Request): Promise<Response> 
     return Response.json({ error: "unauthorized" }, { status: 401 });
   }
   try {
+    if (request.method === "GET") {
+      const namespace = new URL(request.url).searchParams.get("namespace");
+      if (namespace !== (process.env.REPLICA_NAMESPACE ?? "staging")) {
+        return Response.json({ error: "namespace_mismatch" }, { status: 400 });
+      }
+      // Read-only readiness check: deployment/schema setup must happen first.
+      const sql = getSql();
+      await sql`select key from document_replicas limit 0`;
+      const [control] = await sql`select mode from document_storage_control where id = 1`;
+      if (!control) throw new Error("missing_control");
+      return Response.json({ ok: true, namespace, mode: control.mode,
+        documentStorage: process.env.DOCUMENT_STORAGE ?? "legacy" }, { headers: { "cache-control": "no-store" } });
+    }
     const reader = request.body?.getReader();
     if (!reader) return Response.json({ error: "missing_body" }, { status: 400 });
     const chunks: Uint8Array[] = []; let size = 0;
@@ -24,7 +37,10 @@ export async function handleReplicaRequest(request: Request): Promise<Response> 
       namespace: string; snapshot: Snapshot; action?: string; previous?: Snapshot | null; source?: string;
     };
     const s = input.snapshot;
-    if (input.namespace !== (process.env.REPLICA_NAMESPACE ?? "staging") || !s || !DOCUMENT_PATHS.has(s.pathname) ||
+    if (input.namespace !== (process.env.REPLICA_NAMESPACE ?? "staging")) {
+      return Response.json({ error: "namespace_mismatch" }, { status: 400 });
+    }
+    if (!s || !DOCUMENT_PATHS.has(s.pathname) ||
       typeof s.generation !== "string" || !/^[a-zA-Z0-9_-]{16,100}$/.test(s.generation) ||
       !Number.isSafeInteger(s.revision) || s.revision < 1 || !/^[a-zA-Z0-9_-]{16,100}$/.test(s.operationId) ||
       typeof s.deleted !== "boolean" || !Number.isFinite(Date.parse(s.updatedAt)) ||

@@ -11,6 +11,22 @@ export type ProviderEnv = {
 export class Providers {
   constructor(private env: ProviderEnv) {}
 
+  async health(): Promise<unknown> {
+    if (!this.env.REPLICA_URL || !this.env.REPLICA_SECRET) throw new Error("replica_not_configured");
+    const url = new URL(this.env.REPLICA_URL);
+    if (url.protocol !== "https:") throw new Error("https_required");
+    url.searchParams.set("namespace", this.env.REPLICA_NAMESPACE ?? this.env.STORAGE_NAMESPACE);
+    const response = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(8_000),
+      headers: { authorization: `Bearer ${this.env.REPLICA_SECRET}` } });
+    await checkResponse(response);
+    if (!response.headers.get("content-type")?.includes("application/json")) {
+      throw new Error("replica_invalid_response");
+    }
+    const result = await response.json() as { ok?: boolean };
+    if (result.ok !== true) throw new Error("replica_invalid_response");
+    return result;
+  }
+
   private async supabase(method: string, snapshot: Snapshot, extra: Record<string, unknown> = {}): Promise<Response> {
     if (!this.env.REPLICA_URL || !this.env.REPLICA_SECRET) throw new Error("replica_not_configured");
     const url = new URL(this.env.REPLICA_URL);
@@ -24,7 +40,7 @@ export class Providers {
 
   async effect(snapshot: Snapshot, previous: Snapshot | null, source: string): Promise<void> {
     const response = await this.supabase("POST", snapshot, { action: "effects", previous, source });
-    if (!response.ok) throw new Error(`effects_http_${response.status}`);
+    await checkResponse(response);
   }
 
   async read(provider: Provider, snapshot: Snapshot): Promise<Snapshot> {
@@ -40,7 +56,7 @@ export class Providers {
       value = await new Response(response.stream).json();
     } else {
       const response = await this.supabase("POST", snapshot);
-      if (!response.ok) throw new Error(`replica_http_${response.status}`);
+      await checkResponse(response);
       value = await response.json();
     }
     if (!await validReplica(value, snapshot)) throw new Error("replica_mismatch");
@@ -65,8 +81,38 @@ export class Providers {
       }
     } else {
       const response = await this.supabase("PUT", snapshot);
-      if (!response.ok) throw new Error(`replica_http_${response.status}`);
+      await checkResponse(response);
     }
     await this.read(provider, snapshot);
   }
+}
+
+// Only known codes cross the service boundary: never echo provider bodies,
+// credential-bearing URLs, SDK messages, or financial payloads.
+export function providerFailure(error: unknown): string {
+  const code = error instanceof Error ? error.message : "";
+  if (/^(replica_(not_configured|invalid_response|mismatch)|https_required|blob_(not_configured|missing))$/.test(code) ||
+      /^replica_http_\d{3}(:(not_configured|unauthorized|namespace_mismatch|invalid_replica|replica_unavailable|replica_conflict|missing))?$/.test(code)) return code;
+  if (error instanceof Error && ["TimeoutError", "AbortError"].includes(error.name)) return "timeout";
+  return "provider_unavailable";
+}
+
+async function checkResponse(response: Response): Promise<void> {
+  if (response.ok) return;
+  // Inspect only small JSON errors from our own endpoint.
+  let detail = "";
+  if (response.headers.get("content-type")?.includes("application/json")) {
+    const reader = response.body?.getReader();
+    if (reader) {
+      const { value } = await reader.read();
+      await reader.cancel();
+      if (value && value.length < 1024) {
+        try {
+          const { error } = JSON.parse(new TextDecoder().decode(value));
+          if (["not_configured", "unauthorized", "namespace_mismatch", "invalid_replica", "replica_unavailable", "replica_conflict", "missing"].includes(error)) detail = `:${error}`;
+        } catch { /* Status remains useful for non-JSON proxy responses. */ }
+      }
+    }
+  }
+  throw new Error(`replica_http_${response.status}${detail}`);
 }

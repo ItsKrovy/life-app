@@ -1,45 +1,44 @@
-# Life storage coordinator — implementation in progress
+# Life storage coordinator
 
-This folder is a draft for Priority 3. It is **not deployable yet** and is not
-connected to the web app. Production continues to use its existing storage.
+Priority 3 uses a Cloudflare Durable Object per document for revision ordering,
+operation receipts, recovery payloads, and durable replication alarms. Normal
+writes stage immutable private Vercel Blob snapshots first and fall back to an
+authenticated Vercel endpoint backed by Supabase. Only accepted heads are served.
+The five application documents participate; files and FX remain in Postgres.
 
-The chosen direction is Blob-first document storage, background Supabase
-replication, and an independent Cloudflare Durable Object recording accepted
-versions and recovery payloads. The initial protocol types and provider adapters
-are drafted. The Worker entry point, durable transactions, replication alarms,
-web integration, migration tooling, and tests still need implementation.
+**Setup, diagnosis, migration, cutover and rollback commands:**
+[storage-setup.md](../life-v2/docs/storage-setup.md).
 
-This is still a pre-rollout implementation. TypeScript checks and the web build
-pass. The Durable Object test suite contains eight scenarios, but the local
-Cloudflare test runner needs a loopback listener and could not run in the
-restricted sandbox; run `npm test` from this folder on a normal development
-machine before deployment.
+The previous README incorrectly described already implemented components as a
+non-deployable draft and suggested seeding before freezing legacy writers. Follow
+the new runbook. Deployment and production cutover are separate from local tests.
 
-## Account setup checkpoint (2026-09-26)
+Use Node 24 (Wrangler requires at least Node 22), then:
 
-Wrangler OAuth login was confirmed by the user. Cloudflare's official agent
-setup instructions were fetched from
-<https://developers.cloudflare.com/agent-setup/prompt.md>.
+```bash
+npm ci
+npm run types
+npm run typecheck
+npm test
+npm run build
+```
 
-The 14 official Cloudflare skills were installed for Codex. The five MCP servers
-listed in that guide were registered in the desktop Codex configuration. Restart
-Codex to load the new servers. This account setup does not deploy the Worker,
-migrate financial records, or complete Priority 3.
+`build` is a dry run; `deploy` changes the deployed Worker. Secrets belong in
+Wrangler secrets, never the JSON config. Test bindings are isolated from the
+production URL and namespaces; providers are mocked in the DO runtime tests.
 
-## Remaining implementation and release gates
+The checked-in rollout defaults are `STORAGE_MODE=bootstrap` and
+`BOOTSTRAP_PROVIDER=supabase`. Bootstrap mode rejects normal app writes. The
+Supabase option avoids Blob operations for bootstrap snapshots and retains
+pending Blob repair jobs durably. It does not mean both providers are replicated.
+After verified activation set `STORAGE_MODE=live`. Set `BOOTSTRAP_PROVIDER=blob`
+when quota permits the remaining initial replicas to be copied.
 
-- Complete and validate the Worker and web integration before deployment.
-- Verify dependency versions and generate a lockfile; dependencies have not yet
-  been installed in this folder.
-- Configure a private Blob store, authenticated Supabase replica endpoint, and
-  separate service secrets without committing their values.
-- Use a staging namespace with synthetic records to test retries, conflicts,
-  tombstones, provider outages, and recovery across process restarts.
-- Measure deployed latency and request costs, including the authority lookup.
-- Backfill and verify current production records; fence all legacy writers before
-  enabling the new authority. Do not use an environment toggle to switch an
-  active authority without reconciliation.
+`GET /health?check=providers` authenticates to the replica endpoint and checks
+namespace/table readiness without writing a document. Failed commits report
+`no_provider_accepted` with safe per-provider error codes. All routes require the
+coordinator shared secret. Current-read failures can recover from the accepted
+payload stored in the Durable Object, never an older fallback version.
 
-See `../life-v2/docs/storage-architecture.md` and `../todo.md` for the full
-acceptance criteria. Do not check off the implementation or rollout stages based
-on the Cloudflare login or MCP installation alone.
+See [architecture](../life-v2/docs/storage-architecture.md) for the original design
+and [todo.md](../todo.md) for rollout gates still requiring production evidence.

@@ -9,6 +9,7 @@ local.properties
 
 # Deps / build
 node_modules/
+.storage-backups/
 .output/
 .nitro/
 .tanstack/

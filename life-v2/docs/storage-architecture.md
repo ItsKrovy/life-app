@@ -1,5 +1,12 @@
 # Priority 3 storage architecture checkpoint
 
+> Implementation update (2026-09-27): the independent Durable Object coordinator,
+> app integration, replica endpoint, alarms, and guarded migration CLI now exist.
+> Use [storage-setup.md](storage-setup.md) for the current protocol operations and
+> exact cutover commands. The design checkpoint below is historical; statements
+> that implementation has not begun no longer describe the code. Production
+> migration, deployed benchmarks, and full Blob catch-up remain rollout gates.
+
 Date: 2026-09-26. Status: proposed, not implemented or deployed.
 
 ## Decision to make
