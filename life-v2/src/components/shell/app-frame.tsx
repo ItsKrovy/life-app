@@ -109,7 +109,15 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="v2-app">
-      {navigating && <div className="navigation-progress" role="status" aria-label="Loading page"><span /></div>}
+      {navigating && (
+        <div
+          className="navigation-progress"
+          role="status"
+          aria-label="Loading page"
+        >
+          <span />
+        </div>
+      )}
       <a href="#main-content" className="skip-link">
         Skip to content
       </a>
@@ -204,7 +212,11 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
           </div>
         </header>
         <main id="main-content" className="v2-main">
-          <ModuleDataBoundary module={pathname.split("/")[1] === "spend" ? "" : pathname.split("/")[1]}>
+          <ModuleDataBoundary
+            module={
+              pathname.split("/")[1] === "spend" ? "" : pathname.split("/")[1]
+            }
+          >
             {children}
           </ModuleDataBoundary>
           <footer className="v2-footer">
