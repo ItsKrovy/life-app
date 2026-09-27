@@ -11,6 +11,8 @@ import { appendActionLogs } from "@/modules/spend/lib/action-log-blob";
 import { buildLifetimeCache } from "@/modules/spend/lib/lifetime-cache";
 import { loadSpendData } from "@/modules/spend/lib/spend-blob";
 import { saveLifetimeCache } from "@/modules/spend/lib/summary-blob";
+import { accrueSavedPlannerInterest } from "@/modules/savings/lib/planner-blob";
+import { completedBankDate } from "@/modules/savings/lib/nightly-interest";
 
 function json(body: unknown, status = 200) {
   return Response.json(body, {
@@ -58,9 +60,12 @@ async function runCron(instant = new Date()) {
   }
   let fxError: string | null = null;
   let cleanupError: string | null = null;
+  let savingsError: string | null = null;
   let deletedRateCount = 0;
   let retentionCutoff: string | null = null;
   const rateDate = calendarDateInTimeZone(DEFAULT_TIME_ZONE, instant);
+  const interestDate = completedBankDate(rateDate);
+  let savingsInterest: Awaited<ReturnType<typeof accrueSavedPlannerInterest>> | null = null;
   try {
     await exchangeRateService.refresh(rateDate, instant);
   } catch (error) {
@@ -81,13 +86,23 @@ async function runCron(instant = new Date()) {
     console.error("Deleting expired exchange rates failed", error);
   }
   try {
+    savingsInterest = await accrueSavedPlannerInterest(interestDate, instant);
+    if (savingsInterest.status === "date-gap") {
+      savingsError = `Savings interest was not added because the saved accumulator does not continue through ${interestDate}. Enter the bank's current accumulated amount to resume.`;
+    }
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    savingsError = `Savings interest accrual for ${interestDate} failed: ${reason}.`;
+    console.error("Saving nightly interest failed", error);
+  }
+  try {
     const spend = await loadSpendData();
     const cache = buildLifetimeCache(spend, instant, DEFAULT_TIME_ZONE);
     const updatedAt = await saveLifetimeCache(cache);
     const earnedCount = cache.summary.achievements.filter(
       (a) => a.earned,
     ).length;
-    const maintenanceErrors = [fxError, cleanupError].filter(Boolean);
+    const maintenanceErrors = [fxError, cleanupError, savingsError].filter(Boolean);
     const cleanupDetail = cleanupError
       ? null
       : `${deletedRateCount} exchange-rate row${deletedRateCount === 1 ? "" : "s"} older than ${retentionCutoff} deleted`;
@@ -100,7 +115,7 @@ async function runCron(instant = new Date()) {
         outcome: failed ? "failed" : "ok",
         detail: failed
           ? `${maintenanceErrors.join(" ")} Nightly summary was still updated${cleanupDetail ? `; ${cleanupDetail}` : ""}.`
-          : `${earnedCount} achievements earned; FX refreshed; ${cleanupDetail}`,
+          : `${earnedCount} achievements earned; FX refreshed; ${cleanupDetail}; savings interest ${savingsInterest?.status ?? "unavailable"}`,
         title:
           fxError && cleanupError
             ? "Nightly exchange-rate maintenance failed"
@@ -118,6 +133,8 @@ async function runCron(instant = new Date()) {
         ok: !failed,
         fxError,
         cleanupError,
+        savingsError,
+        savingsInterest,
         deletedRateCount,
         retentionCutoff,
         updatedAt,
