@@ -69,8 +69,13 @@ variant to use for any future Google Play release.
 
 ## GitHub phone updates
 
-The `Distribute Android APK` workflow runs manually or for tags matching
-`android-v*`. It assigns every CI build a higher Android `versionCode`, signs the
+The `Distribute Android APK` workflow runs on pushes to `master` that change
+`kotlin-life/**`, or manually. Web-only and coordinator-only changes do not run it.
+It increments the highest `android-vMAJOR.MINOR.PATCH` tag's patch version
+(for example, `2.0.6` → `2.0.7`) and records a new tag after Firebase upload
+succeeds. Failed uploads do not advance the visible version. Manual version
+overrides must be greater than the latest tag. Tag pushes do not trigger builds.
+It assigns every CI build an increasing Android `versionCode`, signs the
 APK with the existing release key, uploads it to Firebase App Distribution, and
 saves a copy as a GitHub Actions artifact.
 
@@ -78,7 +83,7 @@ In GitHub, add a repository secret named `FIREBASE_TESTERS` containing the
 comma-separated tester email addresses. The workflow uses the signing and
 Firebase secrets documented in the repository setup. To publish, open
 **Actions → Distribute Android APK → Run workflow** and optionally enter a
-visible version such as `1.2.2`.
+visible version such as `2.1.0`.
 
 ## First launch
 
