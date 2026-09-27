@@ -13,6 +13,7 @@ import {
   startOfDay,
   startOfMonth,
 } from "date-fns";
+import { targetDateAtAge } from "./calendar-countdown";
 
 export function round2(n: number): number {
   return Math.round((n + Number.EPSILON) * 100) / 100;
@@ -76,8 +77,8 @@ export function retirementDate(birthday: string, retirementAge: number): Date {
 
 /** More accurate: birthday + N years */
 export function dateAtAge(birthday: string, age: number): Date {
-  const bd = parseISO(birthday);
-  return new Date(bd.getFullYear() + age, bd.getMonth(), bd.getDate());
+  const targetDate = targetDateAtAge(birthday, age);
+  return targetDate ? parseISO(targetDate) : new Date(Number.NaN);
 }
 
 export type MonthProjection = {

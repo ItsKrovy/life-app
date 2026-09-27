@@ -48,7 +48,9 @@ export function SavingsPage({}: ModulePageProps) {
         annualRate={state.settings.annualRate}
         monthlyRate={state.settings.monthlyRate}
         effectiveAnnualRate={state.settings.effectiveAnnualRate}
+        birthday={state.settings.birthday}
         targetAge={state.settings.targetRetirementAge}
+        timeZone={state.settings.interestAccrualRules.timezone}
         monthlyContribution={state.settings.monthlyContribution}
         productName={state.settings.productName}
         accrual={state.interestAccrual}

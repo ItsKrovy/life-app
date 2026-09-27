@@ -6,6 +6,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { formatMNT, formatPercent } from "@/lib/format";
 import type { ProjectionResult } from "@/modules/savings/lib/calc";
 import type { MonthlyAccrual } from "@/modules/savings/lib/interest-accrual";
+import { formatCalendarDuration } from "@/modules/savings/lib/calendar-countdown";
+import { useCalendarCountdown } from "@/modules/savings/hooks/use-calendar-countdown";
 
 type Props = {
   balance: number;
@@ -13,7 +15,9 @@ type Props = {
   annualRate: number;
   monthlyRate: number;
   effectiveAnnualRate: number;
+  birthday: string;
   targetAge: number;
+  timeZone: string;
   monthlyContribution?: number;
   productName?: string;
   accrual: MonthlyAccrual;
@@ -25,14 +29,16 @@ export function BalanceCard({
   annualRate,
   monthlyRate,
   effectiveAnnualRate,
+  birthday,
   targetAge,
+  timeZone,
   monthlyContribution = 0,
   productName,
   accrual,
 }: Props) {
-  const yearsLeft = projection.yearsToRetirement;
   const age = projection.ageNow;
   const compound = monthlyRate > 0;
+  const countdown = useCalendarCountdown(birthday, targetAge, timeZone);
 
   return (
     <Card className="v2-savings-balance relative overflow-hidden">
@@ -120,10 +126,11 @@ export function BalanceCard({
           )}
           <Stat
             label={`Age → ${targetAge}`}
-            value={`${age.toFixed(1)} · ${yearsLeft.toFixed(1)}y left`}
+            value={Number.isFinite(age) ? age.toFixed(1) : "Set birthday"}
             icon={<Calendar className="h-3 w-3" />}
           />
         </div>
+        <CountdownDetail countdown={countdown} timeZone={timeZone} />
         {compound && monthlyContribution > 0 && (
           <p className="mt-3 text-xs text-zinc-500">
             Extra monthly deposit{" "}
@@ -133,6 +140,60 @@ export function BalanceCard({
         )}
       </CardContent>
     </Card>
+  );
+}
+
+function CountdownDetail({
+  countdown,
+  timeZone,
+}: {
+  countdown: ReturnType<typeof useCalendarCountdown>;
+  timeZone: string;
+}) {
+  if (countdown.status === "missing") {
+    return (
+      <div className="mt-3 rounded-xl border border-amber-500/20 bg-amber-500/5 px-4 py-3">
+        <p className="font-semibold text-amber-200">Retirement date not available</p>
+        <p className="mt-1 text-xs text-zinc-400">
+          Set a valid birthday and target retirement age to calculate the countdown.
+        </p>
+      </div>
+    );
+  }
+
+  if (countdown.status === "reached") {
+    return (
+      <div className="mt-3 rounded-xl border border-emerald-500/20 bg-emerald-500/5 px-4 py-3">
+        <p className="text-lg font-semibold text-emerald-200">🎯 Retirement target is today</p>
+        <p className="mt-1 text-xs text-zinc-400">Target date: {countdown.targetDate}.</p>
+      </div>
+    );
+  }
+
+  if (countdown.status === "past") {
+    return (
+      <div className="mt-3 rounded-xl border border-emerald-500/20 bg-emerald-500/5 px-4 py-3">
+        <p className="text-lg font-semibold text-emerald-200">✓ Retirement target reached</p>
+        <p className="mt-1 text-xs text-zinc-400">
+          The target date was {countdown.targetDate}. The countdown stops at zero.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-3 rounded-xl border border-violet-500/20 bg-violet-500/5 px-4 py-3">
+      <p className="text-lg font-semibold tabular-nums text-violet-200 sm:text-xl">
+        ⏳ {countdown.daysRemaining.toLocaleString("en-US")} days remaining
+      </p>
+      <p className="mt-1 text-sm text-zinc-300">
+        That’s approximately <strong>{formatCalendarDuration(countdown.duration)}</strong>.
+      </p>
+      <p className="mt-1 text-xs leading-relaxed text-zinc-500">
+        Today is day zero in {timeZone}. Calendar-day calculations account for varying month
+        lengths and leap years. Target date: {countdown.targetDate}.
+      </p>
+    </div>
   );
 }
 
