@@ -113,6 +113,7 @@ export type StorageStatus = {
   blob: ServiceStatus | null;
   supabase: ServiceStatus | null;
   coordinator: ServiceStatus | null;
+  reasons?: Partial<Record<"blob" | "supabase" | "coordinator", string>>;
 };
 
 export const getStorageStatus = createServerFn({ method: "GET" })
@@ -121,16 +122,24 @@ export const getStorageStatus = createServerFn({ method: "GET" })
     if (coordinatorEnabled()) {
       const configured = documentsConfigured();
       if (!configured) return { blob: null, supabase: null,
-        coordinator: { configured: false, connected: false } };
+        coordinator: { configured: false, connected: false },
+        reasons: { blob: "Cannot check without a configured coordinator.", supabase: "Cannot check without a configured coordinator." } };
       try {
         const result = await coordinatorRequest<{ ok: boolean; providers?: {
           blob: ServiceStatus; supabase: ServiceStatus;
         } }>("/health?check=status");
         return { blob: result.providers?.blob ?? null, supabase: result.providers?.supabase ?? null,
-          coordinator: { configured: true, connected: result.ok === true } };
+          coordinator: { configured: true, connected: result.ok === true },
+          reasons: {
+            ...(!result.providers?.blob && { blob: "Coordinator did not report Blob health. Deploy the updated coordinator to enable provider checks." }),
+            ...(!result.providers?.supabase && { supabase: "Coordinator did not report Supabase health. Deploy the updated coordinator to enable provider checks." }),
+          } };
       } catch {
         // Provider reachability is unknown when the coordinator cannot report it.
-        return { blob: null, supabase: null, coordinator: { configured: true, connected: false } };
+        return { blob: null, supabase: null, coordinator: { configured: true, connected: false },
+          reasons: { blob: "Cannot check: coordinator health request failed.",
+            supabase: "Cannot check: coordinator health request failed.",
+            coordinator: "Health request failed or timed out. Check coordinator availability and server credentials." } };
       }
     }
     const [blob, supabase, coordinator] = await Promise.all([
