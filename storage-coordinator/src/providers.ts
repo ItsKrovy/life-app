@@ -11,6 +11,27 @@ export type ProviderEnv = {
 export class Providers {
   constructor(private env: ProviderEnv) {}
 
+  async status() {
+    const probe = async (configured: boolean, check: () => Promise<unknown>) => {
+      if (!configured) return { configured: false, connected: false };
+      try {
+        await check();
+        return { configured: true, connected: true };
+      } catch {
+        return { configured: true, connected: false };
+      }
+    };
+    const [blob, supabase] = await Promise.all([
+      probe(Boolean(this.env.BLOB_READ_WRITE_TOKEN), async () => {
+        const { list } = await import("@vercel/blob");
+        await list({ token: this.env.BLOB_READ_WRITE_TOKEN, limit: 1,
+          prefix: `${this.env.STORAGE_NAMESPACE}/`, abortSignal: AbortSignal.timeout(8_000) });
+      }),
+      probe(Boolean(this.env.REPLICA_URL && this.env.REPLICA_SECRET), () => this.health()),
+    ]);
+    return { blob, supabase };
+  }
+
   async health(): Promise<unknown> {
     if (!this.env.REPLICA_URL || !this.env.REPLICA_SECRET) throw new Error("replica_not_configured");
     const url = new URL(this.env.REPLICA_URL);

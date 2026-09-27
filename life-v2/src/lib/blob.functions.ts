@@ -108,6 +108,57 @@ export const getBlobStatus = createServerFn({ method: "GET" })
     };
   });
 
+export type ServiceStatus = { configured: boolean; connected: boolean };
+export type StorageStatus = {
+  blob: ServiceStatus | null;
+  supabase: ServiceStatus | null;
+  coordinator: ServiceStatus | null;
+};
+
+export const getStorageStatus = createServerFn({ method: "GET" })
+  .middleware([authMiddleware])
+  .handler(async (): Promise<StorageStatus> => {
+    if (coordinatorEnabled()) {
+      const configured = documentsConfigured();
+      if (!configured) return { blob: null, supabase: null,
+        coordinator: { configured: false, connected: false } };
+      try {
+        const result = await coordinatorRequest<{ ok: boolean; providers?: {
+          blob: ServiceStatus; supabase: ServiceStatus;
+        } }>("/health?check=status");
+        return { blob: result.providers?.blob ?? null, supabase: result.providers?.supabase ?? null,
+          coordinator: { configured: true, connected: result.ok === true } };
+      } catch {
+        // Provider reachability is unknown when the coordinator cannot report it.
+        return { blob: null, supabase: null, coordinator: { configured: true, connected: false } };
+      }
+    }
+    const [blob, supabase, coordinator] = await Promise.all([
+      (async (): Promise<ServiceStatus> => {
+        if (!process.env.BLOB_READ_WRITE_TOKEN) return { configured: false, connected: false };
+        try {
+          const { list } = await import("@vercel/blob");
+          await list({ limit: 1, abortSignal: AbortSignal.timeout(8_000) });
+          return { configured: true, connected: true };
+        } catch { return { configured: true, connected: false }; }
+      })(),
+      (async (): Promise<ServiceStatus> => {
+        if (!isDatabaseConfigured()) return { configured: false, connected: false };
+        const result = await pingDatabase();
+        return { configured: true, connected: result.ok };
+      })(),
+      (async (): Promise<ServiceStatus> => {
+        if (!process.env.COORDINATOR_URL || !process.env.COORDINATOR_SECRET)
+          return { configured: false, connected: false };
+        try {
+          const result = await coordinatorRequest<{ ok: boolean }>("/health");
+          return { configured: true, connected: result.ok === true };
+        } catch { return { configured: true, connected: false }; }
+      })(),
+    ]);
+    return { blob, supabase, coordinator };
+  });
+
 export const isBlobConfigured = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .handler(async () => documentsConfigured());

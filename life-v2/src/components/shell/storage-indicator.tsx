@@ -1,142 +1,78 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { TriangleAlert } from "lucide-react";
+import { getStorageStatus, type StorageStatus } from "@/lib/blob.functions";
 import {
-  AlertCircle,
-  Cloud,
-  CloudOff,
-  HardDrive,
-  Loader2,
-  TriangleAlert,
-} from "lucide-react";
-import { getBlobStatus, type BlobStatus } from "@/lib/blob.functions";
-import {
-  getOnlineSnapshot,
-  getServerOnlineSnapshot,
-  retryPendingSync,
-  subscribeOnline,
+  getOnlineSnapshot, getServerOnlineSnapshot, retryPendingSync, subscribeOnline,
 } from "@/lib/offline";
-import {
-  getConflicts,
-  getServerConflicts,
-  subscribeConflicts,
-} from "@/lib/sync-conflict";
+import { getConflicts, getServerConflicts, subscribeConflicts } from "@/lib/sync-conflict";
 import { cn } from "@/lib/utils";
 
-type Tone = "loading" | "ok" | "off" | "error" | "conflict" | "offline";
+const services = [["blob", "Blob"], ["supabase", "Supabase"], ["coordinator", "Coordinator"]] as const;
 
 export function StorageIndicator() {
-  const [status, setStatus] = useState<BlobStatus | null>(null);
-  const online = useSyncExternalStore(
-    subscribeOnline,
-    getOnlineSnapshot,
-    getServerOnlineSnapshot
-  );
-  const conflicts = useSyncExternalStore(
-    subscribeConflicts,
-    getConflicts,
-    getServerConflicts
-  );
+  const [status, setStatus] = useState<StorageStatus | null>(null);
+  const [refresh, setRefresh] = useState(0);
+  const online = useSyncExternalStore(subscribeOnline, getOnlineSnapshot, getServerOnlineSnapshot);
+  const conflicts = useSyncExternalStore(subscribeConflicts, getConflicts, getServerConflicts);
 
   useEffect(() => {
-    if (!online) {
-      setStatus({
-        configured: true,
-        connected: false,
-        error: "Offline",
-      });
-      return;
-    }
     setStatus(null);
+    if (!online) return;
     let cancelled = false;
-    void getBlobStatus()
-      .then((s) => {
-        if (!cancelled) setStatus(s);
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setStatus({
-            configured: true,
-            connected: false,
-            error: "Offline",
-          });
-        }
-      });
+    let pending = false;
+    const check = async () => {
+      if (pending) return;
+      pending = true;
+      try {
+        const next = await getStorageStatus();
+        if (!cancelled) setStatus(next);
+      } catch {
+        if (!cancelled) setStatus({ blob: null, supabase: null, coordinator: null });
+      } finally { pending = false; }
+    };
+    void check();
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void check();
+    }, 60_000);
+    const onFocus = () => { void check(); };
+    window.addEventListener("focus", onFocus);
     return () => {
       cancelled = true;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", onFocus);
     };
-  }, [online]);
-
-  const tone: Tone = conflicts.length
-    ? "conflict"
-    : !online
-      ? "offline"
-      : !status
-        ? "loading"
-        : !status.configured
-          ? "off"
-          : status.connected
-            ? "ok"
-            : "error";
-
-  const label =
-    tone === "conflict"
-      ? "Choose copy"
-      : tone === "offline"
-        ? "Offline"
-        : tone === "loading"
-          ? "Storage…"
-          : tone === "ok"
-            ? "Cloud online"
-            : tone === "off"
-              ? "Cloud off"
-              : "Cloud error";
+  }, [online, refresh]);
 
   return (
     <button
       type="button"
-      title={
-        conflicts.length
-          ? `${conflicts.map((item) => item.title).join(", ")}: this device and the cloud differ`
-          : (status?.error ?? label)
-      }
+      title="Storage connection status. Click to check again and retry pending sync."
       onClick={() => {
         if (!online) return;
         retryPendingSync();
-        void getBlobStatus()
-          .then(setStatus)
-          .catch(() => {
-            setStatus({
-              configured: true,
-              connected: false,
-              error: "Offline",
-            });
-          });
+        setRefresh((value) => value + 1);
       }}
-      className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium",
-        tone === "ok" &&
-          "border-emerald-500/30 bg-emerald-500/10 text-emerald-400",
-        tone === "loading" && "border-sky-500/30 bg-sky-500/10 text-sky-400",
-        tone === "off" && "border-zinc-700 bg-zinc-900 text-zinc-500",
-        tone === "offline" && "border-zinc-700 bg-zinc-900 text-zinc-400",
-        tone === "error" && "border-red-500/30 bg-red-500/10 text-red-400",
-        tone === "conflict" &&
-          "border-amber-500/30 bg-amber-500/10 text-amber-400"
-      )}
+      className="flex flex-col gap-0.5 rounded-lg border border-current/15 px-2 py-1 text-[10px] sm:flex-row sm:items-center sm:gap-3 sm:px-2.5 sm:text-[11px]"
     >
-      {tone === "loading" ? (
-        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-      ) : tone === "ok" ? (
-        <Cloud className="h-3.5 w-3.5" />
-      ) : tone === "off" || tone === "offline" ? (
-        <CloudOff className="h-3.5 w-3.5" />
-      ) : tone === "error" ? (
-        <AlertCircle className="h-3.5 w-3.5" />
-      ) : tone === "conflict" ? (
-        <TriangleAlert className="h-3.5 w-3.5" />
-      ) : (
-        <HardDrive className="h-3.5 w-3.5" />
+      {services.map(([key, name]) => {
+        const service = status?.[key];
+        const label = !online ? "Offline" : !status ? "Checking…" : !service ? "Unknown"
+          : !service.configured ? "Not configured" : service.connected ? "Online" : "Offline";
+        return (
+          <span key={key} className="inline-flex items-center gap-1.5 whitespace-nowrap">
+            <span aria-hidden="true" className={cn("h-1.5 w-1.5 shrink-0 rounded-full",
+              label === "Online" ? "bg-emerald-500" : label === "Offline" ? "bg-red-400"
+                : label === "Checking…" ? "animate-pulse bg-sky-400" : "bg-zinc-400")} />
+            <span>{name}: <span className="text-muted-foreground">{label}</span></span>
+          </span>
+        );
+      })}
+      {conflicts.length > 0 && (
+        <span className="inline-flex items-center gap-1 text-amber-500"
+          title={`${conflicts.map((item) => item.title).join(", ")}: this device and the cloud differ`}>
+          <TriangleAlert className="h-3.5 w-3.5" /> Choose copy
+        </span>
       )}
-      <span className="hidden sm:inline">{label}</span>
     </button>
   );
 }

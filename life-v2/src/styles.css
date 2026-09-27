@@ -1230,3 +1230,16 @@ html.light .bg-black\/20 {
   .data-loading-spinner, .data-loading-blocks > div, .navigation-progress > span { animation: none; }
   .navigation-progress > span { width: 100%; }
 }
+
+/* Keep all three storage labels visible on compact screens. */
+@media (max-width: 639px) {
+  .v2-topbar {
+    height: auto;
+    min-height: 77px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .v2-tools {
+    margin-left: auto;
+  }
+}

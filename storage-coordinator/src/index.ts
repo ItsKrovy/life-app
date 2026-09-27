@@ -230,6 +230,9 @@ export default {
       if (url.pathname === "/health" && request.method === "GET") {
         const info = { namespace: env.STORAGE_NAMESPACE, mode: env.STORAGE_MODE ?? "bootstrap",
           bootstrapProvider: env.BOOTSTRAP_PROVIDER ?? "blob", blobConfigured: Boolean(env.BLOB_READ_WRITE_TOKEN) };
+        if (url.searchParams.get("check") === "status") {
+          return json({ ok: true, ...info, providers: await new Providers(env).status() });
+        }
         if (url.searchParams.get("check") === "providers") {
           try { return json({ ok: true, ...info, replica: await new Providers(env).health() }); }
           catch (error) { return json({ ok: false, ...info, error: providerFailure(error) }, 503); }

@@ -1,6 +1,8 @@
+import { list } from "@vercel/blob";
 import { afterEach, expect, it, vi } from "vitest";
 import { Providers, providerFailure } from "../src/providers";
 import { hash, type Snapshot } from "../src/protocol";
+vi.mock("@vercel/blob", () => ({ list: vi.fn() }));
 const config = { STORAGE_NAMESPACE: "production", REPLICA_NAMESPACE: "production",
   REPLICA_URL: "https://replica.test/api/storage", REPLICA_SECRET: "secret" };
 afterEach(() => vi.restoreAllMocks());
@@ -29,4 +31,27 @@ it("a replica write is not accepted unless a subsequent read verifies the payloa
   vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(Response.json(snapshot))
     .mockResolvedValueOnce(Response.json({ ...snapshot, payload: "corrupt" }));
   await expect(new Providers(config).write("supabase", snapshot)).rejects.toThrow("replica_mismatch");
+});
+
+it("reports Blob down independently from a healthy Supabase", async () => {
+  vi.mocked(list).mockRejectedValueOnce(new Error("unavailable"));
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ ok: true }));
+  expect(await new Providers({ ...config, BLOB_READ_WRITE_TOKEN: "token" }).status()).toEqual({
+    blob: { configured: true, connected: false },
+    supabase: { configured: true, connected: true },
+  });
+});
+it("reports Supabase down independently from a healthy Blob", async () => {
+  vi.mocked(list).mockResolvedValueOnce({ blobs: [], hasMore: false, cursor: undefined });
+  vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("unavailable"));
+  expect(await new Providers({ ...config, BLOB_READ_WRITE_TOKEN: "token" }).status()).toEqual({
+    blob: { configured: true, connected: true },
+    supabase: { configured: true, connected: false },
+  });
+});
+it("distinguishes missing provider configuration from an outage", async () => {
+  expect(await new Providers({ STORAGE_NAMESPACE: "production" }).status()).toEqual({
+    blob: { configured: false, connected: false },
+    supabase: { configured: false, connected: false },
+  });
 });
