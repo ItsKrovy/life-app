@@ -53,7 +53,7 @@ async function runCron(instant = new Date()) {
         calendarDate: calendarDateInTimeZone(DEFAULT_TIME_ZONE, instant),
         cycleId: null,
         outcome: "skipped",
-        detail: "Outside 00:00–00:10 Mongolia window",
+        detail: "Outside 08:00–08:10 Mongolia window",
       }),
     );
     return json({ error: "outside cron window" }, 403);
@@ -93,7 +93,7 @@ async function runCron(instant = new Date()) {
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     savingsError = `Savings interest accrual for ${interestDate} failed: ${reason}.`;
-    console.error("Saving nightly interest failed", error);
+    console.error("Saving daily interest failed", error);
   }
   try {
     const spend = await loadSpendData();
@@ -114,11 +114,11 @@ async function runCron(instant = new Date()) {
         cycleId: liveCycleId(spend),
         outcome: failed ? "failed" : "ok",
         detail: failed
-          ? `${maintenanceErrors.join(" ")} Nightly summary was still updated${cleanupDetail ? `; ${cleanupDetail}` : ""}.`
+          ? `${maintenanceErrors.join(" ")} Morning summary was still updated${cleanupDetail ? `; ${cleanupDetail}` : ""}.`
           : `${earnedCount} achievements earned; FX refreshed; ${cleanupDetail}; savings interest ${savingsInterest?.status ?? "unavailable"}`,
         title:
           fxError && cleanupError
-            ? "Nightly exchange-rate maintenance failed"
+            ? "Morning exchange-rate maintenance failed"
             : fxError
               ? "Exchange rate refresh failed"
               : cleanupError

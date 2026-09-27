@@ -1143,10 +1143,10 @@ export function cronActionLog(input: {
         : "cron_failed";
   const title =
     input.outcome === "ok"
-      ? "Nightly summary ran"
+      ? "Morning summary ran"
       : input.outcome === "skipped"
-        ? "Nightly summary skipped"
-        : "Nightly summary failed";
+        ? "Morning summary skipped"
+        : "Morning summary failed";
   return entry({
     id: `cron:${input.calendarDate}:${input.outcome}`,
     at: input.at,

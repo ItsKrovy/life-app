@@ -58,21 +58,23 @@ const checks: Array<[string, boolean]> = [
   ],
 ];
 
-// 00:02 / 00:00 / 00:10 Ulaanbaatar = 16:02 / 16:00 / 16:10 UTC the previous day.
-const inside = new Date("2026-09-06T16:02:00.000Z");
-const start = new Date("2026-09-06T16:00:00.000Z");
-const end = new Date("2026-09-06T16:10:00.000Z");
-const after = new Date("2026-09-06T16:11:00.000Z");
-const before = new Date("2026-09-06T15:59:00.000Z");
-const utcMidnight = new Date("2026-09-07T00:02:00.000Z");
+// Mongolia is UTC+8; the closing minute remains inclusive through :59.999.
+for (const [local, utc, expected] of [
+  ["2026-09-07T07:59:59.999+08:00", "2026-09-06T23:59:59.999Z", false],
+  ["2026-09-07T08:00:00.000+08:00", "2026-09-07T00:00:00.000Z", true],
+  ["2026-09-07T08:02:00.000+08:00", "2026-09-07T00:02:00.000Z", true],
+  ["2026-09-07T08:10:00.000+08:00", "2026-09-07T00:10:00.000Z", true],
+  ["2026-09-07T08:10:59.999+08:00", "2026-09-07T00:10:59.999Z", true],
+  ["2026-09-07T08:11:00.000+08:00", "2026-09-07T00:11:00.000Z", false],
+  ["2026-09-07T00:02:00.000+08:00", "2026-09-06T16:02:00.000Z", false],
+] as const) {
+  checks.push(
+    [`${local} window=${expected}`, isCronWindow(new Date(local)) === expected],
+    [`${utc} window=${expected}`, isCronWindow(new Date(utc)) === expected],
+  );
+}
 
 checks.push(
-  ["00:02 Mongolia is inside the window", isCronWindow(inside)],
-  ["00:00 Mongolia is inside the window", isCronWindow(start)],
-  ["00:10 Mongolia is inside the window", isCronWindow(end)],
-  ["00:11 Mongolia is outside the window", !isCronWindow(after)],
-  ["23:59 Mongolia is outside the window", !isCronWindow(before)],
-  ["00:02 UTC is outside the Mongolia window", !isCronWindow(utcMidnight)],
   [
     "FX retention keeps exactly seven days and deletes older dates",
     exchangeRateRetentionCutoff("2026-09-22") === "2026-09-15",

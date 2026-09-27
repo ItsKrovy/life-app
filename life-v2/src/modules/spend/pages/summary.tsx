@@ -111,10 +111,10 @@ export function SummaryPage() {
         <section className="card">
           <p className="muted">
             {status === 'loading'
-              ? 'Loading overnight summary…'
+              ? 'Loading daily summary…'
               : status === 'error'
-                ? error || 'Could not load the overnight summary.'
-                : 'Summary updates overnight at midnight (Mongolia). Nothing cached yet.'}
+                ? error || 'Could not load the daily summary.'
+                : 'Summary updates daily at 8:00 AM (Mongolia). Nothing cached yet.'}
           </p>
         </section>
       </div>

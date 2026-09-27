@@ -26,7 +26,7 @@ function dailyGross(settings: PlannerSettings, date: string): number {
   return dailyInterest(settings.balance, rateOn(settings, date));
 }
 
-/** The midnight job records the bank day that just finished. */
+/** The morning job records the previous completed bank day. */
 export function completedBankDate(calendarDate: string): string {
   return format(addDays(parseISO(calendarDate), -1), "yyyy-MM-dd");
 }

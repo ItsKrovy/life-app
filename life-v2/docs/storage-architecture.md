@@ -88,7 +88,7 @@ select A or B; the commit-authority decision is still required before implementa
   transaction advisory lock, while generic `saveDocument` bypasses that lock.
   All writes must use the same transactional revision protocol. Keep lock scope
   inside the transaction; no network calls while holding the lock.
-- The existing external scheduler calls `/api/cj`, which only permits its nightly
+- The existing external scheduler calls `/api/cj`, which only permits its 08:00–08:10 Asia/Ulaanbaatar
   window. No scheduler deployment configuration was found in the repository.
   Replication needs a separate authenticated worker endpoint and external schedule;
   do not reuse this once-daily window or add a Vercel cron schedule. Provider cron

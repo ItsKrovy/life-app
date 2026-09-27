@@ -1,9 +1,9 @@
 import { secretsMatch } from "@/lib/secrets";
 import { DEFAULT_TIME_ZONE, nowInTimeZone } from "@/lib/timezone";
 
-/** Inclusive 00:00–00:10 in Mongolia (nightly cron window). */
-export const CRON_WINDOW_START_MINUTE = 0;
-export const CRON_WINDOW_END_MINUTE = 10;
+/** Inclusive 08:00–08:10 in Mongolia (morning cron window). */
+export const CRON_WINDOW_START_MINUTE = 8 * 60;
+export const CRON_WINDOW_END_MINUTE = 8 * 60 + 10;
 
 export function cronSecret(): string {
   return (
@@ -29,8 +29,8 @@ export function cronAuthorized(request: Request, expected = cronSecret()): boole
 }
 
 /**
- * Nightly window in `timeZone` (default Asia/Ulaanbaatar): 00:00 through 00:10
- * inclusive of the 00:10 minute.
+ * Morning window in `timeZone` (default Asia/Ulaanbaatar): 08:00 through 08:10
+ * inclusive of the 08:10 minute.
  */
 export function isCronWindow(
   instant = new Date(),

@@ -22,7 +22,7 @@ function settings(overrides: Partial<PlannerSettings> = {}): PlannerSettings {
   };
 }
 
-test("nightly accrual adds one daily amount and retry is idempotent", () => {
+test("daily accrual adds one daily amount and retry is idempotent", () => {
   const first = accrueNightlyInterest(
     settings(),
     "2026-09-28",
@@ -90,15 +90,34 @@ test("missing days are not silently filled with today's balance", () => {
   assert.equal(result.settings.interestBaselines[0]?.amount, 5_000);
 });
 
-test("midnight cron processes the bank day that just ended", () => {
+test("morning cron processes the previous bank day", () => {
   assert.equal(completedBankDate("2026-10-01"), "2026-09-30");
 });
 
-test("16:05 UTC runs inside the next day's Ulaanbaatar midnight window", () => {
-  const instant = new Date("2026-09-26T16:05:00.000Z");
+test("00:05 UTC runs inside the same date’s Ulaanbaatar morning window", () => {
+  const instant = new Date("2026-09-27T00:05:00.000Z");
   const ulaanbaatarDate = calendarDateInTimeZone(DEFAULT_TIME_ZONE, instant);
   assert.equal(DEFAULT_TIME_ZONE, "Asia/Ulaanbaatar");
   assert.equal(ulaanbaatarDate, "2026-09-27");
   assert.equal(isCronWindow(instant, DEFAULT_TIME_ZONE), true);
   assert.equal(completedBankDate(ulaanbaatarDate), "2026-09-26");
+});
+
+
+test("cutover from midnight to morning and retries never accrue a bank day twice", () => {
+  const run = (state: PlannerSettings, at: string) => accrueNightlyInterest(
+    state,
+    completedBankDate(calendarDateInTimeZone(DEFAULT_TIME_ZONE, new Date(at))),
+    at,
+  );
+  const midnight = run(settings(), "2026-09-28T16:00:00.000Z");
+  assert.equal(midnight.status, "accrued");
+  const morning = run(midnight.settings, "2026-09-29T00:00:00.000Z");
+  assert.equal(morning.status, "already-accrued");
+  assert.equal(morning.amountAdded, 0);
+  const retry = run(morning.settings, "2026-09-29T00:10:59.999Z");
+  assert.equal(retry.status, "already-accrued");
+  const next = run(retry.settings, "2026-09-30T00:00:00.000Z");
+  assert.equal(next.status, "accrued");
+  assert.equal(next.accrualDate, "2026-09-29");
 });
