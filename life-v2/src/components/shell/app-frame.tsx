@@ -219,12 +219,6 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
           >
             {children}
           </ModuleDataBoundary>
-          <footer className="v2-footer">
-            <span>
-              life. <span>A little clarity, every day.</span>
-            </span>
-            <span>MADE FOR YOUR EVERYDAY</span>
-          </footer>
         </main>
       </div>
       <nav aria-label="Mobile primary" className="v2-mobile-nav">
