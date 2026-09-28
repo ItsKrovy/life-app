@@ -513,6 +513,7 @@ export function DashboardPage() {
           accrued={selfTax.accrued}
           rate={selfTax.rate}
           currency={currency}
+          showMarkSent={false}
         />
       </div>
 
