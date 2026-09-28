@@ -32,7 +32,6 @@ import { OverviewCard, type OverviewMetric } from "../components/OverviewCard";
 import { PaceBanner } from "../components/PaceBanner";
 import { RefreshBalanceButton } from "../components/RefreshBalanceButton";
 import { ResetWindowDialog } from "../components/ResetWindowDialog";
-import { SelfTaxCard } from "../components/SelfTaxCard";
 import { SpendToggles, TrackingPausedBanner } from "../components/SpendToggles";
 import { WishCard } from "../components/WishCard";
 import {
@@ -472,8 +471,7 @@ export function DashboardPage() {
 
       {(bills.next ||
         pendingLoans.length > 0 ||
-        pendingWishes.length > 0 ||
-        selfTax.accrued > 0) && (
+        pendingWishes.length > 0) && (
         <div className="v2-section-title">
           <div>
             <p className="v2-eyebrow">LOOKING AHEAD</p>
@@ -509,12 +507,6 @@ export function DashboardPage() {
             }
           />
         )}
-        <SelfTaxCard
-          accrued={selfTax.accrued}
-          rate={selfTax.rate}
-          currency={currency}
-          showMarkSent={false}
-        />
       </div>
 
       <ResetWindowDialog

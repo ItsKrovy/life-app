@@ -6,14 +6,12 @@ interface SelfTaxCardProps {
   accrued: number;
   rate: number;
   currency?: string;
-  showMarkSent?: boolean;
 }
 
 export function SelfTaxCard({
   accrued,
   rate,
   currency = "MNT",
-  showMarkSent = true,
 }: SelfTaxCardProps) {
   const pay = usePaySelfTax();
   const clear = useClearSelfTax();
@@ -37,24 +35,22 @@ export function SelfTaxCard({
         </div>
       </div>
       <div className="btn-row self-tax-actions">
-        {showMarkSent && (
-          <button
-            type="button"
-            className="btn primary"
-            disabled={pending}
-            onClick={() => {
-              if (
-                confirm(
-                  `Log ${formatMoney(accrued, currency)} as sent to savings and start the pot over?`,
-                )
-              ) {
-                void pay.mutateAsync();
-              }
-            }}
-          >
-            {pay.isPending ? "Saving…" : `Mark ${short} sent`}
-          </button>
-        )}
+        <button
+          type="button"
+          className="btn primary"
+          disabled={pending}
+          onClick={() => {
+            if (
+              confirm(
+                `Log ${formatMoney(accrued, currency)} as sent to savings and start the pot over?`,
+              )
+            ) {
+              void pay.mutateAsync();
+            }
+          }}
+        >
+          {pay.isPending ? "Saving…" : `Mark ${short} sent`}
+        </button>
         <button
           type="button"
           className="btn ghost"
