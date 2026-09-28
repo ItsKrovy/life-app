@@ -3523,6 +3523,9 @@ html.light .spend-module {
 .spend-module .dashboard-card-stack > * {
   min-width: 0;
 }
+.spend-module .dashboard-card-stack > :only-child {
+  grid-column: 1 / -1;
+}
 .spend-module .dashboard-card-stack > .self-tax-card {
   align-self: start;
 }
