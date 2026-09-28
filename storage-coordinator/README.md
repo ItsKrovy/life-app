@@ -35,6 +35,9 @@ trigger it. It installs locked dependencies with Node 24, runs typechecking,
 tests, and a deployment dry run, then deploys `life-storage-coordinator` using
 the checked-in Wrangler configuration. Deployments run one at a time.
 
+To test the deployment trigger, push a small change to this README to `master`,
+then check the `Deploy storage coordinator` run in the repository's Actions tab.
+
 Set these repository secrets in GitHub Actions before the first deployment:
 
 - `CLOUDFLARE_API_TOKEN`: a token authorized to deploy Workers in the target account.
