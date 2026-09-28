@@ -165,6 +165,7 @@ class ExpenseNotifier(
 
     private fun plainBody(board: NotifyBoard): String = listOfNotNull(
         board.headline,
+        board.heater,
         board.nextBill,
         board.billWarning,
         "${context.getString(R.string.notify_you_spent)}  ${board.spent}",
@@ -179,6 +180,7 @@ class ExpenseNotifier(
     private fun compactViews(board: NotifyBoard, peek: Boolean): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.notification_compact)
         views.setTextViewText(R.id.notify_spent, board.spent)
+        bindOptionalRow(views, R.id.notify_heater, R.id.notify_heater, board.heater)
         bindOptionalRow(views, R.id.notify_next_bill, R.id.notify_next_bill, board.nextBill)
         if (peek || board.nextBill != null) {
             views.setViewVisibility(R.id.notify_limit_row, View.GONE)
@@ -197,6 +199,7 @@ class ExpenseNotifier(
 
     private fun expandedViews(board: NotifyBoard): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.notification_expanded)
+        bindOptionalRow(views, R.id.notify_heater, R.id.notify_heater, board.heater)
         bindOptionalRow(views, R.id.notify_next_bill, R.id.notify_next_bill, board.nextBill)
         bindOptionalRow(views, R.id.notify_bill_warning, R.id.notify_bill_warning, board.billWarning, NotifyTone.Warn)
         views.setTextViewText(R.id.notify_can_label, if (board.billsReserved) "AFTER COMMITMENTS" else context.getString(R.string.notify_can_spend))

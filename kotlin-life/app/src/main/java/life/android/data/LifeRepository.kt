@@ -410,7 +410,7 @@ class LifeRepository(
             while (isActive) {
                 delay(45_000)
                 val snap = _state.value.snapshotOrNull()
-                val shouldPoll = prefs.billRemindersEnabled || snap == null || !snap.realtime.enabled || !pusherConnected
+                val shouldPoll = prefs.keepListening || prefs.billRemindersEnabled || snap == null || !snap.realtime.enabled || !pusherConnected
                 if (shouldPoll && secrets.hasSecret()) {
                     refreshInternal(fromUser = false)
                 }

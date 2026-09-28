@@ -1243,3 +1243,17 @@ html.light .bg-black\/20 {
     margin-left: auto;
   }
 }
+
+/* Main categories and the combined finance overview. */
+.finance-home-grid { grid-template-columns: minmax(0, 1fr); }
+.finance-overview { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; }
+.finance-overview > section { min-width: 0; }
+.heater-indicator { display: inline-flex; align-items: center; gap: .4rem; font-size: 11px; max-width: 180px; }
+.heater-on { color: #e58a31; }
+.heater-input { display: block; width: 100%; min-width: 0; border: 1px solid var(--border); border-radius: .6rem; padding: .6rem; background: var(--background); color: inherit; }
+@media (max-width: 700px) {
+  .finance-overview { grid-template-columns: minmax(0, 1fr); }
+  .finance-overview > section + section { border-top: 1px solid var(--border); padding-top: 1rem; }
+  .v2-topbar { height: auto; min-height: 77px; flex-wrap: wrap; gap: .75rem; }
+  .v2-tools { flex-wrap: wrap; }
+}

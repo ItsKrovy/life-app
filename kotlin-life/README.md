@@ -147,3 +147,18 @@ Deploy the matching web API before the Android build, then refresh the app to sy
 Validation: `./gradlew :app:testFirebaseDebugUnitTest :app:assembleFirebaseRelease`. Device-level alarm delivery still depends on Android notification settings, exact-alarm access, and the app not being force-stopped.
 
 Bills cards show one stale exchange-rate warning above converted amounts, using the server’s last successful FX refresh status. Install the rebuilt release APK to receive this UI change.
+
+## Heater schedule
+
+Status → Electric heater schedule on the web configures arbitrary daily ON/OFF
+ranges in Asia/Ulaanbaatar, including overnight ranges, or a repeating cycle
+(default 30 minutes ON / 150 minutes OFF). No heater hardware is controlled.
+The mobile snapshot includes `heater`; trimmed expense events retain the last
+synced schedule. With Keep listening enabled, the ongoing notification updates
+its schedule status every 15 seconds and polls for schedule edits every 45 seconds.
+Android may delay updates while the device sleeps; reopening refreshes the snapshot.
+Notification permission and the updated APK are required.
+
+Release order: deploy the storage coordinator (new `status/data.json` path), then
+the web API, then install the rebuilt APK. The new status document initializes
+conditionally; existing finance documents still require their normal migration.

@@ -1,8 +1,7 @@
-import { ModuleDataBoundary } from "./module-data-boundary";
 import { Link } from "@tanstack/react-router";
 import { format } from "date-fns";
-import { ArrowUpRight, ArrowRight, Sparkles, Plus } from "lucide-react";
-import { listModules } from "@/modules/registry";
+import { Plus } from "lucide-react";
+import { FinanceCard } from "@/modules/finance/widget";
 import { SavingsReminders } from "@/modules/spend/components/SavingsReminders";
 
 export function HomeHub() {
@@ -37,46 +36,10 @@ export function HomeHub() {
           <p className="v2-eyebrow">EVERYTHING IN ITS PLACE</p>
           <h2>Your everyday essentials</h2>
         </div>
-        <span>Three ways to look after you</span>
+        <span>Your money, together</span>
       </div>
-      <section className="v2-module-grid">
-        {listModules().map((mod, index) => {
-          const Icon = mod.icon;
-          const Widget = mod.Widget;
-          return (
-            <Link
-              key={mod.id}
-              to="/$module"
-              params={{ module: mod.id }}
-              className={`v2-module-card module-${mod.id}`}
-            >
-              <div className="v2-module-top">
-                <span className="v2-module-icon">
-                  <Icon size={23} />
-                </span>
-                <span>0{index + 1}</span>
-                <ArrowUpRight size={19} />
-              </div>
-              <h3>{mod.title}</h3>
-              <p>{mod.description}</p>
-              <div className="v2-widget">
-                {Widget && (
-                  <ModuleDataBoundary module={mod.id} compact>
-                    <Widget />
-                  </ModuleDataBoundary>
-                )}
-              </div>
-              <div className="v2-module-bottom">
-                {mod.id === "spend"
-                  ? "Make room for today"
-                  : mod.id === "savings"
-                    ? "Build your tomorrow"
-                    : "Stay one step ahead"}
-                <ArrowRight size={16} />
-              </div>
-            </Link>
-          );
-        })}
+      <section className="v2-module-grid finance-home-grid">
+        <FinanceCard />
       </section>
     </div>
   );

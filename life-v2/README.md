@@ -44,3 +44,20 @@ The suite includes eight new reminder scenarios for month/payday boundaries, mis
 Browser verification covers reminder submission and reload, actual Savings totals, chart period selection, light/dark mode, six app routes, and 390/768/1440px layouts. Live database writes and production deployment are not part of local verification.
 
 Set `VITE_ROUTER_DEVTOOLS=true` to show router developer tools during development.
+
+## Finance and Status
+
+Primary navigation groups Spend, Saving, and Bill under Finance. Home displays
+one combined Finance overview. Existing `/spend`, `/savings`, and `/subscriptions`
+links and their separate documents remain supported.
+
+Status → Electric heater schedule accepts arbitrary daily ON/OFF ranges (including
+overnight ranges) in Asia/Ulaanbaatar, or an anchored repeating ON/OFF cycle.
+The repeat defaults are 30 minutes ON and 150 minutes OFF. Configure actual timer
+times before using the status. This predicts the mechanical timer; it does not
+control or sense heater power. The top bar and Android notifications use the same
+saved schedule from `status/data.json`.
+
+Deploy the coordinator with the expanded document allowlist before the web API.
+New status documents initialize with a conditional empty head; finance migration
+safeguards are unchanged. Install the matching Android release for notifications.

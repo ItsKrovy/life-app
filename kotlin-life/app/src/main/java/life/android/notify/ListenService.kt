@@ -1,5 +1,8 @@
 package life.android.notify
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.cancel
+
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -18,6 +21,25 @@ import life.android.data.liveOrNull
 import life.android.data.snapshotOrNull
 
 class ListenService : Service() {
+    private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main)
+
+    override fun onCreate() {
+        super.onCreate()
+        scope.launch {
+            while (true) {
+                kotlinx.coroutines.delay(15_000)
+                val container = (application as? LifeApp)?.container ?: continue
+                val state = container.repository.state.value
+                state.snapshotOrNull()?.let { container.notifier.updateListen(it, state.liveOrNull()) }
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        scope.cancel()
+        super.onDestroy()
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {

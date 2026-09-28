@@ -18,6 +18,7 @@ data class MobileSnapshot(
     val calendarDate: String? = null,
     val actionLog: ActionLogSnapshot = ActionLogSnapshot(),
     val bills: BillsSnapshot? = null,
+    val heater: HeaterSchedule? = null,
 )
 
 @Serializable

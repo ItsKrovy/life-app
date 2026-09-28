@@ -13,7 +13,12 @@ import { savingsModule } from "@/modules/savings/module";
 import { spendModule } from "@/modules/spend/module";
 import { RESERVED_MODULE_IDS, type LifeModule } from "@/modules/types";
 
+import { financeModule } from "@/modules/finance/module";
+import { statusModule } from "@/modules/status/module";
+
 export const modules: LifeModule[] = [
+  financeModule,
+  statusModule,
   spendModule,
   savingsModule,
   subscriptionsModule,
@@ -29,7 +34,7 @@ export function getModule(id: string): LifeModule | undefined {
 }
 
 export function listModules(): LifeModule[] {
-  return modules;
+  return [financeModule, statusModule];
 }
 
 export async function hydrateAllModules(): Promise<void> {

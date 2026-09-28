@@ -22,6 +22,7 @@ data class NotifyBoard(
     val nextBill: String? = null,
     val billWarning: String? = null,
     val billsReserved: Boolean = false,
+    val heater: String? = null,
 ) {
     val hasLimit: Boolean get() = limit != null
 }
@@ -70,6 +71,7 @@ object NotifyCopy {
             nextBill = BillCopy.nextLine(spend.billAdvice),
             billWarning = BillCopy.warning(spend.billAdvice),
             billsReserved = reservesBills,
+            heater = snapshot.heater?.status(),
         )
     }
 

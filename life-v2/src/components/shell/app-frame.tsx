@@ -9,6 +9,8 @@ import { useEffect, useSyncExternalStore, useTransition } from "react";
 import { Home, LogOut, Moon, Sun, Settings, ChevronRight } from "lucide-react";
 import { logout } from "@/lib/auth.functions";
 import { clearCachedAuthStatus } from "@/lib/offline";
+import { FinanceNavigation, financeIds } from "@/modules/finance/navigation";
+import { HeaterIndicator } from "@/modules/status/indicator";
 import { StorageIndicator } from "@/components/shell/storage-indicator";
 import { SyncConflictDialog } from "@/components/shell/sync-conflict-dialog";
 import { cn } from "@/lib/utils";
@@ -76,7 +78,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
 
   const renderNav = () =>
     nav.map((item) => {
-      const active = isNavActive(pathname, item.href, item.exact);
+      const active = item.module === "finance" ? financeIds.includes(pathname.split("/")[1]) : isNavActive(pathname, item.href, item.exact);
       const Icon = item.icon;
       const content = (
         <>
@@ -169,11 +171,12 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
             <strong>
               {pathname === "/"
                 ? "Overview"
-                : (modules.find((m) => pathname.startsWith(m.href))?.title ??
+                : financeIds.includes(pathname.split("/")[1]) ? "Finance" : (modules.find((m) => pathname.startsWith(m.href))?.title ??
                   "Overview")}
             </strong>
           </div>
           <div className="v2-tools">
+            <HeaterIndicator />
             <StorageIndicator />
             <button
               className="v2-icon-button"
@@ -212,6 +215,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
           </div>
         </header>
         <main id="main-content" className="v2-main">
+          {financeIds.includes(pathname.split("/")[1]) && <FinanceNavigation current={pathname.split("/")[1]} />}
           <ModuleDataBoundary
             module={
               pathname.split("/")[1] === "spend" ? "" : pathname.split("/")[1]

@@ -14,6 +14,7 @@ import { ingestBankSms } from "@/modules/spend/lib/sms-ingest";
 import type { IncomingSms } from "@/modules/spend/lib/sms";
 import { loadSpendData } from "@/modules/spend/lib/spend-blob";
 
+import { loadHeaterSchedule } from "@/modules/status/lib/blob";
 import { loadSubscriptionsData } from "@/modules/subscriptions/lib/blob";
 
 function mobileSecret(): string {
@@ -55,11 +56,12 @@ async function snapshotResponse(request: Request) {
     const timeZone = requestTimeZone(request);
     const instant = new Date();
     const now = nowInTimeZone(timeZone, instant);
-    const [spend, savings, actionLog, subscriptions] = await Promise.all([
+    const [spend, savings, actionLog, subscriptions, heater] = await Promise.all([
       loadSpendData(),
       loadPlannerSettings(),
       loadActionLogs(),
       loadSubscriptionsData(),
+      loadHeaterSchedule(),
     ]);
     const snapshot = buildMobileSnapshot({
       spend,
@@ -71,6 +73,7 @@ async function snapshotResponse(request: Request) {
     });
     return json({
       ...snapshot,
+      heater,
       timeZone,
       calendarDate: calendarDateInTimeZone(timeZone, instant),
       realtime: realtimePublicConfig(),
