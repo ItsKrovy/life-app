@@ -27,6 +27,23 @@ npm run build
 Wrangler secrets, never the JSON config. Test bindings are isolated from the
 production URL and namespaces; providers are mocked in the DO runtime tests.
 
+## Automatic deployment
+
+The `Deploy storage coordinator` GitHub Actions workflow runs on pushes to
+`master` that change `storage-coordinator/**`. Changes elsewhere alone do not
+trigger it. It installs locked dependencies with Node 24, runs typechecking,
+tests, and a deployment dry run, then deploys `life-storage-coordinator` using
+the checked-in Wrangler configuration. Deployments run one at a time.
+
+Set these repository secrets in GitHub Actions before the first deployment:
+
+- `CLOUDFLARE_API_TOKEN`: a token authorized to deploy Workers in the target account.
+- `CLOUDFLARE_ACCOUNT_ID`: the account containing `life-storage-coordinator`.
+
+See [Cloudflare's GitHub Actions authentication guide](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/#1-authentication)
+for token setup. Runtime Worker secrets must already be configured in Cloudflare
+as described in the storage setup runbook.
+
 The checked-in rollout defaults are `STORAGE_MODE=bootstrap` and
 `BOOTSTRAP_PROVIDER=supabase`. Bootstrap mode rejects normal app writes. The
 Supabase option avoids Blob operations for bootstrap snapshots and retains
