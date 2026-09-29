@@ -58,7 +58,6 @@ export function StorageIndicator() {
   };
 
   return (
-    <div className="relative">
     <button
       type="button"
       title="Storage connection status. Click to check again and retry pending sync."
@@ -89,15 +88,5 @@ export function StorageIndicator() {
         </span>
       )}
     </button>
-    <details className="mt-0.5 text-[10px]">
-      <summary className="cursor-pointer text-muted-foreground">Connection details</summary>
-      <div className="absolute right-0 z-50 mt-1 w-72 max-w-[calc(100vw-2rem)] rounded-lg border bg-background p-3 text-xs shadow-lg">
-        {services.map(([key, name]) => (
-          <p key={key} className="mb-2"><strong>{name}:</strong> {reasonFor(key)}</p>
-        ))}
-        <p className="text-muted-foreground">Reads can use the coordinator’s saved copy. New saves need at least one database online. Connection status does not confirm that every copy is synchronized.</p>
-      </div>
-    </details>
-    </div>
   );
 }
