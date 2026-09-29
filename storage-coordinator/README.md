@@ -61,4 +61,4 @@ coordinator shared secret. Current-read failures can recover from the accepted
 payload stored in the Durable Object, never an older fallback version.
 
 See [architecture](../life-v2/docs/storage-architecture.md) for the original design
-and [todo.md](../todo.md) for rollout gates still requiring production evidence.
+and [todo.md](../todo.md) for rollout gates still requiring production evidence..
