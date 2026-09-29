@@ -23,9 +23,9 @@ test("bill row compares the full bill cost for rising and falling rates", () => 
     }));
     assert.match(markup, direction === "up" ? /34,900.00/ : /35,100.00/);
     assert.match(markup, /35,000.00/);
-    assert.match(markup, /100.00/);
+    assert.match(markup, / → /);
     assert.match(markup, direction === "up" ? /text-red-300/ : /text-emerald-300/);
-    assert.match(markup, direction === "up" ? /more · Bad for you/ : /less · Good for you/);
+    assert.doesNotMatch(markup, /Before \(yesterday\)|After \(today\)|Good for you|Bad for you/);
   }
 });
 

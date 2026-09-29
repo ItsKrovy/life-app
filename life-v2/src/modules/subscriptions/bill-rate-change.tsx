@@ -1,7 +1,11 @@
 import { ArrowDown, ArrowUp } from "lucide-react";
-import { formatMNT } from "@/lib/format";
 import type { FxDailyChange } from "@/lib/fx/types";
 import type { Bill } from "./lib/types";
+
+const amountFormat = new Intl.NumberFormat("en-US", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
 
 export function BillRateChange({ bill, change }: { bill: Bill; change?: FxDailyChange }) {
   if (!change || !bill.conversion || bill.currency === "MNT" || bill.amount <= 0) return null;
@@ -11,16 +15,14 @@ export function BillRateChange({ bill, change }: { bill: Bill; change?: FxDailyC
   const before = Math.round(bill.amount * previousRate * 100) / 100;
   const after = bill.conversion.convertedAmount;
   if (!Number.isFinite(before) || previousRate <= 0 || !Number.isFinite(after)) return null;
-  const difference = Math.abs(after - before);
   const Icon = cheaper ? ArrowDown : ArrowUp;
   return (
-    <div className="mt-2 text-xs tabular-nums">
-      <p className="text-zinc-400">Before (yesterday): ≈ {formatMNT(before)}</p>
-      <p className="mt-1 text-zinc-300">After (today): ≈ {formatMNT(after)}</p>
-      <p className={`mt-1 flex items-center justify-end gap-1 ${cheaper ? "text-emerald-300" : "text-red-300"}`}>
-        <Icon aria-hidden="true" className="h-3.5 w-3.5" />
-        {formatMNT(difference)} {cheaper ? "less · Good for you" : "more · Bad for you"}
-      </p>
-    </div>
+    <p
+      className="mt-1 flex items-center justify-end gap-1 whitespace-nowrap text-xs tabular-nums text-zinc-400"
+      aria-label={`Estimated MNT cost: ${amountFormat.format(before)} yesterday, ${amountFormat.format(after)} today, ${cheaper ? "decreased" : "increased"}`}
+    >
+      <span>{amountFormat.format(before)} → {amountFormat.format(after)}</span>
+      <Icon aria-hidden="true" className={`h-3.5 w-3.5 shrink-0 ${cheaper ? "text-emerald-300" : "text-red-300"}`} />
+    </p>
   );
 }
