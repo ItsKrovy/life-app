@@ -1,5 +1,6 @@
 import { useEstimates } from "./lib/use-estimates";
 import { FxWarning } from "./fx-warning";
+import { BillRateChange } from "./bill-rate-change";
 import { BillEditor, PaymentRecorder } from "./bill-editor";
 import { formatPeriod, servicePeriod, suggestedServiceWindow } from "./lib/period";
 import {
@@ -292,6 +293,12 @@ export function SubscriptionsPage() {
                           ? `${bill.amount} ${bill.currency} ≈ ${displayEstimate(billAmount(bill))}`
                           : formatMNT(bill.amount)}
                       </p>
+                      {!isLoading && (
+                        <BillRateChange
+                          bill={bill}
+                          change={data.fxStatus?.dailyChanges?.find((change) => change.currency === bill.currency)}
+                        />
+                      )}
                       <p
                         className={`mt-1 text-xs ${!bill.paused && days < 0 ? "text-rose-400" : !bill.paused && days <= AUTO_COVER_HORIZON_DAYS ? "text-amber-400" : "text-zinc-400"}`}
                       >
