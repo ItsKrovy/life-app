@@ -30,7 +30,7 @@ export async function projectSubscriptions(
   }
   return {
     ...data,
-    fxStatus: { ...fxStatus(rates, statusCurrencies), dailyChanges },
+    fxStatus: { ...fxStatus(rates, statusCurrencies), dailyChanges, rates },
     bills: data.bills.map((b) => {
       const rate = rates.find((r) => r.baseCurrency === b.currency);
       try {

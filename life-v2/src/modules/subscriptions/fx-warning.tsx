@@ -1,12 +1,34 @@
 import { warningText, type FxStatus } from "@/lib/fx/types";
 import { Button } from "@/components/ui/button";
-import { RefreshCw } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { ArrowDown, ArrowUp, Info, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { refreshExchangeRates } from "./lib/fx.functions";
 
 const changeNumber = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 4,
 });
+
+function RateChange({ change }: { change: NonNullable<FxStatus["dailyChanges"]>[number] }) {
+  const cheaper = change.direction === "down";
+  const Icon = cheaper ? ArrowDown : ArrowUp;
+  return (
+    <p className={`mt-2 flex items-start gap-1.5 text-xs ${cheaper ? "text-emerald-300" : "text-red-300"}`}>
+      <Icon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+      <span>
+        {change.currency} value is {change.direction} {changeNumber.format(change.amount)} MNT
+        {cheaper ? " · Good for you: lower bill cost" : " · Bad for you: higher bill cost"}
+        {" compared with yesterday."}
+      </span>
+    </p>
+  );
+}
 
 export function FxWarning({ status }: { status?: FxStatus }) {
   const text = warningText(status);
@@ -40,6 +62,60 @@ export function FxWarning({ status }: { status?: FxStatus }) {
     >
       <div className="flex flex-wrap items-center gap-3">
         <span className="min-w-0 flex-1">{text}</span>
+        <Dialog>
+          <DialogTrigger asChild>
+            <Button type="button" variant="outline" size="sm">
+              <Info className="h-3.5 w-3.5" />
+              Rate info
+            </Button>
+          </DialogTrigger>
+          <DialogContent>
+            <DialogTitle>Current exchange rates</DialogTitle>
+            <DialogDescription>
+              Saved Golomt Bank non-cash sell rates used to estimate your foreign
+              bills in Mongolian tögrög (MNT). Actual card charges may differ.
+            </DialogDescription>
+            <p className={`text-sm ${healthy ? "text-emerald-300" : "text-amber-300"}`}>
+              {text}
+              {status?.isStale && status.lastSuccessfulRefreshAt
+                ? ". Estimates use the last saved rates."
+                : ""}
+            </p>
+            {status?.rates?.length ? (
+              <div className="space-y-3">
+                {status.rates.map((rate) => (
+                  <div key={rate.baseCurrency} className="rounded-xl border border-zinc-800 p-3">
+                    <p className="font-medium text-zinc-100">
+                      1 {rate.baseCurrency} = {changeNumber.format(Number(rate.rate))} MNT
+                    </p>
+                    <p className="mt-1 text-xs text-zinc-400">Rate date: {rate.rateDate}</p>
+                    {status.dailyChanges?.find((change) => change.currency === rate.baseCurrency) ? (
+                      <RateChange change={status.dailyChanges.find((change) => change.currency === rate.baseCurrency)!} />
+                    ) : (
+                      <p className="mt-2 text-xs text-zinc-400">No up or down movement reported for today.</p>
+                    )}
+                    <p className="mt-1 text-xs text-zinc-400">
+                      Last refreshed: {new Date(rate.fetchedAt).toLocaleString("en-GB", {
+                        timeZone: "Asia/Ulaanbaatar",
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                      })} (Ulaanbaatar)
+                    </p>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm text-zinc-400">
+                No saved rates are available. Use “Update now” to fetch rates.
+              </p>
+            )}
+            <p className="text-xs text-zinc-400">
+              Rates shown cover your foreign bill currencies, or USD when all bills
+              are in MNT. Scheduled refresh runs during the 08:00–08:10 Ulaanbaatar
+              morning window. You can also refresh using “Update now”.
+            </p>
+          </DialogContent>
+        </Dialog>
         <Button
           type="button"
           variant="outline"
@@ -57,9 +133,7 @@ export function FxWarning({ status }: { status?: FxStatus }) {
         </Button>
       </div>
       {status?.dailyChanges?.map((change) => (
-        <p key={change.currency} className="mt-2 text-xs">
-          {change.currency} value is {change.direction} {changeNumber.format(change.amount)} MNT
-        </p>
+        <RateChange key={change.currency} change={change} />
       ))}
       {error && <p className="mt-2 text-xs text-red-300">{error}</p>}
     </div>
