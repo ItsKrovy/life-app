@@ -175,8 +175,8 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
                   "Overview")}
             </strong>
           </div>
+          <HeaterIndicator />
           <div className="v2-tools">
-            <HeaterIndicator />
             <StorageIndicator />
             <button
               className="v2-icon-button"
