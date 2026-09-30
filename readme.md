@@ -4,27 +4,27 @@ Two projects, one personal hub:
 
 | Folder | What | Deploy |
 |--------|------|--------|
-| `life-v2/` | Web hub (spend + savings). TanStack Start on Vercel. | `https://glpzghoo.vercel.app` |
-| `kotlin-life/` | Android app. Same numbers live via `GET /api/kotlin` + Pusher; optional bank-SMS relay to `POST /api` (off by default). | Sideload the **release** APK (same signing key every time) |
+| `web/` | Web hub (spend + savings). TanStack Start on Vercel. | `https://glpzghoo.vercel.app` |
+| `mobile/` | Android app. Same numbers live via `GET /api/kotlin` + Pusher; optional bank-SMS relay to `POST /api` (off by default). | Sideload the **release** APK (same signing key every time) |
 
 The website is the source of truth. The phone never uses the hub login cookie. Bank SMS hits `POST /api` from MacroDroid or (opt-in, requires `SMS_SECRET` + setup) the Android app’s own relay; the server dedups by message hash, so running both is safe and the phone never logs expenses by default.
 
 **Rule:** rebuild the APK whenever the Android app changes.
 
 ```bash
-cd kotlin-life
+cd mobile
 export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
 export ANDROID_HOME=/home/adiya/Android/Sdk
 ./gradlew :app:assembleRelease
 ./gradlew :app:testDebugUnitTest
 ```
 
-APK: `kotlin-life/app/build/outputs/apk/release/app-release.apk`. Needs `keystore.properties` + `release.keystore` (gitignored; see [`kotlin-life/README.md`](kotlin-life/README.md)). Uninstall any debug-signed install first.
+APK: `mobile/app/build/outputs/apk/release/app-release.apk`. Needs `keystore.properties` + `release.keystore` (gitignored; see [`mobile/README.md`](mobile/README.md)). Uninstall any debug-signed install first.
 
 ## Run the web hub
 
 ```bash
-cd life-v2
+cd web
 npm install
 # .env needs APP_PASSWORD, DATABASE_URL (Supabase), SMS_SECRET, MOBILE_SECRET, PUSHER_*
 npm run dev    # http://localhost:3000
@@ -35,7 +35,7 @@ Storage is **Supabase Postgres** (Drizzle). JSON documents live in `documents`; 
 Before submitting web changes, run the local checks:
 
 ```bash
-cd life-v2
+cd web
 npm test
 npm run typecheck
 ```
@@ -43,7 +43,7 @@ npm run typecheck
 If Vercel Blob still holds `spend/data.json` / `state/planner.json` and is readable:
 
 ```bash
-cd life-v2
+cd web
 npm run migrate:blob
 ```
 
@@ -51,7 +51,7 @@ If Blob is quota-blocked, open the hub in a browser that still has the local cac
 
 ## Android contract (short)
 
-Full notes: [`kotlin-life/README.md`](kotlin-life/README.md).
+Full notes: [`mobile/README.md`](mobile/README.md).
 
 - Base: production `https://glpzghoo.vercel.app`, local `http://10.0.2.2:3000`
 - `GET /api/kotlin` with header `x-mobile-secret: $MOBILE_SECRET`

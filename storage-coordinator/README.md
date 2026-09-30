@@ -7,7 +7,7 @@ authenticated Vercel endpoint backed by Supabase. Only accepted heads are served
 The five application documents participate; files and FX remain in Postgres.
 
 **Setup, diagnosis, migration, cutover and rollback commands:**
-[storage-setup.md](../life-v2/docs/storage-setup.md).
+[storage-setup.md](../web/docs/storage-setup.md).
 
 The previous README incorrectly described already implemented components as a
 non-deployable draft and suggested seeding before freezing legacy writers. Follow
@@ -60,5 +60,5 @@ namespace/table readiness without writing a document. Failed commits report
 coordinator shared secret. Current-read failures can recover from the accepted
 payload stored in the Durable Object, never an older fallback version.
 
-See [architecture](../life-v2/docs/storage-architecture.md) for the original design
+See [architecture](../web/docs/storage-architecture.md) for the original design
 and [todo.md](../todo.md) for rollout gates still requiring production evidence..

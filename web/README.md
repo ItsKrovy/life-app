@@ -5,16 +5,16 @@ A redesigned edition of the existing Life web hub, built on the same TanStack St
 ## Run
 
 ```bash
-cd life-v2
+cd web
 npm ci
 npm run dev -- --port 3002
 ```
 
 Local preview: http://localhost:3002. Dependencies have already been prepared in this workspace.
 
-Configure your account and data in the gitignored `life-v2/.env`; see `.env.example`. The retired app’s local environment was preserved in `.env.legacy-backup` without overwriting the active configuration. Without database configuration, the app works with the existing offline/local storage behavior. No demo records are bundled. Browser checks use disposable local fixtures.
+Configure your account and data in the gitignored `web/.env`; see `.env.example`. The retired app’s local environment was preserved in `.env.legacy-backup` without overwriting the active configuration. Without database configuration, the app works with the existing offline/local storage behavior. No demo records are bundled. Browser checks use disposable local fixtures.
 
-For production, switch the existing Vercel project's root directory to `life-v2` when ready and keep the existing environment variables. Existing document keys and stored user data are preserved.
+For production, switch the existing Vercel project's root directory to `web` when ready and keep the existing environment variables. Existing document keys and stored user data are preserved.
 
 ## Design
 

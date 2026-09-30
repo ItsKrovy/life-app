@@ -30,7 +30,7 @@ below before retrying. Do not infer successful replication from `/health` alone.
 
 ## Environment ownership
 
-| Setting                 | Local `life-v2/.env`                                          | Vercel Production              | Cloudflare Worker                                        |
+| Setting                 | Local `web/.env`                                          | Vercel Production              | Cloudflare Worker                                        |
 | ----------------------- | ------------------------------------------------------------- | ------------------------------ | -------------------------------------------------------- |
 | `DATABASE_URL`          | Existing production Postgres URI                              | Same database                  | Not needed                                               |
 | `DOCUMENT_STORAGE`      | `legacy` for migration                                        | `legacy` until cutover         | Not used                                                 |
@@ -58,7 +58,7 @@ the default system Node 20 is too old for the pinned Wrangler.
 ```bash
 export PATH=/home/adiya/.nvm/versions/node/v24.18.0/bin:$PATH
 set -euo pipefail
-cd /home/adiya/projects/life-app/life-v2
+cd /home/adiya/projects/life-app/web
 node --version
 npm ci
 DOCUMENT_STORAGE=legacy npm run migrate:coordinator -- --prepare
@@ -74,7 +74,7 @@ Keep the existing credentials in `.env`. Do not run the old Blob migration or it
 
 Link to the **existing Vercel project serving glpzghoo.vercel.app** when prompted.
 Do not create another project. Run the deployment from the same root used by that
-project (the commands below assume its linked root is `life-v2`).
+project (the commands below assume its linked root is `web`).
 
 ```bash
 npx vercel link
@@ -108,7 +108,7 @@ Deploy the edited source, not an old deployment with only new environment values
 
 ## 3. Configure and deploy the Worker
 
-Still in `life-v2`, with the `env_value` helper above defined:
+Still in `web`, with the `env_value` helper above defined:
 
 ```bash
 for key in COORDINATOR_SECRET REPLICA_SECRET BLOB_READ_WRITE_TOKEN; do
@@ -119,7 +119,7 @@ npm ci
 npx wrangler whoami
 npx wrangler secret list
 npm run deploy
-cd ../life-v2
+cd ../web
 DOCUMENT_STORAGE=legacy npm run migrate:coordinator -- --check
 ```
 
@@ -201,7 +201,7 @@ After successful activation, change **only** `STORAGE_MODE` to `live` in
 ```bash
 cd /home/adiya/projects/life-app/storage-coordinator
 npm run deploy
-cd ../life-v2
+cd ../web
 printf %s coordinator | npx vercel env add DOCUMENT_STORAGE production --force
 npx vercel --prod
 npm run migrate:coordinator -- --check

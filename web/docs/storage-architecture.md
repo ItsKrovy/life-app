@@ -33,7 +33,7 @@ of both providers. Do not turn a volatile distributed lock into that authority.
 
 ## Repository inventory
 
-All paths below are relative to `life-v2`. This inventories source, not production
+All paths below are relative to `web`. This inventories source, not production
 records or deployed credentials. Current authoritative documents are in Postgres;
 legacy function names and `source: "blob"` do not indicate Vercel Blob access.
 

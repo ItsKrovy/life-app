@@ -11,7 +11,7 @@ on:
     branches:
       - master
     paths:
-      - "kotlin-life/**"
+      - "mobile/**"
 
 permissions:
   contents: write
@@ -39,7 +39,7 @@ jobs:
           distribution: temurin
           java-version: "17"
           cache: gradle
-          cache-dependency-path: kotlin-life/**/*.gradle*
+          cache-dependency-path: mobile/**/*.gradle*
 
       - name: Validate configuration
         env:
@@ -59,7 +59,7 @@ jobs:
           test -n "$FIREBASE_TESTERS" || { echo "Missing FIREBASE_TESTERS repository variable"; exit 1; }
 
       - name: Prepare signing and Firebase credentials
-        working-directory: kotlin-life
+        working-directory: mobile
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
@@ -82,10 +82,10 @@ jobs:
           MANUAL_VERSION_NAME: ${{ inputs.version_name }}
         run: |
           git fetch --tags origin
-          python3 kotlin-life/scripts/next-version.py
+          python3 mobile/scripts/next-version.py
 
       - name: Test and build signed APK
-        working-directory: kotlin-life
+        working-directory: mobile
         env:
           VERSION_CODE: ${{ steps.version.outputs.code }}
           VERSION_NAME: ${{ steps.version.outputs.name }}
@@ -97,10 +97,10 @@ jobs:
           -PversionName="$VERSION_NAME"
 
       - name: Upload APK to Firebase App Distribution
-        working-directory: kotlin-life
+        working-directory: mobile
         env:
           FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID }}
-          GOOGLE_APPLICATION_CREDENTIALS: ${{ github.workspace }}/kotlin-life/firebase-service-account.json
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ github.workspace }}/mobile/firebase-service-account.json
           VERSION_CODE: ${{ steps.version.outputs.code }}
           VERSION_NAME: ${{ steps.version.outputs.name }}
         run: >-
@@ -123,6 +123,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: life-${{ steps.version.outputs.name }}-${{ steps.version.outputs.code }}
-          path: kotlin-life/app/build/outputs/apk/firebase/release/app-firebase-release.apk
+          path: mobile/app/build/outputs/apk/firebase/release/app-firebase-release.apk
           if-no-files-found: error
           retention-days: 30

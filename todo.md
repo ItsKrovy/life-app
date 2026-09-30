@@ -4,7 +4,7 @@ Priority 7 implementation is complete: the 08:00–08:10 guard, regression tests
 and documentation are updated.
 The external scheduler is cron-job.org (confirmed by the user). Its account
 configuration still needs the trigger change and production timing verification.
-See [the rollout instructions](life-v2/docs/morning-cron-rollout.md).
+See [the rollout instructions](web/docs/morning-cron-rollout.md).
 
 - [ ] Replace the external scheduler trigger and deploy the guard together;
       verify the first morning run and its financial dates before closing rollout.
@@ -24,7 +24,7 @@ These are ordered work sessions, not a promise that the storage migration can be
 
 ## Validation and handoff for future implementation
 
-- [ ] Run relevant regression tests and `npm run typecheck` in `life-v2`; run `npm test` for shared financial or persistence changes.
+- [ ] Run relevant regression tests and `npm run typecheck` in `web`; run `npm test` for shared financial or persistence changes.
 - [ ] Run lint and build checks appropriate to changed files. Inspect available formatting tools before prescribing a formatting command; no format script is currently declared.
 - [ ] Run Kotlin tests and the release build when Android changes.
 - [ ] Verify financial labels and amounts across affected screens and mobile output.

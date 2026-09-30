@@ -1,1 +1,1 @@
-export * from "../../life-v2/src/lib/storage-protocol";
+export * from "../../web/src/lib/storage-protocol";
