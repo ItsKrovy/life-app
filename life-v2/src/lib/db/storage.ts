@@ -1,3 +1,4 @@
+import { publishDocumentChanged } from "../document-events";
 import { eq, like, sql } from "drizzle-orm";
 import { files, documents, documentStorageControl } from "./schema";
 import { ensureSchema, getDb, isDatabaseConfigured } from "./client";
@@ -97,6 +98,7 @@ export async function saveDocument(
       set: { payload, updatedAt },
     });
   });
+  await publishDocumentChanged(pathname, crypto.randomUUID());
   return updatedAt;
 }
 
@@ -136,7 +138,8 @@ export async function modifyDocument<T>(
     throw new RevisionConflict();
   }
   await ensureSchema();
-  return getDb().transaction(async (tx) => {
+  let changed = false;
+  const result = await getDb().transaction(async (tx) => {
     await tx.execute(
       sql`select pg_advisory_xact_lock(hashtext(${pathname}), 0)`,
     );
@@ -150,6 +153,7 @@ export async function modifyDocument<T>(
       : null;
     const outcome = await modify(current);
     if (outcome.save) {
+      changed = true;
       const updatedAt = outcome.save.updatedAt ?? new Date();
       await tx
         .insert(documents)
@@ -161,6 +165,8 @@ export async function modifyDocument<T>(
     }
     return outcome.value;
   });
+  if (changed) await publishDocumentChanged(pathname, crypto.randomUUID());
+  return result;
 }
 
 export async function listStoredFiles(prefix?: string): Promise<

@@ -7,9 +7,11 @@ It does not log expenses and does not use the website session cookie. Bank-SMS r
 ## What you get
 
 - First-launch setup: you paste `MOBILE_SECRET` once. It is stored in **EncryptedSharedPreferences** (`AES256_GCM`) and sent as `x-mobile-secret`.
-- `GET /api/kotlin` on launch, pull-to-refresh, and every `onResume`.
+- Open/resume from the saved snapshot. Fetch on first setup, explicit refresh, Pusher changes, and wall-clock quarter-hours (:00, :15, :30, :45).
 - Header `x-timezone` is the device IANA zone so “today” rolls over at local 00:00 (same as the web). The server defaults to `Asia/Ulaanbaatar`.
-- **Pusher** `expense-added` on channel `spend` for live updates. Falls back to 45s polling if realtime is off.
+- **Pusher** `expense-added` and `document-changed` on channel `spend` for live updates. No rapid fallback polling on socket disconnect.
+- Foreground and background sync share one persisted quarter-hour slot, avoiding duplicate scheduled requests. WorkManager may be delayed by Android sleep restrictions: jobs outside the boundary minute are skipped and the next job targets the next quarter-hour, without catch-up requests or drifting intervals.
+- Heater status and notification countdowns use the device clock and saved schedule; their local timers make no database requests.
 - System notifications (and an in-app banner) when a new expense id arrives — a bank SMS relayed by the app or MacroDroid, or a row added on the web hub.
 - Optional foreground service so the Pusher socket can stay up while the app is backgrounded.
 - Screens: Home, tabbed Spend (overview / plan / insights), Activity (live expenses **and** the permanent action log), tabbed Savings, and Settings.
@@ -155,8 +157,9 @@ ranges in Asia/Ulaanbaatar, including overnight ranges, or a repeating cycle
 (default 30 minutes ON / 150 minutes OFF). No heater hardware is controlled.
 The mobile snapshot includes `heater`; trimmed expense events retain the last
 synced schedule. With Keep listening enabled, the ongoing notification updates
-its schedule status every 15 seconds and polls for schedule edits every 45 seconds.
-Android may delay updates while the device sleeps; reopening refreshes the snapshot.
+its schedule status locally every 15 seconds. Schedule edits arrive via Pusher,
+with quarter-hour synchronization as a fallback. Android may delay background work
+while asleep; reopening uses the cached schedule without fetching.
 Notification permission and the updated APK are required.
 
 Release order: deploy the storage coordinator (new `status/data.json` path), then

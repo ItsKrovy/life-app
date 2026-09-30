@@ -55,7 +55,7 @@ class LifeViewModel(private val container: AppContainer) : ViewModel() {
     fun setBillReminders(enabled: Boolean) {
         container.prefs.billRemindersEnabled = enabled
         if (container.secrets.hasSecret()) container.billReminders.reconcile(container.cache.load())
-        if (container.secrets.hasSecret() && (enabled || container.prefs.keepListening)) RefreshWorker.schedule(container.app)
+        if (container.secrets.hasSecret()) RefreshWorker.schedule(container.app)
         else RefreshWorker.cancel(container.app)
     }
 

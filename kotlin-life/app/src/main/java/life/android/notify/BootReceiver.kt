@@ -15,7 +15,7 @@ class BootReceiver : BroadcastReceiver() {
         val container = app.container
         if (container.secrets.hasSecret()) {
             container.billReminders.reconcile(container.cache.load())
-            if (container.prefs.billRemindersEnabled || container.prefs.keepListening) life.android.work.RefreshWorker.schedule(context)
+            life.android.work.RefreshWorker.schedule(context)
         }
         // Start while still handling the broadcast — delaying loses the FGS exemption.
         if (action in setOf(Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED) && container.prefs.keepListening && container.secrets.hasSecret()) {

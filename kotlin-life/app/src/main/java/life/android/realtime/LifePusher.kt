@@ -12,6 +12,7 @@ import life.android.data.RealtimeConfig
 import java.util.concurrent.atomic.AtomicReference
 
 class LifePusher(
+    private val onDocumentChanged: () -> Unit = {},
     private val onEvent: (String) -> Unit,
     private val onRefreshBalance: (String) -> Unit,
     private val onState: (Boolean) -> Unit,
@@ -70,6 +71,7 @@ class LifePusher(
                 }
             }, ConnectionState.ALL)
             val channel = pusher.subscribe(channelName)
+            channel.bind("document-changed") { _: PusherEvent -> onDocumentChanged() }
             channel.bind(eventName) { event: PusherEvent ->
                 val data = event.data ?: return@bind
                 onEvent(data)

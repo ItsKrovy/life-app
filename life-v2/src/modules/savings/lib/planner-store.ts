@@ -78,7 +78,6 @@ async function persistMigration() {
 
 export async function hydratePlannerFromCloud(): Promise<void> {
   await store.hydrate();
-  await persistMigration();
 }
 
 export async function refreshCloudSync(): Promise<void> {

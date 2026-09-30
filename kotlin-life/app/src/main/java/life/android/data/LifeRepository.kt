@@ -13,6 +13,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import life.android.notify.ExpenseNotifier
 import life.android.notify.ListenService
@@ -45,14 +47,16 @@ class LifeRepository(
     private val _refreshing = MutableStateFlow(false)
     val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
 
+    private val refreshLock = Mutex()
     private val ingestLock = Any()
     private var knownIds: Set<String> = emptySet()
     private var knownSmsKeys: Set<String> = emptySet()
     @Volatile private var pusherConnected = false
-    private var pollJob: Job? = null
+    private var scheduledSyncJob: Job? = null
     private var reconcileJob: Job? = null
 
     private val pusher = LifePusher(
+        onDocumentChanged = { scheduleReconcile() },
         onEvent = { raw -> scope.launch { handlePusher(raw) } },
         onRefreshBalance = { raw -> scope.launch { handleRefreshBalance(raw) } },
         onState = { connected ->
@@ -63,7 +67,7 @@ class LifeRepository(
                 _state.value = current.copy(live = live)
                 runCatching { notifier.updateListen(current.snapshot, live) }
             }
-            if (!connected) startPolling() else stopPollingIfLive()
+            // A socket reconnect never triggers database polling.
         },
         onError = { message ->
             val current = _state.value
@@ -88,13 +92,14 @@ class LifeRepository(
                 billReminders.reconcile(cached)
                 knownIds = cached.allExpenseIds()
                 knownSmsKeys = cached.smsKeys()
-                _state.value = LifeState.Loading(cached)
+                _state.value = LifeState.Ready(snapshot = cached, fromCache = true, live = liveStatus(cached))
                 connectPusher(cached.realtime)
             } else {
                 _state.value = LifeState.Loading(null)
             }
-            refreshInternal(fromUser = false)
-            startPolling()
+            // First setup needs a snapshot; subsequent starts use the cache.
+            if (cached == null) refreshInternal(fromUser = false)
+            startScheduledSync()
             startListeningIfEnabled()
         } catch (t: Throwable) {
             _state.value = LifeState.Failed(
@@ -120,7 +125,7 @@ class LifeRepository(
                     withContext(io) {
                         secrets.save(trimmed)
                         ingest(result.snapshot, fromPusher = false, fromCache = false)
-                        startPolling()
+                        startScheduledSync()
                     }
                     startListeningIfEnabled()
                     true
@@ -158,10 +163,17 @@ class LifeRepository(
 
     suspend fun refreshNow(): Boolean = refreshInternal(fromUser = false)
 
+    suspend fun refreshScheduled(): Boolean = refreshLock.withLock {
+        val now = System.currentTimeMillis()
+        val slot = QuarterHour.slot(now)
+        if (!QuarterHour.inWindow(now) || prefs.lastScheduledSlot == slot || !secrets.hasSecret()) return@withLock true
+        prefs.lastScheduledSlot = slot
+        fetchSnapshot(fromUser = false)
+    }
+
     fun onResume() {
         if (secrets.hasSecret()) {
             billReminders.reconcile(_state.value.snapshotOrNull() ?: cache.load())
-            refresh()
         }
     }
 
@@ -174,11 +186,13 @@ class LifeRepository(
         billReminders.clear()
         RefreshWorker.cancel(appContext)
         secrets.clear()
+        prefs.lastScheduledSlot = -1
+        reconcileJob?.cancel()
         cache.clear()
         knownIds = emptySet()
         knownSmsKeys = emptySet()
         pusher.disconnect()
-        stopPolling()
+        stopScheduledSync()
         ListenService.stop(appContext)
         _state.value = LifeState.NeedsSecret
         _toast.value = null
@@ -201,12 +215,15 @@ class LifeRepository(
             RefreshWorker.schedule(appContext)
             ListenService.start(appContext)
         } else {
-            if (!prefs.billRemindersEnabled) RefreshWorker.cancel(appContext)
             ListenService.stop(appContext)
         }
     }
 
-    private suspend fun refreshInternal(fromUser: Boolean): Boolean {
+    private suspend fun refreshInternal(fromUser: Boolean): Boolean = refreshLock.withLock {
+        fetchSnapshot(fromUser)
+    }
+
+    private suspend fun fetchSnapshot(fromUser: Boolean): Boolean {
         val secret = secrets.get() ?: run {
             _state.value = LifeState.NeedsSecret
             return false
@@ -306,7 +323,7 @@ class LifeRepository(
         }
         val merged = applied.snapshot
         billReminders.reconcile(merged)
-        if (prefs.billRemindersEnabled || prefs.keepListening) RefreshWorker.schedule(appContext)
+        RefreshWorker.schedule(appContext)
         connectPusher(merged.realtime)
         runCatching { notifier.updateListen(merged, applied.live) }
         if (applied.newIds.isNotEmpty()) {
@@ -383,17 +400,17 @@ class LifeRepository(
             pusher.connect(config)
             if (!config.enabled) {
                 pusherConnected = false
-                startPolling()
+                startScheduledSync()
             }
         } catch (_: Throwable) {
             pusherConnected = false
-            startPolling()
+            startScheduledSync()
         }
     }
 
     private fun startListeningIfEnabled() {
         if (!secrets.hasSecret()) return
-        if (prefs.keepListening || prefs.billRemindersEnabled) runCatching { RefreshWorker.schedule(appContext) }
+        runCatching { RefreshWorker.schedule(appContext) }
         if (!prefs.keepListening) return
         main.post { ListenService.start(appContext) }
     }
@@ -404,29 +421,21 @@ class LifeRepository(
         else -> LiveStatus.Polling
     }
 
-    private fun startPolling() {
-        if (pollJob?.isActive == true) return
-        pollJob = scope.launch {
+    private fun startScheduledSync() {
+        if (scheduledSyncJob?.isActive == true) return
+        RefreshWorker.schedule(appContext)
+        scheduledSyncJob = scope.launch {
             while (isActive) {
-                delay(45_000)
-                val snap = _state.value.snapshotOrNull()
-                val shouldPoll = prefs.keepListening || prefs.billRemindersEnabled || snap == null || !snap.realtime.enabled || !pusherConnected
-                if (shouldPoll && secrets.hasSecret()) {
-                    refreshInternal(fromUser = false)
-                }
+                val now = System.currentTimeMillis()
+                delay(QuarterHour.next(now) - now)
+                refreshScheduled()
             }
         }
     }
 
-    private fun stopPollingIfLive() {
-        if (pusherConnected) {
-            // keep the job; it no-ops while live
-        }
-    }
-
-    private fun stopPolling() {
-        pollJob?.cancel()
-        pollJob = null
+    private fun stopScheduledSync() {
+        scheduledSyncJob?.cancel()
+        scheduledSyncJob = null
     }
 
     private fun scheduleReconcile() {
@@ -439,7 +448,7 @@ class LifeRepository(
 
     fun shutdown() {
         pusher.disconnect()
-        stopPolling()
+        stopScheduledSync()
         reconcileJob?.cancel()
     }
 }

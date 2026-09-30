@@ -1,3 +1,4 @@
+import { publishDocumentChanged } from "./document-events";
 import { DOCUMENT_PATHS, type Commit, type Snapshot, type Version } from "./storage-protocol";
 
 export type SaveContext = { operationId: string; expected: Version | null; updatedAt: string };
@@ -53,7 +54,11 @@ export async function commitCoordinated(input: Commit): Promise<Snapshot> {
   // never generate another ID or fall back to an independent database write.
   let last: unknown;
   for (let attempt = 0; attempt < 2; attempt++) {
-    try { return (await coordinatorRequest<{ snapshot: Snapshot }>("/commit", input)).snapshot; }
+    try {
+      const snapshot = (await coordinatorRequest<{ snapshot: Snapshot }>("/commit", input)).snapshot;
+      if (input.source !== "bootstrap") await publishDocumentChanged(input.pathname, snapshot.operationId);
+      return snapshot;
+    }
     catch (error) { if (error instanceof RevisionConflict) throw error; last = error; }
   }
   throw last;

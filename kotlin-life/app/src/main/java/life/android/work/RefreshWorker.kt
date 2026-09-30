@@ -2,40 +2,46 @@ package life.android.work
 
 import android.content.Context
 import androidx.work.CoroutineWorker
-import androidx.work.ExistingPeriodicWorkPolicy
-import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import life.android.LifeApp
+import life.android.data.QuarterHour
 import java.util.concurrent.TimeUnit
 
-class RefreshWorker(
-    appContext: Context,
-    params: WorkerParameters,
-) : CoroutineWorker(appContext, params) {
+class RefreshWorker(appContext: Context, params: WorkerParameters) : CoroutineWorker(appContext, params) {
     override suspend fun doWork(): Result {
-        val app = applicationContext as? LifeApp ?: return Result.retry()
+        val app = applicationContext as? LifeApp ?: return Result.success()
         if (!app.container.secrets.hasSecret()) return Result.success()
-        return if (app.container.repository.refreshNow()) Result.success() else Result.retry()
+        // Chain to the next wall-clock boundary before starting network I/O.
+        schedule(applicationContext)
+        app.container.repository.refreshScheduled()
+        // No automatic off-grid retry; Pusher or the next boundary recovers.
+        return Result.success()
     }
 
     companion object {
-        private const val NAME = "life-refresh"
-
+        private const val TAG = "life-quarter-hour-refresh"
         fun schedule(context: Context) {
             runCatching {
-                val request = PeriodicWorkRequestBuilder<RefreshWorker>(15, TimeUnit.MINUTES)
+                val manager = WorkManager.getInstance(context)
+                manager.cancelUniqueWork("life-refresh") // retire the old drifting periodic job
+                val now = System.currentTimeMillis()
+                val next = QuarterHour.next(now)
+                val request = OneTimeWorkRequestBuilder<RefreshWorker>()
+                    .setInitialDelay(next - now, TimeUnit.MILLISECONDS)
+                    .addTag(TAG)
                     .build()
-                WorkManager.getInstance(context).enqueueUniquePeriodicWork(
-                    NAME,
-                    ExistingPeriodicWorkPolicy.KEEP,
-                    request,
-                )
+                manager.enqueueUniqueWork("$TAG-$next", ExistingWorkPolicy.KEEP, request)
             }
         }
-
         fun cancel(context: Context) {
-            runCatching { WorkManager.getInstance(context).cancelUniqueWork(NAME) }
+            runCatching {
+                val manager = WorkManager.getInstance(context)
+                manager.cancelUniqueWork("life-refresh")
+                manager.cancelAllWorkByTag(TAG)
+            }
         }
     }
 }

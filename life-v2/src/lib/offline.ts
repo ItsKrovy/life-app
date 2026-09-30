@@ -47,7 +47,7 @@ function runSyncRetries() {
 if (typeof window !== "undefined") {
   window.addEventListener("online", () => {
     setOnline(true);
-    runSyncRetries();
+    // Synchronize at the next quarter-hour or on explicit retry.
   });
   window.addEventListener("offline", () => {
     setOnline(false);

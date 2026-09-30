@@ -1,3 +1,4 @@
+import { BackgroundSync } from "./background-sync";
 import { ModuleDataBoundary } from "./module-data-boundary";
 import {
   Link,
@@ -111,6 +112,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="v2-app">
+      <BackgroundSync />
       {navigating && (
         <div
           className="navigation-progress"

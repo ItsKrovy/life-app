@@ -1,3 +1,4 @@
+import { scheduleQuarterHours } from "@/lib/quarter-hour";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { TriangleAlert } from "lucide-react";
 import { getStorageStatus, type StorageStatus } from "@/lib/blob.functions";
@@ -16,7 +17,7 @@ export function StorageIndicator() {
   const conflicts = useSyncExternalStore(subscribeConflicts, getConflicts, getServerConflicts);
 
   useEffect(() => {
-    setStatus(null);
+    // Keep the last observation; opening/focusing the page is not a probe.
     if (!online) return;
     let cancelled = false;
     let pending = false;
@@ -33,22 +34,17 @@ export function StorageIndicator() {
             coordinator: "Status request failed. Check your connection and sign-in session." } });
       } finally { pending = false; }
     };
-    void check();
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === "visible") void check();
-    }, 60_000);
-    const onFocus = () => { void check(); };
-    window.addEventListener("focus", onFocus);
+    if (refresh > 0) void check();
+    const stopSchedule = scheduleQuarterHours(() => { void check(); });
     return () => {
       cancelled = true;
-      window.clearInterval(timer);
-      window.removeEventListener("focus", onFocus);
+      stopSchedule();
     };
   }, [online, refresh]);
 
   const reasonFor = (key: typeof services[number][0]) => {
     if (!online) return "This device is offline; service reachability cannot be checked.";
-    if (!status) return "Checking connection…";
+    if (!status) return "Next check at the quarter-hour. Click to check now.";
     if (status.reasons?.[key]) return status.reasons[key];
     const service = status[key];
     if (!service) return "No health result was returned.";
@@ -70,13 +66,13 @@ export function StorageIndicator() {
     >
       {services.map(([key, name]) => {
         const service = status?.[key];
-        const label = !online ? "Offline" : !status ? "Checking…" : !service ? "Unknown"
+        const label = !online ? "Offline" : !status ? "Not checked" : !service ? "Unknown"
           : !service.configured ? "Not configured" : service.connected ? "Online" : "Offline";
         return (
           <span key={key} title={reasonFor(key)} className="inline-flex items-center gap-1.5 whitespace-nowrap">
             <span aria-hidden="true" className={cn("h-1.5 w-1.5 shrink-0 rounded-full",
               label === "Online" ? "bg-emerald-500" : label === "Offline" ? "bg-red-400"
-                : label === "Checking…" ? "animate-pulse bg-sky-400" : "bg-zinc-400")} />
+                : "bg-zinc-400")} />
             <span>{name}: <span className="text-muted-foreground">{label}</span></span>
           </span>
         );

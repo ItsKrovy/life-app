@@ -26,6 +26,7 @@ import {
 } from "@/lib/sync-conflict";
 
 export type StorageSyncStatus =
+  | "cached"
   | "boot"
   | "loading"
   | "synced"
@@ -95,7 +96,7 @@ export type ModuleStore<T> = {
   getStorage: () => StorageInfo;
   getServerStorage: () => StorageInfo;
   set: (next: T | ((prev: T) => T)) => T;
-  hydrate: () => Promise<void>;
+  hydrate: (preferCache?: boolean) => Promise<void>;
   refresh: () => Promise<void>;
   pull: () => Promise<T>;
   push: () => Promise<void>;
@@ -500,14 +501,17 @@ export function createStore<T>(
     return cached!;
   }
 
-  async function hydrate(): Promise<void> {
+  async function hydrate(preferCache = false): Promise<void> {
     if (typeof window === "undefined" || hydrateStarted) return;
     hydrateStarted = true;
     restoreLastSynced();
 
-    setStorageInfo({ status: "loading", error: null });
-
     get();
+    if (preferCache && hasStoredLocal()) {
+      setStorageInfo({ status: "cached", source: "local", error: null });
+      return;
+    }
+    setStorageInfo({ status: "loading", error: null });
     // Resolve a lost response by replaying the persisted exact operation before
     // reading/merging newer remote state. Receipts survive other device writes.
     if (localStorage.getItem(operationKey)) {
@@ -591,6 +595,13 @@ export function createStore<T>(
         return;
       }
 
+      if (samePayload(readBase(), localNow)) {
+        cancelPendingSave();
+        commit(remoteValue);
+        markSynced(remoteTs, remoteValue);
+        return;
+      }
+
       if (config.merge) {
         const merged = config.merge({
           base: readBase(),
@@ -602,7 +613,7 @@ export function createStore<T>(
         cancelPendingSave();
         commit(merged);
         markSynced(remoteTs, remoteValue);
-        await pushLocal("local", { skipRemoteMerge: true });
+        if (!samePayload(merged, remoteValue)) await pushLocal("local", { skipRemoteMerge: true });
         return;
       }
 
@@ -704,7 +715,7 @@ export function createStore<T>(
     getStorage: () => storageInfo,
     getServerStorage: () => serverStorage,
     set,
-    hydrate: () => enqueue(hydrate),
+    hydrate: (preferCache = false) => enqueue(() => hydrate(preferCache)),
     refresh: () => enqueue(refresh),
     pull: () => enqueue(pull),
     push: () => enqueue(push),

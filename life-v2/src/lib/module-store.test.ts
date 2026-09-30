@@ -261,3 +261,48 @@ test("Savings canonical acknowledgement rebases a later deposit once", async () 
   assert.equal(h.store.get().balance, 135);
   assert.equal(JSON.parse(disk.get("test:base")!).balance, 130);
 });
+
+test("cached app startup performs no network reads or writes until scheduled refresh", async () => {
+  const h = harness();
+  await h.store.hydrate();
+  h.setRemote(doc(2, "remote"));
+  let reads = 0;
+  let checks = 0;
+  const load = h.transport.load;
+  h.transport.load = async () => { reads++; return load(); };
+  h.transport.status = async () => { checks++; return { configured: true, connected: true }; };
+  const reopened = h.makeStore();
+  await reopened.hydrate(true);
+  assert.deepEqual(reopened.get(), doc(0));
+  assert.equal(reads, 0);
+  assert.equal(checks, 0);
+  assert.equal(h.writes.length, 0);
+  await reopened.refresh();
+  assert.deepEqual(reopened.get(), doc(2, "remote"));
+  assert.equal(reads, 1);
+  assert.equal(h.writes.length, 0, "Pusher/scheduled refresh must not echo a clean remote change as a save");
+});
+
+test("cached startup preserves local edits and reconciles them on the next sync", async () => {
+  const h = harness();
+  await h.store.hydrate();
+  h.store.set(doc(1, "local"));
+  const reopened = h.makeStore();
+  await reopened.hydrate(true);
+  assert.equal(h.writes.length, 0);
+  await reopened.refresh();
+  assert.deepEqual(h.writes, [doc(1, "local")]);
+});
+
+test("a cached edit still detects and preserves a concurrent remote edit", async () => {
+  const h = harness();
+  await h.store.hydrate();
+  h.store.set(doc(1, "local"));
+  h.setRemote(doc(2, "remote"));
+  const reopened = h.makeStore();
+  await reopened.hydrate(true);
+  assert.equal(h.writes.length, 0);
+  await reopened.refresh();
+  assert.deepEqual(new Set(reopened.get().rows.map(row => row.id)), new Set(["local", "remote"]));
+  assert.equal(h.writes.length, 1);
+});

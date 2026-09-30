@@ -1,10 +1,11 @@
+import { registerDocumentRefresh } from "./sync-registry";
 import { getBlobStatus, loadJsonBlob, saveJsonBlob } from "@/lib/blob.functions";
 import { isNetworkFailure, registerSyncRetry } from "@/lib/offline";
 import { createStore, type ModuleStoreConfig } from "./module-store-core";
 export type { ModuleStore, ModuleStoreConfig, StorageInfo, StorageSyncStatus } from "./module-store-core";
 
 export function createModuleStore<T>(config: ModuleStoreConfig<T>) {
-  return createStore<T>(config, config.transport ?? {
+  const store = createStore<T>(config, config.transport ?? {
     status: () => getBlobStatus(),
     load: async () => {
       const result = await loadJsonBlob({ data: { pathname: config.blobPath } });
@@ -21,4 +22,8 @@ export function createModuleStore<T>(config: ModuleStoreConfig<T>) {
       return { ...result, value: result.value === undefined ? undefined : config.normalize(result.value) };
     },
   }, registerSyncRetry, isNetworkFailure);
+  if (typeof window !== "undefined") registerDocumentRefresh(config.blobPath, async () => {
+    if (store.getStorage().status !== "conflict") await store.refresh();
+  });
+  return { ...store, hydrate: () => store.hydrate(true) };
 }

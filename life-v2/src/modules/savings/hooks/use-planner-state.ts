@@ -51,7 +51,7 @@ export function usePlannerState() {
     getServerStorageInfo
   );
 
-  // Online-first: load planner state from the database (localStorage is offline cache only)
+  // Restore the cache; scheduled sync and Pusher reconcile it with the cloud.
   useEffect(() => {
     if (!hydrated) return;
     void hydratePlannerFromCloud();

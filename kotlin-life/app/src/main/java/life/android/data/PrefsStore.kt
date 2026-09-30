@@ -5,6 +5,10 @@ import android.content.Context
 class PrefsStore(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("life_prefs", Context.MODE_PRIVATE)
 
+    var lastScheduledSlot: Long
+        get() = prefs.getLong("last_scheduled_slot", -1)
+        set(value) { prefs.edit().putLong("last_scheduled_slot", value).commit() }
+
     var baseUrl: String
         get() = prefs.getString(BASE_URL, DEFAULT_BASE_URL)?.trim()?.ifEmpty { DEFAULT_BASE_URL } ?: DEFAULT_BASE_URL
         set(value) {

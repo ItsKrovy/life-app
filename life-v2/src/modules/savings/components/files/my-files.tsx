@@ -1,3 +1,4 @@
+import { subscribeSyncComplete } from "@/lib/sync-registry";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import {
   FileDown,
@@ -47,6 +48,7 @@ export function MyFiles({ state, chartElementId = "projection-chart" }: Props) {
   // Prefer live global storage status (header indicator); fall back until it hydrates
   const blobReady =
     storageInfo.blob?.connected === true ||
+    storageInfo.status === "cached" ||
     storageInfo.status === "synced" ||
     storageInfo.status === "syncing";
   const blobError =
@@ -63,13 +65,23 @@ export function MyFiles({ state, chartElementId = "projection-chart" }: Props) {
       }
       setListError(null);
       const res = await listBlobFiles({ data: {} });
-      if (res.ok) setFiles(res.files);
+      if (res.ok) {
+        setFiles(res.files);
+        try { localStorage.setItem("life:savings-files-v1", JSON.stringify(res.files)); }
+        catch { /* Cache is optional. */ }
+      }
       else setListError(res.error);
     });
   }, []);
 
   useEffect(() => {
-    refresh();
+    let cached = false;
+    try {
+      const saved = JSON.parse(localStorage.getItem("life:savings-files-v1") ?? "null");
+      if (Array.isArray(saved)) { setFiles(saved); cached = true; }
+    } catch { /* First use needs a file listing. */ }
+    if (!cached) refresh();
+    return subscribeSyncComplete(refresh);
   }, [refresh]);
 
   const showMsg = (m: string) => {
@@ -289,7 +301,7 @@ export function MyFiles({ state, chartElementId = "projection-chart" }: Props) {
           {blobReady ? (
             <span className="inline-flex items-center gap-1.5 text-emerald-400">
               <Cloud className="h-3.5 w-3.5" />
-              Cloud connected — exports go online first
+              {storageInfo.status === "cached" ? "Using saved data — exports will try the cloud" : "Cloud connected — exports go online first"}
             </span>
           ) : (
             <span className="inline-flex items-center gap-1.5 text-amber-400">

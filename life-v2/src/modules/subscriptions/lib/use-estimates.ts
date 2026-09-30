@@ -1,3 +1,4 @@
+import { subscribeSyncComplete } from "@/lib/sync-registry";
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { estimateBills } from "./fx.functions";
 import { subscriptionsStore } from "./store";
@@ -15,7 +16,14 @@ const entries = new WeakMap<SubscriptionsData, Entry>();
 function entryFor(data: SubscriptionsData): Entry {
   let entry = entries.get(data);
   if (!entry) {
-    entry = { value: null, updatedAt: 0, pending: null, listeners: new Set() };
+    let value: SubscriptionsData | null = null;
+    if (typeof window !== "undefined") {
+      try {
+        const saved = JSON.parse(localStorage.getItem("life:bill-estimates-v1") ?? "null");
+        if (saved?.input === JSON.stringify(data)) value = saved.value;
+      } catch { /* Cache unavailable. */ }
+    }
+    entry = { value, updatedAt: 0, pending: null, listeners: new Set() };
     entries.set(data, entry);
   }
   return entry;
@@ -24,7 +32,11 @@ function entryFor(data: SubscriptionsData): Entry {
 function refresh(data: SubscriptionsData, entry: Entry) {
   if (entry.pending || Date.now() - entry.updatedAt < 60_000) return;
   entry.pending = estimateBills({ data })
-    .then((value) => { entry.value = value; })
+    .then((value) => {
+      entry.value = value;
+      try { localStorage.setItem("life:bill-estimates-v1", JSON.stringify({ input: JSON.stringify(data), value })); }
+      catch { /* Storage may be full. */ }
+    })
     .catch(() => {
       entry.value = {
         ...(entry.value ?? data),
@@ -55,9 +67,8 @@ export function useEstimates(data: SubscriptionsData) {
   const value = useSyncExternalStore(subscribe, getSnapshot, serverEstimate);
   useEffect(() => {
     if (!ready) return;
-    refresh(data, entry);
-    const timer = setInterval(() => refresh(data, entry), 60_000);
-    return () => clearInterval(timer);
+    if (!entry.value) refresh(data, entry);
+    return subscribeSyncComplete(() => refresh(data, entry));
   }, [data, entry, ready]);
   return { data: value ?? data, isLoading: !value };
 }
