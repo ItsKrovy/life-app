@@ -463,12 +463,6 @@ export function DashboardPage() {
         />
       )}
 
-      <SpendingActivity
-        expenses={expenses}
-        currency={currency}
-        dailyLimit={dailyLimit}
-      />
-
       {(bills.next ||
         pendingLoans.length > 0 ||
         pendingWishes.length > 0) && (
@@ -508,6 +502,12 @@ export function DashboardPage() {
           />
         )}
       </div>
+
+      <SpendingActivity
+        expenses={expenses}
+        currency={currency}
+        dailyLimit={dailyLimit}
+      />
 
       <ResetWindowDialog
         open={resetOpen}
