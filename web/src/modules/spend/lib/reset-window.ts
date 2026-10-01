@@ -1,6 +1,6 @@
 import { format, startOfDay } from 'date-fns'
 import type { AppData } from '../types'
-import { hardLimitFromBalance, latestRevenue, survivalSnapshot } from './revenue'
+import { hardLimitFromBalance, latestRevenue, resolveSpendFrom, survivalSnapshot } from './revenue'
 import { spendableAmount } from './savings'
 import { recoveryDays, todayRecoveryDays, totalOnDate } from './stats'
 
@@ -126,6 +126,11 @@ export function resetSpendWindow(
 
   const revenue = {
     ...data.revenue,
+    windowBeforeReset: data.revenue.windowBeforeReset ?? {
+      spendFrom: format(resolveSpendFrom(data.revenue, data.expenses, now), 'yyyy-MM-dd'),
+      paydayKeep: data.revenue.paydayKeep,
+      dailyLimit: data.budget.dailyLimit,
+    },
     spendFrom: today,
     countSpendAfter: spendCutoffAfterExisting(data.expenses, now),
     paydayKeep: preview.newKeep > 0 ? preview.newKeep : undefined,
@@ -138,6 +143,35 @@ export function resetSpendWindow(
     budget: {
       ...data.budget,
       dailyLimit: preview.newDailyLimit,
+      updatedAt: now.toISOString(),
+    },
+  }
+}
+
+/** Restore the full cycle while keeping all expenses, including later spending. */
+export function canRestoreSpendWindow(data: AppData): boolean {
+  return Boolean(latestRevenue(data.revenue) && data.revenue.endDate &&
+    (data.revenue.windowBeforeReset || data.revenue.countSpendAfter || data.revenue.absorbedSpend))
+}
+
+export function restoreSpendWindow(data: AppData, now = new Date()): AppData {
+  if (!canRestoreSpendWindow(data)) return data
+  const original = data.revenue.windowBeforeReset
+  const revenue = {
+    ...data.revenue,
+    spendFrom: original?.spendFrom ?? latestRevenue(data.revenue)!.receivedOn,
+    paydayKeep: original?.paydayKeep,
+    absorbedSpend: undefined,
+    countSpendAfter: undefined,
+    windowBeforeReset: undefined,
+  }
+  const snapshot = survivalSnapshot(revenue, data.expenses, now)
+  return {
+    ...data,
+    revenue,
+    budget: {
+      ...data.budget,
+      dailyLimit: original?.dailyLimit ?? Math.max(0, Math.round(snapshot.baselineDaily)),
       updatedAt: now.toISOString(),
     },
   }

@@ -25,7 +25,7 @@ import {
   updateAppData,
 } from "../lib/storage";
 import { applyNewBalance } from "../lib/archive";
-import { resetSpendWindow } from "../lib/reset-window";
+import { resetSpendWindow, restoreSpendWindow } from "../lib/reset-window";
 import { spendStore } from "../lib/store";
 import {
   latestRevenue,
@@ -579,6 +579,12 @@ export function useSetSaveThisMonth() {
       };
     });
     return saveThisMonth;
+  });
+}
+
+export function useRestoreSpendWindow() {
+  return useStoreMutation(async () => {
+    await updateAppData((d) => restoreSpendWindow(d));
   });
 }
 

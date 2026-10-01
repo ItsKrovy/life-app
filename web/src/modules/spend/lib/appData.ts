@@ -127,6 +127,7 @@ export function normalizeAppData(raw: unknown): AppData {
         data.revenue.absorbedSpend > 0
           ? Math.round(data.revenue.absorbedSpend)
           : undefined,
+      windowBeforeReset: data.revenue?.windowBeforeReset,
       countSpendAfter:
         typeof data.revenue?.countSpendAfter === 'string' &&
         data.revenue.countSpendAfter
@@ -234,6 +235,7 @@ function normalizeCycleArchive(raw: unknown): CycleArchive | null {
         r.revenue.absorbedSpend > 0
           ? Math.round(r.revenue.absorbedSpend)
           : undefined,
+      windowBeforeReset: r.revenue?.windowBeforeReset,
       countSpendAfter:
         typeof r.revenue?.countSpendAfter === 'string' &&
         r.revenue.countSpendAfter

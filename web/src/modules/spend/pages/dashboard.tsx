@@ -40,6 +40,7 @@ import {
   useExpenses,
   useLoans,
   useResetSpendWindow,
+  useRestoreSpendWindow,
   useRevenue,
   useSelfTax,
   useSettings,
@@ -65,7 +66,7 @@ import {
   totalOnDate,
   trackingPace,
 } from "../lib/stats";
-import { canResetSpendWindow } from "../lib/reset-window";
+import { canResetSpendWindow, canRestoreSpendWindow } from "../lib/reset-window";
 import { DEFAULT_PAYDAY } from "../types";
 
 export function DashboardPage() {
@@ -85,6 +86,7 @@ export function DashboardPage() {
 
   const { data: subscriptions, isLoading: estimatesLoading } = useEstimates(rawSubscriptions);
   const resetWindow = useResetSpendWindow();
+  const restoreWindow = useRestoreSpendWindow();
   const [resetOpen, setResetOpen] = useState(false);
   const [expenseOpen, setExpenseOpen] = useState(false);
   const [foreseeDay, setForeseeDay] = useState(1);
@@ -444,9 +446,22 @@ export function DashboardPage() {
         notice={overviewNotice}
         action={
           openReset && !isForeseeMode ? (
-            <button type="button" className="btn ghost" onClick={openReset}>
-              Reset window
-            </button>
+            <>
+              <button type="button" className="btn ghost" onClick={openReset}>
+                Reset window
+              </button>
+              {appData && canRestoreSpendWindow(appData) && (
+                <button
+                  type="button"
+                  className="btn ghost"
+                  disabled={restoreWindow.isPending || resetWindow.isPending}
+                  title="Count spending from the beginning of the cycle through the same end date"
+                  onClick={() => { void restoreWindow.mutateAsync(); }}
+                >
+                  {restoreWindow.isPending ? "Restoring…" : "Restore full cycle"}
+                </button>
+              )}
+            </>
           ) : undefined
         }
       />

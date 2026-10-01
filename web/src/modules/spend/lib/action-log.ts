@@ -547,7 +547,9 @@ export function diffActionLogs(
         type: "cycle_window_reset",
         source,
         cycleId: nextCycleId,
-        title: "Spend window reset",
+        title: prev.revenue.countSpendAfter && !next.revenue.countSpendAfter
+          ? "Full cycle restored"
+          : "Spend window reset",
         detail: next.revenue.spendFrom
           ? `Spend from ${formatDay(next.revenue.spendFrom)}`
           : undefined,

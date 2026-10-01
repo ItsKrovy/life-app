@@ -111,6 +111,12 @@ export interface RevenueConfig {
    * this, so same-day overspend after a reset does not count twice.
    */
   countSpendAfter?: string
+  /** Original planning settings before the first live-window reset. */
+  windowBeforeReset?: {
+    spendFrom: string
+    paydayKeep?: number
+    dailyLimit: number
+  }
 }
 
 export interface AppSettings {

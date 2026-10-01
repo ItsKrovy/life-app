@@ -12,7 +12,7 @@ import {
   todayRecoveryDays,
   totalOnDate,
 } from "./stats";
-import { resetSpendWindow, resetWindowPreview } from "./reset-window";
+import { canRestoreSpendWindow, restoreSpendWindow, resetSpendWindow, resetWindowPreview } from "./reset-window";
 import { survivalSnapshot } from "./revenue";
 import { createDefaultAppData, type AppData, type RevenueEntry } from "../types";
 
@@ -189,6 +189,40 @@ checks.push(
     "pre-reset spend is out of the live window",
     liveWindowExpenses(resetNoKeep.expenses, resetNoKeep.revenue).length === 0,
   ],
+);
+
+const originalCycle = {
+  ...overspent,
+  revenue: { ...overspent.revenue, paydayKeep: 20_000 },
+  budget: { ...overspent.budget, dailyLimit: 28_000 },
+};
+const firstReset = resetSpendWindow(originalCycle, { paydayKeep: 100_000, now });
+const laterSpend = addExpense(firstReset, {
+  amount: 10_000, category: "food", note: "later", date: "2026-08-02",
+  createdAt: "2026-08-02T12:00:00.000Z",
+}, new Date("2026-08-02T12:00:00.000Z")).data;
+const secondReset = resetSpendWindow(laterSpend, {
+  paydayKeep: 50_000, now: new Date("2026-08-03T12:00:00.000Z"),
+});
+const restored = restoreSpendWindow(normalizeAppData(secondReset), new Date("2026-08-03T12:00:00.000Z"));
+const restoredSnapshot = survivalSnapshot(restored.revenue, restored.expenses, new Date("2026-08-03T12:00:00.000Z"));
+const legacyReset = { ...resetNoKeep, revenue: { ...resetNoKeep.revenue, windowBeforeReset: undefined } };
+const legacyRestored = restoreSpendWindow(legacyReset, now);
+checks.push(
+  ["reset can be restored", canRestoreSpendWindow(firstReset)],
+  ["multiple resets restore the original start", restored.revenue.spendFrom === "2026-08-01"],
+  ["restoring keeps the end date", restored.revenue.endDate === originalCycle.revenue.endDate],
+  ["restoring keeps expenses added after reset", restored.expenses.length === laterSpend.expenses.length],
+  ["restoring includes both earlier and later spending", restoredSnapshot.spentThisCycle === 100_000],
+  ["restoring restores the original keep", restored.revenue.paydayKeep === 20_000],
+  ["restoring restores the original daily limit", restored.budget.dailyLimit === 28_000],
+  ["restoring counts spending only once", restoredSnapshot.remaining === 180_000],
+  ["restoring keeps self-tax", restored.selfTax.accrued === laterSpend.selfTax.accrued],
+  ["restored window no longer offers restore", !canRestoreSpendWindow(restored)],
+  ["restoring an untouched cycle is a no-op", restoreSpendWindow(originalCycle, now) === originalCycle],
+  ["legacy reset restores cycle start", legacyRestored.revenue.spendFrom === "2026-08-01"],
+  ["legacy reset recalculates original limit", legacyRestored.budget.dailyLimit === 30_000],
+  ["legacy reset includes pre-reset expenses", survivalSnapshot(legacyRestored.revenue, legacyRestored.expenses, now).spentThisCycle === 90_000],
 );
 
 let failed = 0;
