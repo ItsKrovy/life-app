@@ -453,7 +453,7 @@ export function SubscriptionsPage() {
                           onClick={() => {
                             const occurrence = occurrenceId(p.billId, p.dueDate);
                             store.set((prev) => undoPayment(prev, p.id));
-                            if (bill?.essential) {
+                            if (bill?.essential || spendStore.get().expenses.some((expense) => expense.billOccurrenceId === occurrence)) {
                               spendStore.set((prev) => releaseEssentialCharge(prev, occurrence));
                             }
                           }}

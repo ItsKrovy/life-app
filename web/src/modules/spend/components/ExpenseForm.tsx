@@ -1,6 +1,11 @@
+import { Link } from '@tanstack/react-router'
+import { subscriptionsStore } from '@/modules/subscriptions/lib/store'
+import { billAmount, occurrenceId, unpaidSchedules } from '@/modules/subscriptions/lib/calc'
+import { servicePeriod } from '@/modules/subscriptions/lib/period'
+import { suggestedExpenseBills } from '../lib/link-expense-bill'
 import { format } from 'date-fns'
 import { Plus, Save, X } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { useState, useSyncExternalStore, type FormEvent } from 'react'
 import {
   SPEND_CATEGORIES,
   isTrackingEnabled,
@@ -12,6 +17,7 @@ import {
   useSelfTax,
   useSettings,
   useUpdateExpense,
+  useLinkExpenseToBill,
 } from '../hooks/useFinance'
 import { formatShortAmount } from '../lib/format'
 import { selfTaxOnAmount } from '../lib/selfTax'
@@ -25,6 +31,11 @@ interface ExpenseFormProps {
 export function ExpenseForm({ initial, onDone, compact }: ExpenseFormProps) {
   const add = useAddExpense()
   const update = useUpdateExpense()
+  const linkBill = useLinkExpenseToBill()
+  const bills = useSyncExternalStore(subscriptionsStore.subscribe, subscriptionsStore.get, subscriptionsStore.getServer)
+  const [selectedBill, setSelectedBill] = useState('')
+  const [rejected, setRejected] = useState<string[]>([])
+  const linked = Boolean(initial?.billOccurrenceId)
   const { data: settings } = useSettings()
   const { data: selfTax } = useSelfTax()
   const currency = settings?.currency ?? 'MNT'
@@ -61,6 +72,11 @@ export function ExpenseForm({ initial, onDone, compact }: ExpenseFormProps) {
 
     try {
       if (isEdit && initial) {
+        const chosen = unpaidSchedules(bills).find((bill) => occurrenceId(bill.id, bill.nextDue) === selectedBill)
+        if (selectedBill && category === 'bills' && !chosen) throw new Error('This bill changed. Select it again.')
+        if (chosen && category === 'bills') {
+          await linkBill.mutateAsync({ id: initial.id, amount: num, category, note, date, billId: chosen.id, dueDate: chosen.nextDue })
+        } else {
         await update.mutateAsync({
           id: initial.id,
           amount: num,
@@ -68,6 +84,7 @@ export function ExpenseForm({ initial, onDone, compact }: ExpenseFormProps) {
           note,
           date,
         })
+        }
         onDone?.()
       } else {
         const result = await add.mutateAsync({
@@ -85,12 +102,17 @@ export function ExpenseForm({ initial, onDone, compact }: ExpenseFormProps) {
         window.setTimeout(() => setJustSaved(false), 2800)
         onDone?.()
       }
-    } catch {
-      setError('Could not save expense')
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Could not save expense')
     }
   }
 
-  const pending = add.isPending || update.isPending
+  const pending = add.isPending || update.isPending || linkBill.isPending
+  const candidates = suggestedExpenseBills(bills, Number(amount), date).filter((bill) => !rejected.includes(occurrenceId(bill.id, bill.nextDue)))
+  const suggestion = candidates[0]
+  const allBills = unpaidSchedules(bills)
+  const period = suggestion ? servicePeriod(suggestion) : null
+  const resetMatch = () => { setSelectedBill(''); setRejected([]) }
   const typedAmount = Number(amount)
   const thisTax =
     !isEdit && Number.isFinite(typedAmount)
@@ -123,10 +145,10 @@ export function ExpenseForm({ initial, onDone, compact }: ExpenseFormProps) {
             step={currency === 'MNT' ? '100' : '0.01'}
             placeholder={currency === 'MNT' ? '50000' : '0.00'}
             value={amount}
-            onChange={(e) => setAmount(e.target.value)}
+            onChange={(e) => { setAmount(e.target.value); resetMatch() }}
             autoFocus={!isEdit && tracking}
             required
-            disabled={!isEdit && !tracking}
+            disabled={linked || (!isEdit && !tracking)}
           />
         </div>
         {!isEdit && thisTax > 0 && (
@@ -155,7 +177,8 @@ export function ExpenseForm({ initial, onDone, compact }: ExpenseFormProps) {
                     }
                   : undefined
               }
-              onClick={() => setCategory(c.id)}
+              disabled={linked}
+              onClick={() => { setCategory(c.id); resetMatch() }}
             >
               <span>{c.emoji}</span>
               <span>{c.label}</span>
@@ -163,6 +186,30 @@ export function ExpenseForm({ initial, onDone, compact }: ExpenseFormProps) {
           ))}
         </div>
       </div>
+
+      {isEdit && category === 'bills' && !linked && (
+        <div className="form-row">
+          <label htmlFor="expense-bill">Link to bill (optional)</label>
+          {!selectedBill && suggestion && currency === 'MNT' && (
+            <div>
+              <p>Is this bill what you meant: <strong>{suggestion.name}</strong>?</p>
+              <p className="form-hint">₮{billAmount(suggestion).toLocaleString()} · Due {suggestion.nextDue}
+                {period ? ` · Service ${period.start} – ${period.end}` : ''}</p>
+              <button type="button" className="btn ghost" onClick={() => setSelectedBill(occurrenceId(suggestion.id, suggestion.nextDue))}>Yes, link this bill</button>
+              <button type="button" className="btn ghost" onClick={() => setRejected([...rejected, occurrenceId(suggestion.id, suggestion.nextDue)])}>No, show another</button>
+            </div>
+          )}
+          {!selectedBill && (!suggestion || currency !== 'MNT') && <p className="form-hint">No matching bills found. Add a bill, select another bill, or keep as ordinary spending.</p>}
+          <select id="expense-bill" value={selectedBill} disabled={currency !== 'MNT'} onChange={(e) => setSelectedBill(e.target.value)}>
+            <option value="">Keep as ordinary spending</option>
+            {allBills.map((bill) => <option key={occurrenceId(bill.id, bill.nextDue)} value={occurrenceId(bill.id, bill.nextDue)}>{bill.name} · due {bill.nextDue}</option>)}
+          </select>
+          {currency !== 'MNT' && <p className="form-hint">Bill linking requires an expense in MNT.</p>}
+          {selectedBill && <p className="form-hint">Saving marks this bill paid. {allBills.find((bill) => occurrenceId(bill.id, bill.nextDue) === selectedBill)?.essential ? 'This expense draws the reserved fund and stays out of your spending limit.' : 'This expense still counts toward your spending limit.'}</p>}
+          <Link to="/$module" params={{ module: 'subscriptions' }}>Add or manage bills</Link>
+        </div>
+      )}
+      {linked && <p className="form-hint">Linked bill payment. To change the amount, date, or bill, undo the payment in Bills first.</p>}
 
       <div className="form-grid-2">
         <div className="form-row">
@@ -172,7 +219,8 @@ export function ExpenseForm({ initial, onDone, compact }: ExpenseFormProps) {
             type="date"
             value={date}
             max={format(new Date(), 'yyyy-MM-dd')}
-            onChange={(e) => setDate(e.target.value)}
+            disabled={linked}
+            onChange={(e) => { setDate(e.target.value); resetMatch() }}
             required
           />
         </div>

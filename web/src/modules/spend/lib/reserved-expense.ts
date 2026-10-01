@@ -78,11 +78,12 @@ export function applyEssentialCharge(data: AppData, charge: EssentialCharge): Ap
 export function releaseEssentialCharge(data: AppData, occurrenceId: string): AppData {
   const existing = data.expenses.find((expense) => expense.billOccurrenceId === occurrenceId);
   if (!existing) return data;
-  if (existing.smsKey) {
+  if (existing.smsKey || existing.billLinkedExpense) {
     const patched: Expense = { ...existing, kind: "spend", category: existing.category };
+    delete patched.billLinkedExpense;
     delete patched.billId;
     delete patched.billOccurrenceId;
-    const selfTax = isTaxableExpense(patched)
+    const selfTax = isReservedExpense(existing) && isTaxableExpense(patched)
       ? collectSelfTax(resolveSelfTax(data.selfTax), existing.amount)
       : resolveSelfTax(data.selfTax);
     const taxedAmount = isTaxableExpense(patched) ? existing.amount : undefined;

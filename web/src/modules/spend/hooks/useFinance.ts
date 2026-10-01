@@ -45,6 +45,9 @@ import {
 } from "../lib/selfTax";
 import { createLoan } from "../lib/loans";
 import { createWish } from "../lib/wishes";
+import { subscriptionsStore } from "@/modules/subscriptions/lib/store";
+import { recordPayment } from "@/modules/subscriptions/lib/calc";
+import { linkExpenseToBill } from "../lib/link-expense-bill";
 import { markExpenseAsSavings } from "../lib/reclassify-expense";
 
 function uid(): string {
@@ -198,6 +201,24 @@ export function useClearSelfTax() {
       };
     });
     return cleared;
+  });
+}
+
+export function useLinkExpenseToBill() {
+  return useStoreMutation(async (input: {
+    id: string; amount: number; category: CategoryId; note: string; date: string;
+    billId: string; dueDate: string;
+  }) => {
+    const bills = subscriptionsStore.get();
+    const bill = bills.bills.find((b) => b.id === input.billId);
+    if (!bill || bill.paused || bill.nextDue !== input.dueDate) {
+      throw new Error("This bill changed. Select it again.");
+    }
+    const nextBills = recordPayment(bills, bill.id, input.amount, input.date, input.dueDate, bill.conversion);
+    if (nextBills === bills) throw new Error("This bill is already paid.");
+    await updateAppData((data) => linkExpenseToBill(data, input, bill));
+    subscriptionsStore.set(nextBills);
+    return input.id;
   });
 }
 

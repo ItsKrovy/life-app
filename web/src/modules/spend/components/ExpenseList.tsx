@@ -4,6 +4,7 @@ import { Pencil, PiggyBank, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import {
   getCategory,
+  isReservedExpense,
   isSavingsExpense,
   isSelfTaxExpense,
   type Expense,
@@ -114,6 +115,7 @@ export function ExpenseList({
         <ul className="expense-list">
           {filtered.map((e) => {
             const cat = getCategory(e.category)
+            const reserved = isReservedExpense(e)
             const savings = isSavingsExpense(e)
             const selfTax = isSelfTaxExpense(e)
             return (
@@ -135,6 +137,8 @@ export function ExpenseList({
                 <div className="expense-meta">
                   <div className="expense-title">
                     {e.note || cat.label}
+                    {reserved && <span className="savings-badge">Essential bill · Not spending</span>}
+                    {e.billOccurrenceId && !reserved && <span className="self-tax-badge">Bill payment</span>}
                     {savings && (
                       <span className="savings-badge">Not spending</span>
                     )}
@@ -143,7 +147,9 @@ export function ExpenseList({
                     )}
                   </div>
                   <div className="expense-sub">
-                    {selfTax
+                    {reserved
+                      ? 'Reserved Fund · excluded from spending totals'
+                      : selfTax
                       ? 'Self-tax · sent to savings'
                       : savings
                         ? 'Savings transfer · excluded from spending totals'
@@ -163,7 +169,7 @@ export function ExpenseList({
                           className="icon-btn savings-action"
                           aria-label="Mark as savings"
                           title="Mark as savings"
-                          disabled={markAsSavings.isPending}
+                          disabled={markAsSavings.isPending || Boolean(e.billOccurrenceId)}
                           onClick={() => {
                             if (
                               confirm(
@@ -191,6 +197,8 @@ export function ExpenseList({
                       type="button"
                       className="icon-btn danger"
                       aria-label="Delete"
+                      disabled={Boolean(e.billOccurrenceId)}
+                      title={e.billOccurrenceId ? "Undo the payment in Bills before deleting this expense" : "Delete"}
                       onClick={() => {
                         if (savings) {
                           if (

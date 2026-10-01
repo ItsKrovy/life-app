@@ -320,8 +320,8 @@ function normalizeExpense(raw: Expense): Expense {
       typeof raw.smsKey === 'string' && raw.smsKey
         ? raw.smsKey
         : undefined,
-    billId: isReserved ? billId : undefined,
-    billOccurrenceId: isReserved ? billOccurrenceId : undefined,
+    billId: !isSavings && !isSelfTax ? billId : undefined,
+    billOccurrenceId: !isSavings && !isSelfTax ? billOccurrenceId : undefined,
   }
 }
 

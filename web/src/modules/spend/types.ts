@@ -37,6 +37,8 @@ export interface Expense {
   /** Stable id from a bank SMS so MacroDroid retries do not double-log. */
   smsKey?: string
   /** Essential bill this charge drew from the reserved fund. */
+  /** Existing expense manually linked to a bill; keep it when undoing payment. */
+  billLinkedExpense?: boolean
   billId?: string
   /** Occurrence identity JSON.stringify([billId, dueDate]). */
   billOccurrenceId?: string
