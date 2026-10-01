@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { format } from "date-fns";
+import { calendarDateInTimeZone } from "@/lib/timezone";
 import {
   ArrowDownLeft,
   Bell,
@@ -31,7 +32,7 @@ function ReminderRow({
   onComplete: (message: string) => void;
   onSkip: (message: string) => void;
 }) {
-  const [amount, setAmount] = useState("");
+  const [amount, setAmount] = useState(() => reminder.kind === "interest" ? String(reminder.suggestedAmount) : "");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const [creditDate, setCreditDate] = useState(() => format(new Date(), "yyyy-MM-dd"));
@@ -72,14 +73,14 @@ function ReminderRow({
         <div>
           <strong>
             {interest
-              ? "A new month. A little more growth."
+              ? "Hey, it’s a new month!"
               : "Pay yourself first."}
           </strong>
           <span className="v2-reminder-period">{reminder.label}</span>
         </div>
         <p>
           {interest
-            ? `Does this match your bank? Earning period ${reminder.earningMonth}. Gross ${formatMoney(reminder.estimatedGross ?? 0, currency)} · estimated tax ${formatMoney(reminder.estimatedTax ?? 0, currency)} · expected net credit ${formatMoney(reminder.estimatedNet ?? 0, currency)}. Enter the actual net credit; tax will not be deducted again.`
+            ? `Please enter or correct last month’s interest amount after tax (10% already deducted). Earning period ${reminder.earningMonth}. Gross ${formatMoney(reminder.estimatedGross ?? 0, currency)} · estimated tax ${formatMoney(reminder.estimatedTax ?? 0, currency)} · expected net credit ${formatMoney(reminder.estimatedNet ?? 0, currency)}. Enter the actual net credit; tax will not be deducted again.`
             : `Have you sent ${formatMoney(reminder.suggestedAmount, currency)} to savings? That's this cycle's savings percent plus self-tax.`}
         </p>
       </div>
@@ -165,7 +166,7 @@ const subscribeDate = (listener: () => void) => {
     window.removeEventListener("focus", listener);
   };
 };
-const getDate = () => format(new Date(), "yyyy-MM-dd");
+const getDate = () => calendarDateInTimeZone();
 
 export function SavingsReminders() {
   const { data, isLoading } = useAppData();

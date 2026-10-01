@@ -181,7 +181,7 @@ export function createDefaultSettings(): PlannerSettings {
     interestAccrualRules: {
       dayCountBasis: 365,
       roundDaily: true,
-      includeToday: true,
+      includeToday: false,
       transactionEligibleSameDay: true,
       timezone: "Asia/Ulaanbaatar",
     },
@@ -261,6 +261,7 @@ export function normalizePlannerSettings(raw: unknown): PlannerSettings {
     interestAccrualRules: {
       ...defaults.interestAccrualRules,
       ...(s.interestAccrualRules ?? {}),
+      includeToday: false,
       dayCountBasis:
         s.interestAccrualRules?.dayCountBasis === 366 ? 366 : 365,
       timezone:

@@ -87,11 +87,11 @@ export function calculateMonthlyAccrual(
   const monthEnd = endOfMonth(monthStart);
   const today = asDate(asOf);
   const through = isBefore(today, monthEnd) ? today : monthEnd;
-  const includedThrough = settings.interestAccrualRules.includeToday
+  const includedThrough = settings.interestAccrualRules.includeToday || isAfter(today, monthEnd)
     ? through
     : addDays(through, -1);
   const baseline = settings.interestBaselines
-    .filter((row) => row.month === month && row.accruedThrough.slice(0, 7) === month)
+    .filter((row) => row.month === month && row.accruedThrough <= iso(includedThrough))
     .sort((a, b) => a.updatedAt.localeCompare(b.updatedAt))
     .at(-1);
   const opening = settings.accrualOpeningBalance;
@@ -114,9 +114,9 @@ export function calculateMonthlyAccrual(
         : "Set a confirmed opening balance and effective date to calculate historical interest.",
       baseline,
       daysCalculated: 0,
-      grossAccrued: baseline ? grossFromBaseline(baseline, settings.taxRate) : null,
-      estimatedTax: baseline ? round2(grossFromBaseline(baseline, settings.taxRate) - (baseline.kind === "net" ? baseline.amount : netAfterTax(baseline.amount, settings.taxRate))) : null,
-      netAccrued: baseline ? (baseline.kind === "net" ? baseline.amount : netAfterTax(baseline.amount, settings.taxRate)) : null,
+      grossAccrued: baseline ? grossFromBaseline(baseline, settings.taxRate) : isBefore(includedThrough, monthStart) ? 0 : null,
+      estimatedTax: baseline ? round2(grossFromBaseline(baseline, settings.taxRate) - (baseline.kind === "net" ? baseline.amount : netAfterTax(baseline.amount, settings.taxRate))) : isBefore(includedThrough, monthStart) ? 0 : null,
+      netAccrued: baseline ? (baseline.kind === "net" ? baseline.amount : netAfterTax(baseline.amount, settings.taxRate)) : isBefore(includedThrough, monthStart) ? 0 : null,
       projectedGross: null,
       projectedTax: null,
       projectedNet: null,

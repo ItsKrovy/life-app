@@ -164,8 +164,8 @@ checks.push(
     savingsSnap?.dailyInterest === 456.12,
   ],
   [
-    "mobile monthly value is earned-to-date from daily balances",
-    savingsSnap?.monthlyGrossInterest === 3_192.84,
+    "mobile monthly value includes only completed bank days",
+    savingsSnap?.monthlyGrossInterest === 2_736.72,
   ],
 );
 

@@ -185,3 +185,18 @@ test("different offline periods and ordinary deposits merge without losing contr
   assert.equal(merged.totalInterestEarned, 32000);
   assert.equal(merged.depositHistory.length, 3);
 });
+
+test("monthly review includes the last night and suggests the credit after ten percent tax", () => {
+  const reminders = pendingSavingsReminders(data, {
+    ...settings,
+    annualRate: 12,
+    taxRate: 10,
+    accrualOpeningBalance: { amount: 1_632_000, effectiveDate: "2026-09-01" },
+    interestBaselines: [{ month: "2026-09", amount: 15_559.95, kind: "gross", accruedThrough: "2026-09-29", updatedAt: "2026-09-30T00:00:00Z" }],
+  }, now("2026-10-01"));
+  const review = reminders.find((row) => row.kind === "interest")!;
+  assert.equal(review.estimatedGross, 16_096.5);
+  assert.equal(review.suggestedAmount, 14_486.85);
+  const saved = recordSavingsReminder(settings, review, review.suggestedAmount, "2026-10-01");
+  assert.equal(saved.balance, settings.balance + 14_486.85);
+});

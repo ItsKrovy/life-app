@@ -6,11 +6,13 @@ import {
 } from "./reminders";
 
 export function initializeSavingsReminders(month: string) {
-  setPlannerSettings((settings) =>
-    settings.reminderStartMonth
-      ? settings
-      : { ...settings, reminderStartMonth: month },
-  );
+  setPlannerSettings((settings) => {
+    if (settings.reminderStartMonth) return settings;
+    const trackedMonths = [month, ...settings.interestBaselines.map((row) => row.month)];
+    if (settings.accrualOpeningBalance)
+      trackedMonths.push(settings.accrualOpeningBalance.effectiveDate.slice(0, 7));
+    return { ...settings, reminderStartMonth: trackedMonths.sort()[0] };
+  });
 }
 
 export function completeSavingsReminder(

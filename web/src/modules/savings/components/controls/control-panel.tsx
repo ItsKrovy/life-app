@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { Settings2, RotateCcw } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -97,7 +98,7 @@ export function ControlPanel({ state }: Props) {
         </div>
 
         <Field label="Current balance (₮)">
-          <Input
+          <CommittedInput
             type="number"
             step="0.01"
             value={settings.balance}
@@ -114,7 +115,7 @@ export function ControlPanel({ state }: Props) {
             </p>
           </div>
           <Field label="Accumulated interest (₮)">
-            <Input
+            <CommittedInput
               type="number"
               min="0"
               step="0.01"
@@ -128,13 +129,13 @@ export function ControlPanel({ state }: Props) {
             <span className="font-medium tabular-nums text-emerald-300">
               {formatMNT(currentDailyInterest)}
             </span>
-            <span className="text-zinc-500"> · added automatically every night at 00:00 Ulaanbaatar time</span>
+            <span className="text-zinc-500"> · counts completed bank days; the new month starts at zero</span>
           </div>
         </div>
 
         <Field label="Savings account number">
           <div className="flex items-center gap-2">
-            <Input
+            <CommittedInput
               type="text"
               inputMode="numeric"
               autoComplete="off"
@@ -190,7 +191,7 @@ export function ControlPanel({ state }: Props) {
         </Field>
 
         <Field label="Tax rate %">
-          <Input
+          <CommittedInput
             type="number"
             step="0.1"
             value={settings.taxRate}
@@ -199,7 +200,7 @@ export function ControlPanel({ state }: Props) {
         </Field>
 
         <Field label="Birthday">
-          <Input
+          <CommittedInput
             type="date"
             value={settings.birthday}
             onChange={(e) => update("birthday", e.target.value)}
@@ -228,7 +229,7 @@ export function ControlPanel({ state }: Props) {
         </div>
 
         <Field label="Extra monthly deposit (₮)">
-          <Input
+          <CommittedInput
             type="number"
             step="1000"
             value={settings.monthlyContribution}
@@ -238,7 +239,7 @@ export function ControlPanel({ state }: Props) {
 
         <div className="grid grid-cols-2 gap-3">
           <Field label="Contribution start">
-            <Input
+            <CommittedInput
               type="date"
               value={settings.contributionStartDate ?? ""}
               onChange={(e) =>
@@ -247,7 +248,7 @@ export function ControlPanel({ state }: Props) {
             />
           </Field>
           <Field label="Contribution ends">
-            <Input
+            <CommittedInput
               type="date"
               value={settings.contributionEndDate ?? ""}
               min={settings.contributionStartDate ?? undefined}
@@ -259,7 +260,7 @@ export function ControlPanel({ state }: Props) {
         </div>
 
         <Field label="Inflation rate %">
-          <Input
+          <CommittedInput
             type="number"
             step="0.1"
             value={settings.inflationRate}
@@ -278,4 +279,15 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
       {children}
     </div>
   );
+}
+
+// Keep typing local; persist and recalculate only after editing finishes.
+function CommittedInput({ value, onChange, onBlur, ...props }: React.ComponentProps<typeof Input>) {
+  const [draft, setDraft] = useState(value ?? "");
+  useEffect(() => setDraft(value ?? ""), [value]);
+  return <Input {...props} value={draft} onChange={(event) => setDraft(event.target.value)}
+    onBlur={(event) => {
+      if (String(value ?? "") !== event.target.value) onChange?.(event);
+      onBlur?.(event);
+    }} onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }} />;
 }

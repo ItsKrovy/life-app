@@ -3,7 +3,6 @@ import {
   differenceInCalendarDays,
   format,
   startOfMonth,
-  endOfMonth,
 } from "date-fns";
 import type { AppData } from "@/modules/spend/types";
 import {
@@ -54,7 +53,7 @@ export function pendingSavingsReminders(
     const estimate = calculateMonthlyAccrual(
       settings,
       month,
-      format(endOfMonth(cursor), "yyyy-MM-dd"),
+      format(addMonths(cursor, 1), "yyyy-MM-01"),
     );
     add({
       id: `reminder:interest:${month}`,

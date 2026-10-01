@@ -6,6 +6,7 @@ import { calculateMonthlyAccrual } from "./interest-accrual";
 function settings(overrides: Partial<PlannerSettings> = {}): PlannerSettings {
   return {
     ...createDefaultSettings(),
+    interestAccrualRules: { ...createDefaultSettings().interestAccrualRules, includeToday: true },
     annualRate: 12,
     taxRate: 10,
     accrualOpeningBalance: { amount: 1_632_000, effectiveDate: "2026-09-01" },
@@ -89,6 +90,7 @@ test("rate changes and a 366-day convention apply by effective date", () => {
       interestAccrualRules: {
         ...createDefaultSettings().interestAccrualRules,
         dayCountBasis: 366,
+        includeToday: true,
       },
     }),
     "2024-02",
@@ -126,4 +128,19 @@ test("incomplete history is explicit and credited interest stays separately iden
   );
   assert.equal(credited.creditedNet, 1_000);
   assert.equal(credited.creditedDate, "2026-10-03");
+});
+
+test("completed-day accrual resets on the first and includes the final day in last month's review", () => {
+  const state = settings({ interestAccrualRules: createDefaultSettings().interestAccrualRules });
+  const first = calculateMonthlyAccrual(state, "2026-10", "2026-10-01");
+  assert.equal(first.grossAccrued, 0);
+  assert.equal(first.netAccrued, 0);
+  assert.equal(first.daysCalculated, 0);
+  const closed = calculateMonthlyAccrual(state, "2026-09", "2026-10-01");
+  assert.equal(closed.daysCalculated, 30);
+  assert.equal(closed.grossAccrued, 16096.5);
+  assert.equal(closed.netAccrued, 14486.85);
+  const second = calculateMonthlyAccrual(state, "2026-10", "2026-10-02");
+  assert.equal(second.daysCalculated, 1);
+  assert.equal(second.grossAccrued, 536.55);
 });

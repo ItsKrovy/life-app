@@ -26,6 +26,7 @@ import {
 } from "@/modules/savings/lib/calc";
 import { calculateMonthlyAccrual } from "@/modules/savings/lib/interest-accrual";
 import { format } from "date-fns";
+import { calendarDateInTimeZone } from "@/lib/timezone";
 
 const subscribeHydrated = () => () => {};
 const getHydratedClient = () => true;
@@ -100,10 +101,17 @@ export function usePlannerState() {
     [baseInput]
   );
 
+  const [today, setToday] = useState(() => calendarDateInTimeZone(settings.interestAccrualRules.timezone));
+  useEffect(() => {
+    const refresh = () => setToday(calendarDateInTimeZone(settings.interestAccrualRules.timezone));
+    refresh();
+    const timer = window.setInterval(refresh, 30_000);
+    window.addEventListener("focus", refresh);
+    return () => { window.clearInterval(timer); window.removeEventListener("focus", refresh); };
+  }, [settings.interestAccrualRules.timezone]);
   const interestAccrual = useMemo(() => {
-    const today = format(new Date(), "yyyy-MM-dd");
     return calculateMonthlyAccrual(settings, today.slice(0, 7), today);
-  }, [settings]);
+  }, [settings, today]);
 
   const activeScenarios = useMemo(
     () =>

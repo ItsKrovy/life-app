@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Calculator, Zap, History, RotateCcw, Trash2 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -34,7 +34,7 @@ export function Playground({ state }: Props) {
 
   const goalNum = Number(String(goal).replace(/,/g, "").trim());
   const hasGoal = Number.isFinite(goalNum) && goalNum > 0;
-  const needed = hasGoal ? goalMonthly(goalNum) : 0;
+  const needed = useMemo(() => hasGoal ? goalMonthly(goalNum) : 0, [hasGoal, goalNum, goalMonthly]);
 
   const playgroundActive =
     settings.monthlyContribution !== REAL_ACCOUNT.monthlyContribution ||

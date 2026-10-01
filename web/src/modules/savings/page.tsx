@@ -1,5 +1,6 @@
 "use client";
 
+import { SavingsReminders } from "@/modules/spend/components/SavingsReminders";
 import { BalanceCard } from "@/modules/savings/components/dashboard/balance-card";
 import { ImportantCard } from "@/modules/savings/components/dashboard/important-card";
 import { InterestCards } from "@/modules/savings/components/dashboard/interest-cards";
@@ -42,6 +43,7 @@ export function SavingsPage({}: ModulePageProps) {
           </p>
         </div>
       </header>
+      <div className="spend-module"><SavingsReminders /></div>
       <BalanceCard
         balance={state.settings.balance}
         projection={state.baseProjection}
