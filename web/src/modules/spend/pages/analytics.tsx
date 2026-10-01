@@ -5,7 +5,9 @@ import {
   startOfMonth,
   subDays,
 } from 'date-fns'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, useSyncExternalStore } from 'react'
+import { useEstimates } from '@/modules/subscriptions/lib/use-estimates'
+import { subscriptionsStore } from '@/modules/subscriptions/lib/store'
 import { CategoryChart } from '../components/CategoryChart'
 import { PaceBanner } from '../components/PaceBanner'
 import { StatCard } from '../components/StatCard'
@@ -18,7 +20,7 @@ import {
   useSettings,
 } from '../hooks/useFinance'
 import { formatMoney, pluralDays } from '../lib/format'
-import { survivalSnapshot } from '../lib/revenue'
+import { survivalWithBillHold } from '../lib/bill-hold'
 import {
   biggestExpense,
   categoryBreakdown,
@@ -42,12 +44,19 @@ export function AnalyticsPage() {
   const { data: budget } = useBudget()
   const { data: revenueConfig } = useRevenue()
   const currency = settings?.currency ?? 'MNT'
+  const rawSubscriptions = useSyncExternalStore(
+    subscriptionsStore.subscribe,
+    subscriptionsStore.get,
+    subscriptionsStore.getServer,
+  )
+  const { data: subscriptions } = useEstimates(rawSubscriptions)
   const [range, setRange] = useState<7 | 14 | 30 | 90>(30)
   const now = useMemo(() => new Date(), [])
-  const survival = survivalSnapshot(
+  const survival = survivalWithBillHold(
     revenueConfig ?? { payday: DEFAULT_PAYDAY, entries: [] },
     expenses,
     now,
+    subscriptions,
   )
   const dailyLimit =
     budget && budget.dailyLimit > 0

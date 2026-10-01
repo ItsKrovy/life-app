@@ -476,6 +476,7 @@ data class ReservedFund(
     val required: Double? = null,
     val funded: Double? = null,
     val shortfall: Double? = null,
+    val drawn: Double? = null,
     val additionalCommitments: Double? = null,
 )
 

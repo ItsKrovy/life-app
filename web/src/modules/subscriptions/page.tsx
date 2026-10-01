@@ -38,20 +38,23 @@ import {
   daysUntil,
   estimateLabel,
   monthlyCost,
+  occurrenceId,
   recordPayment,
   todayKey,
   undoPayment,
 } from "./lib/calc";
+import { spendStore } from "@/modules/spend/lib/store";
+import { applyEssentialCharge, releaseEssentialCharge } from "@/modules/spend/lib/reserved-expense";
 
 const field =
   "w-full rounded-xl border border-zinc-700 bg-zinc-900 px-3 py-2.5 text-sm text-zinc-100 focus:outline-none focus:ring-2 focus:ring-violet-500";
 const panel = "rounded-[20px] border border-violet-500/20 bg-zinc-900/50 p-5";
 const presets = [
-  { name: "Electricity", category: "Utilities", icon: Zap },
-  { name: "Internet", category: "Internet & phone", icon: Wifi },
-  { name: "Streaming", category: "Entertainment", icon: Tv },
+  { name: "Electricity", category: "Utilities", icon: Zap, essential: true },
+  { name: "Internet", category: "Internet & phone", icon: Wifi, essential: true },
+  { name: "Streaming", category: "Entertainment", icon: Tv, essential: false },
 ] as const;
-function blankBill(name = "", category: Category = "Utilities"): Bill {
+function blankBill(name = "", category: Category = "Utilities", essential = false): Bill {
   const today = todayKey();
   return {
     id: crypto.randomUUID(),
@@ -64,6 +67,7 @@ function blankBill(name = "", category: Category = "Utilities"): Bill {
     serviceWindow: suggestedServiceWindow(category),
     paused: false,
     autopay: false,
+    essential,
     notes: "",
   };
 }
@@ -144,19 +148,19 @@ export function SubscriptionsPage() {
       <section className={panel} aria-label="Reserved Fund and bill commitments summary">
         <p className="life-eyebrow">Reserved Fund</p>
         <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-          <div><p className="text-xs text-zinc-500">Required this cycle</p><p className="mt-1 font-semibold">{coverage?.reservedFund.required == null ? "—" : formatMNT(coverage.reservedFund.required)}</p></div>
-          <div><p className="text-xs text-zinc-500">Currently funded</p><p className="mt-1 font-semibold">{coverage?.reservedFund.funded == null ? "—" : formatMNT(coverage.reservedFund.funded)}</p></div>
+          <div><p className="text-xs text-zinc-500">Still held</p><p className="mt-1 font-semibold">{coverage?.reservedFund.required == null ? "—" : formatMNT(coverage.reservedFund.required)}</p></div>
+          <div><p className="text-xs text-zinc-500">Drawn this cycle</p><p className="mt-1 font-semibold">{coverage?.reservedFund.drawn == null ? "—" : formatMNT(coverage.reservedFund.drawn)}</p></div>
           <div><p className="text-xs text-zinc-500">Shortfall</p><p className="mt-1 font-semibold">{coverage?.reservedFund.shortfall == null ? "—" : formatMNT(coverage.reservedFund.shortfall)}</p></div>
           <div><p className="text-xs text-zinc-500">All commitments</p><p className="mt-1 font-semibold">{coverage?.markedTotal == null ? "—" : formatMNT(coverage.markedTotal)}</p></div>
           <div><p className="text-xs text-zinc-500">Spendable after commitments</p><p className="mt-1 font-semibold">{coverage?.spendableAfterBills == null ? "—" : formatMNT(coverage.spendableAfterBills)}</p></div>
         </div>
         <p className="mt-3 text-xs text-zinc-500">
           {coverage?.reservedFund.status === "no_cycle"
-            ? "Start a financial cycle in Spend to calculate Reserved Fund. Ten-day and manually held commitments still apply."
+            ? "Start a financial cycle in Spend. Essential bills are then held out of that balance until a charge draws the fund."
             : coverage?.reservedFund.status === "incomplete"
-              ? "The cycle estimate is incomplete because at least one FX conversion is unavailable."
+              ? "The hold is incomplete because at least one essential bill has no MNT estimate."
               : coverage?.reservedFund.cycleStart && coverage.reservedFund.cycleEnd
-                ? `${coverage.reservedFund.occurrenceCount} unpaid occurrence${coverage.reservedFund.occurrenceCount === 1 ? "" : "s"} due through ${coverage.reservedFund.cycleEnd}, including arrears. Bills due on the end date are included.`
+                ? `${coverage.reservedFund.occurrenceCount} unpaid essential occurrence${coverage.reservedFund.occurrenceCount === 1 ? "" : "s"} held through ${coverage.reservedFund.cycleEnd}. A charge draws the fund and stays out of the spending limit. Other bills count toward the limit.`
                 : "Loading the current financial cycle…"}
         </p>
       </section>
@@ -205,12 +209,12 @@ export function SubscriptionsPage() {
         <TabsContent value="bills" className="space-y-4">
           {!isLoading && <FxWarning status={data.fxStatus} />}
           <div className="flex flex-wrap gap-2">
-            {presets.map(({ name, category, icon: Icon }) => (
+            {presets.map(({ name, category, icon: Icon, essential }) => (
               <Button
                 key={name}
                 variant="outline"
                 size="sm"
-                onClick={() => setEditor(blankBill(name, category))}
+                onClick={() => setEditor(blankBill(name, category, essential))}
               >
                 <Icon className="h-3.5 w-3.5" />
                 Add {name.toLowerCase()}
@@ -279,6 +283,7 @@ export function SubscriptionsPage() {
                       <h3 className="break-words font-medium">{bill.name}</h3>
                       <p className="mt-1 text-xs text-zinc-500">
                         {bill.category} · {bill.frequency}
+                        {bill.essential ? " · Essential" : ""}
                         {bill.autopay ? " · Autopay" : ""}
                       </p>
                       {bill.notes && (
@@ -431,9 +436,13 @@ export function SubscriptionsPage() {
                           variant="ghost"
                           size="sm"
                           aria-label={`Undo payment for ${p.name} due ${p.dueDate}`}
-                          onClick={() =>
-                            store.set((prev) => undoPayment(prev, p.id))
-                          }
+                          onClick={() => {
+                            const occurrence = occurrenceId(p.billId, p.dueDate);
+                            store.set((prev) => undoPayment(prev, p.id));
+                            if (bill?.essential) {
+                              spendStore.set((prev) => releaseEssentialCharge(prev, occurrence));
+                            }
+                          }}
                         >
                           Undo
                         </Button>
@@ -499,10 +508,10 @@ export function SubscriptionsPage() {
         <DialogContent>
           <DialogTitle>Record payment</DialogTitle>
           <DialogDescription>
-            {payment?.name} · cycle due {payment?.nextDue}. This records one
-            cycle and the service period it covers, advances the due date, and
-            releases this occurrence’s leftover reservation. It does not create
-            a Spend transaction.
+            {payment?.name} · cycle due {payment?.nextDue}.{" "}
+            {payment?.essential
+              ? "This draws the reserved fund. The charge stays out of your daily spending limit."
+              : "This records one cycle. The charge counts toward your spending limit."}
           </DialogDescription>
           {payment && (
             <PaymentRecorder
@@ -510,6 +519,7 @@ export function SubscriptionsPage() {
               bill={payment}
               today={today}
               onConfirm={(amount, paidOn, serviceWindow) => {
+                const occurrence = occurrenceId(payment.id, payment.nextDue);
                 store.set((prev) =>
                   recordPayment(
                     prev,
@@ -521,6 +531,17 @@ export function SubscriptionsPage() {
                     serviceWindow,
                   ),
                 );
+                if (payment.essential) {
+                  spendStore.set((prev) =>
+                    applyEssentialCharge(prev, {
+                      billId: payment.id,
+                      occurrenceId: occurrence,
+                      name: payment.name,
+                      amount,
+                      date: paidOn,
+                    }),
+                  );
+                }
                 setPayment(null);
               }}
             />

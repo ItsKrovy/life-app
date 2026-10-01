@@ -9,7 +9,8 @@ import {
 import { calculateMonthlyAccrual } from "@/modules/savings/lib/interest-accrual";
 import type { PlannerSettings } from "@/modules/savings/lib/defaults";
 import { activeLoans, adviseLoan, soonestLoan } from "./loans";
-import { survivalSnapshot, type SurvivalSnapshot } from "./revenue";
+import { survivalWithBillHold } from "./bill-hold";
+import { type SurvivalSnapshot } from "./revenue";
 import { resolveSelfTax } from "./selfTax";
 import {
   biggestExpense,
@@ -120,10 +121,11 @@ export function buildSpendView(
   const budget = data.budget;
   const settings = data.settings;
   const currency = settings.currency || "MNT";
-  const survival = survivalSnapshot(
+  const survival = survivalWithBillHold(
     data.revenue ?? { payday: DEFAULT_PAYDAY, entries: [] },
     expenses,
     now,
+    subscriptions,
   );
   const dailyLimit =
     budget && budget.dailyLimit > 0

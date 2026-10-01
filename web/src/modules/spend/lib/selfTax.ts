@@ -30,7 +30,7 @@ export function selfTaxOnAmount(
 export function isTaxableExpense(
   e: Pick<Expense, 'kind' | 'category'>,
 ): boolean {
-  return !isSavingsExpense(e) && !isSelfTaxExpense(e)
+  return !isSavingsExpense(e) && !isSelfTaxExpense(e) && e.kind !== 'reserved'
 }
 
 export function collectSelfTax(current: SelfTax, amount: number): SelfTax {

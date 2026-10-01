@@ -226,6 +226,32 @@ const cashbackSnap = survivalSnapshot(
 );
 const cashbackAgain = applySms(cashback.data, CASHBACK_AFTER_SPEND, now);
 
+function reservedBill(): AppData {
+  const data = cycle(1_000_000);
+  data.expenses = [
+    {
+      id: "res1",
+      amount: 10_000,
+      category: "bills",
+      kind: "reserved",
+      note: "Electricity",
+      date: "2026-08-23",
+      createdAt: "2026-08-23T00:00:00.000Z",
+      billId: "bill-power",
+      billOccurrenceId: '["bill-power","2026-08-23"]',
+    },
+  ];
+  return data;
+}
+const ownAgainstReserve = applyDebitSms(reservedBill(), parsedOwn!, OWN_ACCOUNT, now);
+const merchantAgainstReserve = applyDebitSms(reservedBill(), parsedMerchant!, MERCHANT, now);
+const essentialDebit = applyDebitSms(cycle(1_000_000), parsedMerchant!, MERCHANT, now, {
+  billId: "bill-power",
+  occurrenceId: '["bill-power","2026-08-23"]',
+  name: "Electricity",
+  dueDate: "2026-08-23",
+});
+
 const toSaving = applyDebitSms(cycle(1_000_000), parsedToSaving!, TO_SAVING, now);
 const toSavingSnap = survivalSnapshot(
   toSaving.data.revenue,
@@ -250,6 +276,28 @@ const checks: Array<[string, boolean]> = [
   ["own-account is a transfer", isOwnAccountTransfer(parsedOwn!.remarks)],
   ["merchant is not a transfer", !isOwnAccountTransfer(parsedMerchant!.remarks)],
   ["own-account logs savings", Boolean(own.expense && isSavingsExpense(own.expense))],
+  [
+    "own-account does not attach to a reserved bill",
+    ownAgainstReserve.expense?.kind === "savings"
+      && ownAgainstReserve.expense.id !== "res1"
+      && ownAgainstReserve.data.expenses.some(
+        (expense) => expense.id === "res1" && expense.kind === "reserved" && !expense.smsKey,
+      ),
+  ],
+  [
+    "same-day merchant links the reserved bill",
+    merchantAgainstReserve.expense?.id === "res1"
+      && merchantAgainstReserve.expense.kind === "reserved"
+      && Boolean(merchantAgainstReserve.expense.smsKey)
+      && merchantAgainstReserve.data.expenses.length === 1,
+  ],
+  [
+    "essential debit is reserved and settles the bill",
+    essentialDebit.expense?.kind === "reserved"
+      && essentialDebit.expense.category === "bills"
+      && essentialDebit.essentialPayment?.billId === "bill-power"
+      && essentialDebit.essentialPayment.amount === 10_000,
+  ],
   ["own-account is not taxed", own.data.selfTax.accrued === 0],
   ["own-account remaining matches bank", ownSnap.remaining === 351879],
   ["own-account duplicate is a no-op", ownAgain.duplicate && ownAgain.data.expenses.length === 1],

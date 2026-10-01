@@ -23,6 +23,7 @@ export function BillEditor({
   const [frequency, setFrequency] = useState(bill.frequency);
   const [nextDue, setNextDue] = useState(bill.nextDue);
   const [category, setCategory] = useState(bill.category);
+  const [essential, setEssential] = useState(bill.essential === true);
   const [serviceWindow, setServiceWindow] = useState(bill.serviceWindow);
   const [periodTouched, setPeriodTouched] = useState(false);
   const [periodError, setPeriodError] = useState("");
@@ -54,6 +55,7 @@ export function BillEditor({
       category,
       frequency,
       autopay: values.get("autopay") === "on",
+      essential,
       notes: String(values.get("notes")).trim(),
       coverFromLeftoverDue: nextDue === bill.nextDue ? bill.coverFromLeftoverDue : undefined,
     };
@@ -113,6 +115,20 @@ export function BillEditor({
         onChange={changeWindow}
       />
       {periodError && <p className="text-xs text-rose-400" role="alert">{periodError}</p>}
+      <label className="flex items-start gap-2 text-sm">
+        <input
+          type="checkbox"
+          className="mt-1"
+          checked={essential}
+          onChange={(event) => setEssential(event.target.checked)}
+        />
+        <span>
+          Essential bill
+          <span className="mt-0.5 block text-xs text-zinc-500">
+            Held from your balance, like a payday keep. A charge draws that fund and stays out of the daily spending limit. Entertainment bills stay off so they count toward the limit.
+          </span>
+        </span>
+      </label>
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" name="autopay" defaultChecked={bill.autopay} />
         Autopay is set up with the provider

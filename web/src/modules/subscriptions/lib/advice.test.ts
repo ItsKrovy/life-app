@@ -8,7 +8,7 @@ import { createDefaultSubscriptionsData, type Bill } from "./types";
 const bill: Bill = {
   id: "power", name: "Electricity", amount: 150000,
   nextDue: "2026-09-20", anchorDay: 20, frequency: "monthly",
-  category: "Utilities", paused: false, autopay: false, notes: "",
+  category: "Utilities", paused: false, autopay: false, essential: true, notes: "",
 };
 const doc = (...bills: Bill[]) => ({ ...createDefaultSubscriptionsData(), bills });
 const marked = (value: Bill): Bill => ({ ...value, coverFromLeftoverDue: value.nextDue });
@@ -206,7 +206,7 @@ test("cycle and ten-day/manual commitments deduplicate by occurrence identity", 
   assert.equal(advice.reservedFund.additionalCommitments, 40);
   assert.equal(advice.markedTotal, 140);
   assert.equal(advice.markedCount, 2);
-  assert.equal(advice.spendableAfterBills, 60);
+  assert.equal(advice.spendableAfterBills, 160);
   assert.deepEqual(advice.marked.map((item) => item.inReservedFund), [true, false]);
 });
 
@@ -252,11 +252,23 @@ test("cycle rollover changes the fund without changing the ten-day commitment", 
 test("a paid occurrence releases its hold while the recorded spend reduces cash once", () => {
   const cycle = { startDate: "2026-09-01", endDate: "2026-09-30" };
   const before = billAdvice(doc(bill), 200000, "2026-09-19", "MNT", null, null, cycle);
-  assert.equal(before.spendableAfterBills, 50000);
+  assert.equal(before.reservedFund.required, 150000);
+  assert.equal(before.spendableAfterBills, 200000);
   const paid = recordPayment(doc(bill), bill.id, bill.amount, "2026-09-19", bill.nextDue);
-  // Spend/SMS accounting lowers the buffer by the actual payment; bill payment
-  // reconciliation only releases the virtual occurrence hold.
   const after = billAdvice(paid, 50000, "2026-09-19", "MNT", null, null, cycle);
   assert.equal(after.reservedFund.required, 0);
+  assert.equal(after.reservedFund.drawn, bill.amount);
   assert.equal(after.spendableAfterBills, 50000);
+});
+
+test("entertainment is not held and an essential charge draws the fund", () => {
+  const cycle = { startDate: "2026-09-01", endDate: "2026-09-30" };
+  const netflix = {
+    ...bill, id: "netflix", name: "Netflix", essential: false,
+    category: "Entertainment" as const, amount: 20000,
+  };
+  const mixed = billAdvice(doc(bill, netflix), 200000, "2026-09-19", "MNT", null, null, cycle);
+  assert.equal(mixed.reservedFund.required, 150000);
+  assert.equal(mixed.marked.some((item) => item.id === "netflix"), false);
+  assert.equal(mixed.spendableAfterBills, 200000);
 });

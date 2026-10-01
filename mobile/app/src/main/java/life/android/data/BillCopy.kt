@@ -61,9 +61,10 @@ object BillCopy {
                 val funded = fund.funded
                 val shortfall = fund.shortfall
                 buildString {
-                    append("Reserved Fund: ${Money.format(required, "MNT")} required")
+                    append("Reserved Fund: ${Money.format(required, "MNT")} required, held from your balance")
                     if (funded != null) append(" · ${Money.format(funded, "MNT")} funded")
                     if (shortfall != null) append(" · ${Money.format(shortfall, "MNT")} short")
+                    if (fund.drawn != null) append(" · ${Money.format(fund.drawn, "MNT")} drawn")
                 }
             }
         }

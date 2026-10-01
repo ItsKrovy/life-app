@@ -16,6 +16,7 @@ import {
   subMonths,
 } from 'date-fns'
 import {
+  isReservedExpense,
   isSavingsExpense,
   isSelfTaxExpense,
   type CategoryId,
@@ -32,6 +33,11 @@ export function spendingExpenses(expenses: Expense[]): Expense[] {
     if (isSelfTaxExpense(e) && e.revenueEntryId) return false
     return true
   })
+}
+
+/** Cash that counts against the daily spending limit. Essential bill charges do not. */
+export function limitExpenses(expenses: Expense[]): Expense[] {
+  return spendingExpenses(expenses).filter((e) => !isReservedExpense(e))
 }
 
 /**
@@ -62,7 +68,11 @@ export function expensesOnDate(expenses: Expense[], date: Date): Expense[] {
 }
 
 export function totalOnDate(expenses: Expense[], date: Date): number {
-  return sum(expensesOnDate(expenses, date).map((e) => e.amount))
+  return sum(
+    limitExpenses(expenses)
+      .filter((e) => isSameDay(parseISO(e.date), date))
+      .map((e) => e.amount),
+  )
 }
 
 export function totalInRange(
@@ -296,7 +306,7 @@ export function trackingPace(
   now = new Date(),
 ): PaceSnapshot {
   const end = startOfDay(now)
-  const spends = spendingExpenses(expenses)
+  const spends = limitExpenses(expenses)
   if (spends.length === 0) {
     return {
       start: null,

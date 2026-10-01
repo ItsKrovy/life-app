@@ -53,7 +53,7 @@ import {
   wishLabel,
 } from "../lib/wishes";
 import { formatMoney, formatShortAmount, pluralDays } from "../lib/format";
-import { survivalSnapshot } from "../lib/revenue";
+import { survivalWithBillHold } from "../lib/bill-hold";
 import {
   confidentSpendBuffer,
   billFundingWindow,
@@ -94,10 +94,11 @@ export function DashboardPage() {
   const nextLoan = soonestLoan(pendingLoans);
   const pendingWishes = activeWishes(allWishes);
 
-  const survival = survivalSnapshot(
+  const survival = survivalWithBillHold(
     revenueConfig ?? { payday: DEFAULT_PAYDAY, entries: [] },
     expenses,
     now,
+    subscriptions,
   );
   const dailyLimit =
     budget && budget.dailyLimit > 0
@@ -213,12 +214,12 @@ export function DashboardPage() {
           : formatMoney(bills.reservedFund.required, currency),
       detail:
         bills.reservedFund.status === "no_cycle"
-          ? "Start a financial cycle to calculate its unpaid bills."
+          ? "Start a financial cycle to hold essential bills out of this balance."
           : bills.reservedFund.status === "incomplete"
-            ? "Some bill estimates are unavailable; the required fund is incomplete."
+            ? "Some essential bill estimates are unavailable, so the hold is incomplete."
             : bills.reservedFund.funded === null
-              ? "Set an active MNT spending balance to measure funding and shortfall."
-              : `${formatMoney(bills.reservedFund.funded, currency)} funded · ${formatMoney(bills.reservedFund.shortfall ?? 0, currency)} short.`,
+              ? "Set an active MNT balance to see how much of the hold is funded."
+              : `${formatMoney(bills.reservedFund.funded, currency)} still held from your balance${(bills.reservedFund.drawn ?? 0) > 0 ? ` · ${formatMoney(bills.reservedFund.drawn ?? 0, currency)} drawn` : ""}${(bills.reservedFund.shortfall ?? 0) > 0 ? ` · ${formatMoney(bills.reservedFund.shortfall ?? 0, currency)} short` : ""}.`,
       icon: CalendarClock,
       tone:
         (bills.reservedFund.shortfall ?? 0) > 0

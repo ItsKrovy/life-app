@@ -1,6 +1,11 @@
 import { coordinatorEnabled } from "@/lib/coordinator-client";
 import { modifyDocument } from "@/lib/db/storage";
 import { loadPlannerSettings } from "@/modules/savings/lib/planner-blob";
+import { readSubscriptionsData, subscriptionsFromPayload } from "@/modules/subscriptions/lib/blob";
+import { createDefaultSubscriptionsData } from "@/modules/subscriptions/lib/types";
+import { recordPayment } from "@/modules/subscriptions/lib/calc";
+import { matchEssentialCharge } from "@/modules/subscriptions/lib/reserve";
+import { parseDebit } from "./sms";
 import { createDefaultAppData, type AppData } from "../types";
 import {
   diffActionLogs,
@@ -49,11 +54,21 @@ export async function ingestBankSms(
   // Lock the spend row so two deliveries of one SMS cannot each insert
   // their own id. The last unlocked save used to keep one row on the server
   // and publish both, which the phone then showed as copies.
+  const subscriptions = await readSubscriptionsData().catch(() => createDefaultSubscriptionsData());
+  const parsedDebit = parseDebit(message);
+  const essential = parsedDebit
+    ? matchEssentialCharge(
+        subscriptions,
+        parsedDebit.remarks,
+        parsedDebit.amount,
+        parsedDebit.date,
+      )
+    : null;
   const outcome = await modifyDocument<SmsIngestWrite>(SPEND_BLOB_PATH, (row) => {
     const current = row
       ? spendDataFromDocument(row.payload)
       : createDefaultAppData();
-    const result = applySms(current, message, now);
+    const result = applySms(current, message, now, essential);
     // not_debit / unparsed return the same object and must not be rewritten.
     if (result.duplicate || result.data === current) {
       return { save: null, value: { current, result, saved: false as const } };
@@ -68,6 +83,32 @@ export async function ingestBankSms(
     };
   }, "sms");
   const { current, result } = outcome;
+  if (outcome.saved && result.essentialPayment) {
+    const payment = result.essentialPayment;
+    try {
+      await modifyDocument("subscriptions/data.json", (row) => {
+        const payload = row?.payload;
+        const currentBills = subscriptionsFromPayload(payload);
+        const next = recordPayment(
+          currentBills,
+          payment.billId,
+          payment.amount,
+          payment.paidOn,
+          payment.dueDate,
+        );
+        if (next === currentBills) return { save: null, value: next };
+        const updatedAt = new Date();
+        return {
+          save: { payload: { updatedAt: updatedAt.toISOString(), data: next }, updatedAt },
+          value: next,
+        };
+      });
+    } catch (error) {
+      // The spend row is already saved. A bill-document failure must not
+      // make the bank delivery look like the debit was lost.
+      console.error("Bill payment after SMS ingest failed", error);
+    }
+  }
 
   if (result.skipped === "not_debit") {
     await logSmsIngest(current, result, message, now, "skipped");

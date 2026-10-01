@@ -16,7 +16,17 @@ export const AUTO_COVER_HORIZON_DAYS = 10;
 export type CoverageState = "covered" | "partial" | "shortfall" | "unknown";
 
 export function isBillAutoCovered(bill: Bill, today = todayKey()): boolean {
-  return !bill.paused && daysUntil(bill.nextDue, today) <= AUTO_COVER_HORIZON_DAYS;
+  return bill.essential === true && !bill.paused && daysUntil(bill.nextDue, today) <= AUTO_COVER_HORIZON_DAYS;
+}
+
+/** Unpaid essential occurrences still held from the balance for this cycle. Null when an estimate is missing. */
+export function cycleEssentialHold(
+  data: SubscriptionsData,
+  cycle: FinancialCycle | null | undefined,
+  today = todayKey(),
+): number | null {
+  const advice = billAdvice(data, null, today, "MNT", null, null, cycle ?? null);
+  return advice.reservedFund.required;
 }
 
 export function isBillCovered(bill: Bill, today = todayKey()): boolean {
@@ -40,6 +50,7 @@ export function billAdvice(
   const through = end.toISOString().slice(0, 10);
   const occurrences = unpaidOccurrences(data, through);
   const dueSoon = occurrences.filter((bill) => bill.nextDue <= through);
+  const heldSoon = dueSoon.filter((bill) => bill.essential === true);
   const dueSoonTotal = dueSoon.every((bill) => Number.isFinite(billAmount(bill)))
     ? dueSoon.reduce((sum, bill) => sum + Math.max(0, billAmount(bill)), 0) : null;
   const dueSoonCount = dueSoon.length;
@@ -49,13 +60,15 @@ export function billAdvice(
   // A cycle includes its inclusive end date. Arrears before the start remain
   // payable and join the fund; the following cycle begins the next day.
   const cycleBills = validCycle
-    ? unpaidOccurrences(data, validCycle.endDate).filter((bill) => bill.nextDue <= validCycle.endDate)
+    ? unpaidOccurrences(data, validCycle.endDate).filter(
+        (bill) => bill.essential === true && bill.nextDue <= validCycle.endDate,
+      )
     : [];
   const manuallyHeld = unpaidSchedules(data).filter(
     (bill) => bill.coverFromLeftoverDue === bill.nextDue,
   );
   const byOccurrence = new Map<string, Bill>();
-  for (const occurrence of [...cycleBills, ...dueSoon, ...manuallyHeld]) {
+  for (const occurrence of [...cycleBills, ...heldSoon, ...manuallyHeld]) {
     byOccurrence.set(occurrenceId(occurrence.id, occurrence.nextDue), occurrence);
   }
   const markedBills = [...byOccurrence.values()].sort(
@@ -81,12 +94,30 @@ export function billAdvice(
     ? null : Math.max(0, reservedRequired - reservedFunded);
   const additionalCommitments = markedTotal === null || reservedRequired === null
     ? null : Math.max(0, markedTotal - reservedRequired);
+  // The cycle hold is removed from the balance itself. Advice subtracts only
+  // commitments that are not already in that hold.
+  const outsideFund = markedTotal === null
+    ? null
+    : reservedRequired === null
+      ? markedTotal
+      : additionalCommitments;
+  const drawnPayments = validCycle
+    ? data.payments.filter((payment) => {
+        const source = data.bills.find((item) => item.id === payment.billId);
+        return source?.essential === true
+          && payment.paidOn >= validCycle.startDate
+          && payment.paidOn <= validCycle.endDate;
+      })
+    : [];
+  const drawn = !validCycle
+    ? null
+    : drawnPayments.reduce((sum, payment) => sum + Math.max(0, payment.amount), 0);
   const reservedStatus: ReservedFundStatus = !validCycle
     ? "no_cycle" : cycleAmountsKnown ? "active" : "incomplete";
-  const spendableAfterBills = !known || markedTotal === null
-    ? null : Math.max(0, rawLeftover - markedTotal);
-  const shortfall = !known || markedTotal === null
-    ? null : Math.max(0, markedTotal - rawLeftover);
+  const spendableAfterBills = !known || outsideFund === null
+    ? null : Math.max(0, rawLeftover - outsideFund);
+  const shortfall = !known || outsideFund === null
+    ? null : Math.max(0, outsideFund - rawLeftover);
   const trustedPlan = Number.isFinite(dailyPlan) && (dailyPlan ?? 0) > 0
     ? Math.max(0, dailyPlan!) : null;
   const fundingKnown = !!funding && validDate(funding.endDate) && Number.isFinite(funding.remaining);
@@ -121,6 +152,7 @@ export function billAdvice(
         : itemZeroSpendDays <= Math.min(until, fundingDays) &&
           cumulativeShortfall + (rawLeftover ?? 0) <= Math.max(0, funding!.remaining),
       coverage,
+      essential: bill.essential === true,
       inReservedFund: cycleIds.has(occurrenceId(bill.id, bill.nextDue)),
       ...periodFields(bill),
     };
@@ -145,6 +177,7 @@ export function billAdvice(
       required: reservedRequired,
       funded: reservedFunded,
       shortfall: reservedShortfall,
+      drawn,
       additionalCommitments,
     },
     // Compatibility aliases for older clients during rollout.

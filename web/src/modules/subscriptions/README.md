@@ -2,7 +2,7 @@
 
 Web module at `/subscriptions`, registered in the hub. Owns `subscriptions/data.json` via `createModuleStore` and the `life:subscriptions-v1` local cache; cloud/local conflicts use the shared copy chooser.
 
-Monthly and yearly bills retain their original billing day through shorter months. Recording a payment advances exactly one cycle so overdue cycles are not silently skipped. Actual payments preserve a name and amount snapshot. Only the latest payment with an unchanged resulting due date can be undone. Deleting a bill preserves history. Pausing retains the unpaid due date and excludes the bill from projections. Autopay is informational; payments are recorded manually and do not create Spend expenses.
+Monthly and yearly bills retain their original billing day through shorter months. Recording a payment advances exactly one cycle so overdue cycles are not silently skipped. Actual payments preserve a name and amount snapshot. Only the latest payment with an unchanged resulting due date can be undone. Deleting a bill preserves history. Pausing retains the unpaid due date and excludes the bill from projections. Autopay is informational. Essential payments record a Spend expense outside the daily limit. Other payments do not create a second expense.
 
 Run recurrence and payment tests: `npx tsx --test src/modules/subscriptions/lib/calc.test.ts`.
 
@@ -43,8 +43,11 @@ coverage calculations locally.
 
 ## Reserved Fund and additional commitments
 
-Reserved Fund is the sum of unpaid occurrences due on or before the inclusive
-end of the active recorded Spend cycle. The cycle is `[spendFrom, endDate]`;
+Reserved Fund holds unpaid essential bills due on or before the inclusive
+end of the active recorded Spend cycle, and that amount is kept out of the
+planning balance the same way payday keep is. Mark a bill essential when it
+is mandatory, such as electricity or internet. Entertainment bills are not
+held, and their charges count toward the daily spending limit. The cycle is `[spendFrom, endDate]`;
 the next cycle begins the following day, so a bill due on `endDate` belongs to
 the current fund. Arrears before `spendFrom` remain payable and are included.
 Before a cycle exists, the fund is explicitly unavailable rather than falling
@@ -67,10 +70,12 @@ payday keep, and recorded expenses have already affected the planning pot.
 `spendableAfterBills` subtracts the union once. Missing FX makes the relevant
 totals incomplete; it is never converted to zero.
 
-Recording a bill payment keeps the existing accounting rule: it advances the
-bill and releases the virtual reservation but does not create a Spend expense,
-income, or balance adjustment. A bank/SMS expense is still recorded through the
-normal Spend path and must not be duplicated here.
+Recording an essential payment advances the bill, draws the reserved fund, and
+records or reclassifies a Spend expense that stays out of the daily spending
+limit. The cash still leaves the cycle balance. A bank debit whose remarks
+name the essential bill does the same and does not create a second expense.
+A non-essential payment only advances the bill; its bank charge remains a
+normal expense inside the spending limit.
 
 ## Manual and automatic coverage
 
@@ -97,8 +102,9 @@ automatically. Multiple marks are allocated by due date, then bill id. Coverage
 is unknown if Spend warnings are muted, Spend is not MNT, the buffer is
 unavailable, or a covered foreign bill lacks an FX estimate. Copy must say
 **spendable after commitments**, never imply that this is the bank balance.
-Reservations are virtual: they do not move money, create an expense, or change
-historical Spend totals.
+The essential hold is removed from the planning balance. An essential charge
+draws that hold and is omitted from the daily spending limit. It still reduces
+cash left in the cycle. Other bill charges stay inside the limit.
 
 ## Service period
 
@@ -117,7 +123,7 @@ money. New utility and phone bills suggest the previous calendar month; home
 bills suggest the calendar month of the due date; other bills suggest a period
 that starts on the due date. Existing bills stay unset until you choose one.
 
-Spend consumes `billAdvice` from `lib/advice.ts` to reserve unpaid bills through the next ten days, including overdue cycles. Later occurrences can still be marked manually. The web dashboard and authenticated `/api/kotlin` share that calculation, so a future-leftover shortfall becomes visible as soon as the bill enters the automatic window. The mobile API includes active schedules; compact Pusher updates include just bill advice to stay within the event size limit. Missing balances and non-MNT spending currencies report unknown coverage rather than comparing incompatible amounts. Bill reservations affect discretionary advice, not the bank balance or expense ledger.
+Spend consumes `billAdvice` from `lib/advice.ts`. Only essential bills are held from the balance. A manual cover can still include a later bill. The web dashboard and authenticated `/api/kotlin` share that calculation. The mobile API includes active schedules; compact Pusher updates include just bill advice to stay within the event size limit. Missing balances and non-MNT spending currencies report unknown coverage rather than comparing incompatible amounts.
 
 Android reminders run locally at 8 AM the day before, using the last synced schedule and device timezone. Deploy the updated API and install the matching APK to enable the mobile feature.
 

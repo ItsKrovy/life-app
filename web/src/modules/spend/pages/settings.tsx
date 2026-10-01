@@ -6,7 +6,9 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react'
-import { useRef, useState, type FormEvent } from 'react'
+import { useRef, useState, useSyncExternalStore, type FormEvent } from 'react'
+import { useEstimates } from '@/modules/subscriptions/lib/use-estimates'
+import { subscriptionsStore } from '@/modules/subscriptions/lib/store'
 import { LoanManager } from '../components/LoanManager'
 import { RefreshBalanceButton } from '../components/RefreshBalanceButton'
 import { DailyDefaultForm, RevenueForm } from '../components/RevenueForm'
@@ -29,7 +31,8 @@ import {
 import { activeLoans } from '../lib/loans'
 import { exportData, importData } from '../lib/storage'
 import { formatMoney } from '../lib/format'
-import { latestRevenue, survivalSnapshot } from '../lib/revenue'
+import { survivalWithBillHold } from '../lib/bill-hold'
+import { latestRevenue } from '../lib/revenue'
 import { confidentSpendBuffer } from '../lib/stats'
 import { DEFAULT_CURRENCY, DEFAULT_PAYDAY } from '../types'
 
@@ -152,9 +155,17 @@ export function SettingsPage() {
   const currentCurrency = settings?.currency ?? DEFAULT_CURRENCY
   const latest = revenueConfig ? latestRevenue(revenueConfig) : null
   const pendingLoans = activeLoans(loans)
-  const survival = survivalSnapshot(
+  const rawSubscriptions = useSyncExternalStore(
+    subscriptionsStore.subscribe,
+    subscriptionsStore.get,
+    subscriptionsStore.getServer,
+  )
+  const { data: subscriptions } = useEstimates(rawSubscriptions)
+  const survival = survivalWithBillHold(
     revenueConfig ?? { payday: DEFAULT_PAYDAY, entries: [] },
     expenses,
+    new Date(),
+    subscriptions,
   )
   const resolvedDaily =
     budget && budget.dailyLimit > 0

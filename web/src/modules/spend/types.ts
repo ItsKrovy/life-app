@@ -9,7 +9,7 @@ export type CategoryId =
   | 'self_tax'
   | 'other'
 
-export type ExpenseKind = 'spend' | 'savings' | 'self_tax'
+export type ExpenseKind = 'spend' | 'savings' | 'self_tax' | 'reserved'
 
 export interface Category {
   id: CategoryId
@@ -36,6 +36,10 @@ export interface Expense {
   taxedAmount?: number
   /** Stable id from a bank SMS so MacroDroid retries do not double-log. */
   smsKey?: string
+  /** Essential bill this charge drew from the reserved fund. */
+  billId?: string
+  /** Occurrence identity JSON.stringify([billId, dueDate]). */
+  billOccurrenceId?: string
 }
 
 export type SetupMode = 'balance' | 'daily_default'
@@ -237,6 +241,11 @@ export function isSavingsExpense(e: Pick<Expense, 'kind' | 'category'>): boolean
 
 export function isSelfTaxExpense(e: Pick<Expense, 'kind' | 'category'>): boolean {
   return e.kind === 'self_tax' || e.category === 'self_tax'
+}
+
+/** Essential-bill charge. Counts as cash that left, not as spending-limit use. */
+export function isReservedExpense(e: Pick<Expense, 'kind'>): boolean {
+  return e.kind === 'reserved'
 }
 
 export function createDefaultAppData(): AppData {

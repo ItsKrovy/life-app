@@ -16,6 +16,7 @@ const bill: Bill = {
   anchorDay: 20,
   frequency: "monthly",
   category: "Utilities",
+  essential: true,
   paused: false,
   autopay: false,
   notes: "private account reference",

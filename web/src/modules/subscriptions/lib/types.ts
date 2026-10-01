@@ -25,6 +25,8 @@ export type Bill = {
   anchorDay: number;
   paused: boolean;
   autopay: boolean;
+  /** Mandatory cost held out of the balance. A charge draws the reserve and skips the spending limit. */
+  essential?: boolean;
   notes: string;
 };
 export type Payment = {
@@ -132,6 +134,7 @@ export function normalizeSubscriptionsData(raw: unknown): SubscriptionsData {
                 ? b.coverFromLeftoverDue
                 : undefined,
             autopay: b.autopay === true,
+            essential: b.essential === true,
             notes: typeof b.notes === "string" ? b.notes : "",
             serviceWindow: normalizeServiceWindow(b.serviceWindow),
           }))

@@ -30,6 +30,8 @@ export function addExpense(
     createdAt?: string;
     smsKey?: string;
     kind?: ExpenseKind;
+    billId?: string;
+    billOccurrenceId?: string;
   },
   now = new Date(),
 ): { data: AppData; expense: Expense } {
@@ -54,6 +56,10 @@ export function addExpense(
     taxedAmount: taxable ? input.amount : undefined,
     smsKey: input.smsKey,
     ...(kind ? { kind } : {}),
+    ...(kind === "reserved" && input.billId ? { billId: input.billId } : {}),
+    ...(kind === "reserved" && input.billOccurrenceId
+      ? { billOccurrenceId: input.billOccurrenceId }
+      : {}),
   };
   return {
     data: {

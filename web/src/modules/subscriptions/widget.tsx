@@ -30,7 +30,7 @@ export function SubscriptionsWidget() {
       </p>
       <p className="text-xs text-zinc-500">
         {reserved?.required != null
-          ? `Reserved Fund: ${formatMNT(reserved.required)} required${reserved.funded === null ? " · funding unavailable" : ` · ${formatMNT(reserved.funded)} funded`}. `
+          ? `Reserved Fund: ${formatMNT(reserved.required)} held${(reserved.drawn ?? 0) > 0 ? ` · ${formatMNT(reserved.drawn ?? 0)} drawn` : ""}. `
           : reserved?.status === "no_cycle"
             ? "Reserved Fund starts with a financial cycle. "
             : ""}

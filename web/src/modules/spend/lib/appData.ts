@@ -282,17 +282,25 @@ export function dedupeExpenses(expenses: Expense[]): Expense[] {
 
 function normalizeExpense(raw: Expense): Expense {
   const isSelfTax = raw.kind === 'self_tax' || raw.category === 'self_tax'
+  const isReserved = !isSelfTax && raw.kind === 'reserved'
   const isSavings =
-    !isSelfTax && (raw.kind === 'savings' || raw.category === 'savings')
+    !isSelfTax && !isReserved && (raw.kind === 'savings' || raw.category === 'savings')
+  const billId = typeof raw.billId === 'string' && raw.billId ? raw.billId : undefined
+  const billOccurrenceId =
+    typeof raw.billOccurrenceId === 'string' && raw.billOccurrenceId
+      ? raw.billOccurrenceId
+      : undefined
   return {
     ...raw,
     kind: isSelfTax
       ? 'self_tax'
-      : isSavings
-        ? 'savings'
-        : raw.kind === 'spend'
-          ? 'spend'
-          : undefined,
+      : isReserved
+        ? 'reserved'
+        : isSavings
+          ? 'savings'
+          : raw.kind === 'spend'
+            ? 'spend'
+            : undefined,
     category: isSelfTax ? 'self_tax' : isSavings ? 'savings' : raw.category,
     revenueEntryId:
       typeof raw.revenueEntryId === 'string' && raw.revenueEntryId
@@ -301,6 +309,7 @@ function normalizeExpense(raw: Expense): Expense {
     taxedAmount:
       !isSelfTax &&
       !isSavings &&
+      !isReserved &&
       typeof raw.taxedAmount === 'number' &&
       raw.taxedAmount > 0
         ? raw.taxedAmount
@@ -309,6 +318,8 @@ function normalizeExpense(raw: Expense): Expense {
       typeof raw.smsKey === 'string' && raw.smsKey
         ? raw.smsKey
         : undefined,
+    billId: isReserved ? billId : undefined,
+    billOccurrenceId: isReserved ? billOccurrenceId : undefined,
   }
 }
 

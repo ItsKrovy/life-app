@@ -277,10 +277,18 @@ function emptySnapshot(
  *   ones logged before the balance was saved.
  * - After the end date, status becomes `awaiting_balance`.
  */
+function heldBillReserve(options?: { billReserve?: number }): number {
+  const reserve = options?.billReserve
+  return typeof reserve === 'number' && Number.isFinite(reserve) && reserve > 0
+    ? Math.round(reserve)
+    : 0
+}
+
 export function survivalSnapshot(
   config: RevenueConfig,
   expenses: Expense[],
   now = new Date(),
+  options?: { billReserve?: number },
 ): SurvivalSnapshot {
   const today = startOfDay(now)
   const setupMode =
@@ -321,7 +329,7 @@ export function survivalSnapshot(
     )
     const spendable = Math.max(
       0,
-      planningAmount(entry.amount, config) - absorbedSpend(config),
+      planningAmount(entry.amount, config) - absorbedSpend(config) - heldBillReserve(options),
     )
     return emptySnapshot(config, now, {
       status: 'awaiting_balance',
@@ -353,7 +361,7 @@ export function survivalSnapshot(
   )
   const spendable = Math.max(
     0,
-    planningAmount(entry.amount, config) - absorbedSpend(config),
+    planningAmount(entry.amount, config) - absorbedSpend(config) - heldBillReserve(options),
   )
   const remaining = spendable - spentThisCycle
   const dailySurvival = remaining / daysLeft

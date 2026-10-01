@@ -1,4 +1,5 @@
 import { scheduleQuarterHours } from "@/lib/quarter-hour";
+import { refreshDocuments } from "@/lib/sync-registry";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { TriangleAlert } from "lucide-react";
 import { getStorageStatus, type StorageStatus } from "@/lib/blob.functions";
@@ -56,10 +57,11 @@ export function StorageIndicator() {
   return (
     <button
       type="button"
-      title="Storage connection status. Click to check again and retry pending sync."
+      title="Storage connection status. Click to read the database now and retry pending sync."
       onClick={() => {
         if (!online) return;
         retryPendingSync();
+        void refreshDocuments();
         setRefresh((value) => value + 1);
       }}
       className="flex flex-col gap-0.5 rounded-lg border border-current/15 px-2 py-1 text-[10px] sm:flex-row sm:items-center sm:gap-3 sm:px-2.5 sm:text-[11px]"

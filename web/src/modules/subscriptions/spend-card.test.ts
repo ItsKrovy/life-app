@@ -37,8 +37,8 @@ test("coverage copy includes spendable, zero-spend, and exact outcomes", () => {
 
 test("guidance checks later deadlines even when the first bill is already funded", () => {
   const data = { ...doc, bills: [
-    { ...bill, amount: 10000, nextDue: "2026-09-22" },
-    { ...bill, id: "later", name: "Rent", amount: 100000, nextDue: "2026-09-23" },
+    { ...bill, amount: 10000, nextDue: "2026-09-22", coverFromLeftoverDue: "2026-09-22" },
+    { ...bill, id: "later", name: "Rent", amount: 100000, nextDue: "2026-09-23", coverFromLeftoverDue: "2026-09-23" },
   ] };
   const advice = billAdvice(data, 10000, "2026-09-22", "MNT", 10000, { endDate: "2026-09-30", remaining: 1000000 });
   assert.match(billGuidance(advice), /Rent is due tomorrow/);
@@ -47,8 +47,8 @@ test("guidance checks later deadlines even when the first bill is already funded
 
 test("a missed early deadline cannot be hidden by a recoverable total", () => {
   const data = { ...doc, bills: [
-    { ...bill, amount: 20000, nextDue: "2026-09-22" },
-    { ...bill, id: "later", amount: 20000, nextDue: "2026-09-27" },
+    { ...bill, amount: 20000, nextDue: "2026-09-22", coverFromLeftoverDue: "2026-09-22" },
+    { ...bill, id: "later", amount: 20000, nextDue: "2026-09-27", coverFromLeftoverDue: "2026-09-27" },
   ] };
   assert.match(billGuidance(billAdvice(data, 0, "2026-09-22", "MNT", 10000, { endDate: "2026-09-30", remaining: 1000000 })), /cannot fund/);
 });

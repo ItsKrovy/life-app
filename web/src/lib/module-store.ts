@@ -25,5 +25,12 @@ export function createModuleStore<T>(config: ModuleStoreConfig<T>) {
   if (typeof window !== "undefined") registerDocumentRefresh(config.blobPath, async () => {
     if (store.getStorage().status !== "conflict") await store.refresh();
   });
-  return { ...store, hydrate: () => store.hydrate(true) };
+  return { ...store, hydrate: () => store.hydrate(preferCachedStartup()) };
+}
+
+/** A reload or other explicit refresh reads the database. Ordinary opens keep the cache. */
+function preferCachedStartup(): boolean {
+  if (typeof performance === "undefined") return true;
+  const entry = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+  return entry?.type !== "reload";
 }

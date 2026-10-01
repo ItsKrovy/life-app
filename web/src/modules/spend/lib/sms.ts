@@ -5,8 +5,10 @@ import {
   retargetStartBalance,
 } from "./apply-expense";
 import { applyNewBalance } from "./archive";
+import type { EssentialMatch } from "@/modules/subscriptions/lib/reserve";
 import {
   DEFAULT_PAYDAY,
+  isReservedExpense,
   isSavingsExpense,
   isSelfTaxExpense,
   isTrackingEnabled,
@@ -44,6 +46,8 @@ export type ApplySmsResult = {
   duplicate: boolean;
   skipped?: ApplySmsSkipped;
   startedCycle?: boolean;
+  /** Set when this debit should also record the essential bill payment. */
+  essentialPayment?: EssentialMatch & { amount: number; paidOn: string };
 };
 
 /** @deprecated use ApplySmsResult */
@@ -181,6 +185,25 @@ function findExpenseBySmsKey(data: AppData, smsKey: string): Expense | undefined
   return undefined;
 }
 
+function findUnlinkedReserved(
+  expenses: Expense[],
+  parsed: ParsedDebit,
+): Expense | undefined {
+  const amount = Math.round(parsed.amount);
+  const pool = expenses.filter(
+    (expense) =>
+      isReservedExpense(expense) &&
+      !expense.smsKey &&
+      Math.round(expense.amount) === amount &&
+      expense.date === parsed.date,
+  );
+  const remarks = parsed.remarks.toLowerCase();
+  return (
+    pool.find((expense) => remarks.includes(expense.note.trim().toLowerCase())) ??
+    (pool.length === 1 ? pool[0] : undefined)
+  );
+}
+
 function findUnlinkedTransfer(
   expenses: Expense[],
   parsed: ParsedDebit,
@@ -205,6 +228,7 @@ export function applyDebitSms(
   parsed: ParsedDebit,
   message: string,
   now = new Date(),
+  essential?: EssentialMatch | null,
 ): ApplyDebitSmsResult {
   const smsKey = smsKeyFromMessage(message);
   if (smsKeyAlreadySeen(data, smsKey)) {
@@ -256,6 +280,18 @@ export function applyDebitSms(
     };
   }
 
+  // Own-account moves are savings or self-tax. A same-day reserved bill of the
+  // same amount must not swallow that SMS.
+  if (!isOwnAccountTransfer(parsed.remarks)) {
+    const reserved = findUnlinkedReserved(data.expenses, parsed);
+    if (reserved) {
+      const patched = { ...reserved, smsKey };
+      const expenses = data.expenses.map((e) => (e.id === reserved.id ? patched : e));
+      const next = retargetStartBalance({ ...data, expenses }, Math.round(parsed.balance), now);
+      return { data: next, expense: patched, duplicate: false };
+    }
+  }
+
   const linked = findUnlinkedTransfer(data.expenses, parsed);
   if (linked) {
     const patched = { ...linked, smsKey };
@@ -273,16 +309,19 @@ export function applyDebitSms(
   const amount = Math.round(parsed.amount);
   const ownAccount = isOwnAccountTransfer(parsed.remarks);
   const paySelfTax = ownAccount && isSelfTaxPaymentAmount(data, amount);
-  const category = paySelfTax ? "self_tax" : ownAccount ? "savings" : "other";
+  const settleEssential = !ownAccount && !paySelfTax ? essential ?? null : null;
+  const category = paySelfTax ? "self_tax" : ownAccount ? "savings" : settleEssential ? "bills" : "other";
 
   const added = addExpense(data, {
     amount,
     category,
-    kind: paySelfTax ? "self_tax" : ownAccount ? "savings" : undefined,
+    kind: paySelfTax ? "self_tax" : ownAccount ? "savings" : settleEssential ? "reserved" : undefined,
     note: parsed.remarks,
     date: parsed.date,
     createdAt: now.toISOString(),
     smsKey,
+    billId: settleEssential?.billId,
+    billOccurrenceId: settleEssential?.occurrenceId,
   }, now);
 
   let next = added.data;
@@ -291,7 +330,14 @@ export function applyDebitSms(
     next = { ...next, selfTax: { ...current, accrued: 0 } };
   }
   next = retargetStartBalance(next, Math.round(parsed.balance), now);
-  return { data: next, expense: added.expense, duplicate: false };
+  return {
+    data: next,
+    expense: added.expense,
+    duplicate: false,
+    essentialPayment: settleEssential
+      ? { ...settleEssential, amount, paidOn: parsed.date }
+      : undefined,
+  };
 }
 
 /**
@@ -391,6 +437,7 @@ export function applySms(
   data: AppData,
   message: string,
   now = new Date(),
+  essential?: EssentialMatch | null,
 ): ApplySmsResult {
   if (isCreditMessage(message)) {
     const parsed = parseCredit(message);
@@ -411,5 +458,5 @@ export function applySms(
   if (!parsed) {
     return { data, expense: null, duplicate: false, skipped: "unparsed" };
   }
-  return applyDebitSms(data, parsed, message, now);
+  return applyDebitSms(data, parsed, message, now, essential);
 }

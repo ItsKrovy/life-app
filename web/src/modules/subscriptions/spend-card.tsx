@@ -37,8 +37,12 @@ function coverageStyle(percent: number | null): CoverageStyle | undefined {
 export function billGuidance(advice: BillAdvice) {
   const first = advice.marked[0];
   if (!first) return advice.reservedFund.status === "no_cycle"
-    ? `Start a financial cycle to calculate Reserved Fund. Bills due within ${AUTO_COVER_HORIZON_DAYS} days are still held automatically.`
-    : `No unpaid bills are due in this financial cycle. Bills due within ${AUTO_COVER_HORIZON_DAYS} days are held automatically.`;
+    ? "Start a financial cycle to hold essential bills out of your balance."
+    : "No essential bills are still held in this cycle.";
+  const fundShort = advice.reservedFund.shortfall ?? 0;
+  if (fundShort > 0 && (advice.shortfall ?? 0) === 0 && advice.reservedFund.required != null) {
+    return `Essential bills hold ${formatMoney(advice.reservedFund.required, "MNT")} from your balance, and the fund is short by ${formatMoney(fundShort, "MNT")}.`;
+  }
   const when = dueText(first.daysUntil);
   if (advice.shortfall === null || advice.marked.some((bill) => bill.coverage === "unknown")) return `Your bill is ${when}. Set or update the MNT spending balance and FX estimate to check coverage.`;
   if (advice.shortfall === 0 && advice.spendableAfterBills === 0) return `Your bill is ${when} — commitments are covered exactly and spendable after commitments is ${formatMoney(0, "MNT")}.`;
@@ -96,7 +100,7 @@ export function BillSpendCard({ advice }: { advice: BillAdvice }) {
                 <div className="relative z-1 flex flex-wrap items-baseline justify-between gap-2">
                   <div className="min-w-0">
                     <p className="text-sm font-medium">{bill.name}</p>
-                    <p className="text-xs text-zinc-500">{dueText(bill.daysUntil)}{bill.inReservedFund ? " · this cycle" : " · additional commitment"}</p>
+                    <p className="text-xs text-zinc-500">{dueText(bill.daysUntil)}{bill.inReservedFund ? " · held from your balance" : bill.essential ? " · essential, outside this cycle" : " · counts toward your spending limit"}</p>
                     {bill.periodStart && bill.periodEnd && (
                       <p className="text-xs text-zinc-400">Covers {formatPeriod(bill.periodStart, bill.periodEnd)}</p>
                     )}
@@ -110,16 +114,16 @@ export function BillSpendCard({ advice }: { advice: BillAdvice }) {
           <p className="text-sm text-zinc-300">{guidance}</p>
           {advice.reservedFund.required != null && (
             <p className="text-xs text-zinc-500">
-              Reserved Fund: {formatMoney(advice.reservedFund.required, "MNT")} required{advice.reservedFund.funded === null
+              Reserved Fund: {formatMoney(advice.reservedFund.required, "MNT")} still held{advice.reservedFund.funded === null
                 ? " · funding unavailable."
-                : ` · ${formatMoney(advice.reservedFund.funded, "MNT")} funded · ${formatMoney(advice.reservedFund.shortfall ?? 0, "MNT")} short.`}
+                : ` · ${formatMoney(advice.reservedFund.funded, "MNT")} funded from your balance${(advice.reservedFund.drawn ?? 0) > 0 ? ` · ${formatMoney(advice.reservedFund.drawn ?? 0, "MNT")} drawn` : ""} · ${formatMoney(advice.reservedFund.shortfall ?? 0, "MNT")} short.`}
             </p>
           )}
           {advice.markedCount > 1 && <p className="text-xs text-zinc-500">Combined held estimate: {advice.markedTotal === null ? "unavailable" : formatMoney(advice.markedTotal, "MNT")}.</p>}
         </div>
       )}
       {!first && <p className="mt-3 text-sm text-zinc-400">{guidance}</p>}
-      <p className="mt-3 text-xs text-zinc-500">Reservations are virtual and never create a Spend transaction or change your bank balance.</p>
+      <p className="mt-3 text-xs text-zinc-500">Essential charges draw this fund and stay out of the daily spending limit. Entertainment and other bills count toward that limit.</p>
     </section>
   );
 }
