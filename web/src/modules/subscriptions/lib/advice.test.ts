@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { billFundingWindow, spendBuffer } from "../../spend/lib/stats";
 import { recordPayment, undoPayment } from "./calc";
-import { billAdvice } from "./advice";
+import { billAdvice, isBillAutoCovered, isBillCovered } from "./advice";
 import { createDefaultSubscriptionsData, type Bill } from "./types";
 
 const bill: Bill = {
@@ -204,12 +204,10 @@ test("cycle and ten-day/manual commitments deduplicate by occurrence identity", 
     { startDate: "2026-09-01", endDate: "2026-09-30" },
   );
   assert.equal(advice.reservedFund.required, 100);
-  assert.equal(advice.reservedFund.additionalCommitments, 40);
-  assert.equal(advice.markedTotal, 40);
-  assert.equal(advice.markedCount, 1);
-  assert.equal(advice.marked[0].id, "later");
-  assert.equal(advice.spendableAfterBills, 160);
-  assert.equal(advice.marked[0].inReservedFund, false);
+  assert.equal(advice.reservedFund.additionalCommitments, 0);
+  assert.equal(advice.markedTotal, 0);
+  assert.equal(advice.markedCount, 0);
+  assert.equal(advice.spendableAfterBills, 200);
 });
 
 test("missing cycles and FX are explicit, while paused and paid occurrences leave the fund", () => {
@@ -235,15 +233,15 @@ test("missing cycles and FX are explicit, while paused and paid occurrences leav
   assert.equal(after.reservedFund.required, 0);
 });
 
-test("cycle rollover moves an essential bill from commitments into the fund", () => {
+test("cycle rollover starts holding the next cycle’s essential bill", () => {
   const next = { ...bill, amount: 125, nextDue: "2026-10-02" };
   const current = billAdvice(doc(next), 500, "2026-09-25", "MNT", null, null, {
     startDate: "2026-09-01", endDate: "2026-09-30",
   });
   assert.equal(current.reservedFund.required, 0);
-  assert.equal(current.reservedFund.additionalCommitments, 125);
-  assert.equal(current.markedTotal, 125);
-  assert.equal(current.marked[0].inReservedFund, false);
+  assert.equal(current.reservedFund.additionalCommitments, 0);
+  assert.equal(current.markedTotal, 0);
+  assert.equal(current.markedCount, 0);
   const rolled = billAdvice(doc(next), 500, "2026-10-01", "MNT", null, null, {
     startDate: "2026-10-01", endDate: "2026-10-31",
   });
@@ -292,4 +290,26 @@ test("an unpriced essential stays in commitments until the fund can hold it", ()
   assert.equal(incomplete.reservedFund.required, null);
   assert.equal(incomplete.markedCount, 1);
   assert.equal(incomplete.spendableAfterBills, null);
+});
+
+test("a bill on the 25th is excluded from a cycle ending on the 22nd", () => {
+  const cycle = { startDate: "2026-08-23", endDate: "2026-09-22" };
+  for (const essential of [true, false]) {
+    for (const manual of [true, false]) {
+      const next = { ...bill, essential, nextDue: "2026-09-25", currency: "USD" as const,
+        ...(manual ? { coverFromLeftoverDue: "2026-09-25" } : {}) };
+      const advice = billAdvice(doc(next), 200000, "2026-09-19", "MNT", 10000, null, cycle);
+      assert.equal(advice.markedCount, 0);
+      assert.equal(advice.dueSoonCount, 0);
+      assert.equal(advice.next, null);
+      assert.equal(advice.reservedFund.required, 0);
+      assert.equal(advice.spendableAfterBills, 200000);
+      assert.equal(advice.shortfall, 0);
+      assert.equal(isBillAutoCovered(next, "2026-09-19", cycle), false);
+      assert.equal(isBillCovered(next, "2026-09-19", cycle), false);
+    }
+  }
+  const onEnd = { ...bill, essential: false, nextDue: cycle.endDate };
+  assert.equal(billAdvice(doc(onEnd), 200000, "2026-09-19", "MNT", null, null, cycle).markedCount, 1);
+  assert.equal(isBillCovered(onEnd, "2026-09-19", cycle), true);
 });

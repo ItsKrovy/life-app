@@ -27,7 +27,7 @@ explicit user actions, never automatic arrears cleanup.
 
 Totals, reservations, and server mobile advice use the same unpaid occurrence
 expansion. Automatic commitments include every overdue occurrence and every one
-due through ten days ahead, except essentials a priced Reserved Fund already
+due through ten days ahead, capped at the active cycle end, except essentials a priced Reserved Fund already
 holds; a manual hold adds the current occurrence once. Due-soon
 totals include arrears and are unknown when any included FX estimate is missing.
 Month-end and leap-day anchors, including custom service periods, advance from
@@ -59,10 +59,9 @@ essentials, those occurrences leave the commitment list: the hold is already
 out of the balance, so commitments do not track them again. Commitments then
 track the other bills. That is every non-essential due within ten days,
 including overdue occurrences, plus a manual cover, plus an essential the
-current fund has not taken yet (no cycle, due after the cycle end, or an
-estimate the fund cannot price). Ten-day and manual sets are unioned by
-stable occurrence identity. A bill due in the next cycle can therefore be a
-commitment until that cycle's fund holds it. Paused and deleted bills are
+current fund has not taken yet (no cycle or an estimate the fund cannot price). Ten-day and manual sets are unioned by
+stable occurrence identity. Bills due after the active cycle end are excluded from automatic and manual
+commitments, due-soon totals, and coverage until the next cycle. Paused and deleted bills are
 excluded. Editing a due date moves the projected occurrence. There is no
 separate cancellation or partial-payment state: recording a payment settles
 one full occurrence, while its actual recorded amount may differ from the

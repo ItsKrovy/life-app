@@ -268,6 +268,7 @@ export function SubscriptionsPage() {
               bills.map((bill) => {
                 const days = daysUntil(bill.nextDue, today);
                 const period = servicePeriod(bill);
+                const nextCycle = !!fundCycle && bill.nextDue > fundCycle.endDate;
                 const heldInFund = isHeldByReservedFund(bill, fundCycle);
                 const autoCovered = isBillAutoCovered(bill, today, fundCycle);
                 const marked = isBillCovered(bill, today, fundCycle);
@@ -326,12 +327,14 @@ export function SubscriptionsPage() {
                       <Button
                         size="sm"
                         variant={marked ? "soft" : "outline"}
-                        disabled={bill.paused || heldInFund || autoCovered}
+                        disabled={bill.paused || nextCycle || heldInFund || autoCovered}
                         aria-label={`${heldInFund ? "Held in the Reserved Fund" : autoCovered ? "Automatically covered from leftover" : marked ? "Covered from leftover" : "Cover from leftover"}: ${bill.name}, due ${bill.nextDue}, ${marked ? "checked" : "unchecked"}`}
                         aria-pressed={marked}
                         title={bill.paused
                           ? "Resume this bill before marking it for coverage."
-                          : heldInFund
+                          : nextCycle
+                            ? "This bill belongs to the next cycle and cannot be covered from the current cycle."
+                            : heldInFund
                             ? "This essential bill is already held in the Reserved Fund, so commitments do not track it again."
                             : autoCovered
                             ? `Bills due within ${AUTO_COVER_HORIZON_DAYS} days are covered automatically.`

@@ -11,6 +11,16 @@ function periodFields(bill: Bill) {
   return period ? { periodStart: period.start, periodEnd: period.end } : {};
 }
 
+function validFinancialCycle(cycle?: FinancialCycle | null): FinancialCycle | null {
+  return cycle && validDate(cycle.startDate) && validDate(cycle.endDate) && cycle.startDate <= cycle.endDate
+    ? cycle : null;
+}
+
+function withinCycleEnd(bill: Bill, cycle?: FinancialCycle | null): boolean {
+  const window = validFinancialCycle(cycle);
+  return !window || bill.nextDue <= window.endDate;
+}
+
 /** Upcoming occurrences are automatically held from leftover inside this window. */
 export const AUTO_COVER_HORIZON_DAYS = 10;
 export type CoverageState = "covered" | "partial" | "shortfall" | "unknown";
@@ -32,6 +42,7 @@ export function isBillAutoCovered(
   cycle?: FinancialCycle | null,
 ): boolean {
   return !bill.paused
+    && withinCycleEnd(bill, cycle)
     && !isHeldByReservedFund(bill, cycle)
     && daysUntil(bill.nextDue, today) <= AUTO_COVER_HORIZON_DAYS;
 }
@@ -51,7 +62,7 @@ export function isBillCovered(
   today = todayKey(),
   cycle?: FinancialCycle | null,
 ): boolean {
-  return !bill.paused && (
+  return !bill.paused && withinCycleEnd(bill, cycle) && (
     isHeldByReservedFund(bill, cycle)
     || bill.coverFromLeftoverDue === bill.nextDue
     || isBillAutoCovered(bill, today, cycle)
@@ -67,18 +78,17 @@ export function billAdvice(
   funding?: BillFundingWindow | null,
   cycle?: FinancialCycle | null,
 ) {
-  const active = unpaidSchedules(data);
+  const validCycle = validFinancialCycle(cycle);
+  const active = unpaidSchedules(data).filter((bill) => withinCycleEnd(bill, validCycle));
   const end = new Date(`${today}T00:00:00Z`);
   end.setUTCDate(end.getUTCDate() + AUTO_COVER_HORIZON_DAYS);
   const through = end.toISOString().slice(0, 10);
-  const occurrences = unpaidOccurrences(data, through);
+  const occurrences = unpaidOccurrences(data, through).filter((bill) => withinCycleEnd(bill, validCycle));
   const dueSoon = occurrences.filter((bill) => bill.nextDue <= through);
   const dueSoonTotal = dueSoon.every((bill) => Number.isFinite(billAmount(bill)))
     ? dueSoon.reduce((sum, bill) => sum + Math.max(0, billAmount(bill)), 0) : null;
   const dueSoonCount = dueSoon.length;
   const overdueCount = dueSoon.filter((bill) => bill.nextDue < today).length;
-  const validCycle = cycle && validDate(cycle.startDate) && validDate(cycle.endDate) && cycle.startDate <= cycle.endDate
-    ? cycle : null;
   // A cycle includes its inclusive end date. Arrears before the start remain
   // payable and join the fund; the following cycle begins the next day.
   const cycleBills = validCycle
@@ -94,11 +104,12 @@ export function billAdvice(
     ? cycleBills.reduce((sum, bill) => sum + Math.max(0, billAmount(bill)), 0)
     : null;
   const manuallyHeld = unpaidSchedules(data).filter(
-    (bill) => bill.coverFromLeftoverDue === bill.nextDue,
+    (bill) => bill.coverFromLeftoverDue === bill.nextDue && withinCycleEnd(bill, validCycle),
   );
   // A priced fund already removed these essentials from the balance.
   // Commitments then track everything else: non-essentials due within ten
-  // days, essentials the fund has not taken, and manual covers. An unpriced
+  // days and manual covers through the cycle end, plus essentials the fund
+  // has not taken. An unpriced
   // fund keeps its essentials here so coverage stays unknown.
   const outsideFundBill = (item: Bill) => !cycleIds.has(occurrenceId(item.id, item.nextDue));
   const commitmentSources = reservedRequired !== null
