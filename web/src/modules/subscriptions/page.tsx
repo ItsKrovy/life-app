@@ -8,6 +8,7 @@ import {
   billAdvice,
   isBillAutoCovered,
   isBillCovered,
+  isHeldByReservedFund,
 } from "./lib/advice";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import {
@@ -97,6 +98,13 @@ export function SubscriptionsPage() {
   const active = data.bills.filter((b) => !b.paused);
   const monthly = monthlyCost(active);
   const occurrenceAdvice = billAdvice(data, null, today);
+  const spendView = spendData ? buildSpendView(spendData, new Date(), data) : null;
+  const coverage = spendView?.billAdvice;
+  const fundCycle = coverage?.reservedFund.status === "active"
+    && coverage.reservedFund.cycleStart
+    && coverage.reservedFund.cycleEnd
+    ? { startDate: coverage.reservedFund.cycleStart, endDate: coverage.reservedFund.cycleEnd }
+    : null;
   const overdue = occurrenceAdvice.marked.filter((b) => b.daysUntil < 0);
   const paid = data.payments
     .filter((p) => p.paidOn.slice(0, 7) === today.slice(0, 7))
@@ -110,11 +118,9 @@ export function SubscriptionsPage() {
     .sort(
       (a, b) =>
         Number(a.paused) - Number(b.paused) ||
-        Number(isBillCovered(b, today)) - Number(isBillCovered(a, today)) ||
+        Number(isBillCovered(b, today, fundCycle)) - Number(isBillCovered(a, today, fundCycle)) ||
         a.nextDue.localeCompare(b.nextDue),
     );
-  const spendView = spendData ? buildSpendView(spendData, new Date(), data) : null;
-  const coverage = spendView?.billAdvice;
   return (
     <div className="space-y-5">
       <header className="life-page-header">
@@ -151,7 +157,7 @@ export function SubscriptionsPage() {
           <div><p className="text-xs text-zinc-500">Still held</p><p className="mt-1 font-semibold">{coverage?.reservedFund.required == null ? "—" : formatMNT(coverage.reservedFund.required)}</p></div>
           <div><p className="text-xs text-zinc-500">Drawn this cycle</p><p className="mt-1 font-semibold">{coverage?.reservedFund.drawn == null ? "—" : formatMNT(coverage.reservedFund.drawn)}</p></div>
           <div><p className="text-xs text-zinc-500">Shortfall</p><p className="mt-1 font-semibold">{coverage?.reservedFund.shortfall == null ? "—" : formatMNT(coverage.reservedFund.shortfall)}</p></div>
-          <div><p className="text-xs text-zinc-500">All commitments</p><p className="mt-1 font-semibold">{coverage?.markedTotal == null ? "—" : formatMNT(coverage.markedTotal)}</p></div>
+          <div><p className="text-xs text-zinc-500">Bill commitments</p><p className="mt-1 font-semibold">{coverage?.markedTotal == null ? "—" : formatMNT(coverage.markedTotal)}</p></div>
           <div><p className="text-xs text-zinc-500">Spendable after commitments</p><p className="mt-1 font-semibold">{coverage?.spendableAfterBills == null ? "—" : formatMNT(coverage.spendableAfterBills)}</p></div>
         </div>
         <p className="mt-3 text-xs text-zinc-500">
@@ -160,7 +166,7 @@ export function SubscriptionsPage() {
             : coverage?.reservedFund.status === "incomplete"
               ? "The hold is incomplete because at least one essential bill has no MNT estimate."
               : coverage?.reservedFund.cycleStart && coverage.reservedFund.cycleEnd
-                ? `${coverage.reservedFund.occurrenceCount} unpaid essential occurrence${coverage.reservedFund.occurrenceCount === 1 ? "" : "s"} held through ${coverage.reservedFund.cycleEnd}. A charge draws the fund and stays out of the spending limit. Other bills count toward the limit.`
+                ? `${coverage.reservedFund.occurrenceCount} unpaid essential occurrence${coverage.reservedFund.occurrenceCount === 1 ? "" : "s"} held through ${coverage.reservedFund.cycleEnd}. A charge draws the fund and stays out of the spending limit. Bill commitments track the other bills.`
                 : "Loading the current financial cycle…"}
         </p>
       </section>
@@ -262,8 +268,9 @@ export function SubscriptionsPage() {
               bills.map((bill) => {
                 const days = daysUntil(bill.nextDue, today);
                 const period = servicePeriod(bill);
-                const autoCovered = isBillAutoCovered(bill, today);
-                const marked = isBillCovered(bill, today);
+                const heldInFund = isHeldByReservedFund(bill, fundCycle);
+                const autoCovered = isBillAutoCovered(bill, today, fundCycle);
+                const marked = isBillCovered(bill, today, fundCycle);
                 const status = bill.paused
                   ? "Paused"
                   : days < 0
@@ -319,12 +326,14 @@ export function SubscriptionsPage() {
                       <Button
                         size="sm"
                         variant={marked ? "soft" : "outline"}
-                        disabled={bill.paused || autoCovered}
-                        aria-label={`${autoCovered ? "Automatically covered from leftover" : marked ? "Covered from leftover" : "Cover from leftover"}: ${bill.name}, due ${bill.nextDue}, ${marked ? "checked" : "unchecked"}`}
+                        disabled={bill.paused || heldInFund || autoCovered}
+                        aria-label={`${heldInFund ? "Held in the Reserved Fund" : autoCovered ? "Automatically covered from leftover" : marked ? "Covered from leftover" : "Cover from leftover"}: ${bill.name}, due ${bill.nextDue}, ${marked ? "checked" : "unchecked"}`}
                         aria-pressed={marked}
                         title={bill.paused
                           ? "Resume this bill before marking it for coverage."
-                          : autoCovered
+                          : heldInFund
+                            ? "This essential bill is already held in the Reserved Fund, so commitments do not track it again."
+                            : autoCovered
                             ? `Bills due within ${AUTO_COVER_HORIZON_DAYS} days are covered automatically.`
                             : undefined}
                         onClick={() => store.set((prev) => ({
@@ -336,7 +345,9 @@ export function SubscriptionsPage() {
                           } : b),
                         }))}
                       >
-                        {autoCovered
+                        {heldInFund
+                          ? `Held in Reserved Fund · ${displayEstimate(billAmount(bill))}`
+                          : autoCovered
                           ? `Auto-covered · ${displayEstimate(billAmount(bill))}`
                           : marked
                             ? `Covered from leftover · ${displayEstimate(billAmount(bill))}`

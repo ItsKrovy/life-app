@@ -133,11 +133,12 @@ test("mobile and web share arrears, payment reconciliation, and cycle-limited fu
   assert.equal(web.billAdvice?.marked[0].achievableByDue, false);
   const arrears = { ...subscriptions, bills: [{ ...bill, nextDue: "2026-07-20" }] };
   const before = buildMobileSnapshot({ spend, subscriptions: arrears, now });
-  assert.equal(before.spend.billAdvice?.markedCount, 3);
-  assert.equal(before.spend.billAdvice?.markedTotal, before.spend.billAdvice?.dueSoonTotal);
+  assert.equal(before.spend.billAdvice?.markedCount, 0);
+  assert.equal(before.spend.billAdvice?.reservedFund.required, before.spend.billAdvice?.dueSoonTotal);
   const paid = recordPayment(arrears, bill.id, bill.amount, "2026-09-19", "2026-07-20");
   const after = buildMobileSnapshot({ spend, subscriptions: { ...paid, bills: arrears.bills }, now });
-  assert.equal(after.spend.billAdvice?.markedCount, 2);
+  assert.equal(after.spend.billAdvice?.markedCount, 0);
+  assert.equal(after.spend.billAdvice?.reservedFund.required, 300000);
   assert.equal(after.bills?.items[0].nextDue, "2026-08-20");
   assert.equal(after.spend.billAdvice?.next?.nextDue, "2026-08-20");
 });

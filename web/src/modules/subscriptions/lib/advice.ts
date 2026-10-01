@@ -15,8 +15,25 @@ function periodFields(bill: Bill) {
 export const AUTO_COVER_HORIZON_DAYS = 10;
 export type CoverageState = "covered" | "partial" | "shortfall" | "unknown";
 
-export function isBillAutoCovered(bill: Bill, today = todayKey()): boolean {
-  return bill.essential === true && !bill.paused && daysUntil(bill.nextDue, today) <= AUTO_COVER_HORIZON_DAYS;
+/** Essential occurrences the active cycle already holds out of the balance. */
+export function isHeldByReservedFund(bill: Bill, cycle?: FinancialCycle | null): boolean {
+  return bill.essential === true
+    && !bill.paused
+    && !!cycle
+    && validDate(cycle.startDate)
+    && validDate(cycle.endDate)
+    && cycle.startDate <= cycle.endDate
+    && bill.nextDue <= cycle.endDate;
+}
+
+export function isBillAutoCovered(
+  bill: Bill,
+  today = todayKey(),
+  cycle?: FinancialCycle | null,
+): boolean {
+  return !bill.paused
+    && !isHeldByReservedFund(bill, cycle)
+    && daysUntil(bill.nextDue, today) <= AUTO_COVER_HORIZON_DAYS;
 }
 
 /** Unpaid essential occurrences still held from the balance for this cycle. Null when an estimate is missing. */
@@ -29,9 +46,15 @@ export function cycleEssentialHold(
   return advice.reservedFund.required;
 }
 
-export function isBillCovered(bill: Bill, today = todayKey()): boolean {
+export function isBillCovered(
+  bill: Bill,
+  today = todayKey(),
+  cycle?: FinancialCycle | null,
+): boolean {
   return !bill.paused && (
-    bill.coverFromLeftoverDue === bill.nextDue || isBillAutoCovered(bill, today)
+    isHeldByReservedFund(bill, cycle)
+    || bill.coverFromLeftoverDue === bill.nextDue
+    || isBillAutoCovered(bill, today, cycle)
   );
 }
 
@@ -50,7 +73,6 @@ export function billAdvice(
   const through = end.toISOString().slice(0, 10);
   const occurrences = unpaidOccurrences(data, through);
   const dueSoon = occurrences.filter((bill) => bill.nextDue <= through);
-  const heldSoon = dueSoon.filter((bill) => bill.essential === true);
   const dueSoonTotal = dueSoon.every((bill) => Number.isFinite(billAmount(bill)))
     ? dueSoon.reduce((sum, bill) => sum + Math.max(0, billAmount(bill)), 0) : null;
   const dueSoonCount = dueSoon.length;
@@ -64,18 +86,30 @@ export function billAdvice(
         (bill) => bill.essential === true && bill.nextDue <= validCycle.endDate,
       )
     : [];
+  const cycleIds = new Set(
+    cycleBills.map((bill) => occurrenceId(bill.id, bill.nextDue)),
+  );
+  const cycleAmountsKnown = cycleBills.every((bill) => Number.isFinite(billAmount(bill)));
+  const reservedRequired = validCycle && cycleAmountsKnown
+    ? cycleBills.reduce((sum, bill) => sum + Math.max(0, billAmount(bill)), 0)
+    : null;
   const manuallyHeld = unpaidSchedules(data).filter(
     (bill) => bill.coverFromLeftoverDue === bill.nextDue,
   );
+  // A priced fund already removed these essentials from the balance.
+  // Commitments then track everything else: non-essentials due within ten
+  // days, essentials the fund has not taken, and manual covers. An unpriced
+  // fund keeps its essentials here so coverage stays unknown.
+  const outsideFundBill = (item: Bill) => !cycleIds.has(occurrenceId(item.id, item.nextDue));
+  const commitmentSources = reservedRequired !== null
+    ? [...dueSoon.filter(outsideFundBill), ...manuallyHeld.filter(outsideFundBill)]
+    : [...cycleBills, ...dueSoon, ...manuallyHeld];
   const byOccurrence = new Map<string, Bill>();
-  for (const occurrence of [...cycleBills, ...heldSoon, ...manuallyHeld]) {
+  for (const occurrence of commitmentSources) {
     byOccurrence.set(occurrenceId(occurrence.id, occurrence.nextDue), occurrence);
   }
   const markedBills = [...byOccurrence.values()].sort(
     (a, b) => a.nextDue.localeCompare(b.nextDue) || a.id.localeCompare(b.id),
-  );
-  const cycleIds = new Set(
-    cycleBills.map((bill) => occurrenceId(bill.id, bill.nextDue)),
   );
   const amountsKnown = markedBills.every((bill) => Number.isFinite(billAmount(bill)));
   const rawLeftover = leftover !== null && Number.isFinite(leftover)
@@ -84,23 +118,15 @@ export function billAdvice(
   const markedTotal = amountsKnown
     ? markedBills.reduce((sum, bill) => sum + Math.max(0, billAmount(bill)), 0)
     : null;
-  const cycleAmountsKnown = cycleBills.every((bill) => Number.isFinite(billAmount(bill)));
-  const reservedRequired = validCycle && cycleAmountsKnown
-    ? cycleBills.reduce((sum, bill) => sum + Math.max(0, billAmount(bill)), 0)
-    : null;
   const reservedFunded = reservedRequired === null || !known
     ? null : Math.min(rawLeftover, reservedRequired);
   const reservedShortfall = reservedRequired === null || reservedFunded === null
     ? null : Math.max(0, reservedRequired - reservedFunded);
   const additionalCommitments = markedTotal === null || reservedRequired === null
-    ? null : Math.max(0, markedTotal - reservedRequired);
-  // The cycle hold is removed from the balance itself. Advice subtracts only
-  // commitments that are not already in that hold.
-  const outsideFund = markedTotal === null
-    ? null
-    : reservedRequired === null
-      ? markedTotal
-      : additionalCommitments;
+    ? null : markedTotal;
+  // The priced cycle hold is already out of the planning balance. Commitments
+  // are only the occurrences that hold does not cover, subtracted once.
+  const outsideFund = markedTotal;
   const drawnPayments = validCycle
     ? data.payments.filter((payment) => {
         const source = data.bills.find((item) => item.id === payment.billId);

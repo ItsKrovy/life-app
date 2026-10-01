@@ -26,8 +26,9 @@ while retaining payments. Neither action creates a payment. These remain
 explicit user actions, never automatic arrears cleanup.
 
 Totals, reservations, and server mobile advice use the same unpaid occurrence
-expansion. Automatic holds include every overdue occurrence and every one due
-through ten days ahead; a manual hold adds the current occurrence once. Due-soon
+expansion. Automatic commitments include every overdue occurrence and every one
+due through ten days ahead, except essentials a priced Reserved Fund already
+holds; a manual hold adds the current occurrence once. Due-soon
 totals include arrears and are unknown when any included FX estimate is missing.
 Month-end and leap-day anchors, including custom service periods, advance from
 the original day rather than a clamped February date.
@@ -53,22 +54,29 @@ the current fund. Arrears before `spendFrom` remain payable and are included.
 Before a cycle exists, the fund is explicitly unavailable rather than falling
 back to a calendar month.
 
-The cycle set, automatic ten-day set, and manual-hold set are unioned by stable
-occurrence identity. Ten-day holds can therefore include a bill in the next
-cycle, and a manual hold can include a later bill; these are shown as additional
-commitments and do not inflate the Reserved Fund subtotal. An occurrence that
-belongs to more than one set reduces spendable money once. Paused and deleted
-bills are excluded. Editing a due date moves the projected occurrence. There is
-no separate cancellation or partial-payment state: recording a payment settles
+Reserved Fund and bill commitments are separate. Once the fund can price its
+essentials, those occurrences leave the commitment list: the hold is already
+out of the balance, so commitments do not track them again. Commitments then
+track the other bills. That is every non-essential due within ten days,
+including overdue occurrences, plus a manual cover, plus an essential the
+current fund has not taken yet (no cycle, due after the cycle end, or an
+estimate the fund cannot price). Ten-day and manual sets are unioned by
+stable occurrence identity. A bill due in the next cycle can therefore be a
+commitment until that cycle's fund holds it. Paused and deleted bills are
+excluded. Editing a due date moves the projected occurrence. There is no
+separate cancellation or partial-payment state: recording a payment settles
 one full occurrence, while its actual recorded amount may differ from the
 estimate.
 
 `required`, `funded`, and `shortfall` describe only Reserved Fund. `markedTotal`
-is the union of Reserved Fund and additional commitments, retained for older
-clients. `rawLeftover` is the confident Spend buffer after Savings, self-tax,
-payday keep, and recorded expenses have already affected the planning pot.
-`spendableAfterBills` subtracts the union once. Missing FX makes the relevant
-totals incomplete; it is never converted to zero.
+is the commitment total, which excludes a priced fund. `additionalCommitments`
+matches that total while a fund price exists. `rawLeftover` is the confident
+Spend buffer after Savings, self-tax, payday keep, the essential hold, and
+recorded expenses have already affected the planning pot.
+`spendableAfterBills` subtracts commitments once and does not subtract the
+fund again. Missing FX makes the relevant totals incomplete; it is never
+converted to zero. An unpriced essential stays in commitments so spendable
+stays unknown.
 
 Recording an essential payment advances the bill, draws the reserved fund, and
 records or reclassifies a Spend expense that stays out of the daily spending
@@ -96,15 +104,17 @@ and realtime snapshots:
   stacking plan. This is the required time, not a promise: each deadline must
   also fit the recorded funding window and remaining cash.
 
-Manually marked occurrences reserve regardless of distance. Active occurrences
-due within ten days, including overdue bills, are marked for coverage
-automatically. Multiple marks are allocated by due date, then bill id. Coverage
-is unknown if Spend warnings are muted, Spend is not MNT, the buffer is
-unavailable, or a covered foreign bill lacks an FX estimate. Copy must say
-**spendable after commitments**, never imply that this is the bank balance.
-The essential hold is removed from the planning balance. An essential charge
-draws that hold and is omitted from the daily spending limit. It still reduces
-cash left in the cycle. Other bill charges stay inside the limit.
+Manually marked occurrences reserve regardless of distance, unless the priced
+fund already holds that essential occurrence. Active occurrences due within
+ten days, including overdue bills, are marked for coverage automatically,
+except essentials the fund already holds. Multiple marks are allocated by due
+date, then bill id. Coverage is unknown if Spend warnings are muted, Spend is
+not MNT, the buffer is unavailable, or a covered foreign bill lacks an FX
+estimate. Copy must say **spendable after commitments**, never imply that
+this is the bank balance. The essential hold is removed from the planning
+balance. An essential charge draws that hold and is omitted from the daily
+spending limit. It still reduces cash left in the cycle. Other bill charges
+stay inside the limit and, when they are commitments, reduce spendable money.
 
 ## Service period
 
@@ -123,7 +133,7 @@ money. New utility and phone bills suggest the previous calendar month; home
 bills suggest the calendar month of the due date; other bills suggest a period
 that starts on the due date. Existing bills stay unset until you choose one.
 
-Spend consumes `billAdvice` from `lib/advice.ts`. Only essential bills are held from the balance. A manual cover can still include a later bill. The web dashboard and authenticated `/api/kotlin` share that calculation. The mobile API includes active schedules; compact Pusher updates include just bill advice to stay within the event size limit. Missing balances and non-MNT spending currencies report unknown coverage rather than comparing incompatible amounts.
+Spend consumes `billAdvice` from `lib/advice.ts`. Only essential bills are held from the balance. Bill commitments track the other bills, and a manual cover can still include a later bill the fund has not taken. The web dashboard and authenticated `/api/kotlin` share that calculation. The mobile API includes active schedules; compact Pusher updates include just bill advice to stay within the event size limit. Missing balances and non-MNT spending currencies report unknown coverage rather than comparing incompatible amounts.
 
 Android reminders run locally at 8 AM the day before, using the last synced schedule and device timezone. Deploy the updated API and install the matching APK to enable the mobile feature.
 

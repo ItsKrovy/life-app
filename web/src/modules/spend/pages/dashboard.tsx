@@ -252,7 +252,7 @@ export function DashboardPage() {
       value: afterBills === null ? "—" : formatMoney(afterBills, currency),
       detail:
         bills.markedCount > 0
-          ? `${formatMoney(bills.markedTotal ?? 0, currency)} held once across ${bills.markedCount} bill occurrence${bills.markedCount === 1 ? "" : "s"}.`
+          ? `${formatMoney(bills.markedTotal ?? 0, currency)} committed across ${bills.markedCount} bill occurrence${bills.markedCount === 1 ? "" : "s"}.`
           : isForeseeMode
             ? `Projected leftover on ${foreseePoint?.label}.`
             : "Unused planned spending available now.",

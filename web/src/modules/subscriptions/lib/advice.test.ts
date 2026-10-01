@@ -186,8 +186,9 @@ test("reserved fund uses the recorded inclusive cycle, carries arrears, and expa
   assert.equal(advice.reservedFund.funded, 250);
   assert.equal(advice.reservedFund.shortfall, 50);
   assert.equal(advice.reservedFund.occurrenceCount, 3);
-  assert.deepEqual(advice.marked.map((item) => item.nextDue), ["2026-07-31", "2026-08-31", "2026-09-30"]);
-  assert.ok(advice.marked.every((item) => item.inReservedFund));
+  assert.equal(advice.markedCount, 0);
+  assert.equal(advice.markedTotal, 0);
+  assert.equal(advice.spendableAfterBills, 250);
 });
 
 test("cycle and ten-day/manual commitments deduplicate by occurrence identity", () => {
@@ -204,10 +205,11 @@ test("cycle and ten-day/manual commitments deduplicate by occurrence identity", 
   );
   assert.equal(advice.reservedFund.required, 100);
   assert.equal(advice.reservedFund.additionalCommitments, 40);
-  assert.equal(advice.markedTotal, 140);
-  assert.equal(advice.markedCount, 2);
+  assert.equal(advice.markedTotal, 40);
+  assert.equal(advice.markedCount, 1);
+  assert.equal(advice.marked[0].id, "later");
   assert.equal(advice.spendableAfterBills, 160);
-  assert.deepEqual(advice.marked.map((item) => item.inReservedFund), [true, false]);
+  assert.equal(advice.marked[0].inReservedFund, false);
 });
 
 test("missing cycles and FX are explicit, while paused and paid occurrences leave the fund", () => {
@@ -233,7 +235,7 @@ test("missing cycles and FX are explicit, while paused and paid occurrences leav
   assert.equal(after.reservedFund.required, 0);
 });
 
-test("cycle rollover changes the fund without changing the ten-day commitment", () => {
+test("cycle rollover moves an essential bill from commitments into the fund", () => {
   const next = { ...bill, amount: 125, nextDue: "2026-10-02" };
   const current = billAdvice(doc(next), 500, "2026-09-25", "MNT", null, null, {
     startDate: "2026-09-01", endDate: "2026-09-30",
@@ -241,12 +243,15 @@ test("cycle rollover changes the fund without changing the ten-day commitment", 
   assert.equal(current.reservedFund.required, 0);
   assert.equal(current.reservedFund.additionalCommitments, 125);
   assert.equal(current.markedTotal, 125);
+  assert.equal(current.marked[0].inReservedFund, false);
   const rolled = billAdvice(doc(next), 500, "2026-10-01", "MNT", null, null, {
     startDate: "2026-10-01", endDate: "2026-10-31",
   });
   assert.equal(rolled.reservedFund.required, 125);
   assert.equal(rolled.reservedFund.additionalCommitments, 0);
-  assert.equal(rolled.markedTotal, 125);
+  assert.equal(rolled.markedTotal, 0);
+  assert.equal(rolled.markedCount, 0);
+  assert.equal(rolled.spendableAfterBills, 500);
 });
 
 test("a paid occurrence releases its hold while the recorded spend reduces cash once", () => {
@@ -261,7 +266,7 @@ test("a paid occurrence releases its hold while the recorded spend reduces cash 
   assert.equal(after.spendableAfterBills, 50000);
 });
 
-test("entertainment is not held and an essential charge draws the fund", () => {
+test("a priced essential stays in the fund while a non-essential is the commitment", () => {
   const cycle = { startDate: "2026-09-01", endDate: "2026-09-30" };
   const netflix = {
     ...bill, id: "netflix", name: "Netflix", essential: false,
@@ -269,6 +274,22 @@ test("entertainment is not held and an essential charge draws the fund", () => {
   };
   const mixed = billAdvice(doc(bill, netflix), 200000, "2026-09-19", "MNT", null, null, cycle);
   assert.equal(mixed.reservedFund.required, 150000);
-  assert.equal(mixed.marked.some((item) => item.id === "netflix"), false);
-  assert.equal(mixed.spendableAfterBills, 200000);
+  assert.equal(mixed.marked.some((item) => item.id === "power"), false);
+  assert.equal(mixed.marked.some((item) => item.id === "netflix"), true);
+  assert.equal(mixed.markedTotal, 20000);
+  assert.equal(mixed.reservedFund.additionalCommitments, 20000);
+  assert.equal(mixed.spendableAfterBills, 180000);
+  const later = billAdvice(doc({ ...netflix, nextDue: "2026-10-20" }), 200000, "2026-09-19", "MNT", null, null, cycle);
+  assert.equal(later.markedCount, 0);
+});
+
+test("an unpriced essential stays in commitments until the fund can hold it", () => {
+  const foreign = { ...bill, currency: "USD" as const, conversion: undefined, nextDue: "2026-09-20" };
+  const incomplete = billAdvice(doc(foreign), 1000, "2026-09-01", "MNT", null, null, {
+    startDate: "2026-09-01", endDate: "2026-09-30",
+  });
+  assert.equal(incomplete.reservedFund.status, "incomplete");
+  assert.equal(incomplete.reservedFund.required, null);
+  assert.equal(incomplete.markedCount, 1);
+  assert.equal(incomplete.spendableAfterBills, null);
 });
