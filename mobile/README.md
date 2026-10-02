@@ -7,12 +7,12 @@ It does not log expenses and does not use the website session cookie. Bank-SMS r
 ## What you get
 
 - First-launch setup: you paste `MOBILE_SECRET` once. It is stored in **EncryptedSharedPreferences** (`AES256_GCM`) and sent as `x-mobile-secret`.
-- Open/resume from the saved snapshot. Fetch on first setup, explicit refresh, Pusher changes, and wall-clock quarter-hours (:00, :15, :30, :45).
+- Open/resume from the saved snapshot while refreshing from the server. Also fetch on first setup, explicit refresh, Pusher changes, and wall-clock quarter-hours (:00, :15, :30, :45).
 - Header `x-timezone` is the device IANA zone so “today” rolls over at local 00:00 (same as the web). The server defaults to `Asia/Ulaanbaatar`.
 - **Pusher** `expense-added` and `document-changed` on channel `spend` for live updates. No rapid fallback polling on socket disconnect.
 - Foreground and background sync share one persisted quarter-hour slot, avoiding duplicate scheduled requests. WorkManager may be delayed by Android sleep restrictions: jobs outside the boundary minute are skipped and the next job targets the next quarter-hour, without catch-up requests or drifting intervals.
 - Heater status and notification countdowns use the device clock and saved schedule; their local timers make no database requests.
-- System notifications (and an in-app banner) when a new expense id arrives — a bank SMS relayed by the app or MacroDroid, or a row added on the web hub.
+- New expenses silently update the existing live totals notification when Keep listening is enabled. The optional in-app expense banner disappears after 3 seconds while the app is visible; new expenses do not create separate system notifications.
 - Optional foreground service so the Pusher socket can stay up while the app is backgrounded.
 - Screens: Home, tabbed Spend (overview / plan / insights), Activity (live expenses **and** the permanent action log), tabbed Savings, and Settings.
 - Deep navy + violet UI aligned with the web hub; green is reserved for positive financial status. Amounts are formatted with `NumberFormat` as `₮1,660,000`.
@@ -127,7 +127,7 @@ The bank-SMS relay is intentionally thin: it forwards the raw SMS to the same `P
 
 Replaces MacroDroid’s `POST /api` with the app itself — no third-party app:
 
-1. Manifest receiver `SmsReceiver` handles `android.provider.Telephony.SMS_RECEIVED` (multi-part messages joined). SMS broadcasts are exempt from Android background limits, so it works without the app running.
+1. Manifest receiver `SmsReceiver` handles `android.provider.Telephony.SMS_RECEIVED` (multi-part messages joined) and hands off to a WorkManager job (expedited on Android 12+). The receiver never waits for an upload or reads encrypted credentials on the UI thread. SMS broadcasts can start the app when it is not running; Android may delay the job, including when expedited quota is exhausted. Pending bodies are stored in the app's private, non-backed-up outbox and removed after completion. Network errors, HTTP 429, and server errors retry up to three times with exponential backoff; the server deduplicates repeat uploads.
 2. It relays nothing unless **all** hold: the `RECEIVE_SMS` runtime permission, the “Relay bank SMS” toggle (default **off**), a saved `SMS_SECRET`, and a completed `MOBILE_SECRET` setup. On a fresh install none of these are true, so nothing can leave the phone.
 3. The server dedups identical messages by FNV-1a hash (`smsKey`), so keeping MacroDroid as backup while you switch is safe — post it twice, log it once.
 
@@ -141,7 +141,7 @@ Set it up in **Settings → Bank SMS relay**: toggle on, grant SMS access when p
 
 Deploy the matching web API before the Android build, then refresh the app to sync bills created in the web hub. The optional `bills` snapshot contains active recurring schedules, an optional occurrence-bound `coverFromLeftoverDue` marker, and optional `periodStart` / `periodEnd` dates for the service that payment buys. `spend.billAdvice.next` and each marked bill carry the same dates when the bill has a service period. Older APKs ignore them. Coverage and reminders still follow the due date. `spend.billAdvice` contains server-computed coverage for manually marked occurrences and automatically covers active bills due within ten days, including overdue bills. Its optional `rawLeftover`, `markedTotal`, `spendableAfterBills`, `shortfall`, `zeroSpendDays`, and per-bill `marked` fields keep older APK decoding compatible and prevent Android from duplicating financial calculations. Coverage is unknown when the spending balance is unavailable or muted, Spend is not MNT, or a covered foreign bill lacks a current conversion. Raw balance, reminder schedules, and spending history stay unchanged. Notifications distinguish raw leftover from “Spendable after covered bills,” and wish/loan advice uses that remaining discretionary money.
 
-- **Settings → Bill reminders** defaults on independently of expense notifications and Keep listening. Notifications open Spend. Allow notification permission and **Alarms & reminders** for an exact 8:00 AM reminder the day before, in the phone's current timezone. Without exact-alarm access, Android can delay delivery.
+- **Settings → Bill reminders** defaults on independently of the in-app expense banner and Keep listening. Notifications open Spend. Allow notification permission and **Alarms & reminders** for an exact 8:00 AM reminder the day before, in the phone's current timezone. Without exact-alarm access, Android can delay delivery.
 - A daily AlarmManager wake-up works from the last synced schedules, including monthly/yearly recurrence and month-end dates. Reminders deduplicate by bill and due date. A same-day catch-up runs after 8 AM if the phone/app was unavailable at the scheduled time. Paid, paused, and deleted bills stop reminding after sync. Offline edits on another device cannot be known until the next sync.
 - Boot, app updates, clock/timezone changes, and exact-alarm permission grants restore scheduling. Clearing the secret or disabling bill reminders cancels reminders. Periodic WorkManager refresh continues with bill reminders enabled even if Keep listening is off. Full snapshots are cached atomically; trimmed Pusher events preserve schedules but do not reuse stale coverage calculations.
 - Bill amounts are estimates; mark a bill paid in the web hub once it clears. Recording a bill payment does not automatically add a Spend transaction, avoiding duplicate bank-SMS expenses.

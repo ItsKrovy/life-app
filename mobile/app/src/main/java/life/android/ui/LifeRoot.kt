@@ -59,6 +59,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
 import life.android.data.LifeState
 import life.android.data.LiveStatus
 import life.android.data.Money
@@ -80,6 +84,15 @@ fun LifeRoot(vm: LifeViewModel) {
         val toast by vm.toast.collectAsStateWithLifecycle()
         val refreshing by vm.refreshing.collectAsStateWithLifecycle()
         val tab by vm.tab.collectAsStateWithLifecycle()
+        val lifecycleOwner = LocalLifecycleOwner.current
+
+        LaunchedEffect(toast, lifecycleOwner) {
+            if (toast == null) return@LaunchedEffect
+            lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                delay(3_000)
+                vm.dismissToast()
+            }
+        }
 
         val context = LocalContext.current
         val permission = rememberLauncherForActivityResult(

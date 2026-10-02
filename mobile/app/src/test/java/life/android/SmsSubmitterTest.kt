@@ -5,12 +5,46 @@ import life.android.data.SmsSubmitter
 import life.android.data.smsPayloadOrNull
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.OkHttpClient
+import okhttp3.mockwebserver.SocketPolicy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.TimeUnit
 
 class SmsSubmitterTest {
+
+    @Test
+    fun invalidServerUrlReturnsFailureInsteadOfCrashingRelay() {
+        val result = SmsSubmitter().submit(
+            baseUrl = "invalid server",
+            smsSecret = "s",
+            payload = SmsPayload("a", "a", "m", "t"),
+        )
+        assertTrue(result is SmsSubmitter.Result.Network)
+    }
+
+    @Test
+    fun stalledUploadReturnsNetworkFailureForBackgroundRetry() {
+        val server = MockWebServer()
+        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
+        server.start()
+        try {
+            val client = OkHttpClient.Builder()
+                .callTimeout(500, TimeUnit.MILLISECONDS)
+                .build()
+            val result = SmsSubmitter(client).submit(
+                baseUrl = server.url("/").toString(),
+                smsSecret = "s",
+                payload = SmsPayload("a", "a", "m", "t"),
+            )
+            assertTrue(result is SmsSubmitter.Result.Network)
+            assertEquals("/api", server.takeRequest(1, TimeUnit.SECONDS)?.path)
+        } finally {
+            server.shutdown()
+        }
+    }
 
     @Test
     fun payloadJoinsMultipartAndRejectsBlank() {

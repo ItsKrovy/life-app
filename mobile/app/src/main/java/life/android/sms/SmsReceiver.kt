@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.provider.Telephony
+import android.util.Log
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -13,6 +14,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import life.android.LifeApp
 import life.android.data.smsPayloadOrNull
+import life.android.work.SmsRelayWorker
 
 class SmsReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
@@ -24,26 +26,26 @@ class SmsReceiver : BroadcastReceiver() {
                 Manifest.permission.RECEIVE_SMS,
             ) != PackageManager.PERMISSION_GRANTED
         ) return
-        if (!container.prefs.smsSubmitEnabled) return
-        val smsSecret = container.secrets.getSmsSecret() ?: return
-        if (!container.secrets.hasSecret()) return
-
-        val messages = Telephony.Sms.Intents.getMessagesFromIntent(intent) ?: return
-        if (messages.isEmpty()) return
-        val payload = smsPayloadOrNull(
-            sender = messages.first().originatingAddress,
-            parts = messages.map { it.messageBody },
-            timestampMillis = messages.first().timestampMillis,
-        ) ?: return
-
         val pending = goAsync()
         scope.launch {
             try {
-                container.smsSubmitter.submit(
+                if (!container.prefs.smsSubmitEnabled) return@launch
+                val messages = Telephony.Sms.Intents.getMessagesFromIntent(intent) ?: return@launch
+                if (messages.isEmpty()) return@launch
+                val payload = smsPayloadOrNull(
+                    sender = messages.first().originatingAddress,
+                    parts = messages.map { it.messageBody },
+                    timestampMillis = messages.first().timestampMillis,
+                ) ?: return@launch
+                // Only persist the handoff here. Network I/O and encrypted
+                // credential reads must not hold Android's broadcast open.
+                SmsRelayWorker.enqueue(
+                    context = context.applicationContext,
                     baseUrl = container.prefs.baseUrl,
-                    smsSecret = smsSecret,
                     payload = payload,
                 )
+            } catch (e: Exception) {
+                Log.e("SmsReceiver", "Could not queue SMS relay", e)
             } finally {
                 pending.finish()
             }

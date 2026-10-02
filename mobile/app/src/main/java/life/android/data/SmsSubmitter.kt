@@ -74,13 +74,13 @@ class SmsSubmitter(
         } catch (e: SerializationException) {
             return Result.Network(e.message ?: "Could not encode SMS")
         }
-        val request = Request.Builder()
-            .url(url)
-            .header(secretHeader, secret)
-            .header("Accept", "application/json")
-            .post(body)
-            .build()
         return try {
+            val request = Request.Builder()
+                .url(url)
+                .header(secretHeader, secret)
+                .header("Accept", "application/json")
+                .post(body)
+                .build()
             client.newCall(request).execute().use { response ->
                 val raw = response.body?.string().orEmpty()
                 val code = response.code

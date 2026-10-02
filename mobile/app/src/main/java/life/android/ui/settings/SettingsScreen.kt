@@ -191,8 +191,8 @@ fun SettingsScreen(
         LifeCard {
             ToggleRow("Dark theme", "Matches the web hub’s night look", dark) { vm.setDark(it) }
             ToggleRow(
-                "Expense notifications",
-                "Banner with leftover, today, and overspend when a new spend lands",
+                "In-app expense banner",
+                "Show new expenses in the app for 3 seconds. Live totals update silently.",
                 notifs,
             ) {
                 notifs = it

@@ -16,7 +16,6 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import life.android.MainActivity
 import life.android.R
-import life.android.data.Expense
 import life.android.data.LiveStatus
 import life.android.data.MobileSnapshot
 import life.android.data.NotifyBoard
@@ -30,26 +29,14 @@ class ExpenseNotifier(
 ) {
     init {
         ensureChannels()
-    }
-
-    fun notifyNew(expenses: List<Expense>, snapshot: MobileSnapshot) {
-        if (!prefs.notificationsEnabled) return
-        if (!canPost()) return
-        if (expenses.isEmpty()) return
-        val board = if (expenses.size == 1) {
-            NotifyCopy.expense(expenses.first(), snapshot)
-        } else {
-            NotifyCopy.dashboard(
-                snapshot,
-                headline = "${expenses.size} new expenses",
-            )
+        // Retire expense cards left by earlier versions; the live totals card
+        // is now the only system notification updated by expense ingestion.
+        runCatching {
+            val manager = context.getSystemService(NotificationManager::class.java)
+            manager?.activeNotifications
+                ?.filter { it.notification.channelId == CHANNEL_EXPENSES }
+                ?.forEach { manager.cancel(it.tag, it.id) }
         }
-        val id = if (expenses.size == 1) {
-            expenses.first().id.hashCode() and 0x7fffffff
-        } else {
-            SUMMARY_ID
-        }
-        post(id, CHANNEL_EXPENSES, board, openActivity("activity"), ongoing = false, silent = false)
     }
 
     fun listenNotification(
@@ -79,18 +66,6 @@ class ExpenseNotifier(
             context,
             Manifest.permission.POST_NOTIFICATIONS,
         ) == PackageManager.PERMISSION_GRANTED
-    }
-
-    private fun post(
-        id: Int,
-        channel: String,
-        board: NotifyBoard,
-        pending: PendingIntent,
-        ongoing: Boolean,
-        silent: Boolean,
-    ) {
-        val notification = build(channel, board, pending, ongoing, silent)
-        runCatching { NotificationManagerCompat.from(context).notify(id, notification) }
     }
 
     private fun smallIcon(board: NotifyBoard?): androidx.core.graphics.drawable.IconCompat? {
@@ -311,7 +286,6 @@ class ExpenseNotifier(
     companion object {
         const val CHANNEL_EXPENSES = "expenses"
         const val CHANNEL_LISTEN = "listen"
-        private const val SUMMARY_ID = 42
         const val LISTEN_ID = 7
     }
 }

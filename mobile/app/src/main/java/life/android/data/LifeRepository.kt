@@ -54,6 +54,7 @@ class LifeRepository(
     @Volatile private var pusherConnected = false
     private var scheduledSyncJob: Job? = null
     private var reconcileJob: Job? = null
+    private var bootJob: Job? = null
 
     private val pusher = LifePusher(
         onDocumentChanged = { scheduleReconcile() },
@@ -78,7 +79,7 @@ class LifeRepository(
     )
 
     fun start() {
-        scope.launch { boot() }
+        bootJob = scope.launch { boot() }
     }
 
     private suspend fun boot() {
@@ -172,8 +173,16 @@ class LifeRepository(
     }
 
     fun onResume() {
-        if (secrets.hasSecret()) {
+        scope.launch {
+            // Boot seeds known expense IDs from disk before a foreground GET,
+            // so reopening does not treat the entire history as new expenses.
+            val startupInProgress = bootJob?.isCompleted == false
+            bootJob?.join()
+            if (!secrets.hasSecret()) return@launch
+            // A first launch without a cache already fetched during boot.
+            if (startupInProgress && (_state.value as? LifeState.Ready)?.fromCache == false) return@launch
             billReminders.reconcile(_state.value.snapshotOrNull() ?: cache.load())
+            refreshInternal(fromUser = true)
         }
     }
 
@@ -329,9 +338,10 @@ class LifeRepository(
         if (applied.newIds.isNotEmpty()) {
             val rows = applied.newIds.mapNotNull { merged.expenseById(it) }
             if (rows.isNotEmpty()) {
-                runCatching { notifier.notifyNew(rows, merged) }
                 val first = rows.first()
-                _toast.value = ExpenseToast(first, merged.spend.categories.findCategory(first.category))
+                if (prefs.notificationsEnabled) {
+                    _toast.value = ExpenseToast(first, merged.spend.categories.findCategory(first.category))
+                }
             }
         }
         if (fromPusher) scheduleReconcile()
