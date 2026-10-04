@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, mock, test } from "node:test";
 import { startForegroundSync } from "./foreground-sync";
+import { requestSync } from "./sync-registry";
 
 const tick = () => new Promise<void>((resolve) => setImmediate(resolve));
 const originals = ["window", "document", "navigator"].map((key) =>
@@ -138,7 +139,58 @@ test("failed refreshes can retry and cleanup cancels timers and listeners", asyn
   browser.dispatchEvent(new Event("online"));
   browser.dispatchEvent(new Event("pageshow"));
   page.dispatchEvent(new Event("visibilitychange"));
+  requestSync();
   mock.timers.tick(100);
   await tick();
   assert.equal(calls, 2);
+});
+
+test("actions sync promptly and a burst shares one refresh", async () => {
+  let calls = 0;
+  stop = startForegroundSync(async () => { calls++; });
+  mock.timers.tick(100);
+  await tick();
+  requestSync();
+  requestSync();
+  requestSync();
+  mock.timers.tick(100);
+  await tick();
+  assert.equal(calls, 2);
+  mock.timers.tick(100);
+  await tick();
+  assert.equal(calls, 2, "coalesced actions do not leave an extra follow-up timer");
+});
+
+test("an action during a refresh queues one follow-up pass", async () => {
+  let finish!: () => void;
+  let calls = 0;
+  const response = new Promise<void>(resolve => { finish = resolve; });
+  stop = startForegroundSync(async () => { if (++calls === 1) await response; });
+  mock.timers.tick(100);
+  await tick();
+  requestSync();
+  requestSync();
+  mock.timers.tick(100);
+  await tick();
+  assert.equal(calls, 1);
+  finish();
+  await tick();
+  mock.timers.tick(100);
+  await tick();
+  assert.equal(calls, 2);
+});
+
+test("offline actions sync after reconnect", async () => {
+  let calls = 0;
+  network.onLine = false;
+  stop = startForegroundSync(async () => { calls++; });
+  requestSync();
+  mock.timers.tick(100);
+  await tick();
+  assert.equal(calls, 0);
+  network.onLine = true;
+  browser.dispatchEvent(new Event("online"));
+  mock.timers.tick(100);
+  await tick();
+  assert.equal(calls, 1);
 });

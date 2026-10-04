@@ -119,7 +119,7 @@ export function SavingsPage({}: ModulePageProps) {
           : cloud
             ? "saved to your cloud account"
             : state.storageInfo.status === "cached"
-              ? "saved on this device · syncs at the quarter-hour"
+              ? "saved on this device · checking cloud for updates"
               : "saved on this device · waiting for cloud connection"}
       </p>
     </div>

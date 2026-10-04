@@ -1,4 +1,4 @@
-import { subscribeSyncComplete } from "@/lib/sync-registry";
+import { requestSync, subscribeSyncComplete } from "@/lib/sync-registry";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import {
   FileDown,
@@ -126,6 +126,7 @@ export function MyFiles({ state, chartElementId = "projection-chart" }: Props) {
           if (up.ok) {
             showMsg(`PNG saved to cloud: ${up.blob.pathname}`);
             refresh();
+            requestSync();
             return;
           }
           // Cloud failed — fall back to local download
@@ -219,6 +220,7 @@ export function MyFiles({ state, chartElementId = "projection-chart" }: Props) {
           if (up.ok) {
             showMsg(`PDF saved to cloud: ${up.blob.pathname}`);
             refresh();
+            requestSync();
             return;
           }
           downloadLocal(pdfBlob, filename);
@@ -252,6 +254,7 @@ export function MyFiles({ state, chartElementId = "projection-chart" }: Props) {
         if (up.ok) {
           showMsg(`Snapshot uploaded: ${up.blob.pathname}`);
           refresh();
+          requestSync();
           return;
         }
         const local = new Blob([JSON.stringify(payload, null, 2)], {
@@ -284,6 +287,7 @@ export function MyFiles({ state, chartElementId = "projection-chart" }: Props) {
       if (up.ok) {
         showMsg(`Uploaded: ${up.blob.pathname}`);
         refresh();
+        requestSync();
       } else {
         showMsg(up.error);
       }
@@ -404,6 +408,7 @@ export function MyFiles({ state, chartElementId = "projection-chart" }: Props) {
                       startTransition(async () => {
                         await deleteBlobFile({ data: { url: f.url } });
                         refresh();
+                        requestSync();
                       });
                     }}
                   >

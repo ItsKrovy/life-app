@@ -585,12 +585,14 @@ export function createStore<T>(
 
       const localNow = get();
       if (samePayload(localNow, remoteValue)) {
+        cancelPendingSave();
         markSynced(remoteTs, remoteValue);
         return;
       }
 
       // Blob is still the copy we last synced — local edits are ours to push.
       if (samePayload(readBase(), remoteValue)) {
+        cancelPendingSave();
         await pushLocal();
         return;
       }

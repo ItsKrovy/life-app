@@ -9,6 +9,7 @@ import { koreanOperation } from "./lib/functions";
 import { MODEL_CHOICES, type Activity, type Dashboard, type Kind, type Operation, type Settings } from "./lib/types";
 import { clearKoreanDrafts, pruneDrafts, readDraft, removeDraft, writeDraft, type LocalDraft } from "./lib/drafts";
 import { calendar } from "./lib/calendar";
+import { requestSync } from "@/lib/sync-registry";
 
 const sections=["daily","weekly","playground","history","settings"];
 function download(text:string,name:string,type:string) {const url=URL.createObjectURL(new Blob([text],{type}));const a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
@@ -64,6 +65,7 @@ export function KoreanPage({segments}:ModulePageProps) {
       if(conflict && saveFirst)throw new Error("Resolve the draft conflict first.");
       if(saveFirst && a && JSON.stringify(answers)!==JSON.stringify(a.draft.answers)) {const s=await call({action:"draft",activityId:a.id,revision:a.revision,answers});a=s.activity!;if(dashboard)removeDraft(dashboard,a);}
       const r=await call({...op,...(a && op.activityId===a.id && saveFirst?{revision:a.revision}:{})});
+      requestSync();
       if(ticket!==epoch.current)return;
       if(r.activity) {
         if(dashboard)removeDraft(dashboard,r.activity);applyActivity(r.activity,r.dashboard??dashboardRef.current);

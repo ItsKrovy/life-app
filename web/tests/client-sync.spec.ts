@@ -1,0 +1,76 @@
+import { expect, test } from "@playwright/test";
+import { createHash } from "node:crypto";
+import { fromJSON, toCrossJSON } from "seroval";
+import { defaultSchedule } from "../src/modules/status/lib/schedule";
+
+test("cached opens, reloads, resumes, edits, and navigation refresh data and health", async ({ context, page }) => {
+  await context.addCookies([{ name: "life_session", value: createHash("sha256")
+    .update("mnt-session-v1:fixture-password").digest("hex"), url: "http://127.0.0.1:3102", httpOnly: true }]);
+  let schedule = { ...defaultSchedule(), enabled: true, updatedAt: "2026-10-05T00:00:00Z" };
+  const stale = { ...schedule, enabled: false };
+  await context.addInitScript(value => {
+    if (!localStorage.getItem("life:status-v1")) {
+      localStorage.setItem("life:status-v1", JSON.stringify(value));
+      localStorage.setItem("life:status-v1:base", JSON.stringify(value));
+    }
+  }, stale);
+  let checks = 0;
+  let reads = 0;
+  let writes = 0;
+  await page.route("**/_serverFn/**", async route => {
+    const url = new URL(route.request().url());
+    const name = Buffer.from(url.pathname.split("/").pop()!, "base64url").toString();
+    if (!name.includes("/lib/blob.functions")) { await route.continue(); return; }
+    const payload = route.request().postData() ?? url.searchParams.get("payload");
+    const request = payload ? fromJSON(JSON.parse(payload)) as { data: { pathname?: string; value?: typeof schedule } } : null;
+    let result: unknown;
+    if (name.includes("getStorageStatus")) {
+      checks++;
+      const service = { configured: true, connected: true };
+      result = { blob: service, supabase: service, coordinator: service };
+    } else if (name.includes("getBlobStatus")) result = { configured: true, connected: true };
+    else if (name.includes("loadJsonBlob")) {
+      const isStatus = request?.data.pathname === "status/data.json";
+      if (isStatus) reads++;
+      result = { ok: true, envelope: isStatus ? { updatedAt: schedule.updatedAt, data: schedule } : null };
+    } else if (name.includes("saveJsonBlob") && request?.data.pathname === "status/data.json") {
+      writes++;
+      schedule = request.data.value!;
+      result = { ok: true, updatedAt: schedule.updatedAt, value: schedule };
+    } else { await route.continue(); return; }
+    await route.fulfill({ status: 200, headers: { "content-type": "application/json", "x-tss-serialized": "true" },
+      body: JSON.stringify(toCrossJSON({ result, error: undefined, context: {} })) });
+  });
+
+  const badge = page.getByRole("button", { name: /Blob:.*Supabase:.*Coordinator:/ });
+  const enabled = page.getByRole("checkbox", { name: "Enable schedule" });
+  await page.goto("/status");
+  await expect(badge).toContainText("Coordinator: Online");
+  await expect(enabled).toBeChecked();
+  expect(checks).toBeGreaterThan(0);
+  expect(reads).toBeGreaterThan(0);
+  expect(writes).toBe(0);
+
+  let previousChecks = checks;
+  schedule = { ...schedule, enabled: false, updatedAt: "2026-10-05T01:00:00Z" };
+  await page.reload();
+  await expect(enabled).not.toBeChecked();
+  await expect.poll(() => checks).toBeGreaterThan(previousChecks);
+
+  previousChecks = checks;
+  schedule = { ...schedule, enabled: true, updatedAt: "2026-10-05T02:00:00Z" };
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(enabled).toBeChecked();
+  await expect.poll(() => checks).toBeGreaterThan(previousChecks);
+
+  previousChecks = checks;
+  await enabled.uncheck();
+  await page.getByRole("button", { name: "Save schedule", exact: true }).click();
+  await expect.poll(() => writes).toBe(1);
+  await expect(page.getByText("Schedule synced", { exact: true })).toBeVisible();
+  await expect.poll(() => checks).toBeGreaterThan(previousChecks);
+
+  previousChecks = checks;
+  await page.getByRole("link", { name: "Electric heater schedule", exact: true }).click();
+  await expect.poll(() => checks).toBeGreaterThan(previousChecks);
+});

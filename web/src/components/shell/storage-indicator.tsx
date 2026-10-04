@@ -1,5 +1,4 @@
-import { scheduleQuarterHours } from "@/lib/quarter-hour";
-import { refreshDocuments } from "@/lib/sync-registry";
+import { refreshDocuments, registerSyncCheck } from "@/lib/sync-registry";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { TriangleAlert } from "lucide-react";
 import { getStorageStatus, type StorageStatus } from "@/lib/blob.functions";
@@ -13,12 +12,10 @@ const services = [["blob", "Blob"], ["supabase", "Supabase"], ["coordinator", "C
 
 export function StorageIndicator() {
   const [status, setStatus] = useState<StorageStatus | null>(null);
-  const [refresh, setRefresh] = useState(0);
   const online = useSyncExternalStore(subscribeOnline, getOnlineSnapshot, getServerOnlineSnapshot);
   const conflicts = useSyncExternalStore(subscribeConflicts, getConflicts, getServerConflicts);
 
   useEffect(() => {
-    // Keep the last observation; opening/focusing the page is not a probe.
     if (!online) return;
     let cancelled = false;
     let pending = false;
@@ -35,17 +32,16 @@ export function StorageIndicator() {
             coordinator: "Status request failed. Check your connection and sign-in session." } });
       } finally { pending = false; }
     };
-    if (refresh > 0) void check();
-    const stopSchedule = scheduleQuarterHours(() => { void check(); });
+    const stopCheck = registerSyncCheck(check);
     return () => {
       cancelled = true;
-      stopSchedule();
+      stopCheck();
     };
-  }, [online, refresh]);
+  }, [online]);
 
   const reasonFor = (key: typeof services[number][0]) => {
     if (!online) return "This device is offline; service reachability cannot be checked.";
-    if (!status) return "Next check at the quarter-hour. Click to check now.";
+    if (!status) return "Checking storage connection…";
     if (status.reasons?.[key]) return status.reasons[key];
     const service = status[key];
     if (!service) return "No health result was returned.";
@@ -62,13 +58,12 @@ export function StorageIndicator() {
         if (!online) return;
         retryPendingSync();
         void refreshDocuments();
-        setRefresh((value) => value + 1);
       }}
       className="flex flex-col gap-0.5 rounded-lg border border-current/15 px-2 py-1 text-[10px] sm:flex-row sm:items-center sm:gap-3 sm:px-2.5 sm:text-[11px]"
     >
       {services.map(([key, name]) => {
         const service = status?.[key];
-        const label = !online ? "Offline" : !status ? "Not checked" : !service ? "Unknown"
+        const label = !online ? "Offline" : !status ? "Checking…" : !service ? "Unknown"
           : !service.configured ? "Not configured" : service.connected ? "Online" : "Offline";
         return (
           <span key={key} title={reasonFor(key)} className="inline-flex items-center gap-1.5 whitespace-nowrap">

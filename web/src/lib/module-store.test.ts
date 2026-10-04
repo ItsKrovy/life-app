@@ -262,7 +262,7 @@ test("Savings canonical acknowledgement rebases a later deposit once", async () 
   assert.equal(JSON.parse(disk.get("test:base")!).balance, 130);
 });
 
-test("cached app startup performs no network reads or writes until scheduled refresh", async () => {
+test("explicit cache-only hydration defers network reads until refresh", async () => {
   const h = harness();
   await h.store.hydrate();
   h.setRemote(doc(2, "remote"));
@@ -281,6 +281,29 @@ test("cached app startup performs no network reads or writes until scheduled ref
   assert.deepEqual(reopened.get(), doc(2, "remote"));
   assert.equal(reads, 1);
   assert.equal(h.writes.length, 0, "Pusher/scheduled refresh must not echo a clean remote change as a save");
+});
+
+test("ordinary startup fetches newer cloud data even with an existing cache", async () => {
+  const h = harness();
+  await h.store.hydrate();
+  h.setRemote(doc(2, "remote"));
+  const reopened = h.makeStore();
+  await reopened.hydrate();
+  assert.deepEqual(reopened.get(), doc(2, "remote"));
+  assert.equal(reopened.getStorage().status, "synced");
+  assert.equal(h.writes.length, 0, "opening a clean cache does not write it back");
+});
+
+test("action refresh saves an edit promptly without a duplicate debounced write", async () => {
+  const h = harness();
+  await h.store.hydrate();
+  h.store.set(doc(1, "action"));
+  await h.store.refresh();
+  assert.deepEqual(h.writes, [doc(1, "action")]);
+  mock.timers.tick(800);
+  await tick();
+  assert.equal(h.writes.length, 1);
+  assert.equal(h.store.getStorage().status, "synced");
 });
 
 test("cached startup preserves local edits and reconciles them on the next sync", async () => {

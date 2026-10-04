@@ -1,11 +1,13 @@
 import { useEffect } from "react";
+import { useRouterState } from "@tanstack/react-router";
 import Pusher from "pusher-js";
 import { getRealtimeConfig } from "@/lib/realtime.functions";
 import { scheduleQuarterHours } from "@/lib/quarter-hour";
-import { refreshDocuments } from "@/lib/sync-registry";
+import { refreshDocuments, requestSync } from "@/lib/sync-registry";
 import { startForegroundSync } from "@/lib/foreground-sync";
 
 export function BackgroundSync() {
+  const pathname = useRouterState({ select: state => state.location.pathname });
   useEffect(() => {
     let stopped = false;
     let client: Pusher | undefined;
@@ -41,5 +43,6 @@ export function BackgroundSync() {
       client?.disconnect();
     };
   }, []);
+  useEffect(() => { requestSync(); }, [pathname]);
   return null;
 }
