@@ -3,6 +3,7 @@ import Pusher from "pusher-js";
 import { getRealtimeConfig } from "@/lib/realtime.functions";
 import { scheduleQuarterHours } from "@/lib/quarter-hour";
 import { refreshDocuments } from "@/lib/sync-registry";
+import { startForegroundSync } from "@/lib/foreground-sync";
 
 export function BackgroundSync() {
   useEffect(() => {
@@ -11,6 +12,7 @@ export function BackgroundSync() {
     let debounce: ReturnType<typeof setTimeout> | undefined;
     const paths = new Set<string>();
     const seen = new Set<string>();
+    const stopForegroundSync = startForegroundSync(refreshDocuments);
     const stopSchedule = scheduleQuarterHours(() => {
       if (navigator.onLine) void refreshDocuments();
     });
@@ -33,6 +35,7 @@ export function BackgroundSync() {
     }).catch(() => { /* Scheduled sync remains available. */ });
     return () => {
       stopped = true;
+      stopForegroundSync();
       stopSchedule();
       clearTimeout(debounce);
       client?.disconnect();

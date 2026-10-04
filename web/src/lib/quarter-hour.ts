@@ -3,7 +3,7 @@ export function nextQuarterHour(now: number): number {
   return (Math.floor(now / QUARTER_HOUR_MS) + 1) * QUARTER_HOUR_MS;
 }
 export function isQuarterHourWindow(now: number): boolean {
-  // Suspended devices skip missed ticks instead of fetching on resume.
+  // Skip missed scheduled ticks; foreground sync handles device resume.
   return now % QUARTER_HOUR_MS < 60_000;
 }
 export function scheduleQuarterHours(callback: () => void): () => void {

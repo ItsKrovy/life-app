@@ -47,7 +47,7 @@ function runSyncRetries() {
 if (typeof window !== "undefined") {
   window.addEventListener("online", () => {
     setOnline(true);
-    // Synchronize at the next quarter-hour or on explicit retry.
+    // BackgroundSync refreshes documents on reconnect.
   });
   window.addEventListener("offline", () => {
     setOnline(false);

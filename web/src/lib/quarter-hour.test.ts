@@ -11,7 +11,7 @@ test("schedule aligns to the clock, including hour and midnight rollover", () =>
   ]) assert.equal(nextQuarterHour(Date.parse(input)), Date.parse(expected));
 });
 
-test("opening or resuming away from a boundary does not cause a request", () => {
+test("scheduled sync only runs near a quarter-hour boundary", () => {
   assert.equal(isQuarterHourWindow(Date.parse("2026-09-30T00:09:00Z")), false);
   assert.equal(isQuarterHourWindow(Date.parse("2026-09-30T00:24:00Z")), false);
   assert.equal(isQuarterHourWindow(Date.parse("2026-09-30T00:15:20Z")), true);

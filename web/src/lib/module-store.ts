@@ -23,12 +23,16 @@ export function createModuleStore<T>(config: ModuleStoreConfig<T>) {
     },
   }, registerSyncRetry, isNetworkFailure);
   if (typeof window !== "undefined") registerDocumentRefresh(config.blobPath, async () => {
-    if (store.getStorage().status !== "conflict") await store.refresh();
+    const status = store.getStorage().status;
+    if (status === "conflict") return;
+    // Reuse an initial cloud read already queued by module hydration.
+    if (status === "boot" || status === "loading") await store.hydrate();
+    else await store.refresh();
   });
   return { ...store, hydrate: () => store.hydrate(preferCachedStartup()) };
 }
 
-/** A reload or other explicit refresh reads the database. Ordinary opens keep the cache. */
+/** Show cached data on ordinary opens while BackgroundSync refreshes the database. */
 function preferCachedStartup(): boolean {
   if (typeof performance === "undefined") return true;
   const entry = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
