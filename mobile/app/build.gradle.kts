@@ -21,12 +21,12 @@ val configuredVersionName = providers.gradleProperty("versionName").orNull ?: "1
 
 android {
     namespace = "life.android"
-    compileSdk = 37
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "life.android"
         minSdk = 26
-        targetSdk = 37
+        targetSdk = 36
         versionCode = configuredVersionCode
         versionName = configuredVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
