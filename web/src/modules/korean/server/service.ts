@@ -3,7 +3,7 @@ import type postgres from "postgres";
 import { DEFAULT_SETTINGS, MODEL_CHOICES, type Activity, type Dashboard, type Feedback, type Kind, type KoreanResult, type ModelId, type Operation, type Settings } from "../lib/types";
 import { addDays, applyPending, civilDate, grade, periods, reminderInstant, validTimezone } from "../lib/periods";
 import { CATALOG, CONCEPTS, planActivity, type Content, type Guidance, type Plan } from "./catalog";
-import { openaiProvider, ProviderError, reservationTokens, validateOutput, type GradingInput, type JobInput, type Provider, type ProviderResponse } from "./provider";
+import { openaiProvider, providerFailure, PROVIDER_TIMEOUT_MS, ProviderError, reservationTokens, validateOutput, type GradingInput, type JobInput, type Provider, type ProviderResponse } from "./provider";
 import { KOREAN_SCHEMA_SQL } from "./schema-init";
 
 type Tx = postgres.TransactionSql;
@@ -64,12 +64,22 @@ export function createLearningService(sql: postgres.Sql, provider: Provider = op
   let ready: Promise<void> | null = null;
   async function initialize() {
     if (!ready) ready = (async () => {
+      const tables = ["profiles", "materials", "activities", "introductions", "reservations", "answer_revisions", "attempts", "jobs", "usage", "review", "reminder_receipts", "request_windows", "model_overrides"].map(t => "korean_" + t);
+      const [schema] = await sql`SELECT bool_and(to_regclass(name) IS NOT NULL) AS ready FROM unnest(${tables}::text[]) AS name`;
+      if (schema.ready) {
+        const ids = [...CATALOG, ...CONCEPTS].map(m => m.id);
+        const [seed] = await sql`SELECT EXISTS(SELECT 1 FROM korean_profiles WHERE singleton=1) AND
+          (SELECT count(*) FROM korean_materials WHERE id=ANY(${ids}::text[]))=${ids.length} AS ready`;
+        if (seed.ready) return;
+      }
       await sql.begin(async tx => {
         // Cold Vercel instances must not race PostgreSQL catalog creation/seeding.
         await tx`SELECT pg_advisory_xact_lock(72431981)`;
         await tx.unsafe(KOREAN_SCHEMA_SQL);
-        for (const w of CATALOG) await tx`INSERT INTO korean_materials(id, canonical, kind, definition) VALUES (${w.id},${w.hangul},'word',${tx.json(w)}) ON CONFLICT(id) DO NOTHING`;
-        for (const c of CONCEPTS) await tx`INSERT INTO korean_materials(id, canonical, kind, definition) VALUES (${c.id},${c.id},'concept',${tx.json(c)}) ON CONFLICT(id) DO NOTHING`;
+        const materials = [...CATALOG.map(w => ({id:w.id,canonical:w.hangul,kind:"word",definition:w})), ...CONCEPTS.map(c => ({id:c.id,canonical:c.id,kind:"concept",definition:c}))];
+        await tx`INSERT INTO korean_materials(id,canonical,kind,definition)
+          SELECT id,canonical,kind,definition FROM jsonb_to_recordset(${tx.json(materials)}) AS m(id text,canonical text,kind text,definition jsonb)
+          ON CONFLICT(id) DO NOTHING`;
         await tx`INSERT INTO korean_profiles(singleton,owner_id,settings) VALUES(1,${randomUUID()},${tx.json(DEFAULT_SETTINGS)}) ON CONFLICT(singleton) DO NOTHING`;
       });
     })().catch(e => { ready = null; throw e; });
@@ -77,15 +87,18 @@ export function createLearningService(sql: postgres.Sql, provider: Provider = op
   }
   async function owner(tx: Tx): Promise<Profile> {
     const [p] = await tx<Profile[]>`SELECT * FROM korean_profiles WHERE singleton=1 FOR UPDATE`;
-    p.settings = applyPending(p.settings, clock());
-    await tx`UPDATE korean_profiles SET settings=${tx.json(p.settings)} WHERE singleton=1`;
+    const settings = applyPending(p.settings, clock());
+    if (JSON.stringify(settings) !== JSON.stringify(p.settings)) await tx`UPDATE korean_profiles SET settings=${tx.json(settings)} WHERE singleton=1`;
+    p.settings = settings;
+    return p;
+  }
+  async function cleanup(tx: Tx) {
     // Deleted data keeps only unexpired locks and today's UTC budget reservation.
     await tx`DELETE FROM korean_usage u USING korean_jobs j WHERE u.job_id=j.id AND j.status='cancelled' AND u.budget_date<${civilDate("UTC",clock())}`;
     await tx`DELETE FROM korean_model_overrides m USING korean_jobs j,korean_activities a WHERE m.job_id=j.id AND j.activity_id=a.id AND a.status='deleted'`;
     await tx`DELETE FROM korean_jobs j USING korean_activities a WHERE j.activity_id=a.id AND a.status='deleted' AND a.expires_at<=${clock()} AND NOT EXISTS(SELECT 1 FROM korean_usage u WHERE u.job_id=j.id)`;
     await tx`DELETE FROM korean_activities a WHERE a.status='deleted' AND a.expires_at<=${clock()} AND NOT EXISTS(SELECT 1 FROM korean_jobs j WHERE j.activity_id=a.id)`;
     await tx`DELETE FROM korean_request_windows WHERE minute_key<${new Date(clock().getTime()-3600000).toISOString().slice(0,16)}`;
-    return p;
   }
   async function activity(tx: Tx, p: Profile, id: string | undefined): Promise<Row> {
     if (!id) fail("invalid_input", "Choose an activity.", 400);
@@ -99,13 +112,15 @@ export function createLearningService(sql: postgres.Sql, provider: Provider = op
     const now = clock(); const period = periods(p.settings, now);
     const rows = await tx<Row[]>`SELECT * FROM korean_activities WHERE owner_id=${p.owner_id} AND ((kind='daily' AND period_key=${period.dateKey}) OR (kind='weekly' AND period_key=${period.weekKey}))`;
     const daily = rows.find(a => a.kind === "daily"); const weekly = rows.find(a => a.kind === "weekly");
-    const [intro] = await tx`SELECT count(*)::int AS count FROM korean_introductions i JOIN korean_materials m ON m.id=i.material_id WHERE owner_id=${p.owner_id} AND m.kind='word'`;
-    const [lessons] = await tx`SELECT count(*)::int AS count FROM korean_activities WHERE owner_id=${p.owner_id} AND kind='daily' AND status='completed'`;
-    const [usage] = await tx`SELECT coalesce(sum(tokens),0)::int AS total FROM korean_usage WHERE owner_id=${p.owner_id} AND budget_date=${civilDate("UTC",now)}`;
+    const [counts] = await tx`SELECT
+      (SELECT count(*)::int FROM korean_introductions i JOIN korean_materials m ON m.id=i.material_id WHERE owner_id=${p.owner_id} AND m.kind='word') AS introductions,
+      (SELECT count(*)::int FROM korean_activities WHERE owner_id=${p.owner_id} AND kind='daily' AND status='completed') AS lessons,
+      (SELECT coalesce(sum(actual_tokens),0)::int FROM korean_usage WHERE owner_id=${p.owner_id} AND budget_date=${civilDate("UTC",now)}) AS usage`;
+    const activityJobs = rows.length ? await tx<Job[]>`SELECT * FROM korean_jobs WHERE activity_id=ANY(${rows.map(a=>a.id)}::uuid[]) ORDER BY created_at DESC` : [];
     const cap = Math.min(p.settings.dailyTokenBudget, Number(process.env.KOREAN_MAX_DAILY_TOKENS) || 200000);
     return { ownerId: p.owner_id, generation: p.generation, catalog: CATALOG.map(w=>({id:w.id,hangul:w.hangul,meaning:w.meaning})), settings: p.settings, dateKey: period.dateKey, weekKey: period.weekKey,
-      daily: daily ? safeActivity(daily,await jobs(tx,daily.id),now) : null, weekly: weekly ? safeActivity(weekly,await jobs(tx,weekly.id),now) : null,
-      weeklyAvailable: now >= period.weeklyOpens, weeklyOpensAt: period.weeklyOpens.toISOString(), introducedCount: intro.count, completedLessons: lessons.count, usage: usage.total, budget: cap,
+      daily: daily ? safeActivity(daily,activityJobs.filter(j=>j.activity_id===daily.id),now) : null, weekly: weekly ? safeActivity(weekly,activityJobs.filter(j=>j.activity_id===weekly.id),now) : null,
+      weeklyAvailable: now >= period.weeklyOpens, weeklyOpensAt: period.weeklyOpens.toISOString(), introducedCount: counts.introductions, completedLessons: counts.lessons, usage: counts.usage, budget: cap,
       nextDailyReminder: reminderInstant(p.settings,"daily",daily?.completed_at || daily?.status==="deleted" ? period.dailyExpires : now).toISOString(),
       nextWeeklyReminder: reminderInstant(p.settings,"weekly",weekly?.sealed_at || weekly?.status==="deleted" ? period.weeklyExpires : now).toISOString(), serverTime: now.toISOString() };
   }
@@ -130,6 +145,7 @@ export function createLearningService(sql: postgres.Sql, provider: Provider = op
     const key = kind === "daily" ? period.dateKey : kind === "weekly" ? period.weekKey : op.key!;
     const [existing] = await tx<Row[]>`SELECT * FROM korean_activities WHERE owner_id=${p.owner_id} AND kind=${kind} AND period_key=${key}`;
     if (existing) { if (existing.status === "deleted") fail("locked","This period stays locked after deletion."); return existing.id; }
+    await cleanup(tx);
     if (kind === "weekly" && now < period.weeklyOpens) fail("unavailable", `This week's exam opens ${period.weeklyOpens.toISOString()} in ${p.settings.timezone}.`);
     const horizon = kind === "daily" ? p.daily_until : p.weekly_until; const priorKey = kind === "daily" ? p.daily_key : p.weekly_key;
     if (official && ((horizon && now < horizon) || (priorKey && key <= priorKey))) fail("locked", "A previous timezone period still holds this attempt. Try after its saved deadline; repeated dates reuse their existing attempt.");
@@ -170,13 +186,15 @@ export function createLearningService(sql: postgres.Sql, provider: Provider = op
       if (kind === "daily") await tx`UPDATE korean_profiles SET daily_until=${expires},daily_key=${key} WHERE singleton=1`;
       else await tx`UPDATE korean_profiles SET weekly_until=${expires},weekly_key=${key} WHERE singleton=1`;
     }
-    if (kind === "daily") for (const w of plan.content.words) await tx`INSERT INTO korean_reservations(owner_id,material_id,activity_id,expires_at) VALUES(${p.owner_id},${w.id},${id},${expires})`;
+    if (kind === "daily") await tx`INSERT INTO korean_reservations(owner_id,material_id,activity_id,expires_at)
+      SELECT ${p.owner_id}::uuid,unnest(${plan.content.words.map(w=>w.id)}::text[]),${id}::uuid,${expires}`;
     const a = await activity(tx,p,id); await queue(tx,p,a,"generate",{ plan,kind });
     return id;
   }
   async function open(tx: Tx, p: Profile, a: Row) {
     if (a.kind !== "daily" || a.opened_at || !a.content.words?.length) return;
-    for (const id of a.scope) await tx`INSERT INTO korean_introductions(owner_id,material_id,activity_id,source) VALUES(${p.owner_id},${id},${a.id},'daily') ON CONFLICT DO NOTHING`;
+    await tx`INSERT INTO korean_introductions(owner_id,material_id,activity_id,source)
+      SELECT ${p.owner_id}::uuid,unnest(${a.scope}::text[]),${a.id}::uuid,'daily' ON CONFLICT DO NOTHING`;
     await tx`UPDATE korean_activities SET opened_at=${clock()} WHERE id=${a.id}`;
     await tx`DELETE FROM korean_reservations WHERE activity_id=${a.id}`;
   }
@@ -219,6 +237,7 @@ export function createLearningService(sql: postgres.Sql, provider: Provider = op
     }
     if (op.action === "delete") {
       if (op.confirm !== true) fail("invalid_input","Confirm learning-data deletion.",400);
+      await cleanup(tx);
       await tx`UPDATE korean_profiles SET generation=generation+1 WHERE singleton=1`;
       p.settings={...p.settings,reminders:false,reminderDeviceId:null};
       await tx`UPDATE korean_profiles SET settings=${tx.json(p.settings)} WHERE singleton=1`;
@@ -240,7 +259,7 @@ export function createLearningService(sql: postgres.Sql, provider: Provider = op
           await tx`INSERT INTO korean_model_overrides(id,owner_id,job_id,previous_model,next_model) VALUES(${randomUUID()},${p.owner_id},${j.id},${j.model},${op.model})`;
           await tx`UPDATE korean_jobs SET model=${op.model},status='queued',provider_id=NULL,lease_until=NULL,retry_at=NULL,error=NULL WHERE id=${j.id}`;
         }
-        else await tx`UPDATE korean_jobs SET status='queued',provider_id=NULL,lease_until=NULL,error=NULL WHERE id=${j.id}`;
+        else await tx`UPDATE korean_jobs SET status='queued',provider_id=NULL,lease_until=NULL,retry_at=NULL,error=NULL WHERE id=${j.id}`;
       }
       return a.id;
     }
@@ -303,13 +322,18 @@ export function createLearningService(sql: postgres.Sql, provider: Provider = op
       if (j.status === "dispatching" && !j.provider_id) { await tx`UPDATE korean_jobs SET status='unknown',error='Provider acceptance is uncertain. Saved work is preserved; operator reconciliation is required.' WHERE id=${j.id}`; return null; }
       if (j.status === "queued") {
         const estimate=reservationTokens(j.model,j.input); const date=civilDate("UTC",now);
-        const [used]=await tx`SELECT coalesce(sum(tokens),0)::int AS total FROM korean_usage WHERE owner_id=${p.owner_id} AND budget_date=${date}`;
+        // Completed/rejected attempts cannot leave an estimated charge behind.
+        // Only the current unsettled dispatch reserves capacity; usage is actual.
+        const [used]=await tx`SELECT coalesce(sum(coalesce(u.actual_tokens,
+          CASE WHEN u.attempt=j.attempts AND (j.status IN ('dispatching','running','unknown') OR j.status='cancelled' AND j.error IS NULL) THEN u.tokens ELSE 0 END)),0)::int AS total,
+          coalesce(sum(u.actual_tokens),0)::int AS actual
+          FROM korean_usage u JOIN korean_jobs j ON j.id=u.job_id WHERE u.owner_id=${p.owner_id} AND u.budget_date=${date}`;
         const cap=Math.min(p.settings.dailyTokenBudget,Number(process.env.KOREAN_MAX_DAILY_TOKENS)||200000);
-        if (used.total+estimate>cap) { await tx`UPDATE korean_jobs SET status='blocked',error='Daily token budget reached. Saved work is preserved. Increase the budget or retry after UTC midnight.' WHERE id=${j.id}`; return null; }
+        if (used.total+estimate>cap) { await tx`UPDATE korean_jobs SET status='blocked',error=${`This app's daily token allowance cannot fit this request (${used.actual} confirmed tokens used; ${used.total-used.actual} reserved for pending requests; ${estimate} needed; limit ${cap}). This is separate from OpenAI billing. Increase the allowance in Korean Settings or retry after UTC midnight.`} WHERE id=${j.id}`; return null; }
         await tx`INSERT INTO korean_usage(id,owner_id,job_id,attempt,budget_date,tokens) VALUES(${randomUUID()},${p.owner_id},${j.id},${j.attempts+1},${date},${estimate})`;
         j.attempts++;
       }
-      await tx`UPDATE korean_jobs SET status=${j.provider_id ? "running" : "dispatching"},attempts=${j.attempts},lease_until=${new Date(now.getTime()+30000)} WHERE id=${j.id}`;
+      await tx`UPDATE korean_jobs SET status=${j.provider_id ? "running" : "dispatching"},attempts=${j.attempts},lease_until=${new Date(now.getTime()+PROVIDER_TIMEOUT_MS+30000)} WHERE id=${j.id}`;
       return j;
     });
     if (!claimed) return;
@@ -332,7 +356,7 @@ export function createLearningService(sql: postgres.Sql, provider: Provider = op
           if (Number.isSafeInteger(actual) && actual>=0) await tx`UPDATE korean_usage SET actual_tokens=${actual},tokens=${actual} WHERE job_id=${j.id} AND attempt=${j.attempts}`;
         }
         if (["queued","in_progress"].includes(received.status)) return;
-        if (received.status!=="completed") throw new ProviderError(received.error?.code==="model_not_found" ? "model_unavailable" : "provider_failed");
+        if (received.status!=="completed") throw new ProviderError(providerFailure(received.error),30,requestId);
         const output=validateOutput(received,claimed.input);
         if (j.kind==="generate") await tx`UPDATE korean_activities SET content=${tx.json(output.content!)},status='ready' WHERE id=${a.id}`;
         else {
@@ -356,7 +380,7 @@ export function createLearningService(sql: postgres.Sql, provider: Provider = op
         persisted=true;
       });
       if(discarded) await provider.cancel(received.id).catch(()=>{});
-      if(discarded || persisted) await provider.remove?.(received.id).catch(()=>{});
+      if((discarded || persisted) && claimed.provider_id) await provider.remove?.(received.id).catch(()=>{});
     } catch (error) {
       const e=error instanceof ProviderError ? error : new ProviderError("network");
       await sql.begin(async tx => {
@@ -365,43 +389,53 @@ export function createLearningService(sql: postgres.Sql, provider: Provider = op
         if (!j || ["done","cancelled"].includes(j.status)) return;
         const knownId=response?.id ?? j.provider_id;
         const unknown=e.code==="unknown" && !knownId;
-        const transient=["rate_limit","network","invalid_output","provider_failed"].includes(e.code);
+        const transient=["rate_limit","network"].includes(e.code);
         const status=unknown ? "unknown" : knownId && e.code==="network" ? "running" : transient && j.attempts<3 ? (["network","unknown"].includes(e.code) && knownId ? "running" : "queued") : "failed";
-        const messages: Record<string,string>={ configuration:"OpenAI is not configured or access is denied. Progress is saved.", model_unavailable:"This saved model is unavailable. Choose an explicit model override to retry.", rate_limit:"Provider rate limit. Saved work will retry after a short delay.", unknown:"Provider acceptance is uncertain. Saved work is preserved; operator reconciliation is required.", invalid_output:"Tutor output failed validation. The same saved scope will be retried.", network:"Tutor connection interrupted. Saved work is preserved.", provider_failed:"Tutor operation failed. Retry the same saved work.", rejected:"The provider rejected this operation. Check backend model/background configuration." };
-        await tx`UPDATE korean_jobs SET status=${status},error=${messages[e.code] ?? "Tutor unavailable. Saved work is preserved."},lease_until=NULL,retry_at=${new Date(clock().getTime()+e.retrySeconds*1000)},provider_request_id=coalesce(${e.requestId ?? requestId},provider_request_id),provider_id=${status==="queued" ? null : knownId} WHERE id=${j.id}`;
+        const messages: Record<string,string>={ configuration:"OpenAI is not configured or access is denied. Progress is saved.", quota:"OpenAI rejected the request because this API project's quota or credits are exhausted. Check the API key's project and billing. Progress is saved.", model_unavailable:"This saved model is unavailable. Choose an explicit model override to retry.", rate_limit:"OpenAI rate limit. Saved work will retry after a short delay.", unknown:"The tutor connection timed out or was interrupted before a response ID arrived. Saved work is preserved; the request ID must be reconciled before another request.", invalid_output:"The tutor returned an invalid lesson or feedback. Retry this saved operation.", network:"Tutor connection interrupted. Saved work is preserved.", provider_failed:"Tutor operation failed. Retry the same saved work.", rejected:"OpenAI rejected the request." };
+        const message = (messages[e.code] ?? "Tutor unavailable. Saved work is preserved.") + (e.detail ? ` ${e.detail}` : "");
+        await tx`UPDATE korean_jobs SET status=${status},error=${message},lease_until=NULL,retry_at=${new Date(clock().getTime()+e.retrySeconds*1000)},provider_request_id=coalesce(${e.requestId ?? requestId},provider_request_id),provider_id=${status==="queued" ? null : knownId} WHERE id=${j.id}`;
         if(response?.usage) {
           const actual=response.usage.input_tokens+response.usage.output_tokens;
           if(Number.isSafeInteger(actual)&&actual>=0) await tx`UPDATE korean_usage SET actual_tokens=${actual},tokens=${actual} WHERE job_id=${j.id} AND attempt=${j.attempts}`;
         }
-        if (["rate_limit","configuration","model_unavailable","rejected"].includes(e.code) && !claimed.provider_id) await tx`UPDATE korean_usage SET tokens=0,actual_tokens=0 WHERE job_id=${j.id} AND attempt=${j.attempts}`;
+        if (["rate_limit","quota","configuration","model_unavailable","rejected"].includes(e.code) && !claimed.provider_id || e.code==="quota" && response?.status==="failed") await tx`UPDATE korean_usage SET tokens=0,actual_tokens=0 WHERE job_id=${j.id} AND attempt=${j.attempts}`;
       });
     }
+  }
+  async function result(tx: Tx, p: Profile, op: Operation, id?: string): Promise<KoreanResult> {
+    if (id) {
+      const a=await activity(tx,p,id);
+      if (["start","activity"].includes(op.action)) await open(tx,p,a);
+      const activityResult=safeActivity(a,await jobs(tx,id),clock());
+      return {ok:true,activity:activityResult,...(["start","answer","seal","retry","finish"].includes(op.action) ? {dashboard:await dashboard(tx,p)} : {})};
+    }
+    if (op.action==="history" || op.action==="export") {
+      const rows=await tx<Row[]>`SELECT * FROM korean_activities WHERE owner_id=${p.owner_id} AND status<>'deleted' ORDER BY created_at DESC`;
+      const allJobs=rows.length ? await tx<Job[]>`SELECT * FROM korean_jobs WHERE activity_id=ANY(${rows.map(a=>a.id)}::uuid[]) ORDER BY created_at DESC` : [];
+      const history=rows.map(a=>safeActivity(a,allJobs.filter(j=>j.activity_id===a.id),clock()));
+      if (op.action==="history") return {ok:true,history};
+      const introductions=await tx`SELECT material_id,introduced_at,source FROM korean_introductions WHERE owner_id=${p.owner_id}`;
+      const revisions=await tx`SELECT r.activity_id,r.question_id,r.revision,r.response,r.assisted,r.feedback,r.created_at FROM korean_answer_revisions r JOIN korean_activities a ON a.id=r.activity_id WHERE r.owner_id=${p.owner_id} AND a.kind<>'weekly' ORDER BY r.created_at`;
+      return {ok:true,export:JSON.stringify({version:1,exportedAt:clock().toISOString(),settings:p.settings,history,introductions,revisions})};
+    }
+    return {ok:true,dashboard:await dashboard(tx,p)};
   }
   async function execute(value: unknown): Promise<KoreanResult> {
     try {
       const op=validateOperation(value); await initialize();
       const cancelIds=op.action==="delete" ? await sql<{provider_id:string}[]>`SELECT provider_id FROM korean_jobs WHERE provider_id IS NOT NULL AND status<>'done'` : [];
-      const id=await sql.begin(async tx=>{
+      const operation=await sql.begin(async tx=>{
         const p=await owner(tx); const minute=clock().toISOString().slice(0,16);
         const [rate]=await tx`INSERT INTO korean_request_windows(owner_id,minute_key,requests) VALUES(${p.owner_id},${minute},1) ON CONFLICT(owner_id,minute_key) DO UPDATE SET requests=korean_request_windows.requests+1 RETURNING requests`;
         if(rate.requests>90) fail("rate_limit","Too many learning requests. Wait a minute and retry; saved work is preserved.",429);
-        return mutate(tx,p,op);
+        const id=await mutate(tx,p,op);
+        const advances=id && ["start","activity","answer","seal","retry"].includes(op.action);
+        return {id,result:advances ? null : await result(tx,p,op,id)};
       });
       await Promise.allSettled(cancelIds.map(async job=>{await provider.cancel(job.provider_id).catch(()=>{});await provider.remove?.(job.provider_id).catch(()=>{});}));
-      if (id && ["start","activity","answer","seal","retry"].includes(op.action)) await advance(id);
-      return await sql.begin(async tx=> {
-        const p=await owner(tx);
-        if (id) { const a=await activity(tx,p,id); if (["start","activity"].includes(op.action)) await open(tx,p,a); return { ok:true,activity:safeActivity(a,await jobs(tx,id),clock()) } as KoreanResult; }
-        if (op.action==="history" || op.action==="export") {
-          const rows=await tx<Row[]>`SELECT * FROM korean_activities WHERE owner_id=${p.owner_id} AND status<>'deleted' ORDER BY created_at DESC`;
-          const history=await Promise.all(rows.map(async a=>safeActivity(a,await jobs(tx,a.id),clock())));
-          if (op.action==="history") return {ok:true,history} as KoreanResult;
-          const introductions=await tx`SELECT material_id,introduced_at,source FROM korean_introductions WHERE owner_id=${p.owner_id}`;
-          const revisions=await tx`SELECT r.activity_id,r.question_id,r.revision,r.response,r.assisted,r.feedback,r.created_at FROM korean_answer_revisions r JOIN korean_activities a ON a.id=r.activity_id WHERE r.owner_id=${p.owner_id} AND a.kind<>'weekly' ORDER BY r.created_at`;
-          return {ok:true,export:JSON.stringify({version:1,exportedAt:clock().toISOString(),settings:p.settings,history,introductions,revisions})} as KoreanResult;
-        }
-        return {ok:true,dashboard:await dashboard(tx,p)} as KoreanResult;
-      });
+      if (operation.result) return operation.result;
+      await advance(operation.id!);
+      return await sql.begin(async tx=>result(tx,await owner(tx),op,operation.id));
     } catch (e) {
       if (e instanceof LearningError) return {ok:false,error:e.message,code:e.code,status:e.status};
       return {ok:false,error:"Learning storage is unavailable. Saved progress is preserved. Check database configuration and retry.",code:"storage_unavailable",status:503};

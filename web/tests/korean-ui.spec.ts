@@ -23,14 +23,14 @@ test('missing setup shows recoverable state with navigation, without demo fallba
 for(const size of [{name:'desktop',width:1280,height:1000},{name:'phone',width:390,height:844}]) {
   test(`Daily draft resume, solution assistance and settings on ${size.name}`,async({page})=>{
     await page.setViewportSize(size);
-    let a=structuredClone(baseActivity);let d=structuredClone(dashboard);
+    let a=structuredClone(baseActivity);let d=structuredClone(dashboard);let dashboardCalls=0;
     await page.route('**/_serverFn/**',async route=>{
       const encoded=new URL(route.request().url()).pathname.split('/').pop()!;
       let decoded='';try{decoded=Buffer.from(encoded,'base64url').toString();}catch{/* unrelated */}
       if(!decoded.includes('/modules/korean/lib/functions')){await route.continue();return;}
       const request=fromJSON(JSON.parse(route.request().postData()!)) as {data:Operation};const op=request.data;
       let result:unknown;
-      if(op.action==='dashboard')result={ok:true,dashboard:d};
+      if(op.action==='dashboard'){dashboardCalls++;result={ok:true,dashboard:d};}
       else if(op.action==='start'){d.daily=a;result={ok:true,activity:a};}
       else if(op.action==='activity')result={ok:true,activity:a};
       else if(op.action==='draft'){a={...a,revision:a.revision+1,draft:{answers:op.answers!,revision:a.revision+1}};d.daily=a;result={ok:true,activity:a};}
@@ -42,6 +42,7 @@ for(const size of [{name:'desktop',width:1280,height:1000},{name:'phone',width:3
     await page.goto('/korean/daily');
     await page.getByRole('button',{name:'Start lesson',exact:true}).click();
     await expect(page.getByLabel('Your response',{exact:true})).toHaveCount(3);
+    expect(dashboardCalls).toBe(1);
     await expect(page.getByText('Solution:',{exact:false})).toHaveCount(0);
     await page.locator('#q1').fill('물');
     await page.getByRole('button',{name:'Save draft to server'}).click();

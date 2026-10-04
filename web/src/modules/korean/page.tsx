@@ -41,7 +41,12 @@ export function KoreanPage({segments}:ModulePageProps) {
       const r=await call({action:"dashboard"});if(ticket!==epoch.current || !r.dashboard)return;
       const d=r.dashboard;pruneDrafts(d);setDashboard(d);
       const active=selection.current==="daily"?d.daily:selection.current==="weekly"?d.weekly:null;
-      if(active && active.status!=="locked") {const ar=await call({action:"activity",activityId:active.id});if(ticket===epoch.current && ar.activity)applyActivity(ar.activity,d);}
+      if(active && active.status!=="locked") {
+        applyActivity(active,d);
+        if(!flight.current && (active.kind==="daily" || active.job && ["queued","running","dispatching"].includes(active.job.status))) {
+          const ar=await call({action:"activity",activityId:active.id});if(ticket===epoch.current && ar.activity)applyActivity(ar.activity,d);
+        }
+      }
       if(selection.current==="history") {const h=await call({action:"history"});if(ticket===epoch.current)setHistory(h.history??[]);}
     }catch(e){if(ticket===epoch.current)setError(e instanceof Error?e.message:"Unable to refresh. Your saved work is preserved.");}
   },[call,applyActivity]);
@@ -61,9 +66,8 @@ export function KoreanPage({segments}:ModulePageProps) {
       const r=await call({...op,...(a && op.activityId===a.id && saveFirst?{revision:a.revision}:{})});
       if(ticket!==epoch.current)return;
       if(r.activity) {
-        if(dashboard)removeDraft(dashboard,r.activity);applyActivity(r.activity);
-        const summary=await call({action:"dashboard"});
-        if(ticket===epoch.current && summary.dashboard){setDashboard(summary.dashboard);pruneDrafts(summary.dashboard);}
+        if(dashboard)removeDraft(dashboard,r.activity);applyActivity(r.activity,r.dashboard??dashboardRef.current);
+        if(!r.dashboard && (r.activity.kind==="daily" || r.activity.kind==="weekly"))setDashboard(d=>d?{...d,[r.activity!.kind]:r.activity}:d);
       }
       if(r.dashboard){setDashboard(r.dashboard);pruneDrafts(r.dashboard);}
       if(r.export)download(r.export,"life-korean-history.json","application/json");
@@ -80,6 +84,7 @@ export function KoreanPage({segments}:ModulePageProps) {
     <nav aria-label="Korean sections" className="flex flex-wrap gap-2">{sections.map(s=><Link key={s} to="/$module/$" params={{module:"korean",_splat:s}} className={`rounded-xl border border-[var(--border)] px-4 py-2 text-sm ${section===s?"bg-[var(--accent-soft)] text-[var(--accent)]":"bg-[var(--card)] text-[var(--muted)]"}`} aria-current={section===s?"page":undefined}>{label(s)}</Link>)}</nav>
     {error&&<div role="alert" className="rounded-xl border border-[var(--border)] border-[var(--danger)] bg-[var(--card-elevated)] p-4 text-sm">{error}<Button variant="outline" className="ml-3" onClick={()=>void refresh()} disabled={busy}>Retry refresh</Button></div>}
     {!d&&!error&&<p role="status" className="py-8 text-[var(--muted)]">Loading your saved learning space…</p>}
+    {busy&&!a&&["daily","weekly","playground"].includes(section)&&<p role="status" className="text-sm text-[var(--muted)]">Preparing your activity…</p>}
     {d&&<>
       {d.settings.reminders && d.daily?.status!=="completed" && d.daily?.status!=="locked" && <p role="status" className="life-accent-surface p-4 text-sm">Your daily check-in: start or resume today’s Korean lesson. {d.weeklyAvailable && !d.weekly?.sealedAt ? "Your weekly exam window is also open." : ""}</p>}
       <div className="grid gap-3 sm:grid-cols-3"><Summary icon={<BookOpen size={18}/>} label="Daily lessons" value={`${d.completedLessons} completed`}/><Summary icon={<Languages size={18}/>} label="Introduced vocabulary" value={`${d.introducedCount} words`}/><Summary icon={<CalendarDays size={18}/>} label="Learning timezone" value={d.settings.timezone}/></div>
@@ -134,6 +139,6 @@ function KoreanSettings({dashboard:d,busy,save,exportData,deleteData,importData}
     <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={s.reminders} onChange={e=>setS({...s,reminders:e.target.checked})}/>Enable reminders on the Android device</label><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={s.romanization} onChange={e=>setS({...s,romanization:e.target.checked})}/>Show optional romanization</label>
   </div>{d.settings.timezoneEffectiveAt&&<p className="text-sm">Timezone changes to {d.settings.pendingTimezone} at {new Date(d.settings.timezoneEffectiveAt).toLocaleString()}. Existing deadlines stay fixed.</p>}{d.settings.openingEffectiveAt&&<p className="text-sm">Exam opening-day change takes effect {new Date(d.settings.openingEffectiveAt).toLocaleString()}.</p>}<p className="text-sm text-[var(--muted)]">Timezone and opening-day edits apply at next Monday midnight in the current learning timezone. A backward clock shift may defer a new official attempt until the previous saved period expires.</p><Button disabled={busy} onClick={()=>save({...s,timezone:s.pendingTimezone??s.timezone,openingDay:s.pendingOpeningDay??s.openingDay})}>Save learning settings</Button>
     <hr/><h3 className="font-semibold">Already learned elsewhere?</h3><p className="text-sm text-[var(--muted)]">Select reviewed catalog words you already know. Imports unlock practice, but only completed Daily coverage enters an official exam.</p><div className="grid max-h-44 grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-3">{d.catalog.map(w=><label key={w.id} className="flex gap-2 text-sm"><input type="checkbox" checked={importIds.includes(w.id)} onChange={e=>setImportIds(e.target.checked?[...importIds,w.id]:importIds.filter(id=>id!==w.id))}/>{w.hangul} · {w.meaning}</label>)}</div><Button variant="outline" disabled={busy||!importIds.length} onClick={()=>importData(importIds)}>Confirm reviewed imports</Button>
-    <hr/><h3 className="font-semibold">Your learning data</h3><p className="text-sm text-[var(--muted)]">The tutor receives only the relevant activity, known concepts, and submitted responses. Private rubrics stay on the backend. Background responses are stored with OpenAI for recovery until cleanup; provider retention and database backups apply.</p><div className="flex flex-wrap gap-3"><Button variant="outline" disabled={busy} onClick={exportData}>Export learning history</Button><Button variant="destructive" disabled={busy} onClick={deleteData}>Delete learning data</Button></div>
+    <hr/><h3 className="font-semibold">Your learning data</h3><p className="text-sm text-[var(--muted)]">The tutor receives only the relevant activity, known concepts, and submitted responses. New requests do not store Responses API state with OpenAI. Saved lessons and drafts stay in this app; provider retention and database backups apply.</p><div className="flex flex-wrap gap-3"><Button variant="outline" disabled={busy} onClick={exportData}>Export learning history</Button><Button variant="destructive" disabled={busy} onClick={deleteData}>Delete learning data</Button></div>
   </section>;
 }

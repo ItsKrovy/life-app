@@ -46,7 +46,7 @@ test("migration/runtime schema match; generation contracts constrain lexical sco
   assert.equal(await readFile(new URL("../../../../drizzle/0002_korean_learning.sql",import.meta.url),"utf8"),KOREAN_SCHEMA_SQL);
   const plan=planActivity("daily",CATALOG.slice(0,3).map(w=>w.id),["concept:hangul","concept:copula"]);
   assert.equal(plan.content.words.length,3);assert.equal(plan.content.questions.length,3);assert.equal(new Set(plan.content.words.map(w=>w.hangul)).size,3);
-  const request=requestBody("gpt-6-luna",{plan,kind:"daily"});assert.equal(request.background,true);assert.equal(request.store,true);
+  const request=requestBody("gpt-6-luna",{plan,kind:"daily"});assert.equal(request.background,false);assert.equal(request.store,false);assert.equal(request.reasoning.effort,"low");
   assert.throws(()=>validateOperation({action:"answer",activityId:"invalid"}));assert.throws(()=>validateOperation({action:"draft",answers:{q1:{html:"unsafe"}}}));
 });
 test("isolated PostgreSQL proves cross-client learning transactions and durable jobs",{timeout:120000},async t=> {
@@ -153,7 +153,52 @@ test("isolated PostgreSQL proves cross-client learning transactions and durable 
       const estimate=reservationTokens("gpt-6-luna",{plan:planActivity("quiz",words,[]),kind:"quiz"});
       success(await web.execute({action:"settings",settings:{dailyTokenBudget:estimate+1000}}));mode="pending";
       const r=await Promise.all([web.execute({action:"start",kind:"quiz",key:randomUUID()}),mobile.execute({action:"start",kind:"quiz",key:randomUUID()})]);assert.equal(r.filter(x=>activity(x).job?.status==="blocked").length,1);assert.equal(calls,1);
-      const dashboard=success(await web.execute({action:"dashboard"})).dashboard!;assert.equal(dashboard.usage,estimate);assert.ok(dashboard.usage<=dashboard.budget);
+      const dashboard=success(await web.execute({action:"dashboard"})).dashboard!;assert.equal(dashboard.usage,0);assert.ok(dashboard.usage<=dashboard.budget);
+      assert.match(activity(r.find(x=>activity(x).job?.status==="blocked")!).job!.error!,/0 confirmed tokens used/);
+    });
+    await t.test("cold clients load existing learning data without schema writes or per-word seeding",async()=> {
+      await reset();const [web]=clients();success(await web.execute({action:"dashboard"}));
+      const queries:string[]=[];
+      const measured=postgres(url,{max:1,prepare:false,onnotice:()=>{},debug:(_connection,query)=>{queries.push(query);}});
+      try {
+        const resumed=createLearningService(measured,provider,()=>now);
+        const loaded=success(await resumed.execute({action:"dashboard"}));assert.ok(loaded.dashboard);
+        assert.ok(queries.length<=9,`Cold dashboard used ${queries.length} SQL round trips (including connection codec setup)`);
+        assert.ok(!queries.some(q=>/CREATE|ALTER|INSERT INTO korean_materials|UPDATE korean_profiles|DELETE FROM/i.test(q)),queries.join("\n"));
+      } finally {await measured.end();}
+    });
+    await t.test("stale unconfirmed reservations from terminal failures do not block a saved retry",async()=> {
+      await reset();const [web]=clients();mode="unavailable";
+      let a=activity(await web.execute({action:"start",kind:"daily"}));assert.equal(a.job?.status,"failed");
+      // A previous build could leave a full estimate on a failed attempt without usage.
+      await sql!`UPDATE korean_usage SET tokens=200000,actual_tokens=NULL WHERE job_id=${a.job!.id}`;
+      assert.equal(success(await web.execute({action:"dashboard"})).dashboard!.usage,0);
+      mode="normal";a=activity(await web.execute({action:"retry",activityId:a.id}));
+      assert.equal(a.status,"ready");assert.equal(a.job,null);assert.equal(a.words.length,3);
+      assert.equal(success(await web.execute({action:"dashboard"})).dashboard!.usage,500);
+    });
+    await t.test("cancelled failed legacy jobs cannot exhaust the next day's lesson allowance",async()=> {
+      await reset();const [web]=clients();mode="unavailable";
+      const failed=activity(await web.execute({action:"start",kind:"daily"}));
+      await sql!`UPDATE korean_usage SET tokens=60000,actual_tokens=NULL WHERE job_id=${failed.job!.id}`;
+      await sql!`UPDATE korean_jobs SET status='cancelled' WHERE id=${failed.job!.id}`;
+      // Keep the usage on the current UTC day while the learning day rolls over.
+      now=new Date("2026-10-04T16:00Z");mode="normal";
+      const next=activity(await web.execute({action:"start",kind:"daily"}));
+      assert.equal(next.status,"ready");assert.equal(next.words.length,3);
+      assert.equal(success(await web.execute({action:"dashboard"})).dashboard!.usage,500);
+    });
+    await t.test("legacy background credit failures settle zero usage and stop retrying",async()=> {
+      await reset();const [web]=clients();mode="pending";
+      const a=activity(await web.execute({action:"start",kind:"daily"}));
+      const creditProvider:Provider={...provider,retrieve:async()=>({id:"saved-provider-response",status:"failed",error:{code:"credit_balance_exhausted",message:"You have no credits remaining."}})};
+      const resumed=createLearningService(second!,creditProvider,()=>now);
+      now=new Date(now.getTime()+5000);
+      const failed=activity(await resumed.execute({action:"activity",activityId:a.id}));
+      assert.equal(failed.job?.status,"failed");assert.match(failed.job!.error!,/quota or credits are exhausted/);
+      const [usage]=await sql!`SELECT tokens,actual_tokens FROM korean_usage WHERE job_id=${a.job!.id}`;
+      assert.equal(usage.tokens,0);assert.equal(usage.actual_tokens,0);
+      now=new Date(now.getTime()+31000);await resumed.execute({action:"activity",activityId:a.id});assert.equal(calls,1);
     });
     await t.test("deletion fences late jobs and retains period/budget tombstones and stable owner",async()=> {
       await reset();const [web,mobile]=clients();mode="pending";let a=activity(await web.execute({action:"start",kind:"daily"}));const original=success(await web.execute({action:"dashboard"})).dashboard!;
@@ -191,15 +236,18 @@ test("isolated PostgreSQL proves cross-client learning transactions and durable 
     await t.test("lease expiry without a persisted provider ID never duplicates acceptance",async()=> {
       await reset();const [web,mobile]=clients();await Promise.all([web.initialize(),mobile.initialize()]);mode="hold";
       const started=web.execute({action:"start",kind:"daily"});for(let i=0;i<100&&!release;i++)await new Promise(resolve=>setTimeout(resolve,10));assert.ok(release);
-      const [row]=await sql!`SELECT id FROM korean_activities`;now=new Date("2026-10-04T04:01Z");
+      const [row]=await sql!`SELECT id FROM korean_activities`;now=new Date("2026-10-04T04:02Z");
       const current=activity(await mobile.execute({action:"activity",activityId:row.id}));assert.equal(current.job?.status,"unknown");assert.equal(calls,1);
       release!();assert.equal(activity(await started).status,"ready");assert.equal(calls,1);
     });
-    await t.test("invalid generations retry the same scope twice then require explicit recovery",async()=> {
+    await t.test("invalid generations stop immediately and explicit retries preserve scope and confirmed usage",async()=> {
       await reset();const [web]=clients();mode="invalid";let a=activity(await web.execute({action:"start",kind:"daily"}));const scope=[...a.scope];
-      for(let i=0;i<2;i++){now=new Date(now.getTime()+31000);a=activity(await web.execute({action:"activity",activityId:a.id}));assert.deepEqual(a.scope,scope);}
+      assert.equal(a.job?.status,"failed");assert.equal(calls,1);
+      now=new Date(now.getTime()+31000);a=activity(await web.execute({action:"activity",activityId:a.id}));assert.equal(calls,1);
+      for(let i=0;i<2;i++){a=activity(await web.execute({action:"retry",activityId:a.id}));assert.deepEqual(a.scope,scope);}
       assert.equal(calls,3);assert.equal(a.job?.status,"failed");assert.equal(a.words.length,0);
-      assert.equal(success(await web.execute({action:"dashboard"})).dashboard!.introducedCount,0);
+      const failed=success(await web.execute({action:"dashboard"})).dashboard!;
+      assert.equal(failed.introducedCount,0);assert.equal(failed.usage,1500);
       const retry=await web.execute({action:"retry",activityId:a.id});assert.ok(!retry.ok&&retry.code==="retry_limit");
       mode="normal";a=activity(await web.execute({action:"retry",activityId:a.id,model:"gpt-6-sol"}));assert.equal(a.words.length,3);assert.deepEqual(a.scope,scope);
       const [overrides]=await sql!`SELECT previous_model,next_model FROM korean_model_overrides`;assert.equal(overrides.previous_model,"gpt-6-luna");assert.equal(overrides.next_model,"gpt-6-sol");

@@ -46,17 +46,25 @@ same idempotent SQL and seeds the reviewed catalog/profile under a Postgres
 advisory lock. `ensureSchema()` for generic storage was not changed; it does not
 create these tables. The automated drift check keeps runtime SQL identical to the
 migration. Once installed, existing activity content is not regenerated on boot.
+Cold instances check the schema and catalog in two reads and skip setup when
+already installed. Initial catalog seeding uses one bulk insert. Normal reads do
+not repeat profile writes or deleted-data cleanup; cleanup runs on creation/deletion.
 
 The model allowlist is in `src/modules/korean/lib/types.ts`; the default remains
 `gpt-6-luna`, with explicit `gpt-6-sol` and `gpt-6-astra` choices. Activity models
 are saved, and blocked operations offer an explicit override with an audit record.
 No automatic model substitution occurs. Documentation is not evidence of this
-API project's model/background access: check those permissions before release.
+API project's model access: check those permissions before release.
 
 `KOREAN_MAX_DAILY_TOKENS` defaults to 200,000. The learner preference defaults to
 60,000, and the lower limit wins. This is a token allowance, **not a dollar price
 guarantee**. Reservations include a conservative input byte bound plus the 6,000
-output-token cap, then reconcile actual usage. Budget days are UTC so timezone
+output-token cap, then reconcile actual usage. The dashboard displays confirmed
+usage only. Pending/uncertain requests reserve capacity, but failed terminal
+attempts and cancelled terminal failures cannot leave stale estimated charges.
+Quota rejections settle to zero and stop immediately. Budget errors identify the
+app's allowance, confirmed usage, pending reservations, and required capacity;
+they are separate from OpenAI billing. Budget days are UTC so timezone
 edits cannot reset them. Retries and Playground spend the same allowance. A
 durable owner/minute limit caps authenticated learning operations at 90/minute.
 
@@ -116,22 +124,26 @@ These rules are covered by DST and large timezone-shift database tests.
 
 ## Durable tutor operations and recovery
 
-The provider integration follows the official [Responses background guide](https://developers.openai.com/api/docs/guides/background)
+The provider integration uses foreground Responses with [low reasoning effort](https://developers.openai.com/api/docs/guides/reasoning).
+Legacy saved jobs still follow the [Responses background guide](https://developers.openai.com/api/docs/guides/background)
 and [structured-output guide](https://developers.openai.com/api/docs/guides/structured-outputs).
 There is no new cron, general queue, coordinator alarm, or unattended job runner.
 
 1. Save the activity, immutable input, prompt/schema versions, and queued job.
-2. Atomically reserve usage and claim a 30-second dispatch lease. Provider I/O runs
-   outside transactions with a 12-second request timeout.
-3. Send `background: true, store: true` and save provider response/request IDs.
+2. Atomically reserve usage and claim a 75-second dispatch lease. Provider I/O runs
+   outside transactions with a 45-second request timeout.
+3. Send `background: false, store: false, reasoning: { effort: "low" }`, validate
+   the returned response, and save it before returning the ready lesson or feedback.
    The job UUID is also sent as `X-Client-Request-Id` for diagnosis.
-4. Authenticated activity/retry operations reconcile known responses. Clients poll
-   only pending work, with bounded backoff and a maximum polling burst. A later
-   entry/refresh resumes reconciliation. Weekly submission saves/seals first.
+4. Authenticated activity/retry operations still reconcile legacy known background
+   responses. Clients poll only pending work. New foreground requests normally
+   finish in the initiating call. Weekly submission saves/seals first. Activity
+   mutations return dashboard updates in the same response, avoiding a second call.
 5. Validate and transactionally commit only if the input revision and deletion
-   generation still match. Content-generation failures retry at most twice after
-   the first attempt; explicit model recovery is audited. Known rate limits honor
-   a bounded `Retry-After` delay.
+   generation still match. Invalid output and provider failures stop immediately
+   and offer explicit recovery of the saved scope. Quota/credit exhaustion is
+   distinct from temporary rate limits; only transient failures retry automatically.
+   Explicit model recovery is audited. Known rate limits honor a bounded `Retry-After` delay.
 
 A process lost between provider acceptance and saving its ID produces an
 **unknown outcome** after the lease expires. It never automatically dispatches a
@@ -148,8 +160,9 @@ does not erase drafts or a sealed exam. A budget failure pauses the same operati
 until the allowance is increased or the UTC budget day changes. AI marking remains
 a learning aid, with visible ambiguity flags and saved review suggestions.
 
-After a result is durably saved, the backend attempts to delete its stored provider
-response. Learning deletion best-effort cancels/deletes known outstanding responses;
+After a legacy background result is durably saved, the backend attempts to delete
+its stored provider response. New foreground requests use `store: false`.
+Learning deletion best-effort cancels/deletes known outstanding responses;
 late responses are discarded and cleaned up. These cleanup calls can fail, and
 provider retention/abuse-monitoring policies and database backups still apply.
 
@@ -242,8 +255,8 @@ access; deploy the existing Vercel app; distribute the compatible signed APK via
 the existing GitHub/Firebase workflow. Publishing was not performed by this local
 implementation. No coordinator deployment is needed.
 
-Before production rollout, still perform: live provider/model/background access
-checks using the rotated key; Korean tutor-quality review with real valid
+Before production rollout, still perform: live provider/model access and foreground
+latency checks using a funded API key; Korean tutor-quality review with real valid
 alternatives and speech levels; physical-device notification permission, exact/
 inexact delivery, quiet hours, snooze/reboot, and cold/warm intent tests; and a
 real web/phone cross-client session against the migrated backend. Automated tutor
