@@ -7,13 +7,17 @@ import { createServer } from "node:net";
 import { test } from "node:test";
 import postgres from "postgres";
 import EmbeddedPostgres from "embedded-postgres";
+import { eq } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/postgres-js";
 import { createSessionToken } from "@/lib/auth";
+import { getDb, getSql } from "@/lib/db/client";
 import { authorizeMobile, authorizeWeb } from "./auth";
 import { createLearningService, validateOperation } from "./service";
 import { ProviderError, requestBody, reservationTokens, type JobInput, type Provider, type ProviderResponse } from "./provider";
 import { handleKorean } from "@/routes/api/korean/operation";
 import { CATALOG, planActivity } from "./catalog";
 import { KOREAN_SCHEMA_SQL } from "./schema-init";
+import { koreanActivities, koreanProfiles } from "./schema";
 import type { Activity, KoreanResult, Operation } from "../lib/types";
 
 function output(data:unknown,id=randomUUID()):ProviderResponse {return {id,status:"completed",output:[{type:"message",content:[{type:"output_text",text:JSON.stringify(data)}]}],usage:{input_tokens:300,output_tokens:200}};}
@@ -59,6 +63,40 @@ test("isolated PostgreSQL proves cross-client learning transactions and durable 
     const reset=async()=>{await sql!.unsafe("DROP SCHEMA public CASCADE; CREATE SCHEMA public");now=new Date("2026-10-04T04:00Z");calls=0;mode="normal";pending.clear();completePending=false;release=null;cancellations=0;};
     const clients=()=>[createLearningService(sql!,provider,()=>now),createLearningService(second!,provider,()=>now)] as const;
     const finish=async(service:ReturnType<typeof createLearningService>,a:Activity)=>{for(const q of a.questions)a=activity(await service.execute({action:"answer",activityId:a.id,revision:a.revision,questionId:q.id,answer:"valid alternative",key:randomUUID()}));return activity(await service.execute({action:"finish",activityId:a.id,revision:a.revision}));};
+    await t.test("app database clients preserve learning JSON and dates alongside Drizzle",async()=> {
+      await reset();
+      const previous=process.env.DATABASE_URL;
+      process.env.DATABASE_URL=url;
+      const appDb=getDb();const appRaw=getSql();
+      // Exercise the app's codecs on plaintext loopback fixture connections.
+      const fixtureClient=(appClient:postgres.Sql)=> {
+        const client=postgres(url,{max:1,prepare:false,onnotice:()=>{}});
+        Object.assign(client.options.parsers,appClient.options.parsers);
+        Object.assign(client.options.serializers,appClient.options.serializers);
+        return client;
+      };
+      const raw=fixtureClient(appRaw);
+      const db=drizzle(fixtureClient(appDb.$client));
+      try {
+        const service=createLearningService(raw,provider,()=>now);
+        success(await service.execute({action:"dashboard"}));
+        let a=activity(await service.execute({action:"start",kind:"daily"}));
+        a=activity(await service.execute({action:"draft",activityId:a.id,revision:a.revision,answers:{q1:"saved answer"}}));
+        const [stored]=await db.select().from(koreanActivities).where(eq(koreanActivities.id,a.id));
+        assert.deepEqual(stored.draft,{q1:"saved answer"});
+        assert.ok(stored.opensAt instanceof Date);assert.equal(stored.opensAt.toISOString(),a.opensAt);
+        const [profile]=await db.select().from(koreanProfiles);
+        await db.update(koreanProfiles).set({settings:{...profile.settings as object,romanization:false}}).where(eq(koreanProfiles.singleton,1));
+        const resumed=createLearningService(raw,provider,()=>now);
+        assert.equal(success(await resumed.execute({action:"dashboard"})).dashboard!.settings.romanization,false);
+        assert.deepEqual(activity(await resumed.execute({action:"activity",activityId:a.id})).draft.answers,{q1:"saved answer"});
+        const [date]=await raw`SELECT ${now}::timestamptz AS instant`;
+        assert.ok(date.instant instanceof Date);assert.equal(date.instant.toISOString(),now.toISOString());
+      } finally {
+        await Promise.all([raw.end(),db.$client.end(),appRaw.end(),appDb.$client.end()]);
+        if(previous===undefined)delete process.env.DATABASE_URL;else process.env.DATABASE_URL=previous;
+      }
+    });
     await t.test("concurrent mobile/web starts reuse one activity; drafts resume and reject stale revision",async()=> {
       await reset();const [web,mobile]=clients();await Promise.all([web.initialize(),mobile.initialize()]);
       const results=await Promise.all([web.execute({action:"start",kind:"daily"}),mobile.execute({action:"start",kind:"daily"})]);

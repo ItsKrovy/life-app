@@ -63,7 +63,7 @@ function createClient() {
   }
   // Transaction pooler (port 6543) cannot use prepared statements.
   // Session pooler (5432) is fine with either; disable prepare for both.
-  sql = postgres(url, {
+  return postgres(url, {
     max: 1,
     prepare: false,
     ssl: "require",
@@ -71,16 +71,17 @@ function createClient() {
     connect_timeout: 15,
     onnotice: () => {},
   });
-  db = drizzle(sql, { schema });
 }
 
 export function getSql() {
-  if (!sql) createClient();
+  if (!sql) sql = createClient();
   return sql!;
 }
 
 export function getDb() {
-  if (!db) createClient();
+  // Drizzle replaces postgres.js JSON/date codecs. Keep its client separate
+  // so raw transactions retain sql.json(), Date parameters, and Date results.
+  if (!db) db = drizzle(createClient(), { schema });
   return db!;
 }
 
