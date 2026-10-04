@@ -10,7 +10,7 @@
 import { getAuthStatus } from "@/lib/auth.functions";
 
 /** Keep in sync with public/sw.js */
-export const OFFLINE_CACHE = "life-offline-v2";
+export const OFFLINE_CACHE = "life-offline-v3";
 
 const AUTH_CACHE_KEY = "life:auth-status-v1";
 
@@ -141,6 +141,7 @@ export async function readAuthStatus(): Promise<CachedAuthStatus> {
 
 function isCacheableUrl(url: URL): boolean {
   if (url.origin !== location.origin) return false;
+  if (url.pathname === "/korean" || url.pathname.startsWith("/korean/")) return false;
   if (url.pathname.startsWith("/_serverFn")) return false;
   if (url.pathname.startsWith("/api/")) return false;
   return true;
@@ -168,7 +169,7 @@ async function warmOfflineCache(): Promise<void> {
     }
   }
   await Promise.all(
-    [...urls].map(async (href) => {
+    [...urls].filter(href => isCacheableUrl(new URL(href))).map(async (href) => {
       try {
         const response = await fetch(href, { credentials: "same-origin" });
         if (response.ok) await cache.put(href, response);

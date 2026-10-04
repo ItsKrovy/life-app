@@ -61,3 +61,7 @@ saved schedule from `status/data.json`.
 Deploy the coordinator with the expanded document allowlist before the web API.
 New status documents initialize with a conditional empty head; finance migration
 safeguards are unchanged. Install the matching Android release for notifications.
+
+## Korean learning
+
+The integrated `/korean` module uses protected relational learning storage and shared server operations, rather than a replaceable module JSON document. Setup, additive migration, API/model configuration, recovery, and release checks are documented in [docs/korean-learning.md](docs/korean-learning.md). Run `npm run test:korean-ui` for isolated desktop/phone browser checks; the regular `npm test` suite includes ephemeral PostgreSQL transaction tests. Use Node 22.12 or newer.

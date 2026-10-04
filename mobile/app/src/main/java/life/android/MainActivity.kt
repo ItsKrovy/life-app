@@ -51,8 +51,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIntent(intent: android.content.Intent?) {
-        if (intent?.getStringExtra("open") == "activity") {
-            vm.openTab("activity")
+        when (intent?.getStringExtra("open")) {
+            "activity" -> vm.openTab("activity")
+            "spend" -> vm.openTab("spend")
+            "korean" -> vm.openKorean(intent.getStringExtra("koreanSection") ?: "daily")
         }
     }
 }

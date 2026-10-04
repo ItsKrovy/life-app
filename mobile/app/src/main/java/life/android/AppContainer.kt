@@ -14,6 +14,9 @@ class AppContainer(context: Context) {
     val secrets = SecretStore(app)
     val prefs = PrefsStore(app)
     val cache = SnapshotCache(app)
+    val koreanCache = life.android.korean.KoreanCache(app)
+    val koreanReminders = life.android.korean.KoreanReminders(app, koreanCache)
+    val korean = life.android.korean.KoreanRepository(life.android.korean.KoreanApi(), secrets, prefs, koreanCache, koreanReminders)
     val api = LifeApi()
     val smsSubmitter = SmsSubmitter()
     val notifier = ExpenseNotifier(app, prefs)
@@ -27,6 +30,7 @@ class AppContainer(context: Context) {
         notifier = notifier,
         billReminders = billReminders,
         smsSubmitter = smsSubmitter,
+        onCredentialsCleared = { korean.clear() },
     )
 
     fun onCreate() {

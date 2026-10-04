@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { format } from "date-fns";
 import { Plus } from "lucide-react";
+import { KoreanWidget } from "@/modules/korean/widget";
 import { FinanceCard } from "@/modules/finance/widget";
 import { SavingsReminders } from "@/modules/spend/components/SavingsReminders";
 
@@ -40,6 +41,7 @@ export function HomeHub() {
       </div>
       <section className="v2-module-grid finance-home-grid">
         <FinanceCard />
+        <KoreanWidget />
       </section>
     </div>
   );

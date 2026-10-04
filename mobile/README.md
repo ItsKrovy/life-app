@@ -165,3 +165,7 @@ Notification permission and the updated APK are required.
 Release order: deploy the storage coordinator (new `status/data.json` path), then
 the web API, then install the rebuilt APK. The new status document initializes
 conditionally; existing finance documents still require their normal migration.
+
+## Korean learning
+
+Korean navigation includes Daily, Weekly, Playground, History, and Settings. It uses `POST /api/korean/operation` with the existing encrypted mobile secret and shares progress with web. Enable reminders and save Korean Settings on this phone to select it as the single reminder device. Notification permission, exact-alarm status, quiet hours, snooze, and calendar fallback are shown in the learning screen. The backend controls completion, expiry, drafts, and sealed exams. See [shared setup/release notes](../web/docs/korean-learning.md). Rebuild the signed Firebase release APK after mobile edits as above.

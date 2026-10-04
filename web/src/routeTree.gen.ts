@@ -20,6 +20,7 @@ import { Route as ApiStorageRouteImport } from './routes/api/storage'
 import { Route as HubModuleIndexRouteImport } from './routes/_hub/$module/index'
 import { Route as HubModuleSplatRouteImport } from './routes/_hub/$module/$'
 import { Route as ApiBlobDownloadRouteImport } from './routes/api/blob/download'
+import { Route as ApiKoreanOperationRouteImport } from './routes/api/korean/operation'
 
 const HubRoute = HubRouteImport.update({
   id: '/_hub',
@@ -75,6 +76,11 @@ const ApiBlobDownloadRoute = ApiBlobDownloadRouteImport.update({
   path: '/api/blob/download',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiKoreanOperationRoute = ApiKoreanOperationRouteImport.update({
+  id: '/api/korean/operation',
+  path: '/api/korean/operation',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof HubIndexRoute
@@ -86,6 +92,7 @@ export interface FileRoutesByFullPath {
   '/api/': typeof ApiIndexRoute
   '/$module/$': typeof HubModuleSplatRoute
   '/api/blob/download': typeof ApiBlobDownloadRoute
+  '/api/korean/operation': typeof ApiKoreanOperationRoute
   '/$module/': typeof HubModuleIndexRoute
 }
 export interface FileRoutesByTo {
@@ -97,6 +104,7 @@ export interface FileRoutesByTo {
   '/api': typeof ApiIndexRoute
   '/$module/$': typeof HubModuleSplatRoute
   '/api/blob/download': typeof ApiBlobDownloadRoute
+  '/api/korean/operation': typeof ApiKoreanOperationRoute
   '/$module': typeof HubModuleIndexRoute
 }
 export interface FileRoutesById {
@@ -111,6 +119,7 @@ export interface FileRoutesById {
   '/api/': typeof ApiIndexRoute
   '/_hub/$module/$': typeof HubModuleSplatRoute
   '/api/blob/download': typeof ApiBlobDownloadRoute
+  '/api/korean/operation': typeof ApiKoreanOperationRoute
   '/_hub/$module/': typeof HubModuleIndexRoute
 }
 export interface FileRouteTypes {
@@ -125,6 +134,7 @@ export interface FileRouteTypes {
     | '/api/'
     | '/$module/$'
     | '/api/blob/download'
+    | '/api/korean/operation'
     | '/$module/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -136,6 +146,7 @@ export interface FileRouteTypes {
     | '/api'
     | '/$module/$'
     | '/api/blob/download'
+    | '/api/korean/operation'
     | '/$module'
   id:
     | '__root__'
@@ -149,6 +160,7 @@ export interface FileRouteTypes {
     | '/api/'
     | '/_hub/$module/$'
     | '/api/blob/download'
+    | '/api/korean/operation'
     | '/_hub/$module/'
   fileRoutesById: FileRoutesById
 }
@@ -160,6 +172,7 @@ export interface RootRouteChildren {
   ApiStorageRoute: typeof ApiStorageRoute
   ApiIndexRoute: typeof ApiIndexRoute
   ApiBlobDownloadRoute: typeof ApiBlobDownloadRoute
+  ApiKoreanOperationRoute: typeof ApiKoreanOperationRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -241,6 +254,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiBlobDownloadRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/korean/operation': {
+      id: '/api/korean/operation'
+      path: '/api/korean/operation'
+      fullPath: '/api/korean/operation'
+      preLoaderRoute: typeof ApiKoreanOperationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -278,6 +298,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiStorageRoute: ApiStorageRoute,
   ApiIndexRoute: ApiIndexRoute,
   ApiBlobDownloadRoute: ApiBlobDownloadRoute,
+  ApiKoreanOperationRoute: ApiKoreanOperationRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

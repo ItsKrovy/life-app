@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Savings
@@ -204,6 +205,7 @@ private fun MainShell(
         Triple("spend", "Spend", Icons.Outlined.AccountBalanceWallet),
         Triple("activity", "Activity", Icons.Outlined.ReceiptLong),
         Triple("savings", "Savings", Icons.Outlined.Savings),
+        Triple("korean", "Korean", Icons.Outlined.Translate),
         Triple("settings", "Settings", Icons.Outlined.Settings),
     )
     Scaffold(
@@ -246,6 +248,7 @@ private fun MainShell(
                     snapshot, highlightedIds, refreshing, vm::refresh, vm::clearHighlights,
                 )
                 "savings" -> SavingsScreen(snapshot, refreshing, vm::refresh)
+                "korean" -> life.android.korean.KoreanScreen(vm)
                 "settings" -> {
                     val darkTheme by vm.darkTheme.collectAsStateWithLifecycle()
                     SettingsScreen(vm, state, darkTheme)

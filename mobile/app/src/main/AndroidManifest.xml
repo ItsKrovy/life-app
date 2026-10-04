@@ -59,6 +59,8 @@
             </intent-filter>
         </receiver>
 
+        <receiver android:name=".korean.KoreanReminderReceiver" android:exported="false" />
+
         <receiver android:name=".notify.BillReminderReceiver" android:exported="false" />
 
         <receiver

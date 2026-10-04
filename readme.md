@@ -66,3 +66,7 @@ Full notes: [`mobile/README.md`](mobile/README.md).
 - Web: TanStack Start, Vite, Nitro, Tailwind, Drizzle + `postgres`, Pusher
 - Android: Kotlin, Jetpack Compose, OkHttp, kotlinx.serialization, Pusher
 - Base currency: MNT (`₮`); Bills support foreign currencies using stored Golomt non-cash sell estimates.
+
+## Korean learning
+
+The existing web and Android apps now include Daily, Weekly, Playground, History, and learning Settings backed by dedicated protected Postgres tables. See [setup and release notes](web/docs/korean-learning.md) before enabling the tutor or distributing the compatible APK. The Android application ID remains `life.android`. The next UI/GSAP transition is planned in [todo.md](todo.md).

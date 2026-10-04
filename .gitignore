@@ -17,3 +17,7 @@ node_modules/
 .kotlin/
 *.apk
 *.aab
+
+# Browser check artifacts
+web/test-results/
+web/playwright-report/

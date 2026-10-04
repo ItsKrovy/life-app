@@ -34,6 +34,7 @@ class LifeRepository(
     private val smsSubmitter: SmsSubmitter,
     private val smsInbox: SmsInbox = SmsInbox(appContext),
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val onCredentialsCleared: () -> Unit = {},
 ) {
     private val scope = CoroutineScope(SupervisorJob() + io)
     private val main = Handler(Looper.getMainLooper())
@@ -192,6 +193,7 @@ class LifeRepository(
     }
 
     fun clearSecret() {
+        onCredentialsCleared()
         billReminders.clear()
         RefreshWorker.cancel(appContext)
         secrets.clear()
@@ -252,6 +254,7 @@ class LifeRepository(
             }
             is ApiResult.HttpError -> {
                 if (result.unauthorized) {
+                    onCredentialsCleared()
                     billReminders.cancel()
                     _state.value = LifeState.UnlockFailed("Wrong secret", wrongSecret = true)
                     false

@@ -17,6 +17,7 @@ class RefreshWorker(appContext: Context, params: WorkerParameters) : CoroutineWo
         // Chain to the next wall-clock boundary before starting network I/O.
         schedule(applicationContext)
         app.container.repository.refreshScheduled()
+        app.container.korean.refresh()
         // No automatic off-grid retry; Pusher or the next boundary recovers.
         return Result.success()
     }

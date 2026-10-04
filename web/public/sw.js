@@ -1,5 +1,5 @@
 /* Life offline cache. Keep the name in sync with src/lib/offline.ts */
-const CACHE = "life-offline-v2";
+const CACHE = "life-offline-v3";
 const SHELL_PATH = "/__life_shell";
 
 self.addEventListener("install", (event) => {
@@ -58,6 +58,11 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname.startsWith("/_serverFn")) return;
   if (url.pathname.startsWith("/api/")) return;
   if (request.headers.get("x-tsr-serverFn") === "true") return;
+
+  if (url.pathname === "/korean" || url.pathname.startsWith("/korean/")) {
+    event.respondWith(fetch(request));
+    return;
+  }
 
   if (request.mode === "navigate") {
     event.respondWith(networkFirstNavigate(request, url));
