@@ -16,7 +16,7 @@ if (keystorePropertiesFile.exists()) {
     keystorePropertiesFile.inputStream().use { keystoreProperties.load(it) }
 }
 
-val configuredVersionCode = providers.gradleProperty("versionCode").orNull?.toIntOrNull() ?: 4
+val configuredVersionCode = providers.gradleProperty("versionCode").orNull?.toIntOrNull() ?: 5
 val configuredVersionName = providers.gradleProperty("versionName").orNull ?: "1.2.1"
 
 android {

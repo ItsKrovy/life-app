@@ -69,6 +69,22 @@ The `firebase` variant includes Firebase App Distribution's in-app updater. The
 `play` variant intentionally excludes the self-update implementation and is the
 variant to use for any future Google Play release.
 
+## Google Play uploads
+
+Build a signed Play App Bundle with a `versionCode` greater than every code
+previously uploaded to Play Console. Each new upload needs an unused code;
+changing the visible `versionName` alone does not make the code reusable.
+
+```bash
+cd mobile
+./gradlew :app:bundlePlayRelease -PversionCode=5
+```
+
+Bundle: `app/build/outputs/bundle/playRelease/app-play-release.aab`
+
+The local default code is `5`. For later uploads, replace `5` in the command
+with the next unused higher code. Rebuild the bundle before uploading it.
+
 ## GitHub phone updates
 
 The `Distribute Android APK` workflow runs on pushes to `master` that change
