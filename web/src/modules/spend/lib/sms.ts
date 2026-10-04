@@ -250,12 +250,17 @@ export function applyDebitSms(
   }
 
   if (isIgnoredSmsRemarks(parsed.remarks)) {
+    const linked = findUnlinkedTransfer(data.expenses, parsed);
+    const alreadyCounted = linked && (isSelfTaxExpense(linked) || linked.revenueEntryId);
     // Skipped debit still follows the bank: remaining, daily limit, recovery.
     const next = applyBankBalance(
       { ...data, seenSmsKeys: rememberSeenSmsKey(data, smsKey) },
       Math.round(parsed.balance),
       now,
-      { reconfigureLimits: true },
+      {
+        reconfigureLimits: true,
+        expectedBankChange: alreadyCounted ? 0 : -Math.round(parsed.amount),
+      },
     );
     return {
       data: next,
@@ -270,7 +275,7 @@ export function applyDebitSms(
       { ...data, seenSmsKeys: rememberSeenSmsKey(data, smsKey) },
       Math.round(parsed.balance),
       now,
-      { reconfigureLimits: true },
+      { reconfigureLimits: true, expectedBankChange: -Math.round(parsed.amount) },
     );
     return {
       data: next,
@@ -287,7 +292,10 @@ export function applyDebitSms(
     if (reserved) {
       const patched = { ...reserved, smsKey };
       const expenses = data.expenses.map((e) => (e.id === reserved.id ? patched : e));
-      const next = retargetStartBalance({ ...data, expenses }, Math.round(parsed.balance), now);
+      const next = retargetStartBalance(
+        { ...data, expenses }, Math.round(parsed.balance), now,
+        { expectedBankChange: 0 },
+      );
       return { data: next, expense: patched, duplicate: false };
     }
   }
@@ -302,6 +310,10 @@ export function applyDebitSms(
       { ...data, expenses },
       Math.round(parsed.balance),
       now,
+      {
+        expectedBankChange: isSavingsExpense(patched) && !patched.revenueEntryId
+          ? -Math.round(parsed.amount) : 0,
+      },
     );
     return { data: next, expense: patched, duplicate: false };
   }
@@ -329,7 +341,9 @@ export function applyDebitSms(
     const current = resolveSelfTax(data.selfTax);
     next = { ...next, selfTax: { ...current, accrued: 0 } };
   }
-  next = retargetStartBalance(next, Math.round(parsed.balance), now);
+  next = retargetStartBalance(next, Math.round(parsed.balance), now, {
+    expectedBankChange: isSavingsExpense(added.expense) ? -amount : 0,
+  });
   return {
     data: next,
     expense: added.expense,
@@ -373,6 +387,12 @@ export function applyGoogleCreditSms(
   const payday = data.revenue.payday || DEFAULT_PAYDAY;
   const received = parseISO(parsed.date);
   const from = Number.isNaN(received.getTime()) ? now : received;
+  // Capture fees revealed by a salary SMS before resetting the cycle. Keep the
+  // previous cycle's planning settings; only carry over the lifetime counter.
+  const reconciled = retargetStartBalance(data, amount, now, {
+    allowIncrease: true,
+    expectedBankChange: Math.round(parsed.amount),
+  });
   const next = applyNewBalance(data, {
     amount,
     endDate: cycleEndDateFromPayday(payday, from),
@@ -383,7 +403,11 @@ export function applyGoogleCreditSms(
   });
 
   return {
-    data: { ...next, seenSmsKeys: rememberSeenSmsKey(next, smsKey) },
+    data: {
+      ...next,
+      missingAmounts: reconciled.missingAmounts,
+      seenSmsKeys: rememberSeenSmsKey(next, smsKey),
+    },
     expense: null,
     duplicate: false,
     startedCycle: true,
@@ -423,7 +447,7 @@ export function applyCreditSms(
     { ...data, seenSmsKeys: rememberSeenSmsKey(data, smsKey) },
     Math.round(parsed.balance),
     now,
-    { allowIncrease: true, reconfigureLimits: true },
+    { allowIncrease: true, reconfigureLimits: true, expectedBankChange: Math.round(parsed.amount) },
   );
   return {
     data: next,

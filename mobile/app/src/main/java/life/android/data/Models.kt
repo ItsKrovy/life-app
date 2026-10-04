@@ -321,6 +321,7 @@ data class SpendSnapshot(
     val leftover: Leftover? = null,
     val pace: Pace = Pace(),
     val selfTax: SelfTax = SelfTax(),
+    val missingAmounts: Double = 0.0,
     val categoryBreakdown: List<CategoryBreakdown> = emptyList(),
     val dailySeries: List<DailyPoint> = emptyList(),
     val biggestExpenseThisMonth: Expense? = null,

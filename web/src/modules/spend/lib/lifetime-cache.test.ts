@@ -67,7 +67,7 @@ const checks: Array<[string, boolean]> = [
   ["calendar date is Mongolia 2026-09-07", cache.calendarDate === "2026-09-07"],
   ["time zone is Ulaanbaatar", cache.timeZone === "Asia/Ulaanbaatar"],
   ["total spend matches live summary", cache.summary.totalSpend === expected.totalSpend],
-  ["achievements are included", cache.summary.achievements.length === 150],
+  ["achievements are included", cache.summary.achievements.length === 147],
   [
     "category breakdown skips savings",
     cache.categoryBreakdown.every((row) => row.category !== "savings") &&

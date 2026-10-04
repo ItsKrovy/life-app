@@ -104,6 +104,8 @@ export type RetargetOptions = {
    * an increase so a salary-sized bank leftover cannot inflate this cycle.
    */
   allowIncrease?: boolean;
+  /** Bank reconciliation only: known cash change absent from spending totals. */
+  expectedBankChange?: number;
 };
 
 /**
@@ -140,7 +142,10 @@ export function retargetStartBalance(
     row.id === entry.id ? { ...row, amount } : row,
   );
   const revenue = { ...data.revenue, entries };
-  return { ...data, revenue };
+  const missing = opts?.expectedBankChange === undefined
+    ? 0
+    : Math.max(0, Math.round(remaining + opts.expectedBankChange - target));
+  return { ...data, revenue, missingAmounts: (data.missingAmounts ?? 0) + missing };
 }
 
 /**

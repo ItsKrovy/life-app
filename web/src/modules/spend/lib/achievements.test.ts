@@ -100,8 +100,8 @@ const wishWait = earnedIds(
 )
 
 const checks: Array<[string, boolean]> = [
-  ['catalog has 150', empty.length === 150],
-  ['ids are unique', new Set(ids).size === 150],
+  ['catalog has 147', empty.length === 147],
+  ['ids are unique', new Set(ids).size === 147],
   ['empty is fully locked', empty.every((a) => !a.earned)],
   ['under the line', under.has('under-the-line')],
   ['on the books', under.has('on-the-books')],

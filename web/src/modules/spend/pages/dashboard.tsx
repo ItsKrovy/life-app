@@ -11,6 +11,7 @@ import {
   CalendarRange,
   Gift,
   HandCoins,
+  CircleHelp,
   Hourglass,
   Landmark,
   PiggyBank,
@@ -192,6 +193,12 @@ export function DashboardPage() {
     : survival.daysLeft;
 
   const metrics: OverviewMetric[] = [
+    {
+      label: "Missing amounts",
+      value: formatMoney(appData?.missingAmounts ?? 0, currency),
+      detail: "Accumulated unlogged deductions found in bank balances, including fees and purchases below the ₮8,000 SMS alert threshold. Kept across cycles.",
+      icon: CircleHelp,
+    },
     {
       label: isForeseeMode ? "Projected daily average" : "Spent today",
       value: formatMoney(isForeseeMode ? displayAverage : todayTotal, currency),

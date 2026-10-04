@@ -24,6 +24,9 @@ import { planningAmount } from './savings'
 import { isTaxableExpense, selfTaxOnAmount } from './selfTax'
 import { sum } from './stats'
 
+// These challenges require precision the bank's ₮8,000 SMS threshold cannot provide.
+export const RETIRED_ACHIEVEMENT_IDS = new Set(['no-impulse', 'budget-aware', 'precision-landing'])
+
 export type AchievementStars = 1 | 2 | 3
 
 export type AchievementCategoryId =
@@ -630,8 +633,6 @@ export function evaluateAchievements(
     a('limit-mindset', 'Limit Mindset', 'Set your daily limit for the very first time', 1, 'discipline', slices.some((s) => s.dailyLimit > 0) || (data.budget?.dailyLimit ?? 0) > 0),
     a('evening-check-in', 'Evening Check-In', 'Reviewed your daily remaining budget after 8:00 PM', 1, 'discipline', days.some((d) => d.lastHour != null && d.lastHour >= 20)),
     a('under-target', 'Under Target', 'Kept daily spending within 50% of the daily allowance', 1, 'discipline', days.some((d) => d.hasLimit && d.spend <= d.limit * 0.5)),
-    a('no-impulse', 'No Impulse', 'Logged a purchase under ₮1,000 without exceeding daily limit', 1, 'discipline', days.some((d) => d.underLimit && d.minPurchase != null && d.minPurchase < 1_000)),
-    a('budget-aware', 'Budget Aware', 'Ended the day within ₮500 of your daily limit', 1, 'discipline', days.some((d) => d.underLimit && d.remaining <= 500)),
     a('five-day-shield', 'Five-Day Shield', 'Maintained spending under the daily limit for 5 consecutive days', 2, 'discipline', longestUnder >= 5),
     a('perfect-ten', 'Perfect Ten', 'Kept daily spending below your limit for 10 consecutive days', 2, 'discipline', longestUnder >= 10),
     a('half-price-day', 'Half-Price Day', 'Spent less than 50% of your daily limit on a regular weekday', 2, 'discipline', days.some((d) => d.weekday >= 1 && d.weekday <= 5 && d.hasLimit && d.spend < d.limit * 0.5)),
@@ -779,7 +780,6 @@ export function evaluateAchievements(
     a('daily-habit', 'Daily Habit', 'Opened and logged in the app for 100 consecutive calendar days', 3, 'longevity', dailyHabit),
 
     // Category 9 — Secret
-    a('precision-landing', 'Precision Landing', 'Finished a cycle with remaining balance between ₮1 and ₮100', 1, 'secret', closed.some((c) => c.remaining >= 1 && c.remaining <= 100), true),
     a('squeaky-clean', 'Squeaky Clean', 'Logged 0 expenses on the first day of a month', 1, 'secret', days.some((d) => d.date.endsWith('-01') && d.spend <= 0), true),
     a('balanced-day', 'Balanced Day', 'Daily spend ended in an exact round number (e.g., ₮50,000)', 1, 'secret', days.some((d) => d.spend > 0 && d.spend % 10_000 === 0), true),
     a('ninja-recovery', 'Ninja Recovery', 'Over-spent by >50% of daily limit, then recovered in 24 hours with a ₮0 day', 2, 'secret', someSeq(days, 2, (w) => w[0]!.severeOver && w[1]!.spend <= 0), true),

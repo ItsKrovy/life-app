@@ -117,7 +117,7 @@ const checks: Array<[string, boolean]> = [
   ['tax-collector earned', earned.has('tax-collector')],
   ['got-it earned', earned.has('got-it')],
   ['million parked not earned yet', !earned.has('million-parked')],
-  ['catalog has 150 achievements', summary.achievements.length === 150],
+  ['catalog has 147 achievements', summary.achievements.length === 147],
   ['empty summary has no spend', empty.totalSpend === 0 && empty.spendCount === 0],
   ['empty achievements are locked', empty.achievements.every((a) => !a.earned)],
 ]

@@ -81,6 +81,12 @@ export function normalizeAppData(raw: unknown): AppData {
 
   return {
     version: 1,
+    missingAmounts:
+      typeof data.missingAmounts === 'number' &&
+      Number.isFinite(data.missingAmounts) &&
+      data.missingAmounts >= 0
+        ? Math.round(data.missingAmounts)
+        : 0,
     expenses,
     budget: {
       dailyLimit,

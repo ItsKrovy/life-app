@@ -192,6 +192,9 @@ export function mergeAppData(args: MergeArgs<AppData>): AppData {
 
   const merged: AppData = {
     version: 1,
+    // Only server SMS ingestion increments this lifetime counter. Cached copies
+    // share those increments, so adding their deltas would count them twice.
+    missingAmounts: Math.max(base?.missingAmounts ?? 0, local.missingAmounts ?? 0, remote.missingAmounts ?? 0),
     expenses: sortExpenses(
       mergeById(base?.expenses ?? null, local.expenses, remote.expenses, newer),
     ),

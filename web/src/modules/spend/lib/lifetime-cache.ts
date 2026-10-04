@@ -13,6 +13,7 @@ import {
   type CategoryId,
   type Expense,
 } from "../types";
+import { RETIRED_ACHIEVEMENT_IDS } from "./achievements";
 import { lifetimeExpenses } from "./archive";
 import { lifetimeSummary, type LifetimeSummary } from "./lifetime";
 import { categoryBreakdown } from "./stats";
@@ -67,7 +68,10 @@ export function parseLifetimeCache(raw: unknown): LifetimeCache | null {
       typeof row.calendarDate === "string" ? row.calendarDate : "",
     timeZone:
       typeof row.timeZone === "string" ? row.timeZone : DEFAULT_TIME_ZONE,
-    summary: row.summary,
+    summary: {
+      ...row.summary,
+      achievements: row.summary.achievements.filter((item) => !RETIRED_ACHIEVEMENT_IDS.has(item.id)),
+    },
     categoryBreakdown: row.categoryBreakdown,
   };
 }

@@ -108,6 +108,12 @@ fun SpendScreen(
                     life.android.ui.components.BillsCard(spend.billAdvice, snapshot.bills?.fxStatus)
                     SurvivalBlock(spend, currency)
 
+                    StatTile(
+                        label = "Missing amounts",
+                        value = Money.format(spend.missingAmounts, currency),
+                        hint = "Accumulated fees and unlogged deductions · SMS alerts start at ₮8,000",
+                    )
+
                     TwoCol {
                         StatTile(
                             label = "Spent today",

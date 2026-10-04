@@ -191,6 +191,8 @@ export interface CycleArchive {
 /** Full document persisted to Postgres (and cached locally). */
 export interface AppData {
   version: 1
+  /** Lifetime unlogged deductions discovered when reconciling bank SMS balances. */
+  missingAmounts: number
   expenses: Expense[]
   budget: Budget
   settings: AppSettings
@@ -259,6 +261,7 @@ export function isReservedExpense(e: Pick<Expense, 'kind'>): boolean {
 export function createDefaultAppData(): AppData {
   return {
     version: 1,
+    missingAmounts: 0,
     expenses: [],
     budget: {
       dailyLimit: DEFAULT_DAILY_LIMIT,
