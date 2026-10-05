@@ -1,9 +1,14 @@
 package life.android.data
 
+import java.time.Instant
+
 object SnapshotMerge {
     fun mergeRealtime(previous: MobileSnapshot?, incoming: MobileSnapshot): MobileSnapshot {
         requireVersion(incoming)
         if (previous == null) return dedupe(incoming)
+        // An event can be delayed until after a newer full refresh. Its old
+        // budget and payday settings must not replace the server's latest copy.
+        if (isNewer(previous, incoming)) return dedupe(previous)
 
         val byId = LinkedHashMap<String, Expense>()
         previous.spend.expenses.forEach { byId[it.id] = it }
@@ -35,7 +40,7 @@ object SnapshotMerge {
     fun mergeFullGet(previous: MobileSnapshot?, incoming: MobileSnapshot): MobileSnapshot {
         requireVersion(incoming)
         if (previous == null) return dedupe(incoming)
-        val newerRealtime = previous.generatedAt > incoming.generatedAt
+        val newerRealtime = isNewer(previous, incoming)
         // A stale GET must not wipe an expense that just arrived on the socket.
         // A newer GET is the server's list: keeping local-only rows resurrected
         // deleted expenses and copies whose save lost a race.
@@ -89,6 +94,12 @@ object SnapshotMerge {
         if (!snapshot.ok) {
             throw IllegalStateException("snapshot ok=false")
         }
+    }
+
+    private fun isNewer(left: MobileSnapshot, right: MobileSnapshot): Boolean {
+        val leftTime = runCatching { Instant.parse(left.generatedAt) }.getOrNull()
+        val rightTime = runCatching { Instant.parse(right.generatedAt) }.getOrNull()
+        return leftTime != null && rightTime != null && leftTime > rightTime
     }
 }
 

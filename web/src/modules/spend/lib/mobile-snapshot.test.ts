@@ -6,6 +6,7 @@ import { secretsMatch } from "../../../lib/secrets";
 import { sanitizeEnvValue } from "../../../lib/pusher";
 import { createDefaultAppData, type AppData, type RevenueEntry } from "../types";
 import { addExpense } from "./apply-expense";
+import { recalculateHardLimit } from "./revenue";
 import { createDefaultSettings } from "../../savings/lib/defaults";
 import type { ActionLogDoc } from "./action-log";
 import {
@@ -70,6 +71,21 @@ const withLogs: ActionLogDoc = {
 };
 const logged = buildMobileSnapshot({ spend: withSpend, now, actionLog: withLogs });
 
+function paydaySnapshot(keep: number | undefined) {
+  const revenue = { ...withSpend.revenue, paydayKeep: keep };
+  const spend = {
+    ...withSpend,
+    revenue,
+    budget: {
+      ...withSpend.budget,
+      dailyLimit: recalculateHardLimit(1_000_000, revenue.endDate!, revenue, withSpend.expenses, now),
+    },
+  };
+  return buildMobileSnapshot({ spend, now });
+}
+const beforeClearingKeep = paydaySnapshot(200_000);
+const afterClearingKeep = paydaySnapshot(undefined);
+
 const checks: Array<[string, boolean]> = [
   ["secrets match", secretsMatch("abc", "abc")],
   ["secrets reject length mismatch", !secretsMatch("ab", "abc")],
@@ -85,6 +101,10 @@ const checks: Array<[string, boolean]> = [
   ["survival is active", view.survival.status === "active"],
   ["remaining is balance minus spend", view.survival.remaining === 600_000],
   ["payday keep defaults to 0", view.survival.paydayKeep === 0],
+  ["mobile snapshot includes payday keep", beforeClearingKeep.spend.survival.paydayKeep === 200_000],
+  ["cleared payday keep reaches mobile snapshot", afterClearingKeep.spend.survival.paydayKeep === 0],
+  ["clearing payday keep increases mobile daily limit", afterClearingKeep.spend.dailyLimit > beforeClearingKeep.spend.dailyLimit],
+  ["clearing payday keep increases mobile daily survival", afterClearingKeep.spend.survival.dailySurvival > beforeClearingKeep.spend.survival.dailySurvival],
   ["days left through Aug 31", view.survival.daysLeft === 16],
   ["cycle start serialized", view.survival.cycleStart === "2026-08-01"],
   ["end date serialized", view.survival.endDate === "2026-08-31"],

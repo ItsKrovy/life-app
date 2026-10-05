@@ -4,6 +4,7 @@ import android.os.Handler
 import android.os.Looper
 import com.pusher.client.Pusher
 import com.pusher.client.PusherOptions
+import com.pusher.client.channel.ChannelEventListener
 import com.pusher.client.channel.PusherEvent
 import com.pusher.client.connection.ConnectionEventListener
 import com.pusher.client.connection.ConnectionState
@@ -12,6 +13,7 @@ import life.android.data.RealtimeConfig
 import java.util.concurrent.atomic.AtomicReference
 
 class LifePusher(
+    private val onSubscribed: () -> Unit = {},
     private val onDocumentChanged: () -> Unit = {},
     private val onEvent: (String) -> Unit,
     private val onRefreshBalance: (String) -> Unit,
@@ -70,16 +72,20 @@ class LifePusher(
                     emitState(false)
                 }
             }, ConnectionState.ALL)
-            val channel = pusher.subscribe(channelName)
-            channel.bind("document-changed") { _: PusherEvent -> onDocumentChanged() }
-            channel.bind(eventName) { event: PusherEvent ->
-                val data = event.data ?: return@bind
-                onEvent(data)
-            }
-            channel.bind(refreshName) { event: PusherEvent ->
-                val data = event.data ?: return@bind
-                onRefreshBalance(data)
-            }
+            pusher.subscribe(channelName, object : ChannelEventListener {
+                override fun onSubscriptionSucceeded(channelName: String) {
+                    if (current.get() === pusher) onSubscribed()
+                }
+
+                override fun onEvent(event: PusherEvent) {
+                    if (current.get() !== pusher) return
+                    when (event.eventName) {
+                        "document-changed" -> onDocumentChanged()
+                        eventName -> event.data?.let(onEvent)
+                        refreshName -> event.data?.let(onRefreshBalance)
+                    }
+                }
+            }, "document-changed", eventName, refreshName)
         } catch (t: Throwable) {
             disconnect()
             emitError(t.message ?: "Pusher error")

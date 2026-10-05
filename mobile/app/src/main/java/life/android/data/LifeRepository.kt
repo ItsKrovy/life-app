@@ -54,10 +54,11 @@ class LifeRepository(
     private var knownSmsKeys: Set<String> = emptySet()
     @Volatile private var pusherConnected = false
     private var scheduledSyncJob: Job? = null
-    private var reconcileJob: Job? = null
+    private val reconciler = SnapshotReconciler(scope) { refreshInternal(fromUser = false) }
     private var bootJob: Job? = null
 
     private val pusher = LifePusher(
+        onSubscribed = { scheduleReconcile() },
         onDocumentChanged = { scheduleReconcile() },
         onEvent = { raw -> scope.launch { handlePusher(raw) } },
         onRefreshBalance = { raw -> scope.launch { handleRefreshBalance(raw) } },
@@ -69,7 +70,7 @@ class LifeRepository(
                 _state.value = current.copy(live = live)
                 runCatching { notifier.updateListen(current.snapshot, live) }
             }
-            // A socket reconnect never triggers database polling.
+            // Subscription success reconciles any changes missed while disconnected.
         },
         onError = { message ->
             val current = _state.value
@@ -198,7 +199,7 @@ class LifeRepository(
         RefreshWorker.cancel(appContext)
         secrets.clear()
         prefs.lastScheduledSlot = -1
-        reconcileJob?.cancel()
+        reconciler.cancel()
         cache.clear()
         knownIds = emptySet()
         knownSmsKeys = emptySet()
@@ -259,7 +260,7 @@ class LifeRepository(
                     _state.value = LifeState.UnlockFailed("Wrong secret", wrongSecret = true)
                     false
                 } else {
-                    val cached = previous.snapshotOrNull()
+                    val cached = _state.value.snapshotOrNull()
                     if (cached != null) {
                         _state.value = LifeState.Ready(
                             snapshot = cached,
@@ -281,14 +282,14 @@ class LifeRepository(
             is ApiResult.BadVersion -> {
                 _state.value = LifeState.Failed(
                     message = "Unsupported snapshot version ${result.version}",
-                    cached = previous.snapshotOrNull(),
+                    cached = _state.value.snapshotOrNull(),
                     unauthorized = false,
                     serverDown = false,
                 )
                 false
             }
             is ApiResult.Network -> {
-                val cached = previous.snapshotOrNull()
+                val cached = _state.value.snapshotOrNull()
                 if (cached != null) {
                     _state.value = LifeState.Ready(
                         snapshot = cached,
@@ -452,16 +453,12 @@ class LifeRepository(
     }
 
     private fun scheduleReconcile() {
-        reconcileJob?.cancel()
-        reconcileJob = scope.launch {
-            delay(2_500)
-            refreshInternal(fromUser = false)
-        }
+        reconciler.request()
     }
 
     fun shutdown() {
         pusher.disconnect()
         stopScheduledSync()
-        reconcileJob?.cancel()
+        reconciler.cancel()
     }
 }

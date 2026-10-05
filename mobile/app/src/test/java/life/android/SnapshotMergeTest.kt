@@ -9,6 +9,7 @@ import life.android.data.MobileSnapshot
 import life.android.data.RealtimeConfig
 import life.android.data.SpendSnapshot
 import life.android.data.SnapshotMerge
+import life.android.data.Survival
 import life.android.data.allExpenseIds
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -86,6 +87,52 @@ class SnapshotMergeTest {
         val get = snap("2026-08-16T12:00:05Z", listOf(expense("kept")))
         val merged = SnapshotMerge.mergeFullGet(local, get)
         assertEquals(listOf("kept"), merged.spend.expenses.map { it.id })
+    }
+
+    @Test
+    fun paydaySettingsRefreshReplacesDailyAmountsWithoutNewExpenses() {
+        val cached = snap("2026-10-05T12:00:00.000Z", listOf(expense("a")))
+        val refreshed = cached.copy(
+            generatedAt = "2026-10-05T12:00:05.000Z",
+            spend = cached.spend.copy(
+                dailyLimit = 50_000.0,
+                survival = Survival(dailySurvival = 50_000.0),
+            ),
+        )
+        val merged = SnapshotMerge.mergeFullGet(cached, refreshed)
+        assertEquals(50_000.0, merged.spend.dailyLimit, 0.0)
+        assertEquals(50_000.0, merged.spend.survival.dailySurvival, 0.0)
+    }
+
+    @Test
+    fun delayedExpenseEventCannotUndoRefreshedPaydaySettings() {
+        val refreshed = snap("2026-10-05T12:00:05.000Z", listOf(expense("a"))).let {
+            it.copy(spend = it.spend.copy(
+                dailyLimit = 50_000.0,
+                survival = Survival(dailySurvival = 50_000.0),
+            ))
+        }
+        val delayed = refreshed.copy(
+            generatedAt = "2026-10-05T12:00:00.000Z",
+            spend = refreshed.spend.copy(
+                dailyLimit = 30_000.0,
+                survival = Survival(dailySurvival = 30_000.0),
+            ),
+        )
+        val merged = SnapshotMerge.mergeRealtime(refreshed, delayed)
+        assertEquals(50_000.0, merged.spend.dailyLimit, 0.0)
+        assertEquals(50_000.0, merged.spend.survival.dailySurvival, 0.0)
+    }
+
+    @Test
+    fun timestampsWithDifferentPrecisionCompareAsInstants() {
+        val cached = snap("2026-10-05T12:00:00Z", listOf(expense("a")))
+        val refreshed = cached.copy(
+            generatedAt = "2026-10-05T12:00:00.100Z",
+            spend = cached.spend.copy(dailyLimit = 50_000.0),
+        )
+        val merged = SnapshotMerge.mergeFullGet(cached, refreshed)
+        assertEquals(50_000.0, merged.spend.dailyLimit, 0.0)
     }
 
     @Test
