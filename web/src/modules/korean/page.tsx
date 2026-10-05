@@ -9,7 +9,7 @@ import { koreanOperation } from "./lib/functions";
 import { MODEL_CHOICES, type Activity, type Dashboard, type Kind, type Operation, type Settings } from "./lib/types";
 import { clearKoreanDrafts, pruneDrafts, readDraft, removeDraft, writeDraft, type LocalDraft } from "./lib/drafts";
 import { calendar } from "./lib/calendar";
-import { requestSync } from "@/lib/sync-registry";
+import { registerDocumentRefresh } from "@/lib/sync-registry";
 
 const sections=["daily","weekly","playground","history","settings"];
 function download(text:string,name:string,type:string) {const url=URL.createObjectURL(new Blob([text],{type}));const a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
@@ -51,13 +51,18 @@ export function KoreanPage({segments}:ModulePageProps) {
       if(selection.current==="history") {const h=await call({action:"history"});if(ticket===epoch.current)setHistory(h.history??[]);}
     }catch(e){if(ticket===epoch.current)setError(e instanceof Error?e.message:"Unable to refresh. Your saved work is preserved.");}
   },[call,applyActivity]);
-  useEffect(()=> {epoch.current++;setActivity(null);setConflict(null);setSaved("");setHints(new Set());void refresh();const resume=()=>{if(!document.hidden)void refresh();};document.addEventListener("visibilitychange",resume);window.addEventListener("online",resume);return()=>{epoch.current++;document.removeEventListener("visibilitychange",resume);window.removeEventListener("online",resume);};},[section,refresh]);
-  const pending=activity?.job && ["queued","running","dispatching"].includes(activity.job.status);
-  useEffect(()=> {
-    if(!pending || !activity)return;let cancelled=false;let count=0;let timer:ReturnType<typeof setTimeout>;
-    const poll=async()=>{if(cancelled || document.hidden)return;try{const r=await call({action:"activity",activityId:activity.id});if(!cancelled && r.activity)applyActivity(r.activity);}catch(e){if(!cancelled)setError(e instanceof Error?e.message:"Connection interrupted.");}if(!cancelled && ++count<30)timer=setTimeout(poll,Math.min(15000,3000+count*1000));};
-    timer=setTimeout(poll,3500);return()=>{cancelled=true;clearTimeout(timer);};
-  },[activity?.id,pending,call,applyActivity]);
+  useEffect(() => {
+    const stopRefresh = registerDocumentRefresh("korean/learning", refresh);
+    return () => { epoch.current++; stopRefresh(); };
+  }, [refresh]);
+  useEffect(() => {
+    epoch.current++; setConflict(null); setSaved(""); setHints(new Set());
+    const d = dashboardRef.current;
+    const active = section === "daily" ? d?.daily : section === "weekly" ? d?.weekly : null;
+    if (active && active.status !== "locked") applyActivity(active, d);
+    else setActivity(null);
+  }, [section, applyActivity]);
+  const pending = activity?.job && ["queued", "running", "dispatching"].includes(activity.job.status);
   async function perform(op:Operation,saveFirst=false) {
     if(flight.current)return;flight.current=true;setBusy(true);setError("");const ticket=epoch.current;
     try {
@@ -65,7 +70,6 @@ export function KoreanPage({segments}:ModulePageProps) {
       if(conflict && saveFirst)throw new Error("Resolve the draft conflict first.");
       if(saveFirst && a && JSON.stringify(answers)!==JSON.stringify(a.draft.answers)) {const s=await call({action:"draft",activityId:a.id,revision:a.revision,answers});a=s.activity!;if(dashboard)removeDraft(dashboard,a);}
       const r=await call({...op,...(a && op.activityId===a.id && saveFirst?{revision:a.revision}:{})});
-      requestSync();
       if(ticket!==epoch.current)return;
       if(r.activity) {
         if(dashboard)removeDraft(dashboard,r.activity);applyActivity(r.activity,r.dashboard??dashboardRef.current);

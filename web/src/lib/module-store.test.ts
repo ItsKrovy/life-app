@@ -85,7 +85,7 @@ test("revision 10 acknowledgement leaves revision 11 dirty and persists the exac
   await save;
   assert.deepEqual(JSON.parse(disk.get("test:base")!), doc(10, "a"));
   assert.deepEqual(h.store.get(), doc(11, "a", "b"));
-  assert.equal(h.store.getStorage().status, "syncing");
+  assert.equal(h.store.getStorage().status, "local-only");
   assert.deepEqual(h.makeStore().get(), doc(11, "a", "b"));
 });
 
@@ -157,7 +157,7 @@ test("canonical server content becomes the base and rebases newer local edits", 
   await save;
   assert.deepEqual(JSON.parse(disk.get("test:base")!), doc(10, "server", "a"));
   assert.deepEqual(h.store.get(), doc(11, "server", "a", "b"));
-  assert.equal(h.store.getStorage().status, "syncing");
+  assert.equal(h.store.getStorage().status, "local-only");
 });
 
 test("failure remains dirty after reload and retry does not duplicate rows", async () => {
@@ -210,15 +210,30 @@ test("pull protects local changes made during the remote read", async () => {
   assert.deepEqual(h.store.get(), doc(1, "remote", "local"));
 });
 
-test("debounce coalesces the latest complete document including deletion", async () => {
+test("edits stay local until an allowed refresh saves the latest document including deletion", async () => {
   const h = harness();
   await h.store.hydrate();
   h.store.set(doc(1, "a"));
   h.store.set(doc(2, "a", "b"));
   h.store.set(doc(3, "b"));
-  mock.timers.tick(800);
+  mock.timers.tick(60_000);
   await tick();
+  assert.deepEqual(h.writes, []);
+  assert.equal(h.store.getStorage().status, "local-only");
+  await h.store.refresh();
   assert.deepEqual(h.writes, [doc(3, "b")]);
+});
+
+test("unchanged edits keep a clean status without reads or writes", async () => {
+  const h = harness();
+  await h.store.hydrate();
+  let reads = 0;
+  h.transport.load = async () => { reads++; throw new Error("unexpected read"); };
+  h.store.set(clone(h.store.get()));
+  mock.timers.tick(60_000); await tick();
+  assert.equal(reads, 0);
+  assert.equal(h.writes.length, 0);
+  assert.equal(h.store.getStorage().status, "synced");
 });
 
 test("uncertain save followed by another writer asks for reconciliation", async () => {
@@ -247,7 +262,7 @@ test("keep-local conflict resolution acknowledges only its outgoing copy", async
   response.resolve({ ok: true, updatedAt: "r1" });
   await resolving;
   assert.deepEqual(JSON.parse(disk.get("test:base")!), doc(1, "local"));
-  assert.equal(h.store.getStorage().status, "syncing");
+  assert.equal(h.store.getStorage().status, "local-only");
 });
 
 test("Savings canonical acknowledgement rebases a later deposit once", async () => {
@@ -284,7 +299,7 @@ test("explicit cache-only hydration defers network reads until refresh", async (
   await reopened.refresh();
   assert.deepEqual(reopened.get(), doc(2, "remote"));
   assert.equal(reads, 1);
-  assert.equal(h.writes.length, 0, "Pusher/scheduled refresh must not echo a clean remote change as a save");
+  assert.equal(h.writes.length, 0, "Scheduled refresh must not echo a clean remote change as a save");
 });
 
 test("ordinary startup fetches newer cloud data even with an existing cache", async () => {
@@ -298,7 +313,7 @@ test("ordinary startup fetches newer cloud data even with an existing cache", as
   assert.equal(h.writes.length, 0, "opening a clean cache does not write it back");
 });
 
-test("action refresh saves an edit promptly without a duplicate debounced write", async () => {
+test("manual refresh saves an edit once and then stays idle", async () => {
   const h = harness();
   await h.store.hydrate();
   h.store.set(doc(1, "action"));

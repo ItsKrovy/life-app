@@ -20,11 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.repeatOnLifecycle
-import kotlinx.coroutines.delay
 import life.android.ui.LifeViewModel
 import life.android.ui.components.Eyebrow
 import life.android.ui.components.LifeCard
@@ -43,7 +39,6 @@ private fun whenText(value: String, zone: String) = runCatching { Instant.parse(
     val state by vm.korean.state.collectAsStateWithLifecycle()
     val section by vm.koreanSection.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val lifecycle = LocalLifecycleOwner.current
     var confirmation by remember { mutableStateOf<String?>(null) }
     var hints by remember { mutableStateOf(setOf<String>()) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { vm.refreshKorean() }
@@ -52,19 +47,7 @@ private fun whenText(value: String, zone: String) = runCatching { Instant.parse(
         vm.korean.clearExport()
     }
     LaunchedEffect(state.export) { if (state.export != null) export.launch("life-korean-history.json") }
-    LaunchedEffect(section) { vm.korean.chooseActivity(); hints = emptySet() }
-    LaunchedEffect(lifecycle, section) {
-        lifecycle.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            vm.refreshKorean()
-            var polls = 0; var lastJob: String? = null
-            while (true) {
-                delay(minOf(15000L, 3500L + polls * 1000))
-                val job = vm.korean.state.value.activity?.job
-                if (job?.id != lastJob) { polls = 0; lastJob = job?.id }
-                if (vm.korean.state.value.activity?.pending == true && polls < 30) { vm.korean.poll(); polls++ }
-            }
-        }
-    }
+    LaunchedEffect(section) { vm.korean.selectSection(section); hints = emptySet() }
     val d = state.dashboard; val a = state.activity; val locked = state.busy || a?.readOnly == true || a?.pending == true || state.conflict
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {

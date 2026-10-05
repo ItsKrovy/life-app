@@ -37,8 +37,9 @@ class KoreanRepository(private val api: KoreanApi, private val secrets: SecretSt
     }
     suspend fun refresh(section: String? = null) = lock.withLock {
         val ticket = epoch
+        val selected = section ?: mutable.value.activity?.kind?.takeIf { it in listOf("daily", "weekly") } ?: "daily"
         if(mutable.value.activity==null) {
-            val cached=when(section){"daily"->mutable.value.dashboard?.daily;"weekly"->mutable.value.dashboard?.weekly;else->null}
+            val cached=when(selected){"daily"->mutable.value.dashboard?.daily;"weekly"->mutable.value.dashboard?.weekly;else->null}
             if(cached!=null && cached.status!="locked") apply(cached)
         }
         mutable.value = mutable.value.copy(busy = true, error = null)
@@ -56,13 +57,13 @@ class KoreanRepository(private val api: KoreanApi, private val secrets: SecretSt
         mutable.value = mutable.value.copy(dashboard = d)
         reminders.reconcile(d)
         reminders.syncReceipts { receipt -> call(receipt).ok }
-        val a = when (section) { "daily" -> d.daily; "weekly" -> d.weekly; else -> null }
+        val a = when (selected) { "daily" -> d.daily; "weekly" -> d.weekly; else -> null }
         if (a != null && a.status != "locked") {
             val r = call(KoreanOperation("activity", activityId = a.id))
             if(ticket!=epoch)return@withLock
             if (r.ok && r.activity != null) apply(r.activity) else mutable.value = mutable.value.copy(error = r.error)
-        } else if (section in listOf("daily", "weekly")) mutable.value = mutable.value.copy(activity = null, answers = emptyMap(), conflict = false)
-        if (section == "history") {
+        } else if (selected in listOf("daily", "weekly")) mutable.value = mutable.value.copy(activity = null, answers = emptyMap(), conflict = false)
+        if (selected == "history") {
             val r = call(KoreanOperation("history"))
             if(ticket!=epoch)return@withLock
             if (r.ok) mutable.value = mutable.value.copy(history = r.history.orEmpty()) else mutable.value = mutable.value.copy(error = r.error)
@@ -95,16 +96,6 @@ class KoreanRepository(private val api: KoreanApi, private val secrets: SecretSt
         if (id != null) { val current = call(KoreanOperation("activity", activityId = id)); current.activity?.let { apply(it) } }
         mutable.value = mutable.value.copy(busy = false, error = result.error ?: "Unable to save. Your local draft is preserved.")
     }
-    suspend fun poll() {
-        val a = mutable.value.activity ?: return
-        if (!a.pending || lock.isLocked) return
-        lock.withLock {
-            val ticket=epoch
-            val r = call(KoreanOperation("activity", activityId = a.id))
-            if(ticket!=epoch)return@withLock
-            if (r.ok) r.activity?.let { apply(it) } else mutable.value = mutable.value.copy(error = r.error)
-        }
-    }
     fun edit(id: String, value: String) {
         val s = mutable.value; val answers = s.answers + (id to value.take(2000))
         mutable.value = s.copy(answers = answers, saved = "Saved on this device; save to sync.")
@@ -115,7 +106,13 @@ class KoreanRepository(private val api: KoreanApi, private val secrets: SecretSt
         if (local) cache.saveDraft(d, a, s.answers) else cache.removeDraft(a.id)
         mutable.value = s.copy(conflict = false, answers = if (local) s.answers else a.draft.answers, saved = if (local) "Local draft selected; save to replace server draft." else "Using server draft.")
     }
-    fun chooseActivity() { epoch++; mutable.value = mutable.value.copy(activity = null, answers = emptyMap(), conflict = false,busy=false) }
+    fun chooseActivity() = selectSection(null)
+    fun selectSection(section: String?) {
+        epoch++
+        mutable.value = mutable.value.copy(activity = null, answers = emptyMap(), conflict = false, busy = false)
+        val cached = when (section) { "daily" -> mutable.value.dashboard?.daily; "weekly" -> mutable.value.dashboard?.weekly; else -> null }
+        if (cached != null && cached.status != "locked") apply(cached)
+    }
     fun clearExport() { mutable.value = mutable.value.copy(export = null) }
     fun clear() { epoch++; cache.clear(); reminders.clear(); mutable.value = KoreanState() }
     fun requestKey(): String = UUID.randomUUID().toString()

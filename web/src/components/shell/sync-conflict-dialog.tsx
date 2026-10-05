@@ -1,6 +1,5 @@
 import { Cloud, Download, HardDrive, Loader2, TriangleAlert } from "lucide-react";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
-import { requestSync } from "@/lib/sync-registry";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
@@ -63,7 +62,6 @@ function ConflictPanel({
     setError(null);
     try {
       await conflict.resolve(choice);
-      requestSync();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save that copy");
       setBusy(null);

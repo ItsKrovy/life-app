@@ -13,6 +13,7 @@ import { logout } from "@/lib/auth.functions";
 import { clearCachedAuthStatus } from "@/lib/offline";
 import { FinanceNavigation, financeIds } from "@/modules/finance/navigation";
 import { HeaterIndicator } from "@/modules/status/indicator";
+import { DocumentSyncIndicator } from "./document-sync-indicator";
 import { StorageIndicator } from "@/components/shell/storage-indicator";
 import { SyncConflictDialog } from "@/components/shell/sync-conflict-dialog";
 import { cn } from "@/lib/utils";
@@ -181,6 +182,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
           <HeaterIndicator />
           <div className="v2-tools">
             <StorageIndicator />
+            <DocumentSyncIndicator />
             <button
               className="v2-icon-button"
               onClick={toggleTheme}

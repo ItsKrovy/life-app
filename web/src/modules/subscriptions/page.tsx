@@ -147,7 +147,7 @@ export function SubscriptionsPage() {
               ? "Loading bills…"
               : storage.status === "conflict"
                 ? "Choose which copy to keep in the sync dialog."
-                : "Saved on this device · cloud sync unavailable"}
+                : "Saved on this device · sync on refresh or the next quarter-hour"}
         {storage.error ? ` · ${storage.error}` : ""}
       </p>
       {isLoading && <p className="text-xs text-zinc-500" role="status">Loading bill estimates…</p>}

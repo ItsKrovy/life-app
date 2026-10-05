@@ -103,8 +103,6 @@ export type ModuleStore<T> = {
   resolveConflict: (choice: SyncConflictChoice) => Promise<void>;
 };
 
-const BLOB_SAVE_DEBOUNCE_MS = 800;
-
 export function createStore<T>(
   config: ModuleStoreConfig<T>,
   transport: StoreTransport<T>,
@@ -126,8 +124,6 @@ export function createStore<T>(
   let cached: T | null = null;
   let storageInfo: StorageInfo = serverStorage;
   let hydrateStarted = false;
-  let saveTimer: ReturnType<typeof setTimeout> | null = null;
-  let saveGeneration = 0;
   let pendingRemote: { value: T; updatedAt: string } | null = null;
   let resolvingConflict = false;
   const title = config.title ?? config.id;
@@ -234,14 +230,6 @@ export function createStore<T>(
     localStorage.setItem(baseKey, JSON.stringify(value));
   }
 
-  function cancelPendingSave() {
-    if (saveTimer) {
-      clearTimeout(saveTimer);
-      saveTimer = null;
-    }
-    saveGeneration += 1;
-  }
-
   function commit(next: T) {
     const prev = cached ?? readLocal();
     writeLocal(next);
@@ -266,7 +254,7 @@ export function createStore<T>(
     writeBase(accepted);
     writeLastSynced(updatedAt);
     setStorageInfo({
-      status: samePayload(get(), accepted) ? "synced" : "syncing",
+      status: samePayload(get(), accepted) ? "synced" : "local-only",
       lastSyncedAt: updatedAt,
       error: null,
       source,
@@ -443,7 +431,6 @@ export function createStore<T>(
         }
         markSynced(res.updatedAt, accepted);
         localStorage.removeItem(pendingKey);
-        if (!samePayload(get(), accepted)) scheduleBlobSave();
         if (config.afterSave) {
           try { await config.afterSave(snapshot(accepted)); }
           catch { /* Side effects must not fail persistence. */ }
@@ -460,32 +447,6 @@ export function createStore<T>(
     }
   }
 
-  function scheduleBlobSave() {
-    if (typeof window === "undefined") return;
-    if (pendingRemote || storageInfo.status === "conflict") return;
-    if (storageInfo.status === "loading") return;
-    if (storageInfo.blob && !storageInfo.blob.configured) return;
-
-    if (typeof navigator !== "undefined" && !navigator.onLine) {
-      markUnreachable("local", "Offline");
-      return;
-    }
-
-    if (saveTimer) clearTimeout(saveTimer);
-    const gen = ++saveGeneration;
-    setStorageInfo({ status: "syncing", error: null });
-
-    saveTimer = setTimeout(() => {
-      void (async () => {
-        if (gen !== saveGeneration) return;
-        saveTimer = null;
-        await enqueue(async () => {
-          if (gen === saveGeneration && !pendingRemote) await pushLocal();
-        });
-      })();
-    }, BLOB_SAVE_DEBOUNCE_MS);
-  }
-
   function get(): T {
     if (cached) return cached;
     cached = readLocal();
@@ -496,8 +457,11 @@ export function createStore<T>(
     const prev = get();
     const resolved =
       typeof next === "function" ? (next as (p: T) => T)(prev) : next;
+    if (samePayload(prev, resolved)) return prev;
     commit(resolved);
-    scheduleBlobSave();
+    if (!pendingRemote && storageInfo.status !== "loading") {
+      setStorageInfo({ status: "local-only", source: "local", error: null });
+    }
     return cached!;
   }
 
@@ -577,7 +541,6 @@ export function createStore<T>(
 
       if (!recoverPending(remoteValue, remoteTs)) return;
       if (!hasLocal && revision === localRevision) {
-        cancelPendingSave();
         commit(remoteValue);
         markSynced(remoteTs, remoteValue);
         return;
@@ -585,20 +548,17 @@ export function createStore<T>(
 
       const localNow = get();
       if (samePayload(localNow, remoteValue)) {
-        cancelPendingSave();
         markSynced(remoteTs, remoteValue);
         return;
       }
 
       // Blob is still the copy we last synced — local edits are ours to push.
       if (samePayload(readBase(), remoteValue)) {
-        cancelPendingSave();
         await pushLocal();
         return;
       }
 
       if (samePayload(readBase(), localNow)) {
-        cancelPendingSave();
         commit(remoteValue);
         markSynced(remoteTs, remoteValue);
         return;
@@ -612,7 +572,6 @@ export function createStore<T>(
           localUpdatedAt: readLocalTimestamp(),
           remoteUpdatedAt: remoteTs,
         });
-        cancelPendingSave();
         commit(merged);
         markSynced(remoteTs, remoteValue);
         if (!samePayload(merged, remoteValue)) await pushLocal("local", { skipRemoteMerge: true });
@@ -643,7 +602,6 @@ export function createStore<T>(
 
     try {
       if (choice === "blob") {
-        cancelPendingSave();
         commit(remote.value);
         dropConflict();
         markSynced(remote.updatedAt, remote.value);
@@ -680,7 +638,6 @@ export function createStore<T>(
   }
 
   async function push(): Promise<void> {
-    cancelPendingSave();
     dropConflict();
     await pushLocal();
     if (storageInfo.error || pendingRemote) throw new Error(storageInfo.error ?? "Resolve the cloud conflict first");

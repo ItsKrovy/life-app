@@ -444,21 +444,9 @@ export function buildMobileSnapshot(input: {
 }
 
 /**
- * Pusher caps an event body at 10KB (10240 bytes) — a 413 turns the trigger
- * into a silent failure. Android treats `expense-added` as a fast kick: it
- * shows the new-expense notification and runs a full GET ~2.5s later
- * (`scheduleReconcile`), so the event only needs the delta + notification
- * numbers, not the whole dashboard. Trim every unbounded array/object here
- * so the payload stays well under the limit no matter how the hub grows.
- */
-/**
- * Compact `expense-added` event body. Pusher caps an event at 10KB (10240
- * bytes) — a 413 is a silent failure, which is exactly what used to happen
- * with the full dashboard snapshot. Android treats this event as a fast kick:
- * it posts the new-expense notification and runs a full GET ~2.5s later
- * (`scheduleReconcile`) that restores the complete view, so the event only
- * needs the numbers the notification + Home render instantly. Everything else
- * defaults on the client until that GET lands.
+ * Compact expense notification payload, kept under Pusher's 10KB limit.
+ * Android applies these numbers locally without a storage fetch. Omitted
+ * dashboard details refresh on open/resume, manual refresh, or quarter-hours.
  */
 const PUSHER_MAX_ADDED = 5;
 

@@ -16,8 +16,9 @@ and ask for conflict resolution if this cannot be reconciled automatically.
 `afterSave` receives the accepted snapshot, not the later cache.
 
 Hydration, refresh, pull, pushes, and conflict choices use the same queue. After
-a remote read, merging uses the current local cache. Debouncing takes the latest
-complete document, including deletions; it does not queue stale snapshots.
+a remote read, merging uses the current local cache. Edits stay on the device
+until open/resume, reload, manual refresh, or a quarter-hour sync; that sync
+saves the latest complete document, including deletions.
 A pull now reconciles just like refresh. Explicitly choosing the cloud copy in
 the conflict dialog still replaces the local copy.
 
@@ -55,7 +56,7 @@ receipts, fencing and atomic replication obligations are documented in
 revision 10 while revision 11 remains dirty, serialized writes/refresh, edits
 during reads, first hydration with and without a remote document, canonical
 server merging, failed-save reload/retry, Savings additive balance recovery,
-protected pull, debounce/deletion, ambiguous remote changes, and conflict choice.
+protected pull, deferred edits/deletion, ambiguous remote changes, and conflict choice.
 The full web test runner, TypeScript checks, and production build pass. The ESLint
 configuration currently supplies no TypeScript rules, so its ignored-file output
 is not evidence of TypeScript lint coverage.

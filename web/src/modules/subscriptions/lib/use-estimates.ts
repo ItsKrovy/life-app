@@ -1,5 +1,5 @@
 import { subscribeSyncComplete } from "@/lib/sync-registry";
-import { useCallback, useEffect, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 import { estimateBills } from "./fx.functions";
 import { subscriptionsStore } from "./store";
 import type { SubscriptionsData } from "./types";
@@ -58,6 +58,7 @@ const serverEstimate = () => null;
 export function useEstimates(data: SubscriptionsData) {
   const storage = useSyncExternalStore(subscriptionsStore.subscribeStorage, subscriptionsStore.getStorage, subscriptionsStore.getServerStorage);
   const ready = storage.status !== "boot" && storage.status !== "loading";
+  const opened = useRef(false);
   const entry = entryFor(data);
   const subscribe = useCallback((listener: () => void) => {
     entry.listeners.add(listener);
@@ -67,7 +68,10 @@ export function useEstimates(data: SubscriptionsData) {
   const value = useSyncExternalStore(subscribe, getSnapshot, serverEstimate);
   useEffect(() => {
     if (!ready) return;
-    if (!entry.value) refresh(data, entry);
+    if (!opened.current) {
+      opened.current = true;
+      if (!entry.value) refresh(data, entry);
+    }
     return subscribeSyncComplete(() => refresh(data, entry));
   }, [data, entry, ready]);
   return { data: value ?? data, isLoading: !value };

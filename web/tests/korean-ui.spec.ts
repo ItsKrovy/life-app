@@ -46,7 +46,7 @@ for(const size of [{name:'desktop',width:1280,height:1000},{name:'phone',width:3
     await expect(page.getByText('Solution:',{exact:false})).toHaveCount(0);
     await page.locator('#q1').fill('물');
     await page.getByRole('button',{name:'Save draft to server'}).click();
-    await expect(page.getByRole('status')).toContainText('Draft saved on server');
+    await expect(page.getByRole('status').filter({hasText:'Draft saved on server'})).toBeVisible();
     await page.reload();await expect(page.locator('#q1')).toHaveValue('물');
     await page.getByRole('button',{name:'Reveal solution (assisted)'}).first().click();
     await expect(page.getByText('Solution:',{exact:false})).toContainText('물');
@@ -62,3 +62,33 @@ for(const size of [{name:'desktop',width:1280,height:1000},{name:'phone',width:3
     expect(overflow).toBe(false);
   });
 }
+
+test('pending Korean jobs stay idle until manual refresh or a quarter-hour', async ({page}) => {
+  const activity:Activity={...structuredClone(baseActivity),status:'generating',questions:[],
+    job:{id:'pending-job',status:'running',error:null,retryAt:null,model:'gpt-6-luna',attempts:1}};
+  let requests=0;
+  await page.route('**/_serverFn/**',async route=>{
+    const name=Buffer.from(new URL(route.request().url()).pathname.split('/').pop()!,'base64url').toString();
+    if(!name.includes('/modules/korean/lib/functions')){await route.continue();return;}
+    requests++;
+    const request=fromJSON(JSON.parse(route.request().postData()!)) as {data:Operation};
+    const result=request.data.action==='dashboard'?{ok:true,dashboard:{...dashboard,daily:activity}}:{ok:true,activity};
+    await route.fulfill({status:200,headers:{'content-type':'application/json','x-tss-serialized':'true'},
+      body:JSON.stringify(toCrossJSON({result,error:undefined,context:{}}))});
+  });
+  await page.clock.install({time:new Date('2026-10-05T00:09:00Z')});
+  await page.goto('/korean/daily');
+  await expect(page.getByText('Tutor is working.',{exact:false})).toBeVisible();
+  await expect.poll(()=>requests).toBe(2);
+  const opened=requests;
+  await page.clock.runFor(45_000);
+  expect(requests).toBe(opened);
+  await page.getByRole('button',{name:'Refresh',exact:true}).click();
+  await expect.poll(()=>requests).toBe(opened+2);
+  const refreshed=requests;
+  await page.clock.runFor(30_000);
+  expect(requests).toBe(refreshed);
+  const untilQuarter=await page.evaluate(()=>15*60_000-Date.now()%(15*60_000));
+  await page.clock.fastForward(untilQuarter);
+  await expect.poll(()=>requests).toBeGreaterThan(refreshed);
+});

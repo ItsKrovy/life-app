@@ -13,8 +13,6 @@ import life.android.data.RealtimeConfig
 import java.util.concurrent.atomic.AtomicReference
 
 class LifePusher(
-    private val onSubscribed: () -> Unit = {},
-    private val onDocumentChanged: () -> Unit = {},
     private val onEvent: (String) -> Unit,
     private val onRefreshBalance: (String) -> Unit,
     private val onState: (Boolean) -> Unit,
@@ -74,18 +72,17 @@ class LifePusher(
             }, ConnectionState.ALL)
             pusher.subscribe(channelName, object : ChannelEventListener {
                 override fun onSubscriptionSucceeded(channelName: String) {
-                    if (current.get() === pusher) onSubscribed()
+                    // Subscription and reconnect do not fetch storage.
                 }
 
                 override fun onEvent(event: PusherEvent) {
                     if (current.get() !== pusher) return
                     when (event.eventName) {
-                        "document-changed" -> onDocumentChanged()
                         eventName -> event.data?.let(onEvent)
                         refreshName -> event.data?.let(onRefreshBalance)
                     }
                 }
-            }, "document-changed", eventName, refreshName)
+            }, eventName, refreshName)
         } catch (t: Throwable) {
             disconnect()
             emitError(t.message ?: "Pusher error")

@@ -7,10 +7,10 @@ It does not log expenses and does not use the website session cookie. Bank-SMS r
 ## What you get
 
 - First-launch setup: you paste `MOBILE_SECRET` once. It is stored in **EncryptedSharedPreferences** (`AES256_GCM`) and sent as `x-mobile-secret`.
-- Open/resume from the saved snapshot while refreshing from the server. Also fetch on first setup, explicit refresh, Pusher changes, and wall-clock quarter-hours (:00, :15, :30, :45).
+- Open/resume from the saved snapshot while refreshing from the server. Also fetch on first setup, explicit refresh and wall-clock quarter-hours (:00, :15, :30, :45).
 - Header `x-timezone` is the device IANA zone so “today” rolls over at local 00:00 (same as the web). The server defaults to `Asia/Ulaanbaatar`.
-- **Pusher** `expense-added` and `document-changed` on channel `spend` for live updates. No rapid fallback polling on socket disconnect.
-- Successful live subscription/reconnection automatically fetches settings changed while disconnected. Change bursts share a full refresh, and changes during a refresh queue one follow-up. Delayed expense events cannot replace newer daily spending values.
+- **Pusher** expense payloads update local notification data. Socket subscriptions, reconnects, and change events never fetch snapshots. No rapid fallback polling on socket disconnect.
+- Outside open/resume, manual refresh, and quarter-hour marks, snapshot synchronization stays idle. Korean jobs refresh on these same triggers without short-interval polling. Delayed expense events cannot replace newer daily spending values.
 - Foreground and background sync share one persisted quarter-hour slot, avoiding duplicate scheduled requests. WorkManager may be delayed by Android sleep restrictions: jobs outside the boundary minute are skipped and the next job targets the next quarter-hour, without catch-up requests or drifting intervals.
 - Heater status and notification countdowns use the device clock and saved schedule; their local timers make no database requests.
 - New expenses silently update the existing live totals notification when Keep listening is enabled. The optional in-app expense banner disappears after 3 seconds while the app is visible; new expenses do not create separate system notifications.
@@ -174,8 +174,8 @@ ranges in Asia/Ulaanbaatar, including overnight ranges, or a repeating cycle
 (default 30 minutes ON / 150 minutes OFF). No heater hardware is controlled.
 The mobile snapshot includes `heater`; trimmed expense events retain the last
 synced schedule. With Keep listening enabled, the ongoing notification updates
-its schedule status locally every 15 seconds. Schedule edits arrive via Pusher,
-with quarter-hour synchronization as a fallback. Android may delay background work
+its schedule status locally every 15 seconds. Schedule edits arrive on open/resume, manual refresh,
+or quarter-hour synchronization. Android may delay background work
 while asleep; reopening shows the cached schedule while automatically fetching the latest settings.
 Notification permission and the updated APK are required.
 

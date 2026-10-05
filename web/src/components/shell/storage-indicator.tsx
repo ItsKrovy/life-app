@@ -3,7 +3,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { TriangleAlert } from "lucide-react";
 import { getStorageStatus, type StorageStatus } from "@/lib/blob.functions";
 import {
-  getOnlineSnapshot, getServerOnlineSnapshot, retryPendingSync, subscribeOnline,
+  getOnlineSnapshot, getServerOnlineSnapshot, subscribeOnline,
 } from "@/lib/offline";
 import { getConflicts, getServerConflicts, subscribeConflicts } from "@/lib/sync-conflict";
 import { cn } from "@/lib/utils";
@@ -56,7 +56,6 @@ export function StorageIndicator() {
       title="Storage connection status. Click to read the database now and retry pending sync."
       onClick={() => {
         if (!online) return;
-        retryPendingSync();
         void refreshDocuments();
       }}
       className="flex flex-col gap-0.5 rounded-lg border border-current/15 px-2 py-1 text-[10px] sm:flex-row sm:items-center sm:gap-3 sm:px-2.5 sm:text-[11px]"

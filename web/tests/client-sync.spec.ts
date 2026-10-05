@@ -5,7 +5,7 @@ import { defaultSchedule } from "../src/modules/status/lib/schedule";
 import { createDefaultAppData, type AppData } from "../src/modules/spend/types";
 import type { SaveContext } from "../src/lib/coordinator-client";
 
-test("cached opens, reloads, resumes, edits, and navigation refresh data and health", async ({ context, page }) => {
+test("open, reload, manual refresh, and quarter-hours sync; edits and navigation stay idle", async ({ context, page }) => {
   await context.addCookies([{ name: "life_session", value: createHash("sha256")
     .update("mnt-session-v1:fixture-password").digest("hex"), url: "http://127.0.0.1:3102", httpOnly: true }]);
   let schedule = { ...defaultSchedule(), enabled: true, updatedAt: "2026-10-05T00:00:00Z" };
@@ -31,6 +31,7 @@ test("cached opens, reloads, resumes, edits, and navigation refresh data and hea
       const service = { configured: true, connected: true };
       result = { blob: service, supabase: service, coordinator: service };
     } else if (name.includes("getBlobStatus")) result = { configured: true, connected: true };
+    else if (name.includes("loadPlannerStateFromBlob")) result = { ok: true, envelope: null };
     else if (name.includes("loadJsonBlob")) {
       const isStatus = request?.data.pathname === "status/data.json";
       if (isStatus) reads++;
@@ -46,6 +47,7 @@ test("cached opens, reloads, resumes, edits, and navigation refresh data and hea
 
   const badge = page.getByRole("button", { name: /Blob:.*Supabase:.*Coordinator:/ });
   const enabled = page.getByRole("checkbox", { name: "Enable schedule" });
+  await page.clock.install({ time: new Date("2026-10-05T00:09:00Z") });
   await page.goto("/status");
   await expect(badge).toContainText("Coordinator: Online");
   await expect(enabled).toBeChecked();
@@ -60,21 +62,42 @@ test("cached opens, reloads, resumes, edits, and navigation refresh data and hea
   await expect.poll(() => checks).toBeGreaterThan(previousChecks);
 
   previousChecks = checks;
+  const previousReads = reads;
   schedule = { ...schedule, enabled: true, updatedAt: "2026-10-05T02:00:00Z" };
-  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event("focus"));
+    window.dispatchEvent(new Event("online"));
+    window.dispatchEvent(new Event("document-changed"));
+  });
+  await page.clock.runFor(30_000);
+  expect(checks).toBe(previousChecks);
+  expect(reads).toBe(previousReads);
+  await expect(enabled).not.toBeChecked();
+  await badge.click();
   await expect(enabled).toBeChecked();
   await expect.poll(() => checks).toBeGreaterThan(previousChecks);
 
   previousChecks = checks;
   await enabled.uncheck();
   await page.getByRole("button", { name: "Save schedule", exact: true }).click();
+  await page.clock.runFor(30_000);
+  expect(writes).toBe(0);
+  expect(checks).toBe(previousChecks);
+  await badge.click();
   await expect.poll(() => writes).toBe(1);
   await expect(page.getByText("Schedule synced", { exact: true })).toBeVisible();
-  await expect.poll(() => checks).toBeGreaterThan(previousChecks);
 
   previousChecks = checks;
-  await page.getByRole("link", { name: "Electric heater schedule", exact: true }).click();
+  await page.getByRole("link", { name: "Home", exact: true }).first().click();
+  await page.clock.runFor(30_000);
+  expect(checks).toBe(previousChecks);
+  const untilQuarter = await page.evaluate(() => 15 * 60_000 - Date.now() % (15 * 60_000));
+  await page.clock.fastForward(untilQuarter);
   await expect.poll(() => checks).toBeGreaterThan(previousChecks);
+  previousChecks = checks;
+  await page.clock.runFor(30_000);
+  expect(checks).toBe(previousChecks);
+
 });
 
 test("a cached 3600 expense survives failed saves and retries with Supabase online", async ({ context, page }) => {
@@ -115,6 +138,7 @@ test("a cached 3600 expense survives failed saves and retries with Supabase onli
       coordinator: { configured: true, connected: true },
     };
     else if (name.includes("getBlobStatus")) result = { configured: true, connected: true };
+    else if (name.includes("loadPlannerStateFromBlob")) result = { ok: true, envelope: null };
     else if (name.includes("loadJsonBlob")) result = { ok: true, version,
       envelope: request?.data.pathname === "spend/data.json" ? { data: cloud, updatedAt: cloud.updatedAt } : null };
     else if (name.includes("saveJsonBlob") && request?.data.pathname === "spend/data.json") {
@@ -133,7 +157,8 @@ test("a cached 3600 expense survives failed saves and retries with Supabase onli
   });
   await page.goto("/spend/expenses");
   await expect(page.locator(".sync-badge")).toHaveText("Sync error");
-  await expect(page.getByText("Your changes are saved on this device.", { exact: false })).toBeVisible();
+  await expect(page.locator(".sync-badge")).toHaveAttribute("title", /Your changes are saved on this device/);
+  await expect(page.locator(".v2-tools .sync-badge")).toBeVisible();
   await expect(page.getByText("Recovery fixture", { exact: true })).toBeVisible();
   expect(cloud.expenses).toHaveLength(0);
   expect(attempts.length).toBeGreaterThan(0);

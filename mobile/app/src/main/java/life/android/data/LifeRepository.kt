@@ -35,6 +35,7 @@ class LifeRepository(
     private val smsInbox: SmsInbox = SmsInbox(appContext),
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val onCredentialsCleared: () -> Unit = {},
+    private val onScheduledRefresh: suspend () -> Unit = {},
 ) {
     private val scope = CoroutineScope(SupervisorJob() + io)
     private val main = Handler(Looper.getMainLooper())
@@ -54,12 +55,9 @@ class LifeRepository(
     private var knownSmsKeys: Set<String> = emptySet()
     @Volatile private var pusherConnected = false
     private var scheduledSyncJob: Job? = null
-    private val reconciler = SnapshotReconciler(scope) { refreshInternal(fromUser = false) }
     private var bootJob: Job? = null
 
     private val pusher = LifePusher(
-        onSubscribed = { scheduleReconcile() },
-        onDocumentChanged = { scheduleReconcile() },
         onEvent = { raw -> scope.launch { handlePusher(raw) } },
         onRefreshBalance = { raw -> scope.launch { handleRefreshBalance(raw) } },
         onState = { connected ->
@@ -70,7 +68,6 @@ class LifeRepository(
                 _state.value = current.copy(live = live)
                 runCatching { notifier.updateListen(current.snapshot, live) }
             }
-            // Subscription success reconciles any changes missed while disconnected.
         },
         onError = { message ->
             val current = _state.value
@@ -171,7 +168,9 @@ class LifeRepository(
         val slot = QuarterHour.slot(now)
         if (!QuarterHour.inWindow(now) || prefs.lastScheduledSlot == slot || !secrets.hasSecret()) return@withLock true
         prefs.lastScheduledSlot = slot
-        fetchSnapshot(fromUser = false)
+        val refreshed = fetchSnapshot(fromUser = false)
+        onScheduledRefresh()
+        refreshed
     }
 
     fun onResume() {
@@ -199,7 +198,6 @@ class LifeRepository(
         RefreshWorker.cancel(appContext)
         secrets.clear()
         prefs.lastScheduledSlot = -1
-        reconciler.cancel()
         cache.clear()
         knownIds = emptySet()
         knownSmsKeys = emptySet()
@@ -348,7 +346,6 @@ class LifeRepository(
                 }
             }
         }
-        if (fromPusher) scheduleReconcile()
     }
 
     private data class Applied(
@@ -452,13 +449,8 @@ class LifeRepository(
         scheduledSyncJob = null
     }
 
-    private fun scheduleReconcile() {
-        reconciler.request()
-    }
-
     fun shutdown() {
         pusher.disconnect()
         stopScheduledSync()
-        reconciler.cancel()
     }
 }

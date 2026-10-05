@@ -31,6 +31,7 @@ class AppContainer(context: Context) {
         billReminders = billReminders,
         smsSubmitter = smsSubmitter,
         onCredentialsCleared = { korean.clear() },
+        onScheduledRefresh = { korean.refresh() },
     )
 
     fun onCreate() {

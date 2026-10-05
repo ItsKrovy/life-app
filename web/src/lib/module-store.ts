@@ -1,4 +1,4 @@
-import { registerDocumentRefresh, requestSync } from "./sync-registry";
+import { registerDocumentRefresh } from "./sync-registry";
 import { getBlobStatus, loadJsonBlob, saveJsonBlob } from "@/lib/blob.functions";
 import { isNetworkFailure, registerSyncRetry } from "@/lib/offline";
 import { createStore, type ModuleStoreConfig } from "./module-store-core";
@@ -29,20 +29,5 @@ export function createModuleStore<T>(config: ModuleStoreConfig<T>) {
     if (status === "boot" || status === "loading") await store.hydrate();
     else await store.refresh();
   });
-  return {
-    ...store,
-    set: (next: T | ((prev: T) => T)) => {
-      const value = store.set(next);
-      requestSync();
-      return value;
-    },
-    push: async () => {
-      try { await store.push(); }
-      finally { requestSync(); }
-    },
-    pull: async () => {
-      try { return await store.pull(); }
-      finally { requestSync(); }
-    },
-  };
+  return store;
 }

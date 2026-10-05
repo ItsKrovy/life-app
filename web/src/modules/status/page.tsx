@@ -65,6 +65,6 @@ function ScheduleForm({ schedule }: { schedule: HeaterSchedule }) {
     </>}
     <button type="submit" className="v2-primary-button" disabled={storage.status === "conflict"}>Save schedule</button>
     {error && <p role="alert" className="text-red-500">{error}</p>}
-    <p className="text-sm text-muted-foreground" role="status">{storage.status === "synced" ? "Schedule synced" : storage.status === "syncing" ? "Saving…" : storage.error ?? "Changes will sync when connected."}</p>
+    <p className="text-sm text-muted-foreground" role="status">{storage.status === "synced" ? "Schedule synced" : storage.status === "syncing" ? "Saving…" : storage.error ?? "Saved on this device · sync on refresh or the next quarter-hour."}</p>
   </form>;
 }

@@ -4,7 +4,7 @@
  * The UI is cached by /sw.js after the first online visit. Module data
  * already lives in localStorage; this file (1) skips server auth when the
  * network is down, (2) tracks online/offline for the shell badge, and
- * (3) asks stores to push Blob again on reconnect.
+ * (3) retains explicit retry hooks for manual refresh.
  */
 
 import { getAuthStatus } from "@/lib/auth.functions";
@@ -47,7 +47,7 @@ function runSyncRetries() {
 if (typeof window !== "undefined") {
   window.addEventListener("online", () => {
     setOnline(true);
-    // BackgroundSync refreshes documents on reconnect.
+    // Reconnection alone stays idle until the next allowed sync.
   });
   window.addEventListener("offline", () => {
     setOnline(false);

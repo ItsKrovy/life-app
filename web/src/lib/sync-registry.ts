@@ -1,21 +1,12 @@
-// One registry for scheduled sync and Pusher invalidations. Importing a store
+// One registry for scheduled and manual sync. Importing a store
 // registers it without starting a timer or making a network request.
 const refreshers = new Map<string, () => Promise<unknown>>();
 const listeners = new Set<() => void>();
 const checks = new Set<() => Promise<unknown>>();
-const requests = new Set<() => void>();
 const pending = new Map<() => Promise<unknown>, Promise<unknown>>();
 export function registerSyncCheck(check: () => Promise<unknown>) {
   checks.add(check);
   return () => { checks.delete(check); };
-}
-/** A data edit or navigation requests a prompt sync through the shell. */
-export function requestSync() {
-  requests.forEach(fn => fn());
-}
-export function subscribeSyncRequests(fn: () => void) {
-  requests.add(fn);
-  return () => { requests.delete(fn); };
 }
 function runOnce(refresh: () => Promise<unknown>) {
   const current = pending.get(refresh);
@@ -26,6 +17,7 @@ function runOnce(refresh: () => Promise<unknown>) {
 }
 export function registerDocumentRefresh(path: string, refresh: () => Promise<unknown>) {
   refreshers.set(path, refresh);
+  return () => { if (refreshers.get(path) === refresh) refreshers.delete(path); };
 }
 export async function refreshDocuments(paths?: Iterable<string>) {
   const selected = [...(paths ?? refreshers.keys())].flatMap(path => {
