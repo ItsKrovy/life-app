@@ -6,7 +6,14 @@
  */
 
 export function sameJson(a: unknown, b: unknown): boolean {
-  return JSON.stringify(a) === JSON.stringify(b);
+  // Postgres jsonb reorders object keys. Compare JSON content, including nested
+  // rows, so a Supabase fallback is equal to the copy accepted from Blob/UI.
+  const encode = (value: unknown) => JSON.stringify(value, (_key, item: unknown) => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return item;
+    const record = item as Record<string, unknown>;
+    return Object.fromEntries(Object.keys(record).sort().map(key => [key, record[key]]));
+  });
+  return encode(a) === encode(b);
 }
 
 export type MergeItem = { id: string };

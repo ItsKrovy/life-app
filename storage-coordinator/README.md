@@ -47,12 +47,14 @@ See [Cloudflare's GitHub Actions authentication guide](https://developers.cloudf
 for token setup. Runtime Worker secrets must already be configured in Cloudflare
 as described in the storage setup runbook.
 
-The checked-in rollout defaults are `STORAGE_MODE=bootstrap` and
-`BOOTSTRAP_PROVIDER=supabase`. Bootstrap mode rejects normal app writes. The
+The checked-in production configuration uses `STORAGE_MODE=live` and
+`BOOTSTRAP_PROVIDER=supabase`. A new migration must first use
+`STORAGE_MODE=bootstrap`, which rejects normal app writes. The
 Supabase option avoids Blob operations for bootstrap snapshots and retains
 pending Blob repair jobs durably. It does not mean both providers are replicated.
-After verified activation set `STORAGE_MODE=live`. Set `BOOTSTRAP_PROVIDER=blob`
-when quota permits the remaining initial replicas to be copied.
+After verified activation set `STORAGE_MODE=live`. Live mode always tries Blob
+first and repairs initial replicas, even with `BOOTSTRAP_PROVIDER=supabase`.
+That setting only defers Blob access while `STORAGE_MODE=bootstrap`.
 
 `GET /health?check=providers` authenticates to the replica endpoint and checks
 namespace/table readiness without writing a document. Failed commits report

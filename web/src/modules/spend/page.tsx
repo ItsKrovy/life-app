@@ -15,6 +15,7 @@ import { ExpensesPage } from "@/modules/spend/pages/expenses";
 import { LogsPage } from "@/modules/spend/pages/logs";
 import { SettingsPage } from "@/modules/spend/pages/settings";
 import { SummaryPage } from "@/modules/spend/pages/summary";
+import { SyncBadge } from "@/modules/spend/components/SyncBadge";
 import "@/modules/spend/spend.css";
 
 const subnav = [
@@ -77,6 +78,7 @@ export function SpendPage({ segments }: ModulePageProps) {
           );
         })}
       </nav>
+      <SyncBadge />
       <ModuleDataBoundary module="spend" segment={sub}>
       {sub === "expenses" ? (
         <ExpensesPage />

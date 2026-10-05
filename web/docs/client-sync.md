@@ -9,3 +9,18 @@ Android uses a wall-clock coroutine while alive and chained one-time WorkManager
 Heater status uses the saved schedule and device clock on both platforms. The Android notification's local timer never fetches data. Bill estimates refresh when documents sync or bill inputs change; there is no one-minute FX polling. Storage health checks run alongside document sync on open, resume, reload, reconnect, navigation, edits, quarter-hours, and a manual click. The initial badge shows “Checking…” until the request returns.
 
 Deploy the web changes and install the rebuilt Android app together to receive `document-changed` events for all modules. Existing `expense-added` notifications remain supported. Replication retries and the morning server cron are independent of client synchronization.
+
+Document reads and writes use Blob first and Supabase on Blob failure, through
+the shared coordinator used by both web and `GET /api/kotlin`. Live mode also
+tries and repairs Blob for migrated documents even when
+`BOOTSTRAP_PROVIDER=supabase` remains set; skipping Blob is limited to bootstrap
+mode. Fallback reads must match the accepted revision, never an older replica.
+
+Client comparisons ignore object key order at every level because Supabase
+Postgres `jsonb` reorders keys. Array order and actual values still matter. This
+allows pending expenses and lost acknowledgements to recover from Supabase
+without false conflicts, duplicated tax, or restoring deleted rows. Spend shows
+its document sync status and offers retry when an edit remains on this device;
+provider health alone does not indicate that an edit reached cloud storage.
+These fixes require deploying web and the coordinator; no Android rebuild is
+needed for this storage repair.

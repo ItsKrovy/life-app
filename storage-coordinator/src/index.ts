@@ -137,7 +137,8 @@ export class DocumentCoordinator extends DurableObject<Env> {
     const head = this.state<Snapshot>("head");
     if (!head) return { snapshot: null, source: "uninitialized" };
     for (const provider of ["blob", "supabase"] as const) {
-      if (provider === "blob" && this.env.BOOTSTRAP_PROVIDER === "supabase" && head.operationId.startsWith("bootstrap-")) continue;
+      if (provider === "blob" && this.env.STORAGE_MODE !== "live" &&
+        this.env.BOOTSTRAP_PROVIDER === "supabase" && head.operationId.startsWith("bootstrap-")) continue;
       try { return { snapshot: await this.providers.read(provider, head), source: provider }; }
       catch {
         // Missing/corrupt copies discovered after initial replication also need repair.
@@ -172,10 +173,11 @@ export class DocumentCoordinator extends DurableObject<Env> {
     const jobs = this.ctx.storage.sql.exec<Job>("SELECT * FROM jobs WHERE next_at <= ? ORDER BY since LIMIT 10", Date.now()).toArray();
     for (const job of jobs) {
       const snapshot: Snapshot = JSON.parse(job.snapshot);
-      if (job.provider === "blob" && job.source === "bootstrap" && this.env.BOOTSTRAP_PROVIDER === "supabase") {
+      if (job.provider === "blob" && this.env.STORAGE_MODE !== "live" &&
+        job.source === "bootstrap" && this.env.BOOTSTRAP_PROVIDER === "supabase") {
         // Keep the repair obligation durable without spending Blob quota during
-        // this month's restricted bootstrap window. It becomes runnable when
-        // BOOTSTRAP_PROVIDER is changed back to blob.
+        // the restricted bootstrap window. Live mode always repairs Blob and
+        // reads it first, even if the old bootstrap setting is still present.
         this.ctx.storage.sql.exec("UPDATE jobs SET next_at = ? WHERE id = ? AND snapshot = ?",
           Date.now() + 3_600_000, job.id, job.snapshot);
         continue;

@@ -2,6 +2,7 @@
  * Pending blob-vs-local conflicts. Stores pause hydrate instead of
  * overwriting the older copy; the shell dialog asks which side to keep.
  */
+import { sameJson } from "./merge";
 
 export type SyncConflictChoice = "local" | "blob";
 
@@ -69,7 +70,7 @@ export function payloadForCompare(value: unknown): unknown {
 }
 
 export function samePayload(a: unknown, b: unknown): boolean {
-  return JSON.stringify(payloadForCompare(a)) === JSON.stringify(payloadForCompare(b));
+  return sameJson(payloadForCompare(a), payloadForCompare(b));
 }
 
 export function byteSize(value: unknown): number {

@@ -4,6 +4,10 @@ import { createStore, type ModuleStoreConfig, type StoreTransport } from "./modu
 import { mergeById, pickScalar, type MergeArgs } from "./merge";
 import { createDefaultSettings, normalizePlannerSettings, type PlannerSettings } from "../modules/savings/lib/defaults";
 import { mergePlannerSettings } from "../modules/savings/lib/merge";
+import { createDefaultAppData, type AppData } from "../modules/spend/types";
+import { normalizeAppData } from "../modules/spend/lib/appData";
+import { mergeAppData } from "../modules/spend/lib/merge";
+import { addExpense } from "../modules/spend/lib/apply-expense";
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -328,4 +332,68 @@ test("a cached edit still detects and preserves a concurrent remote edit", async
   await reopened.refresh();
   assert.deepEqual(new Set(reopened.get().rows.map(row => row.id)), new Set(["local", "remote"]));
   assert.equal(h.writes.length, 1);
+});
+
+// Supabase's jsonb codec changes object key order at every nesting level.
+function jsonbOrder<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value, (_key, item) =>
+    item && typeof item === "object" && !Array.isArray(item)
+      ? Object.fromEntries(Object.keys(item).sort().reverse().map(key => [key, item[key]]))
+      : item));
+}
+
+function spendHarness() {
+  const initial = createDefaultAppData();
+  initial.budget = { dailyLimit: 80000, updatedAt: "2026-10-04T00:00:00Z" };
+  initial.revenue.entries = [{ id: "balance", amount: 1000000,
+    receivedOn: "2026-10-01", createdAt: "2026-10-01T00:00:00Z" }];
+  return harness<AppData>({ initial, config: { normalize: normalizeAppData,
+    merge: mergeAppData, getUpdatedAt: data => data.updatedAt } });
+}
+
+test("a pending 3600 expense retries against reordered Supabase data without a false conflict", async () => {
+  const h = spendHarness();
+  await h.store.hydrate();
+  const base = clone(h.store.get());
+  const next = addExpense(base, { id: "expense-3600", amount: 3600,
+    category: "food", note: "", date: "2026-10-04" }).data;
+  h.store.set(next);
+  const save = h.transport.save;
+  h.transport.save = async () => ({ ok: false, error: "Storage unavailable" });
+  await assert.rejects(h.store.push());
+  h.setRemote(jsonbOrder(base));
+  h.transport.save = save;
+  const reopened = h.makeStore();
+  await reopened.hydrate();
+  assert.equal(reopened.getStorage().status, "synced");
+  assert.equal(h.writes.length, 1);
+  assert.equal(h.writes[0].expenses.filter(row => row.id === "expense-3600").length, 1);
+  assert.equal(h.writes[0].selfTax.accrued, next.selfTax.accrued);
+});
+
+test("a lost expense acknowledgement is recovered from Supabase without replaying its tax", async () => {
+  const h = spendHarness();
+  await h.store.hydrate();
+  const next = addExpense(h.store.get(), { id: "expense-3600", amount: 3600,
+    category: "food", note: "", date: "2026-10-04" }).data;
+  h.store.set(next);
+  h.transport.save = async () => { throw new TypeError("Failed to fetch"); };
+  await assert.rejects(h.store.push());
+  h.setRemote(jsonbOrder(next));
+  const reopened = h.makeStore();
+  await reopened.hydrate();
+  assert.equal(reopened.getStorage().status, "synced");
+  assert.equal(reopened.get().selfTax.accrued, next.selfTax.accrued);
+  assert.equal(reopened.get().expenses.length, 1);
+  assert.equal(h.writes.length, 0);
+  assert.equal(disk.has("test:pending"), false);
+});
+
+test("a clean Spend cache does not write unchanged Supabase data back on refresh", async () => {
+  const h = spendHarness();
+  await h.store.hydrate();
+  h.setRemote(jsonbOrder(h.store.get()));
+  await h.store.refresh();
+  assert.equal(h.writes.length, 0);
+  assert.equal(h.store.getStorage().status, "synced");
 });

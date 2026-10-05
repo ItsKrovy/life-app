@@ -2,6 +2,8 @@ import { expect, test } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { fromJSON, toCrossJSON } from "seroval";
 import { defaultSchedule } from "../src/modules/status/lib/schedule";
+import { createDefaultAppData, type AppData } from "../src/modules/spend/types";
+import type { SaveContext } from "../src/lib/coordinator-client";
 
 test("cached opens, reloads, resumes, edits, and navigation refresh data and health", async ({ context, page }) => {
   await context.addCookies([{ name: "life_session", value: createHash("sha256")
@@ -73,4 +75,78 @@ test("cached opens, reloads, resumes, edits, and navigation refresh data and hea
   previousChecks = checks;
   await page.getByRole("link", { name: "Electric heater schedule", exact: true }).click();
   await expect.poll(() => checks).toBeGreaterThan(previousChecks);
+});
+
+test("a cached 3600 expense survives failed saves and retries with Supabase online", async ({ context, page }) => {
+  await context.addCookies([{ name: "life_session", value: createHash("sha256")
+    .update("mnt-session-v1:fixture-password").digest("hex"), url: "http://127.0.0.1:3102", httpOnly: true }]);
+  const base = createDefaultAppData();
+  base.budget = { dailyLimit: 80000, updatedAt: "2026-10-04T00:00:00Z" };
+  const local = { ...base, expenses: [{ id: "expense-3600", amount: 3600, category: "food",
+    note: "Recovery fixture", date: "2026-10-04", createdAt: "2026-10-04T01:00:00Z" }],
+    updatedAt: "2026-10-04T01:00:00Z" };
+  await context.addInitScript(({ base, local }) => {
+    if (localStorage.getItem("life:spend-v1")) return;
+    localStorage.setItem("life:spend-v1", JSON.stringify(local));
+    localStorage.setItem("life:spend-v1:base", JSON.stringify(base));
+    localStorage.setItem("life:spend-v1:pending", JSON.stringify(local));
+  }, { base, local });
+  const reorder = (value: AppData): AppData => JSON.parse(JSON.stringify(value, (_key, item) =>
+    item && typeof item === "object" && !Array.isArray(item)
+      ? Object.fromEntries(Object.keys(item).sort().reverse().map(key => [key, item[key]]))
+      : item));
+  let cloud = reorder(base);
+  let revision = 20;
+  let acceptWrites = false;
+  const attempts: { value: AppData; context: SaveContext }[] = [];
+  await page.route("**/_serverFn/**", async route => {
+    const url = new URL(route.request().url());
+    const name = Buffer.from(url.pathname.split("/").pop()!, "base64url").toString();
+    if (!name.includes("/lib/blob.functions")) { await route.continue(); return; }
+    const payload = route.request().postData() ?? url.searchParams.get("payload");
+    const request = payload ? fromJSON(JSON.parse(payload)) as {
+      data: { pathname?: string; value: AppData; context: SaveContext }
+    } : null;
+    const version = { generation: "fixture-generation", revision };
+    let result: unknown;
+    if (name.includes("getStorageStatus")) result = {
+      blob: { configured: true, connected: false },
+      supabase: { configured: true, connected: true },
+      coordinator: { configured: true, connected: true },
+    };
+    else if (name.includes("getBlobStatus")) result = { configured: true, connected: true };
+    else if (name.includes("loadJsonBlob")) result = { ok: true, version,
+      envelope: request?.data.pathname === "spend/data.json" ? { data: cloud, updatedAt: cloud.updatedAt } : null };
+    else if (name.includes("saveJsonBlob") && request?.data.pathname === "spend/data.json") {
+      attempts.push({ value: request.data.value, context: request.data.context });
+      if (!acceptWrites) result = { ok: false, error: "Storage unavailable" };
+      else {
+        expect(request.data.context.expected).toEqual(version);
+        cloud = reorder(request.data.value);
+        revision++;
+        result = { ok: true, updatedAt: cloud.updatedAt, value: cloud,
+          version: { ...version, revision } };
+      }
+    } else { await route.continue(); return; }
+    await route.fulfill({ status: 200, headers: { "content-type": "application/json", "x-tss-serialized": "true" },
+      body: JSON.stringify(toCrossJSON({ result, error: undefined, context: {} })) });
+  });
+  await page.goto("/spend/expenses");
+  await expect(page.locator(".sync-badge")).toHaveText("Sync error");
+  await expect(page.getByText("Your changes are saved on this device.", { exact: false })).toBeVisible();
+  await expect(page.getByText("Recovery fixture", { exact: true })).toBeVisible();
+  expect(cloud.expenses).toHaveLength(0);
+  expect(attempts.length).toBeGreaterThan(0);
+  acceptWrites = true;
+  await page.getByRole("button", { name: "Retry sync", exact: true }).click();
+  await expect(page.locator(".sync-badge")).toHaveText("Cloud synced");
+  expect(cloud.expenses).toHaveLength(1);
+  expect(cloud.expenses[0].amount).toBe(3600);
+  expect(attempts.at(-1)?.context).toEqual(attempts[0].context);
+  const saves = attempts.length;
+  await page.reload();
+  await expect(page.locator(".sync-badge")).toHaveText("Cloud synced");
+  await expect(page.getByText("Recovery fixture", { exact: true })).toBeVisible();
+  expect(attempts).toHaveLength(saves);
+  expect(await page.evaluate(() => localStorage.getItem("life:spend-v1:pending"))).toBeNull();
 });

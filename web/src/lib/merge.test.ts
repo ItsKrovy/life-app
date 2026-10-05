@@ -12,6 +12,12 @@ import {
 const checks: Array<[string, boolean]> = [
   ["sameJson true", sameJson({ a: 1 }, { a: 1 })],
   ["sameJson false", !sameJson({ a: 1 }, { a: 2 })],
+  ["sameJson ignores nested jsonb key order", sameJson(
+    { expenses: [{ id: "expense", amount: 3600 }], budget: { dailyLimit: 80000, monthlyLimit: undefined } },
+    { budget: { dailyLimit: 80000 }, expenses: [{ amount: 3600, id: "expense" }] },
+  )],
+  ["sameJson preserves array order", !sameJson([1, 2], [2, 1])],
+  ["sameJson distinguishes absent and null", !sameJson({}, { amount: null })],
   ["newerSide prefers later", newerSide("2026-08-23T10:00:00Z", "2026-08-23T12:00:00Z") === "remote"],
   ["newerSide ties go local", newerSide("2026-08-23T12:00:00Z", "2026-08-23T12:00:00Z") === "local"],
   [
@@ -71,6 +77,14 @@ const deleteVsEdit = mergeById(
   "local",
 );
 checks.push(["delete vs edit keeps the edit", deleteVsEdit[0]?.n === 9]);
+
+const reorderedDeletion = mergeById(
+  [{ id: "expense", n: 3600 }],
+  [],
+  [{ n: 3600, id: "expense" }],
+  "remote",
+);
+checks.push(["jsonb key reordering cannot resurrect a deleted row", reorderedDeletion.length === 0]);
 
 const noBase = mergeById(null, local, remote, "remote");
 const noBaseIds = new Set(noBase.map((r) => r.id));

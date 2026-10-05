@@ -179,3 +179,45 @@ it("live mode rejects bootstrap and retries durable spend effects without repeat
   expect(effect).toHaveBeenCalledTimes(2);
   expect((await s.read()).snapshot?.revision).toBe(1);
 });
+
+it("live reads and repairs Blob first even when Supabase bootstrap settings remain", async () => {
+  const s = stub();
+  await runInDurableObject(s, instance => {
+    Object.assign(instance, { env: { ...env, STORAGE_MODE: "bootstrap", BOOTSTRAP_PROVIDER: "supabase" } });
+  });
+  await s.commit({ ...request(), operationId: `bootstrap-${crypto.randomUUID()}` });
+  expect(blobs.size).toBe(0);
+  await runInDurableObject(s, instance => {
+    Object.assign(instance, { env: { ...env, STORAGE_MODE: "live", BOOTSTRAP_PROVIDER: "supabase" } });
+  });
+  vi.mocked(Providers.prototype.read).mockClear();
+  expect((await s.read()).source).toBe("supabase");
+  expect(vi.mocked(Providers.prototype.read).mock.calls.map(([p]) => p)).toEqual(["blob", "supabase"]);
+  await due(s);
+  expect(blobs.size).toBe(1);
+  expect((await s.read()).source).toBe("blob");
+  expect((await s.status()).pending).toEqual([]);
+});
+
+it("HTTP document endpoint returns a new 3600 expense from Supabase when Blob fails", async () => {
+  const pathname = "spend/data.json";
+  const s = env.DOCUMENTS.getByName(pathname);
+  await runInDurableObject(s, instance => {
+    Object.assign(instance, { env: { ...env, STORAGE_MODE: "live", BOOTSTRAP_PROVIDER: "supabase" } });
+  });
+  failBlob = true;
+  const headers = { authorization: `Bearer ${env.COORDINATOR_SECRET}`, "content-type": "application/json" };
+  const input = { ...request(null, { data: { expenses: [{ id: "expense-3600", amount: 3600 }] } }),
+    pathname, source: "ui" };
+  const write = await exports.default.fetch("https://coordinator.test/commit", {
+    method: "POST", headers, body: JSON.stringify(input),
+  });
+  expect(write.status).toBe(200);
+  const { snapshot } = await write.json() as { snapshot: Snapshot };
+  const response = await exports.default.fetch(`https://coordinator.test/document?pathname=${pathname}`, { headers });
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({ source: "supabase", snapshot });
+  expect(snapshot.payload).toEqual(input.payload);
+  expect(blobs.size).toBe(0);
+  expect(database.size).toBe(1);
+});

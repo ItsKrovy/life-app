@@ -1,0 +1,16 @@
+# The Vercel project's Root Directory is web, so deploy from the repository root.
+# Keep local credentials, recovery copies, and other apps out of the upload.
+mobile/
+storage-coordinator/
+bug/
+**/.env
+**/.env.*
+**/.dev.vars*
+**/.storage-backups/
+**/node_modules/
+**/.output/
+**/.nitro/
+**/.tanstack/
+**/dist/
+web/test-results/
+web/playwright-report/
