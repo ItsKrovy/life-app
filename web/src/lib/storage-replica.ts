@@ -2,7 +2,16 @@ import { getSql } from "./db/client";
 import { DOCUMENT_PATHS, replicaKey, hash, validReplica, type Snapshot } from "./storage-protocol";
 import { secretsMatch } from "./secrets";
 
-export async function handleReplicaRequest(request: Request): Promise<Response> {
+// Older writes passed JSON.stringify(snapshot) to a JSONB parameter, so
+// postgres.js encoded the snapshot a second time. Decode only that legacy
+// representation; validReplica still verifies all metadata and the payload hash.
+function decodeReplica(value: unknown): unknown {
+  if (typeof value !== "string") return value;
+  try { return JSON.parse(value); }
+  catch { return value; }
+}
+
+export async function handleReplicaRequest(request: Request, getReplicaSql = getSql): Promise<Response> {
   const startedAt = Date.now();
   let stage = "authorize";
   const secret = process.env.REPLICA_SECRET;
@@ -18,7 +27,7 @@ export async function handleReplicaRequest(request: Request): Promise<Response> 
         return Response.json({ error: "namespace_mismatch" }, { status: 400 });
       }
       // Read-only readiness check: deployment/schema setup must happen first.
-      const sql = getSql();
+      const sql = getReplicaSql();
       await sql`select key from document_replicas limit 0`;
       const [control] = await sql`select mode from document_storage_control where id = 1`;
       if (!control) throw new Error("missing_control");
@@ -54,7 +63,7 @@ export async function handleReplicaRequest(request: Request): Promise<Response> 
       return Response.json({ ok: true });
     }
     const key = replicaKey(input.namespace, s);
-    const sql = getSql();
+    const sql = getReplicaSql();
     let stored: unknown;
     if (request.method === "PUT") {
       stage = "write";
@@ -62,10 +71,16 @@ export async function handleReplicaRequest(request: Request): Promise<Response> 
         await tx`set local statement_timeout = '10s'`;
         await tx`set local lock_timeout = '3s'`;
         await tx`insert into document_replicas (key, snapshot)
-          values (${key}, cast(${JSON.stringify(s)} as jsonb))
+          values (${key}, ${tx.json(s)})
           on conflict (key) do nothing`;
-        const [row] = await tx`select snapshot from document_replicas where key = ${key}`;
+        const [row] = await tx`select snapshot from document_replicas where key = ${key} for update`;
         stored = row?.snapshot;
+        const decoded = decodeReplica(stored);
+        if (typeof stored === "string" && await validReplica(decoded, s)) {
+          // Repair only a verified equivalent copy while holding its row lock.
+          // A genuine immutable-replica conflict must never be overwritten.
+          await tx`update document_replicas set snapshot = ${tx.json(decoded as Snapshot)} where key = ${key}`;
+        }
       });
     } else {
       stage = "read";
@@ -73,6 +88,7 @@ export async function handleReplicaRequest(request: Request): Promise<Response> 
       stored = row?.snapshot;
     }
     if (!stored) return Response.json({ error: "missing" }, { status: 404 });
+    stored = decodeReplica(stored);
     if (!await validReplica(stored, s)) return Response.json({ error: "replica_conflict" }, { status: 409 });
     console.info(JSON.stringify({ event: "replica_request", stage: "complete", method: request.method,
       pathname: s.pathname, operationId: s.operationId, elapsedMs: Date.now() - startedAt }));

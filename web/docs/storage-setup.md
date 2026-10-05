@@ -143,6 +143,7 @@ partial bootstrap can also be resumed after examining its metadata.
 | `replica_http_404` / `405` / `replica_invalid_response` | Wrong URL, old app deployment, or missing new GET route.                           |
 | `replica_http_301` / `307` / `308`                      | Use the final canonical HTTPS URL; the adapter refuses redirects.                  |
 | `replica_http_503:replica_unavailable`                  | Check Vercel `DATABASE_URL`, connectivity, table permissions, and run `--prepare`. |
+| `replica_http_409:replica_conflict`                     | Deploy the web JSONB encoding fix, then retry sync. Matching legacy string replicas repair on retry; genuinely different replicas still conflict. |
 | `timeout` / `provider_unavailable`                      | Inspect network/firewall/deployment protection and Vercel function logs.           |
 | `blob_not_configured`                                   | Worker lacks a private-store Blob token; optional only for Supabase bootstrap.     |
 | `no_provider_accepted` with no provider details         | The Worker is still running the old code. Deploy this version.                     |
@@ -151,6 +152,14 @@ The health probe checks authentication, namespace, and table reads. Actual seed
 writes additionally prove INSERT permission and read-back integrity. Provider
 errors appear in the migration command and structured Worker logs without
 financial payloads or secret values.
+
+The replica endpoint stores snapshots as JSONB objects using `sql.json(snapshot)`.
+Older endpoint versions double-encoded snapshots as JSON strings, causing a 409
+even immediately after a successful insert. The fixed endpoint reads matching
+legacy strings and normalizes them on a write retry only after verifying the
+revision, operation ID, timestamp, deletion flag, and payload hash. No bulk data
+reset or coordinator redeployment is needed for this fix. Deploy the web app,
+then retry pending edits from the device that saved them.
 
 ## 4. Freeze, backfill, and verify
 
