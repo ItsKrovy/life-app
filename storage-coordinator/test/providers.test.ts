@@ -1,11 +1,26 @@
-import { list } from "@vercel/blob";
+import { get, list, put } from "@vercel/blob";
 import { afterEach, expect, it, vi } from "vitest";
 import { Providers, providerFailure } from "../src/providers";
-import { hash, type Snapshot } from "../src/protocol";
-vi.mock("@vercel/blob", () => ({ list: vi.fn() }));
+import { hash, replicaKey, type Snapshot } from "../src/protocol";
+vi.mock("@vercel/blob", () => ({ list: vi.fn(), get: vi.fn(), put: vi.fn() }));
 const config = { STORAGE_NAMESPACE: "production", REPLICA_NAMESPACE: "production",
   REPLICA_URL: "https://replica.test/api/storage", REPLICA_SECRET: "secret" };
 afterEach(() => vi.restoreAllMocks());
+it("uploads immutable keys unchanged and escapes literal percent signs for Blob read-back", async () => {
+  const snapshot: Snapshot = { pathname: "spend/data.json", payload: { data: "current" }, deleted: false,
+    revision: 1, generation: "test-generation-0001", operationId: "test-operation-0001",
+    updatedAt: new Date(0).toISOString(), hash: await hash({ payload: { data: "current" }, deleted: false }) };
+  const key = replicaKey(config.STORAGE_NAMESPACE, snapshot);
+  vi.mocked(put).mockResolvedValueOnce({} as Awaited<ReturnType<typeof put>>);
+  vi.mocked(get).mockImplementationOnce(async pathname => {
+    // Model the URL decoding performed by Blob's HTTP endpoint.
+    if (decodeURIComponent(String(pathname)) !== key) return null;
+    return { statusCode: 200, stream: new Response(JSON.stringify(snapshot)).body! } as Awaited<ReturnType<typeof get>>;
+  });
+  await new Providers({ ...config, BLOB_READ_WRITE_TOKEN: "token" }).write("blob", snapshot);
+  expect(vi.mocked(put).mock.calls[0][0]).toBe(key);
+  expect(vi.mocked(get).mock.calls[0][0]).toContain("spend%252Fdata.json");
+});
 it("readiness checks namespace through authenticated GET without writing a snapshot", async () => {
   const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ ok: true }));
   await new Providers(config).health();

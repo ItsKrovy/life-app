@@ -93,7 +93,12 @@ export class Providers {
     if (provider === "blob") {
       if (!this.env.BLOB_READ_WRITE_TOKEN) throw new Error("blob_not_configured");
       const { get } = await import("@vercel/blob");
-      const response = await get(replicaKey(this.env.STORAGE_NAMESPACE, snapshot), {
+      // get() inserts the pathname directly into a URL. Replica keys contain
+      // literal %2F in the document segment, so escape each segment for transport
+      // without changing the immutable storage key used by put() or Supabase.
+      const pathname = replicaKey(this.env.STORAGE_NAMESPACE, snapshot)
+        .split("/").map(encodeURIComponent).join("/");
+      const response = await get(pathname, {
         access: "private", token: this.env.BLOB_READ_WRITE_TOKEN,
         useCache: false, abortSignal: AbortSignal.timeout(8_000),
       });
