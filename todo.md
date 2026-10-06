@@ -1,9 +1,6 @@
 # Life UI transition — GSAP components and animations
 
-New implementation plan, prepared 2026-10-04 after the Korean feature implementation.
-The previous todo is preserved in `web/docs/korean-original-spec.md`; integration,
-setup, recovery, and outstanding live/device release checks are in
-`web/docs/korean-learning.md`.
+Implementation plan prepared 2026-10-04. Korean learning was replaced by the weekly grade recorder on 2026-10-06.
 
 ## Objective and scope
 
@@ -28,7 +25,7 @@ Cover every user-facing surface:
 - Savings balances, projection chart, controls, foresee/playground, and files.
 - Bills/subscriptions editors, service-period controls, FX warnings, advice, and
   reminders; Status schedules and heater controls.
-- Korean Daily, Weekly, Playground, History, Settings, draft/conflict states,
+- Korean weekly score entry, grade history, and sync conflict states,
   generating/grading states, feedback, results, and confirmations.
 - Android setup, shell/Home, Spend, Activity/logs, Savings, Korean, Settings,
   permission/reminder states, dialogs, and relevant notification visual polish.
@@ -41,9 +38,9 @@ Cover every user-facing surface:
   completion, grades, financial calculations, or authorization.
 - Preserve all existing routes, typed TanStack Link parameters, session/mobile
   authentication, document authority, quarter-hour sync, SMS handling, alarms,
-  sealed exams, local/server draft distinction, and protected learning storage.
+  weekly grade validation and document conflict resolution.
 - Keep useful content visible before hydration and with animation disabled.
-  Korean private content must remain absent from SSR and service-worker caches.
+  Keep personal grade data out of server-rendered pages and cached documents.
 - Inputs keep their identity, selection, composition state, and local drafts when
   tabs switch or server updates arrive. Do not remount a form for a transition.
 - Respect reduced motion, keyboard focus, screen readers, contrast, and touch
@@ -63,7 +60,7 @@ Cover every user-facing surface:
       focus behavior, and loading/error state. Record routes and owners in
       `web/docs/ui-transition.md`.
 - [ ] Capture desktop, phone, light, and dark baselines for each major flow.
-      Include long expense lists, empty data, sync conflicts, pending Korean jobs,
+      Include long expense lists, empty data, sync conflicts, Korean grade edits,
       partial drafts, completed lessons, and sealed exams.
 - [ ] Define typography, spacing, surfaces, borders, accents, icon sizes, density,
       chart styling, and interaction states from the current Life 02 palette.
@@ -158,23 +155,12 @@ presets while retaining their existing calculations and persistence.
 
 - [ ] Migrate Status schedules, heater indicator/controls, editing feedback, and
       timer-driven visual changes. Local countdowns must not cause extra requests.
-- [ ] Break the Korean page into reusable dashboard, activity, word/concept,
-      question/feedback, result, history, and settings components as needed.
-- [ ] Animate word-card entrances and question/feedback changes gently. Keep
-      Hangul readable, input composition uninterrupted, and saved answers visible.
-- [ ] Add clear generation/grading/loading transitions, saved confirmation, and
-      result presentation. Backend status remains authoritative; an animation
-      callback must never finish a lesson or seal an exam.
-- [ ] Keep conflict resolution, model override, reveal assistance, expired content,
-      deletion confirmation, and sealed-exam states explicit and accessible.
-- [ ] Preserve hidden-answer boundaries during transitions: outgoing/delayed
-      elements must never display private rubrics or unfinished exam feedback.
-- [ ] Re-run the Korean transaction suite and desktop/phone UI checks, including
-      refresh during edits, pending jobs, rapid tab changes, and reduced motion.
+- [ ] Polish the weekly Korean grade form, editable history, save feedback, and sync conflicts.
+- [ ] Verify weekly score edits on desktop and phone.
 - [ ] Update the module template to demonstrate the shared visual/motion approach.
 
 Deliverable: every remaining web module uses the same component and animation
-language, including asynchronous and sensitive learning flows.
+language, including weekly grade recording.
 
 ## 6. Native Android parity
 
@@ -211,7 +197,7 @@ Deliverable: the native app has visual/motion parity while remaining fully nativ
       reduced motion, zoom, contrast, light/dark mode, and offline recovery.
 - [ ] Audit remaining legacy classes and animation imports. Remove obsolete
       Framer Motion usage/styles only when parity is confirmed. Ensure GSAP does
-      not pull server-only learning or provider code into client bundles.
+      not pull server-only storage code into client bundles.
 - [ ] Run Android unit tests, signed release build, physical-device interaction/
       reminder/deep-link checks, and APK signature verification.
 - [ ] Update architecture/component documentation and release notes. Use the
@@ -225,7 +211,7 @@ The transition is complete when every listed surface uses the shared visual
 system, all web motion runs through the GSAP layer or a documented chart/CSS
 exception, native Android has matching motion intent, reduced motion is fully
 usable, navigation/dialog cleanup has no leaks, forms/drafts remain stable,
-financial and learning behavior passes regression checks, and the signed Android
+financial and grade recording behavior passes regression checks, and the signed Android
 release artifact is built with the existing key. Track any live/device verification
 separately rather than treating local screenshots as production validation.
 

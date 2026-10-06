@@ -141,7 +141,6 @@ export async function readAuthStatus(): Promise<CachedAuthStatus> {
 
 function isCacheableUrl(url: URL): boolean {
   if (url.origin !== location.origin) return false;
-  if (url.pathname === "/korean" || url.pathname.startsWith("/korean/")) return false;
   if (url.pathname.startsWith("/_serverFn")) return false;
   if (url.pathname.startsWith("/api/")) return false;
   return true;

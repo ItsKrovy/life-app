@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readCoordinated } from "./coordinator-client";
 
-test("only the new status namespace can initialize a missing document", async () => {
+test("only new module namespaces can initialize a missing document", async () => {
   const originalFetch = globalThis.fetch;
   const oldUrl = process.env.COORDINATOR_URL;
   const oldSecret = process.env.COORDINATOR_SECRET;
@@ -21,6 +21,8 @@ test("only the new status namespace can initialize a missing document", async ()
     assert.equal(commit.deleted, true);
     await assert.rejects(readCoordinated("spend/data.json"), /not been migrated/);
     assert.equal(requests.length, 3);
+    await readCoordinated("korean/data.json");
+    assert.equal(JSON.parse(requests[4].body!).pathname, "korean/data.json");
   } finally {
     globalThis.fetch = originalFetch;
     if (oldUrl === undefined) delete process.env.COORDINATOR_URL; else process.env.COORDINATOR_URL = oldUrl;

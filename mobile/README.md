@@ -10,7 +10,7 @@ It does not log expenses and does not use the website session cookie. Bank-SMS r
 - Open/resume from the saved snapshot while refreshing from the server. Also fetch on first setup, explicit refresh and wall-clock quarter-hours (:00, :15, :30, :45).
 - Header `x-timezone` is the device IANA zone so “today” rolls over at local 00:00 (same as the web). The server defaults to `Asia/Ulaanbaatar`.
 - **Pusher** expense payloads update local notification data. Socket subscriptions, reconnects, and change events never fetch snapshots. No rapid fallback polling on socket disconnect.
-- Outside open/resume, manual refresh, and quarter-hour marks, snapshot synchronization stays idle. Korean jobs refresh on these same triggers without short-interval polling. Delayed expense events cannot replace newer daily spending values.
+- Outside open/resume, manual refresh, and quarter-hour marks, snapshot synchronization stays idle. Delayed expense events cannot replace newer daily spending values.
 - Foreground and background sync share one persisted quarter-hour slot, avoiding duplicate scheduled requests. WorkManager may be delayed by Android sleep restrictions: jobs outside the boundary minute are skipped and the next job targets the next quarter-hour, without catch-up requests or drifting intervals.
 - Heater status and notification countdowns use the device clock and saved schedule; their local timers make no database requests.
 - New expenses silently update the existing live totals notification when Keep listening is enabled. The optional in-app expense banner disappears after 3 seconds while the app is visible; new expenses do not create separate system notifications.
@@ -183,6 +183,6 @@ Release order: deploy the storage coordinator (new `status/data.json` path), the
 the web API, then install the rebuilt APK. The new status document initializes
 conditionally; existing finance documents still require their normal migration.
 
-## Korean learning
+## Korean grades
 
-Korean navigation includes Daily, Weekly, Playground, History, and Settings. It uses `POST /api/korean/operation` with the existing encrypted mobile secret and shares progress with web. Enable reminders and save Korean Settings on this phone to select it as the single reminder device. Notification permission, exact-alarm status, quiet hours, snooze, and calendar fallback are shown in the learning screen. The backend controls completion, expiry, drafts, and sealed exams. See [shared setup/release notes](../web/docs/korean-learning.md). Rebuild the signed Firebase release APK after mobile edits as above.
+Record a weekly score, maximum score, and optional notes in the Korean tab. Edit or delete entries in grade history. Scores sync with web using the existing mobile secret. Refresh before retrying if another device changes the grades.

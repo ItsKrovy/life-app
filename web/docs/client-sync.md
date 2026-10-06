@@ -13,17 +13,16 @@ The web shell runs one quarter-hour schedule. Opening or returning to a hidden
 app refreshes promptly; overlapping refreshes share document reads and health
 checks. Hidden tabs skip scheduled requests. The cloud sync badge sits beside
 Blob, Supabase, and Coordinator and reflects all document stores. Its manual
-retry refreshes documents and health together. Korean job state refreshes on the
-same allowed triggers, with no short-interval polling.
+retry refreshes documents and health together. Korean grades use the same document store and allowed sync triggers.
 
 Android uses a wall-clock coroutine and chained one-time WorkManager jobs. Both
-finance and Korean learning share the repository's persisted quarter-hour slot
+finance and Korean grades share the repository's persisted quarter-hour slot
 and refresh mutex. Jobs delayed outside the boundary minute skip the request and
 schedule the next boundary; there are no catch-up requests. Opening/resuming and
 manual refresh fetch current settings. Pusher subscriptions, reconnects, and
 change events never fetch snapshots. Expense socket payloads can still update
 local notification data without a database request. Delayed expense events
-cannot overwrite newer snapshots. Korean screens do not poll running jobs.
+cannot overwrite newer snapshots. Korean grades also refresh when the recorder opens.
 
 Heater status and notification countdowns use the device clock and saved schedule;
 their local timers do not fetch data. Replication retries and the morning server

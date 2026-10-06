@@ -59,11 +59,6 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname.startsWith("/api/")) return;
   if (request.headers.get("x-tsr-serverFn") === "true") return;
 
-  if (url.pathname === "/korean" || url.pathname.startsWith("/korean/")) {
-    event.respondWith(fetch(request));
-    return;
-  }
-
   if (request.mode === "navigate") {
     event.respondWith(networkFirstNavigate(request, url));
     return;

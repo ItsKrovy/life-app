@@ -17,17 +17,9 @@ class LifeViewModel(private val container: AppContainer) : ViewModel() {
     val notifier = container.notifier
     val prefs get() = container.prefs
     val korean = container.korean
-    val koreanReminders = container.koreanReminders
-    private val _koreanSection = MutableStateFlow("daily")
-    val koreanSection: StateFlow<String> = _koreanSection.asStateFlow()
-    fun openKorean(section: String = "daily") {
-        _koreanSection.value = life.android.korean.KoreanDestination.section(section)
-        _tab.value = "korean"
-    }
-    fun refreshKorean() { viewModelScope.launch { korean.refresh(_koreanSection.value) } }
-    fun koreanAction(operation: life.android.korean.KoreanOperation, saveFirst: Boolean = false) {
-        viewModelScope.launch { korean.operation(operation, saveFirst) }
-    }
+    fun openKorean() { _tab.value = "korean" }
+    fun refreshKorean() { viewModelScope.launch { korean.refresh() } }
+    fun koreanAction(operation: life.android.korean.KoreanOperation) { viewModelScope.launch { korean.operation(operation) } }
 
     private val _tab = MutableStateFlow("home")
     val tab: StateFlow<String> = _tab.asStateFlow()
@@ -44,7 +36,6 @@ class LifeViewModel(private val container: AppContainer) : ViewModel() {
     fun onResume() {
         container.repository.onResume()
         if (_tab.value == "korean") refreshKorean()
-        container.koreanReminders.reconcile()
     }
 
     fun dismissToast() = container.repository.dismissToast()

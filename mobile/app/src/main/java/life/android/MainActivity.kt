@@ -54,7 +54,7 @@ class MainActivity : ComponentActivity() {
         when (intent?.getStringExtra("open")) {
             "activity" -> vm.openTab("activity")
             "spend" -> vm.openTab("spend")
-            "korean" -> vm.openKorean(intent.getStringExtra("koreanSection") ?: "daily")
+            "korean" -> vm.openKorean()
         }
     }
 }

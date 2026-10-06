@@ -35,9 +35,9 @@ export async function coordinatorRequest<T>(path: string, body?: unknown): Promi
 export async function readCoordinated(pathname: string): Promise<Snapshot> {
   if (!DOCUMENT_PATHS.has(pathname)) throw new Error("Document path is not registered for replication");
   const result = await coordinatorRequest<{ snapshot: Snapshot | null }>(`/document?pathname=${encodeURIComponent(pathname)}`);
-  // Status is a new namespace with no legacy data to migrate. Initialize only
+  // New module namespaces have no legacy documents to migrate. Initialize only
   // an absent head; a concurrent creator wins via the normal revision check.
-  if (!result.snapshot && pathname === "status/data.json") {
+  if (!result.snapshot && (pathname === "status/data.json" || pathname === "korean/data.json")) {
     try {
       return await commitCoordinated({ pathname, operationId: crypto.randomUUID(), expected: null,
         payload: null, deleted: true, updatedAt: new Date().toISOString(), source: "system" });

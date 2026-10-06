@@ -8,7 +8,6 @@ import {
 } from "@tanstack/react-router";
 import { useEffect, useSyncExternalStore, useTransition } from "react";
 import { Home, LogOut, Moon, Sun, Settings, ChevronRight } from "lucide-react";
-import { clearKoreanDrafts } from "@/modules/korean/lib/drafts";
 import { logout } from "@/lib/auth.functions";
 import { clearCachedAuthStatus } from "@/lib/offline";
 import { FinanceNavigation, financeIds } from "@/modules/finance/navigation";
@@ -204,7 +203,6 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
                     /* Existing offline logout behavior. */
                   }
                   clearCachedAuthStatus();
-                  clearKoreanDrafts();
                   await navigate({
                     to: "/login",
                     search: { from: undefined },
