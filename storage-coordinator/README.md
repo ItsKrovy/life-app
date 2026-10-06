@@ -64,3 +64,28 @@ payload stored in the Durable Object, never an older fallback version.
 
 See [architecture](../web/docs/storage-architecture.md) for the original design
 and [todo.md](../todo.md) for rollout gates still requiring production evidence..
+
+## Blob alone reports offline
+
+The badge probes Blob from the Worker, using the Worker's `BLOB_READ_WRITE_TOKEN`.
+A working Vercel deployment or a successful local Blob request does not verify
+that Worker secret. Deploy both coordinator and web diagnostics to see the safe
+failure code in the badge tooltip; replication failures also include the code
+in `replication_pending` logs.
+
+- `blob_access_denied`: update the Worker's token for the intended private store.
+- `blob_store_not_found`: verify the token belongs to an existing store.
+- `blob_store_suspended`: check the store's usage and billing status.
+- `blob_rate_limited`: check request limits; durable repair jobs already retry.
+- `timeout` or `blob_service_unavailable`: check Worker-to-Blob availability.
+
+After confirming `web/.env` contains the intended private-store token, synchronize
+only that secret from the repository root (requires Cloudflare authentication):
+
+```bash
+node --env-file=web/.env -e 'const token = process.env.BLOB_READ_WRITE_TOKEN; if (!token) throw Error("Missing Blob token"); process.stdout.write(token)' | (cd storage-coordinator && npx wrangler secret put BLOB_READ_WRITE_TOKEN)
+```
+
+Recheck using the storage badge. Accepted document replicas are immutable,
+versioned snapshots under `production/`; legacy Blob JSON paths are not updated.
+Pending repairs retry automatically without remigrating or deleting documents.

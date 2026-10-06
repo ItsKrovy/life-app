@@ -187,12 +187,12 @@ export class DocumentCoordinator extends DurableObject<Env> {
         else await this.providers.write(job.provider as Provider, snapshot);
         // An old completion cannot erase work queued by a newer commit.
         this.ctx.storage.sql.exec("DELETE FROM jobs WHERE id = ? AND snapshot = ?", job.id, job.snapshot);
-      } catch {
+      } catch (error) {
         const attempts = job.attempts + 1;
         this.ctx.storage.sql.exec("UPDATE jobs SET attempts = ?, next_at = ? WHERE id = ? AND snapshot = ?",
           attempts, Date.now() + retryDelay(attempts), job.id, job.snapshot);
         console.warn(JSON.stringify({ event: "replication_pending", pathname: snapshot.pathname,
-          provider: job.provider, revision: snapshot.revision, operationId: snapshot.operationId,
+          provider: job.provider, error: providerFailure(error), revision: snapshot.revision, operationId: snapshot.operationId,
           attempts, lagMs: Date.now() - job.since, alert: Date.now() - job.since > 300_000 }));
       }
     }

@@ -17,8 +17,8 @@ export class Providers {
       try {
         await check();
         return { configured: true, connected: true };
-      } catch {
-        return { configured: true, connected: false };
+      } catch (error) {
+        return { configured: true, connected: false, error: providerFailure(error) };
       }
     };
     const [blob, supabase] = await Promise.all([
@@ -136,6 +136,16 @@ export class Providers {
 // credential-bearing URLs, SDK messages, or financial payloads.
 export function providerFailure(error: unknown): string {
   const code = error instanceof Error ? error.message : "";
+  // Match only fixed SDK messages; never return arbitrary provider text.
+  const blobErrors: Record<string, string> = {
+    "Access denied, please provide a valid token for this resource.": "blob_access_denied",
+    "This store does not exist.": "blob_store_not_found",
+    "This store has been suspended.": "blob_store_suspended",
+    "The blob service is currently not available. Please try again.": "blob_service_unavailable",
+    "The request was aborted.": "timeout",
+  };
+  if (blobErrors[code]) return blobErrors[code];
+  if (/^Too many requests please lower the number of concurrent requests/.test(code)) return "blob_rate_limited";
   if (/^(replica_(not_configured|invalid_response|mismatch)|https_required|blob_(not_configured|missing))$/.test(code) ||
       /^replica_http_\d{3}(:(not_configured|unauthorized|namespace_mismatch|invalid_replica|database_timeout|replica_unavailable|replica_conflict|missing))?$/.test(code)) return code;
   if (error instanceof Error && ["TimeoutError", "AbortError"].includes(error.name)) return "timeout";

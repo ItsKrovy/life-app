@@ -37,7 +37,7 @@ it("reports Blob down independently from a healthy Supabase", async () => {
   vi.mocked(list).mockRejectedValueOnce(new Error("unavailable"));
   vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ ok: true }));
   expect(await new Providers({ ...config, BLOB_READ_WRITE_TOKEN: "token" }).status()).toEqual({
-    blob: { configured: true, connected: false },
+    blob: { configured: true, connected: false, error: "provider_unavailable" },
     supabase: { configured: true, connected: true },
   });
 });
@@ -46,7 +46,7 @@ it("reports Supabase down independently from a healthy Blob", async () => {
   vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("unavailable"));
   expect(await new Providers({ ...config, BLOB_READ_WRITE_TOKEN: "token" }).status()).toEqual({
     blob: { configured: true, connected: true },
-    supabase: { configured: true, connected: false },
+    supabase: { configured: true, connected: false, error: "provider_unavailable" },
   });
 });
 it("distinguishes missing provider configuration from an outage", async () => {
@@ -54,4 +54,16 @@ it("distinguishes missing provider configuration from an outage", async () => {
     blob: { configured: false, connected: false },
     supabase: { configured: false, connected: false },
   });
+});
+
+it("returns safe Blob authentication errors without exposing SDK messages", async () => {
+  vi.mocked(list).mockRejectedValueOnce(new Error("Access denied, please provide a valid token for this resource."));
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ ok: true }));
+  const status = await new Providers({ ...config, BLOB_READ_WRITE_TOKEN: "token" }).status();
+  expect(status.blob).toEqual({ configured: true, connected: false, error: "blob_access_denied" });
+});
+it("classifies Blob quota, rate limiting, and request timeouts", () => {
+  expect(providerFailure(new Error("This store has been suspended."))).toBe("blob_store_suspended");
+  expect(providerFailure(new Error("Too many requests please lower the number of concurrent requests 10."))).toBe("blob_rate_limited");
+  expect(providerFailure(new Error("The request was aborted."))).toBe("timeout");
 });

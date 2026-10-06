@@ -108,7 +108,7 @@ export const getBlobStatus = createServerFn({ method: "GET" })
     };
   });
 
-export type ServiceStatus = { configured: boolean; connected: boolean };
+export type ServiceStatus = { configured: boolean; connected: boolean; error?: string };
 export type StorageStatus = {
   blob: ServiceStatus | null;
   supabase: ServiceStatus | null;
@@ -131,6 +131,8 @@ export const getStorageStatus = createServerFn({ method: "GET" })
         return { blob: result.providers?.blob ?? null, supabase: result.providers?.supabase ?? null,
           coordinator: { configured: true, connected: result.ok === true },
           reasons: {
+            ...(result.providers?.blob?.error && { blob: `Coordinator Blob check failed: ${result.providers.blob.error}. Check the Worker's Blob token, store status, and limits.` }),
+            ...(result.providers?.supabase?.error && { supabase: `Coordinator Supabase check failed: ${result.providers.supabase.error}.` }),
             ...(!result.providers?.blob && { blob: "Coordinator did not report Blob health. Deploy the updated coordinator to enable provider checks." }),
             ...(!result.providers?.supabase && { supabase: "Coordinator did not report Supabase health. Deploy the updated coordinator to enable provider checks." }),
           } };
