@@ -6,6 +6,8 @@ on:
       - master
     paths:
       - "storage-coordinator/**"
+      - "web/src/lib/storage-protocol.ts"
+      - ".github/workflows/storage-coordinator-deploy.yml"
 
 permissions:
   contents: read

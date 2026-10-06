@@ -30,8 +30,8 @@ production URL and namespaces; providers are mocked in the DO runtime tests.
 ## Automatic deployment
 
 The `Deploy storage coordinator` GitHub Actions workflow runs on pushes to
-`master` that change `storage-coordinator/**`. Changes elsewhere alone do not
-trigger it. It installs locked dependencies with Node 24, runs typechecking,
+`master` that change `storage-coordinator/**`, the shared
+`web/src/lib/storage-protocol.ts`, or the deployment workflow. It installs locked dependencies with Node 24, runs typechecking,
 tests, and a deployment dry run, then deploys `life-storage-coordinator` using
 the checked-in Wrangler configuration. Deployments run one at a time.
 
@@ -89,3 +89,15 @@ node --env-file=web/.env -e 'const token = process.env.BLOB_READ_WRITE_TOKEN; if
 Recheck using the storage badge. Accepted document replicas are immutable,
 versioned snapshots under `production/`; legacy Blob JSON paths are not updated.
 Pending repairs retry automatically without remigrating or deleting documents.
+
+## Adding a module document
+
+The coordinator imports its allowed document paths from
+`web/src/lib/storage-protocol.ts`. Deploy the coordinator whenever that list
+changes; deploying only the web app leaves the live Worker rejecting new paths
+with `400 invalid_path`.
+
+Korean grades use `korean/data.json`. No new secrets, database tables, or manual
+migration are needed. The web backend initializes the absent document through a
+conditional coordinator commit on its first read. Deploy both the updated web
+backend and coordinator, then refresh the recorder on web and Android.
