@@ -46,7 +46,7 @@ test("migration/runtime schema match; generation contracts constrain lexical sco
   assert.equal(await readFile(new URL("../../../../drizzle/0002_korean_learning.sql",import.meta.url),"utf8"),KOREAN_SCHEMA_SQL);
   const plan=planActivity("daily",CATALOG.slice(0,3).map(w=>w.id),["concept:hangul","concept:copula"]);
   assert.equal(plan.content.words.length,3);assert.equal(plan.content.questions.length,3);assert.equal(new Set(plan.content.words.map(w=>w.hangul)).size,3);
-  const request=requestBody("gpt-6-luna",{plan,kind:"daily"});assert.equal(request.background,false);assert.equal(request.store,false);assert.equal(request.reasoning.effort,"low");
+  const request=requestBody("openrouter/free",{plan,kind:"daily"});assert.equal(request.model,"openrouter/free");assert.equal(request.response_format.type,"json_schema");assert.equal(request.provider.require_parameters,true);
   assert.throws(()=>validateOperation({action:"answer",activityId:"invalid"}));assert.throws(()=>validateOperation({action:"draft",answers:{q1:{html:"unsafe"}}}));
 });
 test("isolated PostgreSQL proves cross-client learning transactions and durable jobs",{timeout:120000},async t=> {
@@ -59,7 +59,7 @@ test("isolated PostgreSQL proves cross-client learning transactions and durable 
     const url=`postgres://life_fixture:isolated-test-only@127.0.0.1:${port}/learning_fixture`;
     sql=postgres(url,{max:6,prepare:false,onnotice:()=>{}});second=postgres(url,{max:6,prepare:false,onnotice:()=>{}});
     let now=new Date("2026-10-04T04:00:00Z");let calls=0;let mode="normal";const pending=new Map<string,JobInput>();let completePending=false;let release:(()=>void)|null=null;let cancellations=0;
-    const provider:Provider={create:async(_m,input)=>{calls++;if(mode==="unavailable")throw new ProviderError("model_unavailable");if(mode==="unknown")throw new ProviderError("unknown");if(mode==="hold")await new Promise<void>(resolve=>{release=resolve;});if(mode==="invalid")return {response:output({words:[],questions:[]}),requestId:"fixture-request"};if(mode==="pending"){const id=randomUUID();pending.set(id,input);return {response:{id,status:"queued"},requestId:"fixture-request"};}return {response:tutor(input),requestId:"fixture-request"};},retrieve:async id=>completePending?tutor(pending.get(id)!):{id,status:"in_progress"},cancel:async()=>{cancellations++;}};
+    const provider:Provider={create:async(_m,input)=>{assert.equal(_m,"openrouter/free");calls++;if(mode==="unavailable")throw new ProviderError("model_unavailable");if(mode==="unknown")throw new ProviderError("unknown");if(mode==="hold")await new Promise<void>(resolve=>{release=resolve;});if(mode==="invalid")return {response:output({words:[],questions:[]}),requestId:"fixture-request"};if(mode==="pending"){const id=randomUUID();pending.set(id,input);return {response:{id,status:"queued"},requestId:"fixture-request"};}return {response:tutor(input),requestId:"fixture-request"};},retrieve:async id=>completePending?tutor(pending.get(id)!):{id,status:"in_progress"},cancel:async()=>{cancellations++;}};
     const reset=async()=>{await sql!.unsafe("DROP SCHEMA public CASCADE; CREATE SCHEMA public");now=new Date("2026-10-04T04:00Z");calls=0;mode="normal";pending.clear();completePending=false;release=null;cancellations=0;};
     const clients=()=>[createLearningService(sql!,provider,()=>now),createLearningService(second!,provider,()=>now)] as const;
     const finish=async(service:ReturnType<typeof createLearningService>,a:Activity)=>{for(const q of a.questions)a=activity(await service.execute({action:"answer",activityId:a.id,revision:a.revision,questionId:q.id,answer:"valid alternative",key:randomUUID()}));return activity(await service.execute({action:"finish",activityId:a.id,revision:a.revision}));};
@@ -143,14 +143,14 @@ test("isolated PostgreSQL proves cross-client learning transactions and durable 
     });
     await t.test("model availability, unknown outcomes, durable IDs and explicit overrides preserve saved activity",async()=> {
       await reset();const [web]=clients();mode="unavailable";let a=activity(await web.execute({action:"start",kind:"daily"}));assert.equal(a.job?.status,"failed");const id=a.id;
-      mode="normal";a=activity(await web.execute({action:"retry",activityId:id,model:"gpt-6-sol"}));assert.equal(a.id,id);assert.equal(a.words.length,3);
+      mode="normal";a=activity(await web.execute({action:"retry",activityId:id,model:"openrouter/free"}));assert.equal(a.id,id);assert.equal(a.words.length,3);
       now=new Date("2026-10-05T04:00Z");mode="unknown";a=activity(await web.execute({action:"start",kind:"daily"}));assert.equal(a.job?.status,"unknown");const before=calls;
       const retry=await web.execute({action:"retry",activityId:a.id});assert.ok(!retry.ok&&retry.code==="unknown_outcome");assert.equal(calls,before);
       const [j]=await sql!`SELECT prompt_version,schema_version,input_revision FROM korean_jobs WHERE activity_id=${a.id}`;assert.equal(j.prompt_version,"korean-v1");assert.equal(j.schema_version,"korean-v1");
     });
     await t.test("daily budget reservations serialize simultaneous practice across clients",async()=> {
       await reset();const [web,mobile]=clients();const words=CATALOG.slice(0,3).map(w=>w.id);success(await web.execute({action:"import",materialIds:words,confirm:true}));
-      const estimate=reservationTokens("gpt-6-luna",{plan:planActivity("quiz",words,[]),kind:"quiz"});
+      const estimate=reservationTokens("openrouter/free",{plan:planActivity("quiz",words,[]),kind:"quiz"});
       success(await web.execute({action:"settings",settings:{dailyTokenBudget:estimate+1000}}));mode="pending";
       const r=await Promise.all([web.execute({action:"start",kind:"quiz",key:randomUUID()}),mobile.execute({action:"start",kind:"quiz",key:randomUUID()})]);assert.equal(r.filter(x=>activity(x).job?.status==="blocked").length,1);assert.equal(calls,1);
       const dashboard=success(await web.execute({action:"dashboard"})).dashboard!;assert.equal(dashboard.usage,0);assert.ok(dashboard.usage<=dashboard.budget);
@@ -195,7 +195,7 @@ test("isolated PostgreSQL proves cross-client learning transactions and durable 
       const resumed=createLearningService(second!,creditProvider,()=>now);
       now=new Date(now.getTime()+5000);
       const failed=activity(await resumed.execute({action:"activity",activityId:a.id}));
-      assert.equal(failed.job?.status,"failed");assert.match(failed.job!.error!,/quota or credits are exhausted/);
+      assert.equal(failed.job?.status,"failed");assert.match(failed.job!.error!,/quota is exhausted/);
       const [usage]=await sql!`SELECT tokens,actual_tokens FROM korean_usage WHERE job_id=${a.job!.id}`;
       assert.equal(usage.tokens,0);assert.equal(usage.actual_tokens,0);
       now=new Date(now.getTime()+31000);await resumed.execute({action:"activity",activityId:a.id});assert.equal(calls,1);
@@ -240,6 +240,19 @@ test("isolated PostgreSQL proves cross-client learning transactions and durable 
       const current=activity(await mobile.execute({action:"activity",activityId:row.id}));assert.equal(current.job?.status,"unknown");assert.equal(calls,1);
       release!();assert.equal(activity(await started).status,"ready");assert.equal(calls,1);
     });
+    await t.test("legacy settings and saved job inputs move to the free router",async()=> {
+      await reset(); const [web]=clients(); mode="invalid";
+      const a=activity(await web.execute({action:"start",kind:"daily"}));
+      await sql!`UPDATE korean_profiles SET settings=jsonb_set(settings,'{model}','"gpt-6-luna"'::jsonb)`;
+      await sql!`UPDATE korean_jobs SET model='gpt-6-luna' WHERE activity_id=${a.id}`;
+      mode="normal";
+      const resumed=activity(await web.execute({action:"retry",activityId:a.id}));
+      assert.equal(resumed.status,"ready"); assert.deepEqual(resumed.scope,a.scope);
+      const dashboard=success(await web.execute({action:"dashboard"})).dashboard!;
+      assert.equal(dashboard.settings.model,"openrouter/free");
+      const [override]=await sql!`SELECT previous_model,next_model FROM korean_model_overrides`;
+      assert.equal(override.previous_model,"gpt-6-luna"); assert.equal(override.next_model,"openrouter/free");
+    });
     await t.test("invalid generations stop immediately and explicit retries preserve scope and confirmed usage",async()=> {
       await reset();const [web]=clients();mode="invalid";let a=activity(await web.execute({action:"start",kind:"daily"}));const scope=[...a.scope];
       assert.equal(a.job?.status,"failed");assert.equal(calls,1);
@@ -249,8 +262,8 @@ test("isolated PostgreSQL proves cross-client learning transactions and durable 
       const failed=success(await web.execute({action:"dashboard"})).dashboard!;
       assert.equal(failed.introducedCount,0);assert.equal(failed.usage,1500);
       const retry=await web.execute({action:"retry",activityId:a.id});assert.ok(!retry.ok&&retry.code==="retry_limit");
-      mode="normal";a=activity(await web.execute({action:"retry",activityId:a.id,model:"gpt-6-sol"}));assert.equal(a.words.length,3);assert.deepEqual(a.scope,scope);
-      const [overrides]=await sql!`SELECT previous_model,next_model FROM korean_model_overrides`;assert.equal(overrides.previous_model,"gpt-6-luna");assert.equal(overrides.next_model,"gpt-6-sol");
+      mode="normal";a=activity(await web.execute({action:"retry",activityId:a.id,model:"openrouter/free"}));assert.equal(a.words.length,3);assert.deepEqual(a.scope,scope);
+      const [overrides]=await sql!`SELECT previous_model,next_model FROM korean_model_overrides`;assert.equal(overrides.previous_model,"openrouter/free");assert.equal(overrides.next_model,"openrouter/free");
     });
     await t.test("exhausted catalog stays recoverably unavailable; expired generation releases unseen words safely",async()=> {
       await reset();let [web]=clients();success(await web.execute({action:"import",materialIds:CATALOG.slice(0,-2).map(w=>w.id),confirm:true}));const unavailable=await web.execute({action:"start",kind:"daily"});assert.ok(!unavailable.ok&&unavailable.code==="content_unavailable");

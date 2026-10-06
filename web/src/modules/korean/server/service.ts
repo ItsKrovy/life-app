@@ -3,7 +3,7 @@ import type postgres from "postgres";
 import { DEFAULT_SETTINGS, MODEL_CHOICES, type Activity, type Dashboard, type Feedback, type Kind, type KoreanResult, type ModelId, type Operation, type Settings } from "../lib/types";
 import { addDays, applyPending, civilDate, grade, periods, reminderInstant, validTimezone } from "../lib/periods";
 import { CATALOG, CONCEPTS, planActivity, type Content, type Guidance, type Plan } from "./catalog";
-import { openaiProvider, providerFailure, PROVIDER_TIMEOUT_MS, ProviderError, reservationTokens, validateOutput, type GradingInput, type JobInput, type Provider, type ProviderResponse } from "./provider";
+import { openrouterProvider, providerFailure, PROVIDER_TIMEOUT_MS, ProviderError, reservationTokens, validateOutput, type GradingInput, type JobInput, type Provider, type ProviderResponse } from "./provider";
 import { KOREAN_SCHEMA_SQL } from "./schema-init";
 
 type Tx = postgres.TransactionSql;
@@ -60,7 +60,7 @@ export function safeActivity(a: Row, jobs: Job[], now: Date): Activity {
     job: job ? { id: job.id, status: job.status, error: job.error, retryAt: iso(job.retry_at), model: job.model, attempts: job.attempts } : null,
   };
 }
-export function createLearningService(sql: postgres.Sql, provider: Provider = openaiProvider, clock: () => Date = () => new Date()) {
+export function createLearningService(sql: postgres.Sql, provider: Provider = openrouterProvider, clock: () => Date = () => new Date()) {
   let ready: Promise<void> | null = null;
   async function initialize() {
     if (!ready) ready = (async () => {
@@ -87,7 +87,7 @@ export function createLearningService(sql: postgres.Sql, provider: Provider = op
   }
   async function owner(tx: Tx): Promise<Profile> {
     const [p] = await tx<Profile[]>`SELECT * FROM korean_profiles WHERE singleton=1 FOR UPDATE`;
-    const settings = applyPending(p.settings, clock());
+    const settings = applyPending({ ...p.settings, model: DEFAULT_SETTINGS.model }, clock());
     if (JSON.stringify(settings) !== JSON.stringify(p.settings)) await tx`UPDATE korean_profiles SET settings=${tx.json(settings)} WHERE singleton=1`;
     p.settings = settings;
     return p;
@@ -321,6 +321,12 @@ export function createLearningService(sql: postgres.Sql, provider: Provider = op
       if (j.lease_until && j.lease_until>now || j.retry_at && j.retry_at>now) return null;
       if (j.status === "dispatching" && !j.provider_id) { await tx`UPDATE korean_jobs SET status='unknown',error='Provider acceptance is uncertain. Saved work is preserved; operator reconciliation is required.' WHERE id=${j.id}`; return null; }
       if (j.status === "queued") {
+        // Route legacy saved inputs through the free router; preserve their lesson scope.
+        if (j.model !== DEFAULT_SETTINGS.model) {
+          await tx`INSERT INTO korean_model_overrides(id,owner_id,job_id,previous_model,next_model) VALUES(${randomUUID()},${p.owner_id},${j.id},${j.model},${DEFAULT_SETTINGS.model})`;
+          await tx`UPDATE korean_jobs SET model=${DEFAULT_SETTINGS.model} WHERE id=${j.id}`;
+          j.model = DEFAULT_SETTINGS.model;
+        }
         const estimate=reservationTokens(j.model,j.input); const date=civilDate("UTC",now);
         // Completed/rejected attempts cannot leave an estimated charge behind.
         // Only the current unsettled dispatch reserves capacity; usage is actual.
@@ -329,7 +335,7 @@ export function createLearningService(sql: postgres.Sql, provider: Provider = op
           coalesce(sum(u.actual_tokens),0)::int AS actual
           FROM korean_usage u JOIN korean_jobs j ON j.id=u.job_id WHERE u.owner_id=${p.owner_id} AND u.budget_date=${date}`;
         const cap=Math.min(p.settings.dailyTokenBudget,Number(process.env.KOREAN_MAX_DAILY_TOKENS)||200000);
-        if (used.total+estimate>cap) { await tx`UPDATE korean_jobs SET status='blocked',error=${`This app's daily token allowance cannot fit this request (${used.actual} confirmed tokens used; ${used.total-used.actual} reserved for pending requests; ${estimate} needed; limit ${cap}). This is separate from OpenAI billing. Increase the allowance in Korean Settings or retry after UTC midnight.`} WHERE id=${j.id}`; return null; }
+        if (used.total+estimate>cap) { await tx`UPDATE korean_jobs SET status='blocked',error=${`This app's daily token allowance cannot fit this request (${used.actual} confirmed tokens used; ${used.total-used.actual} reserved for pending requests; ${estimate} needed; limit ${cap}). OpenRouter free-model rate limits apply separately. Increase the allowance in Korean Settings or retry after UTC midnight.`} WHERE id=${j.id}`; return null; }
         await tx`INSERT INTO korean_usage(id,owner_id,job_id,attempt,budget_date,tokens) VALUES(${randomUUID()},${p.owner_id},${j.id},${j.attempts+1},${date},${estimate})`;
         j.attempts++;
       }
@@ -391,7 +397,7 @@ export function createLearningService(sql: postgres.Sql, provider: Provider = op
         const unknown=e.code==="unknown" && !knownId;
         const transient=["rate_limit","network"].includes(e.code);
         const status=unknown ? "unknown" : knownId && e.code==="network" ? "running" : transient && j.attempts<3 ? (["network","unknown"].includes(e.code) && knownId ? "running" : "queued") : "failed";
-        const messages: Record<string,string>={ configuration:"OpenAI is not configured or access is denied. Progress is saved.", quota:"OpenAI rejected the request because this API project's quota or credits are exhausted. Check the API key's project and billing. Progress is saved.", model_unavailable:"This saved model is unavailable. Choose an explicit model override to retry.", rate_limit:"OpenAI rate limit. Saved work will retry after a short delay.", unknown:"The tutor connection timed out or was interrupted before a response ID arrived. Saved work is preserved; the request ID must be reconciled before another request.", invalid_output:"The tutor returned an invalid lesson or feedback. Retry this saved operation.", network:"Tutor connection interrupted. Saved work is preserved.", provider_failed:"Tutor operation failed. Retry the same saved work.", rejected:"OpenAI rejected the request." };
+        const messages: Record<string,string>={ configuration:"OpenRouter is not configured or access is denied. Set OPENROUTER_API_KEY on the backend. Progress is saved.", quota:"OpenRouter rejected the request because this key's quota is exhausted. Check its free-model request allowance. Progress is saved.", model_unavailable:"This saved model is unavailable. Choose an explicit model override to retry.", rate_limit:"OpenRouter rate limit. Saved work will retry after a short delay.", unknown:"The tutor connection timed out or was interrupted before a response ID arrived. Saved work is preserved; the request ID must be reconciled before another request.", invalid_output:"The tutor returned an invalid lesson or feedback. Retry this saved operation.", network:"Tutor connection interrupted. Saved work is preserved.", provider_failed:"Tutor operation failed. Retry the same saved work.", rejected:"OpenRouter rejected the request." };
         const message = (messages[e.code] ?? "Tutor unavailable. Saved work is preserved.") + (e.detail ? ` ${e.detail}` : "");
         await tx`UPDATE korean_jobs SET status=${status},error=${message},lease_until=NULL,retry_at=${new Date(clock().getTime()+e.retrySeconds*1000)},provider_request_id=coalesce(${e.requestId ?? requestId},provider_request_id),provider_id=${status==="queued" ? null : knownId} WHERE id=${j.id}`;
         if(response?.usage) {

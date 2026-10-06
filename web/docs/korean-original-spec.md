@@ -1,3 +1,5 @@
+> Historical specification: provider/model requirements below are superseded by the OpenRouter free-router implementation documented in [korean-learning.md](korean-learning.md).
+
 # Korean Learning Feature — Life App Implementation Specification
 
 Repository context reviewed on **2026-10-04**. This is a handoff for a future implementation session. Read this document, `rules.md`, and applicable `AGENTS.md` files, then inspect the current code before implementing. Paths and architecture below describe this checkout; deployment readiness must be checked separately. Implement the feature in this repository, with working shared persistence and both clients.

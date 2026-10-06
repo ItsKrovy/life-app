@@ -30,9 +30,14 @@ function schema(input: JobInput): unknown {
     items: obj({ questionId: { type: "string", enum: input.questions.map(q => q.id) }, corrected: str, explanation: str, suggestion: str, points: { type: "number", minimum: 0, maximum: 10 }, flawed: { type: "boolean" } }) }, strengths: str, mistakes: str, reviewPlan: str });
 }
 export function requestBody(model: ModelId, input: JobInput) {
-  return { model, background: false, store: false, reasoning: { effort: "low" }, max_output_tokens: OUTPUT_LIMIT,
-    instructions: TUTOR + ("plan" in input ? " Generate the exact backend-selected reviewed prompts and examples. Explain usage briefly in English only: do not include Hangul or romanized Korean in explanations. Preserve each question and word ID in order. Supporting Korean must use only the exact supplied examples. Do not emit solutions for questions." : " Grade only these saved answers using these private rubrics. Return brief, focused strengths, mistakes and a next-week review plan. Do not invent concepts. For a correct spelling/spacing variant, accept it and explain the variant."),
-    input: JSON.stringify(input), text: { format: { type: "json_schema", name: "korean_v1", strict: true, schema: schema(input) } },
+  if (model !== "openrouter/free") throw new ProviderError("model_unavailable");
+  return { model, max_tokens: OUTPUT_LIMIT, stream: false,
+    provider: { require_parameters: true, max_price: { prompt: 0, completion: 0 } },
+    messages: [
+      { role: "system", content: TUTOR + ("plan" in input ? " Generate the exact backend-selected reviewed prompts and examples. Explain usage briefly in English only: do not include Hangul or romanized Korean in explanations. Preserve each question and word ID in order. Supporting Korean must use only the exact supplied examples. Do not emit solutions for questions." : " Grade only these saved answers using these private rubrics. Return brief, focused strengths, mistakes and a next-week review plan. Do not invent concepts. For a correct spelling/spacing variant, accept it and explain the variant.") },
+      { role: "user", content: JSON.stringify(input) },
+    ],
+    response_format: { type: "json_schema", json_schema: { name: "korean_v1", strict: true, schema: schema(input) } },
   };
 }
 /** Conservative UTF-8 byte upper bound for input plus output tokens, not a dollar estimate. */
@@ -40,31 +45,42 @@ export function reservationTokens(model: ModelId, input: JobInput): number {
   return new TextEncoder().encode(JSON.stringify(requestBody(model, input))).length + OUTPUT_LIMIT + 1000;
 }
 export interface Provider { create(model: ModelId, input: JobInput, requestKey: string): Promise<{ response: ProviderResponse; requestId: string | null }>; retrieve(id: string): Promise<ProviderResponse>; cancel(id: string): Promise<void>; remove?(id: string): Promise<void> }
-async function call(path: string, method: string, body?: unknown, requestKey?: string): Promise<{ response: ProviderResponse; requestId: string | null }> {
-  const key = process.env.OPENAI_API_KEY?.trim();
+async function call(body: unknown, requestKey: string): Promise<{ response: ProviderResponse; requestId: string | null }> {
+  const key = process.env.OPENROUTER_API_KEY?.trim();
   if (!key || key === "your_key_here") throw new ProviderError("configuration");
   let response: Response;
   try {
-    response = await fetch("https://api.openai.com/v1/responses" + path, { method,
-      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", ...(requestKey ? { "X-Client-Request-Id": requestKey } : {}) },
-      ...(body ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
+    response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "X-Client-Request-Id": requestKey },
+      body: JSON.stringify(body), signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
     });
-  } catch { throw new ProviderError(method === "POST" && !path ? "unknown" : "network"); }
+  } catch { throw new ProviderError("unknown"); }
   const requestId = response.headers.get("x-request-id");
-  if (!response.ok) {
-    const payload = await response.json().catch(() => null) as { error?: ProviderResponse["error"] } | null;
+  const payload = await response.json().catch(() => null) as {
+    id?: string; error?: ProviderResponse["error"];
+    choices?: { finish_reason?: string; message?: { content?: string | null } }[];
+    usage?: { prompt_tokens: number; completion_tokens: number };
+  } | null;
+  if (!response.ok || payload?.error) {
     const failure = providerFailure(payload?.error);
-    const code = failure !== "provider_failed" ? failure : response.status === 429 ? "rate_limit" : response.status === 401 || response.status === 403 ? "configuration" : response.status === 404 ? "model_unavailable" : response.status >= 500 ? method === "POST" && !path ? "unknown" : "network" : "rejected";
+    const code = failure !== "provider_failed" ? failure : response.status === 402 ? "quota" : response.status === 429 ? "rate_limit" : response.status === 401 || response.status === 403 ? "configuration" : response.status === 404 ? "model_unavailable" : response.status >= 500 ? "unknown" : "rejected";
     const detail = typeof payload?.error?.message === "string" ? payload.error.message.replaceAll(key, "[redacted]").slice(0, 500) : null;
     throw new ProviderError(code, Math.min(3600, Math.max(10, Number(response.headers.get("retry-after")) || 30)), requestId, detail);
   }
-  try { return { response: await response.json() as ProviderResponse, requestId }; } catch { throw new ProviderError("unknown", 30, requestId); }
+  if (!payload?.id || !Array.isArray(payload.choices)) throw new ProviderError("unknown", 30, requestId);
+  const choice = payload.choices[0];
+  return { requestId, response: {
+    id: payload.id, status: choice?.finish_reason === "stop" && typeof choice.message?.content === "string" ? "completed" : "incomplete",
+    output: [{ type: "message", content: [{ type: "output_text", text: choice?.message?.content ?? "" }] }],
+    ...(payload.usage ? { usage: { input_tokens: payload.usage.prompt_tokens, output_tokens: payload.usage.completion_tokens } } : {}),
+  } };
 }
-export const openaiProvider: Provider = {
-  create: (model, input, key) => call("", "POST", requestBody(model, input), key),
-  retrieve: async id => (await call("/" + encodeURIComponent(id), "GET")).response,
-  cancel: async id => { await call("/" + encodeURIComponent(id) + "/cancel", "POST"); },
-  remove: async id => { await call("/" + encodeURIComponent(id), "DELETE"); },
+export const openrouterProvider: Provider = {
+  create: (model, input, key) => call(requestBody(model, input), key),
+  // Chat completions cannot retrieve stored output. Legacy responses require explicit retry.
+  retrieve: async () => { throw new ProviderError("model_unavailable"); },
+  cancel: async () => {},
 };
 function object(value: unknown): Record<string, unknown> { if (!value || typeof value !== "object" || Array.isArray(value)) throw new ProviderError("invalid_output"); return value as Record<string, unknown>; }
 function textField(v: unknown): string { if (typeof v !== "string" || !v.trim() || v.length > 1200) throw new ProviderError("invalid_output"); return v; }

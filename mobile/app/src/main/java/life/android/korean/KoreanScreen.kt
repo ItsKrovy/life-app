@@ -31,7 +31,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 private val sections = listOf("daily", "weekly", "playground", "history", "settings")
-val koreanModels = listOf("gpt-6-luna" to "GPT-6 Luna", "gpt-6-sol" to "GPT-6 Sol", "gpt-6-astra" to "GPT-6 Astra")
+val koreanModels = listOf("openrouter/free" to "OpenRouter Free (automatic)")
 private fun title(value: String) = value.replace('_', ' ').replaceFirstChar { it.uppercase() }
 private fun whenText(value: String, zone: String) = runCatching { Instant.parse(value).atZone(ZoneId.of(zone)).format(DateTimeFormatter.ofPattern("MMM d, HH:mm")) }.getOrDefault(value)
 
@@ -60,7 +60,7 @@ private fun whenText(value: String, zone: String) = runCatching { Instant.parse(
         state.error?.let { error -> item { LifeCard { Text(error, color = lifeColors.bad); Muted("Saved work is preserved. Refresh to reconcile before retrying.") } } }
         if (d == null) item { Muted(if (state.busy) "Loading your saved learning space…" else "Connect to the learning backend to begin. Local drafts never replace official progress.") }
         if (d != null) {
-            item { LifeCard { Eyebrow("YOUR PROGRESS"); Text("${d.completedLessons} lessons · ${d.introducedCount} introduced words", color = lifeColors.text); Muted("${d.settings.timezone} · Future model: ${koreanModels.find { it.first == d.settings.model }?.second}"); Muted("${d.usage} / ${d.budget} tokens today (UTC). API billing is separate from ChatGPT.") } }
+            item { LifeCard { Eyebrow("YOUR PROGRESS"); Text("${d.completedLessons} lessons · ${d.introducedCount} introduced words", color = lifeColors.text); Muted("${d.settings.timezone} · Future model: ${koreanModels.find { it.first == d.settings.model }?.second}"); Muted("${d.usage} / ${d.budget} tokens today (UTC). Free models are selected automatically.") } }
             if (section in listOf("daily", "weekly") && a == null) item {
                 LifeCard {
                     Text(if (section == "daily") "Three words. Three exercises." else "This week's check-in", color = lifeColors.text, fontWeight = FontWeight.SemiBold)
@@ -88,7 +88,7 @@ private fun whenText(value: String, zone: String) = runCatching { Instant.parse(
                         Muted(job.error ?: "Tutor is working. You can leave and resume this saved activity.", maxLines = 8)
                         if (job.status in listOf("failed", "blocked", "unknown")) {
                             OutlinedButton(enabled = !state.busy && job.status != "unknown", onClick = { vm.koreanAction(KoreanOperation("retry", activityId = a.id)) }) { Text("Retry saved operation") }
-                            if (job.status != "unknown") { Muted("Explicit model override (may change cost):"); koreanModels.forEach { (id, name) -> OutlinedButton(enabled = !state.busy, onClick = { vm.koreanAction(KoreanOperation("retry", activityId = a.id, model = id)) }) { Text(name) } } }
+                            if (job.status != "unknown") { Muted("Retry with the free router:"); koreanModels.forEach { (id, name) -> OutlinedButton(enabled = !state.busy, onClick = { vm.koreanAction(KoreanOperation("retry", activityId = a.id, model = id)) }) { Text(name) } } }
                         }
                     }
                 } }
@@ -163,7 +163,7 @@ private fun whenText(value: String, zone: String) = runCatching { Instant.parse(
         Text("Learning settings", color = lifeColors.text, fontWeight = FontWeight.SemiBold)
         OutlinedTextField(value = s.timezone, onValueChange = { s = s.copy(timezone = it) }, label = { Text("IANA timezone") }, modifier = Modifier.fillMaxWidth())
         TextButton(onClick = { s = s.copy(timezone = ZoneId.systemDefault().id) }) { Text("Use this device's timezone") }
-        Muted("Future model (API access required):")
+        Muted("Future model:")
         koreanModels.forEach { (id, name) -> Row { RadioButton(selected = s.model == id, onClick = { s = s.copy(model = id) }); Text(name, color = lifeColors.text, modifier = Modifier.padding(top = 12.dp)) } }
         OutlinedTextField(value = s.openingDay.toString(), onValueChange = { s = s.copy(openingDay = it.toIntOrNull() ?: 0) }, label = { Text("Exam opens (1 Monday … 7 Sunday)") }, modifier = Modifier.fillMaxWidth())
         for ((name, value) in listOf("Daily reminder" to s.dailyTime, "Weekly reminder" to s.weeklyTime, "Quiet hours begin" to s.quietStart, "Quiet hours end" to s.quietEnd)) OutlinedTextField(value = value, onValueChange = { next -> s = when (name) { "Daily reminder" -> s.copy(dailyTime = next); "Weekly reminder" -> s.copy(weeklyTime = next); "Quiet hours begin" -> s.copy(quietStart = next); else -> s.copy(quietEnd = next) } }, label = { Text("$name (HH:mm)") }, modifier = Modifier.fillMaxWidth())
@@ -182,7 +182,7 @@ private fun whenText(value: String, zone: String) = runCatching { Instant.parse(
         }
         OutlinedButton(enabled = !busy && words.isNotEmpty(), onClick = { importWords(words.toList()) }) { Text("Confirm reviewed imports") }
         HorizontalDivider()
-        Muted("The tutor receives relevant questions, taught material and your answers. Private rubrics stay on the backend. OpenAI background responses are stored for recovery. Provider and database backup retention apply.", maxLines = 12)
+        Muted("The tutor receives relevant questions, taught material and your answers. Private rubrics stay on the backend. OpenRouter routes requests to available free providers. Provider and database backup retention apply.", maxLines = 12)
         OutlinedButton(enabled = !busy, onClick = export) { Text("Export learning history") }
         TextButton(enabled = !busy, onClick = delete) { Text("Delete Korean learning data", color = lifeColors.bad) }
     }

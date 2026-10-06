@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 
 @Serializable data class KoreanSettings(
     val timezone: String = "Asia/Ulaanbaatar", val pendingTimezone: String? = null, val timezoneEffectiveAt: String? = null,
-    val model: String = "gpt-6-luna", val romanization: Boolean = false,
+    val model: String = "openrouter/free", val romanization: Boolean = false,
     val dailyTime: String = "19:00", val weeklyTime: String = "19:00", val openingDay: Int = 7,
     val pendingOpeningDay: Int? = null, val openingEffectiveAt: String? = null,
     val reminders: Boolean = false, val reminderDeviceId: String? = null, val quietStart: String = "22:00", val quietEnd: String = "08:00", val dailyTokenBudget: Int = 60000,

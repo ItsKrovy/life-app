@@ -6,7 +6,7 @@ import { CATALOG, planActivity } from '../src/modules/korean/server/catalog';
 
 const words=CATALOG.slice(0,3);
 const plan=planActivity('daily',words.map(w=>w.id),['concept:hangul','concept:copula']);
-const baseActivity:Activity={id:'11111111-1111-4111-8111-111111111111',kind:'daily',periodKey:'2026-10-04',timezone:'Asia/Ulaanbaatar',opensAt:'2026-10-03T16:00:00Z',expiresAt:'2099-10-04T16:00:00Z',status:'ready',model:'gpt-6-luna',revision:0,words,concepts:plan.content.concepts,questions:plan.content.questions,scope:plan.scope,note:'UI fixture — exactly three reviewed words.',draft:{answers:{},revision:0},feedback:[],revealed:{},completedAt:null,sealedAt:null,points:null,maximumPoints:null,percentage:null,grade:null,strengths:'',mistakes:'',reviewPlan:'',readOnly:false,job:null};
+const baseActivity:Activity={id:'11111111-1111-4111-8111-111111111111',kind:'daily',periodKey:'2026-10-04',timezone:'Asia/Ulaanbaatar',opensAt:'2026-10-03T16:00:00Z',expiresAt:'2099-10-04T16:00:00Z',status:'ready',model:'openrouter/free',revision:0,words,concepts:plan.content.concepts,questions:plan.content.questions,scope:plan.scope,note:'UI fixture — exactly three reviewed words.',draft:{answers:{},revision:0},feedback:[],revealed:{},completedAt:null,sealedAt:null,points:null,maximumPoints:null,percentage:null,grade:null,strengths:'',mistakes:'',reviewPlan:'',readOnly:false,job:null};
 const dashboard:Dashboard={ownerId:'22222222-2222-4222-8222-222222222222',generation:0,settings:DEFAULT_SETTINGS,catalog:CATALOG.map(w=>({id:w.id,hangul:w.hangul,meaning:w.meaning})),dateKey:'2026-10-04',weekKey:'2026-09-28',daily:null,weekly:null,weeklyAvailable:true,weeklyOpensAt:'2026-10-03T16:00:00Z',introducedCount:0,completedLessons:0,usage:0,budget:60000,nextDailyReminder:'2099-10-04T11:00:00Z',nextWeeklyReminder:'2099-10-04T11:00:00Z',serverTime:'2026-10-04T04:00:00Z'};
 
 test.beforeEach(async({context})=>{
@@ -52,7 +52,7 @@ for(const size of [{name:'desktop',width:1280,height:1000},{name:'phone',width:3
     await expect(page.getByText('Solution:',{exact:false})).toContainText('물');
     await page.getByRole('link',{name:'Settings',exact:true}).last().click();
     await expect(page.getByRole('heading',{name:'Learning settings',exact:true})).toBeVisible();
-    await expect(page.getByLabel('Future model',{exact:true})).toHaveValue('gpt-6-luna');
+    await expect(page.getByLabel('Future model',{exact:true})).toHaveValue('openrouter/free');
     await expect(page.getByRole('button',{name:'Delete learning data'})).toBeVisible();
     await page.getByRole('button',{name:'Delete learning data'}).click();
     await expect(page.getByRole('dialog')).toBeVisible();
@@ -65,7 +65,7 @@ for(const size of [{name:'desktop',width:1280,height:1000},{name:'phone',width:3
 
 test('pending Korean jobs stay idle until manual refresh or a quarter-hour', async ({page}) => {
   const activity:Activity={...structuredClone(baseActivity),status:'generating',questions:[],
-    job:{id:'pending-job',status:'running',error:null,retryAt:null,model:'gpt-6-luna',attempts:1}};
+    job:{id:'pending-job',status:'running',error:null,retryAt:null,model:'openrouter/free',attempts:1}};
   let requests=0;
   await page.route('**/_serverFn/**',async route=>{
     const name=Buffer.from(new URL(route.request().url()).pathname.split('/').pop()!,'base64url').toString();

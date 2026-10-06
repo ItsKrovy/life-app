@@ -12,11 +12,11 @@ import java.util.concurrent.TimeUnit
 
 class KoreanTest {
     private fun dashboard(settings: KoreanSettings = KoreanSettings(reminders = true), daily: KoreanActivity? = null, weekly: KoreanActivity? = null) = KoreanDashboard("fixture", 0, settings, dateKey = "2026-10-04", weekKey = "2026-09-28", daily = daily, weekly = weekly, weeklyAvailable = true, weeklyOpensAt = "2026-10-03T16:00:00Z", introducedCount = 3, completedLessons = 1, usage = 0, budget = 60000, nextDailyReminder = "2026-10-04T11:00:00Z", nextWeeklyReminder = "2026-10-04T11:00:00Z", serverTime = "2026-10-04T00:00:00Z")
-    private fun activity(kind: String, key: String, status: String) = KoreanActivity("fixture", kind, key, "Asia/Ulaanbaatar", "2026-10-03T16:00:00Z", "2026-10-04T16:00:00Z", status, "gpt-6-luna")
+    private fun activity(kind: String, key: String, status: String) = KoreanActivity("fixture", kind, key, "Asia/Ulaanbaatar", "2026-10-03T16:00:00Z", "2026-10-04T16:00:00Z", status, "openrouter/free")
     @Test fun learningApiUsesExistingMobileSecretHeaderAndSeparateContract() {
         val server = MockWebServer(); server.start()
         try {
-            server.enqueue(MockResponse().setResponseCode(200).setBody("""{"ok":true,"activity":{"id":"saved","kind":"weekly","periodKey":"2026-09-28","timezone":"Asia/Ulaanbaatar","opensAt":"2026-10-03T16:00:00Z","expiresAt":"2026-10-04T16:00:00Z","status":"grading","model":"gpt-6-luna","sealedAt":"2026-10-04T11:00:00Z","readOnly":true}}"""))
+            server.enqueue(MockResponse().setResponseCode(200).setBody("""{"ok":true,"activity":{"id":"saved","kind":"weekly","periodKey":"2026-09-28","timezone":"Asia/Ulaanbaatar","opensAt":"2026-10-03T16:00:00Z","expiresAt":"2026-10-04T16:00:00Z","status":"grading","model":"openrouter/free","sealedAt":"2026-10-04T11:00:00Z","readOnly":true}}"""))
             val result = KoreanApi(OkHttpClient()).operation(server.url("/").toString().trimEnd('/'), "fixture-secret", KoreanOperation("seal", activityId = "saved", revision = 2, key = "fixture-key", confirm = true))
             assertTrue(result.ok); assertTrue(result.activity!!.readOnly); assertEquals("grading", result.activity!!.status)
             val request = server.takeRequest(1, TimeUnit.SECONDS)!!

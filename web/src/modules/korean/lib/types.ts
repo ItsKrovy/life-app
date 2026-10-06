@@ -1,7 +1,5 @@
 export const MODEL_CHOICES = [
-  { id: "gpt-6-luna", label: "GPT-6 Luna" },
-  { id: "gpt-6-sol", label: "GPT-6 Sol" },
-  { id: "gpt-6-astra", label: "GPT-6 Astra" },
+  { id: "openrouter/free", label: "OpenRouter Free (automatic)" },
 ] as const;
 export type ModelId = typeof MODEL_CHOICES[number]["id"];
 export type Kind = "daily" | "weekly" | "quiz" | "review";
@@ -13,7 +11,7 @@ export type Settings = {
 };
 export const DEFAULT_SETTINGS: Settings = {
   timezone: "Asia/Ulaanbaatar", pendingTimezone: null, timezoneEffectiveAt: null,
-  model: "gpt-6-luna", romanization: false, dailyTime: "19:00", weeklyTime: "19:00",
+  model: "openrouter/free", romanization: false, dailyTime: "19:00", weeklyTime: "19:00",
   openingDay: 7, pendingOpeningDay: null, openingEffectiveAt: null,
   reminders: false, reminderDeviceId: null, quietStart: "22:00", quietEnd: "08:00", dailyTokenBudget: 60000,
 };

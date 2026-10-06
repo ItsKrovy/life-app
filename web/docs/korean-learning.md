@@ -25,7 +25,7 @@ The root `todo.md` is reserved for the next UI transition.
 ## Configuration and migration
 
 Configure backend-only `DATABASE_URL`, `APP_PASSWORD`, `MOBILE_SECRET`, and
-`OPENAI_API_KEY`. The example key is only `your_key_here`. Rotate the exposed key
+`OPENROUTER_API_KEY`. The example key is only `your_key_here`. Rotate the exposed key
 referenced in the original specification before using it. Do not put API keys in
 Android BuildConfig, public Vite variables, or browser storage.
 
@@ -50,11 +50,17 @@ Cold instances check the schema and catalog in two reads and skip setup when
 already installed. Initial catalog seeding uses one bulk insert. Normal reads do
 not repeat profile writes or deleted-data cleanup; cleanup runs on creation/deletion.
 
-The model allowlist is in `src/modules/korean/lib/types.ts`; the default remains
-`gpt-6-luna`, with explicit `gpt-6-sol` and `gpt-6-astra` choices. Activity models
-are saved, and blocked operations offer an explicit override with an audit record.
-No automatic model substitution occurs. Documentation is not evidence of this
-API project's model access: check those permissions before release.
+The model allowlist is in `src/modules/korean/lib/types.ts`. The only option is
+`openrouter/free`, OpenRouter's [free model router](https://openrouter.ai/docs/guides/routing/routers/free-router).
+It automatically selects an available free model supporting structured output.
+Requests also enforce zero prompt/completion pricing; there is no paid fallback.
+Existing profile preferences move to the free router on access. Legacy queued
+jobs keep their inputs and record the model change before dispatch. Completed
+history keeps its original model. Known legacy stored responses cannot be fetched
+from OpenAI anymore; they fail with an explicit retry option using the free router.
+Unknown outcomes still require operator reconciliation.
+Free-provider availability and OpenRouter's request limits apply separately from
+the app's token budget.
 
 `KOREAN_MAX_DAILY_TOKENS` defaults to 200,000. The learner preference defaults to
 60,000, and the lower limit wins. This is a token allowance, **not a dollar price
@@ -64,7 +70,7 @@ usage only. Pending/uncertain requests reserve capacity, but failed terminal
 attempts and cancelled terminal failures cannot leave stale estimated charges.
 Quota rejections settle to zero and stop immediately. Budget errors identify the
 app's allowance, confirmed usage, pending reservations, and required capacity;
-they are separate from OpenAI billing. Budget days are UTC so timezone
+they are separate from OpenRouter request limits. Budget days are UTC so timezone
 edits cannot reset them. Retries and Playground spend the same allowance. A
 durable owner/minute limit caps authenticated learning operations at 90/minute.
 
@@ -124,27 +130,20 @@ These rules are covered by DST and large timezone-shift database tests.
 
 ## Durable tutor operations and recovery
 
-The provider integration uses foreground Responses with [low reasoning effort](https://developers.openai.com/api/docs/guides/reasoning).
-Legacy saved jobs still follow the [Responses background guide](https://developers.openai.com/api/docs/guides/background)
-and [structured-output guide](https://developers.openai.com/api/docs/guides/structured-outputs).
-There is no new cron, general queue, coordinator alarm, or unattended job runner.
+The backend sends foreground requests to
+`https://openrouter.ai/api/v1/chat/completions` using a backend-only OpenRouter key.
+It sends system/user messages, a strict JSON schema, a 6,000 output-token limit,
+and requires compatible providers with zero prompt/completion pricing.
+No OpenAI API endpoint or key is used.
 
-1. Save the activity, immutable input, prompt/schema versions, and queued job.
-2. Atomically reserve usage and claim a 75-second dispatch lease. Provider I/O runs
-   outside transactions with a 45-second request timeout.
-3. Send `background: false, store: false, reasoning: { effort: "low" }`, validate
-   the returned response, and save it before returning the ready lesson or feedback.
-   The job UUID is also sent as `X-Client-Request-Id` for diagnosis.
-4. Authenticated activity/retry operations still reconcile legacy known background
-   responses. Clients poll only pending work. New foreground requests normally
-   finish in the initiating call. Weekly submission saves/seals first. Activity
-   mutations return dashboard updates in the same response, avoiding a second call.
-5. Validate and transactionally commit only if the input revision and deletion
-   generation still match. Invalid output and provider failures stop immediately
-   and offer explicit recovery of the saved scope. Quota/credit exhaustion is
-   distinct from temporary rate limits; only transient failures retry automatically.
-   Explicit model recovery is audited. Known rate limits honor a bounded `Retry-After` delay.
-
+Activities, immutable input, revisions and jobs are saved before dispatch.
+The service reserves usage under a 75-second lease, makes the request outside
+transactions with a 45-second timeout, then validates and saves the result.
+Chat completion output and token counts are normalized to the service's existing
+internal response format. Truncated/refused outputs fail validation.
+Deletion and revision fences still discard late results. Rate limits honor a
+bounded Retry-After delay; terminal errors preserve drafts for explicit retry.
+There is no new cron or unattended runner.
 A process lost between provider acceptance and saving its ID produces an
 **unknown outcome** after the lease expires. It never automatically dispatches a
 replacement. The UI preserves the saved activity and explains that operator
@@ -160,11 +159,9 @@ does not erase drafts or a sealed exam. A budget failure pauses the same operati
 until the allowance is increased or the UTC budget day changes. AI marking remains
 a learning aid, with visible ambiguity flags and saved review suggestions.
 
-After a legacy background result is durably saved, the backend attempts to delete
-its stored provider response. New foreground requests use `store: false`.
-Learning deletion best-effort cancels/deletes known outstanding responses;
-late responses are discarded and cleaned up. These cleanup calls can fail, and
-provider retention/abuse-monitoring policies and database backups still apply.
+OpenRouter chat completions provide no stored-output retrieval or cancellation
+in this integration. Learning deletion fences late results locally. OpenRouter,
+selected providers and database backup retention policies still apply.
 
 ## Privacy and client caching
 
@@ -256,7 +253,7 @@ the existing GitHub/Firebase workflow. Publishing was not performed by this loca
 implementation. No coordinator deployment is needed.
 
 Before production rollout, still perform: live provider/model access and foreground
-latency checks using a funded API key; Korean tutor-quality review with real valid
+latency checks using an OpenRouter API key; Korean tutor-quality review with real valid
 alternatives and speech levels; physical-device notification permission, exact/
 inexact delivery, quiet hours, snooze/reboot, and cold/warm intent tests; and a
 real web/phone cross-client session against the migrated backend. Automated tutor
