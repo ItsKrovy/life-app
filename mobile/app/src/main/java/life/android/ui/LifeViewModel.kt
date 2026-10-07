@@ -16,6 +16,9 @@ class LifeViewModel(private val container: AppContainer) : ViewModel() {
     val refreshing = container.repository.refreshing
     val notifier = container.notifier
     val prefs get() = container.prefs
+    val movies = container.movies
+    fun refreshMovies() { viewModelScope.launch { movies.refresh() } }
+    fun movieAction(operation: life.android.movies.MovieRequest) { viewModelScope.launch { movies.operation(operation) } }
     val korean = container.korean
     fun openKorean() { _tab.value = "korean" }
     fun refreshKorean() { viewModelScope.launch { korean.refresh() } }
@@ -36,6 +39,7 @@ class LifeViewModel(private val container: AppContainer) : ViewModel() {
     fun onResume() {
         container.repository.onResume()
         if (_tab.value == "korean") refreshKorean()
+        if (_tab.value == "movies") refreshMovies()
     }
 
     fun dismissToast() = container.repository.dismissToast()

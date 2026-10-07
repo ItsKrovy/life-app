@@ -229,7 +229,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
           </ModuleDataBoundary>
         </main>
       </div>
-      <nav aria-label="Mobile primary" className="v2-mobile-nav">
+      <nav aria-label="Mobile primary" className="v2-mobile-nav" style={{ gridTemplateColumns: `repeat(${modules.length + 1}, minmax(0, 1fr))` }}>
         {renderNav()}
       </nav>
       <SyncConflictDialog />

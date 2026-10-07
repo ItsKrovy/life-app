@@ -1,3 +1,4 @@
+import { handleMoviesMobile } from "@/modules/movies/lib/service.server";
 import { createFileRoute } from "@tanstack/react-router";
 import { documentsConfigured } from "@/lib/coordinator-client";
 import { secretsMatch } from "@/lib/secrets";
@@ -96,6 +97,7 @@ export const Route = createFileRoute("/api/kotlin")({
       POST: async ({ request }) => {
         const denied = authorize(request);
         if (denied) return denied;
+        if (new URL(request.url).searchParams.get("module") === "movies") return handleMoviesMobile(request);
         if (!documentsConfigured()) {
           return json({ error: "Database not configured" }, 503);
         }
