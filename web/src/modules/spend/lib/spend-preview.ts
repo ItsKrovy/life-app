@@ -1,12 +1,15 @@
-import { format } from "date-fns";
+import { addDays, format, isValid, parseISO, startOfDay } from "date-fns";
 import type { SubscriptionsData } from "@/modules/subscriptions/lib/types";
 import type { Expense, RevenueConfig } from "../types";
 import { survivalWithBillHold } from "./bill-hold";
 import { confidentSpendBuffer, liveWindowExpenses, recoveryDays, totalOnDate, trackingPace } from "./stats";
 
-/** Calculate an additional ordinary purchase without changing any stored data. */
+export type SpendSchedule = { frequency: "once" | "daily" | "weekly"; startDate: string; weekday?: number };
+
+/** Reserve hypothetical purchases in the current window without saving expenses. */
 export function spendPreview(input: {
   amount: number;
+  schedule?: SpendSchedule;
   expenses: Expense[];
   revenue: RevenueConfig;
   dailyLimit: number;
@@ -14,19 +17,38 @@ export function spendPreview(input: {
   now: Date;
 }) {
   const amount = Number.isFinite(input.amount) ? Math.max(0, input.amount) : 0;
-  const expenses = amount > 0 ? [...input.expenses, {
-    id: "spend-preview", amount, category: "other" as const, note: "Preview",
-    date: format(input.now, "yyyy-MM-dd"), createdAt: input.now.toISOString(),
-  }] : input.expenses;
-  const survival = survivalWithBillHold(input.revenue, expenses, input.now, input.subscriptions);
-  const window = liveWindowExpenses(expenses, input.revenue);
-  const today = totalOnDate(window, input.now);
+  const baseline = survivalWithBillHold(input.revenue, input.expenses, input.now, input.subscriptions);
+  const todayDate = format(input.now, "yyyy-MM-dd");
+  const schedule = input.schedule ?? { frequency: "once", startDate: todayDate };
+  const start = parseISO(schedule.startDate);
+  const end = baseline.endDate;
+  const dates: string[] = [];
+  const validSchedule = isValid(start) && schedule.startDate >= todayDate;
+  if (validSchedule) {
+    if (schedule.frequency === "once") {
+      if (!end || startOfDay(start) <= startOfDay(end)) dates.push(schedule.startDate);
+    } else if (baseline.status === "active" && end) {
+      for (let day = startOfDay(start); day <= startOfDay(end); day = addDays(day, 1)) {
+        if (schedule.frequency === "daily" || day.getDay() === (schedule.weekday ?? start.getDay())) {
+          dates.push(format(day, "yyyy-MM-dd"));
+        }
+      }
+    }
+  }
+  const total = amount * dates.length;
+  const survival = baseline.status === "active" ? {
+    ...baseline, remaining: baseline.remaining - total,
+    dailySurvival: (baseline.remaining - total) / baseline.daysLeft,
+  } : baseline;
+  const window = liveWindowExpenses(input.expenses, input.revenue);
+  const today = totalOnDate(window, input.now) + (dates.includes(todayDate) ? amount : 0);
   const pace = trackingPace(window, input.dailyLimit, input.now);
-  const buffer = confidentSpendBuffer(survival, expenses, input.dailyLimit, input.now);
+  const buffer = confidentSpendBuffer(baseline, input.expenses, input.dailyLimit, input.now);
   const days = buffer?.daysElapsed || pace.days || 1;
-  const spent = buffer?.spent ?? pace.total;
+  const spent = (buffer?.spent ?? pace.total) + total;
   return {
-    survival, today,
+    survival, today, dates, total, validSchedule,
+    baselineDaily: baseline.dailySurvival,
     recovery: recoveryDays(spent, days, input.dailyLimit),
     overToday: input.dailyLimit > 0 ? Math.max(0, today - input.dailyLimit) : null,
   };

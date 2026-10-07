@@ -4043,3 +4043,12 @@ html.light .spend-module {
     margin-left: auto;
   }
 }
+
+.spend-preview-schedule {
+  margin-bottom: 1rem;
+}
+
+.spend-preview-controls select {
+  width: 100%;
+  max-width: 15rem;
+}

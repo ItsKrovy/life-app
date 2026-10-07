@@ -45,3 +45,20 @@ test("reset windows count the preview and new spending but exclude absorbed spen
   assert.equal(preview.survival.remaining, baseline.survival.remaining - 1000000);
   assert.ok(preview.survival.remaining < 0);
 });
+
+test("scheduled spending reserves future purchases through the inclusive window end", () => {
+  const data = createDefaultAppData();
+  data.revenue = { payday: 22, entries: [{ id: "balance", amount: 1000000, receivedOn: "2026-10-01", createdAt: "2026-10-01T00:00:00Z" }], spendFrom: "2026-10-01", endDate: "2026-10-25" };
+  const input = { amount: 100000, expenses: [], revenue: data.revenue, dailyLimit: 100000, now: new Date("2026-10-07T12:00:00") };
+  const tomorrow = spendPreview({ ...input, schedule: { frequency: "once", startDate: "2026-10-08" } });
+  assert.equal(tomorrow.today, 0);
+  assert.equal(tomorrow.survival.remaining, 900000);
+  const weekly = spendPreview({ ...input, schedule: { frequency: "weekly", startDate: "2026-10-07", weekday: 0 } });
+  assert.deepEqual(weekly.dates, ["2026-10-11", "2026-10-18", "2026-10-25"]);
+  assert.equal(weekly.total, 300000);
+  assert.equal(weekly.survival.remaining, 700000);
+  const daily = spendPreview({ ...input, schedule: { frequency: "daily", startDate: "2026-10-24" } });
+  assert.deepEqual(daily.dates, ["2026-10-24", "2026-10-25"]);
+  assert.equal(spendPreview({ ...input, schedule: { frequency: "once", startDate: "2026-10-26" } }).total, 0);
+  assert.equal(spendPreview({ ...input, schedule: { frequency: "once", startDate: "2026-10-06" } }).validSchedule, false);
+});
