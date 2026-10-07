@@ -29,6 +29,10 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Translate
+import androidx.compose.material.icons.outlined.Movie
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Savings
@@ -206,6 +210,7 @@ private fun MainShell(
         Triple("activity", "Activity", Icons.Outlined.ReceiptLong),
         Triple("savings", "Savings", Icons.Outlined.Savings),
         Triple("korean", "Korean", Icons.Outlined.Translate),
+        Triple("movies", "Movies", Icons.Outlined.Movie),
         Triple("settings", "Settings", Icons.Outlined.Settings),
     )
     Scaffold(
@@ -216,7 +221,9 @@ private fun MainShell(
                 contentColor = colors.text,
                 modifier = Modifier.navigationBarsPadding(),
             ) {
-                items.forEach { (id, label, icon) ->
+                Row(Modifier.horizontalScroll(rememberScrollState())) {
+                    items.forEach { (id, label, icon) ->
+                        Row(Modifier.width(80.dp)) {
                     NavigationBarItem(
                         selected = tab == id,
                         onClick = { vm.openTab(id) },
@@ -230,6 +237,8 @@ private fun MainShell(
                             unselectedTextColor = colors.muted,
                         ),
                     )
+                        }
+                    }
                 }
             }
         },
@@ -249,6 +258,7 @@ private fun MainShell(
                 )
                 "savings" -> SavingsScreen(snapshot, refreshing, vm::refresh)
                 "korean" -> life.android.korean.KoreanScreen(vm)
+                "movies" -> life.android.movies.MoviesScreen(vm)
                 "settings" -> {
                     val darkTheme by vm.darkTheme.collectAsStateWithLifecycle()
                     SettingsScreen(vm, state, darkTheme)

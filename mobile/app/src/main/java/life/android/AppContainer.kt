@@ -15,6 +15,7 @@ class AppContainer(context: Context) {
     val prefs = PrefsStore(app)
     val cache = SnapshotCache(app)
     val korean = life.android.korean.KoreanRepository(secrets, prefs)
+    val movies = life.android.movies.MovieRepository(secrets, prefs)
     val api = LifeApi()
     val smsSubmitter = SmsSubmitter()
     val notifier = ExpenseNotifier(app, prefs)
@@ -28,8 +29,8 @@ class AppContainer(context: Context) {
         notifier = notifier,
         billReminders = billReminders,
         smsSubmitter = smsSubmitter,
-        onCredentialsCleared = { korean.clear() },
-        onScheduledRefresh = { korean.refresh() },
+        onCredentialsCleared = { korean.clear(); movies.clear() },
+        onScheduledRefresh = { korean.refresh(); if (movies.state.value.loaded) movies.refresh() },
     )
 
     fun onCreate() {
