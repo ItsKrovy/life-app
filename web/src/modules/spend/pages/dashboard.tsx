@@ -27,7 +27,6 @@ import { subscriptionsStore } from "@/modules/subscriptions/lib/store";
 import { billAdvice } from "@/modules/subscriptions/lib/advice";
 import { BillSpendCard } from "@/modules/subscriptions/spend-card";
 import { ForeseeSlider } from "../components/ForeseeSlider";
-import { SpendPreview } from "../components/SpendPreview";
 import { AddExpenseDialog } from "../components/AddExpenseDialog";
 import { LoanCard } from "../components/LoanCard";
 import { OverviewCard, type OverviewMetric } from "../components/OverviewCard";
@@ -413,8 +412,6 @@ export function DashboardPage() {
       )}
 
       <SavingsReminders />
-      <SpendPreview expenses={expenses} revenue={revenueConfig ?? { payday: DEFAULT_PAYDAY, entries: [] }}
-        dailyLimit={dailyLimit} subscriptions={subscriptions} currency={currency} now={now} />
       <TrackingPausedBanner />
       <BalanceHero
         remaining={survival.status === "active" ? displayRemaining : null}
