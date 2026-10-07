@@ -1948,6 +1948,27 @@ select:focus {
   gap: 1rem;
 }
 
+.spend-preview-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.spend-preview-controls label {
+  flex-basis: 100%;
+  font-size: 0.85rem;
+}
+
+.spend-preview-controls input {
+  width: 100%;
+  max-width: 15rem;
+}
+
+.spend-preview-result {
+  margin-top: 0.75rem;
+}
+
 .foresee-head {
   display: flex;
   align-items: flex-end;
