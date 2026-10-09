@@ -27,16 +27,20 @@ unchanged. Do not add a second scheduler or a Vercel cron schedule.
    Check logs and the next day's run before declaring rollout complete.
 4. For rollback, coordinate restoration of both the old server guard and old
    scheduler. Check covered bank dates first; do not skip a date by waiting
-   for another midnight. Existing date-gap handling requires reconciliation
-   against the bank accumulator rather than fabricated historical accrual.
+   for another midnight. Savings catches up uncovered completed days from the
+   saved accumulator using recorded balance and rate history.
 
 ## Date attribution and retries
 
 FX refresh/retention and the summary retain the current Mongolia date D.
 Savings retains D-1, including month boundaries. Cycle selection remains based
 on existing spend data. The summary is a snapshot at execution time, so morning
-activity can naturally appear in it. Savings retains its existing current-balance
-calculation; this change does not introduce historical balance reconstruction.
+activity can naturally appear in it. Savings catches up all completed days after
+the saved accruedThrough date. Each day uses the confirmed opening balance and
+dated real ledger entries, or reconstructs backwards from current principal for
+older saves without an opening balance. Recorded rate changes apply by date;
+each month starts a separate accumulator. Unrecorded bank changes still require
+reconciliation with the bank.
 
 The endpoint has no global once-per-day execution lock: FX can refresh again
 and the summary can be replaced on retries. Savings uses accruedThrough under

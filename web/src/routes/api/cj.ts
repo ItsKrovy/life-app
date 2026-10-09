@@ -87,9 +87,6 @@ async function runCron(instant = new Date()) {
   }
   try {
     savingsInterest = await accrueSavedPlannerInterest(interestDate, instant);
-    if (savingsInterest.status === "date-gap") {
-      savingsError = `Savings interest was not added because the saved accumulator does not continue through ${interestDate}. Enter the bank's current accumulated amount to resume.`;
-    }
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     savingsError = `Savings interest accrual for ${interestDate} failed: ${reason}.`;

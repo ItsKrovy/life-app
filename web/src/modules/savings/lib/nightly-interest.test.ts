@@ -80,14 +80,60 @@ test("net accumulators receive the after-tax daily amount", () => {
   assert.equal(result.accumulatedAmount, 4_982.89);
 });
 
-test("missing days are not silently filled with today's balance", () => {
+test("missed cron runs catch up automatically and retries do not duplicate interest", () => {
   const result = accrueNightlyInterest(
     settings(),
     "2026-09-30",
     "2026-10-01T00:00:00.000Z",
   );
-  assert.equal(result.status, "date-gap");
-  assert.equal(result.settings.interestBaselines[0]?.amount, 5_000);
+  assert.equal(result.status, "accrued");
+  assert.equal(result.daysAccrued, 3);
+  assert.equal(result.amountAdded, 1_609.65);
+  assert.equal(result.settings.interestBaselines[0]?.amount, 6_609.65);
+  assert.equal(result.settings.interestBaselines[0]?.accruedThrough, "2026-09-30");
+  const retry = accrueNightlyInterest(result.settings, "2026-09-30", "2026-10-01T00:05:00.000Z");
+  assert.equal(retry.status, "already-accrued");
+  assert.equal(retry.amountAdded, 0);
+});
+
+test("catch-up uses historical balances and rates across month boundaries", () => {
+  const state = settings({
+    balance: 2_000,
+    accrualOpeningBalance: { amount: 1_000, effectiveDate: "2026-09-28" },
+    depositHistory: [{ id: "deposit", amount: 1_000, date: "2026-10-01" }],
+    interestRateHistory: [
+      { effectiveDate: "2026-09-28", annualRate: 36.5 },
+      { effectiveDate: "2026-10-02", annualRate: 73 },
+    ],
+  });
+  const result = accrueNightlyInterest(state, "2026-10-02", "2026-10-03T00:00:00.000Z");
+  assert.equal(result.daysAccrued, 5);
+  assert.equal(result.amountAdded, 9);
+  assert.equal(result.settings.interestBaselines.find(row => row.month === "2026-09")?.amount, 5_003);
+  assert.equal(result.accumulatedAmount, 6);
+  let sequential = state;
+  for (const date of ["2026-09-28", "2026-09-29", "2026-09-30", "2026-10-01", "2026-10-02"]) {
+    sequential = accrueNightlyInterest(sequential, date, "2026-10-03T00:00:00.000Z").settings;
+  }
+  assert.deepEqual(result.settings, sequential);
+});
+
+test("older saves catch up using value dates, withdrawals, and net daily rounding", () => {
+  const state = settings({
+    balance: 1_500,
+    annualRate: 36.5,
+    interestBaselines: [{ month: "2026-09", amount: 100, kind: "net", accruedThrough: "2026-09-27", updatedAt: "2026-09-28T00:00:00Z" }],
+    depositHistory: [
+      { id: "deposit", amount: 1_000, date: "2026-09-28", valueDate: "2026-09-29" },
+      { id: "withdrawal", amount: -500, date: "2026-09-30" },
+      { id: "skipped", amount: 999, date: "2026-09-30", note: "Skipped · reminder" },
+    ],
+  });
+  const result = accrueNightlyInterest(state, "2026-09-30", "2026-10-01T00:00:00Z");
+  assert.equal(result.amountAdded, 4.05);
+  assert.equal(result.accumulatedAmount, 104.05);
+  const nextDayEligibility = accrueNightlyInterest({ ...state, interestAccrualRules: { ...state.interestAccrualRules, transactionEligibleSameDay: false } }, "2026-09-30", "2026-10-01T00:00:00Z");
+  assert.equal(nextDayEligibility.amountAdded, 3.6);
 });
 
 test("morning cron processes the previous bank day", () => {
