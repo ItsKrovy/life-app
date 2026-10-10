@@ -41,6 +41,7 @@ function refresh(data: SubscriptionsData, entry: Entry) {
       entry.value = {
         ...(entry.value ?? data),
         fxStatus: {
+          ...entry.value?.fxStatus,
           lastSuccessfulRefreshAt: entry.value?.fxStatus?.lastSuccessfulRefreshAt ?? null,
           isStale: true,
           staleDays: entry.value?.fxStatus?.staleDays ?? 0,
@@ -70,7 +71,7 @@ export function useEstimates(data: SubscriptionsData) {
     if (!ready) return;
     if (!opened.current) {
       opened.current = true;
-      if (!entry.value) refresh(data, entry);
+      if (!entry.value || !entry.value.fxStatus || !("incomeRate" in entry.value.fxStatus)) refresh(data, entry);
     }
     return subscribeSyncComplete(() => refresh(data, entry));
   }, [data, entry, ready]);

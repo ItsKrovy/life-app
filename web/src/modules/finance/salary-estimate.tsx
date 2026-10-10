@@ -17,7 +17,7 @@ export function SalaryEstimateCard() {
   const gross = Number(earnings);
   const rate = Number(exchangeRate?.rate);
   const valid = earnings.trim() !== "" && Number.isFinite(gross) && gross >= 0;
-  const validRate = exchangeRate?.rateType === "non_cash_buy" && Number.isFinite(rate) && rate > 0;
+  const validRate = exchangeRate?.rateType === "non_cash_buy" && exchangeRate.baseCurrency === "USD" && exchangeRate.quoteCurrency === "MNT" && Number.isFinite(rate) && rate > 0;
   const stale = exchangeRate ? fxStatus([exchangeRate], ["USD"]).isStale : true;
   const net = Math.max(0, Math.round((gross * 0.85 - 10) * 100) / 100);
   const usd = (amount: number) => `$${amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -28,27 +28,27 @@ export function SalaryEstimateCard() {
         <CircleDollarSign size={22} aria-hidden="true" />
         <h2 id={`${id}-title`} className="text-lg font-semibold">Salary estimate</h2>
       </div>
-      <p className="text-sm text-muted-foreground">Your YouTube earnings, after an estimated 15% tax and $10 transfer deduction.</p>
+      <p className="text-sm text-[var(--muted)]">Your YouTube earnings, after an estimated 15% tax and $10 transfer deduction.</p>
       <div className="grid gap-4">
         <label htmlFor={`${id}-earnings`} className="grid gap-2 text-sm">
           YouTube earnings (USD)
-          <input id={`${id}-earnings`} type="number" inputMode="decimal" min="0" step="0.01" placeholder="e.g. 935" value={earnings} onChange={(event) => setEarnings(event.target.value)} className="w-full rounded-lg border border-border bg-background px-3 py-2 text-foreground" />
+          <input id={`${id}-earnings`} type="number" inputMode="decimal" min="0" step="0.01" placeholder="e.g. 935" value={earnings} onChange={(event) => setEarnings(event.target.value)} className="w-full rounded-lg border border-[var(--border)] bg-background px-3 py-2 text-foreground" />
         </label>
-        <p className="text-xs text-muted-foreground">
+        <p className="text-xs text-[var(--muted)]">
           {validRate
             ? `Income exchange rate · Golomt non-cash buy · $1 = ₮${rate.toLocaleString("en-US")} · ${exchangeRate?.rateDate}${stale ? " · Last saved rate (stale)" : ""}`
             : isLoading ? "Loading the income exchange rate…" : "USD non-cash buy rate unavailable."}
         </p>
       </div>
-      <div aria-live="polite" aria-atomic="true" className="rounded-xl bg-muted/50 p-4">
+      <div aria-live="polite" aria-atomic="true" className="rounded-xl bg-[var(--card-elevated)] p-4">
         {valid ? <>
-          <p className="text-sm text-muted-foreground">You will most likely get around</p>
+          <p className="text-sm text-[var(--muted)]">You will most likely get around</p>
           <p className="mt-1 text-xl font-semibold">{usd(net)}{validRate && ` · ₮${Math.round(net * rate).toLocaleString("en-US")}`}</p>
-          <p className="mt-2 text-sm text-muted-foreground">{usd(gross)} − {usd(gross * 0.15)} tax − $10 transfer deduction</p>
+          <p className="mt-2 text-sm text-[var(--muted)]">{usd(gross)} − {usd(gross * 0.15)} tax − $10 transfer deduction</p>
           {!validRate && <p className="mt-2 text-sm">The MNT estimate will appear when the USD non-cash buy rate is available.</p>}
-        </> : <p className="text-sm text-muted-foreground">Enter your earnings to see your estimated take-home amount.</p>}
+        </> : <p className="text-sm text-[var(--muted)]">Enter your earnings to see your estimated take-home amount.</p>}
       </div>
-      <p className="text-xs text-muted-foreground">YouTube → AdSense: around the 10th–13th · AdSense sends: around the 21st–22nd · Available after your bank reviews it. Final amount depends on the bank’s exchange rate and deductions.</p>
+      <p className="text-xs text-[var(--muted)]">YouTube → AdSense: around the 10th–13th · AdSense sends: around the 21st–22nd · Available after your bank reviews it. Final amount depends on the bank’s exchange rate and deductions.</p>
     </section>
   );
 }

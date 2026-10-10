@@ -225,3 +225,23 @@ test("income selects non-cash buy while bills select non-cash sell", () => {
   assert.equal(convert(784.75, buy[0]).convertedAmount, 2814898.25);
   assert.throws(() => parseRates(payload(), day, at, "non_cash_buy"));
 });
+
+test("bill refresh persists both rate types without mixing reads", async () => {
+  const saved: ExchangeRate[] = [];
+  const repository = (type: ExchangeRate["rateType"]): RateRepository => ({
+    latest: async () => saved.filter((rate) => rate.rateType === type),
+    save: async (rates) => { saved.push(...rates); },
+  });
+  const fetcher: typeof fetch = async () => {
+    const body = payload();
+    Object.assign(body.result.USD, { non_cash_buy: { cvalue: 3587 } });
+    return Response.json(body);
+  };
+  const bills = new ExchangeRateService(repository("non_cash_sell"), fetcher);
+  const income = new ExchangeRateService(repository("non_cash_buy"), fetcher, "non_cash_buy");
+  await bills.refresh(day, new Date(at));
+  assert.equal((await bills.rates(["USD"], new Date(at)))[0].rate, "3597");
+  assert.equal((await income.rates(["USD"], new Date(at)))[0].rate, "3587");
+  assert.ok(saved.some((rate) => rate.rateType === "non_cash_buy"));
+  assert.ok(saved.some((rate) => rate.rateType === "non_cash_sell"));
+});

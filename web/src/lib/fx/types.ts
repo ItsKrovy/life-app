@@ -44,7 +44,7 @@ export type FxStatus = {
   staleDays: number;
   dailyChanges?: FxDailyChange[];
   rates?: ExchangeRate[];
-  incomeRate?: ExchangeRate;
+  incomeRate?: ExchangeRate | null;
 };
 export type FxDailyChange = {
   currency: string;
