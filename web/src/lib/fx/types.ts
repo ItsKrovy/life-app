@@ -23,7 +23,7 @@ export type ExchangeRate = {
   baseCurrency: string;
   quoteCurrency: "MNT";
   rate: string;
-  rateType: "non_cash_sell";
+  rateType: "non_cash_sell" | "non_cash_buy";
   provider: "golomt";
   rateDate: string;
   fetchedAt: string;
@@ -36,7 +36,7 @@ export type Conversion = {
   exchangeRate: string;
   exchangeRateDate: string;
   exchangeRateProvider: "golomt";
-  exchangeRateType: "non_cash_sell";
+  exchangeRateType: "non_cash_sell" | "non_cash_buy";
 };
 export type FxStatus = {
   lastSuccessfulRefreshAt: string | null;
@@ -44,6 +44,7 @@ export type FxStatus = {
   staleDays: number;
   dailyChanges?: FxDailyChange[];
   rates?: ExchangeRate[];
+  incomeRate?: ExchangeRate;
 };
 export type FxDailyChange = {
   currency: string;

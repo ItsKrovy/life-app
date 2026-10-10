@@ -48,7 +48,7 @@ export async function loadDailyExchangeRateChanges(
   );
 }
 
-export const rateRepository: RateRepository = {
+function repositoryFor(rateType: ExchangeRate["rateType"]): RateRepository { return {
   async latest(date) {
     await ensureSchema();
     const rows = await getDb()
@@ -59,7 +59,7 @@ export const rateRepository: RateRepository = {
           lte(exchangeRates.rateDate, date),
           eq(exchangeRates.quoteCurrency, "MNT"),
           eq(exchangeRates.provider, "golomt"),
-          eq(exchangeRates.rateType, "non_cash_sell"),
+          eq(exchangeRates.rateType, rateType),
         ),
       )
       .orderBy(exchangeRates.baseCurrency, desc(exchangeRates.rateDate));
@@ -84,5 +84,7 @@ export const rateRepository: RateRepository = {
           });
     });
   },
-};
+}; }
+export const rateRepository = repositoryFor("non_cash_sell");
+export const incomeExchangeRateService = new ExchangeRateService(repositoryFor("non_cash_buy"), fetch, "non_cash_buy");
 export const exchangeRateService = new ExchangeRateService(rateRepository);

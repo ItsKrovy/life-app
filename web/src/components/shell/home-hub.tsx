@@ -4,6 +4,7 @@ import { Plus } from "lucide-react";
 import { MoviesWidget } from "@/modules/movies/widget";
 import { KoreanWidget } from "@/modules/korean/widget";
 import { FinanceCard } from "@/modules/finance/widget";
+import { SalaryEstimateCard } from "@/modules/finance/salary-estimate";
 import { SavingsReminders } from "@/modules/spend/components/SavingsReminders";
 
 export function HomeHub() {
@@ -42,6 +43,7 @@ export function HomeHub() {
       </div>
       <section className="v2-module-grid finance-home-grid">
         <FinanceCard />
+        <SalaryEstimateCard />
         <KoreanWidget />
         <Link to="/$module" params={{ module: "movies" }} className="life-surface p-6 space-y-3"><h3 className="text-lg font-semibold">Movie Tracking</h3><MoviesWidget /></Link>
       </section>

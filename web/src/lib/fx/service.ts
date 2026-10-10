@@ -39,6 +39,7 @@ export function parseRates(
   payload: unknown,
   rateDate: string,
   fetchedAt: string,
+  rateType: ExchangeRate["rateType"] = "non_cash_sell",
 ): ExchangeRate[] {
   const result = (payload as { result?: Record<string, unknown> } | null)
     ?.result;
@@ -51,9 +52,10 @@ export function parseRates(
           fixcurcode?: string;
           varcurcode?: string;
           non_cash_sell?: { cvalue?: unknown };
+          non_cash_buy?: { cvalue?: unknown };
         }
       | undefined;
-    const value = entry?.non_cash_sell?.cvalue;
+    const value = entry?.[rateType]?.cvalue;
     if (
       entry?.fixcurcode !== currency ||
       entry?.varcurcode !== "MNT" ||
@@ -67,14 +69,14 @@ export function parseRates(
       baseCurrency: currency,
       quoteCurrency: "MNT",
       rate: String(value),
-      rateType: "non_cash_sell",
+      rateType,
       provider: "golomt",
       rateDate,
       fetchedAt,
     });
   }
   if (!rates.some((r) => r.baseCurrency === "USD"))
-    throw new Error("Golomt USD non-cash sell rate unavailable");
+    throw new Error(`Golomt USD ${rateType} rate unavailable`);
   return rates;
 }
 // Decimal multiplication in integer space; round half up to two monetary decimals.
@@ -138,6 +140,7 @@ export class ExchangeRateService {
   constructor(
     private repository: RateRepository,
     private fetcher: typeof fetch = fetch,
+    private rateType: ExchangeRate["rateType"] = "non_cash_sell",
   ) {}
   async refresh(date = calendarDateInTimeZone(), now = new Date()) {
     if (
@@ -171,7 +174,12 @@ export class ExchangeRateService {
     }
     let rates: ExchangeRate[];
     try {
-      rates = parseRates(payload, date, now.toISOString());
+      rates = parseRates(payload, date, now.toISOString(), this.rateType);
+      if (this.rateType === "non_cash_sell") {
+        try {
+          rates.push(...parseRates(payload, date, now.toISOString(), "non_cash_buy"));
+        } catch { /* Missing buy rates must not prevent bill rate updates. */ }
+      }
     } catch (error) {
       throw new Error(`Golomt response validation failed: ${errorMessage(error)}`, {
         cause: error,

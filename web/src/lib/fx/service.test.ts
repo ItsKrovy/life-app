@@ -209,3 +209,19 @@ test("bill originals and payment history remain stable when FX changes", () => {
   assert.equal(updated.payments[0].amount, 28750);
   assert.deepEqual(updated.payments[0].conversion, conversion);
 });
+
+test("income selects non-cash buy while bills select non-cash sell", () => {
+  const body = payload();
+  Object.assign(body.result.USD, {
+    non_cash_buy: { cvalue: 3587 },
+    cash_buy: { cvalue: 3000 },
+  });
+  const sell = parseRates(body, day, at);
+  const buy = parseRates(body, day, at, "non_cash_buy");
+  assert.equal(sell[0].rateType, "non_cash_sell");
+  assert.equal(sell[0].rate, "3597");
+  assert.equal(buy[0].rateType, "non_cash_buy");
+  assert.equal(buy[0].rate, "3587");
+  assert.equal(convert(784.75, buy[0]).convertedAmount, 2814898.25);
+  assert.throws(() => parseRates(payload(), day, at, "non_cash_buy"));
+});

@@ -1,5 +1,6 @@
 import {
   exchangeRateService,
+  incomeExchangeRateService,
   loadDailyExchangeRateChanges,
 } from "@/lib/fx/repository";
 import { convert, fxStatus } from "@/lib/fx/service";
@@ -13,8 +14,8 @@ export async function projectSubscriptions(
       data.bills.map((b) => b.currency ?? "MNT").filter((c) => c !== "MNT"),
     ),
   ];
-  // Keep the global FX status visible even when every current bill is in MNT.
-  const statusCurrencies = requested.length ? requested : ["USD"];
+  // USD also powers the salary estimate, regardless of bill currencies.
+  const statusCurrencies = [...new Set(["USD", ...requested])];
   let rates: Awaited<ReturnType<typeof exchangeRateService.rates>> = [];
   let dailyChanges: Awaited<
     ReturnType<typeof loadDailyExchangeRateChanges>
@@ -28,9 +29,15 @@ export async function projectSubscriptions(
   } catch (error) {
     console.error("Unable to read saved exchange rates", error);
   }
+  let incomeRate;
+  try {
+    incomeRate = (await incomeExchangeRateService.rates(["USD"])).find((r) => r.baseCurrency === "USD");
+  } catch (error) {
+    console.error("Unable to read income exchange rate", error);
+  }
   return {
     ...data,
-    fxStatus: { ...fxStatus(rates, statusCurrencies), dailyChanges, rates },
+    fxStatus: { ...fxStatus(rates, statusCurrencies), dailyChanges, rates, incomeRate },
     bills: data.bills.map((b) => {
       const rate = rates.find((r) => r.baseCurrency === b.currency);
       try {
