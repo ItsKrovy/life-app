@@ -35,7 +35,7 @@ export function LoanFields({
               type="number"
               inputMode="numeric"
               min="0"
-              step="1000"
+              step="any"
               placeholder="500000"
               value={amount}
               onChange={(e) => onAmount(e.target.value)}

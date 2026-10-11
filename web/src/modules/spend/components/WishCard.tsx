@@ -172,7 +172,7 @@ export function WishForm({
               type="number"
               inputMode="numeric"
               min="0"
-              step="1000"
+              step="any"
               placeholder="450000"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}

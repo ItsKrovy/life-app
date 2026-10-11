@@ -319,7 +319,7 @@ export function SettingsPage() {
               id="paydayKeep"
               type="number"
               min="0"
-              step="1000"
+              step="any"
               placeholder={
                 (revenueConfig?.paydayKeep ?? 0) > 0
                   ? String(revenueConfig?.paydayKeep)
@@ -447,7 +447,7 @@ export function SettingsPage() {
               id="dailyLimit"
               type="number"
               min="1"
-              step="1000"
+              step="any"
               placeholder={currentDaily > 0 ? String(currentDaily) : 'e.g. 50000'}
               value={dailyLimit}
               onChange={(e) => setDailyLimit(e.target.value)}

@@ -52,7 +52,7 @@ export function SpendPreview(props: {
       </div>
       <div className="spend-preview-controls">
         <label htmlFor={id}>Amount {timing === "daily" || timing === "weekly" ? "each time" : "to spend"} ({props.currency})</label>
-        <input id={id} type="number" inputMode="decimal" min="0" step="1000" value={value}
+        <input id={id} type="number" inputMode="decimal" min="0" step="any" value={value}
           aria-invalid={!valid} onChange={(event) => setValue(event.target.value)} />
         {[50000, 100000, 200000].map((preset) => (
           <button type="button" className="btn secondary" key={preset}

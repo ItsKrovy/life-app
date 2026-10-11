@@ -231,7 +231,7 @@ export function ControlPanel({ state }: Props) {
         <Field label="Extra monthly deposit (₮)">
           <CommittedInput
             type="number"
-            step="1000"
+            step="any"
             value={settings.monthlyContribution}
             onChange={(e) => update("monthlyContribution", Number(e.target.value) || 0)}
           />

@@ -149,7 +149,7 @@ export function ResetWindowDialog({
                   id="reset-payday-keep"
                   type="number"
                   min="0"
-                  step="1000"
+                  step="any"
                   value={keepDraft}
                   onChange={(e) => {
                     setKeepDraft(e.target.value)

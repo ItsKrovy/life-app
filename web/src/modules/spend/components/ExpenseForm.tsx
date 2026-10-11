@@ -142,7 +142,7 @@ export function ExpenseForm({ initial, onDone, compact }: ExpenseFormProps) {
             type="number"
             inputMode="numeric"
             min="0"
-            step={currency === 'MNT' ? '100' : '0.01'}
+            step="any"
             placeholder={currency === 'MNT' ? '50000' : '0.00'}
             value={amount}
             onChange={(e) => { setAmount(e.target.value); resetMatch() }}

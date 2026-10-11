@@ -117,7 +117,7 @@ export function RevenueForm({
               type="number"
               inputMode="numeric"
               min="0"
-              step="1000"
+              step="any"
               placeholder="2400000"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
@@ -239,7 +239,7 @@ export function DailyDefaultForm({
             type="number"
             inputMode="numeric"
             min="0"
-            step="1000"
+            step="any"
             placeholder="50000"
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
