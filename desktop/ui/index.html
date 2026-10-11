@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Life · Desktop settings</title>
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="settings.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <div class="identity"><img src="icon.png" alt="" width="44" height="44"><div><h1>Life for Windows</h1><p>Your space, always close by.</p></div></div>
+      <button id="open-life" class="primary" type="button">Open Life ↗</button>
+    </header>
+    <p class="intro">Close the window to keep Life in your system tray. Right-click its tray icon to reopen settings or quit.</p>
+    <p id="message" role="status" aria-live="polite"></p>
+
+    <section class="card status-card" aria-labelledby="background-heading">
+      <div class="section-heading"><h2 id="background-heading">Background status</h2><span id="connection-badge" class="badge">Loading</span></div>
+      <p id="heater-status" class="heater">Loading heater schedule…</p>
+      <p id="heater-next" class="muted"></p>
+      <p class="small muted">Heater alerts follow your saved timer schedule. They do not measure or control actual power.</p>
+      <dl><dt>Synchronization</dt><dd id="sync-status">—</dd><dt>Live events</dt><dd id="realtime-status">—</dd><dt>Last refresh</dt><dd id="last-sync">—</dd></dl>
+      <p id="notification-error" class="error" hidden></p>
+      <div class="actions"><button id="refresh" type="button">Refresh now</button><button id="test-notification" type="button">Test notification</button></div>
+    </section>
+
+    <section class="card" aria-labelledby="notifications-heading">
+      <h2 id="notifications-heading">Notifications</h2>
+      <p class="muted small">Connect once with the mobile secret you use on Android. Sign into the Life window separately with your usual website password.</p>
+      <form id="settings-form">
+        <label class="field">Life server<input name="server" id="server" type="url" required placeholder="https://glpzghoo.vercel.app" spellcheck="false" autocomplete="url"></label>
+        <label class="field"><span id="secret-label">Mobile secret</span><input name="secret" id="secret" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your MOBILE_SECRET"><span class="small muted" id="secret-hint">Saved securely in Windows Credential Manager.</span></label>
+        <div class="options">
+          <label><input name="heaterAlerts" id="heaterAlerts" type="checkbox"><span><strong>Heater ON / OFF</strong><span class="small muted">One alert per transition, including when offline.</span></span></label>
+          <label><input name="expenseAlerts" id="expenseAlerts" type="checkbox"><span><strong>New expenses</strong><span class="small muted">Receive live expense alerts without repeats.</span></span></label>
+          <label><input name="changeAlerts" id="changeAlerts" type="checkbox"><span><strong>Saved changes</strong><span class="small muted">Heater schedule, savings, bills, movies, and document updates sent by Life.</span></span></label>
+          <label><input name="startWithWindows" id="startWithWindows" type="checkbox"><span><strong>Start with Windows</strong><span class="small muted">Start quietly in the tray when you sign in.</span></span></label>
+        </div>
+        <div class="actions"><button class="primary" id="save" type="submit">Connect notifications</button><button id="disconnect" type="button" hidden>Disconnect</button></div>
+      </form>
+      <p class="small muted footnote">Life checks for changes on connect, refresh, and quarter-hours. Heater timing runs locally. Alerts pause when the PC sleeps and resume with the current status.</p>
+    </section>
+
+    <section class="card" aria-labelledby="updates-heading">
+      <div class="section-heading"><h2 id="updates-heading">Desktop updates</h2><span id="version" class="badge">—</span></div>
+      <p class="small muted">Life checks for desktop updates automatically every six hours. Website updates appear as soon as they are published.</p>
+      <p id="update-status" role="status">Loading update settings…</p>
+      <form id="token-form">
+        <label class="field">GitHub update token<input id="update-token" type="password" spellcheck="false" autocomplete="off" placeholder="Token for private releases"></label>
+        <p class="small muted">Create a fine-grained token in GitHub → Settings → Developer settings. Select only <strong>adiyakhuu67/life-app</strong> and grant <strong>Contents: Read-only</strong>. It is saved securely on this PC.</p>
+        <div class="actions"><button id="save-token" type="submit">Connect updates</button><button id="forget-token" type="button" hidden>Remove token</button></div>
+      </form>
+      <div class="actions update-actions"><button id="check-updates" type="button" disabled>Check for updates</button><button id="install-update" class="primary" type="button" hidden>Install update & restart</button></div>
+      <p class="small muted footnote">Install only after saving your work in Life. The downloaded installer is verified before it runs.</p>
+    </section>
+    <footer>Life stays in the tray until you choose Quit Life. Windows notification settings control banners and sounds.</footer>
+  </main>
+</body>
+</html>

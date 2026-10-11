@@ -1,0 +1,350 @@
+use super::{storage, Inner, Shared, WorkerConfig};
+use crate::{
+    alerts::{document_label, Alert},
+    model::{next_quarter_hour, Expense, Snapshot},
+};
+use chrono::{DateTime, Utc};
+use futures_util::{SinkExt, StreamExt};
+use serde_json::{json, Value};
+use std::{
+    collections::{HashMap, VecDeque},
+    path::Path,
+    sync::Arc,
+    time::Duration,
+};
+use tokio::{
+    sync::{mpsc, watch},
+    time::{Instant, MissedTickBehavior},
+};
+use tokio_tungstenite::{connect_async, tungstenite::Message};
+
+pub async fn fetch_snapshot(server: &str, secret: &str) -> Result<Snapshot, String> {
+    let client = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(Duration::from_secs(20))
+        .build()
+        .map_err(|_| "Could not initialize the connection.")?;
+    let response = client
+        .get(format!("{server}/api/kotlin"))
+        .header("x-mobile-secret", secret)
+        .header("x-timezone", "Asia/Ulaanbaatar")
+        .send()
+        .await
+        .map_err(|_| "Server unreachable · cached heater schedule remains active.")?;
+    match response.status().as_u16() {
+        200 => (),
+        401 | 403 => return Err("Mobile secret rejected · reconnect in desktop settings.".into()),
+        503 => return Err("Server is not configured for mobile/desktop synchronization.".into()),
+        300..=399 => {
+            return Err("The server redirected the request. Use its final HTTPS origin.".into())
+        }
+        _ => return Err("Server could not load Life data · try refreshing later.".into()),
+    }
+    // Keep secrets out of error strings and limit unexpected responses.
+    if response
+        .content_length()
+        .is_some_and(|n| n > 20 * 1024 * 1024)
+    {
+        return Err("Server snapshot is too large.".into());
+    }
+    let snapshot: Snapshot = response
+        .json()
+        .await
+        .map_err(|_| "Server returned an invalid Life snapshot.")?;
+    if snapshot.version != 1 || DateTime::parse_from_rfc3339(&snapshot.generated_at).is_err() {
+        return Err("Server returned an unsupported Life snapshot.".into());
+    }
+    Ok(snapshot)
+}
+
+pub fn apply_snapshot(inner: &mut Inner, snapshot: Snapshot, directory: &Path) -> Option<Alert> {
+    let generated = DateTime::parse_from_rfc3339(&snapshot.generated_at)
+        .ok()?
+        .timestamp_millis();
+    if inner
+        .cache
+        .generated_at
+        .is_some_and(|previous| generated < previous)
+    {
+        return None;
+    }
+    let alert = if inner.seeded {
+        inner
+            .cache
+            .expenses
+            .accept(&snapshot.spend.expenses, &snapshot.currency)
+    } else {
+        inner
+            .cache
+            .expenses
+            .seed(&snapshot.spend.expenses, generated);
+        inner.seeded = true;
+        None
+    };
+    if inner.cache.heater != snapshot.heater {
+        inner
+            .heater_tracker
+            .reset(snapshot.heater.as_ref(), Utc::now().timestamp_millis());
+    }
+    inner.cache.heater = snapshot.heater;
+    inner.cache.generated_at = Some(generated);
+    inner.realtime = snapshot.realtime;
+    inner.last_sync = Some(Utc::now().timestamp_millis());
+    inner.sync_status = "Connected".into();
+    if storage::write(&directory.join("cache.json"), &inner.cache).is_err() {
+        inner.sync_status = "Connected · could not save offline heater cache".into();
+    }
+    alert
+}
+
+async fn synchronize(app: &tauri::AppHandle, shared: &Shared, config: &WorkerConfig) {
+    let Some(secret) = config.secret.as_deref() else {
+        return;
+    };
+    {
+        let mut inner = shared.inner.lock().unwrap();
+        if inner.generation != config.generation {
+            return;
+        }
+        inner.sync_status = "Refreshing…".into();
+    }
+    match fetch_snapshot(&config.preferences.server, secret).await {
+        Ok(snapshot) => {
+            let alert = {
+                let mut inner = shared.inner.lock().unwrap();
+                if inner.generation != config.generation {
+                    return;
+                }
+                apply_snapshot(&mut inner, snapshot, &shared.directory)
+            };
+            if config.preferences.expense_alerts {
+                if let Some(alert) = alert {
+                    super::notify(app, shared, alert);
+                }
+            }
+        }
+        Err(message) => {
+            let mut inner = shared.inner.lock().unwrap();
+            if inner.generation == config.generation {
+                inner.sync_status = message;
+            }
+        }
+    }
+}
+
+enum SocketEvent {
+    Status(&'static str),
+    Payload(Value),
+}
+
+async fn socket_loop(url: String, sender: mpsc::Sender<SocketEvent>) {
+    let mut delay = 1;
+    loop {
+        let _ = sender.send(SocketEvent::Status("Connecting…")).await;
+        let connected = tokio::time::timeout(Duration::from_secs(20), connect_async(&url)).await;
+        if let Ok(Ok((mut socket, _))) = connected {
+            let mut keepalive = tokio::time::interval(Duration::from_secs(30));
+            keepalive.set_missed_tick_behavior(MissedTickBehavior::Skip);
+            let mut last_message = Instant::now();
+            loop {
+                tokio::select! {
+                    _ = sender.closed() => return,
+                    _ = keepalive.tick() => {
+                        if last_message.elapsed() > Duration::from_secs(90) { break; }
+                        if socket.send(Message::Text(json!({"event":"pusher:ping","data":{}}).to_string().into())).await.is_err() { break; }
+                    }
+                    message = socket.next() => {
+                        let Some(Ok(message)) = message else { break; };
+                        last_message = Instant::now();
+                        match message {
+                            Message::Text(text) => {
+                                if text.len() > 64 * 1024 { continue; }
+                                let Ok(payload) = serde_json::from_str::<Value>(&text) else { continue; };
+                                match payload["event"].as_str().unwrap_or_default() {
+                                    "pusher:connection_established" => {
+                                        if socket.send(Message::Text(json!({"event":"pusher:subscribe","data":{"channel":"spend"}}).to_string().into())).await.is_err() { break; }
+                                    }
+                                    "pusher_internal:subscription_succeeded" => {
+                                        delay = 1;
+                                        if sender.send(SocketEvent::Status("Live")).await.is_err() { return; }
+                                    }
+                                    "pusher:ping" => {
+                                        if socket.send(Message::Text(json!({"event":"pusher:pong","data":{}}).to_string().into())).await.is_err() { break; }
+                                    }
+                                    "pusher:error" => break,
+                                    _ => if sender.send(SocketEvent::Payload(payload)).await.is_err() { return; },
+                                }
+                            }
+                            Message::Ping(bytes) => if socket.send(Message::Pong(bytes)).await.is_err() { break; },
+                            Message::Close(_) => break,
+                            _ => (),
+                        }
+                    }
+                }
+            }
+        }
+        if sender
+            .send(SocketEvent::Status(
+                "Reconnecting · quarter-hour sync active",
+            ))
+            .await
+            .is_err()
+        {
+            return;
+        }
+        tokio::select! { _ = sender.closed() => return, _ = tokio::time::sleep(Duration::from_secs(delay)) => () }
+        delay = (delay * 2).min(60);
+    }
+}
+
+fn event_data(payload: &Value) -> Option<Value> {
+    match &payload["data"] {
+        Value::String(text) => serde_json::from_str(text).ok(),
+        value => Some(value.clone()),
+    }
+}
+
+async fn session(app: &tauri::AppHandle, shared: &Shared, config: &WorkerConfig) {
+    synchronize(app, shared, config).await;
+    let (sender, mut receiver) = mpsc::channel(32);
+    let mut socket_task: Option<tokio::task::JoinHandle<()>> = None;
+    let mut socket_url = None;
+    let mut interval = tokio::time::interval(Duration::from_secs(1));
+    interval.set_missed_tick_behavior(MissedTickBehavior::Skip);
+    let mut next_sync = next_quarter_hour(Utc::now().timestamp_millis());
+    let mut previous_tick = Utc::now().timestamp_millis();
+    let mut seen_operations = VecDeque::new();
+    let mut last_change_alert = HashMap::<String, i64>::new();
+    let mut document_refresh_at = None;
+    let mut last_document_sync = 0;
+    // RAII abort ensures configuration changes cannot leave old authenticated sockets running.
+    struct AbortOnDrop(Option<tokio::task::AbortHandle>);
+    impl Drop for AbortOnDrop {
+        fn drop(&mut self) {
+            if let Some(handle) = &self.0 {
+                handle.abort();
+            }
+        }
+    }
+    let mut abort = AbortOnDrop(None);
+    loop {
+        if shared.inner.lock().unwrap().generation != config.generation {
+            return;
+        }
+        let wanted = shared.inner.lock().unwrap().realtime.socket_url();
+        if wanted != socket_url {
+            if let Some(task) = socket_task.take() {
+                task.abort();
+            }
+            if let Some(url) = &wanted {
+                let task = tokio::spawn(socket_loop(url.clone(), sender.clone()));
+                abort.0 = Some(task.abort_handle());
+                socket_task = Some(task);
+            } else {
+                shared.inner.lock().unwrap().realtime_status =
+                    "Live events unavailable · quarter-hour sync active".into();
+            }
+            socket_url = wanted;
+        }
+        tokio::select! {
+            _ = shared.refresh.notified() => synchronize(app, shared, config).await,
+            _ = interval.tick() => {
+                let now = Utc::now().timestamp_millis();
+                let resumed = now < previous_tick || now - previous_tick > 90_000;
+                previous_tick = now;
+                let document_due = document_refresh_at.is_some_and(|at| now >= at);
+                if resumed || now >= next_sync || document_due {
+                    next_sync = next_quarter_hour(now);
+                    document_refresh_at = None;
+                    synchronize(app, shared, config).await;
+                    if document_due { last_document_sync = now; }
+                }
+            }
+            Some(event) = receiver.recv() => {
+                if shared.inner.lock().unwrap().generation != config.generation { return; }
+                match event {
+                SocketEvent::Status(status) => shared.inner.lock().unwrap().realtime_status = status.into(),
+                SocketEvent::Payload(payload) => {
+                    if payload["channel"] != "spend" { continue; }
+                    let Some(data) = event_data(&payload) else { continue; };
+                    match payload["event"].as_str().unwrap_or_default() {
+                        "expense-added" => {
+                            let Ok(expenses) = serde_json::from_value::<Vec<Expense>>(data["addedExpenses"].clone()) else { continue; };
+                            let alert = {
+                                let mut inner = shared.inner.lock().unwrap();
+                                let alert = inner.cache.expenses.accept(&expenses, data["currency"].as_str().unwrap_or("MNT"));
+                                let _ = storage::write(&shared.directory.join("cache.json"), &inner.cache);
+                                alert
+                            };
+                            if config.preferences.expense_alerts { if let Some(alert) = alert { super::notify(app, shared, alert); } }
+                        }
+                        "document-changed" => {
+                            let (Some(path), Some(operation)) = (data["pathname"].as_str(), data["operationId"].as_str()) else { continue; };
+                            let Some(label) = document_label(path) else { continue; };
+                            if operation.is_empty() || operation.len() > 256 || seen_operations.iter().any(|id| id == operation) { continue; }
+                            seen_operations.push_back(operation.to_owned());
+                            while seen_operations.len() > 1000 { seen_operations.pop_front(); }
+                            let now = Utc::now().timestamp_millis();
+                            if path == "status/data.json" && document_refresh_at.is_none() {
+                                document_refresh_at = Some((now + 2000).max(last_document_sync + 10_000));
+                            }
+                            if config.preferences.change_alerts && last_change_alert.get(path).is_none_or(|last| now - last > 60_000) {
+                                last_change_alert.insert(path.to_owned(), now);
+                                super::notify(app, shared, Alert { title: format!("{label} updated"), body: "A saved change arrived from Life. Open the app to see it.".into() });
+                            }
+                        }
+                        _ => (),
+                    }
+                }
+                }
+            }
+        }
+    }
+}
+
+pub async fn run(
+    app: tauri::AppHandle,
+    shared: Arc<Shared>,
+    mut config_rx: watch::Receiver<WorkerConfig>,
+) {
+    // Heater timing lives independently of HTTP and the webview.
+    let timer_app = app.clone();
+    let timer_shared = shared.clone();
+    tokio::spawn(async move {
+        let mut timer = tokio::time::interval(Duration::from_secs(1));
+        timer.set_missed_tick_behavior(MissedTickBehavior::Skip);
+        loop {
+            timer.tick().await;
+            let (alert, enabled, tooltip) = {
+                let mut inner = timer_shared.inner.lock().unwrap();
+                let schedule = inner.cache.heater.clone();
+                let now = Utc::now().timestamp_millis();
+                let alert = inner.heater_tracker.tick(schedule.as_ref(), now);
+                let tooltip = schedule
+                    .map(|s| format!("Life · {}", s.status(now).label))
+                    .unwrap_or_else(|| "Life · Connect notifications in desktop settings".into());
+                (
+                    alert,
+                    inner.preferences.heater_alerts && inner.preferences.connected,
+                    tooltip,
+                )
+            };
+            if let Some(tray) = timer_app.tray_by_id("life") {
+                let _ = tray.set_tooltip(Some(tooltip));
+            }
+            if enabled {
+                if let Some(alert) = alert {
+                    super::notify(&timer_app, &timer_shared, alert);
+                }
+            }
+        }
+    });
+    loop {
+        let config = config_rx.borrow_and_update().clone();
+        if config.preferences.connected && config.secret.is_some() {
+            tokio::select! { _ = session(&app, &shared, &config) => (), changed = config_rx.changed() => if changed.is_err() { return; } }
+        } else if config_rx.changed().await.is_err() {
+            return;
+        }
+    }
+}

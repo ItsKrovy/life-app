@@ -2,6 +2,9 @@
   "name": "life-app",
   "private": true,
   "scripts": {
+    "desktop:dev": "npm --prefix desktop run dev",
+    "desktop:build": "npm --prefix desktop run build",
+    "desktop:test": "npm --prefix desktop test",
     "dev": "npm --prefix web run dev --",
     "build": "npm --prefix web run build --",
     "start": "npm --prefix web run start --",

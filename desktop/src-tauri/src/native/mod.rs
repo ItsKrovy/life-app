@@ -1,0 +1,211 @@
+mod commands;
+mod monitor;
+mod storage;
+mod updates;
+mod windows;
+
+use crate::{
+    alerts::{Alert, ExpenseTracker, HeaterTracker},
+    model::{Preferences, Realtime},
+    schedule::{HeaterSchedule, HeaterStatus},
+};
+use chrono::Utc;
+use serde::{Deserialize, Serialize};
+use std::{
+    path::PathBuf,
+    sync::{Arc, Mutex},
+};
+use tauri::{
+    menu::{Menu, MenuItem, Submenu},
+    tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
+    Manager,
+};
+use tauri_plugin_notification::NotificationExt;
+use tokio::sync::{watch, Notify};
+
+#[derive(Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Cache {
+    pub heater: Option<HeaterSchedule>,
+    pub expenses: ExpenseTracker,
+    pub generated_at: Option<i64>,
+}
+
+pub struct Inner {
+    pub generation: u64,
+    pub preferences: Preferences,
+    pub cache: Cache,
+    pub heater_tracker: HeaterTracker,
+    pub seeded: bool,
+    pub sync_status: String,
+    pub realtime_status: String,
+    pub realtime: Realtime,
+    pub last_sync: Option<i64>,
+    pub notification_error: Option<String>,
+}
+
+#[derive(Clone)]
+pub struct WorkerConfig {
+    pub generation: u64,
+    pub preferences: Preferences,
+    pub secret: Option<String>,
+}
+
+pub struct Shared {
+    pub inner: Mutex<Inner>,
+    pub directory: PathBuf,
+    pub config_tx: watch::Sender<WorkerConfig>,
+    pub refresh: Notify,
+    pub config_lock: tokio::sync::Mutex<()>,
+    pub updates: updates::Updates,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct View {
+    pub preferences: Preferences,
+    pub heater: Option<HeaterStatus>,
+    pub sync_status: String,
+    pub realtime_status: String,
+    pub last_sync: Option<i64>,
+    pub notification_error: Option<String>,
+    pub version: String,
+    pub updates: updates::UpdateView,
+}
+
+pub fn notify(app: &tauri::AppHandle, shared: &Shared, alert: Alert) {
+    if app
+        .notification()
+        .builder()
+        .title(alert.title)
+        .body(alert.body)
+        .show()
+        .is_err()
+    {
+        shared.inner.lock().unwrap().notification_error = Some("Windows could not show a notification. Install Life and enable notifications in Windows settings.".into());
+    }
+}
+
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            windows::open_life_async(app.clone())
+        }))
+        .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            Some(vec!["--background"]),
+        ))
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .invoke_handler(tauri::generate_handler![
+            commands::get_state,
+            commands::save_settings,
+            commands::disconnect,
+            commands::open_life,
+            commands::refresh,
+            commands::test_notification,
+            updates::save_update_token,
+            updates::forget_update_token,
+            updates::check_updates,
+            updates::install_update
+        ])
+        .setup(|app| {
+            let directory = app.path().app_local_data_dir()?;
+            std::fs::create_dir_all(&directory)?;
+            let mut preferences: Preferences = storage::read(&directory.join("preferences.json"));
+            preferences.server = crate::model::normalize_server(&preferences.server)
+                .unwrap_or_else(|_| crate::model::PRODUCTION_SERVER.into());
+            let secret = if preferences.connected {
+                storage::get_secret(&storage::mobile_account(&preferences.server))
+            } else {
+                None
+            };
+            if secret.is_none() {
+                preferences.connected = false;
+            }
+            let mut cache: Cache = storage::read(&directory.join("cache.json"));
+            if !preferences.connected {
+                cache = Cache::default();
+            }
+            let mut heater_tracker = HeaterTracker::default();
+            heater_tracker.reset(cache.heater.as_ref(), Utc::now().timestamp_millis());
+            let (config_tx, config_rx) = watch::channel(WorkerConfig {
+                generation: 0,
+                preferences: preferences.clone(),
+                secret,
+            });
+            let shared = Arc::new(Shared {
+                inner: Mutex::new(Inner {
+                    generation: 0,
+                    preferences,
+                    cache,
+                    heater_tracker,
+                    seeded: false,
+                    sync_status: "Waiting to connect".into(),
+                    realtime_status: "Disconnected".into(),
+                    realtime: Realtime::default(),
+                    last_sync: None,
+                    notification_error: None,
+                }),
+                directory,
+                config_tx,
+                refresh: Notify::new(),
+                config_lock: tokio::sync::Mutex::new(()),
+                updates: updates::Updates::default(),
+            });
+            app.manage(shared.clone());
+            let show = MenuItem::with_id(app, "show", "Open Life", true, None::<&str>)?;
+            let settings =
+                MenuItem::with_id(app, "settings", "Desktop settings…", true, None::<&str>)?;
+            let refresh = MenuItem::with_id(app, "refresh", "Refresh now", true, None::<&str>)?;
+            let quit = MenuItem::with_id(app, "quit", "Quit Life", true, None::<&str>)?;
+            let menu = Menu::with_items(app, &[&show, &settings, &refresh, &quit])?;
+            let submenu =
+                Submenu::with_items(app, "Life", true, &[&show, &settings, &refresh, &quit])?;
+            app.set_menu(Menu::with_items(app, &[&submenu])?)?;
+            TrayIconBuilder::with_id("life")
+                .icon(app.default_window_icon().unwrap().clone())
+                .tooltip("Life · Background notifications")
+                .menu(&menu)
+                .show_menu_on_left_click(false)
+                .on_tray_icon_event(|tray, event| {
+                    if matches!(
+                        event,
+                        TrayIconEvent::Click {
+                            button: MouseButton::Left,
+                            button_state: MouseButtonState::Up,
+                            ..
+                        }
+                    ) {
+                        windows::open_life_async(tray.app_handle().clone());
+                    }
+                })
+                .build(app)?;
+            let handle = app.handle().clone();
+            tauri::async_runtime::spawn(monitor::run(handle.clone(), shared.clone(), config_rx));
+            tauri::async_runtime::spawn(updates::periodic(handle.clone(), shared.clone()));
+            if !std::env::args().any(|arg| arg == "--background") {
+                if shared.inner.lock().unwrap().preferences.connected {
+                    windows::open_life_async(handle);
+                } else {
+                    windows::show_settings(&handle);
+                }
+            }
+            Ok(())
+        })
+        .on_menu_event(|app, event| match event.id().as_ref() {
+            "show" => windows::open_life_async(app.clone()),
+            "settings" => windows::show_settings(app),
+            "refresh" => app.state::<Arc<Shared>>().refresh.notify_one(),
+            "quit" => app.exit(0),
+            _ => (),
+        })
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                api.prevent_close();
+                let _ = window.hide();
+            }
+        })
+        .run(tauri::generate_context!())
+        .expect("Could not start Life desktop");
+}

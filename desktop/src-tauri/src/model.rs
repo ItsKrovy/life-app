@@ -1,0 +1,160 @@
+use crate::schedule::HeaterSchedule;
+use serde::{Deserialize, Serialize};
+use url::Url;
+
+pub const PRODUCTION_SERVER: &str = "https://glpzghoo.vercel.app";
+pub const QUARTER_HOUR_MS: i64 = 15 * 60 * 1000;
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Preferences {
+    pub server: String,
+    pub heater_alerts: bool,
+    pub expense_alerts: bool,
+    pub change_alerts: bool,
+    pub start_with_windows: bool,
+    pub connected: bool,
+}
+impl Default for Preferences {
+    fn default() -> Self {
+        Self {
+            server: PRODUCTION_SERVER.into(),
+            heater_alerts: true,
+            expense_alerts: true,
+            change_alerts: true,
+            start_with_windows: false,
+            connected: false,
+        }
+    }
+}
+
+pub fn normalize_server(input: &str) -> Result<String, String> {
+    let url = Url::parse(input.trim()).map_err(|_| "Enter a valid server URL.")?;
+    let local = matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"));
+    if url.scheme() != "https" && !(local && url.scheme() == "http") {
+        return Err("Use HTTPS, or HTTP for localhost development.".into());
+    }
+    if url.host_str().is_none()
+        || !url.username().is_empty()
+        || url.password().is_some()
+        || url.query().is_some()
+        || url.fragment().is_some()
+        || url.path() != "/"
+    {
+        return Err(
+            "Use the server origin only, without credentials, paths, or query parameters.".into(),
+        );
+    }
+    Ok(url.as_str().trim_end_matches('/').to_owned())
+}
+
+pub fn next_quarter_hour(now: i64) -> i64 {
+    (now.div_euclid(QUARTER_HOUR_MS) + 1) * QUARTER_HOUR_MS
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Realtime {
+    pub enabled: bool,
+    pub key: Option<String>,
+    pub cluster: Option<String>,
+    pub channel: String,
+    pub event: String,
+}
+impl Realtime {
+    pub fn socket_url(&self) -> Option<String> {
+        let (key, cluster) = (self.key.as_deref()?, self.cluster.as_deref()?);
+        let safe = |s: &str| {
+            !s.is_empty()
+                && s.len() < 128
+                && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+        };
+        if !self.enabled
+            || !safe(key)
+            || !safe(cluster)
+            || self.channel != "spend"
+            || self.event != "expense-added"
+        {
+            return None;
+        }
+        Some(format!("wss://ws-{cluster}.pusher.com/app/{key}?protocol=7&client=life-desktop&version=1.0&flash=false"))
+    }
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Expense {
+    pub id: String,
+    pub amount: f64,
+    #[serde(default)]
+    pub note: String,
+    #[serde(default)]
+    pub category: String,
+    #[serde(default)]
+    pub created_at: String,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+pub struct Spend {
+    #[serde(default)]
+    pub expenses: Vec<Expense>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Snapshot {
+    pub version: u32,
+    pub generated_at: String,
+    #[serde(default)]
+    pub heater: Option<HeaterSchedule>,
+    #[serde(default)]
+    pub realtime: Realtime,
+    #[serde(default)]
+    pub currency: String,
+    #[serde(default)]
+    pub spend: Spend,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn restrict_server_credentials_and_origins() {
+        assert_eq!(
+            normalize_server(" https://example.com/ ").unwrap(),
+            "https://example.com"
+        );
+        assert!(normalize_server("http://localhost:3002").is_ok());
+        assert!(normalize_server("http://[::1]:3002").is_ok());
+        for invalid in [
+            "http://example.com",
+            "https://user:secret@example.com",
+            "https://example.com/api",
+            "https://example.com?key=secret",
+            "file:///tmp",
+        ] {
+            assert!(normalize_server(invalid).is_err(), "{invalid}");
+        }
+    }
+    #[test]
+    fn quarter_hours_never_drift() {
+        assert_eq!(next_quarter_hour(0), 900_000);
+        assert_eq!(next_quarter_hour(900_001), 1_800_000);
+    }
+    #[test]
+    fn realtime_cannot_select_an_arbitrary_host() {
+        let mut config = Realtime {
+            enabled: true,
+            key: Some("abc123".into()),
+            cluster: Some("ap1".into()),
+            channel: "spend".into(),
+            event: "expense-added".into(),
+        };
+        assert!(config
+            .socket_url()
+            .unwrap()
+            .starts_with("wss://ws-ap1.pusher.com/"));
+        config.cluster = Some("evil.test/path".into());
+        assert!(config.socket_url().is_none());
+    }
+}

@@ -1,0 +1,228 @@
+use crate::{
+    model::Expense,
+    schedule::{HeaterSchedule, HeaterStatus},
+};
+use chrono::DateTime;
+use serde::{Deserialize, Serialize};
+use std::collections::VecDeque;
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Alert {
+    pub title: String,
+    pub body: String,
+}
+
+#[derive(Default)]
+pub struct HeaterTracker {
+    previous: Option<HeaterStatus>,
+    last_tick: Option<i64>,
+}
+impl HeaterTracker {
+    pub fn reset(&mut self, schedule: Option<&HeaterSchedule>, now: i64) {
+        self.previous = schedule.map(|s| s.status(now));
+        self.last_tick = Some(now);
+    }
+    pub fn tick(&mut self, schedule: Option<&HeaterSchedule>, now: i64) -> Option<Alert> {
+        let current = schedule.map(|s| s.status(now));
+        let alert = match (&self.previous, &current) {
+            (Some(previous), Some(current))
+                if previous.active && current.active && previous.on != current.on =>
+            {
+                let resumed = self
+                    .last_tick
+                    .is_some_and(|last| now < last || now - last > 90_000);
+                Some(Alert {
+                    title: if resumed {
+                        "Heater schedule resumed".into()
+                    } else {
+                        format!("Heater scheduled {}", if current.on { "ON" } else { "OFF" })
+                    },
+                    body: format!(
+                        "{}{}. Based on your saved timer schedule; actual power is not measured.",
+                        if resumed { "Current status: " } else { "" },
+                        if current.on { "ON" } else { "OFF" }
+                    ),
+                })
+            }
+            _ => None,
+        };
+        self.previous = current;
+        self.last_tick = Some(now);
+        alert
+    }
+}
+
+const MAX_SEEN_IDS: usize = 10_000;
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ExpenseTracker {
+    pub seen: VecDeque<String>,
+    pub activated_at: Option<i64>,
+}
+impl ExpenseTracker {
+    pub fn seed(&mut self, expenses: &[Expense], generated_at: i64) {
+        // Start silently. Reconnect/restart must not replay historical expenses.
+        self.activated_at = Some(generated_at);
+        for expense in expenses {
+            self.remember(&expense.id);
+        }
+    }
+    fn remember(&mut self, id: &str) -> bool {
+        if id.is_empty() || self.seen.iter().any(|s| s == id) {
+            return false;
+        }
+        self.seen.push_back(id.to_owned());
+        while self.seen.len() > MAX_SEEN_IDS {
+            self.seen.pop_front();
+        }
+        true
+    }
+    pub fn accept(&mut self, expenses: &[Expense], currency: &str) -> Option<Alert> {
+        let mut added = Vec::new();
+        for expense in expenses {
+            let created = DateTime::parse_from_rfc3339(&expense.created_at)
+                .ok()
+                .map(|d| d.timestamp_millis());
+            if self.remember(&expense.id)
+                && expense.amount.is_finite()
+                && created
+                    .zip(self.activated_at)
+                    .is_some_and(|(at, baseline)| at > baseline)
+            {
+                added.push(expense);
+            }
+        }
+        if added.is_empty() {
+            return None;
+        }
+        let body = if added.len() == 1 {
+            let expense = added[0];
+            let label = if expense.note.trim().is_empty() {
+                &expense.category
+            } else {
+                &expense.note
+            };
+            let label: String = label
+                .chars()
+                .filter(|c| !c.is_control())
+                .take(100)
+                .collect();
+            format!(
+                "{} {}{}",
+                expense.amount,
+                currency,
+                if label.is_empty() {
+                    String::new()
+                } else {
+                    format!(" · {label}")
+                }
+            )
+        } else {
+            format!(
+                "{} new entries · Open Life to see the details.",
+                added.len()
+            )
+        };
+        Some(Alert {
+            title: if added.len() == 1 {
+                "New expense".into()
+            } else {
+                "New expenses".into()
+            },
+            body,
+        })
+    }
+}
+
+pub fn document_label(path: &str) -> Option<&'static str> {
+    match path {
+        "status/data.json" => Some("Heater schedule"),
+        "state/planner.json" => Some("Savings"),
+        "subscriptions/data.json" => Some("Bills"),
+        "movies/data.json" => Some("Movies"),
+        "korean/data.json" => Some("Korean learning"),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn repeating() -> HeaterSchedule {
+        HeaterSchedule {
+            mode: "repeat".into(),
+            starts_at: Some("1970-01-01T00:00:00Z".into()),
+            ..Default::default()
+        }
+    }
+    #[test]
+    fn notify_once_per_transition_without_startup_toast() {
+        let s = repeating();
+        let mut t = HeaterTracker::default();
+        assert!(t.tick(Some(&s), 1_799_000).is_none());
+        assert_eq!(
+            t.tick(Some(&s), 1_800_000).unwrap().title,
+            "Heater scheduled OFF"
+        );
+        assert!(t.tick(Some(&s), 1_805_000).is_none());
+    }
+    #[test]
+    fn resume_collapses_missed_changes() {
+        let s = repeating();
+        let mut t = HeaterTracker::default();
+        t.reset(Some(&s), 0);
+        assert_eq!(
+            t.tick(Some(&s), 6 * 10_800_000 + 1_800_000).unwrap().title,
+            "Heater schedule resumed"
+        );
+        assert!(t.tick(Some(&s), 6 * 10_800_000 + 1_805_000).is_none());
+    }
+    #[test]
+    fn edits_pauses_and_disconnect_do_not_fabricate_transitions() {
+        let mut s = repeating();
+        let mut t = HeaterTracker::default();
+        t.reset(Some(&s), 0);
+        s.enabled = false;
+        t.reset(Some(&s), 1_800_000);
+        assert!(t.tick(Some(&s), 1_805_000).is_none());
+        t.reset(None, 1_805_000);
+        assert!(t.tick(None, 1_810_000).is_none());
+    }
+    fn expense(id: &str, at: &str) -> Expense {
+        Expense {
+            id: id.into(),
+            created_at: at.into(),
+            amount: 1200.0,
+            note: "Coffee".into(),
+            category: "food".into(),
+        }
+    }
+    #[test]
+    fn full_snapshots_and_replayed_events_deduplicate() {
+        let old = expense("old", "1970-01-01T00:00:00Z");
+        let new = expense("new", "1970-01-01T00:01:00Z");
+        let mut t = ExpenseTracker::default();
+        t.seed(std::slice::from_ref(&old), 1);
+        assert!(t.accept(std::slice::from_ref(&old), "MNT").is_none());
+        assert_eq!(
+            t.accept(&[old, new.clone()], "MNT").unwrap().title,
+            "New expense"
+        );
+        assert!(t.accept(&[new], "MNT").is_none());
+        assert!(t
+            .accept(&[expense("late-old", "1970-01-01T00:00:00Z")], "MNT")
+            .is_none());
+    }
+    #[test]
+    fn disabled_notifications_still_advance_ids_and_restart_is_silent() {
+        let mut t = ExpenseTracker::default();
+        t.seed(&[], 0);
+        let e = expense("new", "1970-01-01T00:01:00Z");
+        let _ignored = t.accept(std::slice::from_ref(&e), "MNT");
+        assert!(t.accept(std::slice::from_ref(&e), "MNT").is_none());
+        t.seed(&[], 120_000);
+        assert!(t
+            .accept(&[expense("missed", "1970-01-01T00:01:30Z")], "MNT")
+            .is_none());
+    }
+}

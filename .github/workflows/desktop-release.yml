@@ -1,0 +1,93 @@
+name: Release Windows desktop
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - "desktop/**"
+      - ".github/workflows/desktop-release.yml"
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: "Optional higher desktop version (for example, 1.1.0); otherwise bump the patch"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: desktop-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri -> target
+      - name: Check updater signing configuration
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        shell: pwsh
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:TAURI_SIGNING_PRIVATE_KEY)) {
+            throw "Add TAURI_SIGNING_PRIVATE_KEY in repository Actions secrets before the first desktop release. See desktop/README.md."
+          }
+      - name: Install desktop tooling
+        run: npm ci
+      - name: Choose and apply the next desktop version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_VERSION_NAME: ${{ inputs.version_name }}
+        run: node scripts/plan-release.mjs
+      - name: Check Rust formatting
+        run: cargo fmt --manifest-path src-tauri/Cargo.toml --check
+      - name: Test notification and release behavior
+        run: npm test
+      - name: Check native desktop code
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets --locked -- -D warnings
+      - name: Install browser for desktop settings tests
+        run: npx playwright install chromium
+      - name: Check desktop settings interactions
+        run: npm run test:ui
+      - name: Build signed Windows installer
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: npm run build -- -- --locked
+      - name: Publish installer and private update manifest
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/publish-release.mjs
+      - name: Keep installer as an Actions artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Life-Windows-${{ steps.version.outputs.version }}
+          path: |
+            desktop/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
+            desktop/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.sig
+            desktop/dist/latest.json
+          if-no-files-found: error
+      - name: Show release link
+        shell: pwsh
+        env:
+          RELEASE_URL: ${{ steps.release.outputs.url }}
+        run: |
+          "Life for Windows ${{ steps.version.outputs.version }}: $env:RELEASE_URL" >> $env:GITHUB_STEP_SUMMARY

@@ -21,3 +21,9 @@ node_modules/
 # Browser check artifacts
 web/test-results/
 web/playwright-report/
+
+# Windows desktop build outputs
+desktop/src-tauri/target/
+desktop/src-tauri/gen/
+desktop/dist/
+desktop/.build-tools/
