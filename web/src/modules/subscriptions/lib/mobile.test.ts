@@ -78,6 +78,7 @@ test("mobile keeps MNT contract and carries original FX metadata", () => {
   assert.equal(snapshot.spend.billAdvice?.dueSoonTotal, 28740.03);
   const unavailable = buildMobileSnapshot({
     spend: createDefaultAppData(),
+    now: new Date(2026, 8, 19, 8),
     subscriptions: {
       ...subscriptions,
       bills: [{ ...subscriptions.bills[0], conversion: undefined }],
