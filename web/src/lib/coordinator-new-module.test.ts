@@ -23,6 +23,8 @@ test("only new module namespaces can initialize a missing document", async () =>
     assert.equal(requests.length, 3);
     await readCoordinated("korean/data.json");
     assert.equal(JSON.parse(requests[4].body!).pathname, "korean/data.json");
+    await readCoordinated("finance/data.json");
+    assert.equal(JSON.parse(requests[6].body!).pathname, "finance/data.json");
   } finally {
     globalThis.fetch = originalFetch;
     if (oldUrl === undefined) delete process.env.COORDINATOR_URL; else process.env.COORDINATOR_URL = oldUrl;

@@ -3,10 +3,15 @@ import { fxStatus } from "@/lib/fx/service";
 import { CircleDollarSign } from "lucide-react";
 import { subscriptionsStore } from "@/modules/subscriptions/lib/store";
 import { useEstimates } from "@/modules/subscriptions/lib/use-estimates";
+import { Button } from "@/components/ui/button";
+import { financeStore } from "./lib/store";
 
 export function SalaryEstimateCard() {
   const id = useId();
-  const [earnings, setEarnings] = useState("");
+  const saved = useSyncExternalStore(financeStore.subscribe, financeStore.get, financeStore.getServer);
+  const storage = useSyncExternalStore(financeStore.subscribeStorage, financeStore.getStorage, financeStore.getServerStorage);
+  const [draft, setDraft] = useState<string | null>(null);
+  const earnings = draft ?? (saved.youtubeEarningsUsd === null ? "" : String(saved.youtubeEarningsUsd));
   const rawData = useSyncExternalStore(
     subscriptionsStore.subscribe,
     subscriptionsStore.get,
@@ -17,6 +22,10 @@ export function SalaryEstimateCard() {
   const gross = Number(earnings);
   const rate = Number(exchangeRate?.rate);
   const valid = earnings.trim() !== "" && Number.isFinite(gross) && gross >= 0;
+  const amount = earnings.trim() === "" ? null : gross;
+  const loadingSaved = storage.status === "boot" || storage.status === "loading";
+  const canSave = (valid || amount === null) && amount !== saved.youtubeEarningsUsd
+    && !loadingSaved && storage.status !== "conflict";
   const validRate = exchangeRate?.rateType === "non_cash_buy" && exchangeRate.baseCurrency === "USD" && exchangeRate.quoteCurrency === "MNT" && Number.isFinite(rate) && rate > 0;
   const stale = exchangeRate ? fxStatus([exchangeRate], ["USD"]).isStale : true;
   const net = Math.max(0, Math.round((gross * 0.85 - 10) * 100) / 100);
@@ -29,17 +38,34 @@ export function SalaryEstimateCard() {
         <h2 id={`${id}-title`} className="text-lg font-semibold">Salary estimate</h2>
       </div>
       <p className="text-sm text-[var(--muted)]">Your YouTube earnings, after an estimated 15% tax and $10 transfer deduction.</p>
-      <div className="grid gap-4">
+      <form className="grid gap-4" onSubmit={(event) => {
+        event.preventDefault();
+        if (!canSave) return;
+        financeStore.set((previous) => ({ ...previous, youtubeEarningsUsd: amount, updatedAt: new Date().toISOString() }));
+        setDraft(null);
+      }}>
         <label htmlFor={`${id}-earnings`} className="grid gap-2 text-sm">
           YouTube earnings (USD)
-          <input id={`${id}-earnings`} type="number" inputMode="decimal" min="0" step="0.01" placeholder="e.g. 935" value={earnings} onChange={(event) => setEarnings(event.target.value)} className="w-full rounded-lg border border-[var(--border)] bg-background px-3 py-2 text-foreground" />
+          <input id={`${id}-earnings`} type="number" inputMode="decimal" min="0" step="0.01" placeholder="e.g. 935" value={earnings} onChange={(event) => setDraft(event.target.value)} className="w-full rounded-lg border border-[var(--border)] bg-background px-3 py-2 text-foreground" />
         </label>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button type="submit" disabled={!canSave}>{amount === null && saved.youtubeEarningsUsd !== null ? "Clear saved amount" : "Save amount"}</Button>
+          <p className="text-xs text-[var(--muted)]" role="status">
+            {loadingSaved ? "Loading saved amount…"
+              : storage.status === "conflict" ? "Choose which saved copy to keep."
+              : saved.updatedAt ? storage.status === "synced" ? "Amount synced"
+                : storage.status === "syncing" ? "Syncing amount…"
+                : storage.error ? "Saved on this device · cloud sync unavailable."
+                : "Saved on this device · sync on refresh or the next quarter-hour."
+              : "Save your amount to use it again later."}
+          </p>
+        </div>
         <p className="text-xs text-[var(--muted)]">
           {validRate
             ? `Income exchange rate · Golomt non-cash buy · $1 = ₮${rate.toLocaleString("en-US")} · ${exchangeRate?.rateDate}${stale ? " · Last saved rate (stale)" : ""}`
             : isLoading ? "Loading the income exchange rate…" : "USD non-cash buy rate unavailable."}
         </p>
-      </div>
+      </form>
       <div aria-live="polite" aria-atomic="true" className="rounded-xl bg-[var(--card-elevated)] p-4">
         {valid ? <>
           <p className="text-sm text-[var(--muted)]">You will most likely get around</p>

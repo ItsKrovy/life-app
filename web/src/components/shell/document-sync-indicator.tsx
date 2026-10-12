@@ -7,10 +7,11 @@ import { summaryStore } from "@/modules/spend/lib/summary-store";
 import { actionLogStore } from "@/modules/spend/lib/action-log-store";
 import { subscriptionsStore } from "@/modules/subscriptions/lib/store";
 import { statusStore } from "@/modules/status/lib/store";
+import { financeStore } from "@/modules/finance/lib/store";
 import { getStorageInfo, getServerStorageInfo, subscribeStorageInfo } from "@/modules/savings/lib/planner-store";
 
 const sources = [
-  spendStore, summaryStore, actionLogStore, subscriptionsStore, statusStore,
+  spendStore, summaryStore, actionLogStore, subscriptionsStore, statusStore, financeStore,
   { getStorage: getStorageInfo, getServerStorage: getServerStorageInfo, subscribeStorage: subscribeStorageInfo },
 ];
 function subscribe(listener: () => void) {

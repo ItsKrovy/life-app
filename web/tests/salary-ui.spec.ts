@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { test, expect } from "@playwright/test";
-import { toCrossJSON } from "seroval";
+import { fromJSON, toCrossJSON } from "seroval";
+import type { FinanceData } from "../src/modules/finance/lib/store";
 
 test("salary upgrades the Bills cache and uses buy instead of sell on desktop and mobile", async ({ page, context }) => {
   await context.addCookies([{ name: "life_session", value: createHash("sha256").update("mnt-session-v1:fixture-password").digest("hex"), url: "http://127.0.0.1:3102", httpOnly: true }]);
@@ -42,4 +43,89 @@ test("salary upgrades the Bills cache and uses buy instead of sell on desktop an
   await card.getByLabel("YouTube earnings (USD)").fill("935");
   await expect(card).toContainText("$784.75");
   await expect(card).not.toContainText("₮2,822,746");
+});
+
+test("salary saves across pages and reloads, syncs to cloud, and preserves failed saves", async ({ page, context }) => {
+  await context.addCookies([{ name: "life_session", value: createHash("sha256").update("mnt-session-v1:fixture-password").digest("hex"), url: "http://127.0.0.1:3102", httpOnly: true }]);
+  let cloud: FinanceData | null = null;
+  let writes = 0;
+  let acceptWrites = true;
+  await page.route("**/_serverFn/**", async route => {
+    const url = new URL(route.request().url());
+    const name = Buffer.from(url.pathname.split("/").pop()!, "base64url").toString();
+    if (!name.includes("/lib/blob.functions")) { await route.continue(); return; }
+    const payload = route.request().postData() ?? url.searchParams.get("payload");
+    const request = payload ? fromJSON(JSON.parse(payload)) as { data: { pathname?: string; value?: FinanceData } } : null;
+    let result: unknown;
+    if (name.includes("getStorageStatus")) {
+      const service = { configured: true, connected: true };
+      result = { blob: service, supabase: service, coordinator: service };
+    } else if (name.includes("getBlobStatus")) result = { configured: true, connected: true };
+    else if (name.includes("loadPlannerStateFromBlob")) result = { ok: true, envelope: null };
+    else if (name.includes("loadJsonBlob")) result = { ok: true,
+      envelope: request?.data.pathname === "finance/data.json" && cloud ? { data: cloud, updatedAt: cloud.updatedAt } : null };
+    else if (name.includes("saveJsonBlob") && request?.data.pathname === "finance/data.json") {
+      writes++;
+      if (acceptWrites) {
+        cloud = request.data.value!;
+        result = { ok: true, value: cloud, updatedAt: cloud.updatedAt };
+      } else result = { ok: false, error: "Storage unavailable" };
+    } else { await route.continue(); return; }
+    await route.fulfill({ status: 200, headers: { "content-type": "application/json", "x-tss-serialized": "true" },
+      body: JSON.stringify(toCrossJSON({ result, error: undefined, context: {} })) });
+  });
+  await page.goto("/");
+  const card = page.getByRole("region", { name: "Salary estimate" });
+  const input = card.getByLabel("YouTube earnings (USD)");
+  const save = card.getByRole("button", { name: "Save amount", exact: true });
+  const refresh = page.getByRole("button", { name: /Blob:.*Supabase:.*Coordinator:/ });
+  await expect(card).not.toContainText("Loading saved amount");
+  await input.fill("935.25");
+  await save.click();
+  await expect(card).toContainText("Saved on this device");
+  expect(writes).toBe(0);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("life:finance-v1")!).youtubeEarningsUsd)).toBe(935.25);
+  await refresh.click();
+  await expect(card).toContainText("Amount synced");
+  expect(cloud!.youtubeEarningsUsd).toBe(935.25);
+  await page.goto("/finance");
+  await expect(input).toHaveValue("935.25");
+  await input.fill("1000");
+  await page.reload();
+  await expect(input).toHaveValue("935.25");
+
+  // A device with no finance cache restores the cloud value.
+  await page.evaluate(() => {
+    for (const key of Object.keys(localStorage)) if (key.startsWith("life:finance-v1")) localStorage.removeItem(key);
+  });
+  await page.reload();
+  await expect(input).toHaveValue("935.25");
+  await input.fill("-1");
+  await expect(save).toBeDisabled();
+  await input.fill("0");
+  await save.click();
+  await refresh.click();
+  await expect(card).toContainText("Amount synced");
+  expect(cloud!.youtubeEarningsUsd).toBe(0);
+
+  acceptWrites = false;
+  await input.fill("1200");
+  await save.click();
+  await refresh.click();
+  await expect(card).toContainText("Saved on this device · cloud sync unavailable.");
+  await page.reload();
+  await expect(input).toHaveValue("1200");
+  expect(cloud!.youtubeEarningsUsd).toBe(0);
+  acceptWrites = true;
+  await refresh.click();
+  await expect(card).toContainText("Amount synced");
+  expect(cloud!.youtubeEarningsUsd).toBe(1200);
+
+  await input.fill("");
+  await card.getByRole("button", { name: "Clear saved amount" }).click();
+  await refresh.click();
+  await expect(card).toContainText("Amount synced");
+  expect(cloud!.youtubeEarningsUsd).toBeNull();
+  await page.reload();
+  await expect(input).toHaveValue("");
 });
