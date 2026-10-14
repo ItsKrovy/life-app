@@ -293,9 +293,11 @@ async fn session(app: &tauri::AppHandle, shared: &Shared, config: &WorkerConfig)
                             if snapshot_changed && document_refresh_at.is_none() {
                                 document_refresh_at = Some((now + 300).max(last_document_sync + 2000));
                             }
-                            if config.preferences.change_alerts && label.is_some() && last_change_alert.get(path).is_none_or(|last| now - last > 60_000) {
-                                last_change_alert.insert(path.to_owned(), now);
-                                super::notify(app, shared, Alert { title: format!("{} updated", label.unwrap()), body: "A saved change arrived from Life. Open the app to see it.".into() });
+                            if let Some(label) = label {
+                                if config.preferences.change_alerts && last_change_alert.get(path).is_none_or(|last| now - last > 60_000) {
+                                    last_change_alert.insert(path.to_owned(), now);
+                                    super::notify(app, shared, Alert { title: format!("{label} updated"), body: "A saved change arrived from Life. Open the app to see it.".into() });
+                                }
                             }
                         }
                         _ => (),
