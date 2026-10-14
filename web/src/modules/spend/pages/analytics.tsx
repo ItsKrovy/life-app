@@ -58,13 +58,10 @@ export function AnalyticsPage() {
     now,
     subscriptions,
   )
-  const dailyLimit =
-    budget && budget.dailyLimit > 0
-      ? budget.dailyLimit
-      : survival.status === 'active' && survival.baselineDaily > 0
-        ? Math.round(survival.baselineDaily)
-        : 0
-  const hasHardLimit = dailyLimit > 0
+  const dailyLimit = survival.status === 'active'
+    ? Math.max(0, survival.dailySurvival)
+    : Math.max(0, budget?.dailyLimit ?? 0)
+  const hasHardLimit = survival.status === "active" || dailyLimit > 0
   const muteWarnings = survival.awaitingBalance
   const needsSetup = !hasHardLimit && survival.status !== 'active'
 
@@ -164,7 +161,7 @@ export function AnalyticsPage() {
           value={formatMoney(rangeTotal, currency)}
           hint={
             !hasHardLimit
-              ? 'No daily limit set'
+              ? 'No survive-on budget set'
               : rangeRecover > 0
                 ? `Need ${pluralDays(rangeRecover)} at ₮0 to get under limit`
                 : `On pace vs ${formatMoney(dailyLimit, currency)}/day`
@@ -182,7 +179,7 @@ export function AnalyticsPage() {
           hint="Excludes zeros"
         />
         <StatCard
-          label="Daily limit"
+          label="Survive on per day"
           value={hasHardLimit ? formatMoney(dailyLimit, currency) : 'Not set'}
           hint={`${tracked} unique days logged`}
         />
@@ -192,7 +189,7 @@ export function AnalyticsPage() {
         <div className="card-header">
           <h2>Spending trend</h2>
           <span className="muted">
-            Yellow line = {formatMoney(dailyLimit, currency)} daily limit
+            Yellow line = {formatMoney(dailyLimit, currency)} survive-on budget
           </span>
         </div>
         <TrendChart

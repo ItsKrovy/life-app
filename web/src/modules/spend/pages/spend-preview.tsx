@@ -20,11 +20,9 @@ export function SpendPreviewPage() {
   const now = new Date();
   const revenue = revenueConfig ?? { payday: DEFAULT_PAYDAY, entries: [] };
   const survival = survivalWithBillHold(revenue, expenses, now, subscriptions);
-  const dailyLimit = budget && budget.dailyLimit > 0
-    ? budget.dailyLimit
-    : survival.status === "active" && survival.baselineDaily > 0
-      ? Math.round(survival.baselineDaily)
-      : 0;
+  const dailyLimit = survival.status === "active"
+    ? Math.max(0, survival.dailySurvival)
+    : Math.max(0, budget?.dailyLimit ?? 0);
 
   return (
     <div className="page">

@@ -104,13 +104,10 @@ export function DashboardPage() {
     now,
     subscriptions,
   );
-  const dailyLimit =
-    budget && budget.dailyLimit > 0
-      ? budget.dailyLimit
-      : survival.status === "active" && survival.baselineDaily > 0
-        ? Math.round(survival.baselineDaily)
-        : 0;
-  const hasHardLimit = dailyLimit > 0;
+  const dailyLimit = survival.status === "active"
+    ? Math.max(0, survival.dailySurvival)
+    : Math.max(0, budget?.dailyLimit ?? 0);
+  const hasHardLimit = survival.status === "active" || dailyLimit > 0;
   const muteWarnings = survival.awaitingBalance;
   const needsSetup = !hasHardLimit && survival.status !== "active";
 
@@ -206,7 +203,7 @@ export function DashboardPage() {
       detail: isForeseeMode
         ? `Average after ${selectedForeseeDay - 1} no-spend day${selectedForeseeDay === 2 ? "" : "s"}.`
         : hasHardLimit
-          ? `${formatMoney(Math.max(0, dailyLimit - todayTotal), currency)} remains under today's hard limit.`
+          ? `${formatMoney(Math.max(0, dailyLimit - todayTotal), currency)} remains under today's survive-on budget.`
           : "Today's recorded expenses.",
       icon: Wallet,
       tone:
@@ -284,14 +281,6 @@ export function DashboardPage() {
         survival.status === "active" && displayRemaining <= 0
           ? "bad"
           : "default",
-    },
-    {
-      label: "Hard daily limit",
-      value: hasHardLimit ? formatMoney(dailyLimit, currency) : "—",
-      detail: hasHardLimit
-        ? "Your fixed daily ceiling."
-        : "No hard daily limit is configured.",
-      icon: TrendingUp,
     },
     {
       label: "This week",

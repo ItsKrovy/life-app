@@ -144,7 +144,7 @@ checks.push(
   ["overspend foresee uses the cycle average", Math.round(overView.foresee[0]?.averageDaily ?? 0) === 37_500],
   ["overspend foresee spans elapsed days", overView.foresee[0]?.averagedOver === 16],
   ["overspend foresee day 1 is over the limit", overView.foresee[0]?.underLimit === false],
-  ["overspend foresee recovers after idle days", overView.foresee[3]?.underLimit === true],
+  ["overspend foresee recovers after idle days", overView.foresee[8]?.underLimit === true],
 );
 
 const lateUtc = new Date("2026-08-16T16:30:00.000Z");
@@ -212,3 +212,15 @@ if (failed) {
   process.exit(1);
 }
 console.log("\n✅ mobile snapshot checks passed");
+
+const depletedView = buildSpendView(cycle(0), now);
+const changedTarget = buildSpendView({ ...withSpend, budget: { ...withSpend.budget, dailyLimit: 999_999 } }, now);
+if (view.dailyLimit !== view.survival.dailySurvival || changedTarget.dailyLimit !== view.dailyLimit) {
+  throw new Error("Active balance warnings must use live survival, ignoring the saved hard limit");
+}
+if (overView.dailyLimit !== 25_000 || depletedView.dailyLimit !== 0 || !depletedView.hasHardLimit) {
+  throw new Error("Spending reduces the warning budget and depleted balances retain warnings");
+}
+if (realtime.spend.dailyLimit !== view.dailyLimit) {
+  throw new Error("Realtime expense notifications must carry the live survival budget");
+}

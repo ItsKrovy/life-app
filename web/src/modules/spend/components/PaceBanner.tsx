@@ -24,9 +24,9 @@ interface PaceBannerProps {
   buffer?: SpendBuffer | null;
   /** When the end date passed and no new balance is set — skip overspend warnings. */
   muteWarnings?: boolean;
-  /** No daily limit configured yet. */
+  /** No survive-on budget configured yet. */
   needsSetup?: boolean;
-  /** Restart leftover / recovery / daily limit from remaining cash. */
+  /** Restart leftover / recovery / survive-on budget from remaining cash. */
   onResetWindow?: () => void;
 }
 
@@ -55,7 +55,7 @@ function resolvePace(props: {
     return {
       tone: "neutral",
       icon: <Target size={22} />,
-      title: "No daily limit yet",
+      title: "No survive-on budget yet",
       sub: "Set a current balance + end date, or a default daily amount.",
     };
   }
@@ -66,6 +66,15 @@ function resolvePace(props: {
       icon: <PauseCircle size={22} />,
       title: "Recovery warnings paused",
       sub: "End date has passed. Set a new current balance and end date.",
+    };
+  }
+
+  if (dailyLimit <= 0) {
+    return {
+      tone: "bad",
+      icon: <AlertTriangle size={22} />,
+      title: "No spendable balance left",
+      sub: "Your survive-on budget is depleted. Update your balance when more money arrives.",
     };
   }
 
@@ -91,7 +100,7 @@ function resolvePace(props: {
     return {
       tone: "warn",
       icon: <HeartPulse size={22} />,
-      title: "You spent over the daily limit, but quieter days cover it",
+      title: "You spent over the survive-on budget, but quieter days cover it",
       sub: (
         <>
           Today is {formatMoney(todaySpend - dailyLimit, currency)} over the{" "}
@@ -131,7 +140,7 @@ function resolvePace(props: {
       sub: (
         <>
           {formatMoney(todaySpend - dailyLimit, currency)} over the{" "}
-          {formatMoney(dailyLimit, currency)}/day limit. {pluralDays(recover)}{" "}
+          {formatMoney(dailyLimit, currency)}/day survive-on budget. {pluralDays(recover)}{" "}
           at ₮0 to get back under.
         </>
       ),
@@ -176,7 +185,7 @@ function resolvePace(props: {
   return {
     tone: "neutral",
     icon: <Target size={22} />,
-    title: `Daily limit: ${formatMoney(dailyLimit, currency)}`,
+    title: `Survive on: ${formatMoney(dailyLimit, currency)}`,
     sub: "",
   };
 }

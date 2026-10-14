@@ -35,7 +35,7 @@ object Copy {
         return when {
             spend.muteWarnings -> "Set a new current balance"
             !spend.hasHardLimit -> "No daily limit"
-            spend.todayTotal == 0.0 -> "Limit ${Money.format(spend.dailyLimit, currency)}"
+            spend.todayTotal == 0.0 -> "Survive on ${Money.format(spend.dailyLimit, currency)}"
             spend.todayTotal > spend.dailyLimit && spend.todayCovered -> "Over today — leftover covers it"
             spend.todayTotal > spend.dailyLimit ->
                 "${Money.format(spend.todayTotal - spend.dailyLimit, currency)} over"
@@ -180,6 +180,13 @@ object Copy {
                 "End date has passed. Set a new current balance and end date.",
             )
         }
+        if (spend.survival.status == "active" && spend.dailyLimit <= 0) {
+            return PaceBannerCopy(
+                Tone.Bad,
+                "No spendable balance left",
+                "Your survive-on budget is depleted. Update your balance when more money arrives.",
+            )
+        }
         val pace = spend.pace
         val buffer = spend.leftover
         val today = spend.todayTotal
@@ -200,7 +207,7 @@ object Copy {
             val left = if (leftoverAmt > 0) " · ${Money.format(leftoverAmt, currency)} leftover" else ""
             return PaceBannerCopy(
                 Tone.Warn,
-                "You spent over the daily limit, but quieter days cover it",
+                "You spent over the survive-on budget, but quieter days cover it",
                 "Today is ${Money.format(today - limit, currency)} over the ${Money.format(limit, currency)} cap$extra. Average is still ${Money.format(avg, currency)}/day$left.",
             )
         }
@@ -209,7 +216,7 @@ object Copy {
             return PaceBannerCopy(
                 Tone.Bad,
                 "You spent ${Money.format(today, currency)} today — need ${pluralDays(recover)} to recover",
-                "${Money.format(today - limit, currency)} over the ${Money.format(limit, currency)}/day limit. ${pluralDays(recover)} at ₮0 to get back under.",
+                "${Money.format(today - limit, currency)} over the ${Money.format(limit, currency)}/day survive-on budget. ${pluralDays(recover)} at ₮0 to get back under.",
             )
         }
         if (overPace && overallRecover > 0) {
@@ -229,7 +236,7 @@ object Copy {
         }
         return PaceBannerCopy(
             Tone.Neutral,
-            if (limit > 0) "Daily limit: ${Money.format(limit, currency)}" else "Daily limit: not set",
+            if (limit > 0) "Survive on: ${Money.format(limit, currency)}" else "Survive on: not set",
             "",
         )
     }

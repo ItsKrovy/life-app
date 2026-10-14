@@ -167,12 +167,9 @@ export function SettingsPage() {
     new Date(),
     subscriptions,
   )
-  const resolvedDaily =
-    budget && budget.dailyLimit > 0
-      ? budget.dailyLimit
-      : survival.status === 'active' && survival.baselineDaily > 0
-        ? Math.round(survival.baselineDaily)
-        : 0
+  const resolvedDaily = survival.status === 'active'
+    ? Math.max(0, survival.dailySurvival)
+    : Math.max(0, budget?.dailyLimit ?? 0)
   const leftoverBuffer = survival.awaitingBalance
     ? null
     : confidentSpendBuffer(survival, expenses, resolvedDaily)
@@ -429,7 +426,7 @@ export function SettingsPage() {
           />
         </section>
 
-        <section className="card">
+        {survival.setupMode !== 'balance' && <section className="card">
           <h2>Default daily amount</h2>
           <p className="muted settings-desc">
             Current:{' '}
@@ -456,7 +453,7 @@ export function SettingsPage() {
               Save daily limit
             </button>
           </form>
-        </section>
+        </section>}
 
         <section className="card">
           <h2>Currency</h2>

@@ -137,14 +137,6 @@ fun SpendScreen(
                             hint = "≈ ${Money.format(spend.weekTotal / 7.0, currency)}/day this week",
                             modifier = Modifier.weight(1f),
                         )
-                        StatTile(
-                            label = "Hard daily limit",
-                            value = if (spend.hasHardLimit) Money.format(spend.dailyLimit, currency) else "Not set",
-                            hint = if (spend.hasHardLimit && spend.survival.status == "active") {
-                                "Soft target ~${Money.format(spend.effectiveSoftCap, currency)}"
-                            } else null,
-                            modifier = Modifier.weight(1f),
-                        )
                     }
                     LifeCard(
                         glow = true,
@@ -204,7 +196,7 @@ fun SpendScreen(
                         Eyebrow("Budget")
                         Spacer(Modifier.height(14.dp))
                         BudgetRow(
-                            label = "Today vs hard daily limit",
+                            label = "Today vs survive on",
                             spent = spend.todayTotal,
                             limit = spend.dailyLimit,
                             currency = currency,

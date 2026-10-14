@@ -127,13 +127,10 @@ export function buildSpendView(
     now,
     subscriptions,
   );
-  const dailyLimit =
-    budget && budget.dailyLimit > 0
-      ? budget.dailyLimit
-      : survival.status === "active" && survival.baselineDaily > 0
-        ? Math.round(survival.baselineDaily)
-        : 0;
-  const hasHardLimit = dailyLimit > 0;
+  const dailyLimit = survival.status === "active"
+    ? Math.max(0, survival.dailySurvival)
+    : Math.max(0, budget?.dailyLimit ?? 0);
+  const hasHardLimit = survival.status === "active" || dailyLimit > 0;
   const muteWarnings = survival.awaitingBalance;
   const needsSetup = !hasHardLimit && survival.status !== "active";
   const effectiveSoftCap =

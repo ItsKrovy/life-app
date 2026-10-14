@@ -624,7 +624,7 @@ function ConfirmStep({
       </ul>
       {dailyLimit > 0 && (
         <p className="form-hint">
-          Hard daily limit:{' '}
+          Survive on:{' '}
           <strong>{formatMoney(dailyLimit, currency)}</strong>/day
         </p>
       )}
