@@ -111,7 +111,7 @@ export function FxWarning({ status }: { status?: FxStatus }) {
             )}
             <p className="text-xs text-zinc-400">
               Rates shown cover your foreign bill currencies, or USD when all bills
-              are in MNT. Scheduled refresh runs during the 08:00–08:10 Ulaanbaatar
+              are in MNT. Scheduled refresh runs during the 08:00–08:59 Ulaanbaatar
               morning window. You can also refresh using “Update now”.
             </p>
           </DialogContent>

@@ -1,9 +1,9 @@
 import { secretsMatch } from "@/lib/secrets";
 import { DEFAULT_TIME_ZONE, nowInTimeZone } from "@/lib/timezone";
 
-/** Inclusive 08:00–08:10 in Mongolia (morning cron window). */
+/** Full 08:00 hour in Mongolia: Vercel Hobby may invoke at any minute. */
 export const CRON_WINDOW_START_MINUTE = 8 * 60;
-export const CRON_WINDOW_END_MINUTE = 8 * 60 + 10;
+export const CRON_WINDOW_END_MINUTE = 8 * 60 + 59;
 
 export function cronSecret(): string {
   return (
@@ -29,8 +29,8 @@ export function cronAuthorized(request: Request, expected = cronSecret()): boole
 }
 
 /**
- * Morning window in `timeZone` (default Asia/Ulaanbaatar): 08:00 through 08:10
- * inclusive of the 08:10 minute.
+ * Morning window in `timeZone` (default Asia/Ulaanbaatar): 08:00 through 08:59
+ * inclusive of the 08:59 minute, matching Vercel Hobby's hourly precision.
  */
 export function isCronWindow(
   instant = new Date(),

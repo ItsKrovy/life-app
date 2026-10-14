@@ -1,34 +1,49 @@
 # Morning cron rollout
 
-The server accepts authenticated `GET /api/cj` from 08:00:00 through
-08:10:59.999 Asia/Ulaanbaatar (00:00:00 through 00:10:59.999 UTC).
-Authentication is unchanged: `x-cron-secret` matches `X_CRON_SECRET`, with
-existing Bearer/`CRON_SECRET` support.
+`web/vercel.json` schedules authenticated `GET /api/cj` once daily using
+`0 0 * * *`. Vercel schedules use UTC: 00:00 UTC is 08:00 Asia/Ulaanbaatar
+on the same calendar date (UTC+8).
 
-## External change still required
+Vercel Hobby can invoke at any time within the scheduled hour. The server
+therefore accepts 08:00:00 through 08:59:59.999 Asia/Ulaanbaatar
+(00:00:00 through 00:59:59.999 UTC), independently of the server's timezone.
+The free plan cannot guarantee execution precisely at 08:00.
+See [Vercel's timing limits](https://vercel.com/docs/cron-jobs/usage-and-pricing)
+and [UTC cron expressions](https://vercel.com/docs/cron-jobs#cron-expressions).
 
-The user identified the existing caller as cron-job.org. Its job configuration
-is managed in that account and is absent from this repository.
-Production rescheduling and deployment have not been performed or verified.
-Replace the existing daily trigger with `0 0 * * *` when its scheduler timezone
-is UTC, or `0 8 * * *` when it is Asia/Ulaanbaatar. Keep its endpoint and secret
-unchanged. Do not add a second scheduler or a Vercel cron schedule.
+## Production setup
+
+The Vercel project's Root Directory is `web`, which contains `vercel.json`.
+Set Production `CRON_SECRET` to the existing `X_CRON_SECRET` value. Vercel
+sends `Authorization: Bearer <CRON_SECRET>` automatically. If `X_CRON_SECRET`
+is retained, both values must match because the handler prefers it. When
+neither exists, generate a random secret of at least 16 characters and set
+`CRON_SECRET`. Never commit secrets. Legacy `x-cron-secret` remains supported
+for manual retries. See [Vercel's authentication setup](https://vercel.com/docs/cron-jobs/manage-cron-jobs#securing-cron-jobs).
+
+The old caller is cron-job.org. Its account configuration is outside this
+repository. Disable that job during cutover so only Vercel remains active.
+Production environment changes, deployment, and the external job's disablement
+must be verified separately; repository configuration alone does not activate
+the job. Cron jobs run on production deployments only.
 
 ## Coordinated cutover
 
 1. Record the last successful run's Mongolia calendar date and saved savings
    `accruedThrough`. Select the next Mongolia date D for the first morning run.
-2. After the last midnight run, disable the old trigger, deploy the morning
-   guard, and enable the replacement trigger before 08:00 on D. If midnight D
-   already ran, morning D can safely retry the same completed bank date.
-   Otherwise, ensure the last run was D-1 so no bank date is skipped.
-3. Verify the first response at 08:00 D, summary calendar date D, FX date D,
+2. After the last external run, set the Production secret, disable the old
+   external trigger, and deploy this configuration before 08:00 on D.
+   Verify Settings → Cron Jobs shows `/api/cj` with `0 0 * * *`.
+   If D already ran externally, another invocation can safely retry the same
+   completed bank date. Otherwise, confirm the last run was D-1.
+3. Verify the first response during 08:00–08:59 D, summary calendar date D, FX date D,
    and savings accruedThrough D-1. Retry failed work only within the window.
    Check logs and the next day's run before declaring rollout complete.
-4. For rollback, coordinate restoration of both the old server guard and old
-   scheduler. Check covered bank dates first; do not skip a date by waiting
-   for another midnight. Savings catches up uncovered completed days from the
-   saved accumulator using recorded balance and rate history.
+4. For rollback, disable Vercel Cron in the dashboard before restoring the
+   external trigger. Instant Rollback does not restore cron configuration.
+   Keep the caller inside the deployed handler's window and check covered
+   bank dates first. Savings catches up uncovered completed days from the saved
+   accumulator using recorded balance and rate history.
 
 ## Date attribution and retries
 
@@ -48,6 +63,7 @@ modifyDocument to avoid double accrual; FX stores by rate identity, summary
 writes replace one document, and logs use stable date/outcome IDs. Preserve
 these existing semantics rather than suppressing retries of partial failures.
 
-Local regression tests cover local/UTC boundaries, authentication, same-day
+Local regression tests cover the configured daily schedule, the entire Hobby
+invocation hour, local/UTC boundaries, authentication, same-day
 savings retries, midnight-to-morning overlap, and next-day continuation. Live
 scheduler timing and production persistence remain rollout checks.

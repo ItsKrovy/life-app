@@ -6,6 +6,7 @@ import {
   cronSecretFromRequest,
   isCronWindow,
 } from "./cron";
+import { readFileSync } from "node:fs";
 import {
   calculateDailyRateChanges,
   exchangeRateRetentionCutoff,
@@ -65,13 +66,31 @@ for (const [local, utc, expected] of [
   ["2026-09-07T08:02:00.000+08:00", "2026-09-07T00:02:00.000Z", true],
   ["2026-09-07T08:10:00.000+08:00", "2026-09-07T00:10:00.000Z", true],
   ["2026-09-07T08:10:59.999+08:00", "2026-09-07T00:10:59.999Z", true],
-  ["2026-09-07T08:11:00.000+08:00", "2026-09-07T00:11:00.000Z", false],
+  ["2026-09-07T08:11:00.000+08:00", "2026-09-07T00:11:00.000Z", true],
+  ["2026-09-07T08:30:00.000+08:00", "2026-09-07T00:30:00.000Z", true],
+  ["2026-09-07T08:59:59.999+08:00", "2026-09-07T00:59:59.999Z", true],
+  ["2026-09-07T09:00:00.000+08:00", "2026-09-07T01:00:00.000Z", false],
   ["2026-09-07T00:02:00.000+08:00", "2026-09-06T16:02:00.000Z", false],
 ] as const) {
   checks.push(
     [`${local} window=${expected}`, isCronWindow(new Date(local)) === expected],
     [`${utc} window=${expected}`, isCronWindow(new Date(utc)) === expected],
   );
+}
+
+const { crons } = JSON.parse(
+  readFileSync(new URL("../../vercel.json", import.meta.url), "utf8"),
+);
+checks.push([
+  "Vercel invokes the existing endpoint once daily at 00:00 UTC (08:00 Ulaanbaatar)",
+  crons.length === 1 && crons[0].path === "/api/cj" && crons[0].schedule === "0 0 * * *",
+]);
+// The scheduler's whole hour must be accepted, including month/year boundaries.
+for (const date of ["2026-01-01", "2026-10-01", "2026-12-31"]) {
+  for (let minute = 0; minute < 60; minute += 1) {
+    const instant = new Date(`${date}T00:${String(minute).padStart(2, "0")}:59.999Z`);
+    checks.push([`${instant.toISOString()} accepts Hobby scheduling delay`, isCronWindow(instant)]);
+  }
 }
 
 checks.push(

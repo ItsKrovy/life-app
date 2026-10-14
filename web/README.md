@@ -16,6 +16,12 @@ Configure your account and data in the gitignored `web/.env`; see `.env.example`
 
 For production, switch the existing Vercel project's root directory to `web` when ready and keep the existing environment variables. Existing document keys and stored user data are preserved.
 
+Daily maintenance uses `web/vercel.json` to call `/api/cj` at `0 0 * * *` UTC,
+which is the 08:00–08:59 Asia/Ulaanbaatar hour on Vercel Hobby. Set Production
+`CRON_SECRET` to the existing `X_CRON_SECRET` value (keep both equal if retained),
+disable the old cron-job.org job, and deploy to production to activate it.
+See [morning cron rollout](docs/morning-cron-rollout.md) for cutover and verification.
+
 ## Design
 
 Warm ivory canvas, forest-green actions and balance card, sage supporting surfaces, and a deep green dark theme. Desktop navigation uses a sidebar; phones use bottom navigation. The dashboard gives money values visible labels, a balance overview, daily budget status, a 7/14-day spending chart, and recent transactions. Savings and Bills share the same surfaces and controls.

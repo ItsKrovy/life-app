@@ -53,7 +53,7 @@ async function runCron(instant = new Date()) {
         calendarDate: calendarDateInTimeZone(DEFAULT_TIME_ZONE, instant),
         cycleId: null,
         outcome: "skipped",
-        detail: "Outside 08:00–08:10 Mongolia window",
+        detail: "Outside 08:00–08:59 Mongolia window",
       }),
     );
     return json({ error: "outside cron window" }, 403);

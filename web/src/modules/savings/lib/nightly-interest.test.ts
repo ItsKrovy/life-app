@@ -140,13 +140,19 @@ test("morning cron processes the previous bank day", () => {
   assert.equal(completedBankDate("2026-10-01"), "2026-09-30");
 });
 
-test("00:05 UTC runs inside the same date’s Ulaanbaatar morning window", () => {
-  const instant = new Date("2026-09-27T00:05:00.000Z");
-  const ulaanbaatarDate = calendarDateInTimeZone(DEFAULT_TIME_ZONE, instant);
-  assert.equal(DEFAULT_TIME_ZONE, "Asia/Ulaanbaatar");
-  assert.equal(ulaanbaatarDate, "2026-09-27");
-  assert.equal(isCronWindow(instant, DEFAULT_TIME_ZONE), true);
-  assert.equal(completedBankDate(ulaanbaatarDate), "2026-09-26");
+test("delayed Vercel runs keep the Ulaanbaatar date and previous bank day", () => {
+  for (const [at, expectedDate, bankDate] of [
+    ["2026-09-27T00:05:00.000Z", "2026-09-27", "2026-09-26"],
+    ["2026-10-01T00:59:59.999Z", "2026-10-01", "2026-09-30"],
+    ["2027-01-01T00:59:59.999Z", "2027-01-01", "2026-12-31"],
+  ]) {
+    const instant = new Date(at);
+    const ulaanbaatarDate = calendarDateInTimeZone(DEFAULT_TIME_ZONE, instant);
+    assert.equal(DEFAULT_TIME_ZONE, "Asia/Ulaanbaatar");
+    assert.equal(ulaanbaatarDate, expectedDate);
+    assert.equal(isCronWindow(instant, DEFAULT_TIME_ZONE), true);
+    assert.equal(completedBankDate(ulaanbaatarDate), bankDate);
+  }
 });
 
 
