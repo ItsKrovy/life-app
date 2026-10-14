@@ -446,7 +446,7 @@ export function buildMobileSnapshot(input: {
 /**
  * Compact expense notification payload, kept under Pusher's 10KB limit.
  * Android applies these numbers locally without a storage fetch. Omitted
- * dashboard details refresh on open/resume, manual refresh, or quarter-hours.
+ * dashboard details refresh on document changes, reconnect, open/resume, or manual refresh.
  */
 const PUSHER_MAX_ADDED = 5;
 

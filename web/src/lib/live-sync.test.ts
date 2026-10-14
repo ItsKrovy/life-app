@@ -1,0 +1,46 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { createLiveSync } from "./live-sync";
+const tick = () => new Promise<void>(resolve => setImmediate(resolve));
+
+test("document bursts fetch only affected stores and repeated operations stay idle", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const reads: (string[] | undefined)[] = [];
+  const live = createLiveSync(async paths => { reads.push(paths ? [...paths] : undefined); });
+  const event = { pathname: "spend/data.json", operationId: "expense-1" };
+  live.changed(event); live.changed(event);
+  live.changed({ pathname: "state/planner.json", operationId: "savings-1" });
+  live.changed({ pathname: "unknown/path", operationId: "invalid" });
+  t.mock.timers.tick(300); await tick();
+  assert.deepEqual(reads, [["spend/data.json", "state/planner.json"]]);
+  live.changed(event);
+  t.mock.timers.tick(60 * 60_000); await tick();
+  assert.equal(reads.length, 1, "there are no periodic refreshes");
+  live.stop();
+});
+
+test("an event arriving during a read gets one trailing pass; re-subscribe catches missed events", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let finish!: () => void;
+  const pending = new Promise<void>(resolve => { finish = resolve; });
+  const reads: (string[] | undefined)[] = [];
+  const live = createLiveSync(async paths => {
+    reads.push(paths ? [...paths] : undefined);
+    if (reads.length === 1) await pending;
+  });
+  live.changed({ pathname: "status/data.json", operationId: "heater-1" });
+  t.mock.timers.tick(300); await tick();
+  live.changed({ pathname: "status/data.json", operationId: "heater-2" });
+  t.mock.timers.tick(300); await tick();
+  assert.equal(reads.length, 1);
+  finish(); await tick();
+  t.mock.timers.tick(300); await tick();
+  assert.deepEqual(reads, [["status/data.json"], ["status/data.json"]]);
+  live.reconnect(); live.reconnect();
+  t.mock.timers.tick(300); await tick();
+  assert.equal(reads.length, 3);
+  assert.equal(reads[2], undefined);
+  live.reconnect(); live.stop();
+  t.mock.timers.tick(300); await tick();
+  assert.equal(reads.length, 3);
+});

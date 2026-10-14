@@ -137,7 +137,7 @@ fun SettingsScreen(
                 when (ready?.live) {
                     LiveStatus.Live -> "Realtime · Pusher connected"
                     LiveStatus.Connecting -> "Connecting to Pusher…"
-                    LiveStatus.Polling -> "Sync at :00, :15, :30, :45"
+                    LiveStatus.Manual -> "Live updates unavailable · refresh to sync"
                     LiveStatus.Offline -> "Offline"
                     null -> "Not connected"
                 },

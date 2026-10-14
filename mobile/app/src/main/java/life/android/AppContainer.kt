@@ -30,7 +30,10 @@ class AppContainer(context: Context) {
         billReminders = billReminders,
         smsSubmitter = smsSubmitter,
         onCredentialsCleared = { korean.clear(); movies.clear() },
-        onScheduledRefresh = { korean.refresh(); if (movies.state.value.loaded) movies.refresh() },
+        onDocumentRefresh = { paths ->
+            if (korean.state.value.loaded && (paths == null || "korean/data.json" in paths)) korean.refresh()
+            if (movies.state.value.loaded && (paths == null || "movies/data.json" in paths)) movies.refresh()
+        },
     )
 
     fun onCreate() {

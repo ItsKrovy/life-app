@@ -203,7 +203,7 @@ fun LivePill(status: LiveStatus?) {
     val (label, color) = when (status) {
         LiveStatus.Live -> "Live" to colors.good
         LiveStatus.Connecting -> "Connecting" to colors.warn
-        LiveStatus.Polling -> "Polling" to colors.muted
+        LiveStatus.Manual -> "Manual sync" to colors.muted
         LiveStatus.Offline -> "Offline" to colors.bad
         null -> return
     }

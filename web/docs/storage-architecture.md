@@ -7,6 +7,12 @@
 > that implementation has not begun no longer describe the code. Production
 > migration, deployed benchmarks, and full Blob catch-up remain rollout gates.
 
+> Optimization update (2026-10-14): verified current heads are served directly
+> from durable coordinator storage, with replica rechecks on the first read after
+> 24 hours. Writes remain Blob-first with read-back verification. All document
+> commits durably deliver Pusher invalidations; clients sync on changes and
+> reconnection instead of quarter-hour polling. See [client-sync.md](client-sync.md).
+
 Date: 2026-09-26. Status: proposed, not implemented or deployed.
 
 ## Decision to make

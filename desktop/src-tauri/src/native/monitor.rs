@@ -1,7 +1,7 @@
 use super::{storage, Inner, Shared, WorkerConfig};
 use crate::{
     alerts::{document_label, Alert},
-    model::{next_quarter_hour, Expense, Snapshot},
+    model::{Expense, Snapshot},
 };
 use chrono::{DateTime, Utc};
 use futures_util::{SinkExt, StreamExt};
@@ -184,9 +184,7 @@ async fn socket_loop(url: String, sender: mpsc::Sender<SocketEvent>) {
             }
         }
         if sender
-            .send(SocketEvent::Status(
-                "Reconnecting · quarter-hour sync active",
-            ))
+            .send(SocketEvent::Status("Reconnecting · cached data available"))
             .await
             .is_err()
         {
@@ -211,7 +209,6 @@ async fn session(app: &tauri::AppHandle, shared: &Shared, config: &WorkerConfig)
     let mut socket_url = None;
     let mut interval = tokio::time::interval(Duration::from_secs(1));
     interval.set_missed_tick_behavior(MissedTickBehavior::Skip);
-    let mut next_sync = next_quarter_hour(Utc::now().timestamp_millis());
     let mut previous_tick = Utc::now().timestamp_millis();
     let mut seen_operations = VecDeque::new();
     let mut last_change_alert = HashMap::<String, i64>::new();
@@ -242,7 +239,7 @@ async fn session(app: &tauri::AppHandle, shared: &Shared, config: &WorkerConfig)
                 socket_task = Some(task);
             } else {
                 shared.inner.lock().unwrap().realtime_status =
-                    "Live events unavailable · quarter-hour sync active".into();
+                    "Live events unavailable · refresh to sync".into();
             }
             socket_url = wanted;
         }
@@ -253,8 +250,7 @@ async fn session(app: &tauri::AppHandle, shared: &Shared, config: &WorkerConfig)
                 let resumed = now < previous_tick || now - previous_tick > 90_000;
                 previous_tick = now;
                 let document_due = document_refresh_at.is_some_and(|at| now >= at);
-                if resumed || now >= next_sync || document_due {
-                    next_sync = next_quarter_hour(now);
+                if resumed || document_due {
                     document_refresh_at = None;
                     synchronize(app, shared, config).await;
                     if document_due { last_document_sync = now; }
@@ -263,7 +259,13 @@ async fn session(app: &tauri::AppHandle, shared: &Shared, config: &WorkerConfig)
             Some(event) = receiver.recv() => {
                 if shared.inner.lock().unwrap().generation != config.generation { return; }
                 match event {
-                SocketEvent::Status(status) => shared.inner.lock().unwrap().realtime_status = status.into(),
+                SocketEvent::Status(status) => {
+                    shared.inner.lock().unwrap().realtime_status = status.into();
+                    // Re-subscribe catch-up replaces periodic storage polling.
+                    if status == "Live" && document_refresh_at.is_none() {
+                        document_refresh_at = Some(Utc::now().timestamp_millis() + 300);
+                    }
+                },
                 SocketEvent::Payload(payload) => {
                     if payload["channel"] != "spend" { continue; }
                     let Some(data) = event_data(&payload) else { continue; };
@@ -280,17 +282,20 @@ async fn session(app: &tauri::AppHandle, shared: &Shared, config: &WorkerConfig)
                         }
                         "document-changed" => {
                             let (Some(path), Some(operation)) = (data["pathname"].as_str(), data["operationId"].as_str()) else { continue; };
-                            let Some(label) = document_label(path) else { continue; };
+                            let label = document_label(path);
+                            let snapshot_changed = matches!(path, "spend/data.json" | "state/planner.json" |
+                                "spend/logs.json" | "subscriptions/data.json" | "status/data.json");
+                            if !snapshot_changed && label.is_none() { continue; }
                             if operation.is_empty() || operation.len() > 256 || seen_operations.iter().any(|id| id == operation) { continue; }
                             seen_operations.push_back(operation.to_owned());
                             while seen_operations.len() > 1000 { seen_operations.pop_front(); }
                             let now = Utc::now().timestamp_millis();
-                            if path == "status/data.json" && document_refresh_at.is_none() {
-                                document_refresh_at = Some((now + 2000).max(last_document_sync + 10_000));
+                            if snapshot_changed && document_refresh_at.is_none() {
+                                document_refresh_at = Some((now + 300).max(last_document_sync + 2000));
                             }
-                            if config.preferences.change_alerts && last_change_alert.get(path).is_none_or(|last| now - last > 60_000) {
+                            if config.preferences.change_alerts && label.is_some() && last_change_alert.get(path).is_none_or(|last| now - last > 60_000) {
                                 last_change_alert.insert(path.to_owned(), now);
-                                super::notify(app, shared, Alert { title: format!("{label} updated"), body: "A saved change arrived from Life. Open the app to see it.".into() });
+                                super::notify(app, shared, Alert { title: format!("{} updated", label.unwrap()), body: "A saved change arrived from Life. Open the app to see it.".into() });
                             }
                         }
                         _ => (),

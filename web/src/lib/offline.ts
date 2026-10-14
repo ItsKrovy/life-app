@@ -47,7 +47,7 @@ function runSyncRetries() {
 if (typeof window !== "undefined") {
   window.addEventListener("online", () => {
     setOnline(true);
-    // Reconnection alone stays idle until the next allowed sync.
+    // The foreground sync controller catches up visible clients on reconnect.
   });
   window.addEventListener("offline", () => {
     setOnline(false);

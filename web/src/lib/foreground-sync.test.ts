@@ -47,30 +47,29 @@ test("opening and returning from a hidden app refresh once", async () => {
   assert.equal(calls, 2);
 });
 
-test("idle time, focus, reconnect, and realtime events do not refresh", async () => {
+test("idle time and focus do not fetch storage", async () => {
   let calls = 0;
   stop = startForegroundSync(async () => { calls++; });
   mock.timers.tick(100); await tick();
   for (let i = 0; i < 30; i++) {
     browser.dispatchEvent(new Event("focus"));
-    browser.dispatchEvent(new Event("online"));
     browser.dispatchEvent(new Event("document-changed"));
     mock.timers.tick(1_000); await tick();
   }
   assert.equal(calls, 1);
 });
 
-test("offline opens remain idle on reconnect until reopened", async () => {
+test("reconnection catches up after an offline open", async () => {
   let calls = 0;
   network.onLine = false;
   stop = startForegroundSync(async () => { calls++; });
   network.onLine = true;
   browser.dispatchEvent(new Event("online"));
   mock.timers.tick(100); await tick();
-  assert.equal(calls, 0);
+  assert.equal(calls, 1);
   browser.dispatchEvent(new Event("pageshow"));
   mock.timers.tick(100); await tick();
-  assert.equal(calls, 1);
+  assert.equal(calls, 2);
 });
 
 test("a pending refresh coalesces reopen events and never queues an extra pass", async () => {

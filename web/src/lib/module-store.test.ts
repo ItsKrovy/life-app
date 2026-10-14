@@ -210,18 +210,49 @@ test("pull protects local changes made during the remote read", async () => {
   assert.deepEqual(h.store.get(), doc(1, "remote", "local"));
 });
 
-test("edits stay local until an allowed refresh saves the latest document including deletion", async () => {
+test("edits debounce into one automatic save of the latest document including deletion", async () => {
   const h = harness();
   await h.store.hydrate();
   h.store.set(doc(1, "a"));
   h.store.set(doc(2, "a", "b"));
   h.store.set(doc(3, "b"));
-  mock.timers.tick(60_000);
+  mock.timers.tick(499);
   await tick();
   assert.deepEqual(h.writes, []);
   assert.equal(h.store.getStorage().status, "local-only");
-  await h.store.refresh();
+  mock.timers.tick(1); await tick();
   assert.deepEqual(h.writes, [doc(3, "b")]);
+  assert.equal(h.store.getStorage().status, "synced");
+  mock.timers.tick(60_000); await tick();
+  assert.equal(h.writes.length, 1);
+});
+
+test("automatic save follows up an in-flight edit without replaying an acknowledged write", async () => {
+  const h = harness(); await h.store.hydrate();
+  const response = deferred<void>();
+  const save = h.transport.save;
+  let calls = 0;
+  h.transport.save = async value => { if (++calls === 1) await response.promise; return save(value); };
+  h.store.set(doc(1, "first"));
+  mock.timers.tick(500); await tick();
+  h.store.set(doc(2, "first", "second"));
+  response.resolve(); await tick();
+  mock.timers.tick(500); await tick();
+  assert.deepEqual(h.writes, [doc(1, "first"), doc(2, "first", "second")]);
+  mock.timers.tick(60_000); await tick();
+  assert.equal(h.writes.length, 2);
+});
+
+test("failed automatic saves retain local changes without idle retries", async () => {
+  const h = harness(); await h.store.hydrate();
+  let attempts = 0;
+  h.transport.save = async () => { attempts++; throw new TypeError("Failed to fetch"); };
+  h.store.set(doc(1, "offline"));
+  mock.timers.tick(500); await tick();
+  assert.equal(h.store.getStorage().status, "local-only");
+  assert.deepEqual(h.store.get(), doc(1, "offline"));
+  mock.timers.tick(60_000); await tick();
+  assert.equal(attempts, 1);
 });
 
 test("unchanged edits keep a clean status without reads or writes", async () => {

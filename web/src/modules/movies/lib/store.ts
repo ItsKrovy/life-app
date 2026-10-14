@@ -1,5 +1,5 @@
-import { createModuleStore } from "@/lib/module-store";
-import { getBlobStatus, loadJsonBlob } from "@/lib/blob.functions";
+import { createModuleStore, getDocumentStorageStatus } from "@/lib/module-store";
+import { loadJsonBlob } from "@/lib/blob.functions";
 import { saveMovies } from "./movies.functions";
 import { emptyMovies, normalizeMovies, type MovieData } from "./types";
 
@@ -8,7 +8,7 @@ export const movieStore = createModuleStore<MovieData>({
   id: "movies", title: "Movie Tracking", blobPath: "movies/data.json", localKey: "life:movies-v1",
   defaultValue: emptyMovies, normalize: normalizeMovies, getUpdatedAt: data => data.updatedAt,
   transport: {
-    status: () => getBlobStatus(),
+    status: getDocumentStorageStatus,
     load: async () => {
       const result = await loadJsonBlob({ data: { pathname: "movies/data.json" } });
       if (!result.ok) return result;

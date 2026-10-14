@@ -52,7 +52,7 @@ export function usePlannerState() {
     getServerStorageInfo
   );
 
-  // Restore the cache; scheduled sync and Pusher reconcile it with the cloud.
+  // Restore the cache; Pusher and foreground sync reconcile it with the cloud.
   useEffect(() => {
     if (!hydrated) return;
     void hydratePlannerFromCloud();

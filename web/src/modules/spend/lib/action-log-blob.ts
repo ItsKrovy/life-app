@@ -1,4 +1,5 @@
 import { loadDocument, modifyDocument } from "@/lib/db/storage";
+import { sameJson } from "@/lib/merge";
 import {
   emptyActionLogDoc,
   normalizeActionLogDoc,
@@ -60,6 +61,9 @@ export async function appendActionLogs(
       version: 1,
       updatedAt: updatedAt.toISOString(),
     };
+    // Replayed durable effects must not create another Blob revision or Pusher
+    // invalidation when their log entries have already been accepted.
+    if (sameJson(current.entries, next.entries)) return { save: null, value: undefined };
     return {
       save: {
         payload: { updatedAt: next.updatedAt, data: next },

@@ -41,7 +41,7 @@ export function DocumentSyncIndicator() {
         {label}
       </span>
       {(status === "error" || status === "local") && (
-        <button type="button" className="whitespace-nowrap underline" onClick={() => void refreshDocuments()}>Retry sync</button>
+        <button type="button" className="whitespace-nowrap underline" onClick={() => void refreshDocuments(undefined, { forceChecks: true })}>Retry sync</button>
       )}
     </div>
   );

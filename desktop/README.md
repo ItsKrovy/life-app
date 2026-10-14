@@ -37,17 +37,17 @@ The first local installer is also copied to `desktop/dist/Life-setup.exe`.
   missed transitions are not replayed. A sleeping or shut-down PC cannot deliver
   live alerts.
 - The existing `GET /api/kotlin` contract validates `x-mobile-secret`. Full snapshots
-  load on connect, app startup, manual refresh, quarter-hours, and resume after a
-  long clock gap. Native networking disables redirects on authenticated requests.
+  load on saved changes, successful Pusher subscription/reconnection, app startup,
+  manual refresh, and resume after a long clock gap. Native networking disables redirects on authenticated requests.
 - Pusher `spend / expense-added` events produce expense alerts. ID tracking merges
   full refreshes and live events, grouping catch-up entries into one notification.
   Existing history and duplicate/replayed events do not notify.
 - Existing `document-changed` events notify about heater schedules, savings,
-  bills, movies, and document-backed Korean data. Only changes actually published
-  by the backend can notify. The current relational Korean learning operations
-  do not publish that document event. Schedule edits trigger a debounced refresh;
-  disconnected live channels reconnect with backoff while quarter-hour sync stays
-  active. Socket reconnects do not trigger database fetches.
+  bills, movies, and document-backed Korean data. All accepted document changes have durable
+  notification delivery. Snapshot-relevant edits trigger a debounced refresh;
+  disconnected channels reconnect with backoff and re-subscription fetches current
+  state. There is no periodic storage polling. Its web interface subscribes to the
+  same document events and refreshes affected stores.
 - The snapshot cache contains the heater schedule, generation timestamp, and
   expense IDs only. Full financial snapshots, credentials, and update tokens are
   not written there. Disconnecting clears the heater/ID cache and mobile secret.

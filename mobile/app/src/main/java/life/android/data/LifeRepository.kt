@@ -7,11 +7,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -19,6 +17,9 @@ import kotlinx.coroutines.withContext
 import life.android.notify.ExpenseNotifier
 import life.android.notify.ListenService
 import life.android.realtime.LifePusher
+import life.android.realtime.DocumentSync
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import life.android.sms.SmsInbox
 import life.android.work.RefreshWorker
 import android.content.Context
@@ -35,7 +36,7 @@ class LifeRepository(
     private val smsInbox: SmsInbox = SmsInbox(appContext),
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val onCredentialsCleared: () -> Unit = {},
-    private val onScheduledRefresh: suspend () -> Unit = {},
+    private val onDocumentRefresh: suspend (Set<String>?) -> Unit = {},
 ) {
     private val scope = CoroutineScope(SupervisorJob() + io)
     private val main = Handler(Looper.getMainLooper())
@@ -54,12 +55,30 @@ class LifeRepository(
     private var knownIds: Set<String> = emptySet()
     private var knownSmsKeys: Set<String> = emptySet()
     @Volatile private var pusherConnected = false
-    private var scheduledSyncJob: Job? = null
     private var bootJob: Job? = null
+
+    private val documentSync = DocumentSync(scope) { paths ->
+        bootJob?.join()
+        if (secrets.hasSecret()) {
+            if (paths == null || paths.any { it in DocumentSync.SNAPSHOT_DOCUMENTS }) {
+                refreshInternal(fromUser = false)
+            }
+            onDocumentRefresh(paths)
+        }
+    }
 
     private val pusher = LifePusher(
         onEvent = { raw -> scope.launch { handlePusher(raw) } },
         onRefreshBalance = { raw -> scope.launch { handleRefreshBalance(raw) } },
+        onDocumentChanged = { raw ->
+            runCatching {
+                val event = LifeJson.parseToJsonElement(raw).jsonObject
+                val path = event["pathname"]?.jsonPrimitive?.content ?: return@runCatching
+                val operation = event["operationId"]?.jsonPrimitive?.content ?: return@runCatching
+                documentSync.changed(path, operation)
+            }
+        },
+        onSubscribed = { documentSync.reconnect() },
         onState = { connected ->
             pusherConnected = connected
             val current = _state.value
@@ -78,6 +97,8 @@ class LifeRepository(
     )
 
     fun start() {
+        // Retire WorkManager jobs left by earlier versions of the app.
+        RefreshWorker.cancel(appContext)
         bootJob = scope.launch { boot() }
     }
 
@@ -99,7 +120,6 @@ class LifeRepository(
             }
             // First setup needs a snapshot; subsequent starts use the cache.
             if (cached == null) refreshInternal(fromUser = false)
-            startScheduledSync()
             startListeningIfEnabled()
         } catch (t: Throwable) {
             _state.value = LifeState.Failed(
@@ -125,7 +145,6 @@ class LifeRepository(
                     withContext(io) {
                         secrets.save(trimmed)
                         ingest(result.snapshot, fromPusher = false, fromCache = false)
-                        startScheduledSync()
                     }
                     startListeningIfEnabled()
                     true
@@ -163,16 +182,6 @@ class LifeRepository(
 
     suspend fun refreshNow(): Boolean = refreshInternal(fromUser = false)
 
-    suspend fun refreshScheduled(): Boolean = refreshLock.withLock {
-        val now = System.currentTimeMillis()
-        val slot = QuarterHour.slot(now)
-        if (!QuarterHour.inWindow(now) || prefs.lastScheduledSlot == slot || !secrets.hasSecret()) return@withLock true
-        prefs.lastScheduledSlot = slot
-        val refreshed = fetchSnapshot(fromUser = false)
-        onScheduledRefresh()
-        refreshed
-    }
-
     fun onResume() {
         scope.launch {
             // Boot seeds known expense IDs from disk before a foreground GET,
@@ -197,12 +206,11 @@ class LifeRepository(
         billReminders.clear()
         RefreshWorker.cancel(appContext)
         secrets.clear()
-        prefs.lastScheduledSlot = -1
         cache.clear()
         knownIds = emptySet()
         knownSmsKeys = emptySet()
         pusher.disconnect()
-        stopScheduledSync()
+        documentSync.cancel()
         ListenService.stop(appContext)
         _state.value = LifeState.NeedsSecret
         _toast.value = null
@@ -222,7 +230,6 @@ class LifeRepository(
     fun setKeepListening(enabled: Boolean) {
         prefs.keepListening = enabled
         if (enabled && secrets.hasSecret()) {
-            RefreshWorker.schedule(appContext)
             ListenService.start(appContext)
         } else {
             ListenService.stop(appContext)
@@ -334,7 +341,6 @@ class LifeRepository(
         }
         val merged = applied.snapshot
         billReminders.reconcile(merged)
-        RefreshWorker.schedule(appContext)
         connectPusher(merged.realtime)
         runCatching { notifier.updateListen(merged, applied.live) }
         if (applied.newIds.isNotEmpty()) {
@@ -411,17 +417,14 @@ class LifeRepository(
             pusher.connect(config)
             if (!config.enabled) {
                 pusherConnected = false
-                startScheduledSync()
             }
         } catch (_: Throwable) {
             pusherConnected = false
-            startScheduledSync()
         }
     }
 
     private fun startListeningIfEnabled() {
         if (!secrets.hasSecret()) return
-        runCatching { RefreshWorker.schedule(appContext) }
         if (!prefs.keepListening) return
         main.post { ListenService.start(appContext) }
     }
@@ -429,28 +432,11 @@ class LifeRepository(
     private fun liveStatus(snapshot: MobileSnapshot): LiveStatus = when {
         pusherConnected && snapshot.realtime.enabled -> LiveStatus.Live
         snapshot.realtime.enabled -> LiveStatus.Connecting
-        else -> LiveStatus.Polling
-    }
-
-    private fun startScheduledSync() {
-        if (scheduledSyncJob?.isActive == true) return
-        RefreshWorker.schedule(appContext)
-        scheduledSyncJob = scope.launch {
-            while (isActive) {
-                val now = System.currentTimeMillis()
-                delay(QuarterHour.next(now) - now)
-                refreshScheduled()
-            }
-        }
-    }
-
-    private fun stopScheduledSync() {
-        scheduledSyncJob?.cancel()
-        scheduledSyncJob = null
+        else -> LiveStatus.Manual
     }
 
     fun shutdown() {
         pusher.disconnect()
-        stopScheduledSync()
+        documentSync.cancel()
     }
 }

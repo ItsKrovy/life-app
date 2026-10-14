@@ -5,7 +5,7 @@ data class ExpenseToast(
     val category: CategoryInfo,
 )
 
-enum class LiveStatus { Connecting, Live, Polling, Offline }
+enum class LiveStatus { Connecting, Live, Manual, Offline }
 
 sealed interface LifeState {
     data object Booting : LifeState

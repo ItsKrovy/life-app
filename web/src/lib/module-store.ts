@@ -2,11 +2,20 @@ import { registerDocumentRefresh } from "./sync-registry";
 import { getBlobStatus, loadJsonBlob, saveJsonBlob } from "@/lib/blob.functions";
 import { isNetworkFailure, registerSyncRetry } from "@/lib/offline";
 import { createStore, type ModuleStoreConfig } from "./module-store-core";
+import type { BlobStatus } from "./blob.functions";
 export type { ModuleStore, ModuleStoreConfig, StorageInfo, StorageSyncStatus } from "./module-store-core";
+
+let pendingStatus: Promise<BlobStatus> | undefined;
+export function getDocumentStorageStatus(): Promise<BlobStatus> {
+  // A refresh hydrates several modules together. Share their preflight without
+  // caching reachability or sharing authenticated work across server requests.
+  if (typeof window === "undefined") return getBlobStatus();
+  return pendingStatus ??= getBlobStatus().finally(() => { pendingStatus = undefined; });
+}
 
 export function createModuleStore<T>(config: ModuleStoreConfig<T>) {
   const store = createStore<T>(config, config.transport ?? {
-    status: () => getBlobStatus(),
+    status: getDocumentStorageStatus,
     load: async () => {
       const result = await loadJsonBlob({ data: { pathname: config.blobPath } });
       if (!result.ok) return result;

@@ -8,6 +8,10 @@ import {
 
 type Job = { id: string; provider: string; snapshot: string; previous: string;
   source: string; attempts: number; since: number; next_at: number };
+type VerifiedRead = { generation: string; revision: number; verifiedAt: number };
+type ReplicaRead = { snapshot: Snapshot; source: Provider | "recovery" };
+type DocumentRead = { snapshot: Snapshot | null; source: ReplicaRead["source"] | "cache" | "uninitialized" };
+const REPLICA_CHECK_MS = 24 * 60 * 60_000;
 const json = (body: unknown, status = 200) => Response.json(body, {
   status, headers: { "cache-control": "no-store" },
 });
@@ -18,6 +22,7 @@ class ProviderCommitError extends ProtocolError {
 
 export class DocumentCoordinator extends DurableObject<Env> {
   private providers: Providers;
+  private replicaRead: Promise<ReplicaRead> | null = null;
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.providers = new Providers(env);
@@ -119,12 +124,16 @@ export class DocumentCoordinator extends DurableObject<Env> {
       if (duplicate) return duplicate;
       const previous = this.state<Snapshot>("head");
       this.setState("head", snapshot);
+      // providers.write() already read back and verified this exact snapshot.
+      // Persist the verification with the head so eviction does not spend quota.
+      this.setState("verifiedRead", { generation: snapshot.generation,
+        revision: snapshot.revision, verifiedAt: Date.now() } satisfies VerifiedRead);
       this.ctx.storage.sql.exec("INSERT INTO receipts VALUES (?, ?)", c.operationId,
         JSON.stringify({ requestHash, snapshot } satisfies Receipt));
       this.enqueue("blob", snapshot, previous, c.source!);
       this.enqueue("supabase", snapshot, previous, c.source!);
       this.ctx.storage.sql.exec("DELETE FROM jobs WHERE id = ?", staged);
-      if (c.pathname === "spend/data.json" && c.source !== "bootstrap" && !c.deleted) {
+      if (c.source !== "bootstrap") {
         this.enqueue("effects", snapshot, previous, c.source!);
       }
       await this.ctx.storage.setAlarm(Date.now() + 1_000);
@@ -133,13 +142,36 @@ export class DocumentCoordinator extends DurableObject<Env> {
     return { snapshot: accepted, state: "durablyAccepted" as const };
   }
 
-  async read() {
+  async read(): Promise<DocumentRead> {
     const head = this.state<Snapshot>("head");
     if (!head) return { snapshot: null, source: "uninitialized" };
+    const verified = this.state<VerifiedRead>("verifiedRead");
+    const age = verified ? Date.now() - verified.verifiedAt : Infinity;
+    if (verified && matches(head, verified) && age >= 0 && age < REPLICA_CHECK_MS) {
+      // Always read the current durable head, not a TTL-cached old document.
+      // A save advances it atomically, so other clients see new revisions immediately.
+      return { snapshot: head, source: "cache" };
+    }
+    // A daily integrity check is shared by concurrent phone/web/desktop reads.
+    const pending = this.replicaRead ??= this.readReplica(head).finally(() => { this.replicaRead = null; });
+    const result = await pending;
+    // Provider I/O may overlap a commit. Never return the superseded revision.
+    if (!matches(this.state<Snapshot>("head"), result.snapshot)) return this.read();
+    return result;
+  }
+
+  private async readReplica(head: Snapshot): Promise<ReplicaRead> {
     for (const provider of ["blob", "supabase"] as const) {
       if (provider === "blob" && this.env.STORAGE_MODE !== "live" &&
         this.env.BOOTSTRAP_PROVIDER === "supabase" && head.operationId.startsWith("bootstrap-")) continue;
-      try { return { snapshot: await this.providers.read(provider, head), source: provider }; }
+      try {
+        const snapshot = await this.providers.read(provider, head);
+        if (matches(this.state<Snapshot>("head"), head)) {
+          this.setState("verifiedRead", { generation: head.generation,
+            revision: head.revision, verifiedAt: Date.now() } satisfies VerifiedRead);
+        }
+        return { snapshot, source: provider };
+      }
       catch {
         // Missing/corrupt copies discovered after initial replication also need repair.
         await this.ctx.storage.transaction(async () => {

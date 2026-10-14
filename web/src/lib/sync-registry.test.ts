@@ -40,3 +40,27 @@ test("a failed document does not prevent health checks or future sync", async ()
     assert.equal(checks, 2, "unmounted status indicators no longer check storage");
   } finally { stopCheck(); }
 });
+
+test("health probes are throttled across frequent event syncs; manual retry forces them", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: 0 });
+  let reads = 0;
+  let checks = 0;
+  const path = "test/hourly.json";
+  const stopRefresh = registerDocumentRefresh(path, async () => { reads++; });
+  const stopCheck = registerSyncCheck(async () => { checks++; }, 60 * 60_000);
+  try {
+    await refreshDocuments([path]);
+    for (let slot = 0; slot < 3; slot++) {
+      t.mock.timers.tick(15 * 60_000);
+      await refreshDocuments([path]);
+    }
+    assert.equal(reads, 4);
+    assert.equal(checks, 1);
+    t.mock.timers.tick(15 * 60_000);
+    await refreshDocuments([path]);
+    assert.equal(checks, 2);
+    await refreshDocuments([path], { forceChecks: true });
+    assert.equal(checks, 3);
+    assert.equal(reads, 6);
+  } finally { stopRefresh(); stopCheck(); }
+});

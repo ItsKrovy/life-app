@@ -138,12 +138,29 @@ export function createStore<T>(
   }
   let localRevision = 0;
   let queue: Promise<unknown> = Promise.resolve();
+  let saveTimer: ReturnType<typeof setTimeout> | undefined;
   function enqueue<R>(operation: () => Promise<R>): Promise<R> {
     const result = queue.then(operation);
     queue = result.catch(() => {});
     return result;
   }
   const snapshot = (value: T): T => JSON.parse(JSON.stringify(value));
+
+  function scheduleSave() {
+    if (typeof window === "undefined") return;
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      saveTimer = undefined;
+      void enqueue(async () => {
+        if (pendingRemote || resolvingConflict ||
+          (storageInfo.status === "synced" && samePayload(readBase(), get()))) return;
+        await pushLocal();
+        // An edit during the save needs one more pass; a failed save waits for
+        // reconnection/manual retry instead of starting a request loop.
+        if (!storageInfo.error && !pendingRemote && storageInfo.status === "local-only") scheduleSave();
+      });
+    }, 500);
+  }
 
   function notify() {
     listeners.forEach((l) => l());
@@ -462,6 +479,7 @@ export function createStore<T>(
     if (!pendingRemote && storageInfo.status !== "loading") {
       setStorageInfo({ status: "local-only", source: "local", error: null });
     }
+    scheduleSave();
     return cached!;
   }
 

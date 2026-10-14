@@ -3,7 +3,6 @@ use serde::{Deserialize, Serialize};
 use url::Url;
 
 pub const PRODUCTION_SERVER: &str = "https://glpzghoo.vercel.app";
-pub const QUARTER_HOUR_MS: i64 = 15 * 60 * 1000;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -46,10 +45,6 @@ pub fn normalize_server(input: &str) -> Result<String, String> {
         );
     }
     Ok(url.as_str().trim_end_matches('/').to_owned())
-}
-
-pub fn next_quarter_hour(now: i64) -> i64 {
-    (now.div_euclid(QUARTER_HOUR_MS) + 1) * QUARTER_HOUR_MS
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -135,11 +130,6 @@ mod tests {
         ] {
             assert!(normalize_server(invalid).is_err(), "{invalid}");
         }
-    }
-    #[test]
-    fn quarter_hours_never_drift() {
-        assert_eq!(next_quarter_hour(0), 900_000);
-        assert_eq!(next_quarter_hour(900_001), 1_800_000);
     }
     #[test]
     fn realtime_cannot_select_an_arbitrary_host() {

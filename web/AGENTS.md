@@ -61,6 +61,10 @@ Do not import `setPlannerSettings` from other modules.
 
 ## Auth / deploy
 
+- Follow the root `AGENTS.md` Pusher rule for cross-platform changes. Web edits
+  save after a short debounce; remote document events refresh only affected stores.
+  Startup/resume and successful subscriptions recover missed events. Avoid routine polling.
+
 - One Vercel project. `APP_PASSWORD` gates the whole hub.
 - `DATABASE_URL` is the Supabase Postgres URI (transaction pooler is fine). `SMS_SECRET` gates `POST /api` (MacroDroid bank SMS) via header `x-sms-secret` — not the session cookie.
 - `MOBILE_SECRET` gates `GET /api/kotlin` via header `x-mobile-secret`. That route returns spend + savings plus calculated dashboard fields and the append-only action log (`actionLog`). Send `x-timezone` (IANA, e.g. `Asia/Ulaanbaatar`) so “today” matches the phone. New expenses trigger Pusher (`spend` / `expense-added`) when `PUSHER_*` is set. Pusher events omit the log (too large); the phone keeps the last GET copy until the next full snapshot.

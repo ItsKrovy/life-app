@@ -1,45 +1,51 @@
 # Client synchronization
 
-Web and Android fetch on open/resume, page reload or explicit refresh, and wall-clock
-quarter-hours (:00, :15, :30, :45). Outside those triggers they do not fetch or
-check storage health. Browser focus, reconnects, navigation, edits, file actions,
-and Pusher events do not trigger document synchronization. Edits persist to
-localStorage immediately and remain local until the next allowed sync. A failed
-request or an edit during a write does not schedule an automatic follow-up.
-Explicit saves, conflict choices, uploads, and bank-SMS submissions still perform
-the operation the user requested without starting unrelated document refreshes.
+Web, Android, and desktop use Pusher document events instead of periodic storage
+polling. Fetch current data on open/resume, explicit refresh, and successful
+subscription/reconnection to recover changes missed while disconnected. Local
+heater, calendar, and notification timers continue without storage requests.
 
-The web shell runs one quarter-hour schedule. Opening or returning to a hidden
-app refreshes promptly; overlapping refreshes share document reads and health
-checks. Hidden tabs skip scheduled requests. The cloud sync badge sits beside
-Blob, Supabase, and Coordinator and reflects all document stores. Its manual
-retry refreshes documents and health together. Korean grades use the same document store and allowed sync triggers.
+Web edits update localStorage immediately and save after a 500 ms debounce.
+Unchanged values do not save. Edits made during a write receive a trailing save;
+failed writes retain their operation IDs and local edits for reconnect or manual
+retry. Conflict choices still require reconciliation rather than overwriting.
 
-Android uses a wall-clock coroutine and chained one-time WorkManager jobs. Both
-finance and Korean grades share the repository's persisted quarter-hour slot
-and refresh mutex. Jobs delayed outside the boundary minute skip the request and
-schedule the next boundary; there are no catch-up requests. Opening/resuming and
-manual refresh fetch current settings. Pusher subscriptions, reconnects, and
-change events never fetch snapshots. Expense socket payloads can still update
-local notification data without a database request. Delayed expense events
-cannot overwrite newer snapshots. Korean grades also refresh when the recorder opens.
+Each accepted coordinator commit durably enqueues its effects, including document
+invalidations, deletions, settings, schedules, summaries, logs, grades, and movies.
+Notification failures retry through the existing alarm backlog. Spend effects
+retain idempotent action-log appends and compact expense notification payloads.
+Reads never publish an invalidation. Pusher carries pathname and operation ID;
+authenticated endpoints return document contents.
 
-Heater status and notification countdowns use the device clock and saved schedule;
-their local timers do not fetch data. Replication retries and the morning server
-cron are independent of client synchronization. Deploy the web changes and
-install the rebuilt Android app to receive the new client schedule.
+Clients debounce bursts and deduplicate operation IDs. Web refreshes only named
+stores. Android refreshes the main snapshot for relevant document changes and
+refreshes loaded Korean/movie repositories only when those documents change.
+Desktop refreshes its native snapshot for spend, logs, savings, subscriptions, and
+heater changes; its web interface also uses the web document subscriptions.
+Events arriving during a read get a trailing refresh. Re-subscription catches up
+missed events. There is no quarter-hour schedule or disconnected polling fallback.
+Android cancels old WorkManager refresh jobs on upgrade; the old worker class is
+retained only to retire already-persisted jobs without fetching.
 
-Document reads and writes use Blob first and Supabase on Blob failure, through
-the shared coordinator used by both web and `GET /api/kotlin`. Live mode also
-tries and repairs Blob for migrated documents even when
-`BOOTSTRAP_PROVIDER=supabase` remains set; skipping Blob is limited to bootstrap
-mode. Fallback reads must match the accepted revision, never an older replica.
+A connected desktop tray process or Android Keep listening service can receive
+background events. Suspended/closed clients fetch current state when resumed;
+Pusher is not a persistent event history. If live updates are unavailable, cached
+data remains usable and open/resume/manual refresh still fetch current data.
 
-Client comparisons ignore object key order at every level because Supabase
-Postgres `jsonb` reorders keys. Array order and actual values still matter. This
-allows pending expenses and lost acknowledgements to recover from Supabase
-without false conflicts, duplicated tax, or restoring deleted rows. The header shows
-document sync status and offers retry when an edit remains on this device;
-provider health alone does not indicate that an edit reached cloud storage.
-The earlier key-order storage repair required web/coordinator deployment.
-The current client schedule also requires installing the rebuilt Android app.
+Document writes still stage and verify Blob first, with Supabase fallback and
+independent durable replication. For reads, the coordinator serves its current
+accepted head after verifying that revision. This is not an old document cached
+for a day: every request reads the latest authoritative head, and every commit
+records the new revision's successful read-back verification atomically.
+Verification survives eviction. After 24 hours, the next read rechecks the current
+replica and retains existing fallback/repair behavior. Overlapping checks share
+one read; a commit during a check cannot return or mark an obsolete revision.
+
+The provider badge checks during synchronization at most once per hour; manual
+retry forces an immediate health check. Simultaneous module hydration shares its
+coordinator preflight. There are no health-only polling timers.
+
+Client comparisons ignore object key order because Postgres jsonb reorders keys.
+Array order and actual values still matter, preserving expense deduplication,
+acknowledgement recovery, and deletions. Deploy both web and coordinator changes
+and install rebuilt Android/Windows clients for the complete behavior change.

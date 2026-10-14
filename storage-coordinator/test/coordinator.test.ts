@@ -35,12 +35,18 @@ async function due(s: ReturnType<typeof stub>) {
   });
   await runDurableObjectAlarm(s);
 }
+async function expireVerification(s: ReturnType<typeof stub>) {
+  await runInDurableObject(s, (_instance, state) => {
+    state.storage.sql.exec("DELETE FROM state WHERE key = ?", "verifiedRead");
+  });
+}
 
 it("stages Blob first, commits a receipt and durable backlog, then mirrors in the alarm", async () => {
   const s = stub(); const input = request();
   const accepted = await s.commit(input);
   expect(blobs.size).toBe(1); expect(database.size).toBe(0);
-  expect((await s.read()).source).toBe("blob");
+  expect((await s.read()).source).toBe("cache");
+  expect(Providers.prototype.read).not.toHaveBeenCalled();
   expect((await s.status()).pending).toHaveLength(1);
   await due(s);
   expect(database.size).toBe(1);
@@ -72,10 +78,13 @@ it("rejects simultaneous stale writers and reused operation IDs", async () => {
 it("uses Supabase for Blob write failures and repairs Blob before preferring it", async () => {
   const s = stub(); failBlob = true;
   await s.commit(request());
+  await expireVerification(s);
   expect((await s.read()).source).toBe("supabase");
   failBlob = false;
+  await expireVerification(s);
   expect((await s.read()).source).toBe("supabase");
   await due(s);
+  await expireVerification(s);
   expect((await s.read()).source).toBe("blob");
 });
 
@@ -84,6 +93,7 @@ it("never returns stale Supabase data when the latest Blob copy is unavailable",
   await due(s);
   const latest = (await s.commit(request(old, { value: 2 }))).snapshot;
   failBlob = true; failDatabase = true;
+  await expireVerification(s);
   expect((await s.read()).snapshot).toEqual(latest);
   expect((await s.read()).source).toBe("recovery");
   await expect(Promise.resolve(s.commit(request(latest)))).rejects.toThrow("no_provider_accepted");
@@ -146,6 +156,7 @@ it("Supabase bootstrap skips Blob reads/writes and retains deferred repair acros
   await bootstrapEnv();
   await s.commit({ ...request(), operationId: `bootstrap-${crypto.randomUUID()}` });
   expect(blobs.size).toBe(0);
+  await expireVerification(s);
   expect((await s.read()).source).toBe("supabase");
   expect(vi.mocked(Providers.prototype.read).mock.calls.some(([p]) => p === "blob")).toBe(false);
   await due(s);
@@ -158,6 +169,7 @@ it("Supabase bootstrap skips Blob reads/writes and retains deferred repair acros
   });
   await due(s);
   expect((await s.status()).state).toBe("replicated");
+  await expireVerification(s);
   expect((await s.read()).source).toBe("blob");
 });
 
@@ -191,15 +203,17 @@ it("live reads and repairs Blob first even when Supabase bootstrap settings rema
     Object.assign(instance, { env: { ...env, STORAGE_MODE: "live", BOOTSTRAP_PROVIDER: "supabase" } });
   });
   vi.mocked(Providers.prototype.read).mockClear();
+  await expireVerification(s);
   expect((await s.read()).source).toBe("supabase");
   expect(vi.mocked(Providers.prototype.read).mock.calls.map(([p]) => p)).toEqual(["blob", "supabase"]);
   await due(s);
   expect(blobs.size).toBe(1);
+  await expireVerification(s);
   expect((await s.read()).source).toBe("blob");
   expect((await s.status()).pending).toEqual([]);
 });
 
-it("HTTP document endpoint returns a new 3600 expense from Supabase when Blob fails", async () => {
+it("HTTP document endpoint returns a new 3600 expense accepted through Supabase when Blob fails", async () => {
   const pathname = "spend/data.json";
   const s = env.DOCUMENTS.getByName(pathname);
   await runInDurableObject(s, instance => {
@@ -216,8 +230,83 @@ it("HTTP document endpoint returns a new 3600 expense from Supabase when Blob fa
   const { snapshot } = await write.json() as { snapshot: Snapshot };
   const response = await exports.default.fetch(`https://coordinator.test/document?pathname=${pathname}`, { headers });
   expect(response.status).toBe(200);
-  expect(await response.json()).toEqual({ source: "supabase", snapshot });
+  expect(await response.json()).toEqual({ source: "cache", snapshot });
   expect(snapshot.payload).toEqual(input.payload);
   expect(blobs.size).toBe(0);
   expect(database.size).toBe(1);
+});
+
+it("quarter-hour reads across clients use no provider reads, including after eviction", async () => {
+  const s = stub(); const accepted = (await s.commit(request())).snapshot;
+  for (let i = 0; i < 96; i++) {
+    const results = await Promise.all([s.read(), s.read(), s.read()]);
+    expect(results.map(r => r.snapshot)).toEqual([accepted, accepted, accepted]);
+  }
+  await evictDurableObject(s);
+  expect(await s.read()).toEqual({ source: "cache", snapshot: accepted });
+  expect(Providers.prototype.read).not.toHaveBeenCalled();
+  expect(Providers.prototype.write).toHaveBeenCalledTimes(1);
+});
+
+it("a new accepted revision immediately replaces the verified copy on every client", async () => {
+  const s = stub(); const old = (await s.commit(request())).snapshot;
+  expect((await s.read()).snapshot).toEqual(old);
+  const latest = (await s.commit(request(old, { value: 2 }))).snapshot;
+  await evictDurableObject(s);
+  expect((await s.read()).snapshot).toEqual(latest);
+  expect(Providers.prototype.read).not.toHaveBeenCalled();
+});
+
+it("rechecks a day-old verification once and repairs a missing current Blob replica", async () => {
+  const s = stub(); const accepted = (await s.commit(request())).snapshot;
+  await due(s);
+  blobs.clear();
+  await runInDurableObject(s, (_instance, state) => {
+    state.storage.sql.exec("INSERT OR REPLACE INTO state VALUES (?, ?)", "verifiedRead",
+      JSON.stringify({ generation: accepted.generation, revision: accepted.revision,
+        verifiedAt: Date.now() - 24 * 60 * 60_000 }));
+  });
+  const results = await Promise.all([s.read(), s.read(), s.read()]);
+  expect(results.every(r => r.snapshot?.revision === accepted.revision)).toBe(true);
+  expect(vi.mocked(Providers.prototype.read).mock.calls.map(([p]) => p)).toEqual(["blob", "supabase"]);
+  expect((await s.status()).pending.map(j => j.provider)).toEqual(["blob"]);
+  await due(s);
+  expect(blobs.get(key(accepted))).toEqual(accepted);
+  expect((await s.read()).source).toBe("cache");
+  expect(Providers.prototype.read).toHaveBeenCalledTimes(2);
+});
+
+it("a daily check overlapping a commit cannot serve or cache the older revision", async () => {
+  const s = stub(); const old = (await s.commit(request())).snapshot;
+  await expireVerification(s);
+  await runInDurableObject(s, async instance => {
+    let latest = old;
+    vi.mocked(Providers.prototype.read).mockImplementationOnce(async () => {
+      latest = (await instance.commit(request(old, { value: 2 }))).snapshot;
+      return old;
+    });
+    expect((await instance.read()).snapshot).toEqual(latest);
+    expect((await instance.read()).snapshot).toEqual(latest);
+  });
+});
+
+it("retains notification delivery for non-spend edits and tombstones across retries", async () => {
+  const s = stub();
+  await runInDurableObject(s, instance => {
+    Object.assign(instance, { env: { ...env, STORAGE_MODE: "live" } });
+  });
+  const effect = vi.spyOn(Providers.prototype, "effect").mockRejectedValueOnce(new Error("Pusher unavailable"))
+    .mockResolvedValue(undefined);
+  const input = { ...request(null, null), deleted: true, source: "ui" as const };
+  const accepted = await s.commit(input);
+  await due(s);
+  expect((await s.status()).pending.map(j => j.provider)).toEqual(["effects"]);
+  await evictDurableObject(s);
+  await runInDurableObject(s, instance => {
+    Object.assign(instance, { env: { ...env, STORAGE_MODE: "live" } });
+  });
+  expect(await s.commit(input)).toEqual(accepted);
+  await due(s);
+  expect(effect).toHaveBeenCalledTimes(2);
+  expect((await s.status()).pending).toEqual([]);
 });

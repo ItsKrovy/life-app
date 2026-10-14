@@ -28,7 +28,7 @@ export function KoreanPage() {
         {selected && <p className="text-sm text-muted-foreground">This week already has {selected.score} / {selected.total}. Saving replaces that score. <button type="button" className="underline" onClick={() => edit(selected)}>Load saved score</button></p>}
         <button className="v2-primary-button" disabled={locked} type="submit">{selected ? "Update score" : "Save score"}</button>
         {error && <p role="alert" className="text-red-500">{error}</p>}{message && <p role="status">{message}</p>}
-        <p className="text-sm text-muted-foreground" role="status">{storage.status === "synced" ? "Grades synced" : storage.status === "syncing" ? "Syncing grades…" : storage.error ?? "Saved on this device · sync on refresh or the next quarter-hour."}</p>
+        <p className="text-sm text-muted-foreground" role="status">{storage.status === "synced" ? "Grades synced" : storage.status === "syncing" ? "Syncing grades…" : storage.error ?? "Saved on this device · sync pending."}</p>
       </form>
       <section className="life-surface p-6 space-y-4"><h2 className="text-xl font-semibold">Grade history</h2>
         {data.grades.length === 0 ? <p className="text-muted-foreground">No grades yet. Add your first weekly score above.</p> : <>

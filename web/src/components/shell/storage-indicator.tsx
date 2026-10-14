@@ -32,7 +32,7 @@ export function StorageIndicator() {
             coordinator: "Status request failed. Check your connection and sign-in session." } });
       } finally { pending = false; }
     };
-    const stopCheck = registerSyncCheck(check);
+    const stopCheck = registerSyncCheck(check, 60 * 60_000);
     return () => {
       cancelled = true;
       stopCheck();
@@ -46,7 +46,7 @@ export function StorageIndicator() {
     const service = status[key];
     if (!service) return "No health result was returned.";
     if (!service.configured) return "Service credentials or endpoint are not configured.";
-    return service.connected ? "The latest health check succeeded."
+    return service.connected ? "The latest health check succeeded. Checked during sync, at most hourly; click to check now."
       : "The health check failed. The service may be unavailable or its credentials may be invalid.";
   };
 
@@ -56,7 +56,7 @@ export function StorageIndicator() {
       title="Storage connection status. Click to read the database now and retry pending sync."
       onClick={() => {
         if (!online) return;
-        void refreshDocuments();
+        void refreshDocuments(undefined, { forceChecks: true });
       }}
       className="flex flex-col gap-0.5 rounded-lg border border-current/15 px-2 py-1 text-[10px] sm:flex-row sm:items-center sm:gap-3 sm:px-2.5 sm:text-[11px]"
     >

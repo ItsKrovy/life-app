@@ -1,6 +1,5 @@
-import { createModuleStore } from "@/lib/module-store";
+import { createModuleStore, getDocumentStorageStatus } from "@/lib/module-store";
 import {
-  getBlobStatus,
   loadPlannerStateFromBlob,
   savePlannerStateToBlob,
 } from "@/lib/blob.functions";
@@ -34,7 +33,7 @@ const store = createModuleStore<PlannerSettings>({
   },
   writeLocalTime: (time) => localStorage.setItem(LOCAL_META_KEY, JSON.stringify({ updatedAt: time })),
   transport: {
-    status: () => getBlobStatus(),
+    status: getDocumentStorageStatus,
     load: async () => {
       const result = await loadPlannerStateFromBlob();
       if (!result.ok) return result;

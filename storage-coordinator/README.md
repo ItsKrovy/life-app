@@ -59,8 +59,20 @@ That setting only defers Blob access while `STORAGE_MODE=bootstrap`.
 `GET /health?check=providers` authenticates to the replica endpoint and checks
 namespace/table readiness without writing a document. Failed commits report
 `no_provider_accepted` with safe per-provider error codes. All routes require the
-coordinator shared secret. Current-read failures can recover from the accepted
-payload stored in the Durable Object, never an older fallback version.
+coordinator shared secret. Accepted heads include their complete durable payload.
+Reads reuse that current head while its revision's verification is under 24 hours
+old, without calling either replica. Commits already verify uploads and record the
+new head's verification atomically; this cache survives eviction and never delays
+visibility of a new revision. The next read after expiry checks replicas Blob-first,
+repairs missing copies, and can recover from the accepted payload if both fail.
+Concurrent checks share one request and cannot return a superseded revision.
+
+Every non-bootstrap commit also retains a durable effects job. The Vercel effects
+endpoint publishes Pusher document invalidations for all document paths, and keeps
+Spend's action-log/expense effects. Failed notifications retry automatically.
+Deploy the matching web backend before the coordinator so the generalized effects
+handler is ready. Old clients may continue their existing refresh schedules until
+rebuilt/reloaded. See [client-sync.md](../web/docs/client-sync.md).
 
 See [architecture](../web/docs/storage-architecture.md) for the original design
 and [todo.md](../todo.md) for rollout gates still requiring production evidence..

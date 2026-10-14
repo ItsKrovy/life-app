@@ -56,7 +56,7 @@ export function SalaryEstimateCard() {
               : saved.updatedAt ? storage.status === "synced" ? "Amount synced"
                 : storage.status === "syncing" ? "Syncing amount…"
                 : storage.error ? "Saved on this device · cloud sync unavailable."
-                : "Saved on this device · sync on refresh or the next quarter-hour."
+                : "Saved on this device · sync pending."
               : "Save your amount to use it again later."}
           </p>
         </div>

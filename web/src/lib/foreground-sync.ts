@@ -16,12 +16,14 @@ export function startForegroundSync(refresh: () => Promise<unknown>): () => void
     }, 100);
   };
   window.addEventListener("pageshow", schedule);
+  window.addEventListener("online", schedule);
   document.addEventListener("visibilitychange", schedule);
   schedule();
   return () => {
     stopped = true;
     clearTimeout(timer);
     window.removeEventListener("pageshow", schedule);
+    window.removeEventListener("online", schedule);
     document.removeEventListener("visibilitychange", schedule);
   };
 }

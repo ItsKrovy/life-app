@@ -8,7 +8,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import life.android.AppContainer
 import life.android.data.DEFAULT_BASE_URL
-import life.android.work.RefreshWorker
 
 class LifeViewModel(private val container: AppContainer) : ViewModel() {
     val state = container.repository.state
@@ -66,8 +65,6 @@ class LifeViewModel(private val container: AppContainer) : ViewModel() {
     fun setBillReminders(enabled: Boolean) {
         container.prefs.billRemindersEnabled = enabled
         if (container.secrets.hasSecret()) container.billReminders.reconcile(container.cache.load())
-        if (container.secrets.hasSecret()) RefreshWorker.schedule(container.app)
-        else RefreshWorker.cancel(container.app)
     }
 
     fun setBaseUrl(url: String) {
