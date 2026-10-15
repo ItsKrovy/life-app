@@ -1,0 +1,117 @@
+export const NOTE_CURRENCIES = ["MNT", "USD", "EUR", "KRW"] as const;
+export type NoteCurrency = (typeof NOTE_CURRENCIES)[number];
+export type NoteItem = {
+  id: string;
+  text: string;
+  checked: boolean;
+  quantity: number | null;
+  unitPrice: number | null;
+};
+export type Note = {
+  id: string;
+  title: string;
+  body: string;
+  currency: NoteCurrency;
+  items: NoteItem[];
+};
+export type NotesData = { version: 1; updatedAt: string; notes: Note[] };
+
+export function createDefaultNotesData(): NotesData {
+  return { version: 1, updatedAt: "1970-01-01T00:00:00.000Z", notes: [] };
+}
+
+function record(value: unknown): Record<string, unknown> {
+  return value !== null && typeof value === "object"
+    ? (value as Record<string, unknown>)
+    : {};
+}
+function optionalNumber(value: unknown, positive = false): number | null {
+  return typeof value === "number" &&
+    Number.isFinite(value) &&
+    (positive ? value > 0 : value >= 0)
+    ? value
+    : null;
+}
+export function normalizeNotesData(raw: unknown): NotesData {
+  const data = record(raw);
+  const seen = new Set<string>();
+  const notes = (Array.isArray(data.notes) ? data.notes : []).flatMap(
+    (value) => {
+      const note = record(value);
+      if (typeof note.id !== "string" || !note.id || seen.has(note.id))
+        return [];
+      seen.add(note.id);
+      const itemIds = new Set<string>();
+      const items = (Array.isArray(note.items) ? note.items : []).flatMap(
+        (value) => {
+          const item = record(value);
+          if (
+            typeof item.id !== "string" ||
+            !item.id ||
+            itemIds.has(item.id) ||
+            typeof item.text !== "string"
+          )
+            return [];
+          itemIds.add(item.id);
+          return [
+            {
+              id: item.id,
+              text: item.text,
+              checked: item.checked === true,
+              quantity: optionalNumber(item.quantity, true),
+              unitPrice: optionalNumber(item.unitPrice),
+            },
+          ];
+        },
+      );
+      return [
+        {
+          id: note.id,
+          title: typeof note.title === "string" ? note.title : "",
+          body: typeof note.body === "string" ? note.body : "",
+          items,
+          currency: NOTE_CURRENCIES.includes(note.currency as NoteCurrency)
+            ? (note.currency as NoteCurrency)
+            : ("MNT" as const),
+        },
+      ];
+    },
+  );
+  return {
+    version: 1,
+    updatedAt:
+      typeof data.updatedAt === "string" &&
+      Number.isFinite(Date.parse(data.updatedAt))
+        ? data.updatedAt
+        : createDefaultNotesData().updatedAt,
+    notes,
+  };
+}
+
+/** An omitted quantity means one. An omitted price is unknown, not zero. */
+export function itemTotal(item: NoteItem): number | null {
+  if (item.unitPrice === null) return null;
+  const total = (item.quantity ?? 1) * item.unitPrice;
+  return Number.isFinite(total) ? total : null;
+}
+export function noteTotals(note: Note) {
+  return note.items.reduce(
+    (totals, item) => {
+      const total = itemTotal(item);
+      if (total !== null) {
+        totals.priced++;
+        totals.total += total;
+        if (!item.checked) totals.remaining += total;
+      }
+      return totals;
+    },
+    { priced: 0, total: 0, remaining: 0 },
+  );
+}
+export function formatNoteMoney(value: number, currency: NoteCurrency) {
+  return new Intl.NumberFormat(undefined, {
+    style: "currency",
+    currency,
+    maximumFractionDigits: 2,
+  }).format(value);
+}

@@ -140,6 +140,7 @@ pub fn document_label(path: &str) -> Option<&'static str> {
         "state/planner.json" => Some("Savings"),
         "subscriptions/data.json" => Some("Bills"),
         "movies/data.json" => Some("Movies"),
+        "notes/data.json" => Some("Notes"),
         "korean/data.json" => Some("Korean learning"),
         _ => None,
     }
