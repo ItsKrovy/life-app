@@ -6,6 +6,7 @@ export type NoteItem = {
   checked: boolean;
   quantity: number | null;
   unitPrice: number | null;
+  purchaseUrl: string;
 };
 export type Note = {
   id: string;
@@ -31,6 +32,17 @@ function optionalNumber(value: unknown, positive = false): number | null {
     (positive ? value > 0 : value >= 0)
     ? value
     : null;
+}
+export function normalizePurchaseUrl(value: unknown): string {
+  if (typeof value !== "string" || !value.trim()) return "";
+  try {
+    const url = new URL(value.trim());
+    return url.protocol === "https:" || url.protocol === "http:"
+      ? url.href
+      : "";
+  } catch {
+    return "";
+  }
 }
 export function normalizeNotesData(raw: unknown): NotesData {
   const data = record(raw);
@@ -60,6 +72,7 @@ export function normalizeNotesData(raw: unknown): NotesData {
               checked: item.checked === true,
               quantity: optionalNumber(item.quantity, true),
               unitPrice: optionalNumber(item.unitPrice),
+              purchaseUrl: normalizePurchaseUrl(item.purchaseUrl),
             },
           ];
         },

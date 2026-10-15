@@ -5,6 +5,7 @@ import {
   itemTotal,
   normalizeNotesData,
   noteTotals,
+  normalizePurchaseUrl,
   type Note,
   type NoteItem,
 } from "./types";
@@ -15,6 +16,7 @@ const item = (value: Partial<NoteItem>): NoteItem => ({
   checked: false,
   quantity: null,
   unitPrice: null,
+  purchaseUrl: "",
   ...value,
 });
 
@@ -79,6 +81,7 @@ test("normalization keeps plain notes and strips invalid rows and numeric data w
     checked: false,
     quantity: null,
     unitPrice: null,
+    purchaseUrl: "",
   });
   assert.equal(data.notes[1].body, "Only a note");
   assert.deepEqual(data.notes[1].items, []);
@@ -87,5 +90,48 @@ test("normalization keeps plain notes and strips invalid rows and numeric data w
       item({ quantity: Number.MAX_VALUE, unitPrice: Number.MAX_VALUE }),
     ),
     null,
+  );
+});
+
+test("purchase links accept web URLs, reject unsafe protocols and support old checklist items", () => {
+  assert.equal(
+    normalizePurchaseUrl(" https://shop.example/item?id=42 "),
+    "https://shop.example/item?id=42",
+  );
+  for (const value of [
+    undefined,
+    null,
+    "",
+    "not a url",
+    "javascript:alert(1)",
+    "data:text/html,test",
+    "file:///tmp/item",
+    "ftp://shop.example/item",
+  ]) {
+    assert.equal(normalizePurchaseUrl(value), "");
+  }
+  const data = normalizeNotesData({
+    notes: [
+      {
+        id: "note",
+        items: [
+          { id: "old", text: "Existing item" },
+          {
+            id: "linked",
+            text: "Linked item",
+            purchaseUrl: "https://shop.example/item",
+          },
+          {
+            id: "unsafe",
+            text: "Unsafe item",
+            purchaseUrl: "javascript:alert(1)",
+          },
+        ],
+      },
+    ],
+  });
+  assert.deepEqual(
+    data.notes[0].items.map((item) => item.purchaseUrl),
+    ["", "https://shop.example/item", ""],
   );
 });

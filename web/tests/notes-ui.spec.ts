@@ -94,7 +94,19 @@ test("notes support text, priced checklists, edits, reloads, remote refresh and 
   await page.getByLabel("Item", { exact: true }).fill("Storage boxes");
   await page.getByLabel("Quantity (optional)").fill("2.5");
   await page.getByLabel("Unit price (MNT, optional)").fill("1200");
+  await page
+    .getByLabel("Purchase link (optional)")
+    .fill("https://shop.example/boxes?size=large");
   await page.getByRole("button", { name: "Add item", exact: true }).click();
+  const purchaseLink = page.getByRole("link", {
+    name: "Open purchase link for Storage boxes",
+  });
+  await expect(purchaseLink).toHaveAttribute(
+    "href",
+    "https://shop.example/boxes?size=large",
+  );
+  await expect(purchaseLink).toHaveAttribute("target", "_blank");
+  await expect(purchaseLink).toHaveAttribute("rel", "noopener noreferrer");
   await expect(page.getByText(/Estimated total:/)).toContainText("3,000");
   await page
     .getByRole("checkbox", { name: "Mark Storage boxes complete" })
@@ -102,7 +114,13 @@ test("notes support text, priced checklists, edits, reloads, remote refresh and 
   await expect(page.getByText("1 of 1 checked")).toBeVisible();
   await expect(page.getByText(/Unchecked:/)).toContainText("0.00");
   await page.getByRole("button", { name: "Edit Storage boxes" }).click();
+  await expect(page.getByLabel("Purchase link (optional)")).toHaveValue(
+    "https://shop.example/boxes?size=large",
+  );
   await page.getByLabel("Quantity (optional)").fill("3");
+  await page
+    .getByLabel("Purchase link (optional)")
+    .fill("https://shop.example/boxes?size=small");
   await page.getByRole("button", { name: "Save item", exact: true }).click();
   await expect(page.getByText(/Estimated total:/)).toContainText("3,600");
   await page.getByRole("button", { name: "Add checklist item" }).click();
@@ -112,8 +130,15 @@ test("notes support text, priced checklists, edits, reloads, remote refresh and 
     page.getByText("All notes synced", { exact: true }),
   ).toBeVisible();
   expect(cloud!.notes[0].items[1].unitPrice).toBeNull();
+  expect(cloud!.notes[0].items[0].purchaseUrl).toBe(
+    "https://shop.example/boxes?size=small",
+  );
   await page.reload();
   await expect(page.getByLabel("Note title")).toHaveValue("Weekend plans");
+  await expect(purchaseLink).toHaveAttribute(
+    "href",
+    "https://shop.example/boxes?size=small",
+  );
   await expect(
     page.getByRole("checkbox", { name: "Mark Storage boxes incomplete" }),
   ).toBeChecked();
@@ -158,6 +183,14 @@ test("notes support text, priced checklists, edits, reloads, remote refresh and 
   ).toBe(true);
   await page.screenshot({ path: "/tmp/life-notes-mobile.png", fullPage: true });
   await page.getByRole("button", { name: "Remove Measure the wall" }).click();
+  await page.getByRole("button", { name: "Edit Storage boxes" }).click();
+  await page.getByLabel("Purchase link (optional)").fill("");
+  await page.getByRole("button", { name: "Save item", exact: true }).click();
+  await expect(purchaseLink).toHaveCount(0);
+  await expect(
+    page.getByText("All notes synced", { exact: true }),
+  ).toBeVisible();
+  expect(cloud!.notes[0].items[0].purchaseUrl).toBe("");
   await expect(page.getByText("1 of 1 checked")).toBeVisible();
   await page.getByRole("button", { name: "Delete Weekend plans" }).click();
   await page.getByRole("button", { name: "Keep note", exact: true }).click();

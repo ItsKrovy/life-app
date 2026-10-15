@@ -7,6 +7,7 @@ import {
   formatNoteMoney,
   itemTotal,
   noteTotals,
+  normalizePurchaseUrl,
   type Note,
   type NoteCurrency,
   type NoteItem,
@@ -241,6 +242,17 @@ function NoteCard({
                             : `${item.quantity ?? 1} × ${formatNoteMoney(item.unitPrice, note.currency)} = ${itemTotal(item) === null ? "—" : formatNoteMoney(itemTotal(item)!, note.currency)}`}
                         </p>
                       )}
+                      {item.purchaseUrl && (
+                        <a
+                          href={item.purchaseUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`Open purchase link for ${item.text}`}
+                          className="mt-2 inline-block text-xs underline underline-offset-4"
+                        >
+                          Open purchase link
+                        </a>
+                      )}
                     </div>
                     <button
                       className={quietButton}
@@ -340,12 +352,15 @@ function ItemForm({
 }: {
   item?: NoteItem;
   currency: NoteCurrency;
-  onSave: (value: Pick<NoteItem, "text" | "quantity" | "unitPrice">) => void;
+  onSave: (
+    value: Pick<NoteItem, "text" | "quantity" | "unitPrice" | "purchaseUrl">,
+  ) => void;
   onCancel: () => void;
 }) {
   const [text, setText] = useState(item?.text ?? "");
   const [quantity, setQuantity] = useState(item?.quantity?.toString() ?? "");
   const [price, setPrice] = useState(item?.unitPrice?.toString() ?? "");
+  const [link, setLink] = useState(item?.purchaseUrl ?? "");
   const [error, setError] = useState("");
   return (
     <form
@@ -366,7 +381,14 @@ function ItemForm({
           );
           return;
         }
-        onSave({ text: text.trim(), quantity: qty, unitPrice });
+        const purchaseUrl = normalizePurchaseUrl(link);
+        if (link.trim() && !purchaseUrl) {
+          setError(
+            "Enter a valid purchase link starting with https:// or http://.",
+          );
+          return;
+        }
+        onSave({ text: text.trim(), quantity: qty, unitPrice, purchaseUrl });
       }}
     >
       <label className="block space-y-1 text-xs">
@@ -408,6 +430,17 @@ function ItemForm({
           />
         </label>
       </div>
+      <label className="block space-y-1 text-xs">
+        Purchase link (optional)
+        <input
+          className={field}
+          type="url"
+          inputMode="url"
+          placeholder="https://…"
+          value={link}
+          onChange={(e) => setLink(e.target.value)}
+        />
+      </label>
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}
