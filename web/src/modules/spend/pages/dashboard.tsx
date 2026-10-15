@@ -1,5 +1,4 @@
 import { DataLoading, DataBoundary } from "@/components/ui/data-loading";
-import { SalaryEstimateCard } from "@/modules/finance/salary-estimate";
 import { useEstimates } from "@/modules/subscriptions/lib/use-estimates";
 import { SavingsReminders } from "../components/SavingsReminders";
 import { BalanceHero } from "../components/BalanceHero";
@@ -429,8 +428,6 @@ export function DashboardPage() {
           </button>
         </div>
       )}
-
-      <SalaryEstimateCard />
 
       <OverviewCard
         metrics={metrics.filter(

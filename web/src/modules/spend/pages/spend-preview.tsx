@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { SalaryEstimateCard } from "@/modules/finance/salary-estimate";
 import { subscriptionsStore } from "@/modules/subscriptions/lib/store";
 import { useEstimates } from "@/modules/subscriptions/lib/use-estimates";
 import { SpendPreview } from "../components/SpendPreview";
@@ -29,8 +30,8 @@ export function SpendPreviewPage() {
       <header className="page-header">
         <div>
           <p className="eyebrow">Spending planner</p>
-          <h1>What if I spend…?</h1>
-          <p className="v2-page-description">See how a purchase or recurring plan affects your balance.</p>
+          <h1>Playground</h1>
+          <p className="v2-page-description">Explore spending plans and estimate your take-home salary.</p>
         </div>
       </header>
       <SpendPreview
@@ -41,6 +42,7 @@ export function SpendPreviewPage() {
         currency={settings?.currency ?? "MNT"}
         now={now}
       />
+      <SalaryEstimateCard />
     </div>
   );
 }

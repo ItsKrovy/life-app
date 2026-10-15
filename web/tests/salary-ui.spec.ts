@@ -22,6 +22,12 @@ test("salary upgrades the Bills cache and uses buy instead of sell on desktop an
   });
   await page.goto("/");
   const card = page.getByRole("region", { name: "Salary estimate" });
+  await expect(card).toHaveCount(0);
+  await page.goto("/finance");
+  await expect(card).toHaveCount(0);
+  await page.getByRole("link", { name: "Playground", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Playground", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What if I spend…?", exact: true })).toBeVisible();
   await expect(card).toContainText("Income exchange rate");
   await card.getByLabel("YouTube earnings (USD)").fill("935");
   await expect(card).toContainText("$784.75 · ₮2,814,898");
@@ -74,7 +80,7 @@ test("salary saves across pages and reloads, syncs to cloud, and preserves faile
     await route.fulfill({ status: 200, headers: { "content-type": "application/json", "x-tss-serialized": "true" },
       body: JSON.stringify(toCrossJSON({ result, error: undefined, context: {} })) });
   });
-  await page.goto("/");
+  await page.goto("/spend/what-if");
   const card = page.getByRole("region", { name: "Salary estimate" });
   const input = card.getByLabel("YouTube earnings (USD)");
   const save = card.getByRole("button", { name: "Save amount", exact: true });
@@ -89,6 +95,8 @@ test("salary saves across pages and reloads, syncs to cloud, and preserves faile
   await expect(card).toContainText("Amount synced");
   expect(cloud!.youtubeEarningsUsd).toBe(935.25);
   await page.goto("/finance");
+  await expect(card).toHaveCount(0);
+  await page.getByRole("link", { name: "Playground", exact: true }).click();
   await expect(input).toHaveValue("935.25");
   await input.fill("1000");
   await page.reload();

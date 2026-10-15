@@ -22,7 +22,7 @@ import "@/modules/spend/spend.css";
 const subnav = [
   { href: "/spend", label: "Today", icon: LayoutDashboard, match: "" },
   { href: "/spend/expenses", label: "Expenses", icon: List, match: "expenses" },
-  { href: "/spend/what-if", label: "What if I spend", icon: Calculator, match: "what-if" },
+  { href: "/spend/what-if", label: "Playground", icon: Calculator, match: "what-if" },
   {
     href: "/spend/summary",
     label: "Summary",
