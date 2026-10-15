@@ -16,6 +16,7 @@ import {
   biggestExpense,
   categoryBreakdown,
   confidentSpendBuffer,
+  spendingPlanDaily,
   billFundingWindow,
   currentStreak,
   dailyAverage,
@@ -169,7 +170,8 @@ export function buildSpendView(
       ? survival.spendable
       : (budget?.monthlyLimit ?? (hasHardLimit ? dailyLimit * daysInMonth : 0));
 
-  const buffer = confidentSpendBuffer(survival, expenses, dailyLimit, now);
+  const dailyPlan = spendingPlanDaily(survival, dailyLimit);
+  const buffer = confidentSpendBuffer(survival, expenses, dailyPlan, now);
   const canSpend = buffer?.amount ?? 0;
   const bills =
     subscriptions
@@ -296,7 +298,7 @@ export function buildSpendView(
       survival.status === "active" && survival.daysLeft > 0
         ? foreseeThroughEnd({
             todaySpend: todayTotal,
-            dailyLimit,
+            dailyLimit: dailyPlan,
             remaining: survival.remaining,
             daysLeft: survival.daysLeft,
             leftoverToday: muteWarnings || !buffer ? 0 : canSpend,

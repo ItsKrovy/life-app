@@ -10,8 +10,7 @@ import type { ReactNode } from "react";
 import { formatMoney, pluralDays } from "../lib/format";
 import type { PaceSnapshot, SpendBuffer } from "../lib/stats";
 import {
-  recoveryDays,
-  todayRecoveryDays,
+  recoverySnapshot,
   unusedDaysCoverToday,
 } from "../lib/stats";
 
@@ -26,6 +25,8 @@ interface PaceBannerProps {
   muteWarnings?: boolean;
   /** No survive-on budget configured yet. */
   needsSetup?: boolean;
+  /** Inclusive days remaining in an active balance window. */
+  daysLeft?: number;
   /** Restart leftover / recovery / survive-on budget from remaining cash. */
   onResetWindow?: () => void;
 }
@@ -40,6 +41,7 @@ function resolvePace(props: {
   buffer: SpendBuffer | null;
   muteWarnings: boolean;
   needsSetup: boolean;
+  daysLeft?: number;
 }): { tone: PaceTone; icon: ReactNode; title: ReactNode; sub: ReactNode } {
   const {
     todaySpend,
@@ -49,6 +51,7 @@ function resolvePace(props: {
     buffer,
     muteWarnings,
     needsSetup,
+    daysLeft,
   } = props;
 
   if (needsSetup) {
@@ -78,15 +81,12 @@ function resolvePace(props: {
     };
   }
 
-  const todayRecover = todayRecoveryDays(todaySpend, dailyLimit);
-  const windowDays =
-    buffer && buffer.daysElapsed > 0 ? buffer.daysElapsed : pace.days;
-  const windowSpent =
-    buffer && buffer.daysElapsed > 0 ? buffer.spent : pace.total;
-  const overallRecover = recoveryDays(windowSpent, windowDays, dailyLimit);
+  const window = recoverySnapshot(pace, buffer, dailyLimit);
+  const windowDays = window.days;
+  const windowSpent = window.spent;
+  const overallRecover = window.recoveryDays;
   const overToday = todaySpend > dailyLimit;
-  const overPace = pace.days > 0 && pace.average > dailyLimit;
-  const underPace = pace.days > 0 && pace.average <= dailyLimit;
+  const underPace = windowDays > 0 && window.dailyPlan > 0 && overallRecover === 0;
   const coveredByUnusedDays = unusedDaysCoverToday(
     todaySpend,
     dailyLimit,
@@ -126,57 +126,40 @@ function resolvePace(props: {
     };
   }
 
-  if (overToday && todayRecover > 0) {
-    const recover = overallRecover > 0 ? overallRecover : todayRecover;
+  if (overallRecover > 0) {
     return {
-      tone: "bad",
-      icon: <AlertTriangle size={22} />,
+      tone: overToday ? "bad" : "warn",
+      icon: overToday ? <AlertTriangle size={22} /> : <HeartPulse size={22} />,
       title: (
         <>
-          You spent {formatMoney(todaySpend, currency)} today — need{" "}
-          <strong>{pluralDays(recover)}</strong> to recover
+          Average is {formatMoney(window.average, currency)}/day — need{" "}
+          <strong>{pluralDays(overallRecover)}</strong> at {formatMoney(0, currency)} to recover
         </>
       ),
       sub: (
         <>
-          {formatMoney(todaySpend - dailyLimit, currency)} over the{" "}
-          {formatMoney(dailyLimit, currency)}/day survive-on budget. {pluralDays(recover)}{" "}
-          at ₮0 to get back under.
+          {formatMoney(windowSpent, currency)} over {pluralDays(windowDays)} ·{" "}
+          {formatMoney(window.deficit, currency)} above the{" "}
+          {formatMoney(window.dailyPlan, currency)}/day plan. Assumes no further spending.
+          {daysLeft !== undefined && overallRecover >= daysLeft
+            ? " Recovery extends beyond this balance window."
+            : null}
         </>
       ),
     };
   }
 
-  if (overPace && overallRecover > 0) {
+  if (underPace) {
+    const headroom = window.dailyPlan - window.average;
     return {
-      tone: "warn",
-      icon: <HeartPulse size={22} />,
-      title: (
-        <>
-          Average is {formatMoney(pace.average, currency)}/day — need{" "}
-          <strong>{pluralDays(overallRecover)}</strong> to recover
-        </>
-      ),
-      sub: (
-        <>
-          {formatMoney(pace.total, currency)} over {pace.days} days ·{" "}
-          {formatMoney(pace.overBudget, currency)} above{" "}
-          {formatMoney(dailyLimit, currency)}/day.
-        </>
-      ),
-    };
-  }
-
-  if (underPace && pace.days >= 1) {
-    const headroom = dailyLimit - pace.average;
-    return {
-      tone: "good",
-      icon: <CheckCircle2 size={22} />,
-      title: `You're averaging ${formatMoney(pace.average, currency)}/day`,
+      tone: overToday ? "warn" : "good",
+      icon: overToday ? <HeartPulse size={22} /> : <CheckCircle2 size={22} />,
+      title: `You're averaging ${formatMoney(window.average, currency)}/day`,
       sub: (
         <>
           {formatMoney(headroom, currency)} under{" "}
-          {formatMoney(dailyLimit, currency)}/day.
+          {formatMoney(window.dailyPlan, currency)}/day plan over {pluralDays(windowDays)}.
+          {overToday ? <> Today is {formatMoney(todaySpend - dailyLimit, currency)} above the live survive-on budget.</> : null}
         </>
       ),
     };
@@ -198,6 +181,7 @@ export function PaceBanner({
   buffer = null,
   muteWarnings = false,
   needsSetup = false,
+  daysLeft,
   onResetWindow,
 }: PaceBannerProps) {
   const { tone, icon, title, sub } = resolvePace({
@@ -208,14 +192,10 @@ export function PaceBanner({
     buffer,
     muteWarnings,
     needsSetup,
+    daysLeft,
   });
 
-  const todayRecover = todayRecoveryDays(todaySpend, dailyLimit);
-  const windowDays =
-    buffer && buffer.daysElapsed > 0 ? buffer.daysElapsed : pace.days;
-  const windowSpent =
-    buffer && buffer.daysElapsed > 0 ? buffer.spent : pace.total;
-  const overallRecover = recoveryDays(windowSpent, windowDays, dailyLimit);
+  const overallRecover = recoverySnapshot(pace, buffer, dailyLimit).recoveryDays;
   const coveredByUnusedDays = unusedDaysCoverToday(
     todaySpend,
     dailyLimit,
@@ -228,7 +208,7 @@ export function PaceBanner({
     !muteWarnings &&
     dailyLimit > 0 &&
     !coveredByUnusedDays &&
-    (todayRecover > 0 || overallRecover > 0);
+    overallRecover > 0;
 
   return (
     <div

@@ -193,14 +193,18 @@ object Copy {
         val limit = spend.dailyLimit
         val windowDays = if (buffer != null && buffer.daysElapsed > 0) buffer.daysElapsed else pace.days
         val windowSpent = if (buffer != null && buffer.daysElapsed > 0) buffer.spent else pace.total
-        val todayRecover = recoveryDaysForOver(today - limit, limit)
-        val overallRecover = recoveryDaysForOver(windowSpent - limit * windowDays, limit)
+        val plan = if (buffer != null && buffer.daysElapsed > 0) buffer.dailyPlan else limit
+        val average = if (windowDays > 0) windowSpent / windowDays else 0.0
+        val deficit = kotlin.math.max(0.0, windowSpent - plan * windowDays)
+        val overallRecover = recoveryDaysForOver(deficit, plan)
         val overToday = today > limit && limit > 0
-        val overPace = pace.days > 0 && pace.average > limit && limit > 0
-        val underPace = pace.days > 0 && limit > 0 && pace.average <= limit
+        val underPace = windowDays > 0 && plan > 0 && overallRecover == 0
         val leftoverAmt = buffer?.amount ?: kotlin.math.max(0.0, pace.allowed - pace.total)
 
-        if (overToday && spend.todayCovered) {
+        val covered = if (buffer != null && buffer.daysElapsed > 0) {
+            windowDays > 1 && buffer.expected > 0 && windowSpent <= buffer.expected
+        } else spend.todayCovered
+        if (overToday && covered) {
             val prior = kotlin.math.max(0, windowDays - 1)
             val avg = if (windowDays > 0) windowSpent / windowDays else today
             val extra = if (prior > 0) ", but you spent little or nothing across the previous ${pluralDays(prior)}" else ""
@@ -211,27 +215,23 @@ object Copy {
                 "Today is ${Money.format(today - limit, currency)} over the ${Money.format(limit, currency)} cap$extra. Average is still ${Money.format(avg, currency)}/day$left.",
             )
         }
-        if (overToday && todayRecover > 0) {
-            val recover = if (overallRecover > 0) overallRecover else todayRecover
+        if (overallRecover > 0) {
+            val horizon = if (spend.survival.status == "active" && overallRecover >= spend.survival.daysLeft) {
+                " Recovery extends beyond this balance window."
+            } else ""
             return PaceBannerCopy(
-                Tone.Bad,
-                "You spent ${Money.format(today, currency)} today — need ${pluralDays(recover)} to recover",
-                "${Money.format(today - limit, currency)} over the ${Money.format(limit, currency)}/day survive-on budget. ${pluralDays(recover)} at ₮0 to get back under.",
+                if (overToday) Tone.Bad else Tone.Warn,
+                "Average is ${Money.format(average, currency)}/day — need ${pluralDays(overallRecover)} at ${Money.format(0.0, currency)} to recover",
+                "${Money.format(windowSpent, currency)} over ${pluralDays(windowDays)} · ${Money.format(deficit, currency)} above the ${Money.format(plan, currency)}/day plan. Assumes no further spending.$horizon",
             )
         }
-        if (overPace && overallRecover > 0) {
+        if (underPace) {
+            val headroom = plan - average
+            val liveOver = if (overToday) " Today is ${Money.format(today - limit, currency)} above the live survive-on budget." else ""
             return PaceBannerCopy(
-                Tone.Warn,
-                "Average is ${Money.format(pace.average, currency)}/day — need ${pluralDays(overallRecover)} to recover",
-                "${Money.format(pace.total, currency)} over ${pace.days} days · ${Money.format(pace.overBudget, currency)} above ${Money.format(limit, currency)}/day.",
-            )
-        }
-        if (underPace && pace.days >= 1) {
-            val headroom = limit - pace.average
-            return PaceBannerCopy(
-                Tone.Good,
-                "You're averaging ${Money.format(pace.average, currency)}/day",
-                "${Money.format(headroom, currency)} under ${Money.format(limit, currency)}/day.",
+                if (overToday) Tone.Warn else Tone.Good,
+                "You're averaging ${Money.format(average, currency)}/day",
+                "${Money.format(headroom, currency)} under ${Money.format(plan, currency)}/day plan over ${pluralDays(windowDays)}.$liveOver",
             )
         }
         return PaceBannerCopy(

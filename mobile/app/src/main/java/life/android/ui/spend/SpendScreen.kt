@@ -363,7 +363,8 @@ private fun ForeseeBlock(spend: SpendSnapshot, currency: String) {
         mutableIntStateOf(minOf(2, points.size))
     }
     val point: ForeseeDay = points.getOrNull(day - 1) ?: points.first()
-    val over = if (spend.hasHardLimit) point.averageDaily - spend.dailyLimit else point.averageDaily
+    val plan = spend.leftover?.dailyPlan ?: spend.dailyLimit
+    val over = if (spend.hasHardLimit) point.averageDaily - plan else point.averageDaily
     LifeCard {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
             Column {
@@ -398,7 +399,7 @@ private fun ForeseeBlock(spend: SpendSnapshot, currency: String) {
                 if (point.underLimit) Tone.Good else Tone.Bad,
             )
             Mini(
-                if (!spend.hasHardLimit) "Today spread" else if (point.underLimit) "Under limit" else "Over limit",
+                if (!spend.hasHardLimit) "Today spread" else if (point.underLimit) "Under plan" else "Over plan",
                 if (spend.hasHardLimit) {
                     val sign = if (over > 0) "+" else ""
                     "$sign${Money.format(over, currency)}"

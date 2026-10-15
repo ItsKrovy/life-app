@@ -33,7 +33,7 @@ import { exportData, importData } from '../lib/storage'
 import { formatMoney } from '../lib/format'
 import { survivalWithBillHold } from '../lib/bill-hold'
 import { latestRevenue } from '../lib/revenue'
-import { confidentSpendBuffer } from '../lib/stats'
+import { confidentSpendBuffer, spendingPlanDaily } from '../lib/stats'
 import { DEFAULT_CURRENCY, DEFAULT_PAYDAY } from '../types'
 
 const CURRENCIES = ['MNT', 'USD', 'EUR', 'GBP', 'CAD', 'AUD', 'JPY', 'INR', 'CHF']
@@ -172,7 +172,7 @@ export function SettingsPage() {
     : Math.max(0, budget?.dailyLimit ?? 0)
   const leftoverBuffer = survival.awaitingBalance
     ? null
-    : confidentSpendBuffer(survival, expenses, resolvedDaily)
+    : confidentSpendBuffer(survival, expenses, spendingPlanDaily(survival, resolvedDaily))
   const leftover = leftoverBuffer?.amount
   const leftoverDailyPlan =
     leftoverBuffer && leftoverBuffer.dailyPlan > 0

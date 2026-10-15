@@ -25,6 +25,7 @@ import {
   biggestExpense,
   categoryBreakdown,
   confidentSpendBuffer,
+  spendingPlanDaily,
   dailyAverage,
   dailySeries,
   daysTracked,
@@ -92,8 +93,9 @@ export function AnalyticsPage() {
   const windowExpenses = liveWindowExpenses(expenses, revenueConfig)
   const pace = trackingPace(windowExpenses, dailyLimit, now)
   const todayTotal = totalOnDate(windowExpenses, now)
-  const rangeRecover = recoveryDays(rangeTotal, range, dailyLimit)
-  const buffer = confidentSpendBuffer(survival, expenses, dailyLimit, now)
+  const dailyPlan = spendingPlanDaily(survival, dailyLimit)
+  const rangeRecover = recoveryDays(rangeTotal, range, dailyPlan)
+  const buffer = confidentSpendBuffer(survival, expenses, dailyPlan, now)
   const canSpend = buffer?.amount ?? 0
 
   return (
@@ -118,6 +120,7 @@ export function AnalyticsPage() {
       </header>
 
       <PaceBanner
+        daysLeft={survival.status === 'active' ? survival.daysLeft : undefined}
         todaySpend={todayTotal}
         dailyLimit={dailyLimit}
         pace={pace}
@@ -163,10 +166,10 @@ export function AnalyticsPage() {
             !hasHardLimit
               ? 'No survive-on budget set'
               : rangeRecover > 0
-                ? `Need ${pluralDays(rangeRecover)} at ₮0 to get under limit`
-                : `On pace vs ${formatMoney(dailyLimit, currency)}/day`
+                ? `${pluralDays(rangeRecover)} at ₮0 to reach the ${formatMoney(dailyPlan, currency)}/day plan`
+                : `On pace vs ${formatMoney(dailyPlan, currency)}/day plan`
           }
-          tone={!hasHardLimit ? 'default' : avg > dailyLimit ? 'bad' : 'accent'}
+          tone={!hasHardLimit ? 'default' : avg > dailyPlan ? 'bad' : 'accent'}
         />
         <StatCard
           label="Calendar daily average"

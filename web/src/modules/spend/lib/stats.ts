@@ -160,6 +160,30 @@ export interface SpendBuffer {
   dailyPlan: number
 }
 
+/** Recovery judges past spending against the cycle plan, not cash left per future day. */
+export function spendingPlanDaily(
+  survival: { status: string; baselineDaily: number },
+  defaultDaily: number,
+): number {
+  return Math.max(0, survival.status === 'active' ? survival.baselineDaily : defaultDaily)
+}
+
+/** One window and allowance for every value in the recovery banner. */
+export function recoverySnapshot(pace: PaceSnapshot, buffer?: SpendBuffer | null, dailyLimit = 0) {
+  const window = buffer && buffer.daysElapsed > 0 ? buffer : null
+  const days = window?.daysElapsed ?? pace.days
+  const spent = window?.spent ?? pace.total
+  const dailyPlan = window?.dailyPlan ?? dailyLimit
+  return {
+    days,
+    spent,
+    dailyPlan,
+    average: days > 0 ? spent / days : 0,
+    deficit: Math.max(0, spent - dailyPlan * days),
+    recoveryDays: recoveryDays(spent, days, dailyPlan),
+  }
+}
+
 /**
  * Rate leftover actually stacks at. A hard daily cap always wins over the
  * even-split plan — otherwise leftover jumps by the plan-minus-limit gap
@@ -361,8 +385,8 @@ export function todayRecoveryDays(todaySpend: number, dailyLimit: number): numbe
  * Today is over the daily cap, but quieter earlier days still keep
  * the planned window (or running average) on pace.
  *
- * `buffer.expected` is already capped at the hard daily limit, so being
- * under the even-split plan does not count as covering an over-limit day.
+ * A supplied buffer is authoritative for its planning window; a different
+ * first-log average must not hide a deficit in that window.
  */
 export function unusedDaysCoverToday(
   todaySpend: number,
@@ -371,8 +395,8 @@ export function unusedDaysCoverToday(
   pace: PaceSnapshot,
 ): boolean {
   if (!(dailyLimit > 0) || todaySpend <= dailyLimit) return false
-  if (buffer && buffer.daysElapsed > 1) {
-    if (buffer.expected > 0 && buffer.spent <= buffer.expected) return true
+  if (buffer && buffer.daysElapsed > 0) {
+    return buffer.daysElapsed > 1 && buffer.expected > 0 && buffer.spent <= buffer.expected
   }
   return pace.days > 1 && pace.average <= dailyLimit
 }

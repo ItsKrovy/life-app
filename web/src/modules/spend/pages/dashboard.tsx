@@ -59,6 +59,7 @@ import { formatMoney, formatShortAmount, pluralDays } from "../lib/format";
 import { survivalWithBillHold } from "../lib/bill-hold";
 import {
   confidentSpendBuffer,
+  spendingPlanDaily,
   billFundingWindow,
   foreseeSpendWindow,
   foreseeThroughEnd,
@@ -118,14 +119,15 @@ export function DashboardPage() {
   const openReset = canReset ? () => setResetOpen(true) : undefined;
   const weekTotal = thisWeekTotal(expenses, now);
   const monthTotal = thisMonthTotal(expenses, now);
-  const buffer = confidentSpendBuffer(survival, expenses, dailyLimit, now);
+  const dailyPlan = spendingPlanDaily(survival, dailyLimit);
+  const buffer = confidentSpendBuffer(survival, expenses, dailyPlan, now);
   const canSpend = buffer?.amount ?? 0;
 
   const foreseePoints =
     survival.status === "active" && survival.daysLeft > 1
       ? foreseeThroughEnd({
           todaySpend: todayTotal,
-          dailyLimit,
+          dailyLimit: dailyPlan,
           remaining: survival.remaining,
           daysLeft: survival.daysLeft,
           leftoverToday: muteWarnings || !buffer ? 0 : canSpend,
@@ -209,7 +211,7 @@ export function DashboardPage() {
       tone:
         !hasHardLimit || muteWarnings
           ? "default"
-          : (isForeseeMode ? displayAverage : todayTotal) > dailyLimit
+          : (isForeseeMode ? !foreseePoint?.underLimit : todayTotal > dailyLimit)
             ? "bad"
             : "good",
     },
@@ -467,6 +469,7 @@ export function DashboardPage() {
 
       {!isForeseeMode && (
         <PaceBanner
+          daysLeft={survival.status === "active" ? survival.daysLeft : undefined}
           todaySpend={todayTotal}
           dailyLimit={dailyLimit}
           pace={pace}

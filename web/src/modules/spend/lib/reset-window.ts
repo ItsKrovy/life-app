@@ -2,7 +2,7 @@ import { format, startOfDay } from 'date-fns'
 import type { AppData } from '../types'
 import { hardLimitFromBalance, latestRevenue, resolveSpendFrom, survivalSnapshot } from './revenue'
 import { spendableAmount } from './savings'
-import { recoveryDays, todayRecoveryDays, totalOnDate } from './stats'
+import { recoveryDays, spendingPlanDaily } from './stats'
 
 export type ResetWindowPreview = {
   cashNow: number
@@ -73,15 +73,11 @@ export function resetWindowPreview(
   const newKeep = clampKeep(paydayKeep, cashNow)
   const newPot = Math.max(0, cashNow - newKeep)
   const daysLeft = Math.max(1, survival.daysLeft)
-  const currentDailyLimit = data.budget.dailyLimit > 0 ? data.budget.dailyLimit : 0
+  const currentDailyLimit = spendingPlanDaily(survival, data.budget.dailyLimit)
   const elapsed = Math.max(1, survival.cycleDays - survival.daysLeft + 1)
   const windowRecover = recoveryDays(
     survival.spentThisCycle,
     elapsed,
-    currentDailyLimit,
-  )
-  const todayRecover = todayRecoveryDays(
-    totalOnDate(data.expenses, now),
     currentDailyLimit,
   )
 
@@ -92,7 +88,7 @@ export function resetWindowPreview(
     currentDailyLimit,
     daysLeft,
     endDate: data.revenue.endDate,
-    recoveryDays: Math.max(windowRecover, todayRecover),
+    recoveryDays: windowRecover,
     spentThisCycle: Math.round(survival.spentThisCycle),
     newKeep,
     newPot,

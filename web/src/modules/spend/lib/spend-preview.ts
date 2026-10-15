@@ -2,7 +2,7 @@ import { addDays, format, isValid, parseISO, startOfDay } from "date-fns";
 import type { SubscriptionsData } from "@/modules/subscriptions/lib/types";
 import type { Expense, RevenueConfig } from "../types";
 import { survivalWithBillHold } from "./bill-hold";
-import { confidentSpendBuffer, liveWindowExpenses, recoveryDays, totalOnDate, trackingPace } from "./stats";
+import { confidentSpendBuffer, liveWindowExpenses, recoveryDays, spendingPlanDaily, totalOnDate, trackingPace } from "./stats";
 
 export type SpendSchedule = { frequency: "once" | "daily" | "weekly"; startDate: string; weekday?: number };
 
@@ -43,13 +43,14 @@ export function spendPreview(input: {
   const window = liveWindowExpenses(input.expenses, input.revenue);
   const today = totalOnDate(window, input.now) + (dates.includes(todayDate) ? amount : 0);
   const pace = trackingPace(window, input.dailyLimit, input.now);
-  const buffer = confidentSpendBuffer(baseline, input.expenses, input.dailyLimit, input.now);
+  const dailyPlan = spendingPlanDaily(baseline, input.dailyLimit);
+  const buffer = confidentSpendBuffer(baseline, input.expenses, dailyPlan, input.now);
   const days = buffer?.daysElapsed || pace.days || 1;
   const spent = (buffer?.spent ?? pace.total) + total;
   return {
     survival, today, dates, total, validSchedule,
     baselineDaily: baseline.dailySurvival,
-    recovery: recoveryDays(spent, days, input.dailyLimit),
+    recovery: recoveryDays(spent, days, dailyPlan),
     overToday: input.dailyLimit > 0 ? Math.max(0, today - input.dailyLimit) : null,
   };
 }
