@@ -3,13 +3,14 @@ import { Link } from "@tanstack/react-router";
 import { DataBoundary } from "@/components/ui/data-loading";
 import { statusStore } from "./lib/store";
 import { useHeaterStatus } from "./indicator";
-import type { HeaterSchedule } from "./lib/schedule";
+import { heaterDayStart, type HeaterSchedule } from "./lib/schedule";
+import { HeaterDailySummary } from "./daily-summary";
 function localInput(iso: string | null) {
   const date = iso ? new Date(iso) : new Date();
   return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 }
 export function StatusPage() {
-  const { schedule, status } = useHeaterStatus();
+  const { schedule, status, now } = useHeaterStatus();
   return <div className="space-y-6">
     <header className="life-page-header"><div><p className="v2-eyebrow">STATUS</p><h1>Everyday schedules</h1></div></header>
     <nav className="v2-subnav" aria-label="Status"><Link className="v2-subnav-link active" to="/$module/$" params={{ module: "status", _splat: "electric-heater-schedule" }}>Electric heater schedule</Link></nav>
@@ -18,6 +19,7 @@ export function StatusPage() {
         <div><h2 className="text-xl font-semibold">Electric heater schedule</h2><p className="mt-2 text-lg" role="status">{status.label}</p>
           {status.nextAt && <p className="text-sm text-muted-foreground">{status.on ? "Turns off" : "Turns on"} at {new Date(status.nextAt).toLocaleString(undefined, { timeZone: "Asia/Ulaanbaatar" })} (Ulaanbaatar)</p>}
           <p className="mt-2 text-sm text-muted-foreground">Based on the schedule you save. This does not control or read the heater.</p></div>
+        {now !== null && <HeaterDailySummary schedule={schedule} dayStart={heaterDayStart(now)} />}
         <ScheduleForm key={schedule.updatedAt} schedule={schedule} />
       </section>
     </DataBoundary>

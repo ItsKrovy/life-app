@@ -26,6 +26,19 @@
       <div class="actions"><button id="refresh" type="button">Refresh now</button><button id="test-notification" type="button">Test notification</button></div>
     </section>
 
+    <section class="card" aria-labelledby="shortcut-heading">
+      <h2 id="shortcut-heading">Open Life shortcut</h2>
+      <p class="small muted">Open or focus Life from any app while it is running in the tray. This shortcut is saved on this PC.</p>
+      <p id="shortcut-status" role="status">Loading shortcut…</p>
+      <form id="shortcut-form">
+        <label class="field" for="shortcut">Key combination</label>
+        <input id="shortcut" type="text" spellcheck="false" autocomplete="off" placeholder="Ctrl+Alt+L or F16" aria-describedby="shortcut-hint recording-status">
+        <p id="shortcut-hint" class="small muted">Type a combination or record it. Supports letters, numbers, punctuation, navigation, numpad and F1–F24 keys, including F16. Use Ctrl, Alt, Shift or Super (Windows key) as modifiers. Windows may reserve some combinations.</p>
+        <p id="recording-status" class="small" role="status" aria-live="polite"></p>
+        <div class="actions"><button id="record-shortcut" type="button" aria-pressed="false">Record shortcut</button><button id="save-shortcut" type="submit" class="primary">Save shortcut</button><button id="clear-shortcut" type="button">Disable shortcut</button></div>
+      </form>
+    </section>
+
     <section class="card" aria-labelledby="notifications-heading">
       <h2 id="notifications-heading">Notifications</h2>
       <p class="muted small">Connect once with the mobile secret you use on Android. Sign into the Life window separately with your usual website password.</p>

@@ -63,6 +63,9 @@ The repeat defaults are 30 minutes ON and 150 minutes OFF. Configure actual time
 times before using the status. This predicts the mechanical timer; it does not
 control or sense heater power. The top bar and Android notifications use the same
 saved schedule from `status/data.json`.
+The Status page totals today's scheduled ON and OFF time and lists each run and
+gap in Ulaanbaatar time. Overlaps count once; overnight runs split at midnight.
+Repeating cycles are clipped to the current day, including their first start day.
 
 Deploy the coordinator with the expanded document allowlist before the web API.
 New status documents initialize with a conditional empty head; finance migration

@@ -28,10 +28,15 @@ test("settings connection, secrets, unsaved preferences, and update controls", a
         preferences: { server: "https://example.test", connected: false, heaterAlerts: true, expenseAlerts: true, changeAlerts: true, startWithWindows: false },
         heater: null, syncStatus: "Waiting to connect", realtimeStatus: "Disconnected", lastSync: null,
         notificationError: null, version: "1.0.0", updates: { status: "Add a GitHub token", hasToken: false, availableVersion: null },
+        shortcut: { binding: null, active: false, error: null },
       };
       window.__TAURI__ = { core: { invoke: async (command, arguments_) => {
         window.calls.push({ command, arguments_ });
         if (command === "get_state") return structuredClone(window.fixture);
+        if (command === "save_shortcut") {
+          if (arguments_.binding === "Ctrl+Alt+F12") throw "Windows could not register this shortcut. Your previous shortcut is unchanged.";
+          window.fixture.shortcut = { binding: arguments_.binding || null, active: !!arguments_.binding, error: null };
+        }
         if (command === "save_settings") {
           if (arguments_.secret === "wrong-test") throw "Mobile secret rejected · reconnect in desktop settings.";
           window.fixture.preferences = arguments_.preferences;
@@ -47,6 +52,37 @@ test("settings connection, secrets, unsaved preferences, and update controls", a
     await page.goto(`http://127.0.0.1:${server.address().port}/`);
     await page.locator("#connection-badge").filter({ hasText: "Not connected" }).waitFor();
     assert.equal(await page.locator("#check-updates").isDisabled(), true);
+    // Shortcuts work independently of the notification connection.
+    await page.locator("#record-shortcut").click();
+    // Playwright's key-name table stops at F12; send higher keys through Chromium.
+    const keyboard = await page.context().newCDPSession(page);
+    async function highFunctionKey(number, modifiers = 0) {
+      const key = { key: `F${number}`, code: `F${number}`, windowsVirtualKeyCode: 111 + number, modifiers };
+      await keyboard.send("Input.dispatchKeyEvent", { type: "keyDown", ...key });
+      await keyboard.send("Input.dispatchKeyEvent", { type: "keyUp", ...key });
+    }
+    await highFunctionKey(16);
+    assert.equal(await page.locator("#shortcut").inputValue(), "F16");
+    await page.locator("#save-shortcut").click();
+    await page.locator("#shortcut-status").filter({ hasText: "Active: F16" }).waitFor();
+    assert.equal(await page.locator("#connection-badge").textContent(), "Not connected");
+    for (const key of ["Control+Alt+Shift+KeyL", "Control+F13", "F14", "F15", "Tab", "Escape", "NumpadAdd", "Semicolon"]) {
+      await page.locator("#record-shortcut").click();
+      const high = key.match(/F(1[3-9]|2[0-4])$/);
+      if (high) await highFunctionKey(Number(high[1]), key.includes("Control") ? 2 : 0);
+      else await page.keyboard.press(key);
+      const expected = key.replace("Control", "Ctrl");
+      assert.equal(await page.locator("#shortcut").inputValue(), expected);
+      assert.equal(await page.locator("#record-shortcut").getAttribute("aria-pressed"), "false");
+    }
+    await page.locator("#shortcut").fill("Ctrl+Alt+F12");
+    await page.locator("#save-shortcut").click();
+    await page.locator("#message").filter({ hasText: "Windows could not register" }).waitFor();
+    assert.equal(await page.locator("#shortcut-status").textContent(), "Active: F16");
+    assert.equal(await page.locator("#shortcut").inputValue(), "Ctrl+Alt+F12");
+    await page.locator("#record-shortcut").click();
+    await page.locator("#record-shortcut").click();
+    assert.equal(await page.locator("#shortcut").inputValue(), "Ctrl+Alt+F12", "Canceling must keep the draft");
     await page.locator("#secret").fill("fixture-mobile-secret");
     await page.locator("#startWithWindows").check();
     await page.locator("#save").click();
@@ -59,6 +95,10 @@ test("settings connection, secrets, unsaved preferences, and update controls", a
     await page.locator("#heaterAlerts").uncheck();
     await page.waitForTimeout(5100);
     assert.equal(await page.locator("#heaterAlerts").isChecked(), false, "Local status refresh must preserve unsaved edits");
+    assert.equal(await page.locator("#shortcut").inputValue(), "Ctrl+Alt+F12", "Local status refresh must preserve the shortcut draft");
+    await page.locator("#clear-shortcut").click();
+    await page.locator("#shortcut-status").filter({ hasText: "No active shortcut." }).waitFor();
+    assert.equal(await page.locator("#shortcut").inputValue(), "");
     await page.locator("#secret").fill("wrong-test");
     await page.locator("#save").click();
     await page.locator("#message").filter({ hasText: "Mobile secret rejected" }).waitFor();

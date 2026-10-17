@@ -22,7 +22,7 @@ dt { color: var(--muted); }
 dd { margin: 0; overflow-wrap: anywhere; }
 .field { display: grid; gap: 6px; font-size: 13px; font-weight: 600; margin: 18px 0; }
 .field .small { font-weight: 400; }
-input[type="url"], input[type="password"] { width: 100%; border: 1px solid var(--border); background: var(--surface); color: inherit; padding: 11px 12px; border-radius: 9px; font: inherit; font-weight: 400; }
+input[type="url"], input[type="password"], input[type="text"] { width: 100%; border: 1px solid var(--border); background: var(--surface); color: inherit; padding: 11px 12px; border-radius: 9px; font: inherit; font-weight: 400; }
 input[type="checkbox"] { accent-color: var(--green); width: 17px; height: 17px; margin: 3px 12px 0 0; flex-shrink: 0; }
 .options label { display: flex; align-items: flex-start; padding: 10px 0; cursor: pointer; }
 .options label span span { display: block; }

@@ -13,7 +13,7 @@ export function useHeaterStatus() {
     window.addEventListener("focus", tick);
     return () => { clearInterval(timer); window.removeEventListener("focus", tick); };
   }, []);
-  return { schedule, status: heaterStatus(schedule, now ?? 0) };
+  return { schedule, status: heaterStatus(schedule, now ?? 0), now };
 }
 export function HeaterIndicator() {
   const { status } = useHeaterStatus();

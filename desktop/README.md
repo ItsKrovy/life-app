@@ -24,6 +24,15 @@ with `--background`. A second launch opens the running instance.
 
 The first local installer is also copied to `desktop/dist/Life-setup.exe`.
 
+In **Desktop settings → Open Life shortcut**, record or type a key combination,
+then choose **Save shortcut**. It opens or focuses Life while the app is running
+in the tray, without a notification connection. Letters, numbers, punctuation,
+navigation, numpad, and F1–F24 keys (including F16) can be combined with Ctrl,
+Alt, Shift, and Super (the Windows key). Single keys such as F16 are also accepted.
+Windows reserves some combinations; a rejected replacement keeps the current
+shortcut. **Disable shortcut** releases it. The setting stays on this PC and
+restores at startup; an activation conflict appears in Desktop settings for retry.
+
 ## Background behavior
 
 - A Rust timer checks heater transitions independently of the webview and HTTP.

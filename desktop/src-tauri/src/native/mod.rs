@@ -1,5 +1,6 @@
 mod commands;
 mod monitor;
+mod shortcuts;
 mod storage;
 mod updates;
 mod windows;
@@ -58,6 +59,7 @@ pub struct Shared {
     pub refresh: Notify,
     pub config_lock: tokio::sync::Mutex<()>,
     pub updates: updates::Updates,
+    pub shortcuts: Mutex<shortcuts::Shortcuts>,
 }
 
 #[derive(Serialize)]
@@ -71,6 +73,7 @@ pub struct View {
     pub notification_error: Option<String>,
     pub version: String,
     pub updates: updates::UpdateView,
+    pub shortcut: shortcuts::ShortcutView,
 }
 
 pub fn notify(app: &tauri::AppHandle, shared: &Shared, alert: Alert) {
@@ -92,6 +95,11 @@ pub fn run() {
             windows::open_life_async(app.clone())
         }))
         .plugin(tauri_plugin_notification::init())
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(shortcuts::handle)
+                .build(),
+        )
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             Some(vec!["--background"]),
@@ -102,6 +110,7 @@ pub fn run() {
             commands::save_settings,
             commands::disconnect,
             commands::open_life,
+            shortcuts::save_shortcut,
             commands::refresh,
             commands::test_notification,
             updates::save_update_token,
@@ -152,8 +161,10 @@ pub fn run() {
                 refresh: Notify::new(),
                 config_lock: tokio::sync::Mutex::new(()),
                 updates: updates::Updates::default(),
+                shortcuts: Mutex::new(shortcuts::Shortcuts::default()),
             });
             app.manage(shared.clone());
+            shortcuts::restore(app.handle(), &shared);
             let show = MenuItem::with_id(app, "show", "Open Life", true, None::<&str>)?;
             let settings =
                 MenuItem::with_id(app, "settings", "Desktop settings…", true, None::<&str>)?;

@@ -31,6 +31,7 @@ pub fn get_state(
         notification_error: inner.notification_error.clone(),
         version: app.package_info().version.to_string(),
         updates: state.updates.view(),
+        shortcut: state.shortcuts.lock().unwrap().view(),
     })
 }
 

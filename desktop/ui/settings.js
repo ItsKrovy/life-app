@@ -3,6 +3,8 @@ const $ = (id) => document.getElementById(id);
 let current;
 let initialized = false;
 let busy = false;
+let shortcutInitialized = false;
+let recording = false;
 
 function fillPreferences(preferences) {
   $("server").value = preferences.server;
@@ -12,6 +14,9 @@ function fillPreferences(preferences) {
 function render(state) {
   current = state;
   if (!initialized) { fillPreferences(state.preferences); initialized = true; }
+  if (!shortcutInitialized) { $("shortcut").value = state.shortcut?.binding ?? ""; shortcutInitialized = true; }
+  $("shortcut-status").textContent = state.shortcut?.error ?? (state.shortcut?.active ? `Active: ${state.shortcut.binding}` : "No active shortcut.");
+  $("shortcut-status").classList.toggle("error", !!state.shortcut?.error);
   $("connection-badge").textContent = state.preferences.connected ? "Connected" : "Not connected";
   $("heater-status").textContent = state.heater?.label ?? "Connect to load your heater schedule";
   $("heater-next").textContent = state.heater?.nextAt ? `${state.heater.on ? "Scheduled OFF" : "Scheduled ON"} at ${new Date(state.heater.nextAt).toLocaleString(undefined, { timeZone: "Asia/Ulaanbaatar" })} · Ulaanbaatar` : "";
@@ -52,6 +57,50 @@ async function action(callback, success) {
     await refreshState().catch(() => {});
   }
 }
+
+function stopRecording() {
+  recording = false;
+  $("record-shortcut").textContent = "Record shortcut";
+  $("record-shortcut").setAttribute("aria-pressed", "false");
+}
+
+$("record-shortcut").addEventListener("click", () => {
+  if (recording) { stopRecording(); $("recording-status").textContent = "Recording canceled."; return; }
+  recording = true;
+  $("record-shortcut").textContent = "Cancel recording";
+  $("record-shortcut").setAttribute("aria-pressed", "true");
+  $("recording-status").textContent = "Press your key combination. Click Cancel recording to stop.";
+});
+document.addEventListener("keydown", (event) => {
+  if (!recording) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  if (event.repeat || event.isComposing || ["Control", "Alt", "Shift", "Meta", "AltGraph", "Fn", "FnLock"].includes(event.key)) return;
+  const key = event.code && event.code !== "Unidentified" ? event.code : event.key;
+  if (!key || key === "Unidentified") { $("recording-status").textContent = "This key could not be read. Type the combination instead."; return; }
+  const modifiers = [event.ctrlKey && "Ctrl", event.altKey && "Alt", event.shiftKey && "Shift", event.metaKey && "Super"].filter(Boolean);
+  $("shortcut").value = [...modifiers, key].join("+");
+  stopRecording();
+  $("recording-status").textContent = "Shortcut recorded. Choose Save shortcut to activate it.";
+}, true);
+window.addEventListener("blur", () => { if (recording) { stopRecording(); $("recording-status").textContent = "Recording canceled when the window lost focus."; } });
+$("shortcut-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  stopRecording();
+  action(async () => {
+    await invoke("save_shortcut", { binding: $("shortcut").value });
+    shortcutInitialized = false;
+    $("recording-status").textContent = "";
+  }, "Desktop shortcut saved.");
+});
+$("clear-shortcut").addEventListener("click", () => {
+  stopRecording();
+  action(async () => {
+    await invoke("save_shortcut", { binding: "" });
+    shortcutInitialized = false;
+    $("recording-status").textContent = "";
+  }, "Desktop shortcut disabled.");
+});
 
 $("settings-form").addEventListener("submit", (event) => {
   event.preventDefault();
