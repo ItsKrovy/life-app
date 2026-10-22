@@ -39,7 +39,8 @@ class AppContainer(context: Context) {
         onCredentialsCleared = { korean.clear(); movies.clear(); fasting.clear() },
         onDocumentRefresh = { paths ->
             if (korean.state.value.loaded && (paths == null || "korean/data.json" in paths)) korean.refresh()
-            if (paths == null || "fasting/data.json" in paths) fasting.refresh()
+            if (paths == null) fasting.refreshIfChanged(fastingReminders.cached())
+            else if ("fasting/data.json" in paths) fasting.refresh()
             if (movies.state.value.loaded && (paths == null || "movies/data.json" in paths)) movies.refresh()
         },
     )

@@ -18,7 +18,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 import life.android.LifeApp
 import life.android.MainActivity
 import life.android.R
@@ -204,11 +203,12 @@ class FastingReminderReceiver : BroadcastReceiver() {
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
                 val app = context.applicationContext as? LifeApp ?: return@launch
-                // Confirm remote cancellations before delivering a possibly stale alarm.
-                val fresh =
-                    withTimeoutOrNull(8000) { app.container.repository.refreshNow() } == true
-                if (fresh)
-                    app.container.fastingReminders.deliver(app.container.fastingReminders.cached())
+                // Pusher/recovery updates this cache. Alarm ticks never fetch
+                // remote state; they only deliver and schedule local prompts.
+                val reminders = app.container.fastingReminders
+                val snapshot = reminders.currentStatus
+                reminders.deliver(snapshot)
+                reminders.reconcile(snapshot)
             } finally {
                 pending.finish()
             }

@@ -17,6 +17,7 @@ class LifeViewModel(private val container: AppContainer) : ViewModel() {
     val prefs get() = container.prefs
     val fasting = container.fasting
     val fastingReminders = container.fastingReminders
+    fun ensureFastingLoaded() { viewModelScope.launch { fasting.ensureLoaded() } }
     fun refreshFasting() { viewModelScope.launch { fasting.refresh() } }
     fun fastingAction(operation: kotlinx.serialization.json.JsonObject) { viewModelScope.launch { fasting.action(operation) } }
     fun fastingKeepDraft() { viewModelScope.launch { fasting.keepMyChanges() } }
@@ -47,7 +48,6 @@ class LifeViewModel(private val container: AppContainer) : ViewModel() {
         container.repository.onResume()
         if (_tab.value == "korean") refreshKorean()
         if (_tab.value == "movies") refreshMovies()
-        if (_tab.value == "fasting") refreshFasting()
     }
 
     fun restoreFastingStatus() {

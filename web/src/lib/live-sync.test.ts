@@ -12,11 +12,14 @@ test("document bursts fetch only affected stores and repeated operations stay id
   live.changed({ pathname: "state/planner.json", operationId: "savings-1" });
   live.changed({ pathname: "notes/data.json", operationId: "note-1" });
   live.changed({ pathname: "notes/data.json", operationId: "note-1" });
+  live.changed({ pathname: "fasting/data.json", operationId: "fast-1" });
+  live.changed({ pathname: "fasting/data.json", operationId: "fast-1" });
   live.changed({ pathname: "unknown/path", operationId: "invalid" });
   t.mock.timers.tick(300); await tick();
-  assert.deepEqual(reads, [["spend/data.json", "state/planner.json", "notes/data.json"]]);
+  assert.deepEqual(reads, [["spend/data.json", "state/planner.json", "notes/data.json", "fasting/data.json"]]);
   live.changed(event);
-  t.mock.timers.tick(60 * 60_000); await tick();
+  live.changed({ pathname: "fasting/data.json", operationId: "fast-1" });
+  t.mock.timers.tick(3 * 60 * 60_000); await tick();
   assert.equal(reads.length, 1, "there are no periodic refreshes");
   live.stop();
 });

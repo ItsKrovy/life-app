@@ -238,6 +238,9 @@ test("top-bar timer follows an active fast across pages, local ticks and remote 
   await expect(timer).toHaveText("01:05:59");
   expect(state.reads).toBe(reads);
   expect(state.writes).toBe(0);
+  await page.clock.fastForward(65 * 60_000);
+  expect(state.reads).toBe(reads);
+  expect(state.writes).toBe(0);
 
   await indicator.click();
   await expect(page).toHaveURL(/\/fasting$/);

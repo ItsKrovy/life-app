@@ -181,10 +181,25 @@ class FastingRepository(
 
     suspend fun refresh() = lock.withLock { synchronize() }
 
+    suspend fun ensureLoaded() = lock.withLock {
+        if (local.version == null ||
+            fastingNeedsRefresh(local.version, reminders.cached()?.version, local.pending.isNotEmpty())
+        ) synchronize()
+    }
+
+    /** A dashboard recovery already includes the document version, so only
+     * load history when that version changed or a local command needs retry. */
+    suspend fun refreshIfChanged(remote: FastingSnapshot?) = lock.withLock {
+        if (fastingNeedsRefresh(local.version, remote?.version, local.pending.isNotEmpty())) {
+            synchronize()
+        }
+    }
+
     private suspend fun synchronize() {
         val ticket = epoch
         mutable.value = mutable.value.copy(busy = true, error = null)
         try {
+            val hadPending = local.pending.isNotEmpty()
             while (local.pending.isNotEmpty()) {
                 var op = local.pending.first()
                 if (op["expected"] == null) {
@@ -235,6 +250,9 @@ class FastingRepository(
                     local = local.copy(recordedEnd = null)
                 accept(result)
             }
+            // Every successful command already returns the canonical document.
+            // Later device changes arrive through Pusher, not a second read here.
+            if (hadPending) return
             val result = request(buildJsonObject { put("action", "read") })
             if (ticket != epoch) return
             if (result.ok) accept(result)

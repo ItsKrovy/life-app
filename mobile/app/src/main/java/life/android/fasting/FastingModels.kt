@@ -7,6 +7,9 @@ import kotlinx.serialization.Serializable
 
 @Serializable data class FastingVersion(val generation: String, val revision: Int)
 
+fun fastingNeedsRefresh(local: FastingVersion?, remote: FastingVersion?, pending: Boolean): Boolean =
+    pending || (local != null && local != remote)
+
 @Serializable
 data class FastingCheckIn(
     val id: String,

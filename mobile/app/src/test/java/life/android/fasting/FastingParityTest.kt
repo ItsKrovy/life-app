@@ -8,6 +8,18 @@ import org.junit.Test
 
 class FastingParityTest {
     @Test
+    fun recoverySkipsUnchangedDocumentsButNeverSkipsPendingCommands() {
+        val local = FastingVersion("generation-one", 7)
+        assertFalse(fastingNeedsRefresh(local, local.copy(), pending = false))
+        assertTrue(fastingNeedsRefresh(local, local.copy(revision = 8), pending = false))
+        assertTrue(fastingNeedsRefresh(local, FastingVersion("generation-two", 1), pending = false))
+        assertTrue(fastingNeedsRefresh(local, null, pending = false))
+        assertTrue(fastingNeedsRefresh(local, local, pending = true))
+        assertFalse(fastingNeedsRefresh(null, local, pending = false))
+        assertTrue(fastingNeedsRefresh(null, local, pending = true))
+    }
+
+    @Test
     fun sharedTimingAndContentFixtures() {
         val cases =
             LifeJson.parseToJsonElement(

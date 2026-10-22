@@ -183,7 +183,7 @@ fun FastingScreen(vm: LifeViewModel) {
     var now by remember { mutableLongStateOf(vm.fasting.now()) }
     LaunchedEffect(owner) {
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            vm.refreshFasting()
+            vm.ensureFastingLoaded()
             while (true) {
                 now = vm.fasting.now()
                 delay(1000)

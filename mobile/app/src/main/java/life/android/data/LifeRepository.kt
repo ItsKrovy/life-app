@@ -193,7 +193,8 @@ class LifeRepository(
             // A first launch without a cache already fetched during boot.
             if (startupInProgress && (_state.value as? LifeState.Ready)?.fromCache == false) return@launch
             billReminders.reconcile(_state.value.snapshotOrNull() ?: cache.load())
-            refreshInternal(fromUser = true)
+            // Share one recovery pass with a simultaneous Pusher re-subscription.
+            documentSync.reconnect()
         }
     }
 

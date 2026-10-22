@@ -11,6 +11,27 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DocumentSyncTest {
+    @Test fun fastingChangesDoNotAlsoLoadTheDashboardAndDuplicateEventsStayIdle() = runTest {
+        var dashboardReads = 0
+        var fastingReads = 0
+        val sync = DocumentSync(this) { paths ->
+            if (paths == null || paths.any { it in DocumentSync.SNAPSHOT_DOCUMENTS }) dashboardReads++
+            if (paths == null || "fasting/data.json" in paths) fastingReads++
+        }
+        repeat(5) { sync.changed("fasting/data.json", "same-fast-change") }
+        advanceTimeBy(300); runCurrent()
+        assertEquals(0, dashboardReads)
+        assertEquals(1, fastingReads)
+        advanceTimeBy(3 * 60 * 60_000); runCurrent()
+        assertEquals(0, dashboardReads)
+        assertEquals(1, fastingReads)
+        sync.changed("status/data.json", "heater-change")
+        advanceTimeBy(300); runCurrent()
+        assertEquals(1, dashboardReads)
+        assertEquals(1, fastingReads)
+        sync.cancel()
+    }
+
     @Test fun batchesChangedDocumentsWithoutIdlePolling() = runTest {
         val reads = mutableListOf<Set<String>?>()
         val sync = DocumentSync(this) { reads.add(it) }
