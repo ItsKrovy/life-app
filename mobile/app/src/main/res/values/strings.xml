@@ -13,4 +13,8 @@
     <string name="notify_remaining">Remaining</string>
     <string name="notify_days_left">Days left</string>
     <string name="notify_daily_limit_fmt">Daily limit %1$s</string>
+    <string name="channel_fasting_timer">Fasting timer</string>
+    <string name="fasting_timer_title">Fasting · elapsed time</string>
+    <string name="fasting_timer_plan">Planned duration: %1$s</string>
+    <string name="fasting_timer_private">An active timer is running</string>
 </resources>

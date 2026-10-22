@@ -103,7 +103,7 @@ fun LifeRoot(vm: LifeViewModel) {
         val context = LocalContext.current
         val permission = rememberLauncherForActivityResult(
             ActivityResultContracts.RequestPermission(),
-        ) { }
+        ) { granted -> if (granted) vm.restoreFastingStatus() }
         var batteryStarted by rememberSaveable { mutableStateOf(false) }
         var batterySettled by rememberSaveable { mutableStateOf(false) }
         val batteryPrompt = rememberLauncherForActivityResult(

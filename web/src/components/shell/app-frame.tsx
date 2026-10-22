@@ -12,6 +12,7 @@ import { logout } from "@/lib/auth.functions";
 import { clearCachedAuthStatus } from "@/lib/offline";
 import { FinanceNavigation, financeIds } from "@/modules/finance/navigation";
 import { HeaterIndicator } from "@/modules/status/indicator";
+import { FastingIndicator } from "@/modules/fasting/indicator";
 import { DocumentSyncIndicator } from "./document-sync-indicator";
 import { StorageIndicator } from "@/components/shell/storage-indicator";
 import { SyncConflictDialog } from "@/components/shell/sync-conflict-dialog";
@@ -178,7 +179,10 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
                   "Overview")}
             </strong>
           </div>
-          <HeaterIndicator />
+          <div className="v2-statusbar" aria-label="Active trackers">
+            <HeaterIndicator />
+            <FastingIndicator />
+          </div>
           <div className="v2-tools">
             <StorageIndicator />
             <DocumentSyncIndicator />

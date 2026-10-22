@@ -86,6 +86,19 @@ class FastingRepository(
             .edit()
             .putString("cache", LifeJson.encodeToString(FastingLocal.serializer(), local))
             .commit()
+        updateStatus()
+    }
+
+    private fun statusSnapshot() =
+        FastingSnapshot(active = local.data.active(), settings = local.data.settings)
+
+    private fun updateStatus() = reminders.updateStatus(statusSnapshot(), now())
+
+    fun restoreStatus() {
+        val snapshot =
+            if (local.pending.isNotEmpty()) statusSnapshot()
+            else reminders.cached() ?: statusSnapshot()
+        reminders.updateStatus(snapshot, now())
     }
 
     fun clear() {
@@ -93,7 +106,7 @@ class FastingRepository(
         local = FastingLocal()
         disk.edit().clear().commit()
         mutable.value = FastingState()
-        reminders.cancel()
+        reminders.reconcile(null)
     }
 
     private suspend fun request(body: JsonObject): FastingResult =
@@ -161,7 +174,8 @@ class FastingRepository(
                 result.version,
                 result.serverTime,
                 result.catalogVersion,
-            )
+            ),
+            now(),
         )
     }
 

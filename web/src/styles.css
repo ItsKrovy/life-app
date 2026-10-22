@@ -456,7 +456,7 @@ button:disabled {
 }
 .v2-topbar {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   justify-content: space-between;
   padding: 18px 42px;
@@ -483,6 +483,9 @@ button:disabled {
   justify-self: end;
   display: flex;
   align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  min-width: 0;
   gap: 7px;
 }
 .v2-icon-button {
@@ -1290,13 +1293,17 @@ html.light .bg-black\/20 {
 .finance-home-grid { grid-template-columns: minmax(0, 1fr); }
 .finance-overview { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; }
 .finance-overview > section { min-width: 0; }
+.v2-statusbar { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: .25rem 1rem; min-width: 0; }
+.fasting-indicator { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 36px; padding: .35rem .6rem; border: 1px solid var(--border); border-radius: .6rem; color: var(--accent); font-size: 11px; white-space: nowrap; }
+.fasting-indicator svg { flex-shrink: 0; }
+.fasting-indicator:hover { background: var(--accent-soft); }
 .heater-indicator { display: inline-flex; align-items: center; justify-content: center; justify-self: center; gap: .4rem; font-size: 11px; max-width: 180px; text-align: center; }
 .heater-indicator svg { flex-shrink: 0; }
 .heater-on { color: #e58a31; }
 .heater-input { display: block; width: 100%; min-width: 0; border: 1px solid var(--border); border-radius: .6rem; padding: .6rem; background: var(--background); color: inherit; }
-@media (max-width: 1150px) {
-  .v2-topbar { grid-template-columns: minmax(0, 1fr) auto; height: auto; }
-  .v2-topbar > .heater-indicator { grid-column: 1 / -1; grid-row: 2; }
+@media (max-width: 1400px) {
+  .v2-topbar { grid-template-columns: max-content minmax(0, 1fr); height: auto; }
+  .v2-topbar > .v2-statusbar { grid-column: 1 / -1; grid-row: 2; }
   .v2-topbar > .v2-tools { grid-column: 2; grid-row: 1; }
 }
 @media (max-width: 700px) {

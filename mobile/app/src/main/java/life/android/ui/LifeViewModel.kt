@@ -43,10 +43,15 @@ class LifeViewModel(private val container: AppContainer) : ViewModel() {
     fun refresh() = container.repository.refresh()
 
     fun onResume() {
+        restoreFastingStatus()
         container.repository.onResume()
         if (_tab.value == "korean") refreshKorean()
         if (_tab.value == "movies") refreshMovies()
         if (_tab.value == "fasting") refreshFasting()
+    }
+
+    fun restoreFastingStatus() {
+        if (container.secrets.hasSecret()) fasting.restoreStatus()
     }
 
     fun dismissToast() = container.repository.dismissToast()

@@ -134,6 +134,18 @@ fun fastingDuration(seconds: Long): String {
     else String.format(Locale.ROOT, "%02dh %02dm", h, m % 60)
 }
 
+data class FastingStatusTimer(val elapsedMillis: Long, val plannedLabel: String)
+
+fun fastingStatusTimer(session: FastingSession?, now: Long): FastingStatusTimer? {
+    if (session == null || session.endedAt != null || session.deletedAt != null) return null
+    val startedAt =
+        runCatching { Instant.parse(session.startedAt).toEpochMilli() }.getOrNull() ?: return null
+    return FastingStatusTimer(
+        (now - startedAt).coerceAtLeast(0),
+        fastingDuration(session.plannedDurationSeconds),
+    )
+}
+
 /** Keep explicit nulls required by the shared settings contract. */
 fun fastingSettingsPayload(settings: FastingSettings): kotlinx.serialization.json.JsonObject {
     val encoded =

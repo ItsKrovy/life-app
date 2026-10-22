@@ -2,6 +2,8 @@
 
 `/fasting`, `/fasting/history`, `/fasting/learn`, `/fasting/settings` run inside the existing Life hub. Windows reuses this UI; Android has a native Compose screen.
 
+An active session also appears in the shared web/Windows top bar as an elapsed clock; selecting it opens Fasting. Its ticks are local and pause while the page is hidden. Android posts a separate silent ongoing stopwatch notification, including when Keep listening or planned-time reminders are off. Android owns its live ticks, and tapping it opens Fasting. Ended/deleted sessions and sign-out clear the notification; pending local endings stay cleared until reconciled. The shared lock-screen details setting controls whether the elapsed time is public. Notification permission and the rebuilt APK are required.
+
 The authoritative document is `fasting/data.json`. Web uses `createModuleStore` and stable conditional write contexts. Native commands use `/api/kotlin?module=fasting` with mobile authentication, expected generation/revision, a stable operation ID and the original action timestamp. Coordinator receipt lookup resolves a lost acknowledgement before applying a command again. Successful saves enqueue the existing durable `document-changed` effect; no health fields enter Pusher.
 
 The shared `shared/fasting/catalog.json` is imported by web and packaged as an Android asset directly from the same directory. `fixtures.json` is consumed by TypeScript, Kotlin and Rust tests. Guide checkpoints are editorial reading times; goals and actual endings are separate.

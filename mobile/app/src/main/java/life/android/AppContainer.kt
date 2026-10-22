@@ -23,7 +23,9 @@ class AppContainer(context: Context) {
     val notifier = ExpenseNotifier(app, prefs)
     val billReminders = life.android.notify.BillReminders(app, prefs)
     val repository = LifeRepository(
-        onFastingSnapshot = { snapshot -> fastingReminders.reconcile(snapshot) },
+        onFastingSnapshot = { snapshot ->
+            if (!fasting.state.value.pending) fastingReminders.reconcile(snapshot)
+        },
         appContext = app,
         api = api,
         secrets = secrets,
@@ -41,6 +43,7 @@ class AppContainer(context: Context) {
     )
 
     fun onCreate() {
+        if (secrets.hasSecret()) fasting.restoreStatus() else fastingReminders.updateStatus(null)
         repository.start()
     }
 }

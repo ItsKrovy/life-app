@@ -66,4 +66,18 @@ class FastingParityTest {
                 .long,
         )
     }
+
+    @Test
+    fun statusTimerContinuesPastTheGoalAndStopsOnlyOnEndOrDeletion() {
+        val session = FastingSession("status-session", "2026-10-20T00:00:00Z", 43200, null, "Asia/Ulaanbaatar")
+        val now = Instant.parse("2026-10-22T06:00:00.125Z").toEpochMilli()
+        val timer = fastingStatusTimer(session, now)!!
+        assertEquals(194400125L, timer.elapsedMillis)
+        assertEquals("12h 00m", timer.plannedLabel)
+        assertNull(fastingStatusTimer(session.copy(endedAt = "2026-10-22T05:00:00Z"), now))
+        assertNull(fastingStatusTimer(session.copy(deletedAt = "2026-10-22T05:00:00Z"), now))
+        assertNull(fastingStatusTimer(null, now))
+        assertNull(fastingStatusTimer(session.copy(startedAt = "invalid"), now))
+        assertEquals(0L, fastingStatusTimer(session, Instant.parse("2026-10-19T23:59:00Z").toEpochMilli())!!.elapsedMillis)
+    }
 }

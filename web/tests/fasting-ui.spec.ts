@@ -124,6 +124,7 @@ test("start, preview, local-only ticks, second client refresh, offline end and h
     page.getByRole("button", { name: "Plan your fast" }),
   ).toBeEnabled();
   expect(state.writes).toBe(0);
+  await expect(page.getByRole("link", { name: "Open active fast" })).toHaveCount(0);
   await page.getByRole("button", { name: "Plan your fast" }).click();
   await page.getByRole("button", { name: "12h", exact: true }).click();
   const at = new Date(Date.now() - 3600000);
@@ -139,6 +140,7 @@ test("start, preview, local-only ticks, second client refresh, offline end and h
   ).toBeVisible();
   expect(state.cloud.sessions).toHaveLength(1);
   expect(state.writes).toBe(1);
+  await expect(page.locator("header").getByRole("timer")).toContainText(/01:00:\d{2}/);
   await page.getByRole("button", { name: /Ketones, explained/ }).click();
   await expect(
     page.getByText("Reading preview", { exact: true }),
@@ -183,6 +185,7 @@ test("start, preview, local-only ticks, second client refresh, offline end and h
     .getByRole("button", { name: "Retry sync", exact: true })
     .click();
   await expect.poll(() => state.cloud.sessions[0].endedAt).toBe(savedEnd);
+  await expect(page.getByRole("link", { name: "Open active fast" })).toHaveCount(0);
   await page.getByRole("link", { name: "History", exact: true }).click();
   await expect(
     page.getByText("A quiet morning", { exact: true }),
@@ -200,6 +203,72 @@ test("start, preview, local-only ticks, second client refresh, offline end and h
     page.getByRole("button", { name: /recorded$/ }).first(),
   ).toBeVisible();
   await second.close();
+});
+
+test("top-bar timer follows an active fast across pages, local ticks and remote corrections", async ({ page, context }) => {
+  await login(context);
+  const at = new Date().toISOString();
+  const cloud = applyFastingAction(emptyFasting(), {
+    action: "start",
+    id: "status-session",
+    startedAt: new Date(Date.now() - 30 * 3600000).toISOString(),
+    plannedDurationSeconds: 24 * 3600,
+    startTimeZone: "Asia/Ulaanbaatar",
+  }, at);
+  const state = { cloud, writes: 0, online: true, revision: 1, reads: 0 };
+  await fixture(page, state);
+  await page.clock.install({ time: new Date() });
+  await page.goto("/");
+  const indicator = page.getByRole("link", { name: "Open active fast" });
+  const timer = indicator.getByRole("timer");
+  await expect(timer).toHaveText(/1d 06:00:\d{2}/);
+  await expect(indicator).toHaveAttribute("title", /Goal time reached/);
+  const before = await timer.textContent();
+  const reads = state.reads;
+  await page.clock.runFor(5000);
+  await expect(timer).not.toHaveText(before!);
+  expect(state.reads).toBe(reads);
+  expect(state.writes).toBe(0);
+
+  await indicator.click();
+  await expect(page).toHaveURL(/\/fasting$/);
+  await expect(page.getByRole("button", { name: "End fast", exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Home", exact: true }).first().click();
+  await expect(timer).toBeVisible();
+
+  state.cloud = applyFastingAction(state.cloud, {
+    action: "update", id: "status-session",
+    startedAt: new Date(Date.now() - 2 * 3600000).toISOString(),
+  }, new Date().toISOString());
+  state.revision++;
+  const refresh = page.getByRole("button", { name: /Blob:.*Supabase:.*Coordinator:/ });
+  await refresh.click();
+  await expect(timer).toHaveText(/02:00:\d{2}/);
+  await expect(indicator).toHaveAttribute("title", /remaining/);
+
+  for (const width of [1440, 1200, 768, 390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(timer).toBeVisible();
+    const layout = await page.evaluate(() => {
+      const status = document.querySelector(".fasting-indicator")!.getBoundingClientRect();
+      const tools = document.querySelector(".v2-tools")!.getBoundingClientRect();
+      return {
+        width: document.documentElement.scrollWidth,
+        overlapsTools: status.left < tools.right && status.right > tools.left && status.top < tools.bottom && status.bottom > tools.top,
+      };
+    });
+    await page.screenshot({ path: `/tmp/life-fasting-statusbar-${width}.png` });
+    expect(layout.width, JSON.stringify({ viewport: width, ...layout })).toBeLessThanOrEqual(width);
+    expect(layout.overlapsTools, `Timer overlaps tools at ${width}px`).toBe(false);
+  }
+  await page.screenshot({ path: "/tmp/life-fasting-statusbar-mobile.png" });
+  state.cloud = applyFastingAction(state.cloud, {
+    action: "end", id: "status-session", endedAt: new Date().toISOString(),
+  }, new Date().toISOString());
+  state.revision++;
+  await refresh.click();
+  await expect(indicator).toHaveCount(0);
+  expect(state.writes).toBe(0);
 });
 test("custom multi-day goals, light theme, reduced motion and narrow layout", async ({
   page,
