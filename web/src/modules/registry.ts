@@ -8,6 +8,7 @@
  *
  * The hub then serves `/<id>` (and `/<id>/…`) with no new route files.
  */
+import { fastingModule } from "@/modules/fasting/module";
 import { subscriptionsModule } from "@/modules/subscriptions/module";
 import { savingsModule } from "@/modules/savings/module";
 import { spendModule } from "@/modules/spend/module";
@@ -28,8 +29,7 @@ export const modules: LifeModule[] = [
   savingsModule,
   subscriptionsModule,
   notesModule,
-  // import { fastingModule } from "@/modules/fasting/module"
-  // fastingModule,
+  fastingModule,
 ];
 
 const byId = new Map(modules.map((m) => [m.id, m]));
@@ -40,7 +40,7 @@ export function getModule(id: string): LifeModule | undefined {
 }
 
 export function listModules(): LifeModule[] {
-  return [financeModule, statusModule, koreanModule, moviesModule, notesModule];
+  return [financeModule, statusModule, koreanModule, moviesModule, notesModule, fastingModule];
 }
 
 export async function hydrateAllModules(): Promise<void> {

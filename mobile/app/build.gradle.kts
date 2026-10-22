@@ -78,6 +78,9 @@ android {
         }
     }
 
+    sourceSets.getByName("main").assets.srcDir("../../shared/fasting")
+    sourceSets.getByName("test").resources.srcDir("../../shared/fasting")
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

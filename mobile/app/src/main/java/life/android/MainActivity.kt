@@ -55,6 +55,7 @@ class MainActivity : ComponentActivity() {
             "activity" -> vm.openTab("activity")
             "spend" -> vm.openTab("spend")
             "korean" -> vm.openKorean()
+            "fasting" -> vm.openTab("fasting")
         }
     }
 }

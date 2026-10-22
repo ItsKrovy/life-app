@@ -30,6 +30,7 @@ object SnapshotMerge {
             savings = savings,
             bills = incoming.bills ?: previous.bills,
             heater = incoming.heater ?: previous.heater,
+            fasting = incoming.fasting ?: previous.fasting,
             latestExpense = incoming.latestExpense
                 ?: incoming.spend.latestExpense
                 ?: previous.latestExpense,
@@ -49,6 +50,7 @@ object SnapshotMerge {
             merged.copy(
                 bills = incoming.bills,
                 heater = incoming.heater,
+                fasting = incoming.fasting,
                 // A full response owns bill edits/deletions; a later expense event may
                 // own newer spending numbers, so do not claim coverage using older funds.
                 spend = merged.spend.copy(billAdvice = if (newerRealtime)

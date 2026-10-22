@@ -50,9 +50,9 @@ class DocumentSync(private val scope: CoroutineScope, private val refresh: suspe
 
     companion object {
         val SNAPSHOT_DOCUMENTS = setOf("spend/data.json", "spend/logs.json", "state/planner.json",
-            "subscriptions/data.json", "status/data.json")
+            "subscriptions/data.json", "status/data.json", "fasting/data.json")
         val DOCUMENTS = setOf("spend/data.json", "spend/summary.json", "spend/logs.json",
             "state/planner.json", "subscriptions/data.json", "status/data.json", "korean/data.json",
-            "movies/data.json", "finance/data.json")
+            "movies/data.json", "finance/data.json", "fasting/data.json")
     }
 }

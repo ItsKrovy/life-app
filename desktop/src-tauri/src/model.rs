@@ -9,6 +9,7 @@ pub const PRODUCTION_SERVER: &str = "https://glpzghoo.vercel.app";
 pub struct Preferences {
     pub server: String,
     pub heater_alerts: bool,
+    pub fasting_alerts: bool,
     pub expense_alerts: bool,
     pub change_alerts: bool,
     pub start_with_windows: bool,
@@ -19,6 +20,7 @@ impl Default for Preferences {
         Self {
             server: PRODUCTION_SERVER.into(),
             heater_alerts: true,
+            fasting_alerts: true,
             expense_alerts: true,
             change_alerts: true,
             start_with_windows: false,
@@ -102,6 +104,8 @@ pub struct Snapshot {
     pub generated_at: String,
     #[serde(default)]
     pub heater: Option<HeaterSchedule>,
+    #[serde(default)]
+    pub fasting: Option<crate::fasting::FastingSnapshot>,
     #[serde(default)]
     pub realtime: Realtime,
     #[serde(default)]

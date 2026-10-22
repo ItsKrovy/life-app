@@ -15,6 +15,13 @@ class LifeViewModel(private val container: AppContainer) : ViewModel() {
     val refreshing = container.repository.refreshing
     val notifier = container.notifier
     val prefs get() = container.prefs
+    val fasting = container.fasting
+    val fastingReminders = container.fastingReminders
+    fun refreshFasting() { viewModelScope.launch { fasting.refresh() } }
+    fun fastingAction(operation: kotlinx.serialization.json.JsonObject) { viewModelScope.launch { fasting.action(operation) } }
+    fun fastingKeepDraft() { viewModelScope.launch { fasting.keepMyChanges() } }
+    fun fastingCloud() { viewModelScope.launch { fasting.useCloud() } }
+    fun fastingRecordedEnd() { viewModelScope.launch { fasting.applyRecordedEnd() } }
     val movies = container.movies
     fun refreshMovies() { viewModelScope.launch { movies.refresh() } }
     fun movieAction(operation: life.android.movies.MovieRequest) { viewModelScope.launch { movies.operation(operation) } }
@@ -39,6 +46,7 @@ class LifeViewModel(private val container: AppContainer) : ViewModel() {
         container.repository.onResume()
         if (_tab.value == "korean") refreshKorean()
         if (_tab.value == "movies") refreshMovies()
+        if (_tab.value == "fasting") refreshFasting()
     }
 
     fun dismissToast() = container.repository.dismissToast()

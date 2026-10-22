@@ -19,6 +19,7 @@ data class MobileSnapshot(
     val actionLog: ActionLogSnapshot = ActionLogSnapshot(),
     val bills: BillsSnapshot? = null,
     val heater: HeaterSchedule? = null,
+    val fasting: life.android.fasting.FastingSnapshot? = null,
 )
 
 @Serializable

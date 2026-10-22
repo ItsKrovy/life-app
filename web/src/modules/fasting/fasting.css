@@ -1,0 +1,40 @@
+.fasting-module {
+  --background: #0c1221;
+  --foreground: #eef0fa;
+  --card: #151e32;
+  --card-elevated: #1c2740;
+  --border: #303c56;
+  --muted: #adb8ce;
+  --accent: #b9a2ff;
+  --accent-soft: #282440;
+  --danger: #fca5a5;
+  color: var(--foreground);
+}
+html.light .fasting-module {
+  --background: #f4f3fc;
+  --foreground: #211d39;
+  --card: #fff;
+  --card-elevated: #f0eef9;
+  --border: #d8d3e8;
+  --muted: #625a78;
+  --accent: #7340cd;
+  --accent-soft: #ede7fa;
+  --danger: #b42337;
+}
+.fasting-module input[type="checkbox"] {
+  accent-color: var(--accent);
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+}
+.fasting-module button,
+.fasting-module a,
+.fasting-module summary {
+  touch-action: manipulation;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fasting-module * {
+    scroll-behavior: auto !important;
+    transition: none !important;
+  }
+}

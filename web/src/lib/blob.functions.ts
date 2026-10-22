@@ -366,6 +366,7 @@ export const saveJsonBlob = createServerFn({
         return { ok: false, error: "Database not configured" };
       }
       try {
+        if (data.pathname === "fasting/data.json" && !coordinatorEnabled()) throw new Error("Fasting requires the updated storage coordinator. Update the backend before starting.");
         if (!DOCUMENT_PATHS.has(data.pathname)) throw new Error("Unregistered document path");
         if (coordinatorEnabled()) {
           if (!data.context) throw new Error("Reload this client before saving");

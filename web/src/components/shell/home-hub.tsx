@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { useSyncExternalStore } from "react";
 import { format } from "date-fns";
 import { Plus } from "lucide-react";
+import { FastingWidget } from "@/modules/fasting/widget";
 import { NotesWidget } from "@/modules/notes/widget";
 import { MoviesWidget } from "@/modules/movies/widget";
 import { KoreanWidget } from "@/modules/korean/widget";
@@ -72,6 +73,7 @@ export function HomeHub() {
       </div>
       <section className="v2-module-grid finance-home-grid">
         <FinanceCard />
+        <Link to="/$module" params={{ module: "fasting" }} className="life-surface p-6"><FastingWidget /></Link>
         <KoreanWidget />
         <Link to="/$module" params={{ module: "movies" }} className="life-surface p-6 space-y-3"><h3 className="text-lg font-semibold">Movie Tracking</h3><MoviesWidget /></Link>
         <Link to="/$module" params={{ module: "notes" }} className="life-surface p-6 space-y-3"><h3 className="text-lg font-semibold">Notes</h3><NotesWidget /></Link>

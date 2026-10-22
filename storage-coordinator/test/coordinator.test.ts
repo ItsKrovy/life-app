@@ -310,3 +310,44 @@ it("retains notification delivery for non-spend edits and tombstones across retr
   expect(effect).toHaveBeenCalledTimes(2);
   expect((await s.status()).pending).toEqual([]);
 });
+
+it("fasting accepts one concurrent start, keeps its receipt, and retries only its invalidation effect", async () => {
+  const { emptyFasting, applyFastingAction } = await import("../../web/src/modules/fasting/lib/types");
+  const s = stub();
+  await runInDurableObject(s, instance => { Object.assign(instance, { env: { ...env, STORAGE_MODE: "live" } }); });
+  const effect = vi.spyOn(Providers.prototype,"effect").mockRejectedValueOnce(new Error("Pusher unavailable")).mockResolvedValue(undefined);
+  const at = "2026-10-20T08:00:00.000Z";
+  const make = (id: string): Commit => {
+    const data = applyFastingAction(emptyFasting(),{action:"start",id,startedAt:at,plannedDurationSeconds:57600,startTimeZone:"Asia/Ulaanbaatar"},at);
+    return {pathname:"fasting/data.json",operationId:crypto.randomUUID(),expected:null,payload:{updatedAt:data.updatedAt,data},updatedAt:at,deleted:false,source:"ui"};
+  };
+  const a=make("session-one"), b=make("session-two");
+  const results=await Promise.allSettled([s.commit(a),s.commit(b)]);
+  expect(results.filter(r=>r.status==="fulfilled")).toHaveLength(1);
+  const accepted=await s.read();
+  const winning=results[0].status==="fulfilled"?a:b;
+  expect((await s.commit(winning)).snapshot).toEqual(accepted.snapshot);
+  const receiptResponse=await s.fetch(new Request(`https://coordinator.internal/receipt?operationId=${winning.operationId}`));
+  expect((await receiptResponse.json() as {receipt:{snapshot:Snapshot}}).receipt.snapshot.operationId).toBe(winning.operationId);
+  await due(s);
+  expect((await s.status()).pending.some(j=>j.provider==="effects")).toBe(true);
+  await due(s);
+  expect((await s.status()).pending).toEqual([]);
+  expect(effect).toHaveBeenCalledTimes(2);
+  expect(effect.mock.calls[0][0].pathname).toBe("fasting/data.json");
+});
+
+it("fasting validates the entire document and refuses to remove historical tombstones", async () => {
+  const { emptyFasting, applyFastingAction } = await import("../../web/src/modules/fasting/lib/types");
+  const s=stub();await runInDurableObject(s,instance=>{Object.assign(instance,{env:{...env,STORAGE_MODE:"live"}});});
+  const at="2026-10-20T08:00:00.000Z";
+  let data=applyFastingAction(emptyFasting(),{action:"start",id:"session-one",startedAt:at,plannedDurationSeconds:3600,startTimeZone:"UTC"},at);
+  data=applyFastingAction(data,{action:"delete",id:"session-one"},at);
+  const first=(await s.commit({...request(null,{data,updatedAt:data.updatedAt}),pathname:"fasting/data.json",source:"ui"})).snapshot;
+  const expected={generation:first.generation,revision:first.revision};
+  await expect(Promise.resolve(s.commit({...request(first,{data:emptyFasting()}),expected,pathname:"fasting/data.json",source:"ui"}))).rejects.toThrow("tombstones");
+  const bad=structuredClone(data);bad.sessions[0].plannedDurationSeconds=0;
+  await expect(Promise.resolve(s.commit({...request(first,{data:bad}),expected,pathname:"fasting/data.json",source:"ui"}))).rejects.toThrow("positive duration");
+  await expect(Promise.resolve(s.commit({...request(first,null),expected,deleted:true,pathname:"fasting/data.json",source:"ui"}))).rejects.toThrow("individual sessions");
+  expect((await s.read()).snapshot?.revision).toBe(1);
+});

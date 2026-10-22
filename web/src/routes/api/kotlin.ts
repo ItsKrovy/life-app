@@ -1,3 +1,7 @@
+import {
+  fastingSnapshot,
+  handleFastingMobile,
+} from "@/modules/fasting/lib/service.server";
 import { handleMoviesMobile } from "@/modules/movies/lib/service.server";
 import { createFileRoute } from "@tanstack/react-router";
 import { documentsConfigured } from "@/lib/coordinator-client";
@@ -57,13 +61,15 @@ async function snapshotResponse(request: Request) {
     const timeZone = requestTimeZone(request);
     const instant = new Date();
     const now = nowInTimeZone(timeZone, instant);
-    const [spend, savings, actionLog, subscriptions, heater] = await Promise.all([
-      loadSpendData(),
-      loadPlannerSettings(),
-      loadActionLogs(),
-      loadSubscriptionsData(),
-      loadHeaterSchedule(),
-    ]);
+    const [spend, savings, actionLog, subscriptions, heater, fasting] =
+      await Promise.all([
+        loadSpendData(),
+        loadPlannerSettings(),
+        loadActionLogs(),
+        loadSubscriptionsData(),
+        loadHeaterSchedule(),
+        fastingSnapshot(),
+      ]);
     const snapshot = buildMobileSnapshot({
       spend,
       savings,
@@ -75,6 +81,7 @@ async function snapshotResponse(request: Request) {
     return json({
       ...snapshot,
       heater,
+      fasting,
       timeZone,
       calendarDate: calendarDateInTimeZone(timeZone, instant),
       realtime: realtimePublicConfig(),
@@ -97,7 +104,10 @@ export const Route = createFileRoute("/api/kotlin")({
       POST: async ({ request }) => {
         const denied = authorize(request);
         if (denied) return denied;
-        if (new URL(request.url).searchParams.get("module") === "movies") return handleMoviesMobile(request);
+        if (new URL(request.url).searchParams.get("module") === "fasting")
+          return handleFastingMobile(request);
+        if (new URL(request.url).searchParams.get("module") === "movies")
+          return handleMoviesMobile(request);
         if (!documentsConfigured()) {
           return json({ error: "Database not configured" }, 503);
         }

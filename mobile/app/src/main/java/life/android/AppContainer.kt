@@ -15,12 +15,15 @@ class AppContainer(context: Context) {
     val prefs = PrefsStore(app)
     val cache = SnapshotCache(app)
     val korean = life.android.korean.KoreanRepository(secrets, prefs)
+    val fastingReminders = life.android.fasting.FastingReminders(app)
+    val fasting = life.android.fasting.FastingRepository(app, secrets, prefs, fastingReminders)
     val movies = life.android.movies.MovieRepository(secrets, prefs)
     val api = LifeApi()
     val smsSubmitter = SmsSubmitter()
     val notifier = ExpenseNotifier(app, prefs)
     val billReminders = life.android.notify.BillReminders(app, prefs)
     val repository = LifeRepository(
+        onFastingSnapshot = { snapshot -> fastingReminders.reconcile(snapshot) },
         appContext = app,
         api = api,
         secrets = secrets,
@@ -29,9 +32,10 @@ class AppContainer(context: Context) {
         notifier = notifier,
         billReminders = billReminders,
         smsSubmitter = smsSubmitter,
-        onCredentialsCleared = { korean.clear(); movies.clear() },
+        onCredentialsCleared = { korean.clear(); movies.clear(); fasting.clear() },
         onDocumentRefresh = { paths ->
             if (korean.state.value.loaded && (paths == null || "korean/data.json" in paths)) korean.refresh()
+            if (paths == null || "fasting/data.json" in paths) fasting.refresh()
             if (movies.state.value.loaded && (paths == null || "movies/data.json" in paths)) movies.refresh()
         },
     )

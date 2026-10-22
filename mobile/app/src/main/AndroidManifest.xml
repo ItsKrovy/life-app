@@ -60,6 +60,7 @@
         </receiver>
 
 
+        <receiver android:name=".fasting.FastingReminderReceiver" android:exported="false" />
         <receiver android:name=".notify.BillReminderReceiver" android:exported="false" />
 
         <receiver

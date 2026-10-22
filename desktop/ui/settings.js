@@ -8,7 +8,7 @@ let recording = false;
 
 function fillPreferences(preferences) {
   $("server").value = preferences.server;
-  for (const key of ["heaterAlerts", "expenseAlerts", "changeAlerts", "startWithWindows"]) $(key).checked = preferences[key];
+  for (const key of ["heaterAlerts", "fastingAlerts", "expenseAlerts", "changeAlerts", "startWithWindows"]) $(key).checked = preferences[key];
 }
 
 function render(state) {
@@ -106,7 +106,7 @@ $("settings-form").addEventListener("submit", (event) => {
   event.preventDefault();
   action(async () => {
     const preferences = { server: $("server").value, connected: true };
-    for (const key of ["heaterAlerts", "expenseAlerts", "changeAlerts", "startWithWindows"]) preferences[key] = $(key).checked;
+    for (const key of ["heaterAlerts", "fastingAlerts", "expenseAlerts", "changeAlerts", "startWithWindows"]) preferences[key] = $(key).checked;
     await invoke("save_settings", { preferences, secret: $("secret").value });
     $("secret").value = "";
     initialized = false;

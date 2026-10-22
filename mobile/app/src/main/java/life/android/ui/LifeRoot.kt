@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.Movie
@@ -210,6 +211,7 @@ private fun MainShell(
         Triple("activity", "Activity", Icons.Outlined.ReceiptLong),
         Triple("savings", "Savings", Icons.Outlined.Savings),
         Triple("korean", "Korean", Icons.Outlined.Translate),
+        Triple("fasting", "Fasting", Icons.Outlined.Timer),
         Triple("movies", "Movies", Icons.Outlined.Movie),
         Triple("settings", "Settings", Icons.Outlined.Settings),
     )
@@ -248,6 +250,7 @@ private fun MainShell(
                 "home" -> HomeScreen(
                     snapshot, live, lastError, refreshing,
                     fromCache, vm::refresh,
+                    onOpenFasting = { vm.openTab("fasting") },
                     onOpenSpend = { vm.openTab("spend") },
                     onOpenSavings = { vm.openTab("savings") },
                     onOpenActivity = { vm.openTab("activity") },
@@ -258,6 +261,7 @@ private fun MainShell(
                 )
                 "savings" -> SavingsScreen(snapshot, refreshing, vm::refresh)
                 "korean" -> life.android.korean.KoreanScreen(vm)
+                "fasting" -> life.android.fasting.FastingScreen(vm)
                 "movies" -> life.android.movies.MoviesScreen(vm)
                 "settings" -> {
                     val darkTheme by vm.darkTheme.collectAsStateWithLifecycle()

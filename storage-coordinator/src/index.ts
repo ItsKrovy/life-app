@@ -1,3 +1,4 @@
+import { emptyFasting, validateFasting, validateFastingTransition } from "../../web/src/modules/fasting/lib/types";
 import { DurableObject } from "cloudflare:workers";
 import { timingSafeEqual } from "node:crypto";
 import { Providers, providerFailure } from "./providers";
@@ -50,6 +51,7 @@ export class DocumentCoordinator extends DurableObject<Env> {
       if (url.pathname === "/commit" && request.method === "POST") {
         return Response.json(await this.commit(validateCommit(await body(request))));
       }
+      if (url.pathname === "/receipt") return Response.json({ receipt: this.receipt(url.searchParams.get("operationId") ?? "") });
       if (url.pathname === "/read") return Response.json(await this.read());
       if (url.pathname === "/status") return Response.json(this.status());
       return Response.json({ error: "not_found" }, { status: 404 });
@@ -92,6 +94,16 @@ export class DocumentCoordinator extends DurableObject<Env> {
     };
     const existing = check();
     if (existing) return { snapshot: existing, state: "durablyAccepted" as const };
+    if (c.pathname === "fasting/data.json" && c.source !== "bootstrap") {
+      const head = this.state<Snapshot>("head");
+      try {
+        if (c.deleted) { if (head && !head.deleted) throw new Error("Delete individual sessions instead."); }
+        else {
+          const next = validateFasting((c.payload as { data?: unknown })?.data);
+          validateFastingTransition(head?.deleted || !head ? emptyFasting() : validateFasting((head.payload as { data?: unknown }).data), next);
+        }
+      } catch (error) { throw new ProtocolError(400, error instanceof Error ? error.message : "invalid_fasting"); }
+    }
     const payload = c.pathname === "spend/logs.json" && !c.deleted && c.source !== "bootstrap"
       ? unionLogPayload(this.state<Snapshot>("head")?.payload, c.payload) : c.payload;
     if (new TextEncoder().encode(JSON.stringify(payload)).length > 900_000) throw new ProtocolError(413, "document_too_large");
@@ -286,6 +298,12 @@ export default {
       const pathname = url.searchParams.get("pathname") ?? "";
       if (!DOCUMENT_PATHS.has(pathname)) return json({ error: "invalid_path" }, 400);
       const stub = env.DOCUMENTS.getByName(pathname);
+      if (url.pathname === "/receipt" && request.method === "GET") {
+        const operationId = url.searchParams.get("operationId") ?? "";
+        if (!/^[a-zA-Z0-9_-]{16,100}$/.test(operationId)) return json({ error: "invalid_operation" }, 400);
+        const response = await stub.fetch(`https://coordinator.internal/receipt?operationId=${encodeURIComponent(operationId)}`);
+        return new Response(response.body, { status: response.status, headers: { "cache-control": "no-store" } });
+      }
       if (url.pathname === "/document" && request.method === "GET") {
         const response = await stub.fetch("https://coordinator.internal/read");
         return new Response(response.body, { status: response.status, headers: response.headers });

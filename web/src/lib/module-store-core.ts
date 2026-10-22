@@ -656,6 +656,9 @@ export function createStore<T>(
   }
 
   async function push(): Promise<void> {
+    clearTimeout(saveTimer);
+    saveTimer = undefined;
+    if (storageInfo.status === "synced" && samePayload(readBase(), get())) return;
     dropConflict();
     await pushLocal();
     if (storageInfo.error || pendingRemote) throw new Error(storageInfo.error ?? "Resolve the cloud conflict first");

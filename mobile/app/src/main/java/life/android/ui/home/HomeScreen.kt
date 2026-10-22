@@ -52,6 +52,7 @@ fun HomeScreen(
     refreshing: Boolean,
     fromCache: Boolean,
     onRefresh: () -> Unit,
+    onOpenFasting: () -> Unit = {},
     onOpenSpend: () -> Unit,
     onOpenSavings: () -> Unit,
     onOpenActivity: () -> Unit,
@@ -74,6 +75,12 @@ fun HomeScreen(
                     Text(greeting(), color = colors.text, fontSize = 28.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp)
                 }
                 LivePill(live)
+            }
+            LifeCard(onClick = onOpenFasting) {
+                Eyebrow("FASTING")
+                val fast = snapshot.fasting?.active
+                Text(if (fast != null) "${life.android.fasting.fastingDuration(fast.plannedDurationSeconds)} planned · session active" else snapshot.fasting?.latest?.let { "Last recorded · ${life.android.fasting.fastingDuration(it.elapsed(0))}" } ?: "Your time. Your pace.", color = colors.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                Muted("Open your fasting companion →")
             }
             if (lastError != null) {
                 LifeCard(tone = Tone.Warn) {

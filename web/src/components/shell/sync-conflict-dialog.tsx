@@ -1,3 +1,4 @@
+import { FastingConflictDetails } from "@/modules/fasting/conflict";
 import { Cloud, Download, HardDrive, Loader2, TriangleAlert } from "lucide-react";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
@@ -48,11 +49,13 @@ function ConflictPanel({
   const hints = sideHints(conflict.local, conflict.remote);
 
   useEffect(() => {
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     panelRef.current?.focus();
     return () => {
       document.body.style.overflow = previous;
+      previousFocus?.focus();
     };
   }, []);
 
@@ -78,6 +81,14 @@ function ConflictPanel({
         aria-labelledby={titleId}
         aria-describedby={descriptionId}
         tabIndex={-1}
+        onKeyDown={(event) => {
+          if (event.key !== "Tab") return;
+          const controls = panelRef.current?.querySelectorAll<HTMLElement>('button:not([disabled]), input, select, textarea, a[href], [tabindex="0"]');
+          if (!controls?.length) { event.preventDefault(); return; }
+          const first = controls[0], last = controls[controls.length - 1];
+          if (event.shiftKey && (document.activeElement === first || document.activeElement === panelRef.current)) { event.preventDefault(); last.focus(); }
+          else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+        }}
         className="relative z-10 grid w-full max-w-2xl gap-4 rounded-2xl border border-amber-500/25 bg-zinc-950 p-5 shadow-2xl outline-none sm:p-6 max-h-[90vh] overflow-y-auto"
       >
         <div className="flex items-start gap-3">
@@ -104,6 +115,7 @@ function ConflictPanel({
           </div>
         </div>
 
+        {conflict.id === "fasting" && <FastingConflictDetails local={conflict.local.payload} remote={conflict.remote.payload}/>}
         <div className="grid gap-3 sm:grid-cols-2">
           <CopyCard
             label="This device"

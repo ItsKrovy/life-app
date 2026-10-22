@@ -443,3 +443,16 @@ test("a clean Spend cache does not write unchanged Supabase data back on refresh
   assert.equal(h.writes.length, 0);
   assert.equal(h.store.getStorage().status, "synced");
 });
+
+test("explicit lifecycle push cancels its text debounce and never rewrites a clean snapshot", async () => {
+  const h = harness();
+  await h.store.hydrate();
+  h.store.set(doc(1,"lifecycle"));
+  await h.store.push();
+  assert.equal(h.writes.length,1);
+  mock.timers.tick(1000);
+  await tick();
+  assert.equal(h.writes.length,1);
+  await h.store.push();
+  assert.equal(h.writes.length,1);
+});

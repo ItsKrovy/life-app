@@ -86,6 +86,18 @@ pub fn apply_snapshot(inner: &mut Inner, snapshot: Snapshot, directory: &Path) -
             .heater_tracker
             .reset(snapshot.heater.as_ref(), Utc::now().timestamp_millis());
     }
+    let fasting_time = snapshot
+        .fasting
+        .as_ref()
+        .and_then(|s| DateTime::parse_from_rfc3339(&s.server_time).ok())
+        .map(|d| d.timestamp_millis())
+        .unwrap_or(generated);
+    inner.fasting_anchor = Some((fasting_time, std::time::Instant::now()));
+    inner
+        .cache
+        .fasting_tracker
+        .reconcile(snapshot.fasting.as_ref(), fasting_time);
+    inner.cache.fasting = snapshot.fasting;
     inner.cache.heater = snapshot.heater;
     inner.cache.generated_at = Some(generated);
     inner.realtime = snapshot.realtime;
@@ -214,6 +226,7 @@ async fn session(app: &tauri::AppHandle, shared: &Shared, config: &WorkerConfig)
     let mut last_change_alert = HashMap::<String, i64>::new();
     let mut document_refresh_at = None;
     let mut last_document_sync = 0;
+    let mut fasting_reconciled = shared.inner.lock().unwrap().sync_status == "Connected";
     // RAII abort ensures configuration changes cannot leave old authenticated sockets running.
     struct AbortOnDrop(Option<tokio::task::AbortHandle>);
     impl Drop for AbortOnDrop {
@@ -244,7 +257,7 @@ async fn session(app: &tauri::AppHandle, shared: &Shared, config: &WorkerConfig)
             socket_url = wanted;
         }
         tokio::select! {
-            _ = shared.refresh.notified() => synchronize(app, shared, config).await,
+            _ = shared.refresh.notified() => { synchronize(app, shared, config).await; fasting_reconciled = shared.inner.lock().unwrap().sync_status == "Connected"; },
             _ = interval.tick() => {
                 let now = Utc::now().timestamp_millis();
                 let resumed = now < previous_tick || now - previous_tick > 90_000;
@@ -254,6 +267,19 @@ async fn session(app: &tauri::AppHandle, shared: &Shared, config: &WorkerConfig)
                     document_refresh_at = None;
                     synchronize(app, shared, config).await;
                     if document_due { last_document_sync = now; }
+                    fasting_reconciled = shared.inner.lock().unwrap().sync_status == "Connected";
+                }
+                if fasting_reconciled && config.preferences.fasting_alerts {
+                    let alert = {
+                        let mut inner = shared.inner.lock().unwrap();
+                        let snapshot = inner.cache.fasting.clone();
+                        let before = inner.cache.fasting_tracker.delivered.len();
+                        let anchored = inner.fasting_anchor.map(|(at, clock)| at + clock.elapsed().as_millis() as i64).unwrap_or(now);
+                        let alert = inner.cache.fasting_tracker.tick(snapshot.as_ref(), anchored);
+                        if inner.cache.fasting_tracker.delivered.len() != before { let _ = storage::write(&shared.directory.join("cache.json"), &inner.cache); }
+                        alert
+                    };
+                    if let Some(alert) = alert { super::notify(app, shared, alert); }
                 }
             }
             Some(event) = receiver.recv() => {
@@ -261,6 +287,7 @@ async fn session(app: &tauri::AppHandle, shared: &Shared, config: &WorkerConfig)
                 match event {
                 SocketEvent::Status(status) => {
                     shared.inner.lock().unwrap().realtime_status = status.into();
+                    fasting_reconciled = false;
                     // Re-subscribe catch-up replaces periodic storage polling.
                     if status == "Live" && document_refresh_at.is_none() {
                         document_refresh_at = Some(Utc::now().timestamp_millis() + 300);
@@ -284,12 +311,13 @@ async fn session(app: &tauri::AppHandle, shared: &Shared, config: &WorkerConfig)
                             let (Some(path), Some(operation)) = (data["pathname"].as_str(), data["operationId"].as_str()) else { continue; };
                             let label = document_label(path);
                             let snapshot_changed = matches!(path, "spend/data.json" | "state/planner.json" |
-                                "spend/logs.json" | "subscriptions/data.json" | "status/data.json");
+                                "spend/logs.json" | "subscriptions/data.json" | "status/data.json" | "fasting/data.json");
                             if !snapshot_changed && label.is_none() { continue; }
                             if operation.is_empty() || operation.len() > 256 || seen_operations.iter().any(|id| id == operation) { continue; }
                             seen_operations.push_back(operation.to_owned());
                             while seen_operations.len() > 1000 { seen_operations.pop_front(); }
                             let now = Utc::now().timestamp_millis();
+                            if path == "fasting/data.json" { fasting_reconciled = false; }
                             if snapshot_changed && document_refresh_at.is_none() {
                                 document_refresh_at = Some((now + 300).max(last_document_sync + 2000));
                             }
