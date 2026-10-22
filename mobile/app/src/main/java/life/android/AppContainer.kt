@@ -7,6 +7,8 @@ import life.android.data.PrefsStore
 import life.android.data.SecretStore
 import life.android.data.SnapshotCache
 import life.android.data.SmsSubmitter
+import life.android.data.liveOrNull
+import life.android.data.snapshotOrNull
 import life.android.notify.ExpenseNotifier
 
 class AppContainer(context: Context) {
@@ -15,12 +17,12 @@ class AppContainer(context: Context) {
     val prefs = PrefsStore(app)
     val cache = SnapshotCache(app)
     val korean = life.android.korean.KoreanRepository(secrets, prefs)
-    val fastingReminders = life.android.fasting.FastingReminders(app)
+    val fastingReminders = life.android.fasting.FastingReminders(app, ::refreshListenNotification)
     val fasting = life.android.fasting.FastingRepository(app, secrets, prefs, fastingReminders)
     val movies = life.android.movies.MovieRepository(secrets, prefs)
     val api = LifeApi()
     val smsSubmitter = SmsSubmitter()
-    val notifier = ExpenseNotifier(app, prefs)
+    val notifier = ExpenseNotifier(app, prefs, fastingSnapshot = { fastingReminders.currentStatus })
     val billReminders = life.android.notify.BillReminders(app, prefs)
     val repository = LifeRepository(
         onFastingSnapshot = { snapshot ->
@@ -43,7 +45,17 @@ class AppContainer(context: Context) {
     )
 
     fun onCreate() {
+        // Retire the separate fasting notification from the previous build.
+        runCatching {
+            app.getSystemService(android.app.NotificationManager::class.java)
+                .deleteNotificationChannel("fasting-timer")
+        }
         if (secrets.hasSecret()) fasting.restoreStatus() else fastingReminders.updateStatus(null)
         repository.start()
+    }
+
+    private fun refreshListenNotification() {
+        val state = repository.state.value
+        state.snapshotOrNull()?.let { notifier.updateListen(it, state.liveOrNull()) }
     }
 }

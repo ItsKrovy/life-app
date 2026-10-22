@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { test, expect, type Page, type BrowserContext } from "@playwright/test";
 import { fromJSON, toCrossJSON } from "seroval";
+import { defaultSchedule, type HeaterSchedule } from "../src/modules/status/lib/schedule";
 import {
   applyFastingAction,
   emptyFasting,
@@ -26,6 +27,7 @@ async function fixture(
     online: boolean;
     revision: number;
     reads?: number;
+    heater?: HeaterSchedule;
   },
 ) {
   await page.route("**/_serverFn/**", async (route) => {
@@ -88,7 +90,12 @@ async function fixture(
           error: "Storage unavailable · recorded change pending",
         };
     } else if (name.includes("loadJsonBlob"))
-      result = { ok: true, envelope: null };
+      result = {
+        ok: true,
+        envelope: input?.data.pathname === "status/data.json" && state.heater
+          ? { data: state.heater, updatedAt: state.heater.updatedAt }
+          : null,
+      };
     else {
       await route.continue();
       return;
@@ -138,9 +145,9 @@ test("start, preview, local-only ticks, second client refresh, offline end and h
   await expect(
     page.getByRole("button", { name: "End fast", exact: true }),
   ).toBeVisible();
-  expect(state.cloud.sessions).toHaveLength(1);
+  await expect.poll(() => state.cloud.sessions).toHaveLength(1);
   expect(state.writes).toBe(1);
-  await expect(page.locator("header").getByRole("timer")).toContainText(/01:00:\d{2}/);
+  await expect(page.locator("header").getByRole("timer")).toHaveText("00:11:00");
   await page.getByRole("button", { name: /Ketones, explained/ }).click();
   await expect(
     page.getByText("Reading preview", { exact: true }),
@@ -212,21 +219,23 @@ test("top-bar timer follows an active fast across pages, local ticks and remote 
     action: "start",
     id: "status-session",
     startedAt: new Date(Date.now() - 30 * 3600000).toISOString(),
-    plannedDurationSeconds: 24 * 3600,
+    plannedDurationSeconds: 60 * 3600,
     startTimeZone: "Asia/Ulaanbaatar",
   }, at);
-  const state = { cloud, writes: 0, online: true, revision: 1, reads: 0 };
+  const state = {
+    cloud, writes: 0, online: true, revision: 1, reads: 0,
+    heater: { ...defaultSchedule(), mode: "repeat" as const, startsAt: at },
+  };
   await fixture(page, state);
   await page.clock.install({ time: new Date() });
   await page.goto("/");
   const indicator = page.getByRole("link", { name: "Open active fast" });
   const timer = indicator.getByRole("timer");
-  await expect(timer).toHaveText(/1d 06:00:\d{2}/);
-  await expect(indicator).toHaveAttribute("title", /Goal time reached/);
-  const before = await timer.textContent();
+  await expect(page.locator(".v2-statusbar")).toHaveText(/Heater is on\s*·\s*01:06:00/);
+  await expect(timer).toHaveAttribute("aria-label", "Remaining fasting time");
   const reads = state.reads;
-  await page.clock.runFor(5000);
-  await expect(timer).not.toHaveText(before!);
+  await page.clock.runFor(61000);
+  await expect(timer).toHaveText("01:05:59");
   expect(state.reads).toBe(reads);
   expect(state.writes).toBe(0);
 
@@ -242,8 +251,11 @@ test("top-bar timer follows an active fast across pages, local ticks and remote 
   }, new Date().toISOString());
   state.revision++;
   const refresh = page.getByRole("button", { name: /Blob:.*Supabase:.*Coordinator:/ });
+  const previousReads = state.reads;
   await refresh.click();
-  await expect(timer).toHaveText(/02:00:\d{2}/);
+  await expect.poll(() => state.reads).toBeGreaterThan(previousReads);
+  await page.clock.runFor(1000);
+  await expect(timer).toHaveText("02:10:00");
   await expect(indicator).toHaveAttribute("title", /remaining/);
 
   for (const width of [1440, 1200, 768, 390, 320]) {
@@ -262,6 +274,14 @@ test("top-bar timer follows an active fast across pages, local ticks and remote 
     expect(layout.overlapsTools, `Timer overlaps tools at ${width}px`).toBe(false);
   }
   await page.screenshot({ path: "/tmp/life-fasting-statusbar-mobile.png" });
+  state.cloud = applyFastingAction(state.cloud, {
+    action: "update", id: "status-session", plannedDurationSeconds: 3600,
+  }, new Date().toISOString());
+  state.revision++;
+  await refresh.click();
+  await expect(timer).toHaveText("00:00:00");
+  await expect(indicator).toHaveAttribute("title", /Goal time reached/);
+  expect(state.cloud.sessions[0].endedAt).toBeNull();
   state.cloud = applyFastingAction(state.cloud, {
     action: "end", id: "status-session", endedAt: new Date().toISOString(),
   }, new Date().toISOString());

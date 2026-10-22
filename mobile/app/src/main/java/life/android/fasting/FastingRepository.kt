@@ -92,13 +92,13 @@ class FastingRepository(
     private fun statusSnapshot() =
         FastingSnapshot(active = local.data.active(), settings = local.data.settings)
 
-    private fun updateStatus() = reminders.updateStatus(statusSnapshot(), now())
+    private fun updateStatus() = reminders.updateStatus(statusSnapshot())
 
     fun restoreStatus() {
         val snapshot =
             if (local.pending.isNotEmpty()) statusSnapshot()
             else reminders.cached() ?: statusSnapshot()
-        reminders.updateStatus(snapshot, now())
+        reminders.updateStatus(snapshot)
     }
 
     fun clear() {

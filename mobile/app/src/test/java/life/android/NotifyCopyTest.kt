@@ -8,6 +8,10 @@ import life.android.data.NotifyCopy
 import life.android.data.NotifyTone
 import life.android.data.SpendSnapshot
 import life.android.data.Survival
+import life.android.data.HeaterSchedule
+import life.android.fasting.FastingSession
+import life.android.fasting.FastingSnapshot
+import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -117,5 +121,24 @@ class NotifyCopyTest {
         assertNull(board.limit)
         assertNull(board.delta)
         assertFalse(board.hasLimit)
+    }
+
+    @Test
+    fun fastingCountdownSharesTheHeaterLineAndIsRemovedWhenTheFastEnds() {
+        val now = Instant.parse("2026-10-22T04:00:00Z")
+        val session = FastingSession(
+            "notification-fast", now.minusSeconds(3 * 3600).toString(),
+            30 * 3600, null, "Asia/Ulaanbaatar",
+        )
+        val snapshot = snap().copy(
+            heater = HeaterSchedule(mode = "repeat", startsAt = now.toString()),
+            fasting = FastingSnapshot(active = session),
+        )
+        assertEquals("Heater is on · 01:03:00", NotifyCopy.dashboard(snapshot, now = now).heater)
+        assertEquals("Heater is on · 01:02:59", NotifyCopy.dashboard(snapshot, now = now.plusSeconds(61)).heater)
+        val ended = snapshot.copy(fasting = FastingSnapshot(active = session.copy(endedAt = now.toString())))
+        assertEquals("Heater is on", NotifyCopy.dashboard(ended, now = now).heater)
+        assertEquals("Heater is on", NotifyCopy.dashboard(snapshot.copy(fasting = null), now = now).heater)
+        assertEquals("₮10,000", NotifyCopy.dashboard(snapshot, now = now).spent)
     }
 }

@@ -1,5 +1,8 @@
 package life.android.data
 
+import java.time.Instant
+import life.android.fasting.fastingCountdown
+
 enum class NotifyTone { Good, Bad, Warn, Neutral }
 
 data class NotifyBoard(
@@ -28,7 +31,7 @@ data class NotifyBoard(
 }
 
 object NotifyCopy {
-    fun dashboard(snapshot: MobileSnapshot, headline: String? = null): NotifyBoard {
+    fun dashboard(snapshot: MobileSnapshot, headline: String? = null, now: Instant = Instant.now()): NotifyBoard {
         val spend = snapshot.spend
         val currency = snapshot.currency
         val over = isOverToday(spend)
@@ -71,7 +74,10 @@ object NotifyCopy {
             nextBill = BillCopy.nextLine(spend.billAdvice),
             billWarning = BillCopy.warning(spend.billAdvice),
             billsReserved = reservesBills,
-            heater = snapshot.heater?.status(),
+            heater = listOfNotNull(
+                snapshot.heater?.status(now),
+                fastingCountdown(snapshot.fasting?.active, now.toEpochMilli()),
+            ).joinToString(" · ").takeIf { it.isNotEmpty() },
         )
     }
 

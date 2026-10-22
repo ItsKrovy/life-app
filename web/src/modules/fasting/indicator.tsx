@@ -1,6 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Link } from "@tanstack/react-router";
-import { Timer } from "lucide-react";
 import { anchoredNow, fastingStore } from "./lib/store";
 import { activeSession, durationLabel, timing, type FastingSession } from "./lib/types";
 
@@ -27,9 +26,8 @@ function ActiveFastingIndicator({ session }: { session: FastingSession }) {
   }, []);
 
   const state = now === null ? null : timing(session, now);
-  const seconds = Math.floor(state?.elapsed ?? 0);
-  const days = Math.floor(seconds / 86400);
-  const clock = [Math.floor(seconds / 3600) % 24, Math.floor(seconds / 60) % 60, seconds % 60]
+  const minutes = Math.ceil((state?.remaining ?? session.plannedDurationSeconds) / 60);
+  const clock = [Math.floor(minutes / 1440), Math.floor(minutes / 60) % 24, minutes % 60]
     .map((part) => String(part).padStart(2, "0"))
     .join(":");
   const detail = state?.goalReached
@@ -44,10 +42,9 @@ function ActiveFastingIndicator({ session }: { session: FastingSession }) {
       aria-label="Open active fast"
       title={`${durationLabel(session.plannedDurationSeconds)} planned · ${detail}`}
     >
-      <Timer size={15} aria-hidden="true" />
-      <span>Fasting</span>
-      <span role="timer" aria-label="Elapsed fasting time" aria-live="off" className="font-mono tabular-nums">
-        {now === null ? "—" : `${days ? `${days}d ` : ""}${clock}`}
+      <span aria-hidden="true">·</span>
+      <span role="timer" aria-label="Remaining fasting time" aria-live="off" className="font-mono tabular-nums">
+        {now === null ? "—" : clock}
       </span>
     </Link>
   );

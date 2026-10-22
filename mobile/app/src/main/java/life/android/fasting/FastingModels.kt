@@ -134,16 +134,11 @@ fun fastingDuration(seconds: Long): String {
     else String.format(Locale.ROOT, "%02dh %02dm", h, m % 60)
 }
 
-data class FastingStatusTimer(val elapsedMillis: Long, val plannedLabel: String)
-
-fun fastingStatusTimer(session: FastingSession?, now: Long): FastingStatusTimer? {
+fun fastingCountdown(session: FastingSession?, now: Long): String? {
     if (session == null || session.endedAt != null || session.deletedAt != null) return null
-    val startedAt =
-        runCatching { Instant.parse(session.startedAt).toEpochMilli() }.getOrNull() ?: return null
-    return FastingStatusTimer(
-        (now - startedAt).coerceAtLeast(0),
-        fastingDuration(session.plannedDurationSeconds),
-    )
+    val elapsed = runCatching { session.elapsed(now) }.getOrNull() ?: return null
+    val minutes = ((session.plannedDurationSeconds - elapsed).coerceAtLeast(0) + 59) / 60
+    return String.format(Locale.ROOT, "%02d:%02d:%02d", minutes / 1440, minutes / 60 % 24, minutes % 60)
 }
 
 /** Keep explicit nulls required by the shared settings contract. */

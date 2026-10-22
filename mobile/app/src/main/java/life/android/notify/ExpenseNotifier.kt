@@ -22,10 +22,12 @@ import life.android.data.NotifyBoard
 import life.android.data.NotifyCopy
 import life.android.data.NotifyTone
 import life.android.data.PrefsStore
+import life.android.fasting.FastingSnapshot
 
 class ExpenseNotifier(
     private val context: Context,
     private val prefs: PrefsStore,
+    private val fastingSnapshot: (() -> FastingSnapshot?)? = null,
 ) {
     init {
         ensureChannels()
@@ -43,14 +45,28 @@ class ExpenseNotifier(
         snapshot: MobileSnapshot? = null,
         live: LiveStatus? = null,
     ): Notification {
-        val board = snapshot?.let { NotifyCopy.dashboard(it) }
-        return build(
+        val current = snapshot?.let {
+            if (fastingSnapshot != null) it.copy(fasting = fastingSnapshot.invoke()) else it
+        }
+        val board = current?.let { NotifyCopy.dashboard(it) }
+        val notification = build(
             channel = CHANNEL_LISTEN,
             board = board,
             pending = openActivity("home"),
             ongoing = true,
             silent = true,
         )
+        if (board != null && current?.fasting?.active != null && !current.fasting.settings.lockScreenDetails) {
+            notification.visibility = NotificationCompat.VISIBILITY_PRIVATE
+            notification.publicVersion = build(
+                channel = CHANNEL_LISTEN,
+                board = board.copy(heater = current.heater?.status()),
+                pending = openActivity("home"),
+                ongoing = true,
+                silent = true,
+            )
+        }
+        return notification
     }
 
     fun updateListen(snapshot: MobileSnapshot, live: LiveStatus?) {

@@ -25,9 +25,13 @@ import life.android.R
 import life.android.data.LifeJson
 
 /** One OS alarm for the next relevant prompt. No network or one-second background loop. */
-class FastingReminders(private val context: Context) {
+class FastingReminders(
+    private val context: Context,
+    private val onStatusChanged: () -> Unit = {},
+) {
     private val disk = context.getSharedPreferences("fasting-reminders-v1", Context.MODE_PRIVATE)
-    private val statusNotification = FastingStatusNotification(context)
+    @Volatile var currentStatus: FastingSnapshot? = cached()
+        private set
     private val alarm
         get() = context.getSystemService(AlarmManager::class.java)
 
@@ -59,9 +63,10 @@ class FastingReminders(private val context: Context) {
             }
             .getOrNull()
 
-    fun updateStatus(snapshot: FastingSnapshot?, now: Long = System.currentTimeMillis()) {
+    fun updateStatus(snapshot: FastingSnapshot?) {
+        currentStatus = snapshot
         // Notification delivery must never interrupt a recorded change or cloud save.
-        runCatching { statusNotification.update(snapshot, now) }
+        runCatching { onStatusChanged() }
     }
 
     fun reconcile(snapshot: FastingSnapshot?, now: Long = System.currentTimeMillis()) {
@@ -75,7 +80,7 @@ class FastingReminders(private val context: Context) {
             .edit()
             .putString("snapshot", LifeJson.encodeToString(FastingSnapshot.serializer(), snapshot))
             .apply()
-        updateStatus(snapshot, now)
+        updateStatus(snapshot)
         if (!enabled) return
         val next =
             plan(snapshot).filter { it.at > now && it.key !in delivered() }.minByOrNull { it.at }

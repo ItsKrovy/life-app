@@ -68,16 +68,19 @@ class FastingParityTest {
     }
 
     @Test
-    fun statusTimerContinuesPastTheGoalAndStopsOnlyOnEndOrDeletion() {
-        val session = FastingSession("status-session", "2026-10-20T00:00:00Z", 43200, null, "Asia/Ulaanbaatar")
-        val now = Instant.parse("2026-10-22T06:00:00.125Z").toEpochMilli()
-        val timer = fastingStatusTimer(session, now)!!
-        assertEquals(194400125L, timer.elapsedMillis)
-        assertEquals("12h 00m", timer.plannedLabel)
-        assertNull(fastingStatusTimer(session.copy(endedAt = "2026-10-22T05:00:00Z"), now))
-        assertNull(fastingStatusTimer(session.copy(deletedAt = "2026-10-22T05:00:00Z"), now))
-        assertNull(fastingStatusTimer(null, now))
-        assertNull(fastingStatusTimer(session.copy(startedAt = "invalid"), now))
-        assertEquals(0L, fastingStatusTimer(session, Instant.parse("2026-10-19T23:59:00Z").toEpochMilli())!!.elapsedMillis)
+    fun countdownRoundsUpMinutesAndClampsAtTheGoalWithoutEndingTheSession() {
+        val session = FastingSession("status-session", "2026-10-20T00:00:00Z", 108000, null, "Asia/Ulaanbaatar")
+        val start = Instant.parse(session.startedAt).toEpochMilli()
+        assertEquals("01:06:00", fastingCountdown(session, start))
+        assertEquals("01:06:00", fastingCountdown(session, start + 59999))
+        assertEquals("01:05:59", fastingCountdown(session, start + 60000))
+        assertEquals("00:00:01", fastingCountdown(session, session.plannedEnd() - 1))
+        assertEquals("00:00:00", fastingCountdown(session, session.plannedEnd()))
+        assertEquals("00:00:00", fastingCountdown(session, session.plannedEnd() + 86400000))
+        assertNull(session.endedAt)
+        assertNull(fastingCountdown(session.copy(endedAt = "2026-10-21T06:00:00Z"), start))
+        assertNull(fastingCountdown(session.copy(deletedAt = "2026-10-21T06:00:00Z"), start))
+        assertNull(fastingCountdown(null, start))
+        assertNull(fastingCountdown(session.copy(startedAt = "invalid"), start))
     }
 }
