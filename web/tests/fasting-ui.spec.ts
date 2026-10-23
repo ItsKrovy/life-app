@@ -54,7 +54,7 @@ async function fixture(
         data: state.cloud,
         version: { generation: "fixture", revision: state.revision },
         serverTime: new Date().toISOString(),
-        catalogVersion: 1,
+        catalogVersion: 2,
       };
     } else if (name.includes("getBlobStatus"))
       result = { configured: true, connected: true };
@@ -148,10 +148,18 @@ test("start, preview, local-only ticks, second client refresh, offline end and h
   await expect.poll(() => state.cloud.sessions).toHaveLength(1);
   expect(state.writes).toBe(1);
   await expect(page.locator("header").getByRole("timer")).toHaveText("00:11:00");
-  await page.getByRole("button", { name: /Ketones, explained/ }).click();
+  await page.getByRole("button", { name: /24–36 hours.*ketosis becomes more pronounced/ }).click();
   await expect(
     page.getByText("Reading preview", { exact: true }),
   ).toBeVisible();
+  await expect(page.getByText(/Beta-hydroxybutyrate \(BHB\) and acetoacetate/)).toBeVisible();
+  const autophagy = page.locator("section").filter({
+    has: page.getByRole("heading", { name: "Fasting and autophagy", exact: true }),
+  });
+  await expect(autophagy.getByText(/cells break down and reuse damaged/)).toBeVisible();
+  await expect(autophagy.getByRole("table")).toBeVisible();
+  await autophagy.getByText("Sources & context", { exact: true }).click();
+  await expect(page.getByRole("link", { name: "Discoveries of Mechanisms for Autophagy" })).toBeVisible();
   await expect(
     page.getByRole("button", { name: "End fast", exact: true }),
   ).toBeVisible();
@@ -435,7 +443,7 @@ test("an unwell check-in keeps End available when previewing future reading", as
   await expect(
     page.getByRole("button", { name: "End now", exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: /Ketones, explained/ }).click();
+  await page.getByRole("button", { name: /24–36 hours.*ketosis becomes more pronounced/ }).click();
   await expect(
     page.getByText("Reading preview", { exact: true }),
   ).toBeVisible();

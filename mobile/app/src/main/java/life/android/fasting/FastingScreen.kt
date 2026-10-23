@@ -65,9 +65,25 @@ private fun GuideCard(card: FastingCard, catalog: FastingCatalog) {
     val uri = LocalUriHandler.current
     var sources by rememberSaveable(card.id) { mutableStateOf(false) }
     LifeCard {
-        Eyebrow("WHAT MAY BE HAPPENING")
+        Eyebrow(
+            when (card.kind) {
+                "fact" -> "THE SCIENCE"
+                "safety" -> "CARE GUIDANCE"
+                else -> "GOOD TO KNOW"
+            }
+        )
+        card.timeRangeLabel?.let { Muted(it) }
         FastingText(card.title, 22)
         FastingText(card.body)
+        card.highlights.forEach { FastingText("• $it", 14) }
+        if (card.evidenceRows.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            Eyebrow("AUTOPHAGY: CLAIMS AND EVIDENCE")
+            card.evidenceRows.forEach { row ->
+                FastingText(row.duration, 14)
+                Muted(row.evidence)
+            }
+        }
         Spacer(Modifier.height(8.dp))
         Eyebrow("TRY THIS")
         Muted(card.tryThis)
@@ -403,14 +419,14 @@ fun FastingScreen(vm: LifeViewModel) {
                 if (preview != null)
                     TextButton(onClick = { preview = null }) { Text("Return to current guidance") }
                 Muted(
-                    "Approximate educational timeline. These are reading checkpoints, not measured changes in your metabolism."
+                    "Explore fasting science, one topic at a time. Checkpoint times are approximate reading prompts; your body's timing varies."
                 )
                 LifeCard {
                     FastingText("Along the way", 22)
                     catalog.timeline().forEach { card ->
                         TextButton(onClick = { preview = card.id }) {
                             Text(
-                                "${card.deliveryCheckpointMinutes/60}h · ${card.title}${if(card.id==current.id) " · current reading" else ""}",
+                                "${card.timeRangeLabel ?: "${card.deliveryCheckpointMinutes/60}h"} · ${card.title}${if(card.id==current.id) " · current reading" else ""}",
                                 color = lifeColors.accent,
                             )
                         }
@@ -420,6 +436,7 @@ fun FastingScreen(vm: LifeViewModel) {
                             "Your chosen goal: ${fastingDuration(active.plannedDurationSeconds)} · independent of reading checkpoints."
                         )
                 }
+                GuideCard(catalog.cards.first { it.id == "duration" }, catalog)
             }
             "History" -> {
                 var calendar by rememberSaveable { mutableStateOf(false) }
@@ -906,7 +923,7 @@ fun FastingScreen(vm: LifeViewModel) {
                         )
                         val ending =
                             if ((editing?.elapsed(now) ?: 0) > 5 * 86400) "long-ending"
-                            else if ((editing?.elapsed(now) ?: 0) >= 86400) "care-72" else "meal"
+                            else if ((editing?.elapsed(now) ?: 0) >= 86400) "extended-ending" else "meal"
                         Muted(
                             catalog.cards
                                 .first { it.id == ending }

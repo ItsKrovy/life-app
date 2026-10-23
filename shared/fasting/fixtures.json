@@ -88,7 +88,7 @@
         "remaining": 0,
         "goalReached": true,
         "label": "16h 40m",
-        "guideId": "ketones"
+        "guideId": "gradual"
       }
     },
     {
@@ -142,7 +142,7 @@
         "remaining": 21600,
         "goalReached": false,
         "label": "10h 00m",
-        "guideId": "stored-energy"
+        "guideId": "digestion"
       }
     },
     {

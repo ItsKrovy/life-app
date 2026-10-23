@@ -59,28 +59,28 @@ For example, replace “At 18 hours your body has digested everything and is ent
 
 The metabolic review describes a broad transition often occurring around 12–36 hours, rather than a universal hour-18 event [S1]. Digestion also continues through multiple organs; “everything is digested at 18 hours” is not a defensible timer claim [S2].
 
-### Initial editorial map
+### Editorial map (catalog v2)
 
-The times below select useful reading. They must not be drawn as sharp boundaries between measured physiological states. Timed tips are editorial prompts, not claims that a medical intervention becomes necessary at that hour.
+The timeline follows the user's supplied phases. Ranges describe a typical progression and select useful reading; they do not measure an individual's metabolic state. Each phase includes scientific highlights, a practical tip, a fact and source context. The shared catalog contains the full wording and references.
 
-| Checkpoint | What may be happening / sample fact | Practical companion |
-| --- | --- | --- |
-| Start | **Set your starting point.** The timer begins at your recorded last calorie intake. Digestion is a process, not an instant switch [S2]. | Check the intended end time and choose reminders. “You can end whenever you need to.” |
-| Around 4h | **Digestion carries on.** The stomach passes food into the small intestine, where further digestion and nutrient absorption happen [S2]. | Keep water available for this non-dry-fasting tracker. Hydration guidance is general, without a compulsory volume [S3]. |
-| Around 8h | **Stored energy bridges the gap.** The liver stores carbohydrate as glycogen and can release glucose between meals [S1]. | Review how you feel; stopping is always an available action. Do not interpret dizziness as proof the fast is “working.” |
-| Around 12h | **Fuel use changes gradually.** As a fast continues, the contribution from stored fuels can change. There is no precise timer-only diagnosis [S1]. | A short check-in: hunger, energy, mood. Any serious symptoms take priority over the timer. |
-| Around 16h | **Ketones, explained.** The liver can make ketones from fat for use as fuel. A clock cannot measure their concentration [S1]. | Recheck the chosen end time and plan the next meal. No suggestion to extend the fast to reach the next educational card. |
-| Around 18h | **A flexible fuel system.** Ketone production may be increasing; last meal, activity, and physiology influence timing [S1]. | If the chosen goal is reached, end and record it. If it is not, checking in or ending early remain normal choices. |
-| Around 20h | **Duration is not a health score.** Longer fasting periods are not necessarily better [S3]. | Prepare a normal balanced meal for an ordinary short fast. Do not “make up” for eating by planning a longer next fast. |
-| 24h | **Extended fast.** The content changes to caution and wellbeing rather than promised new benefits; longer fasts can be risky [S3]. | Keep End visible and encourage individualized clinical guidance before continuing an extended fast. |
-| 36h / 48h / 72h | **Check in with your care plan.** These are duration markers, not new biological achievements. The app cannot monitor glucose, fluid balance, or electrolytes. | Show brief safety-oriented cards and clinician contact guidance. No “deep detox,” “immune reset,” or escalating reward animations. |
-| At a multi-day ending | **Ending needs context.** After little or no intake for more than five days, reintroducing nutrition can require clinical monitoring [S6]. Risk is not determined by duration alone. | Direct the user to professional guidance for ending prolonged fasting; do not generate a DIY refeeding or electrolyte protocol. |
-| Any chosen goal | **Your chosen time is here.** This is an elapsed-time milestone, not a measured metabolic result. | End and record actual time, or explicitly edit the goal. No automatic target extension. |
+| Approximate range | Main topic |
+| --- | --- |
+| 0–4 hours | Fed state: digestion, absorption, insulin and storage. |
+| 4–12 hours | Early fast: falling insulin, liver glycogen and stored energy. |
+| 12–18 hours | Fuel shift: increasing fat oxidation and possible ketone rise. |
+| 18–24 hours | Day 1: declining liver glycogen and glucose production. |
+| 24–36 hours | Day 2: more pronounced ketosis and lower insulin. |
+| 36–48 hours | Day 2: brain ketone use, continuing glucose production and protein breakdown. |
+| 48–72 hours | Day 3: further fuel adaptation, with hydration, blood pressure and electrolyte context. |
+| 72–120 hours | Days 4–5: prolonged fasting, continuing glucose needs and an ending plan. |
+| 120–168+ hours | Days 5–7+: extended fasting, nutritional risks and refeeding considerations. |
+
+An accompanying autophagy explainer includes the supplied duration/evidence table. It explains background cellular recycling, nutrient-related regulation, animal findings and the limited human evidence without assigning an activation or peak hour. Suitability, symptom guidance and ending advice remain separate from science readings. The End flow uses `extended-ending` at 24 hours or more and `long-ending` after more than five days.
 
 ### Content model and delivery
 
 - Launch with approximately 30–40 short, edited cards across preparation, physiology, drinks, check-ins, sleep/routine, ending, myths, and extended-fast cautions. The initial table is the editorial outline, not the complete library.
-- Each card has `id`, `kind` (`fact`, `tip`, `guide`, `safety`), `deliveryCheckpointMinutes`, `title`, short `body`, optional `detail`, `sourceIds`, `scope`, `evidenceNote`, `reviewedOn`, and `contentVersion`.
+- Each card has `id`, `kind` (`fact`, `tip`, `guide`, `safety`), `deliveryCheckpointMinutes`, `title`, short `body`, optional `timeRangeLabel`, `highlights` and `evidenceRows`, `sourceIds`, `scope`, `evidenceNote`, `reviewedOn`, and `contentVersion`.
 - Use `deliveryCheckpointMinutes`, not `ketosisStartsAt` or another field implying a measured state. Different cards can cover overlapping time ranges.
 - Give every physiological or clinical statement a source. A source drawer shows institution/author, title, link, publication date when available, and editorial review date. Avoid unearned “medically reviewed” badges.
 - Prioritize a relevant safety message over a normal tip, then show the current guide. Additional facts are user-browsed rather than an auto-rotating carousel.

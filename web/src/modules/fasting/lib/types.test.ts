@@ -11,7 +11,7 @@ import {
   validateFasting,
   validateFastingTransition,
 } from "./types";
-import { catalog, currentGuide } from "./content";
+import { catalog, currentGuide, endingGuide } from "./content";
 const now = Date.parse("2026-10-22T08:00:00Z"),
   at = "2026-10-22T08:00:00Z";
 const start = (id = "session-one") => ({
@@ -151,4 +151,16 @@ test("catalog is deterministic and all clinical cards have resolvable source met
     if (card.kind === "safety") assert.ok(card.sourceIds.length);
   }
   assert.equal(currentGuide(999999999).id, "long-ending");
+});
+
+test("ending advice stays separate from timeline readings at extended durations", () => {
+  assert.equal(endingGuide(86400 - 1).id, "meal");
+  for (const seconds of [86400, 3 * 86400, 5 * 86400]) {
+    const card = endingGuide(seconds);
+    assert.equal(card.id, "extended-ending");
+    assert.equal(card.kind, "safety");
+    assert.ok(!catalog.timelineIds.includes(card.id));
+  }
+  assert.equal(endingGuide(5 * 86400 + 1).id, "long-ending");
+  assert.notEqual(currentGuide(3 * 86400).id, endingGuide(3 * 86400).id);
 });

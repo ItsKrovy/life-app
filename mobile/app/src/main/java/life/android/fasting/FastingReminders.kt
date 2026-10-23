@@ -98,20 +98,7 @@ class FastingReminders(
                 if (snapshot.settings.goalReminder)
                     prompts += Prompt("$signature:goal", s.plannedEnd(), "goal")
                 if (snapshot.settings.milestoneReminders)
-                    for (m in
-                        listOf(
-                            240L,
-                            480,
-                            720,
-                            960,
-                            1080,
-                            1200,
-                            1440,
-                            2160,
-                            2880,
-                            4320,
-                            7200,
-                        )) prompts +=
+                    for (m in fastingReadingCheckpointMinutes) prompts +=
                         Prompt(
                             "$signature:milestone-$m",
                             Instant.parse(s.startedAt).toEpochMilli() + m * 60000,

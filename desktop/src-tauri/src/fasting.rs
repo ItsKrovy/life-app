@@ -2,6 +2,8 @@ use crate::alerts::Alert;
 use chrono::{DateTime, Local, Timelike};
 use serde::{Deserialize, Serialize};
 
+const READING_CHECKPOINT_MINUTES: [i64; 8] = [240, 720, 1080, 1440, 2160, 2880, 4320, 7200];
+
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct FastingSession {
@@ -112,11 +114,10 @@ impl FastingTracker {
             if snapshot.settings.milestone_reminders {
                 if let Some(start) = s.start_ms() {
                     // Only the most recent reading can be relevant after wake.
-                    if let Some(minutes) =
-                        [240, 480, 720, 960, 1080, 1200, 1440, 2160, 2880, 4320, 7200]
-                            .iter()
-                            .rev()
-                            .find(|m| start + **m * 60_000 <= now)
+                    if let Some(minutes) = READING_CHECKPOINT_MINUTES
+                        .iter()
+                        .rev()
+                        .find(|m| start + **m * 60_000 <= now)
                     {
                         prompts.push((
                             format!("{}:reading-{minutes}", self.signature),
@@ -226,6 +227,23 @@ mod parity_tests {
             serde_json::from_str(include_str!("../../../shared/fasting/fixtures.json")).unwrap();
         let catalog: serde_json::Value =
             serde_json::from_str(include_str!("../../../shared/fasting/catalog.json")).unwrap();
+        let checkpoints: Vec<i64> = catalog["timelineIds"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|id| {
+                catalog["cards"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .find(|card| card["id"] == *id)
+                    .unwrap()["deliveryCheckpointMinutes"]
+                    .as_i64()
+                    .unwrap()
+            })
+            .filter(|minutes| *minutes > 0)
+            .collect();
+        assert_eq!(checkpoints, READING_CHECKPOINT_MINUTES);
         for c in fixtures["cases"].as_array().unwrap() {
             let session: FastingSession = serde_json::from_value(c["session"].clone()).unwrap();
             let now = DateTime::parse_from_rfc3339(c["now"].as_str().unwrap())

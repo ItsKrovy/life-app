@@ -33,6 +33,10 @@ class FastingParityTest {
                 FastingCatalog.serializer(),
                 javaClass.classLoader!!.getResource("catalog.json")!!.readText(),
             )
+        assertEquals(
+            catalog.timeline().map { it.deliveryCheckpointMinutes }.filter { it > 0 },
+            fastingReadingCheckpointMinutes,
+        )
         for (raw in cases) {
             val c = raw.jsonObject
             val session =

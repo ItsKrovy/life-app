@@ -10,6 +10,8 @@ The authoritative document is `fasting/data.json`. Web uses `createModuleStore` 
 
 The shared `shared/fasting/catalog.json` is imported by web and packaged as an Android asset directly from the same directory. `fixtures.json` is consumed by TypeScript, Kotlin and Rust tests. Guide checkpoints are editorial reading times; goals and actual endings are separate.
 
+Catalog v2 follows nine approximate phases from 0–4 hours through 120–168+ hours, with scientific highlights, practical tips and source notes. An accompanying autophagy explainer distinguishes cellular mechanisms, animal evidence and limited human findings, with a duration/evidence table. Checkpoint hours do not assert biological onset. Suitability, symptom guidance and extended-fast ending advice have their own cards. `extended-ending` serves the End flow so it does not reuse the 72-hour science reading. Windows uses the web content; Android must be rebuilt to bundle the updated catalog.
+
 End is recorded locally before synchronization. Web also retains a separate recorded-ending recovery entry; Android persists its command queue and recorded ending. Incompatible edits require an explicit choice. No automatic merge of active sessions or device-clock winner is used. Check-ins have stable IDs, but concurrent additions currently use explicit reconciliation instead of automatic union.
 
 Reminders are per device. Web alerts require the page to be open. Android uses one approximate OS alarm, confirms remote state before delivering, and schedules the next relevant prompt. Windows uses the running tray process, a persistent delivered ledger, and a server/monotonic time anchor. Neither platform promises alerts while it cannot run or synchronize. Quiet hours apply; backdated sessions do not replay old tips.
@@ -29,3 +31,7 @@ The authored health catalog is explicitly marked `clinical-review-required`. Sou
 - Desktop: 14 Rust tests, release utility tests, settings browser test and Windows-target cross-compilation passed.
 
 Browser tests use isolated authenticated transport fixtures; coordinator runtime tests and the native service integration test exercise the conditional storage/receipt boundaries separately. This does not replace deployment validation or physical Android/Windows notification and sleep/wake checks. No production data was changed or deployment published.
+
+## Catalog v2 verification (2026-10-23)
+
+Web typecheck, 247 unit/integration tests, five fasting browser flows and the production build passed. The browser flow checks phase preview, ketone content, the autophagy evidence table and source access without timer writes, including the existing narrow-layout and symptom-guidance cases. Desktop's 14 Rust tests passed, including shared fixture and reminder-checkpoint parity. Android compiled and all five `FastingParityTest` tests passed using temporary Linux Java 21 and Android build tools, without changing the installed SDK. Android needs a rebuilt app to ship this bundled content.

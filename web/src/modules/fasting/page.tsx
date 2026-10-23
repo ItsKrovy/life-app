@@ -49,6 +49,7 @@ import {
   timeline,
   currentGuide,
   endingGuide,
+  autophagyGuide,
   type GuideCard,
 } from "./lib/content";
 
@@ -157,13 +158,58 @@ function Guide({
         <BookOpen size={15} />
         {preview ? "Reading preview" : "Your companion"}
       </p>
+      {card.timeRangeLabel && (
+        <p className="mb-2 text-sm font-medium text-[var(--accent)]">
+          {card.timeRangeLabel}
+        </p>
+      )}
       <h2 className="mb-4 text-2xl font-semibold tracking-tight">
         {card.title}
       </h2>
       <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
-        What may be happening
+        {card.kind === "fact"
+          ? "The science"
+          : card.kind === "safety"
+            ? "Care guidance"
+            : "Good to know"}
       </p>
       <p className="text-base leading-relaxed">{card.body}</p>
+      {card.highlights && (
+        <ul className="mt-4 list-disc space-y-2 pl-5 text-sm leading-relaxed">
+          {card.highlights.map((point) => (
+            <li key={point}>{point}</li>
+          ))}
+        </ul>
+      )}
+      {card.evidenceRows && (
+        <table className="mt-5 w-full text-left text-sm">
+          <caption className="mb-3 text-left font-semibold">
+            Autophagy: claims and evidence
+          </caption>
+          <thead>
+            <tr className="border-b border-[var(--border)]">
+              <th scope="col" className="py-2 pr-4">
+                Fasting duration
+              </th>
+              <th scope="col" className="py-2">
+                Human evidence
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {card.evidenceRows.map((row) => (
+              <tr key={row.duration} className="border-b border-[var(--border)]">
+                <th scope="row" className="py-3 pr-4 align-top font-medium">
+                  {row.duration}
+                </th>
+                <td className="py-3 align-top text-[var(--muted)]">
+                  {row.evidence}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
       <div className="my-5 rounded-2xl bg-[var(--accent-soft)] p-4">
         <p className="mb-1 text-sm font-semibold">Try this</p>
         <Muted>{card.tryThis}</Muted>
@@ -1490,8 +1536,8 @@ export function FastingPage({ segments }: ModulePageProps) {
           <div>
             <h2 className="text-2xl font-semibold">A little understanding</h2>
             <Muted>
-              General education. Checkpoints select reading; they do not measure
-              your metabolism.
+              Explore fuel use, ketones and cellular recycling, with sources
+              and practical tips for your routine.
             </Muted>
           </div>
           {[...new Set(catalog.cards.map((c) => c.scope))].map((topic) => (
@@ -1715,9 +1761,8 @@ export function FastingPage({ segments }: ModulePageProps) {
               <div className="flex items-start gap-3 px-2 text-[var(--muted)]">
                 <Info size={18} className="mt-1 shrink-0" />
                 <Muted>
-                  Approximate educational timeline. Your meal, activity, health
-                  and medication change the experience. The timer cannot measure
-                  your metabolism.
+                  Explore fasting science, one topic at a time. Checkpoint times
+                  are approximate reading prompts; your body's timing varies.
                 </Muted>
               </div>
             </div>
@@ -1757,6 +1802,7 @@ export function FastingPage({ segments }: ModulePageProps) {
                     </span>
                     <span>
                       <span className="block text-xs text-[var(--muted)]">
+                        {c.timeRangeLabel} ·{" "}
                         {isCurrent
                           ? "Current reading"
                           : past
@@ -1776,6 +1822,9 @@ export function FastingPage({ segments }: ModulePageProps) {
                 · independent of educational checkpoints.
               </p>
             )}
+          </Surface>
+          <Surface>
+            <Guide card={autophagyGuide} />
           </Surface>
         </>
       )}

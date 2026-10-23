@@ -101,6 +101,11 @@ data class FastingSource(
 )
 
 @Serializable
+data class FastingEvidenceRow(val duration: String, val evidence: String)
+
+internal val fastingReadingCheckpointMinutes = listOf(240L, 720, 1080, 1440, 2160, 2880, 4320, 7200)
+
+@Serializable
 data class FastingCard(
     val id: String,
     val kind: String,
@@ -114,6 +119,9 @@ data class FastingCard(
     val evidenceNote: String,
     val reviewedOn: String,
     val contentVersion: Int,
+    val timeRangeLabel: String? = null,
+    val highlights: List<String> = emptyList(),
+    val evidenceRows: List<FastingEvidenceRow> = emptyList(),
 )
 
 @Serializable
