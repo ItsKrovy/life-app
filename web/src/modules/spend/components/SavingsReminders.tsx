@@ -74,14 +74,14 @@ function ReminderRow({
           <strong>
             {interest
               ? "Hey, it’s a new month!"
-              : "Pay yourself first."}
+              : "Your monthly self-tax."}
           </strong>
           <span className="v2-reminder-period">{reminder.label}</span>
         </div>
         <p>
           {interest
             ? `Please enter or correct last month’s interest amount after tax (10% already deducted). Earning period ${reminder.earningMonth}. Gross ${formatMoney(reminder.estimatedGross ?? 0, currency)} · estimated tax ${formatMoney(reminder.estimatedTax ?? 0, currency)} · expected net credit ${formatMoney(reminder.estimatedNet ?? 0, currency)}. Enter the actual net credit; tax will not be deducted again.`
-            : `Have you sent ${formatMoney(reminder.suggestedAmount, currency)} to savings? That's this cycle's savings percent plus self-tax.`}
+            : `Have you sent ${formatMoney(reminder.suggestedAmount, currency)} to savings? That's your self-tax for this cycle.`}
         </p>
       </div>
       <div className="v2-reminder-entry">

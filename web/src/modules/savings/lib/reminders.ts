@@ -6,10 +6,6 @@ import {
 } from "date-fns";
 import type { AppData } from "@/modules/spend/types";
 import {
-  resolveSavePercent,
-  savingsAmountFor,
-} from "@/modules/spend/lib/savings";
-import {
   lastPaydayOnOrBefore,
   nextPaydayAfter,
 } from "@/modules/spend/lib/revenue";
@@ -67,10 +63,14 @@ export function pendingSavingsReminders(
       estimatedNet: estimate.projectedNet ?? estimate.netAccrued,
     });
   }
-  // Savings transfers follow an actual recorded cycle, not the configured
-  // calendar payday. The payday is still used to give early/late salary cycles
-  // a stable reminder identity.
+  // Monthly transfers use self-tax only and follow an actual recorded cycle.
+  // The payday gives early/late salary cycles a stable reminder identity.
   for (const cycle of [...data.archives, data]) {
+    const suggestedAmount = Math.max(
+      0,
+      cycle.revenue.selfTaxDeducted ?? cycle.selfTax.accrued,
+    );
+    if (suggestedAmount <= 0) continue;
     for (const entry of cycle.revenue.entries) {
       if (entry.receivedOn.slice(0, 7) < start || entry.receivedOn > today)
         continue;
@@ -91,9 +91,7 @@ export function pendingSavingsReminders(
         kind: "transfer",
         dueDate: entry.receivedOn,
         label: `Cycle · ${format(new Date(`${entry.receivedOn}T12:00:00`), "MMM d")}`,
-        suggestedAmount:
-          savingsAmountFor(entry.amount, resolveSavePercent(cycle.revenue)) +
-          Math.max(0, cycle.revenue.selfTaxDeducted ?? cycle.selfTax.accrued),
+        suggestedAmount,
       });
     }
   }
@@ -167,7 +165,7 @@ export function recordSavingsReminder(
         note:
           reminder.kind === "interest"
             ? `Interest received · ${reminder.label}`
-            : `Payday savings + self-tax · ${reminder.label}`,
+            : `Self-tax to savings · ${reminder.label}`,
       },
       ...settings.depositHistory,
     ],

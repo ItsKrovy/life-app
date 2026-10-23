@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createDefaultAppData } from "@/modules/spend/types";
+import { applyNewBalance } from "@/modules/spend/lib/archive";
 import { createDefaultSettings, normalizePlannerSettings } from "./defaults";
 import {
   pendingSavingsReminders,
@@ -86,11 +87,11 @@ test("new cycle triggers a transfer reminder and uses one receipt near payday", 
     (r) => r.kind === "transfer",
   );
   assert.equal(early.length, 1);
-  assert.equal(early[0].suggestedAmount, 112000);
+  assert.equal(early[0].suggestedAmount, 12000);
   const paidEarly = recordSavingsReminder(
     settings,
     early[0],
-    112000,
+    12000,
     "2026-09-20",
   );
   assert.equal(
@@ -106,6 +107,87 @@ test("new cycle triggers a transfer reminder and uses one receipt near payday", 
     ).length,
     1,
   );
+});
+test("monthly transfer suggests only self-tax, regardless of percentage savings settings", () => {
+  for (const saveThisMonth of [false, true]) {
+    const d = {
+      ...data,
+      selfTax: { accrued: 278_000, rate: 15 },
+      revenue: {
+        ...data.revenue,
+        saveThisMonth,
+        savePercent: 10,
+        entries: [{
+          id: "cycle",
+          amount: 2_826_090,
+          receivedOn: "2026-10-23",
+          createdAt: "2026-10-23T00:00:00Z",
+        }],
+      },
+    };
+    const reminders = pendingSavingsReminders(d, settings, now("2026-10-23"))
+      .filter((r) => r.kind === "transfer");
+    assert.equal(reminders.length, 1);
+    assert.equal(reminders[0].suggestedAmount, 278_000);
+    const saved = recordSavingsReminder(settings, reminders[0], 278_000, "2026-10-23");
+    assert.equal(saved.balance, settings.balance + 278_000);
+    assert.equal(saved.depositHistory[0].note, `Self-tax to savings · ${reminders[0].label}`);
+    assert.equal(recordSavingsReminder(saved, reminders[0], 278_000, "2026-10-23"), saved);
+    const reloaded = normalizePlannerSettings(JSON.parse(JSON.stringify(saved)));
+    assert.equal(pendingSavingsReminders(d, reloaded, now("2026-10-23"))
+      .filter((r) => r.kind === "transfer").length, 0);
+  }
+});
+test("cycle-start self-tax remains the suggestion after the pot resets or new spending accrues", () => {
+  const d = applyNewBalance({ ...data, selfTax: { accrued: 278_000, rate: 15 } }, {
+    amount: 2_826_090,
+    endDate: "2026-11-22",
+    saveThisMonth: false,
+    paySelfTax: true,
+    now: now("2026-10-23"),
+  });
+  for (const accrued of [0, 15_000]) {
+    d.selfTax.accrued = accrued;
+    const reminders = pendingSavingsReminders(d, settings, now("2026-10-23"))
+      .filter((r) => r.kind === "transfer");
+    assert.equal(reminders.length, 1);
+    assert.equal(reminders[0].suggestedAmount, 278_000);
+  }
+});
+test("missed cycle reminders use archived self-tax without adding percentage savings", () => {
+  const prior = applyNewBalance(data, {
+    amount: 2_826_090,
+    endDate: "2026-09-22",
+    saveThisMonth: true,
+    now: now("2026-09-20"),
+  });
+  prior.selfTax.accrued = 278_000;
+  const next = applyNewBalance(prior, {
+    amount: 3_000_000,
+    endDate: "2026-10-22",
+    saveThisMonth: false,
+    now: now("2026-10-20"),
+  });
+  next.selfTax.accrued = 15_000;
+  const reminders = pendingSavingsReminders(next, settings, now("2026-10-23"))
+    .filter((r) => r.kind === "transfer");
+  assert.deepEqual(reminders.map((r) => r.suggestedAmount), [278_000, 15_000]);
+});
+test("cycles without self-tax do not request an extra savings transfer", () => {
+  const d = applyNewBalance(data, {
+    amount: 2_826_090,
+    endDate: "2026-11-22",
+    saveThisMonth: false,
+    now: now("2026-10-23"),
+  });
+  for (const selfTaxDeducted of [undefined, 0]) {
+    d.revenue.selfTaxDeducted = selfTaxDeducted;
+    assert.equal(pendingSavingsReminders(d, settings, now("2026-10-23"))
+      .filter((r) => r.kind === "transfer").length, 0);
+  }
+  d.selfTax.accrued = 15_000;
+  assert.equal(pendingSavingsReminders(d, settings, now("2026-10-23"))
+    .filter((r) => r.kind === "transfer").length, 0);
 });
 test("interest completion updates real balance and earned interest exactly once, survives reload", () => {
   const saved = recordSavingsReminder(settings, interest, 15000, "2026-09-20");
