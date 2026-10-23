@@ -2,6 +2,7 @@ import {
   DEFAULT_SELF_TAX_RATE,
   isSavingsExpense,
   isSelfTaxExpense,
+  isLoanPaymentExpense,
   type Expense,
   type RevenueEntry,
   type SelfTax,
@@ -30,7 +31,7 @@ export function selfTaxOnAmount(
 export function isTaxableExpense(
   e: Pick<Expense, 'kind' | 'category'>,
 ): boolean {
-  return !isSavingsExpense(e) && !isSelfTaxExpense(e) && e.kind !== 'reserved'
+  return !isSavingsExpense(e) && !isSelfTaxExpense(e) && !isLoanPaymentExpense(e) && e.kind !== 'reserved'
 }
 
 export function collectSelfTax(current: SelfTax, amount: number): SelfTax {

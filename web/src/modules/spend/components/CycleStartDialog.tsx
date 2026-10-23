@@ -1,21 +1,14 @@
 import { addDays, format, startOfDay } from 'date-fns'
-import { Banknote, HandCoins, Wallet, Zap } from 'lucide-react'
+import { HandCoins, Wallet } from 'lucide-react'
 import {
   useEffect,
   useId,
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
   type ReactNode,
 } from 'react'
 import { createPortal } from 'react-dom'
-import { copyAccountNumber } from '@/modules/savings/components/account-number'
-import {
-  getPlannerSnapshot,
-  getServerPlannerSnapshot,
-  subscribePlanner,
-} from '@/modules/savings/lib/planner-store'
 import type { AppData } from '../types'
 import {
   cycleStartPreview,
@@ -33,7 +26,8 @@ export type CycleStartCommit = {
   loan?: { amount: number; dueDate: string; note?: string }
 }
 
-type StepId = 'savings' | 'selftax' | 'loans' | 'confirm'
+type StepId = 'loans' | 'confirm'
+const steps: StepId[] = ['loans', 'confirm']
 
 interface CycleStartDialogProps {
   open: boolean
@@ -58,34 +52,15 @@ export function CycleStartDialog({
 }: CycleStartDialogProps) {
   const titleId = useId()
   const panelRef = useRef<HTMLDivElement>(null)
-  const savingsAccount = useSyncExternalStore(
-    subscribePlanner,
-    getPlannerSnapshot,
-    getServerPlannerSnapshot,
-  ).accountNumber
   const [stepIndex, setStepIndex] = useState(0)
-  const [sentSavings, setSentSavings] = useState<boolean | null>(null)
-  const [sentSelfTax, setSentSelfTax] = useState<boolean | null>(null)
   const [hasLoan, setHasLoan] = useState(false)
   const [loanAmount, setLoanAmount] = useState('')
   const [loanDueDate, setLoanDueDate] = useState('')
   const [loanNote, setLoanNote] = useState('')
   const [loanError, setLoanError] = useState('')
 
-  const accrued = data.selfTax?.accrued ?? 0
-  const steps = useMemo<StepId[]>(
-    () =>
-      accrued > 0
-        ? ['savings', 'selftax', 'loans', 'confirm']
-        : ['savings', 'loans', 'confirm'],
-    [accrued],
-  )
-  const step = steps[Math.min(stepIndex, steps.length - 1)] ?? 'savings'
-
-  const preview = cycleStartPreview(amount, data, {
-    sentSavings: sentSavings === true,
-    sentSelfTax: sentSelfTax === true,
-  })
+  const step = steps[Math.min(stepIndex, steps.length - 1)] ?? 'loans'
+  const preview = cycleStartPreview(amount, data, { sentSavings: false, sentSelfTax: false })
   const willArchive = willArchiveOnNewBalance(data)
   const impact = describeArchiveImpact(data)
   const dailyLimit = hardLimitFromBalance(preview.finalBalance, endDate)
@@ -116,8 +91,6 @@ export function CycleStartDialog({
   useEffect(() => {
     if (!open) return
     setStepIndex(0)
-    setSentSavings(null)
-    setSentSelfTax(null)
     setHasLoan(false)
     setLoanAmount('')
     setLoanDueDate('')
@@ -168,16 +141,6 @@ export function CycleStartDialog({
     setStepIndex((i) => Math.max(i - 1, 0))
   }
 
-  function answerSavings(yes: boolean) {
-    setSentSavings(yes)
-    goNext()
-  }
-
-  function answerSelfTax(yes: boolean) {
-    setSentSelfTax(yes)
-    goNext()
-  }
-
   function answerLoanNo() {
     setHasLoan(false)
     setLoanAmount('')
@@ -209,8 +172,8 @@ export function CycleStartDialog({
       return
     }
     onConfirm({
-      saveThisMonth: sentSavings === true,
-      paySelfTax: sentSelfTax === true,
+      saveThisMonth: false,
+      paySelfTax: false,
       loan,
     })
   }
@@ -238,35 +201,10 @@ export function CycleStartDialog({
       >
         <p className="eyebrow">New cycle</p>
         <h2 id={titleId}>
-          {step === 'savings' && 'Savings'}
-          {step === 'selftax' && 'Self-tax'}
           {step === 'loans' && 'Loans'}
           {step === 'confirm' && 'Start this cycle'}
         </h2>
         <p className="muted cycle-dialog-step">{stepLabel}</p>
-
-        {step === 'savings' && (
-          <SavingsStep
-            percent={preview.savePercent}
-            amount={preview.potentialSavings}
-            currency={currency}
-            accountNumber={savingsAccount}
-            disabled={pending}
-            onYes={() => answerSavings(true)}
-            onNo={() => answerSavings(false)}
-          />
-        )}
-
-        {step === 'selftax' && (
-          <SelfTaxStep
-            amount={preview.selfTaxAccrued}
-            currency={currency}
-            disabled={pending}
-            onYes={() => answerSelfTax(true)}
-            onNo={() => answerSelfTax(false)}
-            onBack={goBack}
-          />
-        )}
 
         {step === 'loans' && (
           <LoanStep
@@ -368,104 +306,6 @@ function BackRow({
       </button>
       {children}
     </div>
-  )
-}
-
-function SavingsStep({
-  percent,
-  amount,
-  currency,
-  accountNumber,
-  disabled,
-  onYes,
-  onNo,
-}: {
-  percent: number
-  amount: number
-  currency: string
-  accountNumber?: string
-  disabled?: boolean
-  onYes: () => void
-  onNo: () => void
-}) {
-  return (
-    <>
-      <div className="cycle-dialog-icon">
-        <Banknote size={22} />
-      </div>
-      <p className="cycle-dialog-question">
-        Subtract savings from the balance you typed? It&apos;s{' '}
-        <strong>{formatMoney(amount, currency)}</strong>
-      </p>
-      <p className="muted">
-        {`Yes deducts ${percent}% from this starting balance and logs the transfer.`}{' '}
-        If you already sent it and typed what&apos;s left in the bank, tap No.
-      </p>
-      <CycleAccountCopy accountNumber={accountNumber ?? ''} />
-      <YesNo disabled={disabled} onYes={onYes} onNo={onNo} />
-    </>
-  )
-}
-
-function CycleAccountCopy({ accountNumber }: { accountNumber: string }) {
-  const [copied, setCopied] = useState(false)
-  const value = accountNumber.trim()
-  if (!value) return null
-  return (
-    <div className="cycle-dialog-account">
-      <div>
-        <p className="muted">TDBM account</p>
-        <code>{value}</code>
-      </div>
-      <button
-        type="button"
-        className="btn secondary"
-        onClick={() => {
-          void copyAccountNumber(value).then((ok) => {
-            if (!ok) return
-            setCopied(true)
-            window.setTimeout(() => setCopied(false), 1600)
-          })
-        }}
-      >
-        {copied ? 'Copied' : 'Copy'}
-      </button>
-    </div>
-  )
-}
-
-function SelfTaxStep({
-  amount,
-  currency,
-  disabled,
-  onYes,
-  onNo,
-  onBack,
-}: {
-  amount: number
-  currency: string
-  disabled?: boolean
-  onYes: () => void
-  onNo: () => void
-  onBack: () => void
-}) {
-  return (
-    <>
-      <div className="cycle-dialog-icon">
-        <Zap size={22} />
-      </div>
-      <p className="cycle-dialog-question">
-        Subtract self-tax from the balance you typed? It&apos;s{' '}
-        <strong>{formatMoney(amount, currency)}</strong>
-      </p>
-      <p className="muted">
-        Yes deducts that from the new balance and clears the pot. If you
-        already sent it and typed the leftover bank balance, tap No — then
-        zero the pot on Expenses.
-      </p>
-      <YesNo disabled={disabled} onYes={onYes} onNo={onNo} />
-      <BackRow disabled={disabled} onBack={onBack} />
-    </>
   )
 }
 

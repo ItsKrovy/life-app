@@ -3,6 +3,7 @@ import type { MergeArgs } from "@/lib/merge";
 import {
   isSavingsExpense,
   isSelfTaxExpense,
+  isLoanPaymentExpense,
   type AppData,
   type CycleArchive,
   type Expense,
@@ -185,7 +186,7 @@ function isEmptyAppData(data: AppData): boolean {
 }
 
 function consumeAmount(expense: Expense): number {
-  if (isSavingsExpense(expense) || isSelfTaxExpense(expense)) return 0;
+  if (isSavingsExpense(expense) || isSelfTaxExpense(expense) || isLoanPaymentExpense(expense)) return 0;
   return Math.round(expense.amount);
 }
 
@@ -209,7 +210,7 @@ function archiveAmounts(archive: CycleArchive): {
     (archive.revenue.entries ?? []).map((e) => Math.round(e.amount)),
   );
   const expenseCount = archive.expenses.filter(
-    (e) => !isSavingsExpense(e) && !isSelfTaxExpense(e),
+    (e) => !isSavingsExpense(e) && !isSelfTaxExpense(e) && !isLoanPaymentExpense(e),
   ).length;
   return { spent, saved, selfTax, salary, expenseCount };
 }
@@ -251,9 +252,10 @@ function entry(partial: ActionLogEntry): ActionLogEntry {
 
 export function expenseLogKind(
   expense: Pick<Expense, "kind" | "category">,
-): "savings" | "self_tax" | "spend" {
+): "savings" | "self_tax" | "loan" | "spend" {
   if (isSavingsExpense(expense)) return "savings";
   if (isSelfTaxExpense(expense)) return "self_tax";
+  if (isLoanPaymentExpense(expense)) return "loan";
   return "spend";
 }
 
@@ -273,6 +275,11 @@ function addedExpenseLog(
 ): ActionLogEntry {
   const kind = expenseLogKind(expense);
   const taxDelta = Math.max(0, nextAccrued - prevAccrued);
+  if (kind === "loan") return entry({
+    id: `loan-payment:${expense.id}`, at: ctx.at, type: "loan_paid", source: ctx.source,
+    cycleId: ctx.cycleId, title: "Loan payment recorded", detail: describeExpense(expense),
+    amounts: { amount: expense.amount }, meta: { expenseId: expense.id, date: expense.date },
+  });
   if (kind === "savings") {
     return entry({
       id: `savings-added:${expense.id}`,
@@ -325,6 +332,11 @@ function deletedExpenseLog(
   ctx: { at: string; source: ActionLogSource; cycleId: string | null },
 ): ActionLogEntry {
   const kind = expenseLogKind(expense);
+  if (kind === "loan") return entry({
+    id: `loan-payment-deleted:${expense.id}`, at: ctx.at, type: "loan_deleted", source: ctx.source,
+    cycleId: ctx.cycleId, title: "Loan payment deleted", detail: describeExpense(expense),
+    amounts: { amount: expense.amount }, meta: { expenseId: expense.id, date: expense.date },
+  });
   if (kind === "savings") {
     return entry({
       id: `savings-deleted:${expense.id}`,

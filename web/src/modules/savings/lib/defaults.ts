@@ -93,6 +93,8 @@ export type DepositLogEntry = {
   earningMonth?: string;
   /** Earlier confirmed values retained when a bank credit is corrected. */
   corrections?: { amount: number; date: string; correctedAt: string }[];
+  /** Durable companion operation for spend/data.json; replayed until its receipt exists. */
+  selfTaxTransfer?: { cycleEntryId: string; accrued: number };
 };
 
 export type InterestBaseline = {

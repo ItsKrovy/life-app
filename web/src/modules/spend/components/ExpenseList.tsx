@@ -7,6 +7,7 @@ import {
   isReservedExpense,
   isSavingsExpense,
   isSelfTaxExpense,
+  isLoanPaymentExpense,
   type Expense,
 } from '../types'
 import { formatMoney } from '../lib/format'
@@ -118,6 +119,7 @@ export function ExpenseList({
             const reserved = isReservedExpense(e)
             const savings = isSavingsExpense(e)
             const selfTax = isSelfTaxExpense(e)
+            const loanPayment = isLoanPaymentExpense(e)
             return (
               <li
                 key={e.id}
@@ -143,11 +145,14 @@ export function ExpenseList({
                       <span className="savings-badge">Not spending</span>
                     )}
                     {selfTax && (
-                      <span className="self-tax-badge">Spending</span>
+                      <span className="savings-badge">Not spending</span>
                     )}
+                    {loanPayment && <span className="savings-badge">Loan payment · Not spending</span>}
                   </div>
                   <div className="expense-sub">
-                    {reserved
+                    {loanPayment
+                      ? 'Loan repayment · excluded from spending totals'
+                      : reserved
                       ? 'Reserved Fund · excluded from spending totals'
                       : selfTax
                       ? 'Self-tax · sent to savings'
@@ -162,7 +167,7 @@ export function ExpenseList({
                 </div>
                 {!readOnly && (
                   <div className="expense-actions">
-                    {!savings && !selfTax && (
+                    {!savings && !selfTax && !loanPayment && (
                       <>
                         <button
                           type="button"

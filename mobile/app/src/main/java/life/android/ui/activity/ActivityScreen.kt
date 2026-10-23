@@ -187,8 +187,9 @@ private fun ExpenseRow(
                 fontWeight = FontWeight.Medium,
             )
             val kind = when (expense.kind) {
-                "savings" -> " · savings transfer"
-                "self_tax" -> " · self-tax"
+                "savings" -> " · savings transfer · not spending"
+                "self_tax" -> " · self-tax · not spending"
+                "loan" -> " · loan payment · not spending"
                 else -> ""
             }
             Muted("${cat.label}$kind")

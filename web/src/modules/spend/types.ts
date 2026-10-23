@@ -9,7 +9,7 @@ export type CategoryId =
   | 'self_tax'
   | 'other'
 
-export type ExpenseKind = 'spend' | 'savings' | 'self_tax' | 'reserved'
+export type ExpenseKind = 'spend' | 'savings' | 'self_tax' | 'reserved' | 'loan'
 
 export interface Category {
   id: CategoryId
@@ -29,6 +29,10 @@ export interface Expense {
   kind?: ExpenseKind
   /** Revenue entry this savings transfer was created from. */
   revenueEntryId?: string
+  /** Stable monthly confirmation receipt; also joins a later bank SMS. */
+  selfTaxReceiptId?: string
+  /** Accrued pot cleared by this receipt, separate from the actual transfer amount. */
+  selfTaxSettled?: number
   /**
    * Spend amount already collected into the self-tax pot.
    * Omitted on older rows and on savings / self-tax payments.
@@ -97,6 +101,8 @@ export interface RevenueConfig {
    * Deducted from spendable; not counted as daily spend.
    */
   selfTaxDeducted?: number
+  /** Self-tax carried into this cycle. Frozen so new purchases belong to the next one. */
+  selfTaxDue?: number
   /**
    * Cash to still have on the account at the end date.
    * Held out of leftover / survival / recovery math — not a spend or transfer.
@@ -251,6 +257,10 @@ export function isSavingsExpense(e: Pick<Expense, 'kind' | 'category'>): boolean
 
 export function isSelfTaxExpense(e: Pick<Expense, 'kind' | 'category'>): boolean {
   return e.kind === 'self_tax' || e.category === 'self_tax'
+}
+
+export function isLoanPaymentExpense(e: Pick<Expense, 'kind'>): boolean {
+  return e.kind === 'loan'
 }
 
 /** Essential-bill charge. Counts as cash that left, not as spending-limit use. */

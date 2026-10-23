@@ -17,6 +17,7 @@ import {
 } from 'date-fns'
 import {
   isReservedExpense,
+  isLoanPaymentExpense,
   isSavingsExpense,
   isSelfTaxExpense,
   type CategoryId,
@@ -24,13 +25,11 @@ import {
 } from '../types'
 
 /**
- * Spending only — savings transfers and cycle-start self-tax stay in history
- * but never enter daily / leftover totals. Mid-cycle self-tax still counts.
+ * Transfers and loan payments stay in history but never use spending limits.
  */
 export function spendingExpenses(expenses: Expense[]): Expense[] {
   return expenses.filter((e) => {
-    if (isSavingsExpense(e)) return false
-    if (isSelfTaxExpense(e) && e.revenueEntryId) return false
+    if (isSavingsExpense(e) || isSelfTaxExpense(e) || isLoanPaymentExpense(e)) return false
     return true
   })
 }

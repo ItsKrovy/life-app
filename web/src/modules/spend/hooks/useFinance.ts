@@ -41,7 +41,6 @@ import {
   applySelfTaxOnDelete,
   applySelfTaxOnUpdate,
   resolveSelfTax,
-  selfTaxPaidNote,
 } from "../lib/selfTax";
 import { createLoan } from "../lib/loans";
 import { createWish } from "../lib/wishes";
@@ -158,50 +157,6 @@ export function useAddExpense() {
       return result;
     }
   );
-}
-
-export function usePaySelfTax() {
-  return useStoreMutation(async () => {
-    let paid = 0;
-    await updateAppData((d) => {
-      const current = resolveSelfTax(d.selfTax);
-      if (current.accrued <= 0) return d;
-      paid = current.accrued;
-      const today = format(startOfDay(new Date()), "yyyy-MM-dd");
-      const next: Expense = {
-        id: uid(),
-        amount: paid,
-        category: "self_tax",
-        kind: "self_tax",
-        note: selfTaxPaidNote(),
-        date: today,
-        createdAt: new Date().toISOString(),
-      };
-      return {
-        ...d,
-        expenses: [next, ...d.expenses],
-        selfTax: { ...current, accrued: 0 },
-      };
-    });
-    return paid;
-  });
-}
-
-/** Wipe the pot without logging a savings payment. */
-export function useClearSelfTax() {
-  return useStoreMutation(async () => {
-    let cleared = 0;
-    await updateAppData((d) => {
-      const current = resolveSelfTax(d.selfTax);
-      if (current.accrued <= 0) return d;
-      cleared = current.accrued;
-      return {
-        ...d,
-        selfTax: { ...current, accrued: 0 },
-      };
-    });
-    return cleared;
-  });
 }
 
 export function useLinkExpenseToBill() {

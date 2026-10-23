@@ -141,13 +141,13 @@ export function RevenueForm({
         {willArchive ? (
           <p className="form-hint archive-hint">
             Saving a new balance archives this cycle. Next you&apos;ll be asked
-            about savings, self-tax, and loans. No on the last step cancels
+            about any pending loan. Self-tax is confirmed after the cycle starts. No on the last step cancels
             everything.
           </p>
         ) : (
           <p className="form-hint">
-            Next you&apos;ll be asked about savings (10% of what you typed),
-            self-tax, and any pending loan. No on the
+            Next you&apos;ll be asked about any pending loan. Self-tax is confirmed
+            after the cycle starts. No on the
             last step cancels everything.
           </p>
         )}

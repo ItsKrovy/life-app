@@ -14,6 +14,9 @@ import {
 } from "../types";
 import { normalizeAppData, touch } from "./appData";
 import { isTaxableExpense, selfTaxOnAmount } from "./selfTax";
+import { coalesceSelfTaxTransfers } from "./self-tax-transfer";
+import { invertSpendable } from "./apply-expense";
+import { spendableAmount } from "./savings";
 
 function sortExpenses(list: Expense[]): Expense[] {
   return [...list].sort(
@@ -112,11 +115,12 @@ function mergeRevenue(
       newer,
     ),
     selfTaxDeducted: pickScalar(
-      base?.selfTaxDeducted,
-      local.selfTaxDeducted,
-      remote.selfTaxDeducted,
+      base ? base.selfTaxDeducted ?? 0 : undefined,
+      local.selfTaxDeducted ?? 0,
+      remote.selfTaxDeducted ?? 0,
       newer,
     ),
+    selfTaxDue: pickScalar(base?.selfTaxDue, local.selfTaxDue, remote.selfTaxDue, newer),
     paydayKeep: pickScalar(
       base?.paydayKeep,
       local.paydayKeep,
@@ -157,6 +161,7 @@ function mergeSelfTax(
   args: MergeArgs<AppData>,
   rate: number,
   newer: "local" | "remote",
+  expenses: Expense[],
 ): SelfTax {
   if (!args.base) {
     return {
@@ -166,12 +171,16 @@ function mergeSelfTax(
   }
   return {
     rate,
-    accrued: mergeAdditiveNumber(
-      args.base.selfTax.accrued,
-      args.local.selfTax.accrued,
-      args.remote.selfTax.accrued,
-    ),
+    accrued: Math.max(0, mergeAdditiveNumber(
+      args.base.selfTax.accrued + settledTotal(args.base.expenses),
+      args.local.selfTax.accrued + settledTotal(args.local.expenses),
+      args.remote.selfTax.accrued + settledTotal(args.remote.expenses),
+    ) - settledTotal(expenses)),
   };
+}
+
+function settledTotal(expenses: Expense[]): number {
+  return expenses.reduce((sum, e) => sum + (e.selfTaxSettled ?? 0), 0);
 }
 
 export function mergeAppData(args: MergeArgs<AppData>): AppData {
@@ -190,14 +199,15 @@ export function mergeAppData(args: MergeArgs<AppData>): AppData {
     newer,
   );
 
+  const expenses = coalesceSelfTaxTransfers(sortExpenses(
+    mergeById(base?.expenses ?? null, local.expenses, remote.expenses, newer),
+  ));
   const merged: AppData = {
     version: 1,
     // Only server SMS ingestion increments this lifetime counter. Cached copies
     // share those increments, so adding their deltas would count them twice.
     missingAmounts: Math.max(base?.missingAmounts ?? 0, local.missingAmounts ?? 0, remote.missingAmounts ?? 0),
-    expenses: sortExpenses(
-      mergeById(base?.expenses ?? null, local.expenses, remote.expenses, newer),
-    ),
+    expenses,
     budget: mergeBudget(base?.budget, local.budget, remote.budget, newer),
     settings: {
       currency: pickScalar(
@@ -220,7 +230,7 @@ export function mergeAppData(args: MergeArgs<AppData>): AppData {
       ),
     },
     revenue: mergeRevenue(base?.revenue, local.revenue, remote.revenue, newer),
-    selfTax: mergeSelfTax(args, rate, newer),
+    selfTax: mergeSelfTax(args, rate, newer, expenses),
     loans: mergeById(base?.loans ?? null, local.loans, remote.loans, newer),
     wishes: mergeById(base?.wishes ?? null, local.wishes, remote.wishes, newer),
     archives: mergeById(
@@ -240,5 +250,19 @@ export function mergeAppData(args: MergeArgs<AppData>): AppData {
         : remote.updatedAt,
   };
 
+  // A bank-first copy already retargeted cash for the SMS. A confirmation-first
+  // copy reserves it via selfTaxDeducted. Merging must remove the cash only once.
+  merged.revenue.entries = merged.revenue.entries.map((entry) => {
+    const localEntry = local.revenue.entries.find((e) => e.id === entry.id);
+    const remoteEntry = remote.revenue.entries.find((e) => e.id === entry.id);
+    if (!localEntry || !remoteEntry || localEntry.amount === remoteEntry.amount) return entry;
+    const source = entry.amount === remoteEntry.amount ? remote : local;
+    const alreadyBanked = expenses.filter((e) => e.selfTaxReceiptId && e.revenueEntryId === entry.id
+      && e.smsKey && source.expenses.some((bank) => bank.smsKey === e.smsKey && !bank.revenueEntryId));
+    const adjustment = alreadyBanked.reduce((sum, e) => sum + e.amount, 0);
+    return adjustment ? { ...entry, amount: invertSpendable(
+      spendableAmount(entry.amount, merged.revenue) + adjustment, merged.revenue,
+    ) } : entry;
+  });
   return touch(normalizeAppData(merged));
 }

@@ -3,6 +3,7 @@ import { format, parseISO } from 'date-fns'
 import { Collapsible } from '../components/Collapsible'
 import { ExpenseList } from '../components/ExpenseList'
 import { SelfTaxCard } from '../components/SelfTaxCard'
+import { SavingsReminders } from '../components/SavingsReminders'
 import { TrackingPausedBanner } from '../components/SpendToggles'
 import {
   useAppData,
@@ -62,6 +63,8 @@ export function ExpensesPage() {
       </header>
 
       <TrackingPausedBanner />
+
+      <SavingsReminders />
 
       <SelfTaxCard
         accrued={selfTax.accrued}

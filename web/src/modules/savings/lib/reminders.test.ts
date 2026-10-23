@@ -155,13 +155,13 @@ test("cycle-start self-tax remains the suggestion after the pot resets or new sp
   }
 });
 test("missed cycle reminders use archived self-tax without adding percentage savings", () => {
-  const prior = applyNewBalance(data, {
+  const prior = applyNewBalance({ ...data, selfTax: { accrued: 278_000, rate: 15 } }, {
     amount: 2_826_090,
     endDate: "2026-09-22",
     saveThisMonth: true,
     now: now("2026-09-20"),
   });
-  prior.selfTax.accrued = 278_000;
+  prior.selfTax.accrued = 15_000;
   const next = applyNewBalance(prior, {
     amount: 3_000_000,
     endDate: "2026-10-22",

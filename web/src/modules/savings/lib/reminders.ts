@@ -18,6 +18,7 @@ export type SavingsReminder = {
   dueDate: string;
   label: string;
   suggestedAmount: number;
+  cycleEntryId?: string;
   earningMonth?: string;
   estimatedGross?: number | null;
   estimatedTax?: number | null;
@@ -68,7 +69,7 @@ export function pendingSavingsReminders(
   for (const cycle of [...data.archives, data]) {
     const suggestedAmount = Math.max(
       0,
-      cycle.revenue.selfTaxDeducted ?? cycle.selfTax.accrued,
+      cycle.revenue.selfTaxDue ?? cycle.revenue.selfTaxDeducted ?? cycle.selfTax.accrued,
     );
     if (suggestedAmount <= 0) continue;
     for (const entry of cycle.revenue.entries) {
@@ -92,6 +93,7 @@ export function pendingSavingsReminders(
         dueDate: entry.receivedOn,
         label: `Cycle · ${format(new Date(`${entry.receivedOn}T12:00:00`), "MMM d")}`,
         suggestedAmount,
+        cycleEntryId: entry.id,
       });
     }
   }
@@ -162,6 +164,9 @@ export function recordSavingsReminder(
         date,
         valueDate: date,
         earningMonth: reminder.kind === "interest" ? (reminder.earningMonth ?? reminder.id.slice(-7)) : undefined,
+        selfTaxTransfer: reminder.kind === "transfer" && reminder.cycleEntryId
+          ? { cycleEntryId: reminder.cycleEntryId, accrued: reminder.suggestedAmount }
+          : undefined,
         note:
           reminder.kind === "interest"
             ? `Interest received · ${reminder.label}`

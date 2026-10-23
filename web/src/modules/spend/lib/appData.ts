@@ -18,6 +18,7 @@ import {
 import { normalizeLoans } from './loans'
 import { resolveSelfTax } from './selfTax'
 import { normalizeWishes } from './wishes'
+import { coalesceSelfTaxTransfers } from './self-tax-transfer'
 
 /** Normalize unknown JSON into a valid AppData document. */
 export function normalizeAppData(raw: unknown): AppData {
@@ -76,8 +77,14 @@ export function normalizeAppData(raw: unknown): AppData {
       : undefined
 
   const expenses = Array.isArray(data.expenses)
-    ? dedupeExpenses(data.expenses.map(normalizeExpense))
+    ? coalesceSelfTaxTransfers(dedupeExpenses(data.expenses.map(normalizeExpense)))
     : []
+  // Old Sent rows counted as spending. Move that cash deduction to the cycle
+  // reserve once, retaining the row as a transfer and preserving cash remaining.
+  const entry = data.revenue?.entries?.[0]
+  const legacyPayments = entry ? expenses.filter((e) => e.kind === 'self_tax' && !e.revenueEntryId) : []
+  const legacyDeduction = legacyPayments.reduce((sum, e) => sum + Math.round(e.amount), 0)
+  for (const payment of legacyPayments) payment.revenueEntryId = entry!.id
 
   return {
     version: 1,
@@ -119,8 +126,10 @@ export function normalizeAppData(raw: unknown): AppData {
       selfTaxDeducted:
         typeof data.revenue?.selfTaxDeducted === 'number' &&
         data.revenue.selfTaxDeducted > 0
-          ? Math.round(data.revenue.selfTaxDeducted)
-          : undefined,
+          ? Math.round(data.revenue.selfTaxDeducted) + legacyDeduction
+          : legacyDeduction || undefined,
+      selfTaxDue: typeof data.revenue?.selfTaxDue === 'number' && Number.isFinite(data.revenue.selfTaxDue)
+        ? Math.max(0, Math.round(data.revenue.selfTaxDue)) : undefined,
       paydayKeep:
         typeof data.revenue?.paydayKeep === 'number' &&
         Number.isFinite(data.revenue.paydayKeep) &&
@@ -229,6 +238,8 @@ function normalizeCycleArchive(raw: unknown): CycleArchive | null {
         r.revenue.selfTaxDeducted > 0
           ? Math.round(r.revenue.selfTaxDeducted)
           : undefined,
+      selfTaxDue: typeof r.revenue?.selfTaxDue === 'number' && Number.isFinite(r.revenue.selfTaxDue)
+        ? Math.max(0, Math.round(r.revenue.selfTaxDue)) : undefined,
       paydayKeep:
         typeof r.revenue?.paydayKeep === 'number' &&
         Number.isFinite(r.revenue.paydayKeep) &&
@@ -291,6 +302,7 @@ export function dedupeExpenses(expenses: Expense[]): Expense[] {
 function normalizeExpense(raw: Expense): Expense {
   const isSelfTax = raw.kind === 'self_tax' || raw.category === 'self_tax'
   const isReserved = !isSelfTax && raw.kind === 'reserved'
+  const isLoan = raw.kind === 'loan'
   const isSavings =
     !isSelfTax && !isReserved && (raw.kind === 'savings' || raw.category === 'savings')
   const billId = typeof raw.billId === 'string' && raw.billId ? raw.billId : undefined
@@ -304,11 +316,13 @@ function normalizeExpense(raw: Expense): Expense {
       ? 'self_tax'
       : isReserved
         ? 'reserved'
-        : isSavings
-          ? 'savings'
-          : raw.kind === 'spend'
-            ? 'spend'
-            : undefined,
+        : isLoan
+          ? 'loan'
+          : isSavings
+            ? 'savings'
+            : raw.kind === 'spend'
+              ? 'spend'
+              : undefined,
     category: isSelfTax ? 'self_tax' : isSavings ? 'savings' : raw.category,
     revenueEntryId:
       typeof raw.revenueEntryId === 'string' && raw.revenueEntryId
@@ -318,6 +332,7 @@ function normalizeExpense(raw: Expense): Expense {
       !isSelfTax &&
       !isSavings &&
       !isReserved &&
+      !isLoan &&
       typeof raw.taxedAmount === 'number' &&
       raw.taxedAmount > 0
         ? raw.taxedAmount

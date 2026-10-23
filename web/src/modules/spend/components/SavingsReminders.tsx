@@ -13,6 +13,7 @@ import {
   completeSavingsReminder,
   initializeSavingsReminders,
   skipSavingsReminder,
+  reconcileSavingsTransfers,
 } from "@/modules/savings/lib/bridge";
 import {
   pendingSavingsReminders,
@@ -40,14 +41,14 @@ function ReminderRow({
   return (
     <form
       className="v2-reminder-row"
-      onSubmit={(event) => {
+      onSubmit={async (event) => {
         event.preventDefault();
         if (pending) return;
         setPending(true);
         setError("");
         try {
           if (!amount.trim()) throw new Error("Enter the actual amount first.");
-          completeSavingsReminder(
+          await completeSavingsReminder(
             reminder,
             Number(amount),
             creditDate,
@@ -119,7 +120,7 @@ function ReminderRow({
           ) : (
             <Check size={15} />
           )}
-          {interest ? "Confirm and apply to Savings" : "Record"}
+          {interest ? "Confirm and apply to Savings" : "Record transfer"}
         </button>
         {!interest ? <button
           type="button"
@@ -185,6 +186,11 @@ export function SavingsReminders() {
     )
       initializeSavingsReminders(today.slice(0, 7));
   }, [ready, settings.reminderStartMonth, today, storageInfo.status]);
+  useEffect(() => {
+    if (ready) void reconcileSavingsTransfers().catch(() => {
+      setMessage("Transfer recorded; completing self-tax sync is pending. Retry when storage is available.");
+    });
+  }, [ready, settings, data]);
   const reminders = ready
     ? pendingSavingsReminders(data, settings, new Date(`${today}T12:00:00`))
     : [];

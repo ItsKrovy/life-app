@@ -153,6 +153,7 @@ export function applyNewBalance(data: AppData, input: NewBalanceInput): AppData 
       saveThisMonth: input.saveThisMonth,
       savePercent,
       selfTaxDeducted: preview.selfTaxAmount > 0 ? preview.selfTaxAmount : undefined,
+      selfTaxDue: currentSelfTax.accrued,
       paydayKeep: paydayKeep(data.revenue) || undefined,
     },
     { amount: input.amount, receivedOn },

@@ -2,6 +2,7 @@ import { eachDayOfInterval, format, parseISO, startOfDay } from 'date-fns'
 import {
   isSavingsExpense,
   isSelfTaxExpense,
+  isLoanPaymentExpense,
   type AppData,
   type CategoryId,
   type CycleArchive,
@@ -17,7 +18,7 @@ export type { Achievement }
 
 /** Consumption only — savings and self-tax transfers have their own totals. */
 function consumeExpenses(expenses: Expense[]): Expense[] {
-  return expenses.filter((e) => !isSavingsExpense(e) && !isSelfTaxExpense(e))
+  return expenses.filter((e) => !isSavingsExpense(e) && !isSelfTaxExpense(e) && !isLoanPaymentExpense(e))
 }
 
 function parseDay(iso: string): Date {

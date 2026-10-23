@@ -1,5 +1,4 @@
 import { Zap } from "lucide-react";
-import { useClearSelfTax, usePaySelfTax } from "../hooks/useFinance";
 import { formatMoney, formatShortAmount } from "../lib/format";
 
 interface SelfTaxCardProps {
@@ -13,12 +12,9 @@ export function SelfTaxCard({
   rate,
   currency = "MNT",
 }: SelfTaxCardProps) {
-  const pay = usePaySelfTax();
-  const clear = useClearSelfTax();
   if (accrued <= 0) return null;
 
   const short = formatShortAmount(accrued);
-  const pending = pay.isPending || clear.isPending;
 
   return (
     <section className="card self-tax-card">
@@ -34,40 +30,9 @@ export function SelfTaxCard({
           </p>
         </div>
       </div>
-      <div className="btn-row self-tax-actions">
-        <button
-          type="button"
-          className="btn primary"
-          disabled={pending}
-          onClick={() => {
-            if (
-              confirm(
-                `Log ${formatMoney(accrued, currency)} as sent to savings and start the pot over?`,
-              )
-            ) {
-              void pay.mutateAsync();
-            }
-          }}
-        >
-          {pay.isPending ? "Saving…" : `Mark ${short} sent`}
-        </button>
-        <button
-          type="button"
-          className="btn ghost"
-          disabled={pending}
-          onClick={() => {
-            if (
-              confirm(
-                `Clear ${formatMoney(accrued, currency)} of self-tax without logging a payment? The pot goes to 0.`,
-              )
-            ) {
-              void clear.mutateAsync();
-            }
-          }}
-        >
-          {clear.isPending ? "Clearing…" : "Zero the pot"}
-        </button>
-      </div>
+      <p className="muted">
+        Builds up for your next cycle. Record the amount you sent in the monthly self-tax reminder to clear it.
+      </p>
     </section>
   );
 }

@@ -1,4 +1,4 @@
-import { format, parseISO, startOfDay } from "date-fns";
+import { differenceInCalendarDays, format, parseISO, startOfDay } from "date-fns";
 import {
   addExpense,
   applyBankBalance,
@@ -15,7 +15,7 @@ import {
   type AppData,
   type Expense,
 } from "../types";
-import { nextSalaryCreditAfter, survivalSnapshot } from "./revenue";
+import { latestRevenue, nextSalaryCreditAfter, survivalSnapshot } from "./revenue";
 import { resolveSelfTax } from "./selfTax";
 
 export type IncomingSms = {
@@ -143,19 +143,14 @@ export function isOwnAccountTransfer(remarks: string): boolean {
   );
 }
 
-/** Loan repayment via POS — reminder only, never spend. */
+/** Loan repayment via POS — recorded outside the spending limit. */
 export function isLoanPaymentRemarks(remarks: string): boolean {
   return /\bMONPAPOS\b/i.test(remarks);
 }
 
-/** Savings / self-tax transfers the user logs in the app. */
+/** Bank remarks identifying a savings transfer, including plain "saving". */
 export function isSavingsOrSelfTaxRemarks(remarks: string): boolean {
-  return /to\s+savings?/i.test(remarks);
-}
-
-/** Bank remarks that should never be logged as spend. */
-export function isIgnoredSmsRemarks(remarks: string): boolean {
-  return isLoanPaymentRemarks(remarks) || isSavingsOrSelfTaxRemarks(remarks);
+  return /\bsavings?\b/i.test(remarks);
 }
 
 export function smsKeyAlreadySeen(data: AppData, smsKey: string): boolean {
@@ -209,13 +204,15 @@ function findUnlinkedTransfer(
   parsed: ParsedDebit,
 ): Expense | undefined {
   const amount = Math.round(parsed.amount);
-  return expenses.find(
+  const pool = expenses.filter(
     (e) =>
       !e.smsKey &&
       Math.round(e.amount) === amount &&
-      e.date === parsed.date &&
+      Math.abs(differenceInCalendarDays(parseISO(e.date), parseISO(parsed.date))) <= 3 &&
       (isSavingsExpense(e) || isSelfTaxExpense(e)),
   );
+  const sameDay = pool.filter((e) => e.date === parsed.date);
+  return sameDay.length === 1 ? sameDay[0] : pool.length === 1 ? pool[0] : undefined;
 }
 
 function isSelfTaxPaymentAmount(data: AppData, amount: number): boolean {
@@ -249,27 +246,6 @@ export function applyDebitSms(
     };
   }
 
-  if (isIgnoredSmsRemarks(parsed.remarks)) {
-    const linked = findUnlinkedTransfer(data.expenses, parsed);
-    const alreadyCounted = linked && (isSelfTaxExpense(linked) || linked.revenueEntryId);
-    // Skipped debit still follows the bank: remaining, daily limit, recovery.
-    const next = applyBankBalance(
-      { ...data, seenSmsKeys: rememberSeenSmsKey(data, smsKey) },
-      Math.round(parsed.balance),
-      now,
-      {
-        reconfigureLimits: true,
-        expectedBankChange: alreadyCounted ? 0 : -Math.round(parsed.amount),
-      },
-    );
-    return {
-      data: next,
-      expense: null,
-      duplicate: false,
-      skipped: "ignored_remarks",
-    };
-  }
-
   if (!isTrackingEnabled(data.settings)) {
     const next = applyBankBalance(
       { ...data, seenSmsKeys: rememberSeenSmsKey(data, smsKey) },
@@ -287,7 +263,9 @@ export function applyDebitSms(
 
   // Own-account moves are savings or self-tax. A same-day reserved bill of the
   // same amount must not swallow that SMS.
-  if (!isOwnAccountTransfer(parsed.remarks)) {
+  const transfer = isOwnAccountTransfer(parsed.remarks) || isSavingsOrSelfTaxRemarks(parsed.remarks);
+  const loanPayment = isLoanPaymentRemarks(parsed.remarks);
+  if (!transfer && !loanPayment) {
     const reserved = findUnlinkedReserved(data.expenses, parsed);
     if (reserved) {
       const patched = { ...reserved, smsKey };
@@ -300,7 +278,7 @@ export function applyDebitSms(
     }
   }
 
-  const linked = findUnlinkedTransfer(data.expenses, parsed);
+  const linked = transfer && !loanPayment ? findUnlinkedTransfer(data.expenses, parsed) : undefined;
   if (linked) {
     const patched = { ...linked, smsKey };
     const expenses = data.expenses.map((e) =>
@@ -311,23 +289,22 @@ export function applyDebitSms(
       Math.round(parsed.balance),
       now,
       {
-        expectedBankChange: isSavingsExpense(patched) && !patched.revenueEntryId
-          ? -Math.round(parsed.amount) : 0,
+        expectedBankChange: patched.revenueEntryId ? 0 : -Math.round(parsed.amount),
       },
     );
     return { data: next, expense: patched, duplicate: false };
   }
 
   const amount = Math.round(parsed.amount);
-  const ownAccount = isOwnAccountTransfer(parsed.remarks);
-  const paySelfTax = ownAccount && isSelfTaxPaymentAmount(data, amount);
-  const settleEssential = !ownAccount && !paySelfTax ? essential ?? null : null;
-  const category = paySelfTax ? "self_tax" : ownAccount ? "savings" : settleEssential ? "bills" : "other";
+  const paySelfTax = !loanPayment && !isSavingsOrSelfTaxRemarks(parsed.remarks)
+    && transfer && isSelfTaxPaymentAmount(data, amount);
+  const settleEssential = !transfer && !loanPayment ? essential ?? null : null;
+  const category = loanPayment ? "bills" : paySelfTax ? "self_tax" : transfer ? "savings" : settleEssential ? "bills" : "other";
 
   const added = addExpense(data, {
     amount,
     category,
-    kind: paySelfTax ? "self_tax" : ownAccount ? "savings" : settleEssential ? "reserved" : undefined,
+    kind: loanPayment ? "loan" : paySelfTax ? "self_tax" : transfer ? "savings" : settleEssential ? "reserved" : undefined,
     note: parsed.remarks,
     date: parsed.date,
     createdAt: now.toISOString(),
@@ -337,16 +314,23 @@ export function applyDebitSms(
   }, now);
 
   let next = added.data;
+  let expense = added.expense;
   if (paySelfTax) {
     const current = resolveSelfTax(data.selfTax);
-    next = { ...next, selfTax: { ...current, accrued: 0 } };
+    const entryId = latestRevenue(data.revenue)?.id;
+    expense = { ...expense, revenueEntryId: entryId, selfTaxSettled: current.accrued };
+    next = { ...next, expenses: [expense, ...data.expenses],
+      selfTax: { ...current, accrued: 0 },
+      revenue: { ...next.revenue, selfTaxDue: next.revenue.selfTaxDue ?? current.accrued,
+        selfTaxDeducted: (next.revenue.selfTaxDeducted ?? 0) + amount } };
   }
-  next = retargetStartBalance(next, Math.round(parsed.balance), now, {
-    expectedBankChange: isSavingsExpense(added.expense) ? -amount : 0,
+  next = applyBankBalance(next, Math.round(parsed.balance), now, {
+    expectedBankChange: (transfer && !paySelfTax) || loanPayment ? -amount : 0,
+    reconfigureLimits: transfer || loanPayment,
   });
   return {
     data: next,
-    expense: added.expense,
+    expense,
     duplicate: false,
     essentialPayment: settleEssential
       ? { ...settleEssential, amount, paidOn: parsed.date }

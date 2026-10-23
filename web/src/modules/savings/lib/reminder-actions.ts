@@ -1,4 +1,7 @@
-import { setPlannerSettings } from "./planner-store";
+import { reconcileRecordedTransfers } from "./reminder-transfers";
+import { getPlannerSnapshot, setPlannerSettings } from "./planner-store";
+import { spendStore } from "@/modules/spend/lib/store";
+import { updateAppData } from "@/modules/spend/lib/storage";
 import {
   recordSavingsReminder,
   skipSavingsReminder as skipReminder,
@@ -15,7 +18,7 @@ export function initializeSavingsReminders(month: string) {
   });
 }
 
-export function completeSavingsReminder(
+export async function completeSavingsReminder(
   reminder: SavingsReminder,
   amount: number,
   date: string,
@@ -23,6 +26,14 @@ export function completeSavingsReminder(
   setPlannerSettings((settings) =>
     recordSavingsReminder(settings, reminder, amount, date),
   );
+  await reconcileSavingsTransfers();
+}
+
+export async function reconcileSavingsTransfers(): Promise<void> {
+  if (["boot", "loading", "conflict"].includes(spendStore.getStorage().status)) return;
+  const current = spendStore.get();
+  const next = reconcileRecordedTransfers(current, getPlannerSnapshot());
+  if (next !== current) await updateAppData(() => next);
 }
 
 export function skipSavingsReminder(reminder: SavingsReminder, date: string) {
