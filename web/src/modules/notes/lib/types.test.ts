@@ -6,6 +6,7 @@ import {
   normalizeNotesData,
   noteTotals,
   normalizePurchaseUrl,
+  moveNoteBefore,
   type Note,
   type NoteItem,
 } from "./types";
@@ -18,6 +19,30 @@ const item = (value: Partial<NoteItem>): NoteItem => ({
   unitPrice: null,
   purchaseUrl: "",
   ...value,
+});
+
+test("priority moves preserve current edits, added notes, and the order of every other note", () => {
+  const notes = normalizeNotesData({ notes: [
+    { id: "new", title: "Added on another device" },
+    { id: "a", title: "Latest title", body: "Latest edit", items: [item({ checked: true })] },
+    { id: "b" },
+    { id: "c" },
+  ] }).notes;
+  const moved = moveNoteBefore(notes, "c", "a");
+  assert.deepEqual(moved.map((note) => note.id), ["new", "c", "a", "b"]);
+  assert.equal(moved[2], notes[1]);
+  assert.equal(moved[2].items[0].checked, true);
+  assert.deepEqual(notes.map((note) => note.id), ["new", "a", "b", "c"]);
+  assert.deepEqual(moveNoteBefore(moved, "c", null).map((note) => note.id), ["new", "a", "b", "c"]);
+});
+
+test("dropping without a move or after a remote deletion produces no new write", () => {
+  const notes = normalizeNotesData({ notes: [{ id: "a" }, { id: "b" }] }).notes;
+  assert.equal(moveNoteBefore(notes, "a", "b"), notes);
+  assert.equal(moveNoteBefore(notes, "b", null), notes);
+  assert.equal(moveNoteBefore(notes, "a", "a"), notes);
+  assert.equal(moveNoteBefore(notes, "deleted", "a"), notes);
+  assert.equal(moveNoteBefore(notes, "a", "deleted"), notes);
 });
 
 test("notes distinguish unknown prices, free items, fractional quantities and checked totals", () => {

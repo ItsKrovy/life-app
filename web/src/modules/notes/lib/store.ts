@@ -1,5 +1,5 @@
 import { createModuleStore } from "@/lib/module-store";
-import { createDefaultNotesData, normalizeNotesData, type Note } from "./types";
+import { createDefaultNotesData, moveNoteBefore, normalizeNotesData, type Note } from "./types";
 
 export const notesStore = createModuleStore({
   id: "notes",
@@ -17,4 +17,16 @@ export function updateNote(id: string, update: (note: Note) => Note) {
     updatedAt: new Date().toISOString(),
     notes: data.notes.map((note) => (note.id === id ? update(note) : note)),
   }));
+}
+
+export function moveNote(id: string, beforeId: string | null) {
+  if (notesStore.getStorage().status === "conflict") return;
+  notesStore.set((data) => {
+    const notes = moveNoteBefore(data.notes, id, beforeId);
+    return notes === data.notes ? data : {
+      ...data,
+      updatedAt: new Date().toISOString(),
+      notes,
+    };
+  });
 }

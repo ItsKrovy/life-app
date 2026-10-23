@@ -128,3 +128,14 @@ export function formatNoteMoney(value: number, currency: NoteCurrency) {
     maximumFractionDigits: 2,
   }).format(value);
 }
+
+/** Move only this note, preserving the latest content and other notes' order. */
+export function moveNoteBefore(notes: Note[], id: string, beforeId: string | null): Note[] {
+  const from = notes.findIndex((note) => note.id === id);
+  if (from < 0 || id === beforeId) return notes;
+  if (beforeId !== null && !notes.some((note) => note.id === beforeId)) return notes;
+  const next = notes.filter((note) => note.id !== id);
+  const to = beforeId === null ? next.length : next.findIndex((note) => note.id === beforeId);
+  next.splice(to, 0, notes[from]);
+  return next.every((note, index) => note === notes[index]) ? notes : next;
+}
