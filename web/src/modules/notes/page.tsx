@@ -1,5 +1,5 @@
-import { useState, useSyncExternalStore } from "react";
-import { NotebookPen, Pencil, Plus, Trash2 } from "lucide-react";
+import { useId, useState, useSyncExternalStore } from "react";
+import { ChevronDown, NotebookPen, Pencil, Plus, Trash2 } from "lucide-react";
 import { DataBoundary } from "@/components/ui/data-loading";
 import { notesStore, updateNote } from "./lib/store";
 import {
@@ -127,6 +127,8 @@ function NoteCard({
   locked: boolean;
   focusTitle: boolean;
 }) {
+  const [open, setOpen] = useState(true);
+  const contentId = useId();
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -135,9 +137,26 @@ function NoteCard({
   const name = note.title.trim() || "Untitled note";
   return (
     <section aria-label={name} className="life-surface min-w-0 p-4 sm:p-6">
-      <fieldset disabled={locked} className="min-w-0 space-y-4">
-        <legend className="sr-only">{name}</legend>
-        <div className="flex items-start gap-2">
+      <div className="flex items-start gap-2">
+        <button
+          type="button"
+          className={`${quietButton} shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
+          aria-label={`${open ? "Collapse" : "Expand"} ${name}`}
+          aria-expanded={open}
+          aria-controls={contentId}
+          onClick={() => setOpen((value) => !value)}
+        >
+          <ChevronDown
+            size={16}
+            aria-hidden="true"
+            className={`transition-transform motion-reduce:transition-none ${open ? "" : "-rotate-90"}`}
+          />
+        </button>
+        <fieldset
+          disabled={locked}
+          className="flex min-w-0 flex-1 items-start gap-2"
+        >
+          <legend className="sr-only">{name}</legend>
           <input
             aria-label="Note title"
             placeholder="Untitled note"
@@ -154,11 +173,22 @@ function NoteCard({
           <button
             className={quietButton}
             aria-label={`Delete ${name}`}
-            onClick={() => setDeleting(true)}
+            onClick={() => {
+              setOpen(true);
+              setDeleting(true);
+            }}
           >
             <Trash2 size={16} />
           </button>
-        </div>
+        </fieldset>
+      </div>
+      <fieldset
+        id={contentId}
+        disabled={locked}
+        hidden={!open}
+        className="mt-4 min-w-0 space-y-4"
+      >
+        <legend className="sr-only">{name} details</legend>
         {deleting && (
           <div className="flex flex-wrap items-center gap-3 rounded-xl border border-destructive/40 p-3 text-sm">
             <span>Delete this note and its items?</span>
