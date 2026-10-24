@@ -86,7 +86,24 @@ function paydaySnapshot(keep: number | undefined) {
 const beforeClearingKeep = paydaySnapshot(200_000);
 const afterClearingKeep = paydaySnapshot(undefined);
 
+const prioritySpend = cycle(1_000_000, { wishes: [
+  { id: "older", name: "Cable", amount: 10_000, createdAt: "2026-08-01T00:00:00.000Z" },
+  { id: "priority", name: "Monitor", amount: 2_000_000, createdAt: "2026-08-08T00:00:00.000Z", priority: true },
+] });
+const prioritySnapshot = buildMobileSnapshot({ spend: prioritySpend, now });
+const clearedPriorityView = buildSpendView({
+  ...prioritySpend, wishes: prioritySpend.wishes.map(w => ({ ...w, priority: false })),
+}, now);
+const loanPriorityView = buildSpendView({ ...prioritySpend, loans: [{
+  id: "loan", amount: 100_000, dueDate: "2026-08-31", note: "", createdAt: "2026-08-01T00:00:00.000Z",
+}] }, now);
+
 const checks: Array<[string, boolean]> = [
+  ["mobile tracks prioritized goal over cheaper covered goal", prioritySnapshot.spend.wishes.next?.id === "priority"],
+  ["mobile advice describes prioritized goal", prioritySnapshot.spend.wishes.advice?.id === "priority"],
+  ["mobile receives saved priority flag", prioritySnapshot.spend.wishes.next?.priority === true],
+  ["mobile returns to ordinary goal when priority cleared", clearedPriorityView.wishes.next?.id === "older"],
+  ["mobile keeps wishlist paused for loans", loanPriorityView.wishes.next === null && loanPriorityView.wishes.paused],
   ["secrets match", secretsMatch("abc", "abc")],
   ["secrets reject length mismatch", !secretsMatch("ab", "abc")],
   ["secrets reject null", !secretsMatch(null, "abc")],

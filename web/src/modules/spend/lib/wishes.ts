@@ -15,17 +15,21 @@ export function wishesArePaused(loans: Loan[] | undefined | null): boolean {
   return activeLoans(loans).length > 0
 }
 
-export function sortWishesByAmount(wishes: Wish[]): Wish[] {
-  return [...wishes].sort((a, b) => a.amount - b.amount || a.createdAt.localeCompare(b.createdAt))
+export function sortWishesForTracking(wishes: Wish[]): Wish[] {
+  return [...wishes].sort((a, b) =>
+    Number(Boolean(b.priority)) - Number(Boolean(a.priority)) ||
+    a.amount - b.amount || a.createdAt.localeCompare(b.createdAt),
+  )
 }
 
-/** Cheapest reachable goal first — leftover that already covers one wins. */
+/** Priority goals first; within each group, prefer the cheapest, then oldest. */
 export function pickWishToTrack(
   wishes: Wish[] | undefined | null,
   leftover?: number,
 ): Wish | null {
-  const active = sortWishesByAmount(activeWishes(wishes))
+  const active = sortWishesForTracking(activeWishes(wishes))
   if (!active.length) return null
+  if (active[0].priority) return active[0]
   if (typeof leftover === 'number' && leftover > 0) {
     const covered = active.find((w) => leftover >= w.amount)
     if (covered) return covered
@@ -102,12 +106,13 @@ export function wishTip(advice: WishAdvice, currency: string): string {
   return `${name} needs ${amount}.`
 }
 
-export function createWish(input: { name: string; amount: number }): Wish {
+export function createWish(input: { name: string; amount: number; priority?: boolean }): Wish {
   return {
     id: crypto.randomUUID(),
     name: input.name.trim(),
     amount: input.amount,
     createdAt: new Date().toISOString(),
+    priority: input.priority === true,
   }
 }
 
@@ -124,6 +129,7 @@ export function normalizeWish(raw: unknown): Wish | null {
     id: r.id,
     name,
     amount: r.amount,
+    priority: r.priority === true,
     createdAt:
       typeof r.createdAt === 'string' && r.createdAt
         ? r.createdAt

@@ -6,10 +6,12 @@ import {
   activeWishes,
   adviseWish,
   pickWishToTrack,
+  sortWishesForTracking,
   wishLabel,
   wishTip,
 } from '../lib/wishes'
 import type { Wish } from '../types'
+import { WishPriorityToggle } from './WishPriorityToggle'
 
 interface WishCardProps {
   wishes: Wish[]
@@ -25,7 +27,7 @@ export function WishCard({
   dailyPlan,
 }: WishCardProps) {
   const markBought = useMarkWishBought()
-  const pending = activeWishes(wishes)
+  const pending = sortWishesForTracking(activeWishes(wishes))
   const primary = pickWishToTrack(pending, leftover)
   if (!primary) return null
 
@@ -43,7 +45,7 @@ export function WishCard({
           <Gift size={22} />
         </div>
         <div>
-          <p className="eyebrow">Saving for</p>
+          <p className="eyebrow">{primary.priority ? 'Saving for · Priority' : 'Saving for'}</p>
           <h2>{wishLabel(primary)}</h2>
           <p className="muted">{wishTip(advice, currency)}</p>
         </div>
@@ -70,16 +72,19 @@ export function WishCard({
             const extra = adviseWish(wish, { leftover, dailyPlan })
             return (
               <li key={wish.id}>
-                <strong>{wishLabel(wish)}</strong>
-                <span>
-                  {formatMoney(Math.max(0, leftover ?? 0), currency)} of{' '}
-                  {formatMoney(wish.amount, currency)}
-                  {extra.leftoverCovers
-                    ? ' · ready'
-                    : extra.daysToCover != null
-                      ? ` · ~${pluralDays(extra.daysToCover)}`
-                      : ''}
-                </span>
+                <div className="loan-item-main wish-extra-main">
+                  <strong>{wishLabel(wish)}</strong>
+                  <span>
+                    {formatMoney(Math.max(0, leftover ?? 0), currency)} of{' '}
+                    {formatMoney(wish.amount, currency)}
+                    {extra.leftoverCovers
+                      ? ' · ready'
+                      : extra.daysToCover != null
+                        ? ` · ~${pluralDays(extra.daysToCover)}`
+                        : ''}
+                  </span>
+                </div>
+                <WishPriorityToggle wish={wish} />
               </li>
             )
           })}
@@ -87,6 +92,7 @@ export function WishCard({
       )}
 
       <div className="loan-card-actions">
+        <WishPriorityToggle key={primary.id} wish={primary} />
         <button
           type="button"
           className={advice.leftoverCovers ? 'btn primary' : 'btn secondary'}
@@ -118,6 +124,7 @@ export function WishForm({
   const addWish = useAddWish()
   const [name, setName] = useState('')
   const [amount, setAmount] = useState('')
+  const [priority, setPriority] = useState(false)
   const [error, setError] = useState('')
 
   async function handleSubmit(e: FormEvent) {
@@ -134,9 +141,10 @@ export function WishForm({
       return
     }
     try {
-      await addWish.mutateAsync({ name: trimmed, amount: num })
+      await addWish.mutateAsync({ name: trimmed, amount: num, priority })
       setName('')
       setAmount('')
+      setPriority(false)
       onSaved?.()
     } catch {
       setError('Could not save this goal')
@@ -181,6 +189,15 @@ export function WishForm({
           </div>
         </div>
       </div>
+      <label className="wish-priority">
+        <input
+          type="checkbox"
+          checked={priority}
+          aria-label="Make this a priority"
+          onChange={(e) => setPriority(e.target.checked)}
+        />
+        <span>Priority · track this goal first</span>
+      </label>
       {error && <p className="form-error">{error}</p>}
       <button
         type="submit"

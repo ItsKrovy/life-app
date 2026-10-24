@@ -359,6 +359,23 @@ function isTaxableCheck(): boolean {
   return (logs[0]?.amounts?.selfTax ?? 0) === 1_500;
 }
 
+{
+  const prev = { ...baseCycle(), wishes: [{
+    id: "priority-goal", name: "Monitor", amount: 900_000, createdAt: "2026-08-01T00:00:00.000Z",
+  }] };
+  const prioritized = { ...prev, wishes: prev.wishes.map(w => ({ ...w, priority: true })) };
+  const cleared = { ...prev, wishes: prev.wishes.map(w => ({ ...w, priority: false })) };
+  const enabledLogs = diffActionLogs(prev, prioritized, { source: "ui", at: "2026-08-19T12:00:00.000Z" });
+  const clearedLogs = diffActionLogs(prioritized, cleared, { source: "ui", at: "2026-08-19T12:01:00.000Z" });
+  const enabledAgain = diffActionLogs(cleared, prioritized, { source: "ui", at: "2026-08-19T12:02:00.000Z" });
+  checks.push(
+    ["priority enabled is logged", enabledLogs.length === 1 && enabledLogs[0].title === "Wishlist priority enabled" && enabledLogs[0].meta?.priority === true],
+    ["priority cleared is logged", clearedLogs.length === 1 && clearedLogs[0].title === "Wishlist priority cleared" && clearedLogs[0].meta?.priority === false],
+    ["repeated priority changes have distinct log ids", enabledAgain[0]?.id !== enabledLogs[0]?.id],
+    ["legacy priority defaults do not create a log", diffActionLogs(prev, cleared, { source: "ui" }).length === 0],
+  );
+}
+
 let failed = 0;
 for (const [label, ok] of checks) {
   if (!ok) {

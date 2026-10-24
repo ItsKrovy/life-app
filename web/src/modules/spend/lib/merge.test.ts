@@ -126,6 +126,29 @@ const checks: Array<[string, boolean]> = [
   ],
 ];
 
+const wishlistBase: AppData = { ...base, wishes: [
+  { id: "goal", name: "Monitor", amount: 900_000, createdAt: "2026-08-01T00:00:00.000Z" },
+] };
+const priorityEdit = { ...wishlistBase, wishes: wishlistBase.wishes.map(w => ({ ...w, priority: true })) };
+const mergedPriority = mergeAppData({
+  base: wishlistBase,
+  local: priorityEdit,
+  remote: { ...pc, wishes: wishlistBase.wishes },
+  localUpdatedAt: phone.updatedAt,
+  remoteUpdatedAt: pc.updatedAt,
+});
+const mergedClearedPriority = mergeAppData({
+  base: priorityEdit,
+  local: { ...wishlistBase, wishes: wishlistBase.wishes.map(w => ({ ...w, priority: false })) },
+  remote: { ...pc, wishes: priorityEdit.wishes },
+  localUpdatedAt: phone.updatedAt,
+  remoteUpdatedAt: pc.updatedAt,
+});
+checks.push(
+  ["priority survives a newer remote expense", mergedPriority.wishes[0]?.priority === true && mergedPriority.expenses.some(e => e.id === "pc")],
+  ["clearing priority survives a newer remote expense", mergedClearedPriority.wishes[0]?.priority === false],
+);
+
 let failed = 0;
 for (const [label, ok] of checks) {
   if (!ok) {

@@ -175,6 +175,8 @@ export interface Wish {
   name: string
   amount: number
   createdAt: string
+  /** Track before other wishes. Missing on older goals means no priority. */
+  priority?: boolean
   /** ISO timestamp when marked bought. Omitted while active. */
   boughtAt?: string
 }

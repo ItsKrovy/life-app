@@ -222,7 +222,7 @@ function loanSig(loan: Loan): string {
 }
 
 function wishSig(wish: Wish): string {
-  return [wish.name, Math.round(wish.amount), wish.boughtAt ?? ""].join("|");
+  return [wish.name, Math.round(wish.amount), wish.boughtAt ?? "", Boolean(wish.priority)].join("|");
 }
 
 function compactAmounts(
@@ -799,17 +799,20 @@ export function diffActionLogs(
         }),
       );
     } else if (wishSig(before) !== wishSig(wish) && !wish.boughtAt) {
+      const priorityChanged = Boolean(before.priority) !== Boolean(wish.priority);
       logs.push(
         entry({
-          id: `wish-added:${wish.id}:update:${wishSig(wish)}`,
+          id: `wish-added:${wish.id}:update:${wishSig(wish)}:${at}`,
           at,
           type: "wish_added",
           source,
           cycleId: nextCycleId,
-          title: "Saving-for updated",
+          title: priorityChanged
+            ? wish.priority ? "Wishlist priority enabled" : "Wishlist priority cleared"
+            : "Saving-for updated",
           detail: wish.name,
           amounts: { amount: wish.amount },
-          meta: { wishId: wish.id },
+          meta: { wishId: wish.id, priority: Boolean(wish.priority) },
         }),
       );
     }

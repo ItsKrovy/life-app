@@ -452,13 +452,25 @@ export function useArchives() {
 }
 
 export function useAddWish() {
-  return useStoreMutation(async (input: { name: string; amount: number }) => {
+  return useStoreMutation(async (input: { name: string; amount: number; priority?: boolean }) => {
     const wish = createWish(input);
     await updateAppData((d) => ({
       ...d,
       wishes: [wish, ...(d.wishes ?? [])],
     }));
     return wish;
+  });
+}
+
+export function useSetWishPriority() {
+  return useStoreMutation(async ({ id, priority }: { id: string; priority: boolean }) => {
+    await updateAppData((d) => ({
+      ...d,
+      wishes: (d.wishes ?? []).map((w) =>
+        w.id === id && !w.boughtAt ? { ...w, priority } : w
+      ),
+    }));
+    return id;
   });
 }
 

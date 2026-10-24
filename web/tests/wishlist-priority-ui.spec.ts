@@ -1,0 +1,129 @@
+import { createHash } from 'node:crypto'
+import { expect, test, type BrowserContext } from '@playwright/test'
+import { fromJSON, toCrossJSON } from 'seroval'
+import { normalizeAppData } from '../src/modules/spend/lib/appData'
+import { createDefaultAppData, type AppData } from '../src/modules/spend/types'
+
+test.use({ timezoneId: 'Asia/Ulaanbaatar' })
+
+async function wishlistFixture(context: BrowserContext) {
+  await context.addCookies([{
+    name: 'life_session',
+    value: createHash('sha256').update('mnt-session-v1:fixture-password').digest('hex'),
+    url: 'http://127.0.0.1:3102', httpOnly: true,
+  }])
+  let cloud = normalizeAppData({
+    ...createDefaultAppData(), updatedAt: '2026-10-24T00:00:00.000Z',
+    revenue: { payday: 22, setupMode: 'balance', spendFrom: '2026-10-01', endDate: '2026-11-01',
+      entries: [{ id: 'cycle', amount: 1_000_000, receivedOn: '2026-10-01', createdAt: '2026-10-01T00:00:00.000Z' }] },
+    wishes: [
+      { id: 'older', name: 'Cable', amount: 50_000, createdAt: '2026-10-17T00:00:00.000Z' },
+      { id: 'newer', name: 'Important monitor', amount: 900_000, createdAt: '2026-10-24T00:00:00.000Z' },
+    ],
+  })
+  const writes: AppData[] = []
+  await context.route('**/_serverFn/**', async route => {
+    const url = new URL(route.request().url())
+    const name = Buffer.from(url.pathname.split('/').pop()!, 'base64url').toString()
+    if (!name.includes('/lib/blob.functions')) { await route.continue(); return }
+    const payload = route.request().postData() ?? url.searchParams.get('payload')
+    const request = payload ? fromJSON(JSON.parse(payload)) as {
+      data: { pathname?: string; value?: AppData }
+    } : null
+    let result: unknown
+    if (name.includes('getStorageStatus')) {
+      const service = { configured: true, connected: true }
+      result = { blob: service, supabase: service, coordinator: service }
+    } else if (name.includes('getBlobStatus')) result = { configured: true, connected: true }
+    else if (name.includes('loadPlannerStateFromBlob')) result = { ok: true, envelope: null }
+    else if (name.includes('loadJsonBlob')) result = {
+      ok: true,
+      envelope: request?.data.pathname === 'spend/data.json' ? { updatedAt: cloud.updatedAt, data: cloud } : null,
+    }
+    else if (name.includes('saveJsonBlob')) {
+      const value = structuredClone(request!.data.value!)
+      if (request?.data.pathname === 'spend/data.json') {
+        cloud = value
+        writes.push(value)
+      }
+      result = { ok: true, updatedAt: value.updatedAt, value }
+    } else { await route.continue(); return }
+    await route.fulfill({
+      status: 200,
+      headers: { 'content-type': 'application/json', 'x-tss-serialized': 'true' },
+      body: JSON.stringify(toCrossJSON({ result, error: undefined, context: {} })),
+    })
+  })
+  return {
+    cloud: () => cloud, writes,
+    remotePriority: (priority: boolean) => {
+      cloud = { ...cloud, updatedAt: '2026-10-24T12:00:00.000Z',
+        wishes: cloud.wishes.map(w => w.id === 'newer' ? { ...w, priority } : w) }
+    },
+  }
+}
+
+test('priority changes tracking, persists, clears with keyboard, and refreshes from another device without echoing', async ({ page, context }) => {
+  const fixture = await wishlistFixture(context)
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  await page.clock.install({ time: new Date('2026-10-24T04:00:00.000Z') })
+  await page.goto('/spend')
+  const tracked = page.locator('.wish-card h2')
+  await expect(tracked).toHaveText('Cable')
+  await page.getByRole('checkbox', { name: 'Prioritize Important monitor', exact: true }).check()
+  await expect(tracked).toHaveText('Important monitor')
+  await expect(page.getByRole('checkbox', { name: 'Prioritize Important monitor', exact: true })).toBeChecked()
+  await expect.poll(() => fixture.cloud().wishes.find(w => w.id === 'newer')?.priority).toBe(true)
+  await page.reload()
+  await expect(tracked).toHaveText('Important monitor')
+  await page.goto('/spend/settings')
+  const goals = page.getByRole('list', { name: 'Wishlist goals' }).getByRole('listitem')
+  await expect(goals.first()).toContainText('Important monitor')
+  const toggle = page.getByRole('checkbox', { name: 'Prioritize Important monitor', exact: true })
+  await toggle.focus()
+  await toggle.press('Space')
+  await expect(toggle).not.toBeChecked()
+  await expect.poll(() => fixture.cloud().wishes.find(w => w.id === 'newer')?.priority).toBe(false)
+  await page.goto('/spend')
+  await expect(tracked).toHaveText('Cable')
+  const savedWrites = fixture.writes.length
+  fixture.remotePriority(true)
+  await page.evaluate(async () => {
+    const path = '/src/lib/sync-registry.ts'
+    const { refreshDocuments } = await import(path)
+    await refreshDocuments(['spend/data.json'])
+  })
+  await expect(tracked).toHaveText('Important monitor')
+  await page.clock.runFor(1000)
+  expect(fixture.writes).toHaveLength(savedWrites)
+  expect(errors).toEqual([])
+})
+
+test('priority creation and completion work on small screens', async ({ page, context }) => {
+  const fixture = await wishlistFixture(context)
+  await page.clock.install({ time: new Date('2026-10-24T04:00:00.000Z') })
+  await page.setViewportSize({ width: 320, height: 844 })
+  await page.goto('/spend/settings')
+  await page.getByLabel('What are you saving for?').fill('Urgent keyboard')
+  await page.getByLabel('Amount (MNT)', { exact: true }).fill('800000')
+  await page.getByRole('checkbox', { name: 'Make this a priority', exact: true }).check()
+  await page.getByRole('button', { name: 'Save this goal', exact: true }).click()
+  await expect.poll(() => fixture.cloud().wishes.find(w => w.name === 'Urgent keyboard')?.priority).toBe(true)
+  await expect(page.getByRole('checkbox', { name: 'Make this a priority', exact: true })).not.toBeChecked()
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({ width, height: 844 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  }
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.screenshot({ path: '/tmp/life-wishlist-priority-settings.png', fullPage: true })
+  await page.goto('/spend')
+  await expect(page.locator('.wish-card h2')).toHaveText('Urgent keyboard')
+  await page.screenshot({ path: '/tmp/life-wishlist-priority-dashboard.png', fullPage: true })
+  page.on('dialog', dialog => dialog.accept())
+  await page.locator('.wish-card').getByRole('button', { name: 'Mark bought', exact: true }).click()
+  await expect(page.locator('.wish-card h2')).toHaveText('Cable')
+  await expect.poll(() => fixture.cloud().wishes.find(w => w.name === 'Urgent keyboard')?.boughtAt).toBeTruthy()
+  await page.reload()
+  await expect(page.locator('.wish-card h2')).toHaveText('Cable')
+})

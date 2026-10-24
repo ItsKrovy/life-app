@@ -1,9 +1,10 @@
 import { Trash2 } from 'lucide-react'
 import { useDeleteWish, useMarkWishBought } from '../hooks/useFinance'
 import { formatMoney, pluralDays } from '../lib/format'
-import { activeWishes, adviseWish, wishLabel } from '../lib/wishes'
+import { activeWishes, adviseWish, sortWishesForTracking, wishLabel } from '../lib/wishes'
 import type { Wish } from '../types'
 import { WishForm } from './WishCard'
+import { WishPriorityToggle } from './WishPriorityToggle'
 
 interface WishManagerProps {
   wishes: Wish[]
@@ -24,7 +25,7 @@ export function WishManager({
 }: WishManagerProps) {
   const markBought = useMarkWishBought()
   const deleteWish = useDeleteWish()
-  const pending = activeWishes(wishes)
+  const pending = sortWishesForTracking(activeWishes(wishes))
 
   return (
     <div className="loan-manager">
@@ -32,8 +33,12 @@ export function WishManager({
         <p className="form-hint">Paused on home while a loan is due.</p>
       )}
 
+      <p className="form-hint">
+        Check Priority for goals that matter most right now. Priority goals are tracked first.
+      </p>
+
       {pending.length > 0 && (
-        <ul className="loan-list">
+        <ul className="loan-list" aria-label="Wishlist goals">
           {pending.map((wish) => {
             const advice = adviseWish(wish, { leftover, dailyPlan })
             const saved = leftover ?? 0
@@ -54,6 +59,7 @@ export function WishManager({
                   </span>
                 </div>
                 <div className="loan-item-actions">
+                  <WishPriorityToggle wish={wish} />
                   <button
                     type="button"
                     className="btn ghost"
