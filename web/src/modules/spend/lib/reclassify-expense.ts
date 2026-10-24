@@ -18,6 +18,7 @@ export function markExpenseAsSavings(
   const existing = data.expenses.find((expense) => expense.id === id)
   if (
     !existing ||
+    existing.refundedAt ||
     existing.kind === 'self_tax' ||
     existing.category === 'self_tax' ||
     existing.kind === 'savings' ||

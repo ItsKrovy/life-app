@@ -3,6 +3,7 @@ import {
   isSavingsExpense,
   isSelfTaxExpense,
   isLoanPaymentExpense,
+  isRefundedExpense,
   type Expense,
   type RevenueEntry,
   type SelfTax,
@@ -29,9 +30,9 @@ export function selfTaxOnAmount(
 }
 
 export function isTaxableExpense(
-  e: Pick<Expense, 'kind' | 'category'>,
+  e: Pick<Expense, 'kind' | 'category' | 'refundedAt'>,
 ): boolean {
-  return !isSavingsExpense(e) && !isSelfTaxExpense(e) && !isLoanPaymentExpense(e) && e.kind !== 'reserved'
+  return !isRefundedExpense(e) && !isSavingsExpense(e) && !isSelfTaxExpense(e) && !isLoanPaymentExpense(e) && e.kind !== 'reserved'
 }
 
 export function collectSelfTax(current: SelfTax, amount: number): SelfTax {
@@ -44,20 +45,20 @@ export function applySelfTaxOnUpdate(
   current: SelfTax,
   existing: Expense,
   nextAmount: number,
-  nextMeta: Pick<Expense, 'kind' | 'category'>,
+  nextMeta: Pick<Expense, 'kind' | 'category' | 'refundedAt'>,
 ): { selfTax: SelfTax; taxedAmount?: number } {
   if (existing.taxedAmount == null) {
     return { selfTax: current, taxedAmount: undefined }
   }
   const stillTaxable = isTaxableExpense(nextMeta)
-  const oldTax = selfTaxOnAmount(existing.taxedAmount, current.rate)
+  const oldTax = isTaxableExpense(existing) ? selfTaxOnAmount(existing.taxedAmount, current.rate) : 0
   const newTax = stillTaxable ? selfTaxOnAmount(nextAmount, current.rate) : 0
   return {
     selfTax: {
       ...current,
       accrued: Math.max(0, current.accrued + newTax - oldTax),
     },
-    taxedAmount: stillTaxable ? nextAmount : undefined,
+    taxedAmount: isTaxableExpense({ ...nextMeta, refundedAt: undefined }) ? nextAmount : undefined,
   }
 }
 

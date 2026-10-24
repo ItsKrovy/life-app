@@ -16,6 +16,18 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SnapshotMergeTest {
+    @Test
+    fun fullSnapshotUpdatesRefundWithoutTreatingItAsANewExpense() {
+        val original = expense("game")
+        val refunded = original.copy(refundedAt = "2026-08-16T12:01:00Z", refundedTax = 150.0)
+        val previous = snap("2026-08-16T12:00:00Z", listOf(original), today = 1000.0)
+        val incoming = snap("2026-08-16T12:01:01Z", listOf(refunded), today = 0.0)
+        val merged = SnapshotMerge.mergeFullGet(previous, incoming)
+        assertEquals(refunded, merged.spend.expenses.single())
+        assertEquals(0.0, merged.spend.todayTotal, 0.0)
+        assertTrue(SnapshotMerge.newExpenseIds(previous.allExpenseIds(), merged).isEmpty())
+    }
+
     private fun expense(id: String, amount: Double = 1000.0, created: String = "2026-08-16T03:00:00.000Z") = Expense(
         id = id,
         amount = amount,

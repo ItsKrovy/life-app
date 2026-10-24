@@ -1,9 +1,11 @@
 import clsx from 'clsx'
 import { format, parseISO } from 'date-fns'
-import { Pencil, PiggyBank, Trash2 } from 'lucide-react'
+import { Pencil, PiggyBank, RotateCcw, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import {
   getCategory,
+  canRefundExpense,
+  isRefundedExpense,
   isReservedExpense,
   isSavingsExpense,
   isSelfTaxExpense,
@@ -15,6 +17,7 @@ import {
   useDeleteExpense,
   useMarkExpenseAsSavings,
   useSelfTax,
+  useSetExpenseRefunded,
 } from '../hooks/useFinance'
 import { isTaxableExpense, selfTaxOnAmount } from '../lib/selfTax'
 import { ExpenseForm } from './ExpenseForm'
@@ -36,6 +39,7 @@ export function ExpenseList({
 }: ExpenseListProps) {
   const del = useDeleteExpense()
   const markAsSavings = useMarkExpenseAsSavings()
+  const setRefunded = useSetExpenseRefunded()
   const { data: selfTax } = useSelfTax()
   const listCurrency = currency
   const [editing, setEditing] = useState<Expense | null>(null)
@@ -43,6 +47,7 @@ export function ExpenseList({
   const [reverseSelfTax, setReverseSelfTax] = useState(true)
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState<string>('all')
+  const [refundError, setRefundError] = useState('')
 
   const pendingTax =
     pendingDelete &&
@@ -106,6 +111,12 @@ export function ExpenseList({
           </select>
         </div>
       )}
+      {showFilters && !readOnly && (
+        <p className="muted expense-refund-help">
+          Mark returned purchases as refunded. Bank SMS updates the returned cash.
+        </p>
+      )}
+      {refundError && <p role="alert" className="expense-refund-error">{refundError}</p>}
 
       {filtered.length === 0 ? (
         <div className="empty-state">
@@ -120,6 +131,7 @@ export function ExpenseList({
             const savings = isSavingsExpense(e)
             const selfTax = isSelfTaxExpense(e)
             const loanPayment = isLoanPaymentExpense(e)
+            const refunded = isRefundedExpense(e)
             return (
               <li
                 key={e.id}
@@ -127,6 +139,7 @@ export function ExpenseList({
                   'expense-item',
                   savings && 'savings',
                   selfTax && 'self-tax',
+                  refunded && 'refunded',
                   readOnly && 'read-only',
                 )}
               >
@@ -139,6 +152,7 @@ export function ExpenseList({
                 <div className="expense-meta">
                   <div className="expense-title">
                     {e.note || cat.label}
+                    {refunded && <span className="refund-badge">Refunded</span>}
                     {reserved && <span className="savings-badge">Essential bill · Not spending</span>}
                     {e.billOccurrenceId && !reserved && <span className="self-tax-badge">Bill payment</span>}
                     {savings && (
@@ -150,7 +164,9 @@ export function ExpenseList({
                     {loanPayment && <span className="savings-badge">Loan payment · Not spending</span>}
                   </div>
                   <div className="expense-sub">
-                    {loanPayment
+                    {refunded
+                      ? `${cat.label} · excluded from spending totals`
+                      : loanPayment
                       ? 'Loan repayment · excluded from spending totals'
                       : reserved
                       ? 'Reserved Fund · excluded from spending totals'
@@ -167,7 +183,26 @@ export function ExpenseList({
                 </div>
                 {!readOnly && (
                   <div className="expense-actions">
-                    {!savings && !selfTax && !loanPayment && (
+                    {canRefundExpense(e) && (
+                      <button
+                        type="button"
+                        className={clsx('icon-btn refund-action', refunded && 'active')}
+                        role="switch"
+                        aria-checked={refunded}
+                        aria-label={`Refunded: ${e.note || cat.label}`}
+                        title={refunded ? 'Undo refund' : 'Mark as refunded'}
+                        disabled={setRefunded.isPending}
+                        onClick={() => {
+                          setRefundError('')
+                          void setRefunded.mutateAsync({ id: e.id, refunded: !refunded })
+                            .catch(() => setRefundError('Could not update the refund. Please try again.'))
+                        }}
+                      >
+                        <RotateCcw size={15} />
+                        <span>{refunded ? 'Refunded' : 'Refund'}</span>
+                      </button>
+                    )}
+                    {!savings && !selfTax && !loanPayment && !refunded && (
                       <>
                         <button
                           type="button"

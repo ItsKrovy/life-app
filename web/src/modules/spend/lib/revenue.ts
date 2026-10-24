@@ -21,7 +21,7 @@ import {
   resolveSavePercent,
   savingsReserve,
 } from './savings'
-import { liveWindowExpenses, totalInRange } from './stats'
+import { cashSpentInWindow, liveWindowExpenses, totalInRange } from './stats'
 
 /** Inclusive calendar days from `from` through `to`. 0 if `to` is before `from`. */
 export function daysInclusive(from: Date, to: Date): number {
@@ -343,7 +343,7 @@ export function survivalSnapshot(
       balance: entry.amount,
       revenue: entry.amount,
       spentThisCycle,
-      remaining: spendable - spentThisCycle,
+      remaining: spendable - cashSpentInWindow(expenses, config, spendFrom, endDate),
       awaitingBalance: true,
       awaitingRevenue: true,
       spendable,
@@ -363,7 +363,7 @@ export function survivalSnapshot(
     0,
     planningAmount(entry.amount, config) - absorbedSpend(config) - heldBillReserve(options),
   )
-  const remaining = spendable - spentThisCycle
+  const remaining = spendable - cashSpentInWindow(expenses, config, spendFrom, today)
   const dailySurvival = remaining / daysLeft
   const baselineDaily = spendable / cycleDays
   const saveThisMonth = Boolean(config.saveThisMonth)
@@ -409,7 +409,7 @@ export function recalculateHardLimit(
 ): number {
   const today = startOfDay(now)
   const from = resolveSpendFrom(config, expenses, today)
-  const spent = totalInRange(liveWindowExpenses(expenses, config), from, today)
+  const spent = cashSpentInWindow(expenses, config, from, today)
   const spendable = Math.max(0, planningAmount(amount, config) - absorbedSpend(config))
   const remaining = spendable - spent
   const pot = remaining > 0 ? remaining : spendable > 0 ? spendable : amount

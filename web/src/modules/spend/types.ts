@@ -25,6 +25,10 @@ export interface Expense {
   note: string
   date: string // yyyy-MM-dd
   createdAt: string // ISO
+  /** Full refund: excluded from spending; bank SMS still reconciles returned cash. */
+  refundedAt?: string
+  /** Unpaid self-tax reversed by this refund, restored if the refund is undone. */
+  refundedTax?: number
   /** Default spend. Savings transfers show in history but are excluded from spending totals. */
   kind?: ExpenseKind
   /** Revenue entry this savings transfer was created from. */
@@ -268,6 +272,16 @@ export function isLoanPaymentExpense(e: Pick<Expense, 'kind'>): boolean {
 /** Essential-bill charge. Counts as cash that left, not as spending-limit use. */
 export function isReservedExpense(e: Pick<Expense, 'kind'>): boolean {
   return e.kind === 'reserved'
+}
+
+export function isRefundedExpense(e: Pick<Expense, 'refundedAt'>): boolean {
+  return Boolean(e.refundedAt)
+}
+
+/** Transfers and bill receipts have their own reversal flows. */
+export function canRefundExpense(e: Expense): boolean {
+  return !isSavingsExpense(e) && !isSelfTaxExpense(e) &&
+    !isLoanPaymentExpense(e) && !isReservedExpense(e) && !e.billOccurrenceId
 }
 
 export function createDefaultAppData(): AppData {

@@ -186,7 +186,7 @@ private fun ExpenseRow(
                 color = colors.text,
                 fontWeight = FontWeight.Medium,
             )
-            val kind = when (expense.kind) {
+            val kind = if (expense.refundedAt != null) " · refunded · not spending" else when (expense.kind) {
                 "savings" -> " · savings transfer · not spending"
                 "self_tax" -> " · self-tax · not spending"
                 "loan" -> " · loan payment · not spending"

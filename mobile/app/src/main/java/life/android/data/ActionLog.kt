@@ -84,6 +84,7 @@ object ActionLog {
     fun typeEmoji(type: String): String = when (type) {
         "expense_added" -> "➕"
         "expense_updated" -> "✏️"
+        "expense_refunded", "expense_refund_undone" -> "↺"
         "expense_deleted", "savings_deleted", "self_tax_deleted", "loan_deleted", "wish_deleted" -> "🗑️"
         "savings_added" -> "🏦"
         "self_tax_paid", "self_tax_cleared" -> "⚡"
@@ -142,8 +143,9 @@ object ActionLog {
         entries.forEach { row ->
             val amount = row.amounts?.amount ?: 0.0
             when (row.type) {
-                "expense_added" -> spent += amount
-                "expense_deleted" -> spent -= amount
+                "expense_added" -> spent += row.amounts?.spent ?: amount
+                "expense_deleted" -> spent -= row.amounts?.spent ?: amount
+                "expense_updated", "expense_refunded", "expense_refund_undone" -> spent += row.amounts?.spent ?: 0.0
                 "savings_added" -> saved += amount
                 "savings_deleted" -> saved -= amount
                 "self_tax_paid" -> selfTax += amount

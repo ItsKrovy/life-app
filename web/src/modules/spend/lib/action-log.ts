@@ -4,6 +4,7 @@ import {
   isSavingsExpense,
   isSelfTaxExpense,
   isLoanPaymentExpense,
+  isRefundedExpense,
   type AppData,
   type CycleArchive,
   type Expense,
@@ -24,6 +25,8 @@ export type ActionLogSource = "ui" | "sms" | "cron" | "api" | "system";
 export type ActionLogType =
   | "expense_added"
   | "expense_updated"
+  | "expense_refunded"
+  | "expense_refund_undone"
   | "expense_deleted"
   | "savings_added"
   | "savings_deleted"
@@ -98,6 +101,8 @@ export type DiffLogContext = {
 const LOG_TYPES = new Set<ActionLogType>([
   "expense_added",
   "expense_updated",
+  "expense_refunded",
+  "expense_refund_undone",
   "expense_deleted",
   "savings_added",
   "savings_deleted",
@@ -171,6 +176,7 @@ function expenseSig(expense: Expense): string {
     expense.date,
     expense.kind ?? "",
     expense.smsKey ?? "",
+    expense.refundedAt ?? "",
   ].join("|");
 }
 
@@ -186,7 +192,7 @@ function isEmptyAppData(data: AppData): boolean {
 }
 
 function consumeAmount(expense: Expense): number {
-  if (isSavingsExpense(expense) || isSelfTaxExpense(expense) || isLoanPaymentExpense(expense)) return 0;
+  if (isRefundedExpense(expense) || isSavingsExpense(expense) || isSelfTaxExpense(expense) || isLoanPaymentExpense(expense)) return 0;
   return Math.round(expense.amount);
 }
 
@@ -210,7 +216,7 @@ function archiveAmounts(archive: CycleArchive): {
     (archive.revenue.entries ?? []).map((e) => Math.round(e.amount)),
   );
   const expenseCount = archive.expenses.filter(
-    (e) => !isSavingsExpense(e) && !isSelfTaxExpense(e) && !isLoanPaymentExpense(e),
+    (e) => !isRefundedExpense(e) && !isSavingsExpense(e) && !isSelfTaxExpense(e) && !isLoanPaymentExpense(e),
   ).length;
   return { spent, saved, selfTax, salary, expenseCount };
 }
@@ -234,7 +240,7 @@ function compactAmounts(
     keyof ActionLogAmounts,
     number | undefined,
   ][]) {
-    if (typeof value === "number" && Number.isFinite(value) && value !== 0) {
+    if (typeof value === "number" && Number.isFinite(value) && (value !== 0 || key === "spent")) {
       next[key] = Math.round(value);
     }
   }
@@ -316,7 +322,7 @@ function addedExpenseLog(
     detail: describeExpense(expense),
     amounts: {
       amount: expense.amount,
-      spent: expense.amount,
+      spent: consumeAmount(expense),
       selfTax: taxDelta || undefined,
     },
     meta: {
@@ -371,7 +377,7 @@ function deletedExpenseLog(
     cycleId: ctx.cycleId,
     title: "Expense deleted",
     detail: describeExpense(expense),
-    amounts: { amount: expense.amount, spent: expense.amount },
+    amounts: { amount: expense.amount, spent: consumeAmount(expense) },
     meta: {
       expenseId: expense.id,
       category: expense.category,
@@ -506,21 +512,29 @@ export function diffActionLogs(
     const before = prevExpenses.get(expense.id);
     if (!before || expenseSig(before) === expenseSig(expense)) continue;
     const kind = expenseLogKind(expense);
+    const refundChanged = isRefundedExpense(before) !== isRefundedExpense(expense);
+    const refunded = isRefundedExpense(expense);
     logs.push(
       entry({
-        id: `expense-updated:${expense.id}:${expenseSig(expense)}`,
+        id: refundChanged
+          ? `expense-refund:${expense.id}:${refunded ? 'on' : 'off'}:${expense.refundedAt ?? before.refundedAt}`
+          : `expense-updated:${expense.id}:${expenseSig(expense)}`,
         at,
-        type: "expense_updated",
+        type: refundChanged
+          ? refunded ? "expense_refunded" : "expense_refund_undone"
+          : "expense_updated",
         source,
         cycleId: nextCycleId,
         title:
-          kind === "savings"
+          refundChanged
+            ? refunded ? "Expense refunded" : "Expense refund undone"
+            : kind === "savings"
             ? "Savings transfer updated"
             : kind === "self_tax"
               ? "Self-tax updated"
               : "Expense updated",
         detail: describeExpense(expense),
-        amounts: { amount: expense.amount },
+        amounts: { amount: expense.amount, spent: consumeAmount(expense) - consumeAmount(before) },
         meta: {
           expenseId: expense.id,
           category: expense.category,
@@ -994,8 +1008,11 @@ function runningAmounts(entries: ActionLogEntry[]): ActionLogAmounts {
   let saved = 0;
   let selfTax = 0;
   for (const row of entries) {
-    if (row.type === "expense_added") spent += row.amounts?.amount ?? 0;
-    if (row.type === "expense_deleted") spent -= row.amounts?.amount ?? 0;
+    if (row.type === "expense_added") spent += row.amounts?.spent ?? row.amounts?.amount ?? 0;
+    if (row.type === "expense_deleted") spent -= row.amounts?.spent ?? row.amounts?.amount ?? 0;
+    if (row.type === "expense_updated" || row.type === "expense_refunded" || row.type === "expense_refund_undone") {
+      spent += row.amounts?.spent ?? 0;
+    }
     if (row.type === "savings_added") saved += row.amounts?.amount ?? 0;
     if (row.type === "savings_deleted") saved -= row.amounts?.amount ?? 0;
     if (row.type === "self_tax_paid") selfTax += row.amounts?.amount ?? 0;

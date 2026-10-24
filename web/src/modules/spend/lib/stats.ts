@@ -16,6 +16,7 @@ import {
   subMonths,
 } from 'date-fns'
 import {
+  isRefundedExpense,
   isReservedExpense,
   isLoanPaymentExpense,
   isSavingsExpense,
@@ -28,10 +29,29 @@ import {
  * Transfers and loan payments stay in history but never use spending limits.
  */
 export function spendingExpenses(expenses: Expense[]): Expense[] {
+  return cashExpenses(expenses).filter((e) => !isRefundedExpense(e))
+}
+
+/** Original cash debits remain until the bank reports the returned money. */
+function cashExpenses(expenses: Expense[]): Expense[] {
   return expenses.filter((e) => {
     if (isSavingsExpense(e) || isSelfTaxExpense(e) || isLoanPaymentExpense(e)) return false
     return true
   })
+}
+
+/** Cash used by the live window, including purchases marked refunded. */
+export function cashSpentInWindow(
+  expenses: Expense[],
+  config: { spendFrom?: string; countSpendAfter?: string },
+  start: Date,
+  end: Date,
+): number {
+  return sum(cashExpenses(expenses).filter((e) => {
+    if (config.spendFrom && e.date < config.spendFrom) return false
+    if (config.countSpendAfter && (!e.createdAt || e.createdAt <= config.countSpendAfter)) return false
+    return isWithinInterval(parseISO(e.date), { start, end })
+  }).map((e) => e.amount))
 }
 
 /** Cash that counts against the daily spending limit. Essential bill charges do not. */

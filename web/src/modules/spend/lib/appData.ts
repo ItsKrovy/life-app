@@ -5,6 +5,7 @@ import {
   DEFAULT_PAYDAY,
   DEFAULT_SAVE_PERCENT,
   isTrackingEnabled,
+  canRefundExpense,
   type AppData,
   type AppSettings,
   type Budget,
@@ -300,6 +301,8 @@ export function dedupeExpenses(expenses: Expense[]): Expense[] {
 }
 
 function normalizeExpense(raw: Expense): Expense {
+  const refundedAt = canRefundExpense(raw) && typeof raw.refundedAt === 'string' &&
+    Number.isFinite(Date.parse(raw.refundedAt)) ? raw.refundedAt : undefined
   const isSelfTax = raw.kind === 'self_tax' || raw.category === 'self_tax'
   const isReserved = !isSelfTax && raw.kind === 'reserved'
   const isLoan = raw.kind === 'loan'
@@ -312,6 +315,10 @@ function normalizeExpense(raw: Expense): Expense {
       : undefined
   return {
     ...raw,
+    refundedAt,
+    refundedTax: refundedAt && typeof raw.refundedTax === 'number' &&
+      Number.isFinite(raw.refundedTax) && raw.refundedTax >= 0
+      ? Math.round(raw.refundedTax) : undefined,
     kind: isSelfTax
       ? 'self_tax'
       : isReserved

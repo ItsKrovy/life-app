@@ -743,6 +743,35 @@ select:focus {
   color: var(--accent);
 }
 
+.icon-btn.refund-action {
+  display: inline-flex;
+  justify-content: center;
+  gap: 0.3rem;
+  width: auto;
+  padding: 0 0.5rem;
+  font-size: 0.75rem;
+}
+
+.icon-btn.refund-action:hover,
+.icon-btn.refund-action.active {
+  background: rgba(20, 184, 166, 0.15);
+  color: var(--accent);
+}
+
+.expense-refund-help {
+  font-size: 0.78rem;
+  margin: 0 0 0.85rem;
+}
+
+.expense-refund-error {
+  color: var(--bad);
+}
+
+.expense-item.refunded .expense-amount {
+  color: var(--text-soft);
+  text-decoration: line-through;
+}
+
 /* Expense list */
 .list-filters {
   display: grid;
@@ -1531,7 +1560,8 @@ select:focus {
   color: var(--accent);
 }
 
-.savings-badge {
+.savings-badge,
+.refund-badge {
   display: inline-block;
   font-size: 0.62rem;
   font-weight: 700;

@@ -17,7 +17,7 @@ import {
   isTaxableExpense,
   resolveSelfTax,
 } from "./selfTax";
-import { liveWindowExpenses, totalInRange } from "./stats";
+import { cashSpentInWindow } from "./stats";
 
 export function addExpense(
   data: AppData,
@@ -126,8 +126,9 @@ export function retargetStartBalance(
   if (end && end < today) return data;
 
   const from = resolveSpendFrom(data.revenue, data.expenses, today);
-  const spent = totalInRange(
-    liveWindowExpenses(data.expenses, data.revenue),
+  const spent = cashSpentInWindow(
+    data.expenses,
+    data.revenue,
     from,
     today,
   );

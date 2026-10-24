@@ -172,15 +172,20 @@ function mergeSelfTax(
   return {
     rate,
     accrued: Math.max(0, mergeAdditiveNumber(
-      args.base.selfTax.accrued + settledTotal(args.base.expenses),
-      args.local.selfTax.accrued + settledTotal(args.local.expenses),
-      args.remote.selfTax.accrued + settledTotal(args.remote.expenses),
-    ) - settledTotal(expenses)),
+      args.base.selfTax.accrued + settledTotal(args.base.expenses) + refundedTaxTotal(args.base.expenses),
+      args.local.selfTax.accrued + settledTotal(args.local.expenses) + refundedTaxTotal(args.local.expenses),
+      args.remote.selfTax.accrued + settledTotal(args.remote.expenses) + refundedTaxTotal(args.remote.expenses),
+    ) - settledTotal(expenses) - refundedTaxTotal(expenses)),
   };
 }
 
 function settledTotal(expenses: Expense[]): number {
   return expenses.reduce((sum, e) => sum + (e.selfTaxSettled ?? 0), 0);
+}
+
+// Two devices refunding the same purchase must reverse its tax only once.
+function refundedTaxTotal(expenses: Expense[]): number {
+  return expenses.reduce((sum, e) => sum + (e.refundedAt ? e.refundedTax ?? 0 : 0), 0);
 }
 
 export function mergeAppData(args: MergeArgs<AppData>): AppData {

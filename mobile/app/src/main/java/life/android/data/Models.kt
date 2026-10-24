@@ -97,6 +97,8 @@ data class Expense(
     val revenueEntryId: String? = null,
     val taxedAmount: Double? = null,
     val smsKey: String? = null,
+    val refundedAt: String? = null,
+    val refundedTax: Double? = null,
 )
 
 @Serializable

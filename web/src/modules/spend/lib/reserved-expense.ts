@@ -21,6 +21,7 @@ function sameCharge(expense: Expense, charge: EssentialCharge): boolean {
   return (
     !isSavingsExpense(expense) &&
     !isSelfTaxExpense(expense) &&
+    !expense.refundedAt &&
     !expense.billOccurrenceId &&
     Math.round(expense.amount) === Math.round(charge.amount) &&
     expense.date === charge.date

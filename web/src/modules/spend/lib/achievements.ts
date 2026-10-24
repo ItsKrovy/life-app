@@ -13,6 +13,7 @@ import {
   DEFAULT_SELF_TAX_RATE,
   isSavingsExpense,
   isSelfTaxExpense,
+  isRefundedExpense,
   type AppData,
   type CategoryId,
   type CycleArchive,
@@ -118,7 +119,7 @@ function dayKey(date: Date): string {
 }
 
 function consumeExpenses(expenses: Expense[]): Expense[] {
-  return expenses.filter((e) => !isSavingsExpense(e) && !isSelfTaxExpense(e))
+  return expenses.filter((e) => !isRefundedExpense(e) && !isSavingsExpense(e) && !isSelfTaxExpense(e))
 }
 
 function wallClock(
