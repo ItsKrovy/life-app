@@ -5,6 +5,10 @@ import { statusStore } from "./lib/store";
 import { useHeaterStatus } from "./indicator";
 import { heaterDayStart, type HeaterSchedule } from "./lib/schedule";
 import { HeaterDailySummary } from "./daily-summary";
+import { DailySchedulePeriods, RepeatingSchedulePeriods } from "./schedule-periods";
+function sortedPeriods(periods: HeaterSchedule["periods"]) {
+  return [...periods].sort((a, b) => a.start.localeCompare(b.start));
+}
 function localInput(iso: string | null) {
   const date = iso ? new Date(iso) : new Date();
   return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
@@ -20,20 +24,25 @@ export function StatusPage() {
           {status.nextAt && <p className="text-sm text-muted-foreground">{status.on ? "Turns off" : "Turns on"} at {new Date(status.nextAt).toLocaleString(undefined, { timeZone: "Asia/Ulaanbaatar" })} (Ulaanbaatar)</p>}
           <p className="mt-2 text-sm text-muted-foreground">Based on the schedule you save. This does not control or read the heater.</p></div>
         {now !== null && <HeaterDailySummary schedule={schedule} dayStart={heaterDayStart(now)} />}
-        <ScheduleForm key={schedule.updatedAt} schedule={schedule} />
+        <ScheduleForm key={schedule.updatedAt} schedule={schedule} now={now} />
       </section>
     </DataBoundary>
   </div>;
 }
-function ScheduleForm({ schedule }: { schedule: HeaterSchedule }) {
+function ScheduleForm({ schedule, now }: { schedule: HeaterSchedule; now: number | null }) {
   const [mode, setMode] = useState(schedule.mode);
-  const [periods, setPeriods] = useState(schedule.periods);
-  const [start, setStart] = useState(localInput(schedule.startsAt));
+  const [periods, setPeriods] = useState(() => sortedPeriods(schedule.periods));
+  const [start, setStart] = useState(() => localInput(schedule.startsAt));
   const [interval, setIntervalValue] = useState(String(schedule.intervalMinutes - schedule.onMinutes));
   const [duration, setDuration] = useState(String(schedule.onMinutes));
   const [enabled, setEnabled] = useState(schedule.enabled);
   const [error, setError] = useState("");
   const storage = useSyncExternalStore(statusStore.subscribeStorage, statusStore.getStorage, statusStore.getServerStorage);
+  const savedPeriods = sortedPeriods(schedule.periods);
+  const unchanged = enabled === schedule.enabled && mode === schedule.mode && (mode === "daily"
+    ? periods.length === savedPeriods.length && periods.every((p, i) => p.start === savedPeriods[i].start && p.end === savedPeriods[i].end)
+    : schedule.startsAt !== null && start === localInput(schedule.startsAt) && Number(duration) === schedule.onMinutes && Number(interval) + Number(duration) === schedule.intervalMinutes);
+  const live = unchanged && schedule.enabled;
   return <form className="space-y-4" onSubmit={(event) => {
     event.preventDefault();
     const on = Number(duration), every = Number(interval) + on, timestamp = new Date(start).getTime();
@@ -50,11 +59,7 @@ function ScheduleForm({ schedule }: { schedule: HeaterSchedule }) {
     <label className="block space-y-2"><span>Schedule type</span><select className="heater-input" value={mode} onChange={e => setMode(e.target.value as HeaterSchedule["mode"])}><option value="daily">Daily timer toggles</option><option value="repeat">Repeating ON / OFF cycle</option></select></label>
     {mode === "daily" ? <div className="space-y-3">
       <p className="text-sm text-muted-foreground">Add the ON and OFF times shown on your mechanical timer. Times use Asia/Ulaanbaatar and repeat daily. An OFF time earlier than ON continues overnight.</p>
-      {periods.map((period, index) => <div key={index} className="flex flex-wrap items-end gap-3">
-        <label className="flex-1">ON<input aria-label={`Range ${index + 1} ON time`} className="heater-input" type="time" required value={period.start} onChange={e => setPeriods(items => items.map((p, i) => i === index ? { ...p, start: e.target.value } : p))} /></label>
-        <label className="flex-1">OFF<input aria-label={`Range ${index + 1} OFF time`} className="heater-input" type="time" required value={period.end} onChange={e => setPeriods(items => items.map((p, i) => i === index ? { ...p, end: e.target.value } : p))} /></label>
-        <button type="button" className="px-2 py-3 text-sm" aria-label={`Remove range ${index + 1}`} onClick={() => setPeriods(items => items.filter((_, i) => i !== index))}>Remove</button>
-      </div>)}
+      <DailySchedulePeriods periods={periods} now={now} live={live} onChange={setPeriods} />
       <button type="button" className="rounded-lg border px-3 py-2 text-sm" onClick={() => setPeriods(items => [...items, { start: "", end: "" }])}>Add ON period</button>
       <p className="text-sm text-muted-foreground">Outside these ranges, the heater is OFF.</p>
     </div> : <>
@@ -64,7 +69,9 @@ function ScheduleForm({ schedule }: { schedule: HeaterSchedule }) {
       <label className="space-y-2"><span>Stay ON for (minutes)</span><input className="heater-input" type="number" min="1" max="10079" required value={duration} onChange={e => setDuration(e.target.value)} /></label>
     </div>
     <p className="text-sm text-muted-foreground">Default: ON for 30 minutes, then OFF for 2 hours 30 minutes. The cycle repeats continuously across midnight.</p>
+    {schedule.mode === "repeat" && <RepeatingSchedulePeriods schedule={schedule} now={now} live={live} />}
     </>}
+    {!unchanged && <p className="text-sm text-muted-foreground">Save changes to update the live indicator.</p>}
     <button type="submit" className="v2-primary-button" disabled={storage.status === "conflict"}>Save schedule</button>
     {error && <p role="alert" className="text-red-500">{error}</p>}
     <p className="text-sm text-muted-foreground" role="status">{storage.status === "synced" ? "Schedule synced" : storage.status === "syncing" ? "Saving…" : storage.error ?? "Saved on this device · sync pending."}</p>

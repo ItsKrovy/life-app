@@ -5,7 +5,7 @@ import { defaultSchedule, type HeaterSchedule } from "../src/modules/status/lib/
 
 test.use({ timezoneId: "America/New_York" });
 
-test("heater totals and OFF gaps follow saved ranges, repeat cycles and local midnight", async ({ context, page }) => {
+test("heater rows show inline OFF gaps and a live current period across cycles and local midnight", async ({ context, page }) => {
   await context.addCookies([{ name: "life_session", value: createHash("sha256").update("mnt-session-v1:fixture-password").digest("hex"), url: "http://127.0.0.1:3102", httpOnly: true }]);
   let cloud: HeaterSchedule = { ...defaultSchedule(), updatedAt: "2026-09-29T00:00:00Z", periods: [
     { start: "23:45", end: "00:15" }, { start: "00:00", end: "00:30" }, { start: "07:10", end: "08:05" },
@@ -38,34 +38,80 @@ test("heater totals and OFF gaps follow saved ranges, repeat cycles and local mi
   const summary = page.getByRole("region", { name: "Daily heater summary" });
   await expect(summary).toContainText("1h 40min");
   await expect(summary).toContainText("22h 20min");
-  const timetable = summary.getByRole("list");
-  await expect(timetable.getByRole("listitem")).toHaveCount(5);
-  await expect(timetable.getByRole("listitem").nth(1)).toHaveText("OFF00:30–07:106h 40min");
+  await expect(summary.getByRole("list")).toHaveCount(0);
+  const timetable = page.getByRole("list", { name: "Daily heater schedule" });
+  await expect(timetable.getByRole("listitem")).toHaveCount(3);
+  await expect(timetable.getByRole("group", { name: "OFF gap" })).toHaveCount(2);
+  await expect(timetable.getByRole("listitem").first().getByRole("group", { name: "OFF gap" })).toHaveText("OFF00:30–07:106h 40min");
+  const active = page.locator('[aria-current="time"]');
+  await expect(active).toHaveCount(1);
+  await expect(active).toContainText("08:05–23:45");
+  await expect(active).toContainText("Right now");
   expect(writes).toBe(0);
 
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: test.info().outputPath(`heater-${width}.png`), fullPage: true });
   }
-  await page.getByLabel("Range 3 OFF time").fill("08:35");
+  await page.getByRole("button", { name: "Use light theme", exact: true }).click();
+  await page.screenshot({ path: test.info().outputPath("heater-light.png"), fullPage: true });
+  await page.getByRole("button", { name: "Use dark theme", exact: true }).click();
+  // The local clock moves the marker at the exact ON/OFF boundary without saving.
+  await page.clock.setSystemTime(new Date("2026-09-29T07:09:59+08:00"));
+  await page.clock.runFor(1000);
+  await expect(active).toHaveCount(1);
+  await expect(active.getByLabel("Range 2 ON time")).toHaveValue("07:10");
+  await page.clock.setSystemTime(new Date("2026-09-29T08:04:59+08:00"));
+  await page.clock.runFor(1000);
+  await expect(active).toContainText("08:05–23:45");
+  await page.clock.setSystemTime(new Date("2026-09-29T12:00:00+08:00"));
+  await page.clock.runFor(1000);
+  expect(writes).toBe(0);
+
+  await page.getByLabel("Range 2 OFF time").fill("08:35");
   await expect(summary).toContainText("1h 40min");
+  await expect(active).toHaveCount(0);
+  await expect(timetable.getByRole("group", { name: "OFF gap" }).last()).toContainText("08:35–23:45");
   await page.getByRole("button", { name: "Save schedule", exact: true }).click();
   await expect(summary).toContainText("2h 10min");
+  await expect(active).toContainText("08:35–23:45");
   await page.clock.runFor(600);
   await expect.poll(() => writes).toBe(1);
   await page.reload();
   await expect(summary).toContainText("2h 10min");
+
+  // One remaining run has a single continuous OFF gap through midnight.
+  await page.getByRole("button", { name: "Remove range 3", exact: true }).click();
+  await page.getByRole("button", { name: "Remove range 1", exact: true }).click();
+  await expect(timetable.getByRole("group", { name: "OFF gap" })).toHaveText("OFF08:35–07:10 (next day)22h 35min");
+  await page.getByRole("button", { name: "Save schedule", exact: true }).click();
+  await expect(active).toContainText("08:35–07:10 (next day)");
+  await page.clock.runFor(600);
+  await expect.poll(() => writes).toBe(2);
 
   // A new repeating cycle starts at 23:45 Ulaanbaatar, 11:45 on this device.
   await page.getByLabel("Schedule type").selectOption("repeat");
   await page.getByLabel(/Known ON start time/).fill("2026-09-29T11:45");
   await page.getByRole("button", { name: "Save schedule", exact: true }).click();
   await expect(summary.locator("dd").first()).toHaveText("15min");
+  const cycles = page.getByRole("list", { name: "Today's heater timetable" });
+  await expect(cycles).toContainText("23:45–24:00");
+  await expect(active).toContainText("OFF");
   await page.clock.runFor(600);
-  await expect.poll(() => writes).toBe(2);
+  await expect.poll(() => writes).toBe(3);
   await page.clock.fastForward(12 * 60 * 60 * 1000);
   await expect(summary.locator("dd").first()).toHaveText("4h");
   await expect(summary).toContainText("Sep 30, 2026");
-  expect(writes).toBe(2);
+  await expect(active).toContainText("ON");
+  await expect(active).toContainText("00:00–00:15");
+  expect(writes).toBe(3);
+
+  await page.getByLabel("Enable schedule").uncheck();
+  await page.getByRole("button", { name: "Save schedule", exact: true }).click();
+  await expect(active).toHaveCount(0);
+  await expect(summary.locator("dd").first()).toHaveText("0min");
+  await page.clock.runFor(600);
+  await expect.poll(() => writes).toBe(4);
   expect(errors).toEqual([]);
 });

@@ -1,0 +1,99 @@
+import { useMemo } from "react";
+import { defaultSchedule, heaterDayStart, heaterDaySummary, type HeaterSchedule } from "./lib/schedule";
+
+function duration(minutes: number) {
+  const rounded = Math.round(minutes);
+  const hours = Math.floor(rounded / 60), remaining = rounded % 60;
+  return hours ? `${hours}h${remaining ? ` ${remaining}min` : ""}` : `${remaining}min`;
+}
+
+function time(minutes: number) {
+  const rounded = Math.round(minutes);
+  return `${String(Math.floor(rounded / 60)).padStart(2, "0")}:${String(rounded % 60).padStart(2, "0")}`;
+}
+
+function minuteOf(value: string) {
+  return /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value) ? Number(value.slice(0, 2)) * 60 + Number(value.slice(3)) : NaN;
+}
+
+function containsMinute(start: number, end: number, current: number | null) {
+  if (current === null || start === end) return false;
+  return start < end ? current >= start && current < end : current >= start || current < end;
+}
+
+function RightNow() {
+  return <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2 py-1 text-xs font-semibold text-emerald-400">
+    <span aria-hidden="true" className="size-2 rounded-full bg-emerald-500" />Right now
+  </span>;
+}
+
+const activeClass = "border-emerald-500 bg-emerald-500/10";
+
+export function DailySchedulePeriods({ periods, now, live, onChange }: {
+  periods: HeaterSchedule["periods"];
+  now: number | null;
+  live: boolean;
+  onChange: (periods: HeaterSchedule["periods"]) => void;
+}) {
+  const gaps = useMemo(() => {
+    // Use the merged schedule so overlaps never create a false OFF gap.
+    const off = heaterDaySummary({ ...defaultSchedule(), periods }, 0)?.periods.filter(period => !period.on) ?? [];
+    const first = off[0], last = off.at(-1);
+    if (off.length > 1 && first.start === 0 && last?.end === 1440) {
+      off.splice(0, 1);
+      off.splice(-1, 1, { start: last.start, end: first.end + 1440, on: false });
+    }
+    return new Map(off.map(gap => {
+      const index = periods.findIndex(period => Number.isFinite(minuteOf(period.start)) && minuteOf(period.end) === gap.start % 1440 && period.start !== period.end);
+      return [index, gap];
+    }));
+  }, [periods]);
+  const current = live && now !== null ? (now - heaterDayStart(now)) / 60000 : null;
+  return <ol aria-label="Daily heater schedule" className="space-y-3">
+    {periods.map((period, index) => {
+      const start = minuteOf(period.start), end = minuteOf(period.end);
+      const valid = Number.isFinite(start) && Number.isFinite(end) && start !== end;
+      const active = valid && containsMinute(start, end, current);
+      const gap = gaps.get(index);
+      const gapActive = gap && containsMinute(gap.start % 1440, gap.end % 1440, current);
+      return <li key={index} className="space-y-3">
+        <div aria-current={active ? "time" : undefined} className={`space-y-3 rounded-xl border p-3 ${active ? activeClass : ""}`}>
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="font-semibold text-amber-600 dark:text-amber-400">ON</span>
+            {valid && <span className="text-muted-foreground tabular-nums">{duration((end - start + 1440) % 1440)}{end < start ? " · overnight" : ""}</span>}
+            {active && <RightNow />}
+            <button type="button" className="ml-auto px-2 py-2 text-sm" aria-label={`Remove range ${index + 1}`} onClick={() => onChange(periods.filter((_, i) => i !== index))}>Remove</button>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="min-w-0">ON<input aria-label={`Range ${index + 1} ON time`} className="heater-input" type="time" required value={period.start} onChange={e => onChange(periods.map((p, i) => i === index ? { ...p, start: e.target.value } : p))} /></label>
+            <label className="min-w-0">OFF<input aria-label={`Range ${index + 1} OFF time`} className="heater-input" type="time" required value={period.end} onChange={e => onChange(periods.map((p, i) => i === index ? { ...p, end: e.target.value } : p))} /></label>
+          </div>
+        </div>
+        {gap && <div role="group" aria-label="OFF gap" aria-current={gapActive ? "time" : undefined} className={`flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border px-3 py-2 text-sm ${gapActive ? activeClass : "border-dashed text-muted-foreground"}`}>
+          <span className="font-semibold">OFF</span>
+          <span className="tabular-nums">{time(gap.start)}–{time(gap.end % 1440)}{gap.end >= 1440 ? " (next day)" : ""}</span>
+          {gapActive && <RightNow />}
+          <span className="ml-auto tabular-nums">{duration(gap.end - gap.start)}</span>
+        </div>}
+      </li>;
+    })}
+  </ol>;
+}
+
+export function RepeatingSchedulePeriods({ schedule, now, live }: { schedule: HeaterSchedule; now: number | null; live: boolean }) {
+  const dayStart = now === null ? null : heaterDayStart(now);
+  const summary = useMemo(() => dayStart === null ? null : heaterDaySummary(schedule, dayStart), [schedule, dayStart]);
+  if (!summary || now === null) return null;
+  const current = live ? (now - summary.dayStart) / 60000 : null;
+  return <ol aria-label="Today's heater timetable" className="space-y-2">
+    {summary.periods.map(period => {
+      const active = containsMinute(period.start, period.end, current);
+      return <li key={period.start} aria-current={active ? "time" : undefined} className={`flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border px-3 py-2 text-sm ${active ? activeClass : ""}`}>
+        <span className={`w-9 font-semibold ${period.on ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground"}`}>{period.on ? "ON" : "OFF"}</span>
+        <span className="tabular-nums">{time(period.start)}–{time(period.end)}</span>
+        {active && <RightNow />}
+        <span className="ml-auto text-muted-foreground tabular-nums">{duration(period.end - period.start)}</span>
+      </li>;
+    })}
+  </ol>;
+}
