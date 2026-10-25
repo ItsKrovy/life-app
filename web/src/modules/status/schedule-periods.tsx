@@ -21,10 +21,19 @@ function containsMinute(start: number, end: number, current: number | null) {
   return start < end ? current >= start && current < end : current >= start || current < end;
 }
 
-function RightNow() {
-  return <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2 py-1 text-xs font-semibold text-emerald-400">
-    <span aria-hidden="true" className="size-2 rounded-full bg-emerald-500" />Right now
-  </span>;
+function PeriodProgress({ start, end, current, label }: { start: number; end: number; current: number; label: string }) {
+  const total = end > start ? end - start : end - start + 1440;
+  const elapsed = Math.min(total, Math.max(0, current - start + (current < start ? 1440 : 0)));
+  const percent = elapsed / total * 100;
+  const remaining = duration(Math.ceil(total - elapsed));
+  return <div className="basis-full space-y-2">
+    <div className="flex items-center justify-between gap-3 text-xs font-medium text-emerald-400">
+      <span>Right now</span><span className="tabular-nums">{remaining} left</span>
+    </div>
+    <div role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(percent)} aria-valuetext={`${Math.round(percent)}% elapsed, ${remaining} left`} className="h-2 overflow-hidden rounded-full bg-emerald-500/15">
+      <div className="h-full rounded-full bg-emerald-500 transition-[width] duration-700 motion-reduce:transition-none" style={{ width: `${percent}%` }} />
+    </div>
+  </div>;
 }
 
 const activeClass = "border-emerald-500 bg-emerald-500/10";
@@ -61,19 +70,19 @@ export function DailySchedulePeriods({ periods, now, live, onChange }: {
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <span className="font-semibold text-amber-600 dark:text-amber-400">ON</span>
             {valid && <span className="text-muted-foreground tabular-nums">{duration((end - start + 1440) % 1440)}{end < start ? " · overnight" : ""}</span>}
-            {active && <RightNow />}
             <button type="button" className="ml-auto px-2 py-2 text-sm" aria-label={`Remove range ${index + 1}`} onClick={() => onChange(periods.filter((_, i) => i !== index))}>Remove</button>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <label className="min-w-0">ON<input aria-label={`Range ${index + 1} ON time`} className="heater-input" type="time" required value={period.start} onChange={e => onChange(periods.map((p, i) => i === index ? { ...p, start: e.target.value } : p))} /></label>
             <label className="min-w-0">OFF<input aria-label={`Range ${index + 1} OFF time`} className="heater-input" type="time" required value={period.end} onChange={e => onChange(periods.map((p, i) => i === index ? { ...p, end: e.target.value } : p))} /></label>
           </div>
+          {active && current !== null && <PeriodProgress start={start} end={end} current={current} label="Current ON period" />}
         </div>
         {gap && <div role="group" aria-label="OFF gap" aria-current={gapActive ? "time" : undefined} className={`flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border px-3 py-2 text-sm ${gapActive ? activeClass : "border-dashed text-muted-foreground"}`}>
           <span className="font-semibold">OFF</span>
           <span className="tabular-nums">{time(gap.start)}–{time(gap.end % 1440)}{gap.end >= 1440 ? " (next day)" : ""}</span>
-          {gapActive && <RightNow />}
           <span className="ml-auto tabular-nums">{duration(gap.end - gap.start)}</span>
+          {gapActive && current !== null && <PeriodProgress start={gap.start} end={gap.end} current={current} label="Current OFF gap" />}
         </div>}
       </li>;
     })}
@@ -85,14 +94,21 @@ export function RepeatingSchedulePeriods({ schedule, now, live }: { schedule: He
   const summary = useMemo(() => dayStart === null ? null : heaterDaySummary(schedule, dayStart), [schedule, dayStart]);
   if (!summary || now === null) return null;
   const current = live ? (now - summary.dayStart) / 60000 : null;
+  const elapsed = (now - Date.parse(schedule.startsAt!)) / 60000;
+  const phase = elapsed >= 0 ? elapsed % schedule.intervalMinutes : null;
   return <ol aria-label="Today's heater timetable" className="space-y-2">
     {summary.periods.map(period => {
       const active = containsMinute(period.start, period.end, current);
       return <li key={period.start} aria-current={active ? "time" : undefined} className={`flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border px-3 py-2 text-sm ${active ? activeClass : ""}`}>
         <span className={`w-9 font-semibold ${period.on ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground"}`}>{period.on ? "ON" : "OFF"}</span>
         <span className="tabular-nums">{time(period.start)}–{time(period.end)}</span>
-        {active && <RightNow />}
         <span className="ml-auto text-muted-foreground tabular-nums">{duration(period.end - period.start)}</span>
+        {active && current !== null && <PeriodProgress
+          start={phase === null ? period.start : period.on ? 0 : schedule.onMinutes}
+          end={phase === null ? period.end : period.on ? schedule.onMinutes : schedule.intervalMinutes}
+          current={phase ?? current}
+          label={period.on ? "Current ON period" : "Current OFF gap"}
+        />}
       </li>;
     })}
   </ol>;

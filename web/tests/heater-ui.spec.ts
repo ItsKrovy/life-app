@@ -47,6 +47,9 @@ test("heater rows show inline OFF gaps and a live current period across cycles a
   await expect(active).toHaveCount(1);
   await expect(active).toContainText("08:05–23:45");
   await expect(active).toContainText("Right now");
+  const progress = page.getByRole("progressbar");
+  await expect(progress).toHaveAccessibleName("Current OFF gap");
+  await expect(progress).toHaveAttribute("aria-valuenow", "25");
   expect(writes).toBe(0);
 
   for (const width of [390, 1440]) {
@@ -62,9 +65,16 @@ test("heater rows show inline OFF gaps and a live current period across cycles a
   await page.clock.runFor(1000);
   await expect(active).toHaveCount(1);
   await expect(active.getByLabel("Range 2 ON time")).toHaveValue("07:10");
+  await expect(progress).toHaveAttribute("aria-valuenow", "0");
+  await page.clock.setSystemTime(new Date("2026-09-29T07:37:29+08:00"));
+  await page.clock.runFor(1000);
+  await expect(progress).toHaveAccessibleName("Current ON period");
+  await expect(progress).toHaveAttribute("aria-valuenow", "50");
+  await active.screenshot({ path: test.info().outputPath("heater-on-progress.png"), animations: "disabled" });
   await page.clock.setSystemTime(new Date("2026-09-29T08:04:59+08:00"));
   await page.clock.runFor(1000);
   await expect(active).toContainText("08:05–23:45");
+  await expect(progress).toHaveAttribute("aria-valuenow", "0");
   await page.clock.setSystemTime(new Date("2026-09-29T12:00:00+08:00"));
   await page.clock.runFor(1000);
   expect(writes).toBe(0);
@@ -72,6 +82,7 @@ test("heater rows show inline OFF gaps and a live current period across cycles a
   await page.getByLabel("Range 2 OFF time").fill("08:35");
   await expect(summary).toContainText("1h 40min");
   await expect(active).toHaveCount(0);
+  await expect(progress).toHaveCount(0);
   await expect(timetable.getByRole("group", { name: "OFF gap" }).last()).toContainText("08:35–23:45");
   await page.getByRole("button", { name: "Save schedule", exact: true }).click();
   await expect(summary).toContainText("2h 10min");
@@ -90,6 +101,13 @@ test("heater rows show inline OFF gaps and a live current period across cycles a
   await page.clock.runFor(600);
   await expect.poll(() => writes).toBe(2);
 
+  const resumeAt = await page.evaluate(() => Date.now());
+  await page.clock.setSystemTime(new Date("2026-09-29T00:00:00+08:00"));
+  await page.clock.runFor(1000);
+  await expect(progress).toHaveAttribute("aria-valuenow", "68");
+  await page.clock.setSystemTime(new Date(resumeAt + 1000));
+  await page.clock.runFor(1000);
+
   // A new repeating cycle starts at 23:45 Ulaanbaatar, 11:45 on this device.
   await page.getByLabel("Schedule type").selectOption("repeat");
   await page.getByLabel(/Known ON start time/).fill("2026-09-29T11:45");
@@ -105,11 +123,13 @@ test("heater rows show inline OFF gaps and a live current period across cycles a
   await expect(summary).toContainText("Sep 30, 2026");
   await expect(active).toContainText("ON");
   await expect(active).toContainText("00:00–00:15");
+  await expect(progress).toHaveAttribute("aria-valuenow", "50");
   expect(writes).toBe(3);
 
   await page.getByLabel("Enable schedule").uncheck();
   await page.getByRole("button", { name: "Save schedule", exact: true }).click();
   await expect(active).toHaveCount(0);
+  await expect(progress).toHaveCount(0);
   await expect(summary.locator("dd").first()).toHaveText("0min");
   await page.clock.runFor(600);
   await expect.poll(() => writes).toBe(4);
