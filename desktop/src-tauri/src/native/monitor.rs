@@ -142,6 +142,9 @@ async fn synchronize(app: &tauri::AppHandle, shared: &Shared, config: &WorkerCon
             }
         }
     }
+    if shared.inner.lock().unwrap().generation == config.generation {
+        super::remote::synchronize(app, shared, config).await;
+    }
 }
 
 enum SocketEvent {
@@ -225,6 +228,7 @@ async fn session(app: &tauri::AppHandle, shared: &Shared, config: &WorkerConfig)
     let mut seen_operations = VecDeque::new();
     let mut last_change_alert = HashMap::<String, i64>::new();
     let mut document_refresh_at = None;
+    let mut remote_refresh_at = None;
     let mut last_document_sync = 0;
     let mut fasting_reconciled = shared.inner.lock().unwrap().sync_status == "Connected";
     // RAII abort ensures configuration changes cannot leave old authenticated sockets running.
@@ -263,6 +267,10 @@ async fn session(app: &tauri::AppHandle, shared: &Shared, config: &WorkerConfig)
                 let resumed = now < previous_tick || now - previous_tick > 90_000;
                 previous_tick = now;
                 let document_due = document_refresh_at.is_some_and(|at| now >= at);
+                if remote_refresh_at.is_some_and(|at| now >= at) {
+                    remote_refresh_at = None;
+                    super::remote::synchronize(app, shared, config).await;
+                }
                 if resumed || document_due {
                     document_refresh_at = None;
                     synchronize(app, shared, config).await;
@@ -309,6 +317,14 @@ async fn session(app: &tauri::AppHandle, shared: &Shared, config: &WorkerConfig)
                         }
                         "document-changed" => {
                             let (Some(path), Some(operation)) = (data["pathname"].as_str(), data["operationId"].as_str()) else { continue; };
+                            if path == "desktop/data.json" {
+                                if !operation.is_empty() && operation.len() <= 256 && !seen_operations.iter().any(|id| id == operation) {
+                                    seen_operations.push_back(operation.to_owned());
+                                    while seen_operations.len() > 1000 { seen_operations.pop_front(); }
+                                    if remote_refresh_at.is_none() { remote_refresh_at = Some(Utc::now().timestamp_millis() + 300); }
+                                }
+                                continue;
+                            }
                             let label = document_label(path);
                             let snapshot_changed = matches!(path, "spend/data.json" | "state/planner.json" |
                                 "spend/logs.json" | "subscriptions/data.json" | "status/data.json" | "fasting/data.json");

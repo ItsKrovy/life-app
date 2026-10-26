@@ -193,3 +193,25 @@ conditionally; existing finance documents still require their normal migration.
 ## Korean grades
 
 Record a weekly score, maximum score, and optional notes in the Korean tab. Edit or delete entries in grade history. Scores sync with web using the existing mobile secret. Refresh before retrying if another device changes the grades.
+
+## Remote PC shutdown
+
+In Life for Windows, connect notifications and explicitly enable **Desktop
+settings → Remote PC shutdown** with a PC name. In Android, open **Settings →
+Remote PC shutdown → Refresh PCs**, select the PC and confirm **Shut down PC**.
+The PC must be awake, signed in, online, and running Life in the tray. Mobile data
+works through the existing backend. An enabled PC entry is not an online indicator.
+
+Requests expire after one minute; the PC shows a cancelable 30-second countdown.
+Use **Cancel** on the phone, in Desktop settings, or in the tray before final
+shutdown authorization. Shutdown is graceful, so unsaved work may block it.
+“Windows accepted shutdown” is an acknowledgment, not confirmation of power-off.
+If a response is lost, refresh before sending another request. Reconfirming while
+the request is still valid reuses its original ID; there are no automatic shutdown
+retries. Reconnection refreshes command status without replaying expired commands.
+
+This requires the matching web backend, storage coordinator (`desktop/data.json`),
+and Windows/Android builds. The phone uses the existing mobile secret; each PC has
+its own credential for claiming commands. Pusher carries document invalidations
+only. Remote controls refresh on their events, resume, subscription/reconnection,
+and manual refresh, without routine storage polling.

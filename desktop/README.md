@@ -166,3 +166,42 @@ window has no Tauri capability grants and cannot access saved secrets, startup
 settings, update installation, or native HTTP requests. Every command additionally
 checks the calling window's label and local origin. The website window remains on
 its configured origin.
+
+## Shut down this PC from Android
+
+After connecting notifications, open **Desktop settings → Remote PC shutdown**,
+enter a recognizable PC name, and choose **Enable remote shutdown**. It is off
+by default and uses a separate random PC credential in Windows Credential Manager.
+In the updated Android app, open **Settings → Remote PC shutdown → Refresh PCs**,
+choose the PC and confirm **Shut down PC**. Mobile data works; no inbound Windows
+ports, VPN, or router forwarding are needed.
+
+Life shows Desktop settings and a notification with a 30-second countdown.
+Cancel in Desktop settings, the Life tray menu, or Android before the PC authorizes
+shutdown. The Windows call does not force applications closed; unsaved work can
+block shutdown. Android reports that Windows accepted the request, not proof of
+power-off. The last acknowledgment may be unavailable if Windows exits Life first.
+
+The PC must be awake, online, signed in, and running Life in the tray. Requests
+expire after one minute. Sleep, clock gaps, disconnect, changing the server or
+notification connection, and local cancellation stop a running countdown. A
+restarted app never resumes an old countdown. Disabling takes effect locally even
+if the server is unavailable. Disconnecting notifications requires enabling remote
+shutdown again after reconnecting. Expired requests are never replayed on resume.
+
+Deploy both the web backend and storage coordinator before installing the new
+Windows/Android builds: the shared allowed paths now include `desktop/data.json`.
+No extra server, environment secret, or manual database migration is required.
+Registration, requests, claims, and results use authenticated
+`POST /api/kotlin?module=desktop`. Claims, final execution authorization, and result
+reports also require the PC credential. Storage contains its hash only. Commands
+are fixed shutdown actions, never shell text.
+
+The coordinator persists each state change before its durable `document-changed`
+effect, retaining failed Pusher delivery for retry. Clients fetch authoritative
+state on startup, resume, reconnection, and manual refresh. Reads never broadcast
+or create command writes. Command events refresh remote controls without fetching
+financial snapshots. The PC persists consumed IDs before showing a countdown and
+obtains a single-use server authorization immediately before its Windows call.
+A lost authorization response fails closed. Result reports remain on disk for
+retry on refresh/reconnect; there is no command/storage polling.

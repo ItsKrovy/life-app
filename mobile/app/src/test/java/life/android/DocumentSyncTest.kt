@@ -11,6 +11,21 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DocumentSyncTest {
+    @Test fun desktopCommandsRefreshOnlyRemoteControlsAndDeduplicate() = runTest {
+        var desktopReads = 0
+        var dashboardReads = 0
+        val sync = DocumentSync(this) { paths ->
+            if (paths == null || paths.any { it in DocumentSync.SNAPSHOT_DOCUMENTS }) dashboardReads++
+            if (paths == null || "desktop/data.json" in paths) desktopReads++
+        }
+        repeat(4) { sync.changed("desktop/data.json", "command-id") }
+        advanceTimeBy(300); runCurrent()
+        assertEquals(1, desktopReads)
+        assertEquals(0, dashboardReads)
+        advanceTimeBy(60_000); runCurrent()
+        assertEquals(1, desktopReads)
+        sync.cancel()
+    }
     @Test fun fastingChangesDoNotAlsoLoadTheDashboardAndDuplicateEventsStayIdle() = runTest {
         var dashboardReads = 0
         var fastingReads = 0

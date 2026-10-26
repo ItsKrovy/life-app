@@ -5,6 +5,7 @@ let initialized = false;
 let busy = false;
 let shortcutInitialized = false;
 let recording = false;
+let remoteInitialized = false;
 
 function fillPreferences(preferences) {
   $("server").value = preferences.server;
@@ -13,6 +14,12 @@ function fillPreferences(preferences) {
 
 function render(state) {
   current = state;
+  const remote = state.remote ?? { enabled: false, name: "", status: "Remote shutdown disabled.", secondsRemaining: null };
+  if (!remoteInitialized) { $("remote-name").value = remote.name || "My PC"; remoteInitialized = true; }
+  $("remote-status").textContent = remote.secondsRemaining != null ? `Shutdown in ${remote.secondsRemaining} seconds. Cancel to keep this PC on.` : remote.status;
+  $("enable-remote").textContent = remote.enabled ? "Save PC name" : "Enable remote shutdown";
+  $("disable-remote").hidden = !remote.enabled;
+  $("cancel-shutdown").hidden = remote.secondsRemaining == null;
   if (!initialized) { fillPreferences(state.preferences); initialized = true; }
   if (!shortcutInitialized) { $("shortcut").value = state.shortcut?.binding ?? ""; shortcutInitialized = true; }
   $("shortcut-status").textContent = state.shortcut?.error ?? (state.shortcut?.active ? `Active: ${state.shortcut.binding}` : "No active shortcut.");
@@ -38,6 +45,7 @@ function render(state) {
   if (!busy) {
     $("check-updates").disabled = !state.updates.hasToken;
     $("refresh").disabled = !state.preferences.connected;
+    $("enable-remote").disabled = !state.preferences.connected;
   }
 }
 
@@ -123,8 +131,14 @@ $("token-form").addEventListener("submit", (event) => {
 $("forget-token").addEventListener("click", () => action(async () => { await invoke("forget_update_token"); $("update-token").value = ""; }, "Update token removed."));
 $("check-updates").addEventListener("click", () => action(() => invoke("check_updates"), "Update check finished."));
 $("install-update").addEventListener("click", () => action(() => invoke("install_update"), "Installing update…"));
+$("remote-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  action(async () => { await invoke("save_remote_settings", { enabled: true, name: $("remote-name").value }); remoteInitialized = false; }, "Remote shutdown enabled. Open Settings on your phone and refresh PCs.");
+});
+$("disable-remote").addEventListener("click", () => action(() => invoke("save_remote_settings", { enabled: false, name: $("remote-name").value || "My PC" }), "Remote shutdown disabled on this PC."));
+$("cancel-shutdown").addEventListener("click", () => action(() => invoke("cancel_remote_shutdown"), "Shutdown canceled on this PC."));
 
 if (invoke) {
   refreshState().catch(() => { $("message").textContent = "Could not load desktop settings. Restart Life and try again."; });
-  setInterval(() => { if (!busy) refreshState().catch(() => {}); }, 5000);
+  setInterval(() => { if (!busy) refreshState().catch(() => {}); }, 1000);
 } else { $("message").textContent = "This settings page is available inside Life for Windows."; }

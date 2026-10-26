@@ -57,6 +57,17 @@
       <p class="small muted footnote">Life syncs on saved changes, reconnect, and manual refresh. Heater timing runs locally. Alerts pause when the PC sleeps and resume with the current status.</p>
     </section>
 
+    <section class="card" aria-labelledby="remote-heading">
+      <h2 id="remote-heading">Remote PC shutdown</h2>
+      <p class="small muted">Allow your Android app to shut down this PC over the internet while Life is running in the tray. Requests expire after one minute. A 30-second countdown lets you cancel here or from the tray. Applications with unsaved work may prevent shutdown.</p>
+      <p id="remote-status" role="status" aria-live="polite">Remote shutdown is disabled.</p>
+      <form id="remote-form">
+        <label class="field" for="remote-name">PC name</label>
+        <input id="remote-name" type="text" maxlength="80" required autocomplete="off" placeholder="My PC">
+        <div class="actions"><button id="enable-remote" type="submit">Enable remote shutdown</button><button id="disable-remote" type="button" hidden>Disable remote shutdown</button><button id="cancel-shutdown" type="button" hidden>Cancel shutdown</button></div>
+      </form>
+    </section>
+
     <section class="card" aria-labelledby="updates-heading">
       <div class="section-heading"><h2 id="updates-heading">Desktop updates</h2><span id="version" class="badge">—</span></div>
       <p class="small muted">Life checks for desktop updates automatically every six hours. Website updates appear as soon as they are published.</p>

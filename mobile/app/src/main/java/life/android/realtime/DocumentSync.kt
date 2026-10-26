@@ -55,6 +55,6 @@ class DocumentSync(private val scope: CoroutineScope, private val refresh: suspe
         // active session used by the notification. Do not also fetch finance data.
         val DOCUMENTS = setOf("spend/data.json", "spend/summary.json", "spend/logs.json",
             "state/planner.json", "subscriptions/data.json", "status/data.json", "korean/data.json",
-            "movies/data.json", "finance/data.json", "fasting/data.json")
+            "movies/data.json", "finance/data.json", "fasting/data.json", "desktop/data.json")
     }
 }

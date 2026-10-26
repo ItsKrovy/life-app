@@ -29,10 +29,13 @@ test("settings connection, secrets, unsaved preferences, and update controls", a
         heater: null, syncStatus: "Waiting to connect", realtimeStatus: "Disconnected", lastSync: null,
         notificationError: null, version: "1.0.0", updates: { status: "Add a GitHub token", hasToken: false, availableVersion: null },
         shortcut: { binding: null, active: false, error: null },
+        remote: { enabled: false, name: "Office PC", status: "Disabled", secondsRemaining: null },
       };
       window.__TAURI__ = { core: { invoke: async (command, arguments_) => {
         window.calls.push({ command, arguments_ });
         if (command === "get_state") return structuredClone(window.fixture);
+        if (command === "save_remote_settings") window.fixture.remote = { enabled: arguments_.enabled, name: arguments_.name, status: arguments_.enabled ? "Ready" : "Disabled", secondsRemaining: null };
+        if (command === "cancel_remote_shutdown") window.fixture.remote.secondsRemaining = null;
         if (command === "save_shortcut") {
           if (arguments_.binding === "Ctrl+Alt+F12") throw "Windows could not register this shortcut. Your previous shortcut is unchanged.";
           window.fixture.shortcut = { binding: arguments_.binding || null, active: !!arguments_.binding, error: null };
@@ -92,6 +95,21 @@ test("settings connection, secrets, unsaved preferences, and update controls", a
     const saved = await page.evaluate(() => window.calls.find((call) => call.command === "save_settings"));
     assert.equal(saved.arguments_.preferences.startWithWindows, true);
     assert.equal(saved.arguments_.preferences.heaterAlerts, true);
+    await page.locator("#remote-name").fill("Home PC");
+    await page.locator("#enable-remote").click();
+    await page.locator("#remote-status").filter({ hasText: "Ready" }).waitFor();
+    const registration = await page.evaluate(() => window.calls.find(call => call.command === "save_remote_settings"));
+    assert.deepEqual(registration.arguments_, { enabled: true, name: "Home PC" });
+    await page.evaluate(() => { window.fixture.remote.secondsRemaining = 25; });
+    await page.locator("#cancel-shutdown").waitFor({ state: "visible" });
+    assert.match(await page.locator("#remote-status").textContent(), /Shutdown in 25 seconds/);
+    await page.locator("#cancel-shutdown").click();
+    await page.locator("#cancel-shutdown").waitFor({ state: "hidden" });
+    await page.locator("#remote-name").fill("Unsent PC name");
+    await page.waitForTimeout(1100);
+    assert.equal(await page.locator("#remote-name").inputValue(), "Unsent PC name");
+    await page.locator("#disable-remote").click();
+    await page.locator("#remote-status").filter({ hasText: "Disabled" }).waitFor();
     await page.locator("#heaterAlerts").uncheck();
     await page.waitForTimeout(5100);
     assert.equal(await page.locator("#heaterAlerts").isChecked(), false, "Local status refresh must preserve unsaved edits");

@@ -32,6 +32,7 @@ pub fn get_state(
         version: app.package_info().version.to_string(),
         updates: state.updates.view(),
         shortcut: state.shortcuts.lock().unwrap().view(),
+        remote: state.remote.lock().unwrap().view(),
     })
 }
 
@@ -62,6 +63,9 @@ pub async fn save_settings(
     // Validate first. Wrong secrets and failed servers never replace working settings.
     let snapshot = monitor::fetch_snapshot(&preferences.server, &secret).await?;
     storage::set_secret(&storage::mobile_account(&preferences.server), &secret)?;
+    if changed_server {
+        super::remote::suspend(&state);
+    }
     preferences.connected = true;
     let old_startup = app.autolaunch().is_enabled().unwrap_or(false);
     if preferences.start_with_windows {
@@ -110,6 +114,7 @@ pub async fn disconnect(
     windows::require_settings(&window)?;
     let _guard = state.config_lock.lock().await;
     let generation = state.config_tx.borrow().generation + 1;
+    super::remote::suspend(&state);
     let mut preferences = state.inner.lock().unwrap().preferences.clone();
     storage::forget_secret(&storage::mobile_account(&preferences.server))?;
     preferences.connected = false;

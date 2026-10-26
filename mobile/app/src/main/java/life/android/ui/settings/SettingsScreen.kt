@@ -129,6 +129,7 @@ fun SettingsScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Text("Settings", color = colors.text, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        life.android.desktop.DesktopControls(vm)
 
         LifeCard {
             Eyebrow("Connection")

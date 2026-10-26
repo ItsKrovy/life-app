@@ -1,5 +1,6 @@
 mod commands;
 mod monitor;
+mod remote;
 mod shortcuts;
 mod storage;
 mod updates;
@@ -63,6 +64,8 @@ pub struct Shared {
     pub config_lock: tokio::sync::Mutex<()>,
     pub updates: updates::Updates,
     pub shortcuts: Mutex<shortcuts::Shortcuts>,
+    pub remote: Mutex<remote::Remote>,
+    pub remote_work: tokio::sync::Mutex<()>,
 }
 
 #[derive(Serialize)]
@@ -77,6 +80,7 @@ pub struct View {
     pub version: String,
     pub updates: updates::UpdateView,
     pub shortcut: shortcuts::ShortcutView,
+    pub remote: remote::RemoteView,
 }
 
 pub fn notify(app: &tauri::AppHandle, shared: &Shared, alert: Alert) {
@@ -119,7 +123,9 @@ pub fn run() {
             updates::save_update_token,
             updates::forget_update_token,
             updates::check_updates,
-            updates::install_update
+            updates::install_update,
+            remote::save_remote_settings,
+            remote::cancel_remote_shutdown
         ])
         .setup(|app| {
             let directory = app.path().app_local_data_dir()?;
@@ -160,12 +166,16 @@ pub fn run() {
                     fasting_anchor: None,
                     notification_error: None,
                 }),
-                directory,
+                directory: directory.clone(),
                 config_tx,
                 refresh: Notify::new(),
                 config_lock: tokio::sync::Mutex::new(()),
                 updates: updates::Updates::default(),
                 shortcuts: Mutex::new(shortcuts::Shortcuts::default()),
+                remote: Mutex::new(remote::Remote::new(storage::read(
+                    &directory.join("remote.json"),
+                ))),
+                remote_work: tokio::sync::Mutex::new(()),
             });
             app.manage(shared.clone());
             shortcuts::restore(app.handle(), &shared);
@@ -174,9 +184,20 @@ pub fn run() {
                 MenuItem::with_id(app, "settings", "Desktop settings…", true, None::<&str>)?;
             let refresh = MenuItem::with_id(app, "refresh", "Refresh now", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit Life", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&show, &settings, &refresh, &quit])?;
-            let submenu =
-                Submenu::with_items(app, "Life", true, &[&show, &settings, &refresh, &quit])?;
+            let cancel = MenuItem::with_id(
+                app,
+                "cancel-shutdown",
+                "Cancel remote shutdown",
+                true,
+                None::<&str>,
+            )?;
+            let menu = Menu::with_items(app, &[&show, &settings, &refresh, &cancel, &quit])?;
+            let submenu = Submenu::with_items(
+                app,
+                "Life",
+                true,
+                &[&show, &settings, &refresh, &cancel, &quit],
+            )?;
             app.set_menu(Menu::with_items(app, &[&submenu])?)?;
             TrayIconBuilder::with_id("life")
                 .icon(app.default_window_icon().unwrap().clone())
@@ -199,6 +220,7 @@ pub fn run() {
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(monitor::run(handle.clone(), shared.clone(), config_rx));
             tauri::async_runtime::spawn(updates::periodic(handle.clone(), shared.clone()));
+            tauri::async_runtime::spawn(remote::run(shared.clone()));
             if !std::env::args().any(|arg| arg == "--background") {
                 if shared.inner.lock().unwrap().preferences.connected {
                     windows::open_life_async(handle);
@@ -212,6 +234,7 @@ pub fn run() {
             "show" => windows::open_life_async(app.clone()),
             "settings" => windows::show_settings(app),
             "refresh" => app.state::<Arc<Shared>>().refresh.notify_one(),
+            "cancel-shutdown" => remote::cancel(&app.state::<Arc<Shared>>()),
             "quit" => app.exit(0),
             _ => (),
         })

@@ -3,6 +3,7 @@ import {
   handleFastingMobile,
 } from "@/modules/fasting/lib/service.server";
 import { handleMoviesMobile } from "@/modules/movies/lib/service.server";
+import { handleDesktopMobile } from "@/modules/desktop/lib/service.server";
 import { createFileRoute } from "@tanstack/react-router";
 import { documentsConfigured } from "@/lib/coordinator-client";
 import { secretsMatch } from "@/lib/secrets";
@@ -104,6 +105,8 @@ export const Route = createFileRoute("/api/kotlin")({
       POST: async ({ request }) => {
         const denied = authorize(request);
         if (denied) return denied;
+        if (new URL(request.url).searchParams.get("module") === "desktop")
+          return handleDesktopMobile(request);
         if (new URL(request.url).searchParams.get("module") === "fasting")
           return handleFastingMobile(request);
         if (new URL(request.url).searchParams.get("module") === "movies")

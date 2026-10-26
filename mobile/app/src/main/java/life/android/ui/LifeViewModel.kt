@@ -15,6 +15,10 @@ class LifeViewModel(private val container: AppContainer) : ViewModel() {
     val refreshing = container.repository.refreshing
     val notifier = container.notifier
     val prefs get() = container.prefs
+    val desktop = container.desktop
+    fun refreshDesktop() { viewModelScope.launch { desktop.refresh() } }
+    fun shutdownDesktop(id: String) { viewModelScope.launch { desktop.shutdown(id) } }
+    fun cancelDesktop(deviceId: String, commandId: String) { viewModelScope.launch { desktop.cancel(deviceId, commandId) } }
     val fasting = container.fasting
     val fastingReminders = container.fastingReminders
     fun ensureFastingLoaded() { viewModelScope.launch { fasting.ensureLoaded() } }
@@ -48,6 +52,7 @@ class LifeViewModel(private val container: AppContainer) : ViewModel() {
         container.repository.onResume()
         if (_tab.value == "korean") refreshKorean()
         if (_tab.value == "movies") refreshMovies()
+        if (desktop.state.value.loaded) refreshDesktop()
     }
 
     fun restoreFastingStatus() {

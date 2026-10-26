@@ -20,6 +20,7 @@ class AppContainer(context: Context) {
     val fastingReminders = life.android.fasting.FastingReminders(app, ::refreshListenNotification)
     val fasting = life.android.fasting.FastingRepository(app, secrets, prefs, fastingReminders)
     val movies = life.android.movies.MovieRepository(secrets, prefs)
+    val desktop = life.android.desktop.DesktopRepository(secrets, prefs)
     val api = LifeApi()
     val smsSubmitter = SmsSubmitter()
     val notifier = ExpenseNotifier(app, prefs, fastingSnapshot = { fastingReminders.currentStatus })
@@ -36,8 +37,9 @@ class AppContainer(context: Context) {
         notifier = notifier,
         billReminders = billReminders,
         smsSubmitter = smsSubmitter,
-        onCredentialsCleared = { korean.clear(); movies.clear(); fasting.clear() },
+        onCredentialsCleared = { korean.clear(); movies.clear(); fasting.clear(); desktop.clear() },
         onDocumentRefresh = { paths ->
+            if (desktop.state.value.loaded && (paths == null || "desktop/data.json" in paths)) desktop.refresh()
             if (korean.state.value.loaded && (paths == null || "korean/data.json" in paths)) korean.refresh()
             if (paths == null) fasting.refreshIfChanged(fastingReminders.cached())
             else if ("fasting/data.json" in paths) fasting.refresh()

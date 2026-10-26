@@ -351,3 +351,26 @@ it("fasting validates the entire document and refuses to remove historical tombs
   await expect(Promise.resolve(s.commit({...request(first,null),expected,deleted:true,pathname:"fasting/data.json",source:"ui"}))).rejects.toThrow("individual sessions");
   expect((await s.read()).snapshot?.revision).toBe(1);
 });
+
+it("retains desktop command invalidations across delivery failure and eviction", async () => {
+  const s = stub();
+  await runInDurableObject(s, instance => {
+    Object.assign(instance, { env: { ...env, STORAGE_MODE: "live" } });
+  });
+  const effect = vi.spyOn(Providers.prototype, "effect").mockRejectedValueOnce(new Error("Pusher unavailable"))
+    .mockResolvedValue(undefined);
+  const input = { ...request(null, { data: { devices: [] } }), pathname:"desktop/data.json", source:"system" as const };
+  const accepted = await s.commit(input);
+  await due(s);
+  expect((await s.status()).pending.some(j => j.provider === "effects")).toBe(true);
+  await evictDurableObject(s);
+  // Runtime configuration is injected for this isolated DO, so restore it after eviction.
+  await runInDurableObject(s, instance => {
+    Object.assign(instance, { env: { ...env, STORAGE_MODE: "live" } });
+  });
+  expect(await s.commit(input)).toEqual(accepted);
+  await due(s);
+  expect((await s.status()).pending).toEqual([]);
+  expect(effect).toHaveBeenCalledTimes(2);
+  expect(effect.mock.calls[1][0].operationId).toBe(input.operationId);
+});
