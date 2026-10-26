@@ -9,7 +9,7 @@ import { buildLifetimeCache } from './lifetime-cache'
 import { lifetimeSummary } from './lifetime'
 import { mergeAppData } from './merge'
 import { buildMobileSnapshot } from './mobile-snapshot'
-import { setExpenseRefunded } from './refund-expense'
+import { recordExpenseRefund, setExpenseRefunded } from './refund-expense'
 import { resetSpendWindow, restoreSpendWindow } from './reset-window'
 import { recalculateHardLimit, survivalSnapshot } from './revenue'
 import { applySelfTaxOnDelete, isTaxableExpense } from './selfTax'
@@ -189,4 +189,133 @@ test('action history records refund and undo with correct spending deltas', () =
   assert.equal(groupActionLogs(imported, 'cycle')[0]?.amounts.spent, 0)
   const deleted = diffActionLogs(refunded, { ...refunded, expenses: [] }, { source: 'ui' })
   assert.equal(deleted.find(e => e.type === 'expense_deleted')?.amounts?.spent, 0)
+})
+
+test('manual receipts add exactly the entered amount without an SMS or a new purchase', () => {
+  for (const amount of [75_000, 100_000, 125_000, 97_253.42]) {
+    const input = fixture()
+    const refunded = recordExpenseRefund(input, 'game', amount, now)
+    assert.equal(remaining(refunded), 900_000 + amount)
+    assert.equal(refunded.expenses.length, 1)
+    assert.equal(refunded.expenses[0]?.amount, 100_000)
+    assert.equal(refunded.expenses[0]?.refundAmount, amount)
+    assert.equal(refunded.expenses[0]?.refundReceivedOn, '2026-10-24')
+    assert.equal(thisMonthTotal(refunded.expenses, now), 0)
+    assert.equal(refunded.selfTax.accrued, 0)
+    assert.deepEqual(refunded.revenue, input.revenue)
+    assert.equal(recordExpenseRefund(refunded, 'game', amount, now), refunded)
+    const mobile = buildMobileSnapshot({ spend: refunded, now })
+    assert.equal(mobile.spend.survival.remaining, 900_000 + amount)
+    assert.equal(mobile.spend.expenses[0]?.refundAmount, amount)
+    const undone = setExpenseRefunded(refunded, 'game', false, now)
+    assert.equal(remaining(undone), 900_000)
+    assert.equal(undone.selfTax.accrued, 15_000)
+    assert.equal(undone.expenses[0]?.refundAmount, undefined)
+    assert.equal(setExpenseRefunded(undone, 'game', false, now), undone)
+  }
+})
+
+test('editing the received amount changes cash by its delta and keeps the receipt date', () => {
+  const refunded = recordExpenseRefund(fixture(), 'game', 90_000, now)
+  const later = new Date('2026-10-25T12:00:00Z')
+  const edited = recordExpenseRefund(refunded, 'game', 85_000, later)
+  assert.equal(remaining(edited, later), 985_000)
+  assert.equal(edited.expenses[0]?.refundReceivedOn, '2026-10-24')
+  assert.equal(edited.selfTax.accrued, 0)
+  const increased = recordExpenseRefund(edited, 'game', 110_000, later)
+  assert.equal(remaining(increased, later), 1_010_000)
+  assert.equal(increased.selfTax.accrued, 0)
+  assert.equal(remaining(setExpenseRefunded(increased, 'game', false, later), later), 900_000)
+})
+
+test('manual refunds survive resets, repeated resets, restore, and undo on either side of a reset', () => {
+  for (const refundFirst of [false, true]) {
+    for (const amount of [90_000, 2_000_000]) {
+      let data = fixture()
+      if (refundFirst) data = recordExpenseRefund(data, 'game', amount, now)
+      data = resetSpendWindow(data, { paydayKeep: 20_000, now })
+      if (!refundFirst) data = recordExpenseRefund(data, 'game', amount, now)
+      assert.equal(remaining(data), 880_000 + amount)
+      data = resetSpendWindow(data, { paydayKeep: 30_000, now })
+      assert.equal(remaining(data), 870_000 + amount)
+      const edited = recordExpenseRefund(data, 'game', amount + 10_000, now)
+      assert.equal(remaining(edited), 880_000 + amount)
+      assert.equal(remaining(restoreSpendWindow(edited, now)), 910_000 + amount)
+      assert.equal(remaining(setExpenseRefunded(edited, 'game', false, now)), 870_000)
+    }
+  }
+})
+
+test('returned cash does not repeat savings deductions, is timed to receipt, and does not carry into a new balance', () => {
+  const input = fixture()
+  input.revenue = { ...input.revenue, saveThisMonth: true, savePercent: 10, paydayKeep: 20_000, selfTaxDeducted: 10_000 }
+  const later = new Date('2026-10-25T12:00:00Z')
+  const refunded = recordExpenseRefund(input, 'game', 90_000, later)
+  assert.equal(remaining(refunded, now), remaining(input, now))
+  assert.equal(remaining(refunded, later), remaining(input, later) + 90_000)
+  assert.equal(survivalSnapshot(refunded.revenue, refunded.expenses, later).savingsReserved, 100_000)
+  const next = applyNewBalance(refunded, { amount: 900_000, endDate: '2026-11-30', saveThisMonth: false, now: later })
+  assert.equal(next.archives[0]?.expenses[0]?.refundAmount, 90_000)
+  assert.equal(remaining(next, later), 880_000)
+})
+
+test('a later bank debit reconciles manual returned cash and fees without crediting the refund again', () => {
+  const manual = recordExpenseRefund(fixture(), 'game', 90_000, now)
+  const debit = '110*****02 has been debited with 20,000.00. Date: 2026-10-24. Remarks: Lunch Balance: 969,000.00,'
+  const result = applySms(manual, debit, now)
+  assert.equal(remaining(result.data), 969_000)
+  assert.equal(result.data.missingAmounts, 1_000)
+  assert.equal(remaining(applySms(result.data, debit, now).data), 969_000)
+  assert.equal(remaining(setExpenseRefunded(result.data, 'game', false, now)), 879_000)
+})
+
+test('manual receipts merge once by purchase id, including different simultaneous refunds', () => {
+  const base = addExpense(fixture(), { id: 'lunch', amount: 20_000, category: 'food', note: 'Lunch', date: '2026-10-24' }, now).data
+  const local = recordExpenseRefund(base, 'game', 90_000, now)
+  const merge = (remote: AppData) => mergeAppData({ base, local, remote,
+    localUpdatedAt: '2026-10-24T12:00:00Z', remoteUpdatedAt: '2026-10-24T12:00:01Z' })
+  assert.equal(remaining(merge(recordExpenseRefund(base, 'game', 90_000, now))), 970_000)
+  assert.equal(remaining(merge(recordExpenseRefund(base, 'game', 80_000, now))), 960_000)
+  assert.equal(remaining(merge(recordExpenseRefund(base, 'lunch', 10_000, now))), 980_000)
+})
+
+test('invalid receipts are rejected; legacy refunds and malformed cached fields never invent cash', () => {
+  for (const value of [0, -1, NaN, Infinity, 0.001]) {
+    assert.throws(() => recordExpenseRefund(fixture(), 'game', value, now), /greater than zero/)
+  }
+  const legacy = setExpenseRefunded(fixture(), 'game', true, now)
+  assert.equal(remaining(normalizeAppData(legacy)), 900_000)
+  assert.equal(remaining(recordExpenseRefund(legacy, 'game', 90_000, now)), 990_000)
+  const receipt = recordExpenseRefund(fixture(), 'game', 90_000, now)
+  assert.equal(remaining(normalizeAppData(JSON.parse(JSON.stringify(receipt)))) , 990_000)
+  for (const patch of [{ refundAmount: -1 }, { refundAmount: 0.001 }, { refundAmount: Infinity }, { refundReceivedOn: '2026-02-31' }, { refundedAt: undefined }]) {
+    const invalid = normalizeAppData({ ...receipt, expenses: [{ ...receipt.expenses[0], ...patch }] })
+    assert.equal(remaining(invalid), 900_000)
+    assert.equal(invalid.expenses[0]?.refundAmount, undefined)
+  }
+})
+
+test('action logs describe actual returned cash, edits and reversals without losing spending deltas', () => {
+  const base = fixture()
+  const refunded = recordExpenseRefund(base, 'game', 90_000, now)
+  const created = diffActionLogs(base, refunded, { source: 'ui' }).find(row => row.type === 'expense_refunded')!
+  assert.equal(created.amounts?.amount, 90_000)
+  assert.equal(created.meta?.balanceChange, 90_000)
+  assert.equal(created.amounts?.remaining, undefined)
+  assert.equal(created.amounts?.spent, -100_000)
+  const edited = recordExpenseRefund(refunded, 'game', 85_000, now)
+  const changed = diffActionLogs(refunded, edited, { source: 'ui' }).find(row => row.title === 'Refund amount updated')!
+  assert.equal(changed.meta?.balanceChange, -5_000)
+  assert.equal(changed.meta?.refundAmount, 85_000)
+  const undone = setExpenseRefunded(edited, 'game', false, now)
+  const reversed = diffActionLogs(edited, undone, { source: 'ui' }).find(row => row.type === 'expense_refund_undone')!
+  assert.equal(reversed.meta?.balanceChange, -85_000)
+  assert.equal(reversed.amounts?.spent, 100_000)
+  const laterEdit = recordExpenseRefund(edited, 'game', 90_000, new Date(now.getTime() + 1000))
+  const repeatEdit = recordExpenseRefund(laterEdit, 'game', 85_000, new Date(now.getTime() + 2000))
+  const repeated = diffActionLogs(laterEdit, repeatEdit, { source: 'ui' }).find(row => row.title === 'Refund amount updated')!
+  assert.notEqual(repeated.id, changed.id)
+  const serverCopy = diffActionLogs(laterEdit, repeatEdit, { source: 'ui', at: '2026-10-24T13:00:00Z' })
+    .find(row => row.title === 'Refund amount updated')!
+  assert.equal(serverCopy.id, repeated.id)
 })

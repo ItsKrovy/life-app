@@ -40,7 +40,20 @@ function cashExpenses(expenses: Expense[]): Expense[] {
   })
 }
 
-/** Cash used by the live window, including purchases marked refunded. */
+/**
+ * Manually recorded returned cash. Legacy refund marks have no cash credit.
+ * Credits carry across planning-window resets; they are absorbed separately
+ * from purchase debits when resetting, so editing/undoing a receipt still works.
+ */
+export function refundCreditsThrough(expenses: Expense[], end: Date): number {
+  const through = format(end, 'yyyy-MM-dd')
+  return sum(expenses.filter((e) => isRefundedExpense(e) &&
+    typeof e.refundAmount === 'number' && Number.isFinite(e.refundAmount) && e.refundAmount > 0 &&
+    e.refundReceivedOn && e.refundReceivedOn <= through,
+  ).map((e) => e.refundAmount!))
+}
+
+/** Original cash debits minus manually received refunds, counted once. */
 export function cashSpentInWindow(
   expenses: Expense[],
   config: { spendFrom?: string; countSpendAfter?: string },
@@ -51,7 +64,7 @@ export function cashSpentInWindow(
     if (config.spendFrom && e.date < config.spendFrom) return false
     if (config.countSpendAfter && (!e.createdAt || e.createdAt <= config.countSpendAfter)) return false
     return isWithinInterval(parseISO(e.date), { start, end })
-  }).map((e) => e.amount))
+  }).map((e) => e.amount)) - refundCreditsThrough(expenses, end)
 }
 
 /** Cash that counts against the daily spending limit. Essential bill charges do not. */

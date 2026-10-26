@@ -107,6 +107,7 @@ fun SpendScreen(
                 "overview" -> {
                     life.android.ui.components.BillsCard(spend.billAdvice, snapshot.bills?.fxStatus)
                     SurvivalBlock(spend, currency)
+                    spend.balanceComparison?.let { BalanceComparisonCard(it, currency) }
 
                     StatTile(
                         label = "Missing amounts",

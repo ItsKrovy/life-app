@@ -48,7 +48,7 @@ import { subscriptionsStore } from "@/modules/subscriptions/lib/store";
 import { recordPayment } from "@/modules/subscriptions/lib/calc";
 import { linkExpenseToBill } from "../lib/link-expense-bill";
 import { markExpenseAsSavings } from "../lib/reclassify-expense";
-import { setExpenseRefunded } from "../lib/refund-expense";
+import { recordExpenseRefund, setExpenseRefunded } from "../lib/refund-expense";
 
 function uid(): string {
   return crypto.randomUUID();
@@ -224,8 +224,10 @@ export function useMarkExpenseAsSavings() {
 }
 
 export function useSetExpenseRefunded() {
-  return useStoreMutation(async ({ id, refunded }: { id: string; refunded: boolean }) => {
-    await updateAppData((data) => setExpenseRefunded(data, id, refunded));
+  return useStoreMutation(async ({ id, refunded, amount }: { id: string; refunded: boolean; amount?: number }) => {
+    await updateAppData((data) => refunded
+      ? recordExpenseRefund(data, id, amount ?? NaN)
+      : setExpenseRefunded(data, id, false));
     return id;
   });
 }

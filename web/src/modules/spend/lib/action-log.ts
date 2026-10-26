@@ -19,6 +19,7 @@ import {
   spendableAmount,
 } from "./savings";
 import { isLoanPaid } from "./loans";
+import { formatMoney } from "./format";
 
 export type ActionLogSource = "ui" | "sms" | "cron" | "api" | "system";
 
@@ -177,6 +178,9 @@ function expenseSig(expense: Expense): string {
     expense.kind ?? "",
     expense.smsKey ?? "",
     expense.refundedAt ?? "",
+    expense.refundAmount ?? "",
+    expense.refundReceivedOn ?? "",
+    expense.refundUpdatedAt ?? "",
   ].join("|");
 }
 
@@ -513,6 +517,8 @@ export function diffActionLogs(
     if (!before || expenseSig(before) === expenseSig(expense)) continue;
     const kind = expenseLogKind(expense);
     const refundChanged = isRefundedExpense(before) !== isRefundedExpense(expense);
+    const refundAmountChanged = before.refundAmount !== expense.refundAmount;
+    const refundCredit = (expense.refundAmount ?? 0) - (before.refundAmount ?? 0);
     const refunded = isRefundedExpense(expense);
     logs.push(
       entry({
@@ -528,17 +534,20 @@ export function diffActionLogs(
         title:
           refundChanged
             ? refunded ? "Expense refunded" : "Expense refund undone"
+            : refundAmountChanged ? "Refund amount updated"
             : kind === "savings"
             ? "Savings transfer updated"
             : kind === "self_tax"
               ? "Self-tax updated"
               : "Expense updated",
-        detail: describeExpense(expense),
-        amounts: { amount: expense.amount, spent: consumeAmount(expense) - consumeAmount(before) },
+        detail: `${describeExpense(expense)}${refundCredit ? ` · ${refundCredit > 0 ? 'Added' : 'Removed'} ${formatMoney(Math.abs(refundCredit), next.settings.currency)} ${refundCredit > 0 ? 'to' : 'from'} balance` : ''}`,
+        amounts: { amount: refundAmountChanged ? Math.abs(refundCredit) : expense.amount,
+          spent: consumeAmount(expense) - consumeAmount(before) },
         meta: {
           expenseId: expense.id,
           category: expense.category,
           date: expense.date,
+          ...(refundAmountChanged ? { refundAmount: expense.refundAmount ?? 0, previousRefundAmount: before.refundAmount ?? 0, balanceChange: refundCredit } : {}),
         },
       }),
     );

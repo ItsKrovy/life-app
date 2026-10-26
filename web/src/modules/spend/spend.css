@@ -766,6 +766,20 @@ select:focus {
 .expense-refund-error {
   color: var(--bad);
 }
+.expense-refund-receipt {
+  display: block;
+  margin-top: 3px;
+  color: var(--accent);
+}
+.refund-dialog form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.refund-dialog .refund-undo {
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
 
 .expense-item.refunded .expense-amount {
   color: var(--text-soft);
@@ -3546,6 +3560,64 @@ html.light .spend-module {
 }
 .v2-daily-card.is-over > strong {
   color: var(--bad);
+}
+.spend-module .balance-comparison-card {
+  padding: 22px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--card, var(--bg-card));
+  font-size: 13px;
+  line-height: 1.7;
+}
+.balance-comparison-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+.balance-comparison-header h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.balance-comparison-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.balance-comparison-controls button {
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  font-size: 11px;
+}
+.balance-comparison-controls button[aria-pressed="true"] {
+  background: var(--accent-dim);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.balance-comparison-controls button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.balance-comparison-card p {
+  margin: 8px 0 0;
+}
+.balance-comparison-card .balance-comparison-fact {
+  font-size: 15px;
+}
+.balance-comparison-card .balance-comparison-difference {
+  font-weight: 600;
+}
+.balance-comparison-card .balance-comparison-note {
+  color: var(--muted, var(--text-muted));
+  font-size: 11px;
 }
 .spend-module .overview-card {
   background: transparent;

@@ -10,6 +10,7 @@ import { calculateMonthlyAccrual } from "@/modules/savings/lib/interest-accrual"
 import type { PlannerSettings } from "@/modules/savings/lib/defaults";
 import { activeLoans, adviseLoan, soonestLoan } from "./loans";
 import { survivalWithBillHold } from "./bill-hold";
+import { buildBalanceComparison } from "./balance-comparison";
 import { type SurvivalSnapshot } from "./revenue";
 import { resolveSelfTax } from "./selfTax";
 import {
@@ -243,6 +244,7 @@ export function buildSpendView(
     leftover: muteWarnings ? null : serializeBuffer(buffer),
     pace: serializePace(pace),
     survival: serializeSurvival(survival),
+    balanceComparison: buildBalanceComparison(data, now),
     selfTax,
     missingAmounts: data.missingAmounts ?? 0,
     categoryBreakdown: breakdown,

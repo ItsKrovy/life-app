@@ -2,7 +2,7 @@ import { format, startOfDay } from 'date-fns'
 import type { AppData } from '../types'
 import { hardLimitFromBalance, latestRevenue, resolveSpendFrom, survivalSnapshot } from './revenue'
 import { spendableAmount } from './savings'
-import { recoveryDays, spendingPlanDaily } from './stats'
+import { recoveryDays, refundCreditsThrough, spendingPlanDaily } from './stats'
 
 export type ResetWindowPreview = {
   cashNow: number
@@ -117,7 +117,7 @@ export function resetSpendWindow(
   const today = format(startOfDay(now), 'yyyy-MM-dd')
   const absorbed = Math.max(
     0,
-    Math.round(spendableAmount(latest.amount, data.revenue) - preview.cashNow),
+    Math.round(spendableAmount(latest.amount, data.revenue) - preview.cashNow + refundCreditsThrough(data.expenses, now)),
   )
 
   const revenue = {

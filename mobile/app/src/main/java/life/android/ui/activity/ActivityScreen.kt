@@ -193,6 +193,9 @@ private fun ExpenseRow(
                 else -> ""
             }
             Muted("${cat.label}$kind")
+            expense.refundAmount?.takeIf { expense.refundedAt != null }?.let { amount ->
+                Muted("Received ${Money.format(amount, currency)} · added to balance")
+            }
         }
         MoneyText(Money.format(expense.amount, currency), size = 16.sp)
     }

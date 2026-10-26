@@ -25,10 +25,16 @@ export interface Expense {
   note: string
   date: string // yyyy-MM-dd
   createdAt: string // ISO
-  /** Full refund: excluded from spending; bank SMS still reconciles returned cash. */
+  /** Returned purchase: excluded from spending while the original payment stays in history. */
   refundedAt?: string
   /** Unpaid self-tax reversed by this refund, restored if the refund is undone. */
   refundedTax?: number
+  /** Actual cash received, entered manually. Missing on older refund marks. */
+  refundAmount?: number
+  /** Local calendar date the returned cash was recorded (yyyy-MM-dd). */
+  refundReceivedOn?: string
+  /** Stable revision timestamp shared by client/server action-log generation. */
+  refundUpdatedAt?: string
   /** Default spend. Savings transfers show in history but are excluded from spending totals. */
   kind?: ExpenseKind
   /** Revenue entry this savings transfer was created from. */

@@ -2,6 +2,8 @@ import { DataLoading, DataBoundary } from "@/components/ui/data-loading";
 import { useEstimates } from "@/modules/subscriptions/lib/use-estimates";
 import { SavingsReminders } from "../components/SavingsReminders";
 import { BalanceHero } from "../components/BalanceHero";
+import { BalanceComparisonCard } from "../components/BalanceComparisonCard";
+import { buildBalanceComparison } from "../lib/balance-comparison";
 import { SpendingActivity } from "../components/SpendingActivity";
 import { Link } from "@tanstack/react-router";
 import {
@@ -415,6 +417,10 @@ export function DashboardPage() {
         currency={currency}
         forecast={isForeseeMode}
       />
+
+      {!isForeseeMode && appData && (
+        <BalanceComparisonCard comparison={buildBalanceComparison(appData, now)} currency={currency} />
+      )}
 
       {isForeseeMode && foreseePoint && (
         <div className="foresee-mode-banner" role="status">

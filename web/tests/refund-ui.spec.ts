@@ -3,11 +3,12 @@ import { expect, test } from '@playwright/test'
 import { fromJSON, toCrossJSON } from 'seroval'
 import { createDefaultAppData, type AppData } from '../src/modules/spend/types'
 import { addExpense } from '../src/modules/spend/lib/apply-expense'
-import { setExpenseRefunded } from '../src/modules/spend/lib/refund-expense'
+import { recordExpenseRefund } from '../src/modules/spend/lib/refund-expense'
+import { survivalSnapshot } from '../src/modules/spend/lib/revenue'
 
 test.use({ timezoneId: 'Asia/Ulaanbaatar' })
 
-test('refund toggle persists, undoes with keyboard, and refreshes remotely without echoing', async ({ page, context }) => {
+test('refund asks for actual cash, supports edit and undo, and refreshes remotely without echoing', async ({ page, context }) => {
   const now = new Date('2026-10-24T04:00:00Z')
   let cloud = addExpense({
     ...createDefaultAppData(), updatedAt: now.toISOString(),
@@ -48,37 +49,80 @@ test('refund toggle persists, undoes with keyboard, and refreshes remotely witho
   page.on('pageerror', error => errors.push(error.message))
   await page.clock.install({ time: now })
   await page.goto('/spend/expenses')
-  const toggle = page.getByRole('switch', { name: 'Refunded: Game', exact: true })
-  await expect(toggle).not.toBeChecked()
-  await toggle.click()
-  await expect(toggle).toBeChecked()
+  const refundButton = page.getByRole('button', { name: 'Refund: Game', exact: true })
+  const editButton = page.getByRole('button', { name: 'Edit refund: Game', exact: true })
+  const dialog = page.getByRole('dialog')
+  const amount = page.getByLabel('Amount received (MNT)', { exact: true })
+  await refundButton.click()
+  await expect(dialog).toContainText('Originally paid ₮100,000')
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await expect(refundButton).toBeVisible()
+  expect(cloud.expenses[0]?.refundedAt).toBeUndefined()
+  await refundButton.click()
+  await amount.fill('0')
+  await dialog.getByRole('button', { name: 'Add refund', exact: true }).click()
+  await expect(dialog.getByRole('alert')).toContainText('greater than zero')
+  await amount.fill('75000')
+  await expect(dialog).toContainText('Adds ₮75,000 to your balance')
+  await dialog.getByRole('button', { name: 'Add refund', exact: true }).click()
+  await expect(dialog).not.toBeVisible()
   await expect(page.locator('.refund-badge')).toHaveText('Refunded')
+  await expect(page.locator('.expense-refund-receipt')).toHaveText('Received ₮75,000 · added to balance')
   await expect(page.locator('.header-stat strong').first()).toHaveText('₮0')
-  await expect.poll(() => cloud.expenses[0]?.refundedAt).toBeTruthy()
+  await expect.poll(() => cloud.expenses[0]?.refundAmount).toBe(75_000)
   expect(cloud.revenue.entries[0]?.amount).toBe(1_000_000)
   expect(cloud.selfTax.accrued).toBe(0)
+  expect(survivalSnapshot(cloud.revenue, cloud.expenses, now).remaining).toBe(975_000)
+  await page.goto('/spend')
+  await expect(page.locator('.v2-balance-value')).toHaveText('₮975,000')
+  await page.goto('/spend/expenses')
   await page.reload()
-  await expect(toggle).toBeChecked()
-  await toggle.focus()
-  await toggle.press('Space')
-  await expect(toggle).not.toBeChecked()
+  await editButton.focus()
+  await editButton.press('Enter')
+  await expect(amount).toHaveValue('75000')
+  await amount.fill('125000')
+  await expect(dialog).toContainText('Adds ₮50,000 to your balance')
+  await dialog.getByRole('button', { name: 'Save refund', exact: true }).click()
+  await expect.poll(() => cloud.expenses[0]?.refundAmount).toBe(125_000)
+  expect(survivalSnapshot(cloud.revenue, cloud.expenses, now).remaining).toBe(1_025_000)
+  await editButton.click()
+  await expect(dialog).toContainText('removes ₮125,000 from your balance')
+  const undo = dialog.getByRole('button', { name: 'Undo refund', exact: true })
+  await undo.focus()
+  await undo.press('Enter')
+  await expect(refundButton).toBeVisible()
   await expect.poll(() => cloud.expenses[0]?.refundedAt).toBeUndefined()
+  expect(cloud.expenses[0]?.refundAmount).toBeUndefined()
+  expect(survivalSnapshot(cloud.revenue, cloud.expenses, now).remaining).toBe(900_000)
   expect(cloud.selfTax.accrued).toBe(15_000)
   const savedWrites = writes.length
-  cloud = { ...setExpenseRefunded(cloud, 'game', true, now), updatedAt: '2026-10-24T12:00:00Z' }
+  cloud = { ...recordExpenseRefund(cloud, 'game', 90_000, now), updatedAt: '2026-10-24T12:00:00Z' }
   await page.evaluate(async () => {
     const path = '/src/lib/sync-registry.ts'
     const { refreshDocuments } = await import(path)
     await refreshDocuments(['spend/data.json'])
   })
-  await expect(toggle).toBeChecked()
+  await expect(editButton).toBeVisible()
+  await expect(page.locator('.expense-refund-receipt')).toHaveText('Received ₮90,000 · added to balance')
   await page.clock.runFor(1000)
   expect(writes).toHaveLength(savedWrites)
+  await editButton.click()
+  await amount.fill('80000')
+  cloud = { ...recordExpenseRefund(cloud, 'game', 95_000, now), updatedAt: '2026-10-24T12:01:00Z' }
+  await page.evaluate(async () => {
+    const path = '/src/lib/sync-registry.ts'
+    const { refreshDocuments } = await import(path)
+    await refreshDocuments(['spend/data.json'])
+  })
+  await expect(amount).toHaveValue('80000')
   for (const width of [320, 390, 1280]) {
     await page.setViewportSize({ width, height: 844 })
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   }
   await page.setViewportSize({ width: 390, height: 844 })
+  await dialog.screenshot({ path: '/tmp/life-refund-amount-dialog.png' })
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await expect(page.locator('.expense-refund-receipt')).toHaveText('Received ₮95,000 · added to balance')
   await page.screenshot({ path: '/tmp/life-refund-expenses.png', fullPage: true })
   expect(errors).toEqual([])
 })

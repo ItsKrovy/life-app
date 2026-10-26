@@ -303,6 +303,15 @@ export function dedupeExpenses(expenses: Expense[]): Expense[] {
 function normalizeExpense(raw: Expense): Expense {
   const refundedAt = canRefundExpense(raw) && typeof raw.refundedAt === 'string' &&
     Number.isFinite(Date.parse(raw.refundedAt)) ? raw.refundedAt : undefined
+  const refundReceivedOn = refundedAt && typeof raw.refundReceivedOn === 'string' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(raw.refundReceivedOn) &&
+    Number.isFinite(Date.parse(raw.refundReceivedOn)) &&
+    new Date(raw.refundReceivedOn).toISOString().slice(0, 10) === raw.refundReceivedOn
+    ? raw.refundReceivedOn : undefined
+  const roundedRefund = refundReceivedOn && typeof raw.refundAmount === 'number' &&
+    Number.isFinite(raw.refundAmount) && raw.refundAmount > 0
+    ? Math.round(raw.refundAmount * 100) / 100 : 0
+  const refundAmount = roundedRefund > 0 ? roundedRefund : undefined
   const isSelfTax = raw.kind === 'self_tax' || raw.category === 'self_tax'
   const isReserved = !isSelfTax && raw.kind === 'reserved'
   const isLoan = raw.kind === 'loan'
@@ -316,6 +325,10 @@ function normalizeExpense(raw: Expense): Expense {
   return {
     ...raw,
     refundedAt,
+    refundAmount,
+    refundReceivedOn: refundAmount ? refundReceivedOn : undefined,
+    refundUpdatedAt: refundAmount && typeof raw.refundUpdatedAt === 'string' &&
+      Number.isFinite(Date.parse(raw.refundUpdatedAt)) ? raw.refundUpdatedAt : undefined,
     refundedTax: refundedAt && typeof raw.refundedTax === 'number' &&
       Number.isFinite(raw.refundedTax) && raw.refundedTax >= 0
       ? Math.round(raw.refundedTax) : undefined,

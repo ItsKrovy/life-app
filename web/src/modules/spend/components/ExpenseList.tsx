@@ -21,6 +21,7 @@ import {
 } from '../hooks/useFinance'
 import { isTaxableExpense, selfTaxOnAmount } from '../lib/selfTax'
 import { ExpenseForm } from './ExpenseForm'
+import { RefundDialog } from './RefundDialog'
 
 interface ExpenseListProps {
   expenses: Expense[]
@@ -47,7 +48,8 @@ export function ExpenseList({
   const [reverseSelfTax, setReverseSelfTax] = useState(true)
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState<string>('all')
-  const [refundError, setRefundError] = useState('')
+  const [refundExpenseId, setRefundExpenseId] = useState<string | null>(null)
+  const pendingRefund = expenses.find((expense) => expense.id === refundExpenseId)
 
   const pendingTax =
     pendingDelete &&
@@ -113,10 +115,9 @@ export function ExpenseList({
       )}
       {showFilters && !readOnly && (
         <p className="muted expense-refund-help">
-          Mark returned purchases as refunded. Bank SMS updates the returned cash.
+          Record the amount you received back. Refunds add that cash to your balance manually.
         </p>
       )}
-      {refundError && <p role="alert" className="expense-refund-error">{refundError}</p>}
 
       {filtered.length === 0 ? (
         <div className="empty-state">
@@ -176,6 +177,9 @@ export function ExpenseList({
                         ? 'Savings transfer · excluded from spending totals'
                         : cat.label}{' '}
                     · {format(parseISO(e.date), 'MMM d, yyyy')}
+                    {refunded && e.refundAmount != null && (
+                      <span className="expense-refund-receipt">Received {formatMoney(e.refundAmount, currency)} · added to balance</span>
+                    )}
                   </div>
                 </div>
                 <div className="expense-amount">
@@ -187,16 +191,10 @@ export function ExpenseList({
                       <button
                         type="button"
                         className={clsx('icon-btn refund-action', refunded && 'active')}
-                        role="switch"
-                        aria-checked={refunded}
-                        aria-label={`Refunded: ${e.note || cat.label}`}
-                        title={refunded ? 'Undo refund' : 'Mark as refunded'}
+                        aria-label={`${refunded ? 'Edit refund' : 'Refund'}: ${e.note || cat.label}`}
+                        title={refunded ? 'Edit or undo refund' : 'Record returned cash'}
                         disabled={setRefunded.isPending}
-                        onClick={() => {
-                          setRefundError('')
-                          void setRefunded.mutateAsync({ id: e.id, refunded: !refunded })
-                            .catch(() => setRefundError('Could not update the refund. Please try again.'))
-                        }}
+                        onClick={() => setRefundExpenseId(e.id)}
                       >
                         <RotateCcw size={15} />
                         <span>{refunded ? 'Refunded' : 'Refund'}</span>
@@ -272,6 +270,13 @@ export function ExpenseList({
             )
           })}
         </ul>
+      )}
+
+      {pendingRefund && !readOnly && (
+        <RefundDialog key={pendingRefund.id} expense={pendingRefund} currency={currency}
+          pending={setRefunded.isPending} onClose={() => setRefundExpenseId(null)}
+          onSave={async (amount) => { await setRefunded.mutateAsync({ id: pendingRefund.id, refunded: true, amount }) }}
+          onUndo={async () => { await setRefunded.mutateAsync({ id: pendingRefund.id, refunded: false }) }} />
       )}
 
       {pendingDelete ? (

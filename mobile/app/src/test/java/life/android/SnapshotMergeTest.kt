@@ -19,12 +19,17 @@ class SnapshotMergeTest {
     @Test
     fun fullSnapshotUpdatesRefundWithoutTreatingItAsANewExpense() {
         val original = expense("game")
-        val refunded = original.copy(refundedAt = "2026-08-16T12:01:00Z", refundedTax = 150.0)
+        val refunded = original.copy(refundedAt = "2026-08-16T12:01:00Z", refundedTax = 150.0,
+            refundAmount = 750.0, refundReceivedOn = "2026-08-16", refundUpdatedAt = "2026-08-16T12:01:00Z")
         val previous = snap("2026-08-16T12:00:00Z", listOf(original), today = 1000.0)
-        val incoming = snap("2026-08-16T12:01:01Z", listOf(refunded), today = 0.0)
+        val incoming = snap("2026-08-16T12:01:01Z", listOf(refunded), today = 0.0).let {
+            it.copy(spend = it.spend.copy(survival = Survival(remaining = 9750.0)))
+        }
         val merged = SnapshotMerge.mergeFullGet(previous, incoming)
         assertEquals(refunded, merged.spend.expenses.single())
         assertEquals(0.0, merged.spend.todayTotal, 0.0)
+        assertEquals(750.0, merged.spend.expenses.single().refundAmount!!, 0.0)
+        assertEquals(9750.0, merged.spend.survival.remaining, 0.0)
         assertTrue(SnapshotMerge.newExpenseIds(previous.allExpenseIds(), merged).isEmpty())
     }
 

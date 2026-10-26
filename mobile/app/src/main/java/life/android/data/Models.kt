@@ -99,6 +99,9 @@ data class Expense(
     val smsKey: String? = null,
     val refundedAt: String? = null,
     val refundedTax: Double? = null,
+    val refundAmount: Double? = null,
+    val refundReceivedOn: String? = null,
+    val refundUpdatedAt: String? = null,
 )
 
 @Serializable
@@ -299,6 +302,30 @@ data class ArchiveSummary(
 )
 
 @Serializable
+data class BalanceComparisonPoint(
+    val status: String = "no_history",
+    val date: String? = null,
+    val monthEndAdjusted: Boolean = false,
+    val cycleStart: String? = null,
+    val cycleEnd: String? = null,
+    val cycleDay: Int? = null,
+    val balance: Double? = null,
+    val gap: Double? = null,
+    val zeroSpendDays: Int? = null,
+    val exceedsCycle: Boolean = false,
+)
+
+@Serializable
+data class BalanceComparison(
+    val today: String = "",
+    val currentBalance: Double? = null,
+    val dailyPlan: Double = 0.0,
+    val fullDaysLeft: Int = 0,
+    val sameDateLastMonth: BalanceComparisonPoint = BalanceComparisonPoint(),
+    val previousCycleDay: BalanceComparisonPoint = BalanceComparisonPoint(),
+)
+
+@Serializable
 data class SpendSnapshot(
     val billAdvice: BillAdvice? = null,
     val updatedAt: String = "",
@@ -331,6 +358,8 @@ data class SpendSnapshot(
     val latestExpense: Expense? = null,
     val categories: List<CategoryInfo> = emptyList(),
     val survival: Survival = Survival(),
+    // Full GET only; compact expense events clear this until the document refresh.
+    val balanceComparison: BalanceComparison? = null,
     val loans: LoansSnapshot = LoansSnapshot(),
     val wishes: WishesSnapshot = WishesSnapshot(),
     val budget: Budget = Budget(),
