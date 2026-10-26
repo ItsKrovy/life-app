@@ -13,7 +13,7 @@ const weather = {
   current: { time: now.getTime() / 1000, temperature_2m: -7.4, apparent_temperature: -12.1, relative_humidity_2m: 63, wind_speed_10m: 18.2, weather_code: 71, is_day: 1 },
   daily: {
     time: Array.from({ length: 5 }, (_, i) => Date.parse("2026-10-26T00:00:00+08:00") / 1000 + i * 86400),
-    weather_code: [71, 0, 2, 61, 3], temperature_2m_max: [-2, 1, 2, 4, 0], temperature_2m_min: [-12, -8, -7, -4, -10], precipitation_probability_max: [70, 0, 10, 80, 20],
+    weather_code: [71, 0, 2, 61, 3], temperature_2m_max: [-2, 1, 2, 4, 0], temperature_2m_min: [-18, -8, -7, -4, -10], precipitation_probability_max: [70, 0, 10, 80, 20],
   },
 };
 
@@ -75,7 +75,10 @@ test("status tabs share weather, display synced finance and fasting, and retain 
   }
   await page.screenshot({ path: test.info().outputPath("status-finance.png"), fullPage: true });
   const indicator = page.locator(".v2-statusbar").getByRole("link", { name: /Weather in Ulaanbaatar/ });
-  await expect(indicator).toContainText("-7°C");
+  await expect(indicator).toHaveText("-12°C · Low -18°C");
+  await expect(indicator).toHaveAccessibleName(/feels like -12°C, today’s low -18°C/);
+  await indicator.hover();
+  await expect(indicator).toHaveAttribute("title", /Feels like now: -12°C\nReported now: -7°C\nToday’s high: -2°C\nToday’s low: -18°C/);
   await indicator.click();
   await expect(page).toHaveURL(/\/status\/weather$/);
   await expect(tabs.getByRole("link", { name: "Weather" })).toHaveAttribute("aria-current", "page");

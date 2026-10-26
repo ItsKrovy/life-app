@@ -14,11 +14,19 @@ function WeatherIcon({ code, isDay = true, size = 20 }: { code: number; isDay?: 
 export function WeatherIndicator() {
   const { data, loading, error } = useWeather();
   const condition = data ? weatherCondition(data.code).label : "";
+  const today = data?.forecast[0];
+  const details = data ? [
+    `${WEATHER_LOCATION} · ${condition}`,
+    `Feels like now: ${temperatureLabel(data.feelsLike)}`,
+    `Reported now: ${temperatureLabel(data.temperature)}`,
+    ...(today ? [`Today’s high: ${temperatureLabel(today.high)}`, `Today’s low: ${temperatureLabel(today.low)}`] : []),
+    `${error ? "Last reading" : "Updated"}: ${new Date(data.observedAt).toLocaleString(undefined, { timeZone: WEATHER_TIMEZONE })}`,
+  ].join("\n") : "Open weather";
   return <Link to="/$module/$" params={{ module: "status", _splat: "weather" }} className={`weather-indicator${error ? " weather-stale" : ""}`}
-    aria-label={data ? `Weather in ${WEATHER_LOCATION}: ${temperatureLabel(data.temperature)}, ${condition}${error ? ", last reading" : ""}` : loading ? "Loading weather" : "Weather unavailable, open to retry"}
-    title={data ? `${WEATHER_LOCATION} · ${condition} · ${error ? "Last reading · " : ""}${new Date(data.observedAt).toLocaleString(undefined, { timeZone: WEATHER_TIMEZONE })}` : "Open weather"}>
+    aria-label={data ? `Weather in ${WEATHER_LOCATION}: feels like ${temperatureLabel(data.feelsLike)}${today ? `, today’s low ${temperatureLabel(today.low)}` : ""}, ${condition}${error ? ", last reading" : ""}` : loading ? "Loading weather" : "Weather unavailable, open to retry"}
+    title={details}>
     {data ? <WeatherIcon code={data.code} isDay={data.isDay} size={15} /> : <CloudSun size={15} aria-hidden="true" />}
-    <span>{data ? `${WEATHER_LOCATION} ${temperatureLabel(data.temperature)}${error ? " · last reading" : ""}` : loading ? "Loading weather…" : "Weather unavailable"}</span>
+    <span>{data ? `${temperatureLabel(data.feelsLike)}${today ? ` · Low ${temperatureLabel(today.low)}` : ""}${error ? " · last reading" : ""}` : loading ? "Loading weather…" : "Weather unavailable"}</span>
   </Link>;
 }
 
