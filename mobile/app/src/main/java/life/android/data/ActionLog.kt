@@ -82,7 +82,8 @@ object ActionLog {
     }
 
     fun typeEmoji(type: String): String = when (type) {
-        "expense_added" -> "➕"
+        "expense_added", "bank_debit_recorded" -> "➕"
+        "income_added" -> "↙"
         "expense_updated" -> "✏️"
         "expense_refunded", "expense_refund_undone" -> "↺"
         "expense_deleted", "savings_deleted", "self_tax_deleted", "loan_deleted", "wish_deleted" -> "🗑️"

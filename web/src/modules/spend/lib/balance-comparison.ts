@@ -1,6 +1,7 @@
 import { addDays, differenceInCalendarDays, format, parseISO, startOfDay, subMonths } from 'date-fns'
 import type { AppData, Expense, RevenueConfig } from '../types'
 import { latestRevenue, resolveEndDate, resolveSpendFrom, survivalSnapshot } from './revenue'
+import { bankBalanceOn } from './bank-ledger'
 
 export type BalanceComparisonStatus = 'available' | 'no_active_cycle' | 'no_history' | 'shorter_cycle' | 'before_reset'
 
@@ -16,6 +17,8 @@ export type BalanceComparisonPoint = {
   gap: number | null
   zeroSpendDays: number | null
   exceedsCycle: boolean
+  source?: 'bank' | 'estimate'
+  observedOn?: string
 }
 
 export type BalanceComparison = {
@@ -25,6 +28,8 @@ export type BalanceComparison = {
   fullDaysLeft: number
   sameDateLastMonth: BalanceComparisonPoint
   previousCycleDay: BalanceComparisonPoint
+  basis?: 'bank' | 'estimate'
+  currentObservedOn?: string
 }
 
 type Cycle = {
@@ -58,6 +63,7 @@ function emptyPoint(status: BalanceComparisonStatus, date: Date | null): Balance
  * Compare both sides before unpaid bill holds: old bill schedules aren't saved.
  */
 export function buildBalanceComparison(data: AppData, now = new Date()): BalanceComparison {
+  if (data.dailyBalances?.length) return buildRecordedBalanceComparison(data, now)
   const today = startOfDay(now)
   const monthDate = subMonths(today, 1)
   const live = cycle(data.revenue, data.expenses, today)
@@ -70,6 +76,7 @@ export function buildBalanceComparison(data: AppData, now = new Date()): Balance
     fullDaysLeft: active ? Math.max(0, survival.daysLeft - 1) : 0,
     sameDateLastMonth: emptyPoint(active ? 'no_history' : 'no_active_cycle', monthDate),
     previousCycleDay: emptyPoint(active ? 'no_history' : 'no_active_cycle', null),
+    basis: 'estimate',
   }
   result.sameDateLastMonth.monthEndAdjusted = monthDate.getDate() !== today.getDate()
   if (!active) return result
@@ -104,6 +111,7 @@ export function buildBalanceComparison(data: AppData, now = new Date()): Balance
     const snapshot = survivalSnapshot({ ...saved.revenue, entries }, saved.expenses, date)
     if (snapshot.status !== 'active') return point
     point.status = 'available'
+    point.source = 'estimate'
     point.balance = money(snapshot.remaining)
     point.gap = money(point.balance - result.currentBalance!)
     point.zeroSpendDays = point.gap <= 0 ? 0 : result.dailyPlan > 0
@@ -124,6 +132,54 @@ export function buildBalanceComparison(data: AppData, now = new Date()): Balance
       ? { ...emptyPoint('shorter_cycle', date), cycleStart: format(saved.start, 'yyyy-MM-dd'),
           cycleEnd: format(saved.end, 'yyyy-MM-dd'), cycleDay: differenceInCalendarDays(today, live.start) + 1 }
       : compare(saved, date)
+  }
+  return result
+}
+
+/** Bank history reads saved daily records, never reconstructs mutable cycle pots. */
+function buildRecordedBalanceComparison(data: AppData, now: Date): BalanceComparison {
+  const today = startOfDay(now)
+  const todayKey = format(today, 'yyyy-MM-dd')
+  const monthDate = subMonths(today, 1)
+  const current = bankBalanceOn(data, todayKey)
+  const survival = survivalSnapshot(data.revenue, data.expenses, today)
+  const live = cycle(data.revenue, [], today)
+  const result: BalanceComparison = {
+    today: todayKey, basis: 'bank', currentBalance: current?.balance ?? null,
+    currentObservedOn: current?.observedOn,
+    dailyPlan: survival.status === 'active' ? survival.baselineDaily : 0,
+    fullDaysLeft: survival.status === 'active' ? Math.max(0, survival.daysLeft - 1) : 0,
+    sameDateLastMonth: emptyPoint('no_history', monthDate),
+    previousCycleDay: emptyPoint('no_history', null),
+  }
+  const compare = (date: Date): BalanceComparisonPoint => {
+    const point = emptyPoint('no_history', date)
+    const saved = bankBalanceOn(data, format(date, 'yyyy-MM-dd'))
+    if (!saved || !current) return point
+    point.status = 'available'
+    point.source = 'bank'
+    point.observedOn = saved.observedOn
+    point.balance = saved.balance
+    point.gap = money(saved.balance - current.balance)
+    point.zeroSpendDays = point.gap <= 0 ? 0 : result.dailyPlan > 0 ? Math.ceil(point.gap / result.dailyPlan) : null
+    point.exceedsCycle = point.zeroSpendDays !== null && point.zeroSpendDays > result.fullDaysLeft
+    return point
+  }
+  result.sameDateLastMonth = compare(monthDate)
+  result.sameDateLastMonth.monthEndAdjusted = monthDate.getDate() !== today.getDate()
+  if (!live) return result
+  // Only cycle dates are needed for alignment; no archived expense totals are read.
+  const previous = (data.archives ?? []).flatMap(archive => {
+    const saved = cycle(archive.revenue, [], today)
+    return saved && saved.start < live.start ? [saved] : []
+  }).sort((a, b) => b.start.getTime() - a.start.getTime())[0]
+  if (!previous) return result
+  const end = live.start <= previous.end ? addDays(live.start, -1) : previous.end
+  const date = addDays(previous.start, differenceInCalendarDays(today, live.start))
+  result.previousCycleDay = {
+    ...(date > end ? emptyPoint('shorter_cycle', date) : compare(date)),
+    cycleStart: format(previous.start, 'yyyy-MM-dd'), cycleEnd: format(end, 'yyyy-MM-dd'),
+    cycleDay: differenceInCalendarDays(today, live.start) + 1,
   }
   return result
 }

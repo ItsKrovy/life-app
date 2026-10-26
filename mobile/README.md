@@ -140,6 +140,14 @@ Logging expenses, paying self-tax, editing loans/wishes, hub cookie login, and r
 
 The bank-SMS relay is intentionally thin: it forwards the raw SMS to the same `POST /api` MacroDroid uses. All parsing, dedup, and cycle math stay in `web/` (`src/modules/spend/lib/sms.ts`), so the phone never becomes the source of truth.
 
+Activity → Transactions shows both incoming and outgoing bank receipts from
+the full snapshot's `spend.transactions`. Bank receipts join spending rows by
+SMS key so a debit appears once. Compact expense events retain the cached
+transaction list until the authenticated document refresh; receipt history is
+not added to Pusher payloads. Balance lookback uses bank-reported daily records
+and shows observation dates when a balance was carried across a quiet day.
+Amounts below the bank's SMS threshold may be missing until the next report.
+
 ## Bank SMS relay
 
 Replaces MacroDroid’s `POST /api` with the app itself — no third-party app:

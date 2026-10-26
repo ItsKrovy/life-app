@@ -1,5 +1,6 @@
 import { coordinatorEnabled } from "@/lib/coordinator-client";
 import { modifyDocument } from "@/lib/db/storage";
+import { isPusherConfigured } from "@/lib/pusher";
 import { loadPlannerSettings } from "@/modules/savings/lib/planner-blob";
 import { readSubscriptionsData, subscriptionsFromPayload } from "@/modules/subscriptions/lib/blob";
 import { createDefaultSubscriptionsData } from "@/modules/subscriptions/lib/types";
@@ -37,6 +38,8 @@ export type IngestSmsJson = {
   skipped?: string | null;
   startedCycle?: boolean;
   expenseId?: string | null;
+  transactionId?: string | null;
+  direction?: "income" | "expense";
   amount?: number | null;
   remaining?: number;
   error?: string;
@@ -68,7 +71,7 @@ export async function ingestBankSms(
     const current = row
       ? spendDataFromDocument(row.payload)
       : createDefaultAppData();
-    const result = applySms(current, message, now, essential);
+    const result = applySms(current, message, now, essential, body.timestamp, new Date());
     // not_debit / unparsed return the same object and must not be rewritten.
     if (result.duplicate || result.data === current) {
       return { save: null, value: { current, result, saved: false as const } };
@@ -117,7 +120,7 @@ export async function ingestBankSms(
       json: { ok: false, skipped: "not a debit" },
     };
   }
-  if (result.skipped === "unparsed") {
+  if (result.skipped === "unparsed" && !result.transaction) {
     await logSmsIngest(current, result, message, now, "skipped");
     return {
       status: 200,
@@ -125,12 +128,12 @@ export async function ingestBankSms(
     };
   }
 
-  if (outcome.saved && !coordinatorEnabled()) {
+  if (outcome.saved && !coordinatorEnabled() && isPusherConfigured()) {
     const addedNew =
       !result.skipped &&
       Boolean(result.expense) &&
       result.data.expenses.length > current.expenses.length;
-    const savings = await loadPlannerSettings();
+    const savings = await loadPlannerSettings().catch(() => null);
     await publishExpenseAdded(result.data, {
       addedExpenses: addedNew && result.expense ? [result.expense] : [],
       savings,
@@ -142,7 +145,7 @@ export async function ingestBankSms(
     result,
     message,
     now,
-    result.duplicate ? "duplicate" : result.skipped ? "skipped" : "ok",
+    result.duplicate ? "duplicate" : result.transaction ? "ok" : result.skipped ? "skipped" : "ok",
   );
 
   const snap = survivalSnapshot(result.data.revenue, result.data.expenses, now);
@@ -154,8 +157,10 @@ export async function ingestBankSms(
       skipped: result.skipped ?? null,
       startedCycle: Boolean(result.startedCycle),
       expenseId: result.expense?.id ?? null,
+      transactionId: result.transaction?.id ?? null,
+      direction: result.transaction?.direction,
       amount:
-        result.expense?.amount ??
+        result.transaction?.amount ?? result.expense?.amount ??
         (result.startedCycle
           ? Math.round(latestRevenue(result.data.revenue)?.amount ?? 0)
           : result.skipped === "credit"
@@ -195,7 +200,7 @@ async function logSmsIngest(
         skipped: result.skipped ?? null,
         startedCycle: Boolean(result.startedCycle),
         amount:
-          result.expense?.amount ??
+          result.transaction?.amount ?? result.expense?.amount ??
           (result.startedCycle
             ? latestRevenue(result.data.revenue)?.amount ?? null
             : null),

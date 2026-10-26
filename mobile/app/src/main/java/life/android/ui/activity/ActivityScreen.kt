@@ -71,12 +71,15 @@ fun ActivityScreen(
     }
 
     var pane by rememberSaveable { mutableStateOf("expenses") }
-    val grouped = spend.expenses
+    val transactions = spend.transactions.ifEmpty { spend.expenses }
+    val grouped = transactions
         .sortedWith(compareByDescending<Expense> { it.date }.thenByDescending { it.createdAt })
         .filter { e ->
-            (category == "all" || e.category == category) &&
+            (category == "all" || if (category == "income") e.bank?.direction == "income"
+                else e.bank?.direction != "income" && e.category == category) &&
                 (query.isBlank() ||
                     e.note.contains(query, true) ||
+                    (e.bank?.direction == "income" && "income".contains(query, true)) ||
                     catalog.findCategory(e.category).label.contains(query, true))
         }
         .groupBy { it.date }
@@ -97,11 +100,11 @@ fun ActivityScreen(
                 Spacer(Modifier.height(4.dp))
                 Muted(
                     if (pane == "logs") "Permanent action history"
-                    else "${spend.expenses.size} live expenses · newest first",
+                    else "${transactions.size} transactions · newest first",
                 )
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Chip("Expenses", pane == "expenses") { pane = "expenses" }
+                    Chip("Transactions", pane == "expenses") { pane = "expenses" }
                     Chip("Logs", pane == "logs") { pane = "logs" }
                 }
                 Spacer(Modifier.height(12.dp))
@@ -130,6 +133,7 @@ fun ActivityScreen(
                 Spacer(Modifier.height(10.dp))
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Chip("All", category == "all") { category = "all" }
+                    Chip("↙ Income", category == "income") { category = "income" }
                     catalog.forEach { cat ->
                         Chip("${cat.emoji} ${cat.label}", category == cat.id) { category = cat.id }
                     }
@@ -166,7 +170,8 @@ private fun ExpenseRow(
     highlighted: Boolean,
 ) {
     val colors = lifeColors
-    val cat = catalog.findCategory(expense.category)
+    val income = expense.bank?.direction == "income"
+    val cat = catalog.findCategory(expense.category).let { if (income) it.copy(label = "Income", emoji = "↙") else it }
     val bg by animateColorAsState(
         if (highlighted) colors.accent.copy(alpha = 0.16f) else colors.card,
         label = "hl",
@@ -193,10 +198,11 @@ private fun ExpenseRow(
                 else -> ""
             }
             Muted("${cat.label}$kind")
+            expense.bank?.let { Muted("Bank balance after: ${Money.format(it.balance, currency, true)}") }
             expense.refundAmount?.takeIf { expense.refundedAt != null }?.let { amount ->
                 Muted("Received ${Money.format(amount, currency)} · added to balance")
             }
         }
-        MoneyText(Money.format(expense.amount, currency), size = 16.sp)
+        MoneyText("${if (income) "+" else "−"}${Money.format(expense.bank?.amount ?: expense.amount, currency, expense.bank != null)}", size = 16.sp)
     }
 }

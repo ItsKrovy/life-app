@@ -17,6 +17,7 @@ import { isTaxableExpense, selfTaxOnAmount } from "./selfTax";
 import { coalesceSelfTaxTransfers } from "./self-tax-transfer";
 import { invertSpendable } from "./apply-expense";
 import { spendableAmount } from "./savings";
+import { normalizeBankTransactions, normalizeDailyBalances, refreshDailyBalances } from "./bank-ledger";
 
 function sortExpenses(list: Expense[]): Expense[] {
   return [...list].sort(
@@ -213,6 +214,13 @@ export function mergeAppData(args: MergeArgs<AppData>): AppData {
     // share those increments, so adding their deltas would count them twice.
     missingAmounts: Math.max(base?.missingAmounts ?? 0, local.missingAmounts ?? 0, remote.missingAmounts ?? 0),
     expenses,
+    // Bank receipts are immutable server records; an older/offline client cannot delete them.
+    bankTransactions: normalizeBankTransactions([
+      ...(base?.bankTransactions ?? []), ...(local.bankTransactions ?? []), ...(remote.bankTransactions ?? []),
+    ]),
+    dailyBalances: normalizeDailyBalances([
+      ...(base?.dailyBalances ?? []), ...(local.dailyBalances ?? []), ...(remote.dailyBalances ?? []),
+    ]),
     budget: mergeBudget(base?.budget, local.budget, remote.budget, newer),
     settings: {
       currency: pickScalar(
@@ -269,5 +277,6 @@ export function mergeAppData(args: MergeArgs<AppData>): AppData {
       spendableAmount(entry.amount, merged.revenue) + adjustment, merged.revenue,
     ) } : entry;
   });
+  merged.dailyBalances = refreshDailyBalances(merged.bankTransactions ?? [], merged.dailyBalances ?? [], merged.updatedAt);
   return touch(normalizeAppData(merged));
 }

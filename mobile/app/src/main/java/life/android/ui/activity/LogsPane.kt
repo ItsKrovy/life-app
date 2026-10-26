@@ -42,7 +42,7 @@ fun LazyListScope.logsItems(snapshot: MobileSnapshot) {
     val groups = ActionLog.groups(snapshot)
     if (groups.isEmpty()) {
         item {
-            Muted("Nothing logged yet. Expenses, self-tax, cycles, cron, and bank SMS stay here — even after a new cycle.")
+            Muted("Nothing logged yet. Transactions, self-tax, cycles, cron, and bank SMS stay here — even after a new cycle.")
         }
         return
     }

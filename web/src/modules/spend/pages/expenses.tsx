@@ -1,4 +1,5 @@
 import { Archive } from 'lucide-react'
+import { useMemo } from 'react'
 import { format, parseISO } from 'date-fns'
 import { Collapsible } from '../components/Collapsible'
 import { ExpenseList } from '../components/ExpenseList'
@@ -25,9 +26,15 @@ export function ExpensesPage() {
   const { data: selfTax } = useSelfTax()
   const currency = settings?.currency ?? 'MNT'
   const live = appData ?? createDefaultAppData()
+  const allExpenses = useMemo(() => lifetimeExpenses(live), [live])
+  const bankTransactions = live.bankTransactions ?? []
+  const bankKeys = new Set(bankTransactions.map(row => row.id))
+  const transactionCount = bankTransactions.length + allExpenses.filter(row => !row.smsKey || !bankKeys.has(row.smsKey)).length
+  const incomeTotal = sum(bankTransactions.filter(row => row.direction === 'income').map(row => row.amount))
+  const outgoingTotal = sum(bankTransactions.filter(row => row.direction === 'expense').map(row => row.amount))
   const spendTotal = sum(spendingExpenses(expenses).map((e) => e.amount))
   const lifetimeSpend = sum(
-    spendingExpenses(lifetimeExpenses(live)).map((e) => e.amount),
+    spendingExpenses(allExpenses).map((e) => e.amount),
   )
   const savingsTotal = sum(
     expenses.filter(isSavingsExpense).map((e) => e.amount),
@@ -38,9 +45,11 @@ export function ExpensesPage() {
       <header className="page-header">
         <div>
           <p className="eyebrow">History</p>
-          <h1>All expenses</h1>
+          <h1>Transactions</h1>
         </div>
         <div className="header-stats">
+          <div className="header-stat"><span className="muted">Money in · bank SMS</span><strong>{formatMoney(incomeTotal, currency, { precise: true })}</strong></div>
+          <div className="header-stat"><span className="muted">Money out · bank SMS</span><strong>{formatMoney(outgoingTotal, currency, { precise: true })}</strong></div>
           <div className="header-stat">
             <span className="muted">
               {archives.length > 0 ? 'This cycle' : 'Lifetime spending'}
@@ -75,9 +84,10 @@ export function ExpensesPage() {
       <section className="card">
         <div className="card-header">
           <h2>Transactions</h2>
-          <span className="muted">{expenses.length} items</span>
+          <span className="muted">{transactionCount} items</span>
         </div>
-        <ExpenseList expenses={expenses} currency={currency} showFilters />
+        <p className="muted settings-desc">Bank SMS records income and outgoing payments, including transfers. Bank receipts stay in history across cycles and while spending tracking is paused. Amounts below your SMS threshold may be missing.</p>
+        <ExpenseList expenses={allExpenses} transactions={bankTransactions} editableIds={new Set(expenses.map(row => row.id))} currency={currency} showFilters />
       </section>
 
       {archives.length > 0 && (

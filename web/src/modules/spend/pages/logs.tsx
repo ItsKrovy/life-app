@@ -48,6 +48,8 @@ function logIcon(type: ActionLogType): ReactNode {
   const size = 16;
   switch (type) {
     case "expense_added":
+    case "income_added":
+    case "bank_debit_recorded":
       return <Plus size={size} />;
     case "expense_updated":
       return <Pencil size={size} />;
@@ -124,6 +126,7 @@ function logTone(type: ActionLogType): "good" | "warn" | "bad" | "accent" | unde
       return "warn";
     case "savings_added":
     case "cycle_started":
+    case "income_added":
     case "cron_ran":
     case "fx_refresh_succeeded":
     case "wish_bought":

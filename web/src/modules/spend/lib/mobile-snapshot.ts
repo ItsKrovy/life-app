@@ -11,6 +11,8 @@ import type { PlannerSettings } from "@/modules/savings/lib/defaults";
 import { activeLoans, adviseLoan, soonestLoan } from "./loans";
 import { survivalWithBillHold } from "./bill-hold";
 import { buildBalanceComparison } from "./balance-comparison";
+import { lifetimeExpenses } from "./archive";
+import { transactionRows } from "./bank-ledger";
 import { type SurvivalSnapshot } from "./revenue";
 import { resolveSelfTax } from "./selfTax";
 import {
@@ -245,6 +247,7 @@ export function buildSpendView(
     pace: serializePace(pace),
     survival: serializeSurvival(survival),
     balanceComparison: buildBalanceComparison(data, now),
+    transactions: transactionRows(lifetimeExpenses(data), data.bankTransactions ?? []),
     selfTax,
     missingAmounts: data.missingAmounts ?? 0,
     categoryBreakdown: breakdown,

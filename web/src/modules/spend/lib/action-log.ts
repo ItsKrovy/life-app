@@ -24,6 +24,8 @@ import { formatMoney } from "./format";
 export type ActionLogSource = "ui" | "sms" | "cron" | "api" | "system";
 
 export type ActionLogType =
+  | "income_added"
+  | "bank_debit_recorded"
   | "expense_added"
   | "expense_updated"
   | "expense_refunded"
@@ -100,6 +102,8 @@ export type DiffLogContext = {
 };
 
 const LOG_TYPES = new Set<ActionLogType>([
+  "income_added",
+  "bank_debit_recorded",
   "expense_added",
   "expense_updated",
   "expense_refunded",
@@ -492,6 +496,21 @@ export function diffActionLogs(
   const prevExpenses = new Map(prev.expenses.map((e) => [e.id, e]));
   const nextExpenses = new Map(next.expenses.map((e) => [e.id, e]));
   const cycleCtx = { at, source, cycleId: nextCycleId };
+
+  const previousBankIds = new Set((prev.bankTransactions ?? []).map(row => row.id));
+  const expenseSmsKeys = new Set(next.expenses.map(row => row.smsKey));
+  for (const transaction of next.bankTransactions ?? []) {
+    if (previousBankIds.has(transaction.id)) continue;
+    // Regular debit receipts already have the expense action below.
+    if (transaction.direction === 'expense' && expenseSmsKeys.has(transaction.id)) continue;
+    logs.push(entry({ id: `bank-transaction:${transaction.id}`, at: transaction.recordedAt,
+      type: transaction.direction === 'income' ? 'income_added' : 'bank_debit_recorded',
+      source, cycleId: nextCycleId,
+      title: transaction.direction === 'income' ? 'Income received' : 'Bank debit recorded',
+      detail: transaction.note, amounts: { amount: transaction.amount, balance: transaction.balance },
+      meta: { smsKey: transaction.id, date: transaction.date, direction: transaction.direction },
+    }));
+  }
 
   for (const expense of next.expenses) {
     if (!prevExpenses.has(expense.id)) {

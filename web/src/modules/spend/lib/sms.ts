@@ -17,6 +17,8 @@ import {
 } from "../types";
 import { latestRevenue, nextSalaryCreditAfter, survivalSnapshot } from "./revenue";
 import { resolveSelfTax } from "./selfTax";
+import { compareBankTransactions, refreshDailyBalances, validBankDate } from "./bank-ledger";
+import type { BankTransaction } from "../types";
 
 export type IncomingSms = {
   sender?: string;
@@ -46,6 +48,7 @@ export type ApplySmsResult = {
   duplicate: boolean;
   skipped?: ApplySmsSkipped;
   startedCycle?: boolean;
+  transaction?: BankTransaction;
   /** Set when this debit should also record the essential bill payment. */
   essentialPayment?: EssentialMatch & { amount: number; paidOn: string };
 };
@@ -82,13 +85,14 @@ type ParsedBankSms = ParsedDebit & { credited: boolean };
 
 function parseBankMessage(text: string): ParsedBankSms | null {
   const match = text.match(
-    /has been (debited|credited) with\s+([\d,]+\.\d{2}).*?Date:\s*(\d{4}-\d{2}-\d{2}).*?Remarks:\s*(.+?)\s*Balance:\s*([\d,]+\.\d{2})/i,
+    /has been (debited|credited) with\s+([\d,]+\.\d{2}).*?Date:\s*(\d{4}-\d{2}-\d{2}).*?Remarks:\s*(.+?)\s*Balance:\s*([\d,]+\.\d{2})/is,
   );
   if (!match) return null;
   const amount = parseMoney(match[2]!);
   const balance = parseMoney(match[5]!);
   if (!Number.isFinite(amount) || amount <= 0) return null;
   if (!Number.isFinite(balance) || balance < 0) return null;
+  if (!validBankDate(match[3])) return null;
   return {
     amount,
     date: match[3]!,
@@ -154,6 +158,7 @@ export function isSavingsOrSelfTaxRemarks(remarks: string): boolean {
 }
 
 export function smsKeyAlreadySeen(data: AppData, smsKey: string): boolean {
+  if (data.bankTransactions?.some((row) => row.id === smsKey)) return true;
   if (data.expenses.some((e) => e.smsKey === smsKey)) return true;
   if ((data.seenSmsKeys ?? []).includes(smsKey)) return true;
   for (const archive of data.archives ?? []) {
@@ -441,7 +446,7 @@ export function applyCreditSms(
   };
 }
 
-export function applySms(
+function applySmsToBudget(
   data: AppData,
   message: string,
   now = new Date(),
@@ -467,4 +472,34 @@ export function applySms(
     return { data, expense: null, duplicate: false, skipped: "unparsed" };
   }
   return applyDebitSms(data, parsed, message, now, essential);
+}
+
+/** Record all bank money movements independently of spending/cycle tracking. */
+export function applySms(
+  data: AppData,
+  message: string,
+  now = new Date(),
+  essential?: EssentialMatch | null,
+  timestamp?: string,
+  receivedAt = now,
+): ApplySmsResult {
+  const parsed = parseBankMessage(message);
+  if (!parsed) return applySmsToBudget(data, message, now, essential);
+  const id = smsKeyFromMessage(message);
+  if (smsKeyAlreadySeen(data, id)) return { data, expense: findExpenseBySmsKey(data, id) ?? null, duplicate: true };
+  const suppliedTime = timestamp ? new Date(/^\d{13}$/.test(timestamp) ? Number(timestamp) : timestamp) : null;
+  const transaction: BankTransaction = {
+    id, direction: parsed.credited ? 'income' : 'expense', amount: parsed.amount,
+    balance: parsed.balance, date: parsed.date, note: parsed.remarks,
+    occurredAt: suppliedTime && Number.isFinite(suppliedTime.getTime()) ? suppliedTime.toISOString() : receivedAt.toISOString(),
+    recordedAt: receivedAt.toISOString(),
+    sequence: (data.bankTransactions ?? []).reduce((max, row) => Math.max(max, row.sequence ?? 0), 0) + 1,
+  };
+  const latest = data.bankTransactions?.[0];
+  // A delayed relay may fill history, but must not reset the live budget to an old SMS.
+  const historical = latest && compareBankTransactions(transaction, latest) < 0;
+  const result: ApplySmsResult = historical ? { data, expense: null, duplicate: false } : applySmsToBudget(data, message, now, essential);
+  const bankTransactions = [transaction, ...(data.bankTransactions ?? [])].sort((a, b) => compareBankTransactions(b, a));
+  return { ...result, transaction, data: { ...result.data, bankTransactions,
+    dailyBalances: refreshDailyBalances(bankTransactions, data.dailyBalances ?? [], receivedAt.toISOString()) } };
 }

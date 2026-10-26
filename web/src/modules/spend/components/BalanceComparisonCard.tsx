@@ -22,7 +22,7 @@ export function BalanceComparisonCard({ comparison, currency }: {
         ? 'This date is before a planning-window reset. Its balance was not retained.'
         : mode === 'cycle'
           ? 'No balance history for the matching day of a previous cycle yet.'
-          : `No recorded balance cycle covers ${date}.`
+          : `No recorded bank balance for ${date} yet.`
 
   return (
     <section className="balance-comparison-card" aria-label="Balance lookback">
@@ -40,8 +40,9 @@ export function BalanceComparisonCard({ comparison, currency }: {
         )}
         {point.status === 'available' && balance !== null && gap !== null && current !== null ? (
           <>
-            <p className="balance-comparison-fact">You had an estimated <strong>{formatMoney(balance, currency)}</strong> on {date}, which is {gap > 0 ? 'higher than' : gap < 0 ? 'lower than' : 'the same as'} today’s <strong>{formatMoney(current, currency)}</strong>.</p>
-            {gap !== 0 && <p className="balance-comparison-difference">{formatMoney(Math.abs(gap), currency)} {gap > 0 ? 'less' : 'more'} today.</p>}
+            <p className="balance-comparison-fact">{point.source === 'bank' ? 'Your last reported bank balance' : 'Your estimated spending balance'} on {date} was <strong>{formatMoney(balance, currency, { precise: point.source === 'bank' })}</strong>, which is {gap > 0 ? 'higher than' : gap < 0 ? 'lower than' : 'the same as'} today’s <strong>{formatMoney(current, currency, { precise: comparison.basis === 'bank' })}</strong>.</p>
+            {point.observedOn && point.observedOn !== point.date && <p className="balance-comparison-note">Last bank SMS before that date: {format(parseISO(point.observedOn), 'MMM d, yyyy')}.</p>}
+            {gap !== 0 && <p className="balance-comparison-difference">{formatMoney(Math.abs(gap), currency, { precise: point.source === 'bank' })} {gap > 0 ? 'less' : 'more'} today.</p>}
             {gap > 0 && point.zeroSpendDays !== null && (
               <p>That gap equals about <strong>{pluralDays(point.zeroSpendDays)} of zero spending</strong> at your current {formatMoney(comparison.dailyPlan, currency)}/day plan.{point.exceedsCycle ? ` That exceeds the ${pluralDays(comparison.fullDaysLeft)} fully remaining in this cycle.` : ''} Zero-spend days preserve cash; they don’t increase your current balance.</p>
             )}
@@ -49,7 +50,9 @@ export function BalanceComparisonCard({ comparison, currency }: {
           </>
         ) : <p>{unavailable}</p>}
       </div>
-      <p className="balance-comparison-note">Spending balances before unpaid bill holds. Past amounts are reconstructed from saved cycles through that day; later bank reconciliations or edits can affect them. For perspective only—no balances or transactions change.</p>
+      <p className="balance-comparison-note">{comparison.basis === 'bank'
+        ? `Bank-reported balances, saved from SMS and by the morning job. Today’s latest report: ${comparison.currentObservedOn ? format(parseISO(comparison.currentObservedOn), 'MMM d, yyyy') : 'unavailable'}. Transactions below your SMS threshold may be missing until the next balance report.`
+        : 'Older spending balances are estimates reconstructed from saved cycles and can change with edits. Recorded bank history starts with new SMS; the morning job saves daily records.'}</p>
     </section>
   )
 }

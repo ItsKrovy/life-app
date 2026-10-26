@@ -23,7 +23,8 @@ class BalanceComparisonTest {
     @Test
     fun copyShowsEstimatedHistoryAndAnInformationalZeroSpendEquivalent() {
         val fact = BalanceComparisonCopy.fact(comparison, point, "MNT", false)
-        assertTrue(fact.contains("estimated ₮1,725,000"))
+        assertTrue(fact.contains("estimated spending balance"))
+        assertTrue(fact.contains("₮1,725,000"))
         assertTrue(fact.contains("September 26, 2026"))
         assertTrue(fact.contains("higher than today’s ₮1,525,000"))
         val potential = BalanceComparisonCopy.potential(comparison, point, "MNT")!!
@@ -57,5 +58,29 @@ class BalanceComparisonTest {
         assertNull(old.balanceComparison)
         val next = LifeJson.decodeFromString<SpendSnapshot>("""{"balanceComparison":{"today":"2026-10-26","sameDateLastMonth":{"status":"available","balance":1725000}}} """)
         assertEquals(1_725_000.0, next.balanceComparison!!.sameDateLastMonth.balance!!, 0.0)
+    }
+
+    @Test
+    fun recordedBankHistoryShowsReportedBalancesAndObservationDate() {
+        val saved = point.copy(source = "bank", observedOn = "2026-09-25", balance = 1_725_000.57)
+        val bank = comparison.copy(basis = "bank", currentObservedOn = "2026-10-26")
+        val fact = BalanceComparisonCopy.fact(bank, saved, "MNT", false)
+        assertTrue(fact.contains("last reported bank balance"))
+        assertFalse(fact.contains("estimated"))
+        assertTrue(fact.contains("1,725,000.57"))
+        assertTrue(BalanceComparisonCopy.note(bank).contains("October 26, 2026"))
+        assertTrue(BalanceComparisonCopy.note(bank).contains("SMS threshold"))
+    }
+
+    @Test
+    fun fullSnapshotDecodesIncomeAndCompactExpenseEventsRetainTransactionHistory() {
+        val spend = LifeJson.decodeFromString<SpendSnapshot>("""{"transactions":[{"id":"sms:income","amount":5000.50,"category":"other","note":"CASH BACK","date":"2026-10-26","createdAt":"2026-10-26T04:00:00Z","bankOnly":true,"bank":{"id":"sms:income","direction":"income","amount":5000.50,"balance":105000.57,"date":"2026-10-26","occurredAt":"2026-10-26T04:00:00Z","recordedAt":"2026-10-26T04:00:00Z"}}]}""")
+        assertEquals("income", spend.transactions.first().bank!!.direction)
+        assertEquals(105000.57, spend.transactions.first().bank!!.balance, 0.0)
+        val previous = MobileSnapshot(true, 1, "2026-10-26T00:00:00Z", "MNT", spend)
+        val compact = previous.copy(generatedAt = "2026-10-26T00:01:00Z", spend = SpendSnapshot())
+        assertEquals(spend.transactions, SnapshotMerge.mergeRealtime(previous, compact).spend.transactions)
+        val empty = compact.copy(generatedAt = "2026-10-26T00:02:00Z")
+        assertTrue(SnapshotMerge.mergeFullGet(previous, empty).spend.transactions.isEmpty())
     }
 }

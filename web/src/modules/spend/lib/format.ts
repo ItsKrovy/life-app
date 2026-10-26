@@ -4,9 +4,9 @@ const ZERO_DECIMAL = new Set(["MNT", "JPY", "KRW", "VND", "IDR", "HUF", "CLP"]);
 export function formatMoney(
   amount: number,
   currency = "MNT",
-  options?: { compact?: boolean },
+  options?: { compact?: boolean; precise?: boolean },
 ): string {
-  const zeroDecimal = ZERO_DECIMAL.has(currency.toUpperCase());
+  const zeroDecimal = ZERO_DECIMAL.has(currency.toUpperCase()) && !options?.precise;
   try {
     return new Intl.NumberFormat(undefined, {
       style: "currency",
@@ -14,7 +14,7 @@ export function formatMoney(
       currency,
       notation: options?.compact ? "compact" : "standard",
       maximumFractionDigits: options?.compact ? 1 : zeroDecimal ? 0 : 2,
-      minimumFractionDigits: zeroDecimal ? 0 : undefined,
+      minimumFractionDigits: zeroDecimal || options?.precise ? 0 : undefined,
     }).format(amount);
   } catch {
     const n = zeroDecimal

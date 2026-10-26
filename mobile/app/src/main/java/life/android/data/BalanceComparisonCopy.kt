@@ -21,7 +21,7 @@ object BalanceComparisonCopy {
                 "shorter_cycle" -> "The previous cycle ended before day ${point.cycleDay}. There is no matching cycle day to compare."
                 "before_reset" -> "This date is before a planning-window reset. Its balance was not retained."
                 else -> if (cycle) "No balance history for the matching day of a previous cycle yet."
-                    else "No recorded balance cycle covers ${date(point.date)}."
+                    else "No recorded bank balance for ${date(point.date)} yet."
             }
         }
         val relation = when {
@@ -29,7 +29,8 @@ object BalanceComparisonCopy {
             gap < 0 -> "lower than"
             else -> "the same as"
         }
-        return "You had an estimated ${Money.format(balance, currency)} on ${date(point.date)}, which is $relation today’s ${Money.format(current, currency)}."
+        val description = if (point.source == "bank") "Your last reported bank balance" else "Your estimated spending balance"
+        return "$description on ${date(point.date)} was ${Money.format(balance, currency, point.source == "bank")}, which is $relation today’s ${Money.format(current, currency, comparison.basis == "bank")}."
     }
 
     fun potential(comparison: BalanceComparison, point: BalanceComparisonPoint, currency: String): String? {
@@ -39,5 +40,7 @@ object BalanceComparisonCopy {
         return "That gap equals about ${pluralDays(days)} of zero spending at your current ${Money.format(comparison.dailyPlan, currency)}/day plan.$limit Zero-spend days preserve cash; they don’t increase your current balance."
     }
 
-    const val note = "Spending balances before unpaid bill holds. Past amounts are reconstructed from saved cycles through that day; later bank reconciliations or edits can affect them. For perspective only—no balances or transactions change."
+    fun note(comparison: BalanceComparison): String = if (comparison.basis == "bank")
+        "Bank-reported balances, saved from SMS and by the morning job. Today’s latest report: ${date(comparison.currentObservedOn)}. Transactions below your SMS threshold may be missing until the next balance report."
+        else "Older spending balances are estimates reconstructed from saved cycles and can change with edits. Recorded bank history starts with new SMS; the morning job saves daily records."
 }

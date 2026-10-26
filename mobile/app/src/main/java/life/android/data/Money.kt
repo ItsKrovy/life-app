@@ -7,9 +7,9 @@ import java.util.Locale
 private val ZERO_DECIMAL = setOf("MNT", "JPY", "KRW", "VND", "IDR", "HUF", "CLP")
 
 object Money {
-    fun format(amount: Double, currency: String = "MNT"): String {
+    fun format(amount: Double, currency: String = "MNT", precise: Boolean = false): String {
         val code = currency.uppercase(Locale.US)
-        val zero = code in ZERO_DECIMAL
+        val zero = code in ZERO_DECIMAL && !precise
         val nf = NumberFormat.getNumberInstance(Locale.US).apply {
             roundingMode = RoundingMode.HALF_UP
             if (zero) {
@@ -17,7 +17,7 @@ object Money {
                 minimumFractionDigits = 0
             } else {
                 maximumFractionDigits = 2
-                minimumFractionDigits = 2
+                minimumFractionDigits = if (precise) 0 else 2
             }
         }
         val body = nf.format(amount)

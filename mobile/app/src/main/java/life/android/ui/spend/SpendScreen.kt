@@ -94,7 +94,7 @@ fun SpendScreen(
                     Eyebrow(todayLong())
                     Text("Daily pace", color = colors.text, fontSize = 28.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp)
                 }
-                TextButton(onClick = onOpenActivity) { Text("All expenses", color = colors.accent) }
+                TextButton(onClick = onOpenActivity) { Text("Transactions", color = colors.accent) }
             }
 
             SegmentedTabs(

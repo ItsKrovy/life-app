@@ -239,7 +239,7 @@ export function SettingsPage() {
             The last step shows the final starting balance — No cancels
             everything. Daily spending and leftover reset, wishlist goals
             stay, pending loans are archived, and past expenses move to
-            Expenses → Past cycles.
+            Transactions → Past cycles.
           </p>
           <p className="muted settings-desc">
             {revenueConfig?.endDate ? (

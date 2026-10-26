@@ -210,7 +210,7 @@ fun SetupScreen(
                 }
             }
             Spacer(Modifier.height(28.dp))
-            Muted("Expenses are logged on the web hub or via bank SMS. The app only relays SMS if you opt in in Settings.")
+            Muted("Transactions are recorded from bank SMS; you can also log spending on the web hub. The app only relays SMS if you opt in in Settings.")
         }
     }
 }

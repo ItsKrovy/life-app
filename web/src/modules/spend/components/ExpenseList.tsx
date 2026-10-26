@@ -11,7 +11,9 @@ import {
   isSelfTaxExpense,
   isLoanPaymentExpense,
   type Expense,
+  type BankTransaction,
 } from '../types'
+import { transactionRows } from '../lib/bank-ledger'
 import { formatMoney } from '../lib/format'
 import {
   useDeleteExpense,
@@ -29,6 +31,8 @@ interface ExpenseListProps {
   limit?: number
   showFilters?: boolean
   readOnly?: boolean
+  transactions?: BankTransaction[]
+  editableIds?: Set<string>
 }
 
 export function ExpenseList({
@@ -37,6 +41,8 @@ export function ExpenseList({
   limit,
   showFilters = false,
   readOnly = false,
+  transactions,
+  editableIds,
 }: ExpenseListProps) {
   const del = useDeleteExpense()
   const markAsSavings = useMarkExpenseAsSavings()
@@ -58,25 +64,25 @@ export function ExpenseList({
       ? selfTaxOnAmount(pendingDelete.taxedAmount, selfTax.rate)
       : 0
 
+  const rows = useMemo(() => transactionRows(expenses, transactions ?? []), [expenses, transactions])
   const filtered = useMemo(() => {
-    let list = [...expenses].sort(
-      (a, b) =>
-        b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt),
-    )
+    let list = rows
     if (category !== 'all') {
-      list = list.filter((e) => e.category === category)
+      list = list.filter((e) => category === 'income' ? e.bank?.direction === 'income'
+        : category === 'outgoing' ? e.bank?.direction !== 'income'
+        : e.bank?.direction !== 'income' && e.category === category)
     }
     if (query.trim()) {
       const q = query.toLowerCase()
       list = list.filter(
         (e) =>
           e.note.toLowerCase().includes(q) ||
-          getCategory(e.category).label.toLowerCase().includes(q),
+          (e.bank?.direction === 'income' ? 'income' : getCategory(e.category).label.toLowerCase()).includes(q),
       )
     }
     if (limit) list = list.slice(0, limit)
     return list
-  }, [expenses, category, query, limit])
+  }, [rows, category, query, limit])
 
   if (editing) {
     return (
@@ -92,15 +98,19 @@ export function ExpenseList({
         <div className="list-filters">
           <input
             type="search"
+            aria-label="Search transactions"
             placeholder="Search notes…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
           <select
+            aria-label="Filter transactions"
             value={category}
             onChange={(e) => setCategory(e.target.value)}
           >
             <option value="all">All categories</option>
+            {transactions && <option value="income">Income</option>}
+            {transactions && <option value="outgoing">Money out</option>}
             <option value="food">Food & Drink</option>
             <option value="transport">Transport</option>
             <option value="shopping">Shopping</option>
@@ -121,13 +131,15 @@ export function ExpenseList({
 
       {filtered.length === 0 ? (
         <div className="empty-state">
-          <p>No expenses yet.</p>
-          <span>Log what you spent today to start tracking.</span>
+          <p>{transactions ? 'No transactions found.' : 'No expenses yet.'}</p>
+          <span>{transactions ? 'Bank SMS records money in and money out here.' : 'Log what you spent today to start tracking.'}</span>
         </div>
       ) : (
         <ul className="expense-list">
           {filtered.map((e) => {
-            const cat = getCategory(e.category)
+            const income = e.bank?.direction === 'income'
+            const cat = income ? { label: 'Income', emoji: '↙', color: '#22c55e' } : getCategory(e.category)
+            const rowReadOnly = readOnly || e.bankOnly || (editableIds && !editableIds.has(e.id))
             const reserved = isReservedExpense(e)
             const savings = isSavingsExpense(e)
             const selfTax = isSelfTaxExpense(e)
@@ -138,10 +150,10 @@ export function ExpenseList({
                 key={e.id}
                 className={clsx(
                   'expense-item',
-                  savings && 'savings',
+                  (savings || income) && 'savings',
                   selfTax && 'self-tax',
                   refunded && 'refunded',
-                  readOnly && 'read-only',
+                  rowReadOnly && 'read-only',
                 )}
               >
                 <div
@@ -153,6 +165,7 @@ export function ExpenseList({
                 <div className="expense-meta">
                   <div className="expense-title">
                     {e.note || cat.label}
+                    {income && <span className="savings-badge">Income</span>}
                     {refunded && <span className="refund-badge">Refunded</span>}
                     {reserved && <span className="savings-badge">Essential bill · Not spending</span>}
                     {e.billOccurrenceId && !reserved && <span className="self-tax-badge">Bill payment</span>}
@@ -177,15 +190,16 @@ export function ExpenseList({
                         ? 'Savings transfer · excluded from spending totals'
                         : cat.label}{' '}
                     · {format(parseISO(e.date), 'MMM d, yyyy')}
+                    {e.bank && <span className="expense-refund-receipt">Bank balance after: {formatMoney(e.bank.balance, currency, { precise: true })}</span>}
                     {refunded && e.refundAmount != null && (
                       <span className="expense-refund-receipt">Received {formatMoney(e.refundAmount, currency)} · added to balance</span>
                     )}
                   </div>
                 </div>
                 <div className="expense-amount">
-                  {formatMoney(e.amount, currency)}
+                  {transactions ? income ? '+' : '−' : ''}{formatMoney(e.bank?.amount ?? e.amount, currency, { precise: Boolean(e.bank) })}
                 </div>
-                {!readOnly && (
+                {!rowReadOnly && (
                   <div className="expense-actions">
                     {canRefundExpense(e) && (
                       <button

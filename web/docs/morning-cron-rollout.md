@@ -48,6 +48,24 @@ the job. Cron jobs run on production deployments only.
 ## Date attribution and retries
 
 FX refresh/retention and the summary retain the current Mongolia date D.
+The morning job also records D-1 in `spend/data.json` → `dailyBalances`, using
+the last bank SMS dated on or before D-1. It excludes morning transactions on D.
+Days without SMS carry the last reported balance and its observation date;
+this is a saved bank report, not a fresh bank query. Retrying a recorded day is
+a no-op. SMS ingestion also updates these records, repairing affected carried
+days when a delayed receipt arrives. The update shares the spend document's
+lock/CAS with SMS ingestion so simultaneous deliveries cannot be lost. Balance
+snapshot failures are reported separately and do not prevent summary updates.
+
+`bankTransactions` records both credits (including salary) and debits outside
+the spending budget. Receipts survive pauses and cycle resets, retain bank
+balances with cents, and deduplicate by the existing stable SMS key. New
+lookbacks read these saved balances instead of reconstructing old cycle pots.
+Older dates without bank history remain unavailable; legacy documents without
+any bank receipts still label cycle reconstructions as estimates. Transactions
+below the bank's SMS threshold cannot be listed individually; subsequent bank
+balance reports include their effect.
+
 Savings retains D-1, including month boundaries. Cycle selection remains based
 on existing spend data. The summary is a snapshot at execution time, so morning
 activity can naturally appear in it. Savings catches up all completed days after

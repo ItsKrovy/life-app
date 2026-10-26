@@ -102,6 +102,20 @@ data class Expense(
     val refundAmount: Double? = null,
     val refundReceivedOn: String? = null,
     val refundUpdatedAt: String? = null,
+    val bank: BankTransaction? = null,
+    val bankOnly: Boolean = false,
+)
+
+@Serializable
+data class BankTransaction(
+    val id: String,
+    val direction: String,
+    val amount: Double,
+    val balance: Double,
+    val date: String,
+    val occurredAt: String,
+    val recordedAt: String,
+    val note: String = "",
 )
 
 @Serializable
@@ -313,6 +327,8 @@ data class BalanceComparisonPoint(
     val gap: Double? = null,
     val zeroSpendDays: Int? = null,
     val exceedsCycle: Boolean = false,
+    val source: String? = null,
+    val observedOn: String? = null,
 )
 
 @Serializable
@@ -323,6 +339,8 @@ data class BalanceComparison(
     val fullDaysLeft: Int = 0,
     val sameDateLastMonth: BalanceComparisonPoint = BalanceComparisonPoint(),
     val previousCycleDay: BalanceComparisonPoint = BalanceComparisonPoint(),
+    val basis: String? = null,
+    val currentObservedOn: String? = null,
 )
 
 @Serializable
@@ -366,6 +384,7 @@ data class SpendSnapshot(
     val settings: AppSettings = AppSettings(),
     val revenue: RevenueConfig = RevenueConfig(),
     val expenses: List<Expense> = emptyList(),
+    val transactions: List<Expense> = emptyList(),
     val seenSmsKeys: List<String> = emptyList(),
     val archives: List<ArchiveSummary> = emptyList(),
     val foresee: List<ForeseeDay> = emptyList(),

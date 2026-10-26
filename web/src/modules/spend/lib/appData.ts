@@ -20,6 +20,7 @@ import { normalizeLoans } from './loans'
 import { resolveSelfTax } from './selfTax'
 import { normalizeWishes } from './wishes'
 import { coalesceSelfTaxTransfers } from './self-tax-transfer'
+import { normalizeBankTransactions, normalizeDailyBalances } from './bank-ledger'
 
 /** Normalize unknown JSON into a valid AppData document. */
 export function normalizeAppData(raw: unknown): AppData {
@@ -96,6 +97,8 @@ export function normalizeAppData(raw: unknown): AppData {
         ? Math.round(data.missingAmounts)
         : 0,
     expenses,
+    bankTransactions: normalizeBankTransactions(data.bankTransactions),
+    dailyBalances: normalizeDailyBalances(data.dailyBalances),
     budget: {
       dailyLimit,
       monthlyLimit:

@@ -21,7 +21,7 @@ import "@/modules/spend/spend.css";
 
 const subnav = [
   { href: "/spend", label: "Today", icon: LayoutDashboard, match: "" },
-  { href: "/spend/expenses", label: "Expenses", icon: List, match: "expenses" },
+  { href: "/spend/transactions", label: "Transactions", icon: List, match: "transactions" },
   { href: "/spend/what-if", label: "Playground", icon: Calculator, match: "what-if" },
   {
     href: "/spend/summary",
@@ -50,7 +50,7 @@ export function SpendPage({ segments }: ModulePageProps) {
     <div className="spend-module rounded-2xl">
       <nav className="v2-subnav" aria-label="Spending">
         {subnav.map((item) => {
-          const active = item.match === sub;
+          const active = item.match === sub || (sub === "expenses" && item.match === "transactions");
           const Icon = item.icon;
           const className = cn("v2-subnav-link", active ? "active" : "");
           if (item.match === "") {
@@ -81,7 +81,7 @@ export function SpendPage({ segments }: ModulePageProps) {
         })}
       </nav>
       <ModuleDataBoundary module="spend" segment={sub}>
-      {sub === "expenses" ? (
+      {sub === "transactions" || sub === "expenses" ? (
         <ExpensesPage />
       ) : sub === "what-if" ? (
         <SpendPreviewPage />

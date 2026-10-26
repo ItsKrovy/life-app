@@ -9,7 +9,7 @@ import { calendarDateInTimeZone, DEFAULT_TIME_ZONE } from "@/lib/timezone";
 import { cronActionLog, liveCycleId } from "@/modules/spend/lib/action-log";
 import { appendActionLogs } from "@/modules/spend/lib/action-log-blob";
 import { buildLifetimeCache } from "@/modules/spend/lib/lifetime-cache";
-import { loadSpendData } from "@/modules/spend/lib/spend-blob";
+import { loadSpendData, saveDailyBankBalance } from "@/modules/spend/lib/spend-blob";
 import { saveLifetimeCache } from "@/modules/spend/lib/summary-blob";
 import { accrueSavedPlannerInterest } from "@/modules/savings/lib/planner-blob";
 import { completedBankDate } from "@/modules/savings/lib/nightly-interest";
@@ -61,6 +61,8 @@ async function runCron(instant = new Date()) {
   let fxError: string | null = null;
   let cleanupError: string | null = null;
   let savingsError: string | null = null;
+  let balanceError: string | null = null;
+  let balanceStatus: string | null = null;
   let deletedRateCount = 0;
   let retentionCutoff: string | null = null;
   const rateDate = calendarDateInTimeZone(DEFAULT_TIME_ZONE, instant);
@@ -93,13 +95,19 @@ async function runCron(instant = new Date()) {
     console.error("Saving daily interest failed", error);
   }
   try {
+    balanceStatus = (await saveDailyBankBalance(interestDate, instant)).status;
+  } catch (error) {
+    balanceError = `Daily bank balance for ${interestDate} failed: ${error instanceof Error ? error.message : String(error)}.`;
+    console.error("Saving daily bank balance failed", error);
+  }
+  try {
     const spend = await loadSpendData();
     const cache = buildLifetimeCache(spend, instant, DEFAULT_TIME_ZONE);
     const updatedAt = await saveLifetimeCache(cache);
     const earnedCount = cache.summary.achievements.filter(
       (a) => a.earned,
     ).length;
-    const maintenanceErrors = [fxError, cleanupError, savingsError].filter(Boolean);
+    const maintenanceErrors = [fxError, cleanupError, savingsError, balanceError].filter(Boolean);
     const cleanupDetail = cleanupError
       ? null
       : `${deletedRateCount} exchange-rate row${deletedRateCount === 1 ? "" : "s"} older than ${retentionCutoff} deleted`;
@@ -112,7 +120,7 @@ async function runCron(instant = new Date()) {
         outcome: failed ? "failed" : "ok",
         detail: failed
           ? `${maintenanceErrors.join(" ")} Morning summary was still updated${cleanupDetail ? `; ${cleanupDetail}` : ""}.`
-          : `${earnedCount} achievements earned; FX refreshed; ${cleanupDetail}; savings interest ${savingsInterest?.status ?? "unavailable"}`,
+          : `${earnedCount} achievements earned; FX refreshed; ${cleanupDetail}; savings interest ${savingsInterest?.status ?? "unavailable"}; bank balance ${balanceStatus}`,
         title:
           fxError && cleanupError
             ? "Morning exchange-rate maintenance failed"
@@ -120,6 +128,8 @@ async function runCron(instant = new Date()) {
               ? "Exchange rate refresh failed"
               : cleanupError
                 ? "Exchange rate cleanup failed"
+                : balanceError
+                  ? "Daily bank balance snapshot failed"
                 : undefined,
         achievementCount: cache.summary.achievements.length,
         earnedCount,
@@ -132,6 +142,9 @@ async function runCron(instant = new Date()) {
         cleanupError,
         savingsError,
         savingsInterest,
+        balanceError,
+        balanceStatus,
+        balanceDate: interestDate,
         deletedRateCount,
         retentionCutoff,
         updatedAt,

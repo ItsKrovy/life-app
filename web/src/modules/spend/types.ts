@@ -206,12 +206,38 @@ export interface CycleArchive {
   budget: Budget
 }
 
+/** Immutable bank receipt. Separate from the spending budget and cycle resets. */
+export interface BankTransaction {
+  id: string // stable SMS key
+  direction: 'income' | 'expense'
+  amount: number
+  balance: number // bank-reported balance after this transaction, including cents
+  date: string // bank calendar date, yyyy-MM-dd
+  occurredAt: string // phone SMS timestamp, or receipt time for legacy relays
+  recordedAt: string
+  /** Receipt order breaks ties when a relay supplies only second precision. */
+  sequence?: number
+  note: string
+}
+
+/** Last bank-reported balance through a calendar day; never a cycle estimate. */
+export interface DailyBankBalance {
+  id: string // yyyy-MM-dd
+  balance: number
+  transactionId: string
+  observedOn: string
+  observedAt: string
+  recordedAt: string
+}
+
 /** Full document persisted to Postgres (and cached locally). */
 export interface AppData {
   version: 1
   /** Lifetime unlogged deductions discovered when reconciling bank SMS balances. */
   missingAmounts: number
   expenses: Expense[]
+  bankTransactions?: BankTransaction[]
+  dailyBalances?: DailyBankBalance[]
   budget: Budget
   settings: AppSettings
   revenue: RevenueConfig

@@ -41,12 +41,15 @@ fun BalanceComparisonCard(comparison: BalanceComparison, currency: String) {
                 Muted("Cycle day ${point.cycleDay} · ${BalanceComparisonCopy.date(point.cycleStart)} – ${BalanceComparisonCopy.date(point.cycleEnd)}")
             }
             Text(BalanceComparisonCopy.fact(comparison, point, currency, mode == "cycle"), color = lifeColors.text)
+            if (point.observedOn != null && point.observedOn != point.date) {
+                Muted("Last bank SMS before that date: ${BalanceComparisonCopy.date(point.observedOn)}.")
+            }
             point.gap?.takeIf { point.status == "available" && it != 0.0 }?.let { gap ->
-                Text("${Money.format(kotlin.math.abs(gap), currency)} ${if (gap > 0) "less" else "more"} today.",
+                Text("${Money.format(kotlin.math.abs(gap), currency, point.source == "bank")} ${if (gap > 0) "less" else "more"} today.",
                     color = lifeColors.text, fontWeight = FontWeight.SemiBold)
             }
             BalanceComparisonCopy.potential(comparison, point, currency)?.let { Muted(it) }
-            Muted(BalanceComparisonCopy.note)
+            Muted(BalanceComparisonCopy.note(comparison))
         }
     }
 }

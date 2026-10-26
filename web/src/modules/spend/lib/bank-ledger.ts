@@ -1,0 +1,99 @@
+import type { AppData, BankTransaction, DailyBankBalance, Expense } from '../types'
+
+export function validBankDate(value: unknown): value is string {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+    Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value
+}
+
+export function compareBankTransactions(a: BankTransaction, b: BankTransaction): number {
+  return a.date.localeCompare(b.date) || a.occurredAt.localeCompare(b.occurredAt) ||
+    (a.sequence ?? 0) - (b.sequence ?? 0) || a.id.localeCompare(b.id)
+}
+
+export function normalizeBankTransactions(raw: unknown): BankTransaction[] {
+  if (!Array.isArray(raw)) return []
+  const rows = new Map<string, BankTransaction>()
+  for (const row of raw) {
+    if (!row || typeof row.id !== 'string' || !row.id ||
+      !['income', 'expense'].includes(row.direction) || !validBankDate(row.date) ||
+      !Number.isFinite(row.amount) || row.amount <= 0 || !Number.isFinite(row.balance) ||
+      typeof row.occurredAt !== 'string' || !Number.isFinite(Date.parse(row.occurredAt)) ||
+      typeof row.recordedAt !== 'string' || !Number.isFinite(Date.parse(row.recordedAt))) continue
+    rows.set(row.id, { id: row.id, direction: row.direction, amount: row.amount,
+      balance: row.balance, date: row.date, occurredAt: new Date(row.occurredAt).toISOString(),
+      recordedAt: row.recordedAt, sequence: Number.isSafeInteger(row.sequence) && row.sequence >= 0 ? row.sequence : 0,
+      note: typeof row.note === 'string' ? row.note : '' })
+  }
+  return [...rows.values()].sort((a, b) => compareBankTransactions(b, a))
+}
+
+export function normalizeDailyBalances(raw: unknown): DailyBankBalance[] {
+  if (!Array.isArray(raw)) return []
+  const rows = new Map<string, DailyBankBalance>()
+  for (const row of raw) {
+    if (!row || !validBankDate(row.id) || !Number.isFinite(row.balance) ||
+      typeof row.transactionId !== 'string' || !row.transactionId ||
+      !validBankDate(row.observedOn) || row.observedOn > row.id ||
+      typeof row.observedAt !== 'string' || !Number.isFinite(Date.parse(row.observedAt)) ||
+      typeof row.recordedAt !== 'string' || !Number.isFinite(Date.parse(row.recordedAt))) continue
+    rows.set(row.id, { id: row.id, balance: row.balance, transactionId: row.transactionId,
+      observedOn: row.observedOn, observedAt: row.observedAt, recordedAt: row.recordedAt })
+  }
+  return [...rows.values()].sort((a, b) => b.id.localeCompare(a.id))
+}
+
+/** Run on writes only. Repair carried days after delayed SMS delivery, in one pass. */
+export function refreshDailyBalances(
+  transactions: BankTransaction[], previous: DailyBankBalance[], recordedAt: string, extraDate?: string,
+): DailyBankBalance[] {
+  const ordered = [...transactions].sort(compareBankTransactions)
+  const existing = new Map(previous.map(row => [row.id, row]))
+  const dates = new Set([...existing.keys(), ...ordered.map(row => row.date)])
+  if (extraDate) dates.add(extraDate)
+  let index = 0
+  let latest: BankTransaction | undefined
+  const rows: DailyBankBalance[] = []
+  for (const date of [...dates].sort()) {
+    while (index < ordered.length && ordered[index]!.date <= date) latest = ordered[index++]!
+    const prior = existing.get(date)
+    if (!latest) {
+      if (prior) rows.push(prior)
+      continue
+    }
+    rows.push(prior?.transactionId === latest.id && prior.balance === latest.balance ? prior : {
+      id: date, balance: latest.balance, transactionId: latest.id,
+      observedOn: latest.date, observedAt: latest.occurredAt, recordedAt,
+    })
+  }
+  return rows.reverse()
+}
+
+/** Morning cron records yesterday, excluding any SMS from this morning. Retry is a no-op. */
+export function recordDailyBankBalance(data: AppData, date: string, instant: Date): AppData {
+  const previous = data.dailyBalances ?? []
+  const dailyBalances = refreshDailyBalances(data.bankTransactions ?? [], previous, instant.toISOString(), date)
+  if (dailyBalances.length === previous.length && dailyBalances.every((row, i) => row === previous[i])) return data
+  return { ...data, dailyBalances }
+}
+
+/** Cached balances are sorted newest first on writes; reads never replay old cycle expenses. */
+export function bankBalanceOn(data: AppData, date: string): DailyBankBalance | null {
+  return (data.dailyBalances ?? []).find(row => row.id <= date) ?? null
+}
+
+export type TransactionRow = Expense & { bank?: BankTransaction; bankOnly?: boolean }
+
+/** Join bank receipts to editable spending rows without showing a debit twice. */
+export function transactionRows(expenses: Expense[], transactions: BankTransaction[]): TransactionRow[] {
+  const bySms = new Map(expenses.filter(row => row.smsKey).map(row => [row.smsKey!, row]))
+  const bankKeys = new Set(transactions.map(row => row.id))
+  return [
+    ...transactions.map(bank => {
+      const expense = bank.direction === 'expense' ? bySms.get(bank.id) : undefined
+      return { ...(expense ?? { id: bank.id, amount: bank.amount, category: 'other' as const,
+        note: bank.note, date: bank.date, createdAt: bank.occurredAt }),
+        bank, bankOnly: !expense }
+    }),
+    ...expenses.filter(row => !row.smsKey || !bankKeys.has(row.smsKey)),
+  ].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))
+}
