@@ -1,0 +1,136 @@
+import { createHash } from "node:crypto";
+import { expect, test, type Page } from "@playwright/test";
+import { fromJSON, toCrossJSON } from "seroval";
+import { applyFastingAction, emptyFasting } from "../src/modules/fasting/lib/types";
+import { createDefaultSettings } from "../src/modules/savings/lib/defaults";
+import { createDefaultAppData } from "../src/modules/spend/types";
+import { defaultSchedule } from "../src/modules/status/lib/schedule";
+import { createDefaultSubscriptionsData } from "../src/modules/subscriptions/lib/types";
+
+const now = new Date("2026-10-26T04:00:00Z");
+const at = now.toISOString();
+const weather = {
+  current: { time: now.getTime() / 1000, temperature_2m: -7.4, apparent_temperature: -12.1, relative_humidity_2m: 63, wind_speed_10m: 18.2, weather_code: 71, is_day: 1 },
+  daily: {
+    time: Array.from({ length: 5 }, (_, i) => Date.parse("2026-10-26T00:00:00+08:00") / 1000 + i * 86400),
+    weather_code: [71, 0, 2, 61, 3], temperature_2m_max: [-2, 1, 2, 4, 0], temperature_2m_min: [-12, -8, -7, -4, -10], precipitation_probability_max: [70, 0, 10, 80, 20],
+  },
+};
+
+async function fixtures(page: Page) {
+  await page.context().addCookies([{ name: "life_session", value: createHash("sha256").update("mnt-session-v1:fixture-password").digest("hex"), url: "http://127.0.0.1:3102", httpOnly: true }]);
+  const spend = createDefaultAppData();
+  spend.updatedAt = at;
+  spend.budget.dailyLimit = 50_000;
+  spend.expenses = [{ id: "fixture-expense", amount: 12_000, category: "food", note: "Lunch", date: "2026-10-26", createdAt: at }];
+  const savings = { ...createDefaultSettings(), balance: 5_000_000 };
+  const bills = createDefaultSubscriptionsData();
+  bills.updatedAt = at;
+  bills.bills = [{ id: "internet", name: "Internet", amount: 30_000, currency: "MNT", category: "Internet & phone", frequency: "monthly", nextDue: "2026-10-28", anchorDay: 28, paused: false, autopay: false, notes: "" }];
+  const fasting = applyFastingAction(emptyFasting(), { action: "start", id: "fixture-fast-01", startedAt: "2026-10-26T03:00:00Z", plannedDurationSeconds: 12 * 3600, startTimeZone: "Asia/Ulaanbaatar" }, at, now.getTime());
+  const documents: Record<string, unknown> = { "spend/data.json": spend, "status/data.json": { ...defaultSchedule(), updatedAt: at }, "subscriptions/data.json": bills };
+  const counts = { writes: 0, reads: 0, weather: 0 };
+  await page.route("**/_serverFn/**", async route => {
+    const url = new URL(route.request().url());
+    const name = Buffer.from(url.pathname.split("/").pop()!, "base64url").toString();
+    const raw = route.request().postData() ?? url.searchParams.get("payload");
+    const input = raw ? fromJSON(JSON.parse(raw)) as { data: { pathname?: string } } : null;
+    let result: unknown;
+    if (name.includes("getStorageStatus")) {
+      const service = { configured: true, connected: true };
+      result = { blob: service, supabase: service, coordinator: service };
+    } else if (name.includes("getBlobStatus")) result = { configured: true, connected: true };
+    else if (name.includes("loadPlannerStateFromBlob")) { counts.reads++; result = { ok: true, envelope: { settings: savings, updatedAt: at } }; }
+    else if (name.includes("loadJsonBlob")) {
+      counts.reads++;
+      const data = documents[input?.data.pathname ?? ""];
+      result = { ok: true, envelope: data ? { data, updatedAt: at } : null };
+    } else if (name.includes("fetchFasting")) result = { ok: true, data: fasting, version: { generation: "fixture", revision: 1 }, serverTime: at, catalogVersion: 2 };
+    else if (/saveJsonBlob|savePlannerStateToBlob/.test(name)) { counts.writes++; result = { ok: true, updatedAt: at }; }
+    else { await route.continue(); return; }
+    await route.fulfill({ status: 200, headers: { "content-type": "application/json", "x-tss-serialized": "true" }, body: JSON.stringify(toCrossJSON({ result, error: undefined, context: {} })) });
+  });
+  return counts;
+}
+
+test.use({ timezoneId: "Asia/Ulaanbaatar" });
+
+test("status tabs share weather, display synced finance and fasting, and retain the heater link", async ({ page }) => {
+  const counts = await fixtures(page);
+  await page.route("https://api.open-meteo.com/**", async route => { counts.weather++; await route.fulfill({ json: weather }); });
+  await page.clock.install({ time: now });
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await page.goto("/status");
+  const tabs = page.getByRole("navigation", { name: "Status", exact: true });
+  await expect(tabs.getByRole("link")).toHaveText(["Finance", "Heater", "Weather", "Fasting"]);
+  await expect(tabs.getByRole("link", { name: "Finance" })).toHaveAttribute("aria-current", "page");
+  const finance = page.getByRole("region", { name: "Finance status" });
+  await expect(finance).toContainText("12,000");
+  await expect(finance).toContainText("5,000,000");
+  await expect(finance).toContainText("Internet · 2026-10-28");
+  for (const width of [320, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 1000 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+  await page.screenshot({ path: test.info().outputPath("status-finance.png"), fullPage: true });
+  const indicator = page.locator(".v2-statusbar").getByRole("link", { name: /Weather in Ulaanbaatar/ });
+  await expect(indicator).toContainText("-7°C");
+  await indicator.click();
+  await expect(page).toHaveURL(/\/status\/weather$/);
+  await expect(tabs.getByRole("link", { name: "Weather" })).toHaveAttribute("aria-current", "page");
+  const forecast = page.getByRole("region", { name: "Five-day forecast" });
+  await expect(forecast.getByRole("listitem")).toHaveCount(5);
+  await expect(page.getByRole("region", { name: "Weather in Ulaanbaatar" })).toContainText("18 km/h");
+  expect(counts.weather).toBe(1);
+  for (const width of [320, 390, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 1000 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: test.info().outputPath(`status-weather-${width}.png`), fullPage: true });
+  }
+  await page.getByRole("button", { name: "Use light theme", exact: true }).click();
+  await page.screenshot({ path: test.info().outputPath("status-weather-light.png"), fullPage: true });
+  await tabs.getByRole("link", { name: "Heater", exact: true }).click();
+  await expect(page).toHaveURL(/\/status\/electric-heater-schedule$/);
+  await expect(page.getByRole("heading", { name: "Electric heater schedule" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save schedule", exact: true })).toBeVisible();
+  await tabs.getByRole("link", { name: "Fasting", exact: true }).click();
+  const fasting = page.getByRole("region", { name: "Fasting status" });
+  await expect(fasting).toContainText("Fast in progress");
+  await expect(fasting.getByRole("timer")).toHaveText("00:11:00");
+  const reads = counts.reads;
+  await page.clock.fastForward(15 * 60 * 1000);
+  await expect.poll(() => counts.weather).toBe(2);
+  expect(counts.reads).toBe(reads);
+  expect(counts.writes).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test("weather handles first-load errors, preserves readings on failure, and recovers on reconnect", async ({ page }) => {
+  const counts = await fixtures(page);
+  let fail = true;
+  await page.route("https://api.open-meteo.com/**", async route => {
+    counts.weather++;
+    await route.fulfill(fail ? { status: 429, json: { error: true } } : { json: weather });
+  });
+  await page.goto("/status/weather");
+  const status = page.getByRole("region", { name: "Weather in Ulaanbaatar" });
+  await expect(status).toContainText("Weather is unavailable.");
+  await expect(page.locator(".v2-statusbar")).toContainText("Weather unavailable");
+  await expect(status).not.toContainText("0°C");
+  fail = false;
+  await page.getByRole("button", { name: "Refresh weather" }).click();
+  await expect(status).toContainText("-7°C");
+  await expect(status).not.toContainText("Weather is unavailable.");
+  fail = true;
+  await page.getByRole("button", { name: "Refresh weather" }).click();
+  await expect(status).toContainText("Showing the last reading");
+  await expect(status).toContainText("-7°C");
+  await expect(page.locator(".v2-statusbar")).toContainText("last reading");
+  fail = false;
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(status).not.toContainText("Showing the last reading");
+  await expect(page.locator(".v2-statusbar")).not.toContainText("last reading");
+  expect(counts.weather).toBe(4);
+  expect(counts.writes).toBe(0);
+});

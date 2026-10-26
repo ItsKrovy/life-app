@@ -12,6 +12,8 @@ import { logout } from "@/lib/auth.functions";
 import { clearCachedAuthStatus } from "@/lib/offline";
 import { FinanceNavigation, financeIds } from "@/modules/finance/navigation";
 import { HeaterIndicator } from "@/modules/status/indicator";
+import { WeatherIndicator } from "@/modules/status/weather";
+import { WeatherSync } from "@/modules/status/use-weather";
 import { FastingIndicator } from "@/modules/fasting/indicator";
 import { DocumentSyncIndicator } from "./document-sync-indicator";
 import { StorageIndicator } from "@/components/shell/storage-indicator";
@@ -115,6 +117,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
   return (
     <div className="v2-app">
       <BackgroundSync />
+      <WeatherSync />
       {navigating && (
         <div
           className="navigation-progress"
@@ -180,6 +183,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
             </strong>
           </div>
           <div className="v2-statusbar" aria-label="Active trackers">
+            <WeatherIndicator />
             <HeaterIndicator />
             <FastingIndicator />
           </div>

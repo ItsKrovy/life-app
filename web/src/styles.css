@@ -1293,7 +1293,17 @@ html.light .bg-black\/20 {
 .finance-home-grid { grid-template-columns: minmax(0, 1fr); }
 .finance-overview { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; }
 .finance-overview > section { min-width: 0; }
-.v2-statusbar { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: .25rem .4rem; min-width: 0; }
+.v2-statusbar { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: .25rem .8rem; min-width: 0; }
+.weather-indicator { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 36px; max-width: 220px; font-size: 11px; text-align: center; }
+.weather-indicator svg { flex-shrink: 0; }
+.weather-indicator:hover { color: var(--accent); }
+.weather-stale { color: var(--muted); }
+.status-tabs { display: flex; flex-wrap: wrap; gap: .5rem; border-bottom: 1px solid var(--border); padding-bottom: .75rem; }
+.status-tab { display: inline-flex; align-items: center; gap: .5rem; border-radius: .65rem; padding: .65rem .9rem; font-size: .875rem; color: var(--muted); }
+.status-tab:hover, .status-tab.active { background: var(--accent-soft); color: var(--foreground); }
+.status-tab.active { box-shadow: inset 0 0 0 1px var(--border); font-weight: 600; }
+.status-fasting-countdown .fasting-indicator { display: flex; width: fit-content; font-size: 1.75rem; }
+.status-fasting-countdown .fasting-indicator > span:first-child { display: none; }
 .fasting-indicator { display: inline-flex; align-items: center; gap: .4rem; min-height: 36px; font-size: 11px; white-space: nowrap; }
 .fasting-indicator:hover { color: var(--accent); }
 .heater-indicator { display: inline-flex; align-items: center; justify-content: center; justify-self: center; gap: .4rem; font-size: 11px; max-width: 180px; text-align: center; }
@@ -1307,6 +1317,8 @@ html.light .bg-black\/20 {
 }
 @media (max-width: 700px) {
   .finance-overview { grid-template-columns: minmax(0, 1fr); }
+  .status-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .25rem; }
+  .status-tab { flex-direction: column; justify-content: center; gap: .35rem; padding: .65rem .25rem; font-size: .8rem; }
   .finance-overview > section + section { border-top: 1px solid var(--border); padding-top: 1rem; }
   .v2-topbar { height: auto; min-height: 77px; flex-wrap: wrap; gap: .75rem; }
   .v2-tools { flex-wrap: wrap; }
