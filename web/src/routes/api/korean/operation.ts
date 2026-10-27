@@ -22,7 +22,7 @@ export async function handleKorean(request: Request): Promise<Response> {
       let grade;
       try { grade = validateGrade(input.grade); } catch (error) { return reply({ok:false,error:error instanceof Error ? error.message : "Invalid grade."},400); }
       const updatedAt = new Date().toISOString();
-      data = normalizeGrades({updatedAt, grades:[...data.grades.filter(g => g.week !== grade.week), ...(input.action === "save" ? [grade] : [])]});
+      data = normalizeGrades({...data, updatedAt, grades:[...data.grades.filter(g => g.week !== grade.week), ...(input.action === "save" ? [grade] : [])]});
       await saveDocument(pathname,{updatedAt,data},new Date(updatedAt),{operationId:crypto.randomUUID(),expected:row?.version ?? null,updatedAt});
     }
     return reply({ok:true,data});

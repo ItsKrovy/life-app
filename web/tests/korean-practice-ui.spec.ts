@@ -1,0 +1,76 @@
+import { createHash } from "node:crypto";
+import { test, expect } from "@playwright/test";
+
+test.beforeEach(async ({ context }) => {
+  await context.addCookies([{ name: "life_session", value: createHash("sha256").update("mnt-session-v1:fixture-password").digest("hex"), url: "http://127.0.0.1:3102", httpOnly: true }]);
+  await context.addInitScript(() => {
+    if (!localStorage.getItem("life:korean-grades-v1")) localStorage.setItem("life:korean-grades-v1", JSON.stringify({ updatedAt: "", grades: [] }));
+  });
+});
+
+test("practice collects Korean answers, copies them, and retains them through reload and grade changes", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto("/korean");
+  const answer5 = page.getByRole("textbox", { name: /Korean answer 5$/ });
+  const answer7 = page.getByRole("textbox", { name: /Korean answer 7$/ });
+  const collected = page.getByRole("textbox", { name: "Collected Korean answers" });
+  await expect(answer5).toHaveValue("");
+  await expect(page.getByRole("button", { name: "Copy all answers" })).toBeDisabled();
+  await answer5.fill("어제 돈이 없어서 빵을 못 샀어요");
+  await answer7.fill("시장에 가기 전에 가게에서 커피를 사고 싶어요");
+  const expected = "5. 어제 돈이 없어서 빵을 못 샀어요 7. 시장에 가기 전에 가게에서 커피를 사고 싶어요";
+  await expect(collected).toHaveValue(expected);
+  const answerBox = await answer5.boundingBox();
+  const outputBox = await collected.boundingBox();
+  expect(outputBox!.x).toBeGreaterThan(answerBox!.x + answerBox!.width);
+  expect(await page.evaluate(async () => (await document.fonts.load('16px "Noto Sans KR Variable"', "한국어")).length)).toBeGreaterThan(0);
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path: "test-results/korean-practice-desktop.png", fullPage: true });
+  await page.getByRole("button", { name: "Copy all answers" }).click();
+  await expect(page.getByRole("button", { name: "Copied!" })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(expected);
+  await page.getByLabel("One answer per line").check();
+  await expect(collected).toHaveValue(expected.replace(" 7.", "\n7."));
+  await page.reload();
+  await expect(answer5).toHaveValue("어제 돈이 없어서 빵을 못 샀어요");
+  await expect(collected).toHaveValue(expected);
+  await page.getByRole("link", { name: "Weekly grades", exact: true }).click();
+  await page.getByLabel("Date in the week").fill("2026-10-27");
+  await page.getByLabel("Score", { exact: true }).fill("18");
+  await page.getByLabel("Maximum score").fill("20");
+  await page.getByRole("button", { name: "Save score", exact: true }).click();
+  await page.getByRole("link", { name: "Practice sheet", exact: true }).click();
+  await expect(collected).toHaveValue(expected);
+  await page.getByRole("link", { name: "Weekly grades", exact: true }).click();
+  page.once("dialog", dialog => dialog.accept());
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await page.getByRole("link", { name: "Practice sheet", exact: true }).click();
+  await expect(collected).toHaveValue(expected);
+});
+
+test("pasted lessons generate inputs, retain unchanged answers, and fit a phone screen", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/korean");
+  await page.getByRole("button", { name: "Edit lesson" }).click();
+  await page.getByLabel("Paste your lesson sentences").fill("**1.** I need money.\n**2.** This bread is cheap.\n**3.** My friend needs milk.");
+  await page.getByRole("button", { name: "Update sheet" }).click();
+  await expect(page.getByRole("textbox", { name: /Korean answer \d+$/ })).toHaveCount(3);
+  await page.getByRole("textbox", { name: /Korean answer 1$/ }).fill("돈이 필요해요");
+  await page.getByRole("textbox", { name: /Korean answer 2$/ }).fill("이 빵이 싸요");
+  await expect(page.getByRole("textbox", { name: "Collected Korean answers" })).toHaveValue("1. 돈이 필요해요 2. 이 빵이 싸요");
+  await page.getByRole("button", { name: "Edit lesson" }).click();
+  await page.getByLabel("Paste your lesson sentences").fill("1. I need money.\n2. This bread is cheap.\n3. My friend needs milk.\n4. I like fruit.");
+  await page.getByRole("button", { name: "Update sheet" }).click();
+  await expect(page.getByRole("textbox", { name: /Korean answer 1$/ })).toHaveValue("돈이 필요해요");
+  await expect(page.getByRole("textbox", { name: /Korean answer \d+$/ })).toHaveCount(4);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path: "test-results/korean-practice-mobile.png", fullPage: true });
+  await page.getByRole("button", { name: "Edit lesson" }).click();
+  await page.getByLabel("Paste your lesson sentences").fill("1. Duplicate\n1. Duplicate");
+  await page.getByRole("button", { name: "Update sheet" }).click();
+  await expect(page.getByRole("alert")).toContainText("appears twice");
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(page.getByRole("textbox", { name: /Korean answer 1$/ })).toHaveValue("돈이 필요해요");
+});

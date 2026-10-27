@@ -1,0 +1,5 @@
+@import "@fontsource-variable/noto-sans-kr";
+
+.korean-practice textarea[lang="ko"] {
+  font-family: "Noto Sans KR Variable", sans-serif;
+}

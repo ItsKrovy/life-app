@@ -5,7 +5,7 @@ test("weekly score can be recorded, edited, persisted and deleted", async ({page
   await context.addInitScript(() => {
     if (!localStorage.getItem("life:korean-grades-v1")) localStorage.setItem("life:korean-grades-v1",JSON.stringify({updatedAt:"",grades:[]}));
   });
-  await page.goto("/korean");
+  await page.goto("/korean/grades");
   await page.getByLabel("Date in the week").fill("2026-10-06");
   await page.getByLabel("Score",{exact:true}).fill("18.5");
   await page.getByLabel("Maximum score").fill("20");

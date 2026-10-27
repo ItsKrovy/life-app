@@ -1,6 +1,8 @@
+import { defaultPractice, normalizePractice, type PracticeSheet } from "./practice";
+
 export type Grade = { week: string; score: number; total: number; notes: string };
-export type GradeData = { updatedAt: string; grades: Grade[] };
-export const defaultGrades = (): GradeData => ({ updatedAt: "", grades: [] });
+export type GradeData = { updatedAt: string; grades: Grade[]; practice: PracticeSheet };
+export const defaultGrades = (): GradeData => ({ updatedAt: "", grades: [], practice: defaultPractice() });
 export function weekStart(value: string): string {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new Error("Choose a valid date.");
   const date = new Date(value + "T00:00:00Z");
@@ -21,5 +23,5 @@ export function normalizeGrades(raw: unknown): GradeData {
   for (const value of Array.isArray(data.grades) ? data.grades : []) {
     try { const grade = validateGrade(value); grades.set(grade.week, grade); } catch { /* Ignore invalid stored entries. */ }
   }
-  return { updatedAt: typeof data.updatedAt === "string" ? data.updatedAt : "", grades: [...grades.values()].sort((a,b) => b.week.localeCompare(a.week)) };
+  return { updatedAt: typeof data.updatedAt === "string" ? data.updatedAt : "", grades: [...grades.values()].sort((a,b) => b.week.localeCompare(a.week)), practice: normalizePractice(data.practice) };
 }

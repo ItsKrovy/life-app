@@ -120,7 +120,7 @@ test("Utility groups everyday tools, shares weather and fasting, and keeps modul
   await expect(page).toHaveURL(/\/fasting$/);
   await expect(tabs.getByRole("link", { name: "Fasting", exact: true })).toHaveAttribute("aria-current", "page");
   for (const [label, path, heading] of [
-    ["Korean", "korean", "Weekly grade recorder"],
+    ["Korean", "korean", "Your lesson, in one place."],
     ["Movies", "movies", "Movie Tracking"],
     ["Notes", "notes", "Notes"],
   ]) {

@@ -5,5 +5,5 @@ import { koreanStore } from "./lib/store";
 export function KoreanWidget() {
   const data = useSyncExternalStore(koreanStore.subscribe, koreanStore.get, koreanStore.getServer);
   const latest = data.grades[0];
-  return <Link to="/$module" params={{module:"korean"}} className="life-surface block p-6"><div className="flex items-center justify-between"><GraduationCap aria-hidden size={24}/><ArrowUpRight aria-hidden size={18}/></div><h3 className="mt-5 text-xl font-semibold">Korean grades</h3><p className="mt-2 text-sm text-[var(--muted)]">{latest ? `Latest: ${latest.score} / ${latest.total} · week of ${latest.week}` : "Record your score each week and follow your progress."}</p><p className="mt-5 text-sm font-medium">Open grade recorder</p></Link>;
+  return <Link to="/$module" params={{module:"korean"}} className="life-surface block p-6"><div className="flex items-center justify-between"><GraduationCap aria-hidden size={24}/><ArrowUpRight aria-hidden size={18}/></div><h3 className="mt-5 text-xl font-semibold">Korean lessons</h3><p className="mt-2 text-sm text-[var(--muted)]">{latest ? `Latest: ${latest.score} / ${latest.total} · week of ${latest.week}` : "Practice your sentences and follow your weekly progress."}</p><p className="mt-5 text-sm font-medium">Open practice sheet</p></Link>;
 }
