@@ -3,15 +3,14 @@ import { SalaryEstimateCard } from "@/modules/finance/salary-estimate";
 import { subscriptionsStore } from "@/modules/subscriptions/lib/store";
 import { useEstimates } from "@/modules/subscriptions/lib/use-estimates";
 import { SpendPreview } from "../components/SpendPreview";
-import { useBudget, useExpenses, useRevenue, useSettings } from "../hooks/useFinance";
+import { BalanceCalendar } from "../components/BalanceCalendar";
+import { useAppData } from "../hooks/useFinance";
 import { survivalWithBillHold } from "../lib/bill-hold";
 import { DEFAULT_PAYDAY } from "../types";
 
 export function SpendPreviewPage() {
-  const { data: expenses = [] } = useExpenses();
-  const { data: budget } = useBudget();
-  const { data: revenueConfig } = useRevenue();
-  const { data: settings } = useSettings();
+  const { data } = useAppData();
+  const { expenses, budget, revenue: revenueConfig, settings } = data;
   const rawSubscriptions = useSyncExternalStore(
     subscriptionsStore.subscribe,
     subscriptionsStore.get,
@@ -31,7 +30,7 @@ export function SpendPreviewPage() {
         <div>
           <p className="eyebrow">Spending planner</p>
           <h1>Playground</h1>
-          <p className="v2-page-description">Explore spending plans and estimate your take-home salary.</p>
+          <p className="v2-page-description">Explore spending plans, review daily balances, and estimate your take-home salary.</p>
         </div>
       </header>
       <SpendPreview
@@ -42,6 +41,7 @@ export function SpendPreviewPage() {
         currency={settings?.currency ?? "MNT"}
         now={now}
       />
+      <BalanceCalendar data={data} currency={settings.currency} now={now} />
       <SalaryEstimateCard />
     </div>
   );
