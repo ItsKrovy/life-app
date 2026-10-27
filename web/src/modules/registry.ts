@@ -40,7 +40,7 @@ export function getModule(id: string): LifeModule | undefined {
 }
 
 export function listModules(): LifeModule[] {
-  return [financeModule, statusModule, koreanModule, moviesModule, notesModule, fastingModule];
+  return [financeModule, statusModule];
 }
 
 export async function hydrateAllModules(): Promise<void> {

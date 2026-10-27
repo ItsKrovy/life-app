@@ -28,7 +28,12 @@ async function fixtures(page: Page) {
   bills.updatedAt = at;
   bills.bills = [{ id: "internet", name: "Internet", amount: 30_000, currency: "MNT", category: "Internet & phone", frequency: "monthly", nextDue: "2026-10-28", anchorDay: 28, paused: false, autopay: false, notes: "" }];
   const fasting = applyFastingAction(emptyFasting(), { action: "start", id: "fixture-fast-01", startedAt: "2026-10-26T03:00:00Z", plannedDurationSeconds: 12 * 3600, startTimeZone: "Asia/Ulaanbaatar" }, at, now.getTime());
-  const documents: Record<string, unknown> = { "spend/data.json": spend, "status/data.json": { ...defaultSchedule(), updatedAt: at }, "subscriptions/data.json": bills };
+  const documents: Record<string, unknown> = {
+    "spend/data.json": spend,
+    "status/data.json": { ...defaultSchedule(), updatedAt: at },
+    "subscriptions/data.json": bills,
+    "notes/data.json": { updatedAt: at, notes: [{ id: "utility-note", title: "Utility note", body: "Keep this note accessible.", currency: "MNT", items: [] }] },
+  };
   const counts = { writes: 0, reads: 0, weather: 0 };
   await page.route("**/_serverFn/**", async route => {
     const url = new URL(route.request().url());
@@ -55,25 +60,29 @@ async function fixtures(page: Page) {
 
 test.use({ timezoneId: "Asia/Ulaanbaatar" });
 
-test("status tabs share weather, display synced finance and fasting, and retain the heater link", async ({ page }) => {
+test("Utility groups everyday tools, shares weather and fasting, and keeps module links working", async ({ page }) => {
   const counts = await fixtures(page);
   await page.route("https://api.open-meteo.com/**", async route => { counts.weather++; await route.fulfill({ json: weather }); });
   await page.clock.install({ time: now });
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
   await page.goto("/status");
-  const tabs = page.getByRole("navigation", { name: "Status", exact: true });
-  await expect(tabs.getByRole("link")).toHaveText(["Finance", "Heater", "Weather", "Fasting"]);
-  await expect(tabs.getByRole("link", { name: "Finance" })).toHaveAttribute("aria-current", "page");
-  const finance = page.getByRole("region", { name: "Finance status" });
-  await expect(finance).toContainText("12,000");
-  await expect(finance).toContainText("5,000,000");
-  await expect(finance).toContainText("Internet · 2026-10-28");
+  const tabs = page.getByRole("navigation", { name: "Utility", exact: true });
+  await expect(tabs.getByRole("link")).toHaveText(["Heater", "Weather", "Fasting", "Korean", "Movies", "Notes"]);
+  await expect(tabs.getByRole("link", { name: "Heater" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("heading", { name: "Electric heater schedule" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Finance status" })).toHaveCount(0);
+  const primary = page.getByRole("navigation", { name: "Primary", exact: true, includeHidden: true });
+  const mobile = page.getByRole("navigation", { name: "Mobile primary", exact: true, includeHidden: true });
+  for (const nav of [primary, mobile]) {
+    await expect(nav.locator(".v2-nav-link")).toHaveText(["Home", "Finance", "Utility"]);
+    await expect(nav.getByRole("link", { name: "Utility", exact: true, includeHidden: true })).toHaveAttribute("aria-current", "page");
+  }
   for (const width of [320, 1024, 1440]) {
     await page.setViewportSize({ width, height: 1000 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
-  await page.screenshot({ path: test.info().outputPath("status-finance.png"), fullPage: true });
+  await page.screenshot({ path: test.info().outputPath("utility-heater.png"), fullPage: true });
   const indicator = page.locator(".v2-statusbar").getByRole("link", { name: /Weather in Ulaanbaatar/ });
   await expect(indicator).toHaveText("-12°C · Low -18°C");
   await expect(indicator).toHaveAccessibleName(/feels like -12°C, today’s low -18°C/);
@@ -106,6 +115,60 @@ test("status tabs share weather, display synced finance and fasting, and retain 
   await expect.poll(() => counts.weather).toBe(2);
   expect(counts.reads).toBe(reads);
   expect(counts.writes).toBe(0);
+
+  await page.getByRole("link", { name: "Open Fasting", exact: true }).click();
+  await expect(page).toHaveURL(/\/fasting$/);
+  await expect(tabs.getByRole("link", { name: "Fasting", exact: true })).toHaveAttribute("aria-current", "page");
+  for (const [label, path, heading] of [
+    ["Korean", "korean", "Weekly grade recorder"],
+    ["Movies", "movies", "Movie Tracking"],
+    ["Notes", "notes", "Notes"],
+  ]) {
+    await tabs.getByRole("link", { name: label, exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`/${path}$`));
+    await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
+    await expect(tabs.getByRole("link", { name: label, exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(mobile.getByRole("link", { name: "Utility", exact: true, includeHidden: true })).toHaveAttribute("aria-current", "page");
+    await expect(page.locator(".v2-breadcrumb")).toContainText("Utility");
+  }
+  await page.getByRole("link", { name: /Utility note/ }).click();
+  await expect(page).toHaveURL(/\/notes\/utility-note$/);
+  await expect(tabs.getByRole("link", { name: "Notes", exact: true })).toHaveAttribute("aria-current", "page");
+  await page.reload();
+  await expect(tabs.getByRole("link", { name: "Notes", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("link", { name: "Back to notes", exact: true })).toBeVisible();
+  await tabs.getByRole("link", { name: "Heater", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Electric heater schedule" })).toBeVisible();
+  expect(counts.writes).toBe(0);
+
+  await primary.getByRole("link", { name: "Finance", exact: true }).hover();
+  const financeMenu = page.getByRole("navigation", { name: "Finance tabs", exact: true });
+  await expect(financeMenu.getByRole("link")).toHaveText(["Spend", "Saving", "Bill"]);
+  await financeMenu.getByRole("link", { name: "Spend", exact: true }).click();
+  await expect(page).toHaveURL(/\/spend$/);
+  await expect(primary.getByRole("link", { name: "Finance", exact: true })).toHaveAttribute("aria-current", "page");
+
+  const utilityMenu = page.getByRole("navigation", { name: "Utility tabs", exact: true });
+  await primary.getByRole("link", { name: "Utility", exact: true }).focus();
+  await expect(utilityMenu.getByRole("link")).toHaveText(["Heater", "Weather", "Fasting", "Korean", "Movies", "Notes"]);
+  await page.keyboard.press("Tab");
+  await expect(utilityMenu.getByRole("link", { name: "Heater", exact: true })).toBeFocused();
+  await primary.getByRole("link", { name: "Utility", exact: true }).hover();
+  await utilityMenu.getByRole("link", { name: "Notes", exact: true }).hover();
+  await page.screenshot({ path: test.info().outputPath("utility-hover-menu.png"), fullPage: true });
+  await utilityMenu.getByRole("link", { name: "Notes", exact: true }).click();
+  await expect(page).toHaveURL(/\/notes$/);
+  await expect(tabs.getByRole("link", { name: "Notes", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(utilityMenu).toBeHidden();
+  await primary.getByRole("link", { name: "Utility", exact: true }).hover();
+  await expect(utilityMenu).toBeVisible();
+  await page.mouse.move(800, 100);
+  await expect(utilityMenu).toBeHidden();
+  await primary.getByRole("link", { name: "Utility", exact: true }).focus();
+  await expect(utilityMenu).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(utilityMenu).toBeHidden();
+  await expect(primary.getByRole("link", { name: "Utility", exact: true })).toBeFocused();
   expect(errors).toEqual([]);
 });
 

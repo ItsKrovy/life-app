@@ -31,12 +31,13 @@ class LifeViewModel(private val container: AppContainer) : ViewModel() {
     fun refreshMovies() { viewModelScope.launch { movies.refresh() } }
     fun movieAction(operation: life.android.movies.MovieRequest) { viewModelScope.launch { movies.operation(operation) } }
     val korean = container.korean
-    fun openKorean() { _tab.value = "korean" }
+    fun openKorean() = openTab("korean")
     fun refreshKorean() { viewModelScope.launch { korean.refresh() } }
     fun koreanAction(operation: life.android.korean.KoreanOperation) { viewModelScope.launch { korean.operation(operation) } }
 
     private val _tab = MutableStateFlow("home")
     val tab: StateFlow<String> = _tab.asStateFlow()
+    private var lastUtilityTab = "korean"
 
     private val _dark = MutableStateFlow(container.prefs.darkTheme)
     val darkTheme: StateFlow<Boolean> = _dark.asStateFlow()
@@ -64,7 +65,8 @@ class LifeViewModel(private val container: AppContainer) : ViewModel() {
     fun clearHighlights() = container.repository.clearHighlights()
 
     fun openTab(id: String) {
-        _tab.value = id
+        if (id in listOf("korean", "fasting", "movies")) lastUtilityTab = id
+        _tab.value = if (id == "utility") lastUtilityTab else id
     }
 
     fun setDark(enabled: Boolean) {

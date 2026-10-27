@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.Movie
@@ -49,6 +50,8 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -205,14 +208,18 @@ private fun MainShell(
     highlightedIds: Set<String>,
 ) {
     val colors = lifeColors
+    val utilityItems = listOf(
+        Triple("korean", "Korean", Icons.Outlined.Translate),
+        Triple("fasting", "Fasting", Icons.Outlined.Timer),
+        Triple("movies", "Movies", Icons.Outlined.Movie),
+    )
+    val utilityIndex = utilityItems.indexOfFirst { it.first == tab }
     val items = listOf(
         Triple("home", "Home", Icons.Outlined.Home),
         Triple("spend", "Spend", Icons.Outlined.AccountBalanceWallet),
         Triple("activity", "Activity", Icons.Outlined.ReceiptLong),
         Triple("savings", "Savings", Icons.Outlined.Savings),
-        Triple("korean", "Korean", Icons.Outlined.Translate),
-        Triple("fasting", "Fasting", Icons.Outlined.Timer),
-        Triple("movies", "Movies", Icons.Outlined.Movie),
+        Triple("utility", "Utility", Icons.Outlined.Widgets),
         Triple("settings", "Settings", Icons.Outlined.Settings),
     )
     Scaffold(
@@ -226,46 +233,73 @@ private fun MainShell(
                 Row(Modifier.horizontalScroll(rememberScrollState())) {
                     items.forEach { (id, label, icon) ->
                         Row(Modifier.width(80.dp)) {
-                    NavigationBarItem(
-                        selected = tab == id,
-                        onClick = { vm.openTab(id) },
-                        icon = { Icon(icon, label) },
-                        label = { Text(label, fontSize = 11.sp) },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = colors.accent,
-                            selectedTextColor = colors.accent,
-                            indicatorColor = colors.accentDim,
-                            unselectedIconColor = colors.muted,
-                            unselectedTextColor = colors.muted,
-                        ),
-                    )
+                            NavigationBarItem(
+                                selected = tab == id || (id == "utility" && utilityIndex >= 0),
+                                onClick = { vm.openTab(id) },
+                                icon = { Icon(icon, label) },
+                                label = { Text(label, fontSize = 11.sp) },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = colors.accent,
+                                    selectedTextColor = colors.accent,
+                                    indicatorColor = colors.accentDim,
+                                    unselectedIconColor = colors.muted,
+                                    unselectedTextColor = colors.muted,
+                                ),
+                            )
                         }
                     }
                 }
             }
         },
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
-            when (tab) {
-                "home" -> HomeScreen(
-                    snapshot, live, lastError, refreshing,
-                    fromCache, vm::refresh,
-                    onOpenFasting = { vm.openTab("fasting") },
-                    onOpenSpend = { vm.openTab("spend") },
-                    onOpenSavings = { vm.openTab("savings") },
-                    onOpenActivity = { vm.openTab("activity") },
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            if (utilityIndex >= 0) {
+                Text(
+                    "Utility",
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+                    color = colors.text,
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Bold,
                 )
-                "spend" -> SpendScreen(snapshot, refreshing, vm::refresh) { vm.openTab("activity") }
-                "activity" -> ActivityScreen(
-                    snapshot, highlightedIds, refreshing, vm::refresh, vm::clearHighlights,
-                )
-                "savings" -> SavingsScreen(snapshot, refreshing, vm::refresh)
-                "korean" -> life.android.korean.KoreanScreen(vm)
-                "fasting" -> life.android.fasting.FastingScreen(vm)
-                "movies" -> life.android.movies.MoviesScreen(vm)
-                "settings" -> {
-                    val darkTheme by vm.darkTheme.collectAsStateWithLifecycle()
-                    SettingsScreen(vm, state, darkTheme)
+                TabRow(
+                    selectedTabIndex = utilityIndex,
+                    containerColor = colors.bg,
+                    contentColor = colors.accent,
+                ) {
+                    utilityItems.forEachIndexed { index, (id, label, icon) ->
+                        Tab(
+                            selected = utilityIndex == index,
+                            onClick = { vm.openTab(id) },
+                            text = { Text(label) },
+                            icon = { Icon(icon, contentDescription = null) },
+                            selectedContentColor = colors.accent,
+                            unselectedContentColor = colors.muted,
+                        )
+                    }
+                }
+            }
+            Box(Modifier.fillMaxWidth().weight(1f)) {
+                when (tab) {
+                    "home" -> HomeScreen(
+                        snapshot, live, lastError, refreshing,
+                        fromCache, vm::refresh,
+                        onOpenFasting = { vm.openTab("fasting") },
+                        onOpenSpend = { vm.openTab("spend") },
+                        onOpenSavings = { vm.openTab("savings") },
+                        onOpenActivity = { vm.openTab("activity") },
+                    )
+                    "spend" -> SpendScreen(snapshot, refreshing, vm::refresh) { vm.openTab("activity") }
+                    "activity" -> ActivityScreen(
+                        snapshot, highlightedIds, refreshing, vm::refresh, vm::clearHighlights,
+                    )
+                    "savings" -> SavingsScreen(snapshot, refreshing, vm::refresh)
+                    "korean" -> life.android.korean.KoreanScreen(vm)
+                    "fasting" -> life.android.fasting.FastingScreen(vm)
+                    "movies" -> life.android.movies.MoviesScreen(vm)
+                    "settings" -> {
+                        val darkTheme by vm.darkTheme.collectAsStateWithLifecycle()
+                        SettingsScreen(vm, state, darkTheme)
+                    }
                 }
             }
         }

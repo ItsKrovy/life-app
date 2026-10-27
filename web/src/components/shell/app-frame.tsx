@@ -6,11 +6,12 @@ import {
   useRouter,
   useRouterState,
 } from "@tanstack/react-router";
-import { useEffect, useSyncExternalStore, useTransition } from "react";
+import { useEffect, useState, useSyncExternalStore, useTransition } from "react";
 import { Home, LogOut, Moon, Sun, Settings, ChevronRight } from "lucide-react";
 import { logout } from "@/lib/auth.functions";
 import { clearCachedAuthStatus } from "@/lib/offline";
 import { FinanceNavigation, financeIds } from "@/modules/finance/navigation";
+import { UtilityNavigation, utilityIds } from "@/modules/status/navigation";
 import { HeaterIndicator } from "@/modules/status/indicator";
 import { WeatherIndicator } from "@/modules/status/weather";
 import { WeatherSync } from "@/modules/status/use-weather";
@@ -36,10 +37,14 @@ function isNavActive(pathname: string, href: string, exact: boolean) {
 
 export function AppFrame({ children }: { children: React.ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const [, currentModule, currentSegment] = pathname.split("/");
+  const inFinance = financeIds.includes(currentModule);
+  const inUtility = utilityIds.includes(currentModule);
   const navigating = useRouterState({ select: (s) => s.status === "pending" });
   const router = useRouter();
   const navigate = useNavigate();
   const [logoutPending, startLogout] = useTransition();
+  const [openSidebar, setOpenSidebar] = useState<string | null>(null);
   const theme = useSyncExternalStore(
     subscribeTheme,
     getThemeSnapshot,
@@ -81,9 +86,9 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
     })),
   ];
 
-  const renderNav = () =>
+  const renderNav = (withTabs = false) =>
     nav.map((item) => {
-      const active = item.module === "finance" ? financeIds.includes(pathname.split("/")[1]) : isNavActive(pathname, item.href, item.exact);
+      const active = item.module === "finance" ? inFinance : item.module === "status" ? inUtility : isNavActive(pathname, item.href, item.exact);
       const Icon = item.icon;
       const content = (
         <>
@@ -92,7 +97,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
           {active && <span className="nav-active-dot" />}
         </>
       );
-      return item.module ? (
+      const link = item.module ? (
         <Link
           key={item.href}
           to="/$module"
@@ -101,6 +106,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
           aria-current={active ? "page" : undefined}
         >
           {content}
+          {withTabs && <ChevronRight size={14} className="v2-nav-chevron" aria-hidden="true" />}
         </Link>
       ) : (
         <Link
@@ -111,6 +117,38 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
         >
           {content}
         </Link>
+      );
+      if (!withTabs || !item.module) return link;
+      const groupModule = item.module;
+      return (
+        <div key={item.href} className="v2-nav-group"
+          onMouseEnter={() => setOpenSidebar(groupModule)}
+          onMouseLeave={() => setOpenSidebar(null)}
+          onFocus={() => setOpenSidebar(groupModule)}
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget)) setOpenSidebar(null);
+          }}
+          onClick={() => setOpenSidebar(null)}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              event.currentTarget.querySelector("a")?.focus();
+              setOpenSidebar(null);
+              event.stopPropagation();
+            }
+          }}
+        >
+          {link}
+          <div className={cn("v2-nav-submenu", openSidebar === item.module && "is-open")}>
+            <p className="v2-nav-submenu-title">{item.label}</p>
+            {item.module === "finance" ? (
+              <FinanceNavigation current={currentModule} className="v2-nav-submenu-links"
+                linkClassName="v2-nav-submenu-link" label="Finance tabs" />
+            ) : (
+              <UtilityNavigation module={currentModule} segment={currentSegment} className="v2-nav-submenu-links"
+                linkClassName="v2-nav-submenu-link" label="Utility tabs" />
+            )}
+          </div>
+        </div>
       );
     });
 
@@ -142,7 +180,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
         </Link>
         <p className="v2-sidebar-caption">A LITTLE MORE INTENTIONAL</p>
         <p className="v2-nav-label">YOUR SPACE</p>
-        <nav aria-label="Primary">{renderNav()}</nav>
+        <nav aria-label="Primary">{renderNav(true)}</nav>
         <div className="v2-sidebar-note">
           <span className="v2-note-art" aria-hidden="true">
             ✳
@@ -178,7 +216,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
             <strong>
               {pathname === "/"
                 ? "Overview"
-                : financeIds.includes(pathname.split("/")[1]) ? "Finance" : (modules.find((m) => pathname.startsWith(m.href))?.title ??
+                : inFinance ? "Finance" : inUtility ? "Utility" : (modules.find((m) => pathname.startsWith(m.href))?.title ??
                   "Overview")}
             </strong>
           </div>
@@ -227,7 +265,8 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
           </div>
         </header>
         <main id="main-content" className="v2-main">
-          {financeIds.includes(pathname.split("/")[1]) && <FinanceNavigation current={pathname.split("/")[1]} />}
+          {inFinance && <FinanceNavigation current={currentModule} />}
+          {inUtility && <UtilityNavigation module={currentModule} segment={currentSegment} />}
           <ModuleDataBoundary
             module={
               pathname.split("/")[1] === "spend" ? "" : pathname.split("/")[1]

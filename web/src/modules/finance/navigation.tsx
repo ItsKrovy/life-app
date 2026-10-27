@@ -9,9 +9,14 @@ const financeLinks = [
   { id: "subscriptions", label: "Bill", Icon: ReceiptText },
 ];
 
-export function FinanceNavigation({ current }: { current: string }) {
+export function FinanceNavigation({ current, className = "finance-navigation", linkClassName = "finance-navigation-link", label = "Finance" }: {
+  current: string;
+  className?: string;
+  linkClassName?: string;
+  label?: string;
+}) {
   return (
-    <nav className="finance-navigation" aria-label="Finance">
+    <nav className={className} aria-label={label}>
       {financeLinks.map(({ id, label, Icon }) => {
         const active = current === id || (current === "finance" && id === "spend");
         return (
@@ -19,7 +24,7 @@ export function FinanceNavigation({ current }: { current: string }) {
             key={id}
             to="/$module"
             params={{ module: id }}
-            className={`finance-navigation-link${active ? " active" : ""}`}
+            className={`${linkClassName}${active ? " active" : ""}`}
             aria-current={active ? "page" : undefined}
           >
             <Icon size={16} aria-hidden="true" />

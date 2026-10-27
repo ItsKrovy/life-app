@@ -15,7 +15,7 @@ It does not log expenses and does not use the website session cookie. Bank-SMS r
 - Heater status and notification countdowns use the device clock and saved schedule; their local timers make no database requests.
 - New expenses silently update the existing live totals notification when Keep listening is enabled. The optional in-app expense banner disappears after 3 seconds while the app is visible; new expenses do not create separate system notifications.
 - Optional foreground service so the Pusher socket can stay up while the app is backgrounded.
-- Screens: Home, tabbed Spend (overview / plan / insights), Activity (live expenses **and** the permanent action log), tabbed Savings, and Settings.
+- Screens: Home, tabbed Spend (overview / plan / insights), Activity (live expenses **and** the permanent action log), tabbed Savings, Utility (Korean / Fasting / Movies), and Settings. Utility remembers the last tool you opened; home shortcuts and notifications open the matching Utility tab.
 - Deep navy + violet UI aligned with the web hub; green is reserved for positive financial status. Amounts are formatted with `NumberFormat` as `₮1,660,000`.
 - Launcher, sign-in, loading, and Settings use the photo from the web favicon. Notifications use only Android's monochrome status icon so their content stays aligned.
 
