@@ -1,7 +1,9 @@
 import { Link } from "@tanstack/react-router";
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { format } from "date-fns";
-import { Plus } from "lucide-react";
+import { Plus, ArrowUpRight, NotebookPen, Clapperboard } from "lucide-react";
+import { AddExpenseDialog } from "@/modules/spend/components/AddExpenseDialog";
+import { ModuleDataBoundary } from "./module-data-boundary";
 import { FastingWidget } from "@/modules/fasting/widget";
 import { NotesWidget } from "@/modules/notes/widget";
 import { MoviesWidget } from "@/modules/movies/widget";
@@ -45,39 +47,39 @@ function HomeGreeting() {
         {now ? `${format(now, "EEEE, MMMM d")} · ` : ""}YOUR DAILY RESET
       </p>
       <h1>{hello}</h1>
+      <p className="home-subtitle">A little clarity for your day. Here&apos;s where things stand.</p>
     </div>
   );
 }
 
 export function HomeHub() {
+  const [expenseOpen, setExpenseOpen] = useState(false);
   return (
     <div className="v2-home">
       <header className="life-page-header">
         <HomeGreeting />
-        <Link
-          to="/$module/$"
-          params={{ module: "spend", _splat: "expenses" }}
-          className="v2-primary-button"
-        >
-          <Plus size={17} />
-          Add expense
-        </Link>
+        <button type="button" onClick={() => setExpenseOpen(true)} className="v2-primary-button"><Plus size={17} />Add expense</button>
       </header>
       <SavingsReminders />
       <div className="v2-section-title">
         <div>
-          <p className="v2-eyebrow">EVERYTHING IN ITS PLACE</p>
-          <h2>Your everyday essentials</h2>
+          <p className="v2-eyebrow">YOUR DAILY OVERVIEW</p>
+          <h2>Everything in its place.</h2>
         </div>
-        <span>Your money, together</span>
+        <span>Your money. Your time. Your space.</span>
       </div>
-      <section className="v2-module-grid finance-home-grid">
+      <section className="home-dashboard" aria-label="Your daily overview">
         <FinanceCard />
-        <Link to="/$module" params={{ module: "fasting" }} className="life-surface p-6"><FastingWidget /></Link>
-        <KoreanWidget />
-        <Link to="/$module" params={{ module: "movies" }} className="life-surface p-6 space-y-3"><h3 className="text-lg font-semibold">Movie Tracking</h3><MoviesWidget /></Link>
-        <Link to="/$module" params={{ module: "notes" }} className="life-surface p-6 space-y-3"><h3 className="text-lg font-semibold">Notes</h3><NotesWidget /></Link>
+        <article className="home-personal-card"><ModuleDataBoundary module="fasting" compact><FastingWidget /></ModuleDataBoundary><Link to="/$module" params={{ module: "fasting" }} className="home-card-footer">Your daily rhythm<ArrowUpRight size={15} /></Link></article>
+        <article className="home-personal-card"><ModuleDataBoundary module="korean" compact><KoreanWidget /></ModuleDataBoundary></article>
+        {([{ id: "movies", title: "Watchlist", description: "A little time to unwind", icon: Clapperboard, Widget: MoviesWidget }, { id: "notes", title: "Notes & thoughts", description: "Make room for what matters", icon: NotebookPen, Widget: NotesWidget }]).map(({ id, title, description, icon: Icon, Widget }) => <article className="home-personal-card" key={id}>
+          <header><span><Icon size={19} /></span><Link to="/$module" params={{ module: id }} aria-label={`Open ${title}`}><ArrowUpRight size={17} /></Link></header>
+          <div><h3>{title}</h3><p className="home-card-description">{description}</p></div>
+          <div className="home-widget-content"><ModuleDataBoundary module={id} compact><Widget /></ModuleDataBoundary></div>
+          <Link to="/$module" params={{ module: id }} className="home-card-footer">{id === "movies" ? "Explore your watchlist" : "Open your notebook"}<ArrowUpRight size={15} /></Link>
+        </article>)}
       </section>
+      {expenseOpen && <ModuleDataBoundary module="spend"><AddExpenseDialog open={expenseOpen} onOpenChange={setExpenseOpen} /></ModuleDataBoundary>}
     </div>
   );
 }

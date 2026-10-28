@@ -38,7 +38,7 @@ export function NotesPage({ segments }: ModulePageProps) {
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
+    <div className="mx-auto flex max-w-5xl flex-col gap-6">
       <header className="life-page-header">
         {noteId ? (
           <>
@@ -56,7 +56,7 @@ export function NotesPage({ segments }: ModulePageProps) {
           <>
             <div>
               <p className="v2-eyebrow">A LITTLE SPACE TO THINK</p>
-              <h1>Notes</h1>
+              <h1 className="text-3xl font-semibold tracking-tight">Notes</h1>
               <p className="mt-2 text-sm text-muted-foreground">
                 Open a note to edit. Keep your priorities at the top.
               </p>
@@ -68,7 +68,7 @@ export function NotesPage({ segments }: ModulePageProps) {
           </>
         )}
       </header>
-      <DataBoundary source={notesStore} label="Loading notes…">
+      <DataBoundary source={notesStore} label="Loading notes…" layout={noteId ? "editor" : "list"}>
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
           <span role="status">
             {storage.status === "synced"

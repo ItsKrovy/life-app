@@ -44,14 +44,11 @@ export function LoginForm({ from }: { from?: string }) {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-zinc-950 px-4">
-      <div className="pointer-events-none fixed inset-0 overflow-hidden">
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 h-[420px] w-[720px] bg-emerald-500/8 blur-[100px] rounded-full" />
-      </div>
-      <Card className="relative w-full max-w-sm border-zinc-800 bg-zinc-900/80 backdrop-blur">
-        <CardHeader className="text-center space-y-2">
-          <div className="mx-auto h-12 w-12 rounded-2xl bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center">
-            <Lock className="h-5 w-5 text-emerald-400" />
+    <div className="flex min-h-dvh items-center justify-center bg-background px-4">
+      <Card className="relative w-full max-w-sm">
+        <CardHeader className="items-center gap-3 text-center">
+          <div className="flex size-12 items-center justify-center rounded-2xl border border-[var(--border)] bg-[var(--accent-soft)]">
+            <Lock className="size-5 text-[var(--accent)]" />
           </div>
           <CardTitle className="text-lg text-zinc-100">{APP_NAME}</CardTitle>
           <p className="text-xs text-zinc-500">
@@ -71,10 +68,12 @@ export function LoginForm({ from }: { from?: string }) {
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
                 disabled={pending}
+                aria-invalid={!!error}
+                aria-describedby={error ? "login-error" : undefined}
               />
             </div>
             {error && (
-              <p className="text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg px-3 py-2">
+              <p id="login-error" role="alert" className="rounded-lg border border-[var(--danger)] bg-[var(--card-elevated)] px-3 py-2 text-xs text-[var(--danger)]">
                 {error}
               </p>
             )}

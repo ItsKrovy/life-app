@@ -47,7 +47,7 @@ export function MoviesPage() {
     finally { setBusy(false); }
   }
   return <div className="space-y-6">
-    <header className="life-page-header"><div><p className="v2-eyebrow">YOUR PERSONAL CINEMA</p><h1>Movie Tracking</h1><p className="mt-2 text-muted-foreground">A place for everything you want to watch—and everywhere you left off.</p></div><button className={button} disabled={busy} onClick={() => void movieStore.refresh()}><RefreshCw className="mr-2 inline size-4" />Sync progress</button></header>
+    <header className="life-page-header"><div><p className="v2-eyebrow">YOUR PERSONAL CINEMA</p><h1 className="text-3xl font-semibold tracking-tight">Movie Tracking</h1><p className="mt-2 text-muted-foreground">A place for everything you want to watch—and everywhere you left off.</p></div><button className={button} disabled={busy} onClick={() => void movieStore.refresh()}><RefreshCw className="mr-2 inline size-4" />Sync progress</button></header>
     <form className="life-surface space-y-4 p-5" onSubmit={async e => {
       e.preventDefault(); const ticket = ++searchTicket.current; setSearching(true); setError(""); setResults(null);
       try { const result = await fetchMovieCatalog({ data: { action: "search", query } });
@@ -62,7 +62,7 @@ export function MoviesPage() {
     </form>
     {error && <p role="alert" className="rounded-xl border border-red-500/30 p-3 text-red-500">{error}</p>}
     <p className="text-sm text-muted-foreground" role="status">{storage.status === "synced" ? "Watchlist synced" : storage.status === "syncing" ? "Syncing…" : storage.status === "conflict" ? "Your devices have different edits. Choose which copy to keep in the sync dialog." : storage.error ?? "Changes are saved on this device while waiting to sync."}</p>
-    <DataBoundary source={movieStore} label="Loading your watchlist…">
+    <DataBoundary source={movieStore} label="Loading your watchlist…" layout="posters">
       {item ? <WatchDetails key={titleKey(item)} item={item} locked={locked} act={act} close={() => setSelected(null)} report={setError} /> : <>
         <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-semibold">Your watchlist <span className="text-muted-foreground">{data.items.length}</span></h2><label className="flex items-center gap-2 text-sm">Show<select className={input} value={filter} onChange={e => setFilter(e.target.value)}><option value="all">All titles</option>{watchStatuses.map(s => <option key={s} value={s}>{s[0].toUpperCase() + s.slice(1)}</option>)}</select></label></div>
         {!data.items.length && <div className="life-surface p-10 text-center"><Clapperboard className="mx-auto mb-4 size-10 text-violet-400" /><h3 className="text-lg font-semibold">Build your next-watch list</h3><p className="mt-2 text-muted-foreground">Search above to add a movie or series. Move titles up or down to set your viewing order.</p></div>}
