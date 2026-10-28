@@ -11,6 +11,7 @@ import {
   isSelfTaxExpense,
   isLoanPaymentExpense,
   isRefundedExpense,
+  isRecoveryIncome,
   type AppData,
   type CategoryId,
   type Expense,
@@ -29,7 +30,7 @@ export type LifetimeCache = {
 };
 
 function consumeExpenses(rows: Expense[]): Expense[] {
-  return rows.filter((row) => !isRefundedExpense(row) && !isSavingsExpense(row) && !isSelfTaxExpense(row) && !isLoanPaymentExpense(row));
+  return rows.filter((row) => !isRecoveryIncome(row) && !isRefundedExpense(row) && !isSavingsExpense(row) && !isSelfTaxExpense(row) && !isLoanPaymentExpense(row));
 }
 
 export function buildLifetimeCache(

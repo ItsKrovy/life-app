@@ -192,6 +192,7 @@ private fun ExpenseRow(
                 fontWeight = FontWeight.Medium,
             )
             val kind = if (expense.refundedAt != null) " · refunded · not spending" else when (expense.kind) {
+                "recovery" -> " · Recover · offsets spending"
                 "savings" -> " · savings transfer · not spending"
                 "self_tax" -> " · self-tax · not spending"
                 "loan" -> " · loan payment · not spending"

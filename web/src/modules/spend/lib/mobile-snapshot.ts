@@ -51,6 +51,7 @@ import {
   DEFAULT_PAYDAY,
   getCategory,
   isTrackingEnabled,
+  isRecoveryIncome,
   type AppData,
   type Expense,
 } from "../types";
@@ -110,8 +111,9 @@ function serializeBuffer(buffer: SpendBuffer | null) {
 }
 
 function latestExpense(expenses: Expense[]): Expense | null {
-  if (expenses.length === 0) return null;
-  return expenses.reduce((newest, row) =>
+  const outgoing = expenses.filter((expense) => !isRecoveryIncome(expense));
+  if (outgoing.length === 0) return null;
+  return outgoing.reduce((newest, row) =>
     row.createdAt > newest.createdAt ? row : newest,
   );
 }
@@ -386,7 +388,7 @@ export function buildMobileSnapshot(input: {
   const view = buildSpendView(input.spend, now, input.subscriptions);
   const added =
     input.addedExpenses && input.addedExpenses.length > 0
-      ? input.addedExpenses
+      ? input.addedExpenses.filter((expense) => !isRecoveryIncome(expense))
       : view.latestExpense
         ? [view.latestExpense]
         : [];
@@ -429,7 +431,7 @@ export function buildMobileSnapshot(input: {
       budget: input.spend.budget,
       settings: input.spend.settings,
       revenue: input.spend.revenue,
-      expenses: input.spend.expenses,
+      expenses: input.spend.expenses.filter((expense) => !isRecoveryIncome(expense)),
       seenSmsKeys: input.spend.seenSmsKeys ?? [],
       archives: (input.spend.archives ?? []).map((archive) => ({
         id: archive.id,

@@ -9,7 +9,7 @@ import { nowInTimeZone } from "@/lib/timezone";
 import type { PlannerSettings } from "@/modules/savings/lib/defaults";
 import { normalizeAppData } from "./appData";
 import { buildMobileSnapshot, buildRealtimePayload } from "./mobile-snapshot";
-import type { AppData, Expense } from "../types";
+import { isRecoveryIncome, type AppData, type Expense } from "../types";
 
 export const SPEND_PUSHER_CHANNEL = "spend";
 export const SPEND_PUSHER_EVENT = "expense-added";
@@ -114,7 +114,7 @@ export function expensesAddedSince(
   const prevIds = new Set(
     (previous?.expenses ?? []).map((expense) => expense.id),
   );
-  return nextExpenses.filter((expense) => !prevIds.has(expense.id));
+  return nextExpenses.filter((expense) => !isRecoveryIncome(expense) && !prevIds.has(expense.id));
 }
 
 /**

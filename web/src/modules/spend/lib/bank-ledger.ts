@@ -1,4 +1,4 @@
-import type { AppData, BankTransaction, DailyBankBalance, Expense } from '../types'
+import { isRecoveryIncome, type AppData, type BankTransaction, type DailyBankBalance, type Expense } from '../types'
 
 export function validBankDate(value: unknown): value is string {
   return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
@@ -89,7 +89,8 @@ export function transactionRows(expenses: Expense[], transactions: BankTransacti
   const bankKeys = new Set(transactions.map(row => row.id))
   return [
     ...transactions.map(bank => {
-      const expense = bank.direction === 'expense' ? bySms.get(bank.id) : undefined
+      const match = bySms.get(bank.id)
+      const expense = bank.direction === 'expense' || (match && isRecoveryIncome(match)) ? match : undefined
       return { ...(expense ?? { id: bank.id, amount: bank.amount, category: 'other' as const,
         note: bank.note, date: bank.date, createdAt: bank.occurredAt }),
         bank, bankOnly: !expense }

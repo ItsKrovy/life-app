@@ -1,10 +1,11 @@
 import clsx from 'clsx'
 import { format, parseISO } from 'date-fns'
-import { Pencil, PiggyBank, RotateCcw, Trash2 } from 'lucide-react'
+import { ArrowDownLeft, Pencil, PiggyBank, RotateCcw, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import {
   getCategory,
   canRefundExpense,
+  isRecoveryIncome,
   isRefundedExpense,
   isReservedExpense,
   isSavingsExpense,
@@ -20,10 +21,12 @@ import {
   useMarkExpenseAsSavings,
   useSelfTax,
   useSetExpenseRefunded,
+  useSetIncomeRecovered,
 } from '../hooks/useFinance'
 import { isTaxableExpense, selfTaxOnAmount } from '../lib/selfTax'
 import { ExpenseForm } from './ExpenseForm'
 import { RefundDialog } from './RefundDialog'
+import { ExpenseActionsMenu } from './ExpenseActionsMenu'
 
 interface ExpenseListProps {
   expenses: Expense[]
@@ -47,6 +50,7 @@ export function ExpenseList({
   const del = useDeleteExpense()
   const markAsSavings = useMarkExpenseAsSavings()
   const setRefunded = useSetExpenseRefunded()
+  const setRecovered = useSetIncomeRecovered()
   const { data: selfTax } = useSelfTax()
   const listCurrency = currency
   const [editing, setEditing] = useState<Expense | null>(null)
@@ -55,6 +59,7 @@ export function ExpenseList({
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState<string>('all')
   const [refundExpenseId, setRefundExpenseId] = useState<string | null>(null)
+  const [openActionsId, setOpenActionsId] = useState<string | null>(null)
   const pendingRefund = expenses.find((expense) => expense.id === refundExpenseId)
 
   const pendingTax =
@@ -125,7 +130,7 @@ export function ExpenseList({
       )}
       {showFilters && !readOnly && (
         <p className="muted expense-refund-help">
-          Record the amount you received back. Refunds add that cash to your balance manually.
+          Turn on Recover for incoming money to offset spending and shorten recovery. Refund adds returned cash manually.
         </p>
       )}
 
@@ -137,7 +142,7 @@ export function ExpenseList({
       ) : (
         <ul className="expense-list">
           {filtered.map((e) => {
-            const income = e.bank?.direction === 'income'
+            const income = e.bank?.direction === 'income' || isRecoveryIncome(e)
             const cat = income ? { label: 'Income', emoji: '↙', color: '#22c55e' } : getCategory(e.category)
             const rowReadOnly = readOnly || e.bankOnly || (editableIds && !editableIds.has(e.id))
             const reserved = isReservedExpense(e)
@@ -145,15 +150,18 @@ export function ExpenseList({
             const selfTax = isSelfTaxExpense(e)
             const loanPayment = isLoanPaymentExpense(e)
             const refunded = isRefundedExpense(e)
+            const recovered = isRecoveryIncome(e)
+            const recoveryEditable = !readOnly && income && (!recovered || !editableIds || editableIds.has(e.id))
             return (
               <li
-                key={e.id}
+                key={e.bank ? `bank:${e.bank.id}` : e.id}
                 className={clsx(
                   'expense-item',
                   (savings || income) && 'savings',
                   selfTax && 'self-tax',
                   refunded && 'refunded',
-                  rowReadOnly && 'read-only',
+                  recovered && 'recovered',
+                  rowReadOnly && !recoveryEditable && 'read-only',
                 )}
               >
                 <div
@@ -167,6 +175,7 @@ export function ExpenseList({
                     {e.note || cat.label}
                     {income && <span className="savings-badge">Income</span>}
                     {refunded && <span className="refund-badge">Refunded</span>}
+                    {recovered && <span className="recovery-badge">Recover · Offsets spending</span>}
                     {reserved && <span className="savings-badge">Essential bill · Not spending</span>}
                     {e.billOccurrenceId && !reserved && <span className="self-tax-badge">Bill payment</span>}
                     {savings && (
@@ -178,7 +187,9 @@ export function ExpenseList({
                     {loanPayment && <span className="savings-badge">Loan payment · Not spending</span>}
                   </div>
                   <div className="expense-sub">
-                    {refunded
+                    {recovered
+                      ? 'Income · reduces spending and recovery days'
+                      : refunded
                       ? `${cat.label} · excluded from spending totals`
                       : loanPayment
                       ? 'Loan repayment · excluded from spending totals'
@@ -197,28 +208,40 @@ export function ExpenseList({
                   </div>
                 </div>
                 <div className="expense-amount">
-                  {transactions ? income ? '+' : '−' : ''}{formatMoney(e.bank?.amount ?? e.amount, currency, { precise: Boolean(e.bank) })}
+                  {income ? '+' : transactions ? '−' : ''}{formatMoney(e.bank?.amount ?? e.amount, currency, { precise: Boolean(e.bank) })}
                 </div>
-                {!rowReadOnly && (
-                  <div className="expense-actions">
-                    {canRefundExpense(e) && (
+                {(!rowReadOnly || recoveryEditable) && (
+                  <ExpenseActionsMenu label={e.note || cat.label} open={openActionsId === e.id}
+                    onOpenChange={(open) => setOpenActionsId(open ? e.id : null)}>
+                    {recoveryEditable && e.bank && (
+                      <button type="button" role="switch" aria-checked={recovered}
+                        aria-label="Recover" className="expense-recover-action"
+                        disabled={setRecovered.isPending}
+                        title="Use this income to offset spending and recovery days. Your bank balance stays the same."
+                        onClick={() => { void setRecovered.mutateAsync({ transactionId: e.bank!.id, recovered: !recovered }) }}>
+                        <ArrowDownLeft size={16} />
+                        <span>Recover</span>
+                        <span className={clsx('expense-recover-switch', recovered && 'active')} aria-hidden="true"><i /></span>
+                      </button>
+                    )}
+                    {!income && canRefundExpense(e) && (
                       <button
                         type="button"
-                        className={clsx('icon-btn refund-action', refunded && 'active')}
+                        className={clsx('refund-action', refunded && 'active')}
                         aria-label={`${refunded ? 'Edit refund' : 'Refund'}: ${e.note || cat.label}`}
                         title={refunded ? 'Edit or undo refund' : 'Record returned cash'}
                         disabled={setRefunded.isPending}
                         onClick={() => setRefundExpenseId(e.id)}
                       >
                         <RotateCcw size={15} />
-                        <span>{refunded ? 'Refunded' : 'Refund'}</span>
+                        <span>{refunded ? 'Edit or undo refund' : 'Refund'}</span>
                       </button>
                     )}
-                    {!savings && !selfTax && !loanPayment && !refunded && (
+                    {!income && !savings && !selfTax && !loanPayment && !refunded && !recovered && (
                       <>
                         <button
                           type="button"
-                          className="icon-btn savings-action"
+                          className="savings-action"
                           aria-label="Mark as savings"
                           title="Mark as savings"
                           disabled={markAsSavings.isPending || Boolean(e.billOccurrenceId)}
@@ -233,21 +256,22 @@ export function ExpenseList({
                           }}
                         >
                           <PiggyBank size={15} />
+                          <span>Mark as savings</span>
                         </button>
                         <button
                           type="button"
-                          className="icon-btn"
                           aria-label="Edit"
                           title="Edit"
                           onClick={() => setEditing(e)}
                         >
                           <Pencil size={15} />
+                          <span>Edit</span>
                         </button>
                       </>
                     )}
-                    <button
+                    {!income && <button
                       type="button"
-                      className="icon-btn danger"
+                      className="danger"
                       aria-label="Delete"
                       disabled={Boolean(e.billOccurrenceId)}
                       title={e.billOccurrenceId ? "Undo the payment in Bills before deleting this expense" : "Delete"}
@@ -277,8 +301,9 @@ export function ExpenseList({
                       }}
                     >
                       <Trash2 size={15} />
-                    </button>
-                  </div>
+                      <span>Delete</span>
+                    </button>}
+                  </ExpenseActionsMenu>
                 )}
               </li>
             )

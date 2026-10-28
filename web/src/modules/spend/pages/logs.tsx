@@ -71,6 +71,8 @@ function logIcon(type: ActionLogType): ReactNode {
     case "cycle_window_reset":
     case "expense_refunded":
     case "expense_refund_undone":
+    case "income_recovered":
+    case "income_recovery_undone":
       return <RotateCcw size={size} />;
     case "balance_retargeted":
       return <Banknote size={size} />;

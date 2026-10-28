@@ -9,7 +9,7 @@ export type CategoryId =
   | 'self_tax'
   | 'other'
 
-export type ExpenseKind = 'spend' | 'savings' | 'self_tax' | 'reserved' | 'loan'
+export type ExpenseKind = 'spend' | 'savings' | 'self_tax' | 'reserved' | 'loan' | 'recovery'
 
 export interface Category {
   id: CategoryId
@@ -25,6 +25,8 @@ export interface Expense {
   note: string
   date: string // yyyy-MM-dd
   createdAt: string // ISO
+  /** Revision of an income recovery mark. Cash is already included in the bank balance. */
+  recoveredAt?: string
   /** Returned purchase: excluded from spending while the original payment stays in history. */
   refundedAt?: string
   /** Unpaid self-tax reversed by this refund, restored if the refund is undone. */
@@ -310,9 +312,14 @@ export function isRefundedExpense(e: Pick<Expense, 'refundedAt'>): boolean {
   return Boolean(e.refundedAt)
 }
 
+/** A bank income selected to offset spending and recovery deficits. */
+export function isRecoveryIncome(e: Pick<Expense, 'kind'>): boolean {
+  return e.kind === 'recovery'
+}
+
 /** Transfers and bill receipts have their own reversal flows. */
 export function canRefundExpense(e: Expense): boolean {
-  return !isSavingsExpense(e) && !isSelfTaxExpense(e) &&
+  return !isRecoveryIncome(e) && !isSavingsExpense(e) && !isSelfTaxExpense(e) &&
     !isLoanPaymentExpense(e) && !isReservedExpense(e) && !e.billOccurrenceId
 }
 

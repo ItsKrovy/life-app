@@ -17,6 +17,7 @@ import {
 } from 'date-fns'
 import {
   isRefundedExpense,
+  isRecoveryIncome,
   isReservedExpense,
   isLoanPaymentExpense,
   isSavingsExpense,
@@ -29,13 +30,17 @@ import {
  * Transfers and loan payments stay in history but never use spending limits.
  */
 export function spendingExpenses(expenses: Expense[]): Expense[] {
-  return cashExpenses(expenses).filter((e) => !isRefundedExpense(e))
+  return [
+    ...cashExpenses(expenses).filter((e) => !isRefundedExpense(e)),
+    // Keep persisted receipts positive; project income as a credit only in spend math.
+    ...expenses.filter(isRecoveryIncome).map((e) => ({ ...e, amount: -Math.abs(e.amount) })),
+  ]
 }
 
 /** Original cash debits remain until the bank reports the returned money. */
 function cashExpenses(expenses: Expense[]): Expense[] {
   return expenses.filter((e) => {
-    if (isSavingsExpense(e) || isSelfTaxExpense(e) || isLoanPaymentExpense(e)) return false
+    if (isRecoveryIncome(e) || isSavingsExpense(e) || isSelfTaxExpense(e) || isLoanPaymentExpense(e)) return false
     return true
   })
 }
@@ -95,16 +100,16 @@ export function sum(amounts: number[]): number {
 
 export function expensesOnDate(expenses: Expense[], date: Date): Expense[] {
   return spendingExpenses(expenses).filter((e) =>
-    isSameDay(parseISO(e.date), date),
+    !isRecoveryIncome(e) && isSameDay(parseISO(e.date), date),
   )
 }
 
 export function totalOnDate(expenses: Expense[], date: Date): number {
-  return sum(
+  return Math.max(0, sum(
     limitExpenses(expenses)
       .filter((e) => isSameDay(parseISO(e.date), date))
       .map((e) => e.amount),
-  )
+  ))
 }
 
 export function totalInRange(
@@ -440,6 +445,7 @@ export function categoryBreakdown(
 ): { category: CategoryId; total: number }[] {
   const map = new Map<CategoryId, number>()
   for (const e of spendingExpenses(expenses)) {
+    if (isRecoveryIncome(e)) continue
     const d = parseISO(e.date)
     if (!isWithinInterval(d, { start: startOfDay(start), end })) continue
     map.set(e.category, (map.get(e.category) ?? 0) + e.amount)
@@ -474,11 +480,11 @@ export function monthOverMonthChange(
 }
 
 export function daysTracked(expenses: Expense[]): number {
-  return new Set(spendingExpenses(expenses).map((e) => e.date)).size
+  return new Set(spendingExpenses(expenses).filter((e) => !isRecoveryIncome(e)).map((e) => e.date)).size
 }
 
 export function currentStreak(expenses: Expense[], now = new Date()): number {
-  const dates = new Set(spendingExpenses(expenses).map((e) => e.date))
+  const dates = new Set(spendingExpenses(expenses).filter((e) => !isRecoveryIncome(e)).map((e) => e.date))
   let streak = 0
   let cursor = startOfDay(now)
   if (!dates.has(format(cursor, 'yyyy-MM-dd'))) {
@@ -496,7 +502,7 @@ export function biggestExpense(
   now = new Date(),
 ): Expense | null {
   const month = spendingExpenses(expenses).filter((e) =>
-    isSameMonth(parseISO(e.date), now),
+    !isRecoveryIncome(e) && isSameMonth(parseISO(e.date), now),
   )
   if (month.length === 0) return null
   return month.reduce((max, e) => (e.amount > max.amount ? e : max))

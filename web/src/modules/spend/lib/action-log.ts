@@ -5,6 +5,7 @@ import {
   isSelfTaxExpense,
   isLoanPaymentExpense,
   isRefundedExpense,
+  isRecoveryIncome,
   type AppData,
   type CycleArchive,
   type Expense,
@@ -30,6 +31,8 @@ export type ActionLogType =
   | "expense_updated"
   | "expense_refunded"
   | "expense_refund_undone"
+  | "income_recovered"
+  | "income_recovery_undone"
   | "expense_deleted"
   | "savings_added"
   | "savings_deleted"
@@ -108,6 +111,8 @@ const LOG_TYPES = new Set<ActionLogType>([
   "expense_updated",
   "expense_refunded",
   "expense_refund_undone",
+  "income_recovered",
+  "income_recovery_undone",
   "expense_deleted",
   "savings_added",
   "savings_deleted",
@@ -200,6 +205,7 @@ function isEmptyAppData(data: AppData): boolean {
 }
 
 function consumeAmount(expense: Expense): number {
+  if (isRecoveryIncome(expense)) return -expense.amount;
   if (isRefundedExpense(expense) || isSavingsExpense(expense) || isSelfTaxExpense(expense) || isLoanPaymentExpense(expense)) return 0;
   return Math.round(expense.amount);
 }
@@ -212,7 +218,7 @@ function archiveAmounts(archive: CycleArchive): {
   expenseCount: number;
 } {
   const spent = sum(
-    archive.expenses.map(consumeAmount).filter((n) => n > 0),
+    archive.expenses.map(consumeAmount),
   );
   const saved = sum(
     archive.expenses.filter(isSavingsExpense).map((e) => Math.round(e.amount)),
@@ -224,7 +230,7 @@ function archiveAmounts(archive: CycleArchive): {
     (archive.revenue.entries ?? []).map((e) => Math.round(e.amount)),
   );
   const expenseCount = archive.expenses.filter(
-    (e) => !isRefundedExpense(e) && !isSavingsExpense(e) && !isSelfTaxExpense(e) && !isLoanPaymentExpense(e),
+    (e) => !isRecoveryIncome(e) && !isRefundedExpense(e) && !isSavingsExpense(e) && !isSelfTaxExpense(e) && !isLoanPaymentExpense(e),
   ).length;
   return { spent, saved, selfTax, salary, expenseCount };
 }
@@ -289,6 +295,13 @@ function addedExpenseLog(
 ): ActionLogEntry {
   const kind = expenseLogKind(expense);
   const taxDelta = Math.max(0, nextAccrued - prevAccrued);
+  if (isRecoveryIncome(expense)) return entry({
+    id: `income-recovery:${expense.id}:on:${expense.recoveredAt}`, at: ctx.at,
+    type: "income_recovered", source: ctx.source, cycleId: ctx.cycleId,
+    title: "Income marked Recover", detail: describeExpense(expense),
+    amounts: { amount: expense.amount, spent: -expense.amount },
+    meta: { expenseId: expense.id, smsKey: expense.smsKey ?? "", date: expense.date },
+  });
   if (kind === "loan") return entry({
     id: `loan-payment:${expense.id}`, at: ctx.at, type: "loan_paid", source: ctx.source,
     cycleId: ctx.cycleId, title: "Loan payment recorded", detail: describeExpense(expense),
@@ -346,6 +359,13 @@ function deletedExpenseLog(
   ctx: { at: string; source: ActionLogSource; cycleId: string | null },
 ): ActionLogEntry {
   const kind = expenseLogKind(expense);
+  if (isRecoveryIncome(expense)) return entry({
+    id: `income-recovery:${expense.id}:off:${expense.recoveredAt}`, at: ctx.at,
+    type: "income_recovery_undone", source: ctx.source, cycleId: ctx.cycleId,
+    title: "Income recovery undone", detail: describeExpense(expense),
+    amounts: { amount: expense.amount, spent: expense.amount },
+    meta: { expenseId: expense.id, smsKey: expense.smsKey ?? "", date: expense.date },
+  });
   if (kind === "loan") return entry({
     id: `loan-payment-deleted:${expense.id}`, at: ctx.at, type: "loan_deleted", source: ctx.source,
     cycleId: ctx.cycleId, title: "Loan payment deleted", detail: describeExpense(expense),
@@ -1038,7 +1058,7 @@ function runningAmounts(entries: ActionLogEntry[]): ActionLogAmounts {
   for (const row of entries) {
     if (row.type === "expense_added") spent += row.amounts?.spent ?? row.amounts?.amount ?? 0;
     if (row.type === "expense_deleted") spent -= row.amounts?.spent ?? row.amounts?.amount ?? 0;
-    if (row.type === "expense_updated" || row.type === "expense_refunded" || row.type === "expense_refund_undone") {
+    if (row.type === "expense_updated" || row.type === "expense_refunded" || row.type === "expense_refund_undone" || row.type === "income_recovered" || row.type === "income_recovery_undone") {
       spent += row.amounts?.spent ?? 0;
     }
     if (row.type === "savings_added") saved += row.amounts?.amount ?? 0;

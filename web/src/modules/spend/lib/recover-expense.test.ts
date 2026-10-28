@@ -1,0 +1,147 @@
+import { strict as assert } from 'node:assert'
+import test from 'node:test'
+import { createDefaultAppData, isRecoveryIncome, type AppData } from '../types'
+import { diffActionLogs, groupActionLogs, normalizeActionLogDoc } from './action-log'
+import { normalizeAppData } from './appData'
+import { addExpense } from './apply-expense'
+import { applyNewBalance } from './archive'
+import { transactionRows } from './bank-ledger'
+import { lifetimeSummary } from './lifetime'
+import { mergeAppData } from './merge'
+import { buildMobileSnapshot } from './mobile-snapshot'
+import { expensesAddedSince } from './realtime'
+import { setIncomeRecovered } from './recover-expense'
+import { resetSpendWindow, restoreSpendWindow } from './reset-window'
+import { survivalSnapshot } from './revenue'
+import { isTaxableExpense } from './selfTax'
+import { applySms } from './sms'
+import { spendPreview } from './spend-preview'
+import { biggestExpense, confidentSpendBuffer, recoverySnapshot, spendingExpenses, thisMonthTotal, totalOnDate, trackingPace } from './stats'
+
+const now = new Date('2026-10-28T04:00:00Z')
+const repayment = '110*****02 has been credited with 500,000.00. Date: 2026-10-28. Remarks: Loan repaid Balance: 900,000.00,'
+function fixture(): AppData {
+  let data: AppData = {
+    ...createDefaultAppData(), updatedAt: now.toISOString(),
+    revenue: { payday: 22, setupMode: 'balance', spendFrom: '2026-10-28', endDate: '2026-11-16',
+      entries: [{ id: 'cycle', amount: 1_000_000, receivedOn: '2026-10-28', createdAt: now.toISOString() }] },
+    budget: { dailyLimit: 50_000, updatedAt: now.toISOString() },
+  }
+  data = addExpense(data, { id: 'other-spend', amount: 200_000, category: 'shopping', note: 'Other spending', date: '2026-10-28' }, now).data
+  return addExpense(data, { id: 'loan', amount: 400_000, category: 'other', note: 'Lent to friends', date: '2026-10-28' }, now).data
+}
+const received = (data = fixture()) => applySms(data, repayment, now).data
+const incomeId = (data: AppData) => data.bankTransactions!.find(row => row.direction === 'income')!.id
+const recover = (data: AppData) => setIncomeRecovered(data, incomeId(data), true, now)
+const remaining = (data: AppData) => survivalSnapshot(data.revenue, data.expenses, now).remaining
+function recovery(data: AppData) {
+  const survival = survivalSnapshot(data.revenue, data.expenses, now)
+  return recoverySnapshot(trackingPace(data.expenses, 50_000, now),
+    confidentSpendBuffer({ ...survival, spendable: 1_000_000 }, data.expenses, 50_000, now), 50_000)
+}
+
+test('500k offsets the 400k loan and 100k of other spending, reducing a pre-existing 3-day recovery to 1', () => {
+  const input = received()
+  assert.equal(recovery({ ...input, expenses: input.expenses.filter(e => e.id !== 'loan') }).recoveryDays, 3)
+  const result = recover(input)
+  assert.equal(thisMonthTotal(result.expenses, now), 100_000)
+  assert.equal(recovery(result).recoveryDays, 1)
+  assert.equal(totalOnDate(result.expenses, now), 100_000)
+  assert.equal(remaining(result), remaining(input))
+  assert.deepEqual(result.revenue, input.revenue)
+  assert.deepEqual(result.bankTransactions, input.bankTransactions)
+  assert.deepEqual(result.selfTax, input.selfTax)
+  assert.equal(isTaxableExpense(result.expenses.find(isRecoveryIncome)!), false)
+  assert.equal(result.expenses.find(e => e.id === 'loan')?.amount, 400_000)
+  assert.equal(biggestExpense(result.expenses, now)?.id, 'loan')
+  assert.equal(lifetimeSummary(result, now).totalSpend, 100_000)
+  assert.equal(lifetimeSummary(result, now).spendCount, 2)
+  assert.equal(thisMonthTotal(spendingExpenses(result.expenses), now), 100_000)
+})
+
+test('ordinary income offsets spending only when selected; undo, SMS retry, and repeated toggles preserve cash', () => {
+  const input = received()
+  assert.equal(thisMonthTotal(input.expenses, now), 600_000)
+  const result = recover(input)
+  assert.equal(setIncomeRecovered(result, incomeId(result), true, now), result)
+  const retry = applySms(result, repayment, now)
+  assert.equal(retry.duplicate, true)
+  assert.equal(remaining(retry.data), 900_000)
+  assert.equal(thisMonthTotal(retry.data.expenses, now), 100_000)
+  const undone = setIncomeRecovered(result, incomeId(result), false, now)
+  assert.deepEqual(undone.expenses, input.expenses)
+  assert.equal(remaining(undone), 900_000)
+  assert.equal(setIncomeRecovered(undone, incomeId(undone), false, now), undone)
+  assert.equal(setIncomeRecovered(input, 'missing', true, now), input)
+})
+
+test('surplus credits offset later spending and previews without showing negative daily spend', () => {
+  const result = recover(received({ ...fixture(), expenses: fixture().expenses.filter(e => e.id === 'loan') }))
+  assert.equal(thisMonthTotal(result.expenses, now), -100_000)
+  assert.equal(totalOnDate(result.expenses, now), 0)
+  assert.equal(spendPreview({ amount: 200_000, expenses: result.expenses, revenue: result.revenue, dailyLimit: 50_000, now }).recovery, 1)
+  const later = addExpense(result, { id: 'later', amount: 200_000, category: 'food', note: 'Later spend', date: '2026-10-29' }, new Date('2026-10-29T04:00:00Z')).data
+  assert.equal(thisMonthTotal(later.expenses, new Date('2026-10-29T04:00:00Z')), 100_000)
+})
+
+test('income joins its receipt once and never becomes a spending notification on mobile or desktop', () => {
+  const input = received()
+  const result = recover(input)
+  const rows = transactionRows(result.expenses, result.bankTransactions!)
+  assert.equal(rows.length, 3)
+  assert.equal(rows.find(row => row.bank?.direction === 'income')?.kind, 'recovery')
+  assert.deepEqual(expensesAddedSince(input, result), [])
+  const mobile = buildMobileSnapshot({ spend: result, now })
+  assert.equal(mobile.spend.monthTotal, 100_000)
+  assert.equal(mobile.spend.survival.spentThisCycle, 100_000)
+  assert.equal(mobile.spend.survival.remaining, 900_000)
+  assert.equal(mobile.spend.transactions.filter(isRecoveryIncome).length, 1)
+  assert.equal(mobile.spend.expenses.some(isRecoveryIncome), false)
+  assert.equal(isRecoveryIncome(mobile.spend.latestExpense!), false)
+})
+
+test('normalization, resets and archives retain recovery without trusting forged receipt amounts', () => {
+  const result = recover(received())
+  const normalized = normalizeAppData({ ...result, expenses: result.expenses.map(e => isRecoveryIncome(e) ? { ...e, amount: 999_999, date: '2026-01-01' } : e) })
+  assert.equal(thisMonthTotal(normalized.expenses, now), 100_000)
+  assert.equal(normalized.expenses.find(isRecoveryIncome)?.amount, 500_000)
+  assert.equal(normalizeAppData({ ...result, bankTransactions: [] }).expenses.some(isRecoveryIncome), false)
+  const reset = resetSpendWindow(result, { paydayKeep: 0, now })
+  assert.equal(remaining(reset), remaining(result))
+  assert.equal(survivalSnapshot(reset.revenue, reset.expenses, now).spentThisCycle, 0)
+  assert.equal(remaining(setIncomeRecovered(reset, incomeId(reset), false, now)), remaining(result))
+  assert.equal(thisMonthTotal(restoreSpendWindow(reset, now).expenses, now), 100_000)
+  const next = normalizeAppData(applyNewBalance(result, { amount: 900_000, endDate: '2026-11-30', saveThisMonth: false, now }))
+  assert.equal(next.archives[0]?.expenses.filter(isRecoveryIncome).length, 1)
+  assert.equal(setIncomeRecovered(next, incomeId(next), true, now), next)
+  assert.equal(lifetimeSummary(next, now).totalSpend, 100_000)
+})
+
+test('concurrent selections merge to one credit while preserving other spending and self-tax', () => {
+  const base = received()
+  const local = recover(base)
+  const merge = (remote: AppData) => mergeAppData({ base, local, remote,
+    localUpdatedAt: now.toISOString(), remoteUpdatedAt: new Date(now.getTime() + 1000).toISOString() })
+  const merged = merge(setIncomeRecovered(base, incomeId(base), true, new Date(now.getTime() + 1000)))
+  assert.equal(merged.expenses.filter(isRecoveryIncome).length, 1)
+  assert.equal(thisMonthTotal(merged.expenses, now), 100_000)
+  assert.equal(merged.selfTax.accrued, base.selfTax.accrued)
+  const purchase = addExpense(base, { id: 'coffee', amount: 10_000, category: 'food', note: 'Coffee', date: '2026-10-28' }, now).data
+  assert.equal(thisMonthTotal(merge(purchase).expenses, now), 110_000)
+})
+
+test('logs retain full income credits and undo with stable IDs and correct cycle totals', () => {
+  const base = received()
+  const result = recover(base)
+  const undone = setIncomeRecovered(result, incomeId(result), false, now)
+  const added = diffActionLogs({ ...base, expenses: [] }, base, { source: 'ui' })
+  const recovered = diffActionLogs(base, result, { source: 'ui' })
+  const restored = diffActionLogs(result, undone, { source: 'ui' })
+  const entry = recovered.find(e => e.type === 'income_recovered')!
+  assert.equal(entry.amounts?.spent, -500_000)
+  assert.equal(restored.find(e => e.type === 'income_recovery_undone')?.amounts?.spent, 500_000)
+  assert.equal(groupActionLogs([...added, ...recovered], 'cycle')[0]?.amounts.spent, 100_000)
+  assert.equal(groupActionLogs([...added, ...recovered, ...restored], 'cycle')[0]?.amounts.spent, 600_000)
+  assert.equal(normalizeActionLogDoc({ entries: recovered }).entries.find(e => e.type === 'income_recovered')?.id, entry.id)
+  assert.equal(diffActionLogs(base, result, { source: 'ui', at: '2026-10-28T05:00:00Z' }).find(e => e.type === 'income_recovered')?.id, entry.id)
+})

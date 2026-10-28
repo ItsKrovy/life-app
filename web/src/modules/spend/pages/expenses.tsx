@@ -52,13 +52,13 @@ export function ExpensesPage() {
           <div className="header-stat"><span className="muted">Money out · bank SMS</span><strong>{formatMoney(outgoingTotal, currency, { precise: true })}</strong></div>
           <div className="header-stat">
             <span className="muted">
-              {archives.length > 0 ? 'This cycle' : 'Lifetime spending'}
+              {archives.length > 0 ? 'Net spending · this cycle' : 'Net spending · lifetime'}
             </span>
             <strong>{formatMoney(spendTotal, currency)}</strong>
           </div>
           {archives.length > 0 && (
             <div className="header-stat">
-              <span className="muted">Lifetime spending</span>
+              <span className="muted">Net spending · lifetime</span>
               <strong>{formatMoney(lifetimeSpend, currency)}</strong>
             </div>
           )}

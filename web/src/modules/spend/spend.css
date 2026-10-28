@@ -772,6 +772,21 @@ select:focus {
   text-decoration: line-through;
 }
 
+.expense-item.recovered .expense-amount {
+  color: var(--accent);
+}
+
+.recovery-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+  font-size: 0.65rem;
+  font-weight: 600;
+}
+
 /* Expense list */
 .list-filters {
   display: grid;
@@ -838,13 +853,83 @@ select:focus {
 }
 
 .expense-actions {
+  position: relative;
   display: flex;
-  gap: 0.15rem;
-  opacity: 0.7;
 }
 
-.expense-item:hover .expense-actions {
-  opacity: 1;
+.expense-menu-trigger {
+  min-width: 40px;
+  min-height: 40px;
+}
+
+.expense-action-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 20;
+  width: 220px;
+  padding: 5px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--bg-card);
+  box-shadow: 0 10px 35px rgba(0, 0, 0, 0.2);
+}
+
+.expense-action-menu button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.expense-action-menu button:hover,
+.expense-action-menu button:focus-visible {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.expense-action-menu button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.expense-action-menu button.danger {
+  color: var(--bad);
+}
+
+.expense-recover-switch {
+  width: 30px;
+  height: 18px;
+  margin-left: auto;
+  padding: 3px;
+  border-radius: 20px;
+  background: var(--text-soft);
+}
+
+.expense-recover-switch i {
+  display: block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: white;
+  transition: transform 0.15s;
+}
+
+.expense-recover-switch.active {
+  background: var(--accent);
+}
+
+.expense-recover-switch.active i {
+  transform: translateX(12px);
 }
 
 .expense-delete-confirm {
@@ -2509,7 +2594,12 @@ select:focus {
 
   .expense-actions {
     grid-area: actions;
-    opacity: 1;
+    justify-self: end;
+  }
+
+  .expense-action-menu {
+    top: auto;
+    bottom: calc(100% + 4px);
   }
 
   .loan-item {

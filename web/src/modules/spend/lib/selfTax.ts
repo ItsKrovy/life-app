@@ -4,6 +4,7 @@ import {
   isSelfTaxExpense,
   isLoanPaymentExpense,
   isRefundedExpense,
+  isRecoveryIncome,
   type Expense,
   type RevenueEntry,
   type SelfTax,
@@ -32,7 +33,7 @@ export function selfTaxOnAmount(
 export function isTaxableExpense(
   e: Pick<Expense, 'kind' | 'category' | 'refundedAt'>,
 ): boolean {
-  return !isRefundedExpense(e) && !isSavingsExpense(e) && !isSelfTaxExpense(e) && !isLoanPaymentExpense(e) && e.kind !== 'reserved'
+  return !isRecoveryIncome(e) && !isRefundedExpense(e) && !isSavingsExpense(e) && !isSelfTaxExpense(e) && !isLoanPaymentExpense(e) && e.kind !== 'reserved'
 }
 
 export function collectSelfTax(current: SelfTax, amount: number): SelfTax {

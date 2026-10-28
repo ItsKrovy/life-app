@@ -4,6 +4,7 @@ import {
   isSelfTaxExpense,
   isLoanPaymentExpense,
   isRefundedExpense,
+  isRecoveryIncome,
   type AppData,
   type CategoryId,
   type CycleArchive,
@@ -13,13 +14,13 @@ import {
 import { evaluateAchievements, type Achievement } from './achievements'
 import { archivePeriodLabel, lifetimeExpenses } from './archive'
 import { planningAmount } from './savings'
-import { sum, totalOnDate } from './stats'
+import { spendingExpenses, sum, totalOnDate } from './stats'
 
 export type { Achievement }
 
 /** Consumption only — savings and self-tax transfers have their own totals. */
 function consumeExpenses(expenses: Expense[]): Expense[] {
-  return expenses.filter((e) => !isRefundedExpense(e) && !isSavingsExpense(e) && !isSelfTaxExpense(e) && !isLoanPaymentExpense(e))
+  return expenses.filter((e) => !isRecoveryIncome(e) && !isRefundedExpense(e) && !isSavingsExpense(e) && !isSelfTaxExpense(e) && !isLoanPaymentExpense(e))
 }
 
 function parseDay(iso: string): Date {
@@ -128,7 +129,7 @@ function zeroStats(
   let current = 0
   let countingCurrent = true
   for (let i = days.length - 1; i >= 0; i--) {
-    const total = totalOnDate(consumeExpenses(expenses), days[i]!)
+    const total = totalOnDate(expenses, days[i]!)
     if (total <= 0) {
       zeroDays += 1
       run += 1
@@ -155,7 +156,7 @@ function cycleFromExpenses(
   const spendRows = consumeExpenses(expenses)
   const saved = sum(expenses.filter(isSavingsExpense).map((e) => e.amount))
   const selfTax = sum(expenses.filter(isSelfTaxExpense).map((e) => e.amount))
-  const spend = sum(spendRows.map((e) => e.amount))
+  const spend = sum(spendingExpenses(expenses).map((e) => e.amount))
   const range =
     from && to && to >= from
       ? zeroStats(expenses, from, to)
@@ -273,7 +274,7 @@ export function lifetimeSummary(
   const dailyTotals: LifetimeDay[] = from
     ? eachDayOfInterval({ start: from, end: today }).map((d) => ({
         date: dayKey(d),
-        total: totalOnDate(consumeExpenses(expenses), d),
+        total: totalOnDate(expenses, d),
       }))
     : []
   const spendDays = dailyTotals.filter((d) => d.total > 0)
@@ -294,7 +295,7 @@ export function lifetimeSummary(
     .map(([category, total]) => ({ category, total }))
     .sort((a, b) => b.total - a.total)[0] ?? null
 
-  const totalSpend = sum(spendRows.map((e) => e.amount))
+  const totalSpend = sum(spendingExpenses(expenses).map((e) => e.amount))
   const totalSaved = sum(savingsRows.map((e) => e.amount))
   const totalSelfTax = sum(selfTaxRows.map((e) => e.amount))
   const totalSalary = sum(salaries.map((e) => e.amount))

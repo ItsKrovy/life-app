@@ -85,7 +85,7 @@ object ActionLog {
         "expense_added", "bank_debit_recorded" -> "➕"
         "income_added" -> "↙"
         "expense_updated" -> "✏️"
-        "expense_refunded", "expense_refund_undone" -> "↺"
+        "expense_refunded", "expense_refund_undone", "income_recovered", "income_recovery_undone" -> "↺"
         "expense_deleted", "savings_deleted", "self_tax_deleted", "loan_deleted", "wish_deleted" -> "🗑️"
         "savings_added" -> "🏦"
         "self_tax_paid", "self_tax_cleared" -> "⚡"
@@ -146,7 +146,7 @@ object ActionLog {
             when (row.type) {
                 "expense_added" -> spent += row.amounts?.spent ?: amount
                 "expense_deleted" -> spent -= row.amounts?.spent ?: amount
-                "expense_updated", "expense_refunded", "expense_refund_undone" -> spent += row.amounts?.spent ?: 0.0
+                "expense_updated", "expense_refunded", "expense_refund_undone", "income_recovered", "income_recovery_undone" -> spent += row.amounts?.spent ?: 0.0
                 "savings_added" -> saved += amount
                 "savings_deleted" -> saved -= amount
                 "self_tax_paid" -> selfTax += amount

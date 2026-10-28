@@ -6,7 +6,9 @@ import {
   DEFAULT_SAVE_PERCENT,
   isTrackingEnabled,
   canRefundExpense,
+  isRecoveryIncome,
   type AppData,
+  type BankTransaction,
   type AppSettings,
   type Budget,
   type CycleArchive,
@@ -78,9 +80,8 @@ export function normalizeAppData(raw: unknown): AppData {
       ? Math.round(data.revenue.saveMinAmount)
       : undefined
 
-  const expenses = Array.isArray(data.expenses)
-    ? coalesceSelfTaxTransfers(dedupeExpenses(data.expenses.map(normalizeExpense)))
-    : []
+  const bankTransactions = normalizeBankTransactions(data.bankTransactions)
+  const expenses = normalizeExpenses(data.expenses, bankTransactions)
   // Old Sent rows counted as spending. Move that cash deduction to the cycle
   // reserve once, retaining the row as a transfer and preserving cash remaining.
   const entry = data.revenue?.entries?.[0]
@@ -97,7 +98,7 @@ export function normalizeAppData(raw: unknown): AppData {
         ? Math.round(data.missingAmounts)
         : 0,
     expenses,
-    bankTransactions: normalizeBankTransactions(data.bankTransactions),
+    bankTransactions,
     dailyBalances: normalizeDailyBalances(data.dailyBalances),
     budget: {
       dailyLimit,
@@ -156,7 +157,7 @@ export function normalizeAppData(raw: unknown): AppData {
     selfTax: resolveSelfTax(data.selfTax),
     loans: normalizeLoans(data.loans),
     wishes: normalizeWishes(data.wishes),
-    archives: normalizeArchives(data.archives),
+    archives: normalizeArchives(data.archives, bankTransactions),
     seenSmsKeys: normalizeSeenSmsKeys(data.seenSmsKeys),
     updatedAt:
       typeof data.updatedAt === 'string' ? data.updatedAt : new Date().toISOString(),
@@ -177,14 +178,14 @@ function normalizeSeenSmsKeys(raw: unknown): string[] | undefined {
   return keys.length > 0 ? keys : undefined
 }
 
-function normalizeArchives(raw: unknown): CycleArchive[] {
+function normalizeArchives(raw: unknown, transactions: BankTransaction[]): CycleArchive[] {
   if (!Array.isArray(raw)) return []
   return raw
-    .map(normalizeCycleArchive)
+    .map((archive) => normalizeCycleArchive(archive, transactions))
     .filter((a): a is CycleArchive => a != null)
 }
 
-function normalizeCycleArchive(raw: unknown): CycleArchive | null {
+function normalizeCycleArchive(raw: unknown, transactions: BankTransaction[]): CycleArchive | null {
   if (!raw || typeof raw !== 'object') return null
   const r = raw as Partial<CycleArchive>
   if (typeof r.id !== 'string' || !r.id) return null
@@ -221,7 +222,7 @@ function normalizeCycleArchive(raw: unknown): CycleArchive | null {
       typeof r.archivedAt === 'string' && r.archivedAt
         ? r.archivedAt
         : new Date().toISOString(),
-    expenses: Array.isArray(r.expenses) ? r.expenses.map(normalizeExpense) : [],
+    expenses: normalizeExpenses(r.expenses, transactions),
     revenue: {
       payday,
       entries: Array.isArray(r.revenue?.entries) ? r.revenue.entries : [],
@@ -279,6 +280,20 @@ function normalizeCycleArchive(raw: unknown): CycleArchive | null {
   }
 }
 
+/** Recovery marks always use the immutable income receipt, never cached amounts. */
+function normalizeExpenses(raw: unknown, transactions: BankTransaction[]): Expense[] {
+  if (!Array.isArray(raw)) return []
+  const income = new Map(transactions.filter((row) => row.direction === 'income').map((row) => [row.id, row]))
+  const rows = (raw as Expense[]).flatMap((expense) => {
+    if (!expense?.id) return []
+    if (!isRecoveryIncome(expense)) return [expense]
+    const receipt = expense.smsKey ? income.get(expense.smsKey) : undefined
+    return receipt ? [{ ...expense, id: `recovery:${receipt.id}`, amount: receipt.amount,
+      note: receipt.note, date: receipt.date, createdAt: receipt.occurredAt }] : []
+  })
+  return coalesceSelfTaxTransfers(dedupeExpenses(rows.map(normalizeExpense)))
+}
+
 /** One row per id, and one row per bank-SMS key. Keeps the newer createdAt. */
 export function dedupeExpenses(expenses: Expense[]): Expense[] {
   const winner = new Map<string, Expense>()
@@ -304,6 +319,12 @@ export function dedupeExpenses(expenses: Expense[]): Expense[] {
 }
 
 function normalizeExpense(raw: Expense): Expense {
+  if (isRecoveryIncome(raw)) return {
+    id: raw.id, kind: 'recovery', category: 'other', amount: raw.amount,
+    note: raw.note, date: raw.date, createdAt: raw.createdAt, smsKey: raw.smsKey,
+    recoveredAt: typeof raw.recoveredAt === 'string' && Number.isFinite(Date.parse(raw.recoveredAt))
+      ? raw.recoveredAt : raw.createdAt,
+  }
   const refundedAt = canRefundExpense(raw) && typeof raw.refundedAt === 'string' &&
     Number.isFinite(Date.parse(raw.refundedAt)) ? raw.refundedAt : undefined
   const refundReceivedOn = refundedAt && typeof raw.refundReceivedOn === 'string' &&
