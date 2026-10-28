@@ -16,11 +16,24 @@ test("practice collects Korean answers, copies them, and retains them through re
   const answer7 = page.getByRole("textbox", { name: /Korean answer 7$/ });
   const collected = page.getByRole("textbox", { name: "Collected Korean answers" });
   await expect(answer5).toHaveValue("");
+  await expect(page.getByText("Saves automatically in this browser only.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("button", { name: "Retry sync" })).toHaveCount(0);
+  await page.waitForLoadState("networkidle");
+  const gradeCache = await page.evaluate(() => localStorage.getItem("life:korean-grades-v1"));
+  const saveRequests: string[] = [];
+  page.on("request", request => {
+    if (request.method() === "POST" && request.url().includes("/_serverFn/")) saveRequests.push(request.url());
+  });
   await expect(page.getByRole("button", { name: "Copy all answers" })).toBeDisabled();
   await answer5.fill("어제 돈이 없어서 빵을 못 샀어요");
   await answer7.fill("시장에 가기 전에 가게에서 커피를 사고 싶어요");
   const expected = "5. 어제 돈이 없어서 빵을 못 샀어요 7. 시장에 가기 전에 가게에서 커피를 사고 싶어요";
   await expect(collected).toHaveValue(expected);
+  // Wait past the old cloud-save debounce to catch an accidental sync.
+  await page.waitForTimeout(750);
+  expect(saveRequests).toEqual([]);
+  expect(await page.evaluate(() => localStorage.getItem("life:korean-grades-v1"))).toBe(gradeCache);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("life:korean-practice-v1")!).exercises[0].answer)).toBe("어제 돈이 없어서 빵을 못 샀어요");
   const answerBox = await answer5.boundingBox();
   const outputBox = await collected.boundingBox();
   expect(outputBox!.x).toBeGreaterThan(answerBox!.x + answerBox!.width);
@@ -47,6 +60,34 @@ test("practice collects Korean answers, copies them, and retains them through re
   await page.getByRole("button", { name: "Delete", exact: true }).click();
   await page.getByRole("link", { name: "Practice sheet", exact: true }).click();
   await expect(collected).toHaveValue(expected);
+});
+
+test("legacy cached answers migrate to browser storage", async ({ page, context }) => {
+  await context.addInitScript(() => {
+    if (!localStorage.getItem("life:korean-practice-v1")) localStorage.setItem("life:korean-grades-v1", JSON.stringify({
+      updatedAt: "2026-10-27T12:00:00Z", grades: [],
+      practice: { exercises: [{ number: 9, prompt: "I need bread.", answer: "빵이 필요해요" }] },
+    }));
+  });
+  await page.goto("/korean");
+  await expect(page.getByRole("textbox", { name: /Korean answer 9$/ })).toHaveValue("빵이 필요해요");
+  await page.evaluate(() => localStorage.setItem("life:korean-grades-v1", JSON.stringify({ updatedAt: "", grades: [] })));
+  await page.reload();
+  await expect(page.getByRole("textbox", { name: /Korean answer 9$/ })).toHaveValue("빵이 필요해요");
+});
+
+test("practice stays editable when browser storage cannot save", async ({ page, context }) => {
+  await context.addInitScript(() => {
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === "life:korean-practice-v1") throw new DOMException("Quota exceeded", "QuotaExceededError");
+      setItem.call(this, key, value);
+    };
+  });
+  await page.goto("/korean");
+  await page.getByRole("textbox", { name: /Korean answer 5$/ }).fill("빵이 필요해요");
+  await expect(page.getByRole("alert")).toContainText("Browser storage is unavailable");
+  await expect(page.getByRole("textbox", { name: "Collected Korean answers" })).toHaveValue("5. 빵이 필요해요");
 });
 
 test("pasted lessons generate inputs, retain unchanged answers, and fit a phone screen", async ({ page }) => {

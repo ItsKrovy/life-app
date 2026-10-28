@@ -34,11 +34,10 @@ test("editing a lesson retains answers only for the same numbered sentence", () 
   assert.deepEqual(updated.map(e => e.answer), ["두 번째", "", ""]);
 });
 
-test("older grades gain starter prompts and saved practice survives grade normalization", () => {
-  const legacy = normalizeGrades({ updatedAt: "2026-10-27", grades: [{ week: "2026-10-26", score: 18, total: 20, notes: "" }] });
-  assert.equal(legacy.grades[0].score, 18);
-  assert.deepEqual(legacy.practice.exercises.map(e => e.number), [5, 6, 7, 8]);
-  legacy.practice.exercises[0].answer = "한글 입력 중";
-  assert.deepEqual(normalizeGrades(JSON.parse(JSON.stringify(legacy))), legacy);
+test("practice stays out of normalized cloud grades", () => {
+  const data = { updatedAt: "2026-10-27", grades: [{ week: "2026-10-26", score: 18, total: 20, notes: "" }] };
+  const practice = { exercises: [{ number: 1, prompt: "Practice", answer: "한글 입력 중" }] };
+  assert.deepEqual(normalizeGrades({ ...data, practice }), data);
+  assert.deepEqual(normalizeGrades(data), data);
   assert.deepEqual(normalizePractice({ exercises: [null, { number: 1, prompt: "Valid", answer: "답" }, { number: 1, prompt: "Duplicate" }, { number: -1, prompt: "Invalid" }] }).exercises, [{ number: 1, prompt: "Valid", answer: "답" }]);
 });

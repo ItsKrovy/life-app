@@ -31,6 +31,9 @@ Use `createModuleStore` from `src/lib/module-store.ts`. Every module owns one JS
 
 - Never write outside your `blobPrefix`.
 - localStorage is cache only. If cloud and local differ, ask which copy to keep.
+- Exception: Korean sentence practice is a local scratch sheet at
+  `life:korean-practice-v1`. Keep prompts and answers out of cloud documents and
+  Pusher sync. Korean weekly grades still use `korean/data.json`.
 - Shared helpers: `loadJsonBlob` / `saveJsonBlob` in `src/lib/blob.functions.ts` (Supabase via Drizzle).
 - Savings keeps its own planner store so existing calc data still loads.
 - Compute stays on Vercel / the browser. Postgres is storage only — no Edge Functions.
