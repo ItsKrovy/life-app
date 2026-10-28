@@ -12,22 +12,18 @@ import { MyFiles } from "@/modules/savings/components/files/my-files";
 import { usePlannerState } from "@/modules/savings/hooks/use-planner-state";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { ModulePageProps } from "@/modules/types";
+import { DataLoading } from "@/components/ui/data-loading";
 
 export function SavingsPage({}: ModulePageProps) {
   const state = usePlannerState();
 
   if (!state.hydrated) {
     return (
-      <div className="flex min-h-[40vh] flex-col items-center justify-center gap-3">
-        <div className="h-10 w-10 animate-pulse rounded-2xl border border-emerald-500/30 bg-emerald-500/20" />
-        <p className="text-sm text-zinc-500">Loading your planner…</p>
-      </div>
+      <DataLoading label="Loading your planner…" layout="dashboard" />
     );
   }
 
-  const cloud =
-    state.storageInfo.status === "synced" ||
-    state.storageInfo.status === "syncing";
+  const cloud = state.storageInfo.status === "synced";
   const conflict = state.storageInfo.status === "conflict";
 
   return (
@@ -116,6 +112,8 @@ export function SavingsPage({}: ModulePageProps) {
         after {state.settings.taxRate}% interest tax ·{" "}
         {conflict
           ? "waiting for you to choose this device or the cloud"
+          : state.storageInfo.status === "syncing"
+            ? "saving changes to cloud…"
           : cloud
             ? "saved to your cloud account"
             : state.storageInfo.status === "cached"

@@ -1,6 +1,9 @@
 import type { ReactNode } from "react";
 import { DataBoundary } from "@/components/ui/data-loading";
 import { spendStore } from "@/modules/spend/lib/store";
+import { notesStore } from "@/modules/notes/lib/store";
+import { movieStore } from "@/modules/movies/lib/store";
+import { fastingStore } from "@/modules/fasting/lib/store";
 import { summaryStore } from "@/modules/spend/lib/summary-store";
 import { actionLogStore } from "@/modules/spend/lib/action-log-store";
 import { subscriptionsStore } from "@/modules/subscriptions/lib/store";
@@ -19,10 +22,10 @@ export function ModuleDataBoundary({ module, segment, compact, children }: {
   compact?: boolean;
   children: ReactNode;
 }) {
-  const source = module === "spend" ? spendStore : module === "savings" ? savingsSource : module === "subscriptions" ? subscriptionsStore : null;
+  const source = module === "spend" ? spendStore : module === "savings" ? savingsSource : module === "subscriptions" ? subscriptionsStore : module === "notes" ? notesStore : module === "movies" ? movieStore : module === "fasting" ? fastingStore : null;
   if (!source) return children;
   const secondary = module === "spend" && segment === "summary" ? summaryStore : module === "spend" && segment === "logs" ? actionLogStore : null;
-  return <DataBoundary source={source} label={`Loading ${module === "subscriptions" ? "bills" : module}…`} compact={compact}>
+  return <DataBoundary source={source} label={`Loading ${module === "subscriptions" ? "bills" : module}…`} compact={compact} layout={module === "notes" ? "editor" : module === "movies" ? "posters" : module === "subscriptions" || segment === "transactions" || segment === "logs" ? "list" : "dashboard"}>
     {secondary ? <DataBoundary source={secondary} label={`Loading ${segment}…`}>{children}</DataBoundary> : children}
   </DataBoundary>;
 }
