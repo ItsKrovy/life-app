@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { Timer } from "lucide-react";
 import { fastingStore } from "./lib/store";
-import { activeSession, durationLabel } from "./lib/types";
+import { activeSession, durationLabel, plannedDurationLabel } from "./lib/types";
 export function FastingWidget() {
   const data = useSyncExternalStore(
     fastingStore.subscribe,
@@ -18,7 +18,7 @@ export function FastingWidget() {
       <h3 className="text-lg font-semibold">Fasting</h3>
       <p className="text-sm text-[var(--muted)]">
         {active
-          ? `${durationLabel(active.plannedDurationSeconds)} planned · session active`
+          ? `${plannedDurationLabel(active.plannedDurationSeconds)} · session active`
           : latest
             ? `Last recorded · ${durationLabel((Date.parse(latest.endedAt!) - Date.parse(latest.startedAt)) / 1000)}`
             : "Your time. Your pace. A thoughtful fasting companion."}

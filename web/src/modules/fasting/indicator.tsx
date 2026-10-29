@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Link } from "@tanstack/react-router";
 import { anchoredNow, fastingStore } from "./lib/store";
-import { activeSession, durationLabel, timing, type FastingSession } from "./lib/types";
+import { activeSession, durationLabel, plannedDurationLabel, timing, type FastingSession } from "./lib/types";
 
 function ActiveFastingIndicator({ session }: { session: FastingSession }) {
   const [now, setNow] = useState<number | null>(null);
@@ -26,13 +26,16 @@ function ActiveFastingIndicator({ session }: { session: FastingSession }) {
   }, []);
 
   const state = now === null ? null : timing(session, now);
-  const minutes = Math.ceil((state?.remaining ?? session.plannedDurationSeconds) / 60);
+  const marathon = session.plannedDurationSeconds === null;
+  const minutes = marathon
+    ? Math.floor((state?.elapsed ?? 0) / 60)
+    : Math.ceil((state?.remaining ?? session.plannedDurationSeconds ?? 0) / 60);
   const clock = [Math.floor(minutes / 1440), Math.floor(minutes / 60) % 24, minutes % 60]
     .map((part) => String(part).padStart(2, "0"))
     .join(":");
-  const detail = state?.goalReached
+  const detail = marathon ? `${durationLabel(state?.elapsed ?? 0)} elapsed` : state?.goalReached
     ? "Goal time reached · your fast continues until you end it"
-    : `${durationLabel(state?.remaining ?? session.plannedDurationSeconds)} remaining`;
+    : `${durationLabel(state?.remaining ?? session.plannedDurationSeconds ?? 0)} remaining`;
 
   return (
     <Link
@@ -40,10 +43,10 @@ function ActiveFastingIndicator({ session }: { session: FastingSession }) {
       params={{ module: "fasting" }}
       className="fasting-indicator"
       aria-label="Open active fast"
-      title={`${durationLabel(session.plannedDurationSeconds)} planned · ${detail}`}
+      title={`${plannedDurationLabel(session.plannedDurationSeconds)} · ${detail}`}
     >
       <span aria-hidden="true">·</span>
-      <span role="timer" aria-label="Remaining fasting time" aria-live="off" className="font-mono tabular-nums">
+      <span role="timer" aria-label={marathon ? "Elapsed fasting time" : "Remaining fasting time"} aria-live="off" className="font-mono tabular-nums">
         {now === null ? "—" : clock}
       </span>
     </Link>

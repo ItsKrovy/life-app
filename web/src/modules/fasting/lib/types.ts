@@ -9,7 +9,7 @@ export type CheckIn = {
 export type FastingSession = {
   id: string;
   startedAt: string;
-  plannedDurationSeconds: number;
+  plannedDurationSeconds: number | null;
   endedAt: string | null;
   startTimeZone: string;
   createdAt: string;
@@ -81,15 +81,17 @@ export function validateFasting(raw: unknown, now = Date.now()): FastingData {
     requireValue(
       instant(s.startedAt) &&
         Date.parse(s.startedAt) <= now &&
-        duration(s.plannedDurationSeconds),
-      "Choose a valid start in the past and a positive duration.",
+        (s.plannedDurationSeconds === null ||
+          duration(s.plannedDurationSeconds)),
+      "Choose a valid start in the past and a positive duration or Marathon.",
     );
     requireValue(
-      Number.isFinite(
-        new Date(
-          Date.parse(s.startedAt) + s.plannedDurationSeconds * 1000,
-        ).getTime(),
-      ),
+      s.plannedDurationSeconds === null ||
+        Number.isFinite(
+          new Date(
+            Date.parse(s.startedAt) + s.plannedDurationSeconds * 1000,
+          ).getTime(),
+        ),
       "Invalid planned end.",
     );
     requireValue(
@@ -195,14 +197,14 @@ export type FastingAction =
       action: "start";
       id: string;
       startedAt: string;
-      plannedDurationSeconds: number;
+      plannedDurationSeconds: number | null;
       startTimeZone: string;
     }
   | {
       action: "update";
       id: string;
       startedAt?: string;
-      plannedDurationSeconds?: number;
+      plannedDurationSeconds?: number | null;
       endedAt?: string;
       remindersMuted?: boolean;
     }
@@ -307,11 +309,26 @@ export function timing(
   );
   return {
     elapsed,
-    remaining: Math.max(0, s.plannedDurationSeconds - elapsed),
-    progress: Math.min(1, elapsed / s.plannedDurationSeconds),
-    goalReached: elapsed >= s.plannedDurationSeconds,
-    plannedEnd: Date.parse(s.startedAt) + s.plannedDurationSeconds * 1000,
+    remaining:
+      s.plannedDurationSeconds === null
+        ? null
+        : Math.max(0, s.plannedDurationSeconds - elapsed),
+    progress:
+      s.plannedDurationSeconds === null
+        ? null
+        : Math.min(1, elapsed / s.plannedDurationSeconds),
+    goalReached:
+      s.plannedDurationSeconds !== null && elapsed >= s.plannedDurationSeconds,
+    plannedEnd:
+      s.plannedDurationSeconds === null
+        ? null
+        : Date.parse(s.startedAt) + s.plannedDurationSeconds * 1000,
   };
+}
+export function plannedDurationLabel(seconds: number | null): string {
+  return seconds === null
+    ? "Marathon · no duration"
+    : `${durationLabel(seconds)} planned`;
 }
 export function durationLabel(seconds: number): string {
   const m = Math.floor(Math.max(0, seconds) / 60),

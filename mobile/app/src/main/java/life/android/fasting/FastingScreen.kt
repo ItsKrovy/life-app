@@ -268,7 +268,7 @@ fun FastingScreen(vm: LifeViewModel) {
                         ?.takeLast(3)
                         ?.forEach { s ->
                             Muted(
-                                "Cloud record: ${s.startedAt} · goal ${fastingDuration(s.plannedDurationSeconds)} · ending ${s.endedAt ?: "not recorded"}${if(s.note.isNotBlank()) " · ${s.note}" else ""}"
+                                "Cloud record: ${s.startedAt} · goal ${fastingPlanLabel(s.plannedDurationSeconds)} · ending ${s.endedAt ?: "not recorded"}${if(s.note.isNotBlank()) " · ${s.note}" else ""}"
                             )
                         }
                     TextButton(onClick = vm::fastingKeepDraft) {
@@ -302,9 +302,7 @@ fun FastingScreen(vm: LifeViewModel) {
                 Eyebrow("YOUR MOST RECENT SESSION")
                 FastingText("Fast recorded", 22)
                 FastingText(fastingDuration(latest.elapsed(now)), 28)
-                Muted(
-                    "Planned ${fastingDuration(latest.plannedDurationSeconds)} · ${latest.startDate()}"
-                )
+                Muted("${fastingPlanLabel(latest.plannedDurationSeconds)} · ${latest.startDate()}")
                 if (latest.note.isNotBlank()) FastingText(latest.note)
                 Action("Plan another session") {
                     editingId = null
@@ -333,7 +331,9 @@ fun FastingScreen(vm: LifeViewModel) {
                                 -90f,
                                 360f *
                                     (active?.let {
-                                            it.elapsed(now).toFloat() / it.plannedDurationSeconds
+                                            it.plannedDurationSeconds?.let { duration ->
+                                                it.elapsed(now).toFloat() / duration
+                                            } ?: 0f
                                         } ?: 0f)
                                         .coerceIn(0f, 1f),
                                 false,
@@ -350,7 +350,9 @@ fun FastingScreen(vm: LifeViewModel) {
                             )
                             if (active != null)
                                 Muted(
-                                    if (active.elapsed(now) >= active.plannedDurationSeconds)
+                                    if (active.plannedDurationSeconds == null)
+                                        "Marathon · no duration"
+                                    else if (active.elapsed(now) >= active.plannedDurationSeconds)
                                         "Goal time reached"
                                     else
                                         "${fastingDuration(active.plannedDurationSeconds-active.elapsed(now))} remaining"
@@ -368,9 +370,12 @@ fun FastingScreen(vm: LifeViewModel) {
                         Muted("No streaks. No pressure. You can end whenever you need to.")
                     } else {
                         Muted(
-                            "Started ${localTime(Instant.parse(active.startedAt).toEpochMilli())}\nChosen finish ${localTime(active.plannedEnd())} · ${ZoneId.systemDefault().id}"
+                            "Started ${localTime(Instant.parse(active.startedAt).toEpochMilli())}\n${active.plannedEnd()?.let { "Chosen finish ${localTime(it)}" } ?: "Marathon · no fixed end time"} · ${ZoneId.systemDefault().id}"
                         )
-                        if (active.elapsed(now) >= active.plannedDurationSeconds)
+                        if (
+                            active.plannedDurationSeconds != null &&
+                                active.elapsed(now) >= active.plannedDurationSeconds
+                        )
                             Muted(
                                 "Past planned time: ${fastingDuration(active.elapsed(now)-active.plannedDurationSeconds)}. Record your actual ending."
                             )
@@ -433,7 +438,7 @@ fun FastingScreen(vm: LifeViewModel) {
                     }
                     if (active != null)
                         Muted(
-                            "Your chosen goal: ${fastingDuration(active.plannedDurationSeconds)} · independent of reading checkpoints."
+                            "Your chosen goal: ${fastingPlanLabel(active.plannedDurationSeconds)} · independent of reading checkpoints."
                         )
                 }
                 GuideCard(catalog.cards.first { it.id == "duration" }, catalog)
@@ -470,9 +475,7 @@ fun FastingScreen(vm: LifeViewModel) {
                     LifeCard {
                         Eyebrow("${s.startDate()} · ${s.startTimeZone}")
                         FastingText(fastingDuration(s.elapsed(now)), 26)
-                        Muted(
-                            "Fast recorded · planned ${fastingDuration(s.plannedDurationSeconds)}"
-                        )
+                        Muted("Fast recorded · ${fastingPlanLabel(s.plannedDurationSeconds)}")
                         Muted(
                             "${localTime(Instant.parse(s.startedAt).toEpochMilli())} → ${localTime(Instant.parse(s.endedAt).toEpochMilli())}"
                         )
@@ -713,11 +716,19 @@ fun FastingScreen(vm: LifeViewModel) {
                         rememberSaveable(modal, editingId) {
                             mutableStateOf(
                                 if (modal == "edit")
-                                    ((editing?.plannedDurationSeconds ?: 0) / 3600.0).toString()
+                                    editing?.plannedDurationSeconds?.let {
+                                        (it / 3600.0).toString()
+                                    } ?: ""
                                 else
                                     state.data.settings.defaultDurationSeconds?.let {
                                         (it / 3600.0).toString()
                                     } ?: ""
+                            )
+                        }
+                    var marathon by
+                        rememberSaveable(modal, editingId) {
+                            mutableStateOf(
+                                modal == "edit" && editing?.plannedDurationSeconds == null
                             )
                         }
                     var days by rememberSaveable(modal) { mutableStateOf(false) }
@@ -756,6 +767,7 @@ fun FastingScreen(vm: LifeViewModel) {
                             listOf(12, 14, 16, 18).forEach { h ->
                                 TextButton(
                                     onClick = {
+                                        marathon = false
                                         amount = h.toString()
                                         days = false
                                         extraHours = "0"
@@ -767,43 +779,55 @@ fun FastingScreen(vm: LifeViewModel) {
                                 }
                             }
                         }
-                        OutlinedTextField(
-                            amount,
-                            {
-                                amount = it
-                                confirm = false
-                            },
-                            label = { Text("Duration") },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Switch(
-                                days,
+                                marathon,
                                 {
-                                    days = it
+                                    marathon = it
                                     confirm = false
                                 },
                             )
-                            FastingText(if (days) "Days · 24 elapsed hours" else "Hours")
+                            FastingText("Marathon · no duration")
                         }
-                        OutlinedTextField(
-                            extraHours,
-                            {
-                                extraHours = it
-                                confirm = false
-                            },
-                            label = { Text("Extra hours") },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        OutlinedTextField(
-                            extraMinutes,
-                            {
-                                extraMinutes = it
-                                confirm = false
-                            },
-                            label = { Text("Extra minutes") },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+                        if (!marathon) {
+                            OutlinedTextField(
+                                amount,
+                                {
+                                    amount = it
+                                    confirm = false
+                                },
+                                label = { Text("Duration") },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Switch(
+                                    days,
+                                    {
+                                        days = it
+                                        confirm = false
+                                    },
+                                )
+                                FastingText(if (days) "Days · 24 elapsed hours" else "Hours")
+                            }
+                            OutlinedTextField(
+                                extraHours,
+                                {
+                                    extraHours = it
+                                    confirm = false
+                                },
+                                label = { Text("Extra hours") },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            OutlinedTextField(
+                                extraMinutes,
+                                {
+                                    extraMinutes = it
+                                    confirm = false
+                                },
+                                label = { Text("Extra minutes") },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
                         OutlinedTextField(
                             start,
                             {
@@ -835,20 +859,22 @@ fun FastingScreen(vm: LifeViewModel) {
                                 FastingText("I have read this guidance.")
                             }
                         }
-                        val seconds =
-                            runCatching {
-                                    ((amount.toDouble() * (if (days) 24 else 1) +
-                                            extraHours.toDouble()) * 3600 +
-                                            extraMinutes.toDouble() * 60)
-                                        .toLong()
-                                }
-                                .getOrDefault(0)
-                        if (modal == "start")
+                        val seconds: Long? =
+                            if (marathon) null
+                            else
+                                runCatching {
+                                        ((amount.toDouble() * (if (days) 24 else 1) +
+                                                extraHours.toDouble()) * 3600 +
+                                                extraMinutes.toDouble() * 60)
+                                            .toLong()
+                                    }
+                                    .getOrDefault(0)
+                        if (modal == "start" && !marathon)
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Checkbox(remind, { remind = it })
                                 FastingText("Goal reminder on enabled devices")
                             }
-                        if (seconds >= 86400) {
+                        if (seconds != null && seconds >= 86400) {
                             Muted(
                                 "Longer fasting can be risky. Seek individual clinical advice before an extended fast. Shorter fasts are not guaranteed safe."
                             )
@@ -859,15 +885,17 @@ fun FastingScreen(vm: LifeViewModel) {
                         }
                         if (confirm)
                             Muted(
-                                "${fastingDuration(seconds)}\nStart ${if(start.isBlank())localTime(now) else start}\nIntended end ${runCatching{localTime((if(start.isBlank())now else parseTime(start).toEpochMilli())+seconds*1000)}.getOrDefault("—")}"
+                                "${fastingPlanLabel(seconds)}\nStart ${if(start.isBlank())localTime(now) else start}\n${seconds?.let { duration -> "Intended end ${runCatching{localTime((if(start.isBlank())now else parseTime(start).toEpochMilli())+duration*1000)}.getOrDefault("—")}" } ?: "No fixed end time"}"
                             )
                         Action(
                             if (confirm) if (modal == "start") "Start fast" else "Save correction"
                             else "Review plan",
-                            enabled = (modal != "start" || ack) && (seconds < 86400 || extended),
+                            enabled =
+                                (modal != "start" || ack) &&
+                                    (seconds == null || seconds < 86400 || extended),
                         ) {
                             runCatching {
-                                    require(seconds in 1..315360000)
+                                    require(seconds == null || seconds in 1..315360000)
                                     val begin =
                                         if (start.isBlank()) Instant.ofEpochMilli(now)
                                         else parseTime(start)
@@ -879,10 +907,13 @@ fun FastingScreen(vm: LifeViewModel) {
                                     if (modal == "start") {
                                         operation("start", UUID.randomUUID().toString()) {
                                             put("startedAt", begin.toString())
-                                            put("plannedDurationSeconds", seconds)
+                                            put(
+                                                "plannedDurationSeconds",
+                                                seconds?.let { JsonPrimitive(it) } ?: JsonNull,
+                                            )
                                             put("startTimeZone", ZoneId.systemDefault().id)
                                         }
-                                        if (remind != state.data.settings.goalReminder)
+                                        if (!marathon && remind != state.data.settings.goalReminder)
                                             operation("settings") {
                                                 put(
                                                     "settings",
@@ -896,7 +927,10 @@ fun FastingScreen(vm: LifeViewModel) {
                                     } else
                                         operation("update", editing!!.id) {
                                             put("startedAt", begin.toString())
-                                            put("plannedDurationSeconds", seconds)
+                                            put(
+                                                "plannedDurationSeconds",
+                                                seconds?.let { JsonPrimitive(it) } ?: JsonNull,
+                                            )
                                             if (editing.endedAt != null)
                                                 put("endedAt", parseTime(end).toString())
                                         }
@@ -923,7 +957,8 @@ fun FastingScreen(vm: LifeViewModel) {
                         )
                         val ending =
                             if ((editing?.elapsed(now) ?: 0) > 5 * 86400) "long-ending"
-                            else if ((editing?.elapsed(now) ?: 0) >= 86400) "extended-ending" else "meal"
+                            else if ((editing?.elapsed(now) ?: 0) >= 86400) "extended-ending"
+                            else "meal"
                         Muted(
                             catalog.cards
                                 .first { it.id == ending }

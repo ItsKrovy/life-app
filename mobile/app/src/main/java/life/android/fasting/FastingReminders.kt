@@ -96,7 +96,7 @@ class FastingReminders(
             ?.let { s ->
                 val signature = "${s.id}:${s.startedAt}:${s.plannedDurationSeconds}"
                 if (snapshot.settings.goalReminder)
-                    prompts += Prompt("$signature:goal", s.plannedEnd(), "goal")
+                    s.plannedEnd()?.let { prompts += Prompt("$signature:goal", it, "goal") }
                 if (snapshot.settings.milestoneReminders)
                     for (m in fastingReadingCheckpointMinutes) prompts +=
                         Prompt(

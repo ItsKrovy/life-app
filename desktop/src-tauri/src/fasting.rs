@@ -10,7 +10,7 @@ pub struct FastingSession {
     pub id: String,
     pub started_at: String,
     pub ended_at: Option<String>,
-    pub planned_duration_seconds: i64,
+    pub planned_duration_seconds: Option<i64>,
     pub reminders_muted: bool,
 }
 impl FastingSession {
@@ -30,7 +30,7 @@ impl FastingSession {
     }
     pub fn end_ms(&self) -> Option<i64> {
         self.start_ms()?
-            .checked_add(self.planned_duration_seconds.checked_mul(1000)?)
+            .checked_add(self.planned_duration_seconds?.checked_mul(1000)?)
     }
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -79,7 +79,16 @@ fn signature(snapshot: &FastingSnapshot) -> String {
     snapshot
         .active
         .as_ref()
-        .map(|s| format!("{}:{}:{}", s.id, s.started_at, s.planned_duration_seconds))
+        .map(|s| {
+            format!(
+                "{}:{}:{}",
+                s.id,
+                s.started_at,
+                s.planned_duration_seconds
+                    .map(|seconds| seconds.to_string())
+                    .unwrap_or_else(|| "marathon".into())
+            )
+        })
         .unwrap_or_default()
 }
 impl FastingTracker {
@@ -187,12 +196,38 @@ impl FastingTracker {
 mod tests {
     use super::*;
     #[test]
+    fn marathon_has_no_goal_alert_and_cancels_a_timed_goal() {
+        let mut snapshot: FastingSnapshot = serde_json::from_value(serde_json::json!({
+            "active": { "id": "marathon-session", "startedAt": "2026-10-20T00:00:00Z", "plannedDurationSeconds": 3600 },
+            "settings": { "quietStart": "00:00", "quietEnd": "00:00" }
+        })).unwrap();
+        let start = snapshot.active.as_ref().unwrap().start_ms().unwrap();
+        let mut tracker = FastingTracker::default();
+        tracker.reconcile(Some(&snapshot), start);
+        snapshot.active.as_mut().unwrap().planned_duration_seconds = None;
+        let encoded = serde_json::to_value(&snapshot).unwrap();
+        snapshot = serde_json::from_value(encoded).unwrap();
+        tracker.reconcile(Some(&snapshot), start + 1000);
+        assert_eq!(snapshot.active.as_ref().unwrap().end_ms(), None);
+        assert!(tracker.tick(Some(&snapshot), start + 3_600_000).is_none());
+        assert!(tracker.tick(Some(&snapshot), start + 864_000_000).is_none());
+        assert_eq!(
+            snapshot
+                .active
+                .as_ref()
+                .unwrap()
+                .elapsed(start + 864_000_000),
+            864_000
+        );
+        assert!(snapshot.active.as_ref().unwrap().ended_at.is_none());
+    }
+    #[test]
     fn goal_does_not_end_a_session_and_edit_cancels_old_schedule() {
         let mut s = FastingSnapshot {
             active: Some(FastingSession {
                 id: "session1".into(),
                 started_at: "2026-10-20T00:00:00Z".into(),
-                planned_duration_seconds: 3600,
+                planned_duration_seconds: Some(3600),
                 ..Default::default()
             }),
             settings: FastingSettings {
@@ -208,7 +243,7 @@ mod tests {
         assert!(tracker.tick(Some(&s), start + 3_600_000).is_some());
         assert!(tracker.tick(Some(&s), start + 3_601_000).is_none());
         assert_eq!(s.active.as_ref().unwrap().elapsed(start + 7_200_000), 7200);
-        s.active.as_mut().unwrap().planned_duration_seconds = 10800;
+        s.active.as_mut().unwrap().planned_duration_seconds = Some(10800);
         tracker.reconcile(Some(&s), start + 7_200_000);
         assert!(tracker.tick(Some(&s), start + 7_200_000).is_none());
         assert!(tracker.tick(Some(&s), start + 10_800_000).is_some());
@@ -257,7 +292,9 @@ mod parity_tests {
                 c["name"]
             );
             assert_eq!(
-                elapsed >= session.planned_duration_seconds,
+                session
+                    .planned_duration_seconds
+                    .is_some_and(|duration| elapsed >= duration),
                 c["expected"]["goalReached"].as_bool().unwrap()
             );
             let guide = catalog["timelineIds"]

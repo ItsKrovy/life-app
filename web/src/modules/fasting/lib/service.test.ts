@@ -9,7 +9,7 @@ import {
   type Snapshot,
 } from "@/lib/storage-protocol";
 import { emptyFasting, validateFasting } from "./types";
-test("native commands use exact receipts across lost acknowledgements and preserve later edits", async () => {
+async function verifyNativeCommands(plannedDurationSeconds: number | null) {
   const oldFetch = globalThis.fetch;
   const keys = [
     "DOCUMENT_STORAGE",
@@ -75,11 +75,15 @@ test("native commands use exact receipts across lost acknowledgements and preser
       expected: { generation: "fixture", revision: 1 },
       id: "session-native",
       startedAt: "2026-10-21T00:00:00Z",
-      plannedDurationSeconds: 57600,
+      plannedDurationSeconds,
       startTimeZone: "Asia/Ulaanbaatar",
     };
     const first = await changeFasting(command);
     assert.equal(first.data.sessions.length, 1);
+    assert.equal(
+      first.data.sessions[0].plannedDurationSeconds,
+      plannedDurationSeconds,
+    );
     assert.equal(head.revision, 2);
     const note = await changeFasting({
       action: "note",
@@ -125,4 +129,8 @@ test("native commands use exact receipts across lost acknowledgements and preser
       else process.env[k] = old[i];
     });
   }
-});
+}
+
+for (const plannedDurationSeconds of [57600, null])
+  test(`native commands preserve ${plannedDurationSeconds === null ? "Marathon" : "timed"} sessions across lost acknowledgements and later edits`, () =>
+    verifyNativeCommands(plannedDurationSeconds));

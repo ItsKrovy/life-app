@@ -37,6 +37,7 @@ import {
 import {
   activeSession,
   durationLabel,
+  plannedDurationLabel,
   timing,
   historyDate,
   inQuietHours,
@@ -254,10 +255,15 @@ function PlanEditor({
 }) {
   const [amount, setAmount] = useState(
     session
-      ? String(session.plannedDurationSeconds / 3600)
+      ? session.plannedDurationSeconds === null
+        ? ""
+        : String(session.plannedDurationSeconds / 3600)
       : fastingStore.get().settings.defaultDurationSeconds
         ? String(fastingStore.get().settings.defaultDurationSeconds! / 3600)
         : "",
+  );
+  const [marathon, setMarathon] = useState(
+    session?.plannedDurationSeconds === null,
   );
   const [unit, setUnit] = useState("hours");
   const [hours, setHours] = useState("0");
@@ -275,19 +281,21 @@ function PlanEditor({
   const [remind, setRemind] = useState(
     fastingStore.get().settings.goalReminder,
   );
-  const seconds =
-    (Number(amount) * (unit === "days" ? 24 : 1) * 60 +
-      Number(hours) * 60 +
-      Number(minutes)) *
-    60;
+  const seconds = marathon
+    ? null
+    : (Number(amount) * (unit === "days" ? 24 : 1) * 60 +
+        Number(hours) * 60 +
+        Number(minutes)) *
+      60;
   const begin = start ? new Date(start).getTime() : now;
   const valid =
-    amount !== "" &&
-    seconds > 0 &&
-    Number.isSafeInteger(seconds) &&
-    seconds <= 315360000 &&
-    Number(hours) >= 0 &&
-    Number(minutes) >= 0 &&
+    (seconds === null ||
+      (amount !== "" &&
+        seconds > 0 &&
+        Number.isSafeInteger(seconds) &&
+        seconds <= 315360000 &&
+        Number(hours) >= 0 &&
+        Number(minutes) >= 0)) &&
     Number.isFinite(begin) &&
     begin <= now;
   async function submit(e: FormEvent) {
@@ -295,7 +303,7 @@ function PlanEditor({
     setError("");
     if (!valid) {
       setError(
-        "Choose a positive duration and a valid start that is not in the future.",
+        "Choose a positive duration or Marathon and a valid start that is not in the future.",
       );
       return;
     }
@@ -320,7 +328,7 @@ function PlanEditor({
           plannedDurationSeconds: seconds,
           startTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         });
-        if (remind !== fastingStore.get().settings.goalReminder)
+        if (!marathon && remind !== fastingStore.get().settings.goalReminder)
           await run({
             action: "settings",
             settings: { ...fastingStore.get().settings, goalReminder: remind },
@@ -340,71 +348,87 @@ function PlanEditor({
     <form onSubmit={submit} className="space-y-5">
       {!step ? (
         <>
-          <Muted>Choose your own duration. A day means 24 elapsed hours.</Muted>
+          <Muted>
+            Choose a duration or Marathon with no fixed end time. A day means 24
+            elapsed hours.
+          </Muted>
           <div className="grid grid-cols-4 gap-2">
             {[12, 14, 16, 18].map((n) => (
               <button
                 key={n}
                 type="button"
-                aria-pressed={unit === "hours" && amount === String(n)}
+                aria-pressed={
+                  !marathon && unit === "hours" && amount === String(n)
+                }
                 onClick={() => {
+                  setMarathon(false);
                   setAmount(String(n));
                   setUnit("hours");
                   setHours("0");
                   setMinutes("0");
                 }}
-                className={`${button} ${unit === "hours" && amount === String(n) ? "!border-violet-500 !bg-[var(--accent-soft)]" : ""}`}
+                className={`${button} ${!marathon && unit === "hours" && amount === String(n) ? "!border-violet-500 !bg-[var(--accent-soft)]" : ""}`}
               >
                 {n}h
               </button>
             ))}
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <label className="text-sm">
-              Duration
-              <input
-                aria-label="Duration"
-                className={field}
-                type="number"
-                min="0"
-                step="any"
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-              />
-            </label>
-            <label className="text-sm">
-              Unit
-              <select
-                aria-label="Unit"
-                className={field}
-                value={unit}
-                onChange={(e) => setUnit(e.target.value)}
-              >
-                <option value="hours">Hours</option>
-                <option value="days">Days</option>
-              </select>
-            </label>
-            <label className="text-sm">
-              Extra hours
-              <input
-                className={field}
-                type="number"
-                min="0"
-                value={hours}
-                onChange={(e) => setHours(e.target.value)}
-              />
-            </label>
-            <label className="text-sm">
-              Extra minutes
-              <input
-                className={field}
-                type="number"
-                min="0"
-                value={minutes}
-                onChange={(e) => setMinutes(e.target.value)}
-              />
-            </label>
-          </div>
+          <button
+            type="button"
+            aria-pressed={marathon}
+            onClick={() => setMarathon(!marathon)}
+            className={`${button} w-full ${marathon ? "!border-violet-500 !bg-[var(--accent-soft)]" : ""}`}
+          >
+            Marathon · no duration
+          </button>
+          {!marathon && (
+            <div className="grid grid-cols-2 gap-3">
+              <label className="text-sm">
+                Duration
+                <input
+                  aria-label="Duration"
+                  className={field}
+                  type="number"
+                  min="0"
+                  step="any"
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                />
+              </label>
+              <label className="text-sm">
+                Unit
+                <select
+                  aria-label="Unit"
+                  className={field}
+                  value={unit}
+                  onChange={(e) => setUnit(e.target.value)}
+                >
+                  <option value="hours">Hours</option>
+                  <option value="days">Days</option>
+                </select>
+              </label>
+              <label className="text-sm">
+                Extra hours
+                <input
+                  className={field}
+                  type="number"
+                  min="0"
+                  value={hours}
+                  onChange={(e) => setHours(e.target.value)}
+                />
+              </label>
+              <label className="text-sm">
+                Extra minutes
+                <input
+                  className={field}
+                  type="number"
+                  min="0"
+                  value={minutes}
+                  onChange={(e) => setMinutes(e.target.value)}
+                />
+              </label>
+            </div>
+          )}
           <label className="block text-sm">
             Last calories · leave blank to start now
             <input
@@ -434,16 +458,23 @@ function PlanEditor({
       ) : (
         <>
           <div className="space-y-3 rounded-xl bg-[var(--accent-soft)] p-4">
-            <p className="text-xl font-semibold">{durationLabel(seconds)}</p>
+            <p className="text-xl font-semibold">
+              {seconds === null
+                ? "Marathon · no duration"
+                : durationLabel(seconds)}
+            </p>
             <Muted>
               Start: {dateLabel(begin)}
               <br />
-              Intended end: {dateLabel(begin + seconds * 1000)}
+              {seconds === null
+                ? "No fixed end time"
+                : `Intended end: ${dateLabel(begin + seconds * 1000)}`}
             </Muted>
           </div>
           <Muted>
-            You can end earlier. Reaching the chosen time will not end your fast
-            automatically.
+            {marathon
+              ? "Elapsed time keeps counting until you record your ending."
+              : "You can end earlier. Reaching the chosen time will not end your fast automatically."}
           </Muted>
           {!session && (
             <>
@@ -455,17 +486,19 @@ function PlanEditor({
                 />
                 I have read the suitability guidance.
               </label>
-              <label className="flex min-h-11 items-center gap-3 text-sm">
-                <input
-                  type="checkbox"
-                  checked={remind}
-                  onChange={(e) => setRemind(e.target.checked)}
-                />
-                Goal reminder on enabled devices
-              </label>
+              {!marathon && (
+                <label className="flex min-h-11 items-center gap-3 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={remind}
+                    onChange={(e) => setRemind(e.target.checked)}
+                  />
+                  Goal reminder on enabled devices
+                </label>
+              )}
             </>
           )}
-          {seconds >= 86400 && (
+          {seconds !== null && seconds >= 86400 && (
             <div className="rounded-xl border border-amber-500/40 p-4 text-sm">
               <p>
                 Longer fasting can be risky. Seek individual clinical advice
@@ -492,8 +525,9 @@ function PlanEditor({
       )}
       {valid && !step && (
         <Muted>
-          {durationLabel(seconds)} · intended end{" "}
-          {dateLabel(begin + seconds * 1000)}
+          {seconds === null
+            ? "Marathon · no fixed end time"
+            : `${durationLabel(seconds)} · intended end ${dateLabel(begin + seconds * 1000)}`}
         </Muted>
       )}
       {error && (
@@ -504,7 +538,9 @@ function PlanEditor({
       <button
         className={`${primary} w-full`}
         disabled={
-          step && ((!session && !ack) || (seconds >= 86400 && !extended))
+          step &&
+          ((!session && !ack) ||
+            (seconds !== null && seconds >= 86400 && !extended))
         }
       >
         {step
@@ -962,8 +998,8 @@ function FastingHistory({
                     {durationLabel(timing(s, 0).elapsed)}
                   </h3>
                   <Muted>
-                    Fast recorded · planned{" "}
-                    {durationLabel(s.plannedDurationSeconds)}
+                    Fast recorded ·{" "}
+                    {plannedDurationLabel(s.plannedDurationSeconds)}
                     <br />
                     {dateLabel(s.startedAt)} → {dateLabel(s.endedAt!)}
                   </Muted>
@@ -1299,7 +1335,7 @@ export function FastingPage({ segments }: ModulePageProps) {
     const candidates: { key: string; at: number; text: string }[] = [];
     if (active && state && !active.remindersMuted) {
       const signature = `${active.startedAt}:${active.plannedDurationSeconds}`;
-      if (data.settings.goalReminder)
+      if (data.settings.goalReminder && state.plannedEnd !== null)
         candidates.push({
           key: `${active.id}:goal:${signature}`,
           at: state.plannedEnd,
@@ -1501,7 +1537,7 @@ export function FastingPage({ segments }: ModulePageProps) {
             {durationLabel(timing(latest, 0).elapsed)}
           </p>
           <Muted>
-            Planned {durationLabel(latest.plannedDurationSeconds)} ·{" "}
+            {plannedDurationLabel(latest.plannedDurationSeconds)} ·{" "}
             {dateLabel(latest.startedAt)} → {dateLabel(latest.endedAt!)}
           </Muted>
           {latest.note && (
@@ -1621,11 +1657,13 @@ export function FastingPage({ segments }: ModulePageProps) {
                       : "Your pace"}
                   </p>
                   <p className="mt-4 text-sm text-[var(--muted)]">
-                    {state?.goalReached
-                      ? "Goal time reached"
-                      : active
-                        ? `${durationLabel(state?.remaining ?? 0)} remaining`
-                        : "Choose a time that fits your plan."}
+                    {active?.plannedDurationSeconds === null
+                      ? "Marathon · no duration"
+                      : state?.goalReached
+                        ? "Goal time reached"
+                        : active
+                          ? `${durationLabel(state?.remaining ?? 0)} remaining`
+                          : "Choose a time that fits your plan."}
                   </p>
                 </div>
               </div>
@@ -1642,23 +1680,29 @@ export function FastingPage({ segments }: ModulePageProps) {
                     </div>
                     <div>
                       <p className="mb-1 text-xs uppercase tracking-wide text-[var(--muted)]">
-                        Chosen finish ·{" "}
-                        {durationLabel(active.plannedDurationSeconds)}
+                        {active.plannedDurationSeconds === null
+                          ? "Marathon"
+                          : `Chosen finish · ${durationLabel(active.plannedDurationSeconds)}`}
                       </p>
                       <p className="text-sm">
-                        {state ? dateLabel(state.plannedEnd) : "—"}
+                        {active.plannedDurationSeconds === null
+                          ? "Whenever you end your fast"
+                          : state?.plannedEnd != null
+                            ? dateLabel(state.plannedEnd)
+                            : "—"}
                       </p>
                     </div>
                   </div>
-                  {state?.goalReached && (
-                    <p className="mb-4 text-sm text-[var(--accent)]">
-                      Past planned time:{" "}
-                      {durationLabel(
-                        state.elapsed - active.plannedDurationSeconds,
-                      )}
-                      . Record your actual ending.
-                    </p>
-                  )}
+                  {state?.goalReached &&
+                    active.plannedDurationSeconds !== null && (
+                      <p className="mb-4 text-sm text-[var(--accent)]">
+                        Past planned time:{" "}
+                        {durationLabel(
+                          state.elapsed - active.plannedDurationSeconds,
+                        )}
+                        . Record your actual ending.
+                      </p>
+                    )}
                   <button
                     className={`${primary} w-full`}
                     data-fasting-primary
@@ -1818,8 +1862,8 @@ export function FastingPage({ segments }: ModulePageProps) {
             </div>
             {active && (
               <p className="mt-5 text-sm text-[var(--accent)]">
-                Your chosen goal: {durationLabel(active.plannedDurationSeconds)}{" "}
-                · independent of educational checkpoints.
+                {plannedDurationLabel(active.plannedDurationSeconds)} ·
+                independent of educational checkpoints.
               </p>
             )}
           </Surface>

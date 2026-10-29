@@ -180,6 +180,42 @@
         "label": "1d 06h 00m",
         "guideId": "extended"
       }
+    },
+    {
+      "name": "marathon-keeps-running",
+      "session": {
+        "id": "marathon-session",
+        "startedAt": "2026-10-10T12:00:00Z",
+        "plannedDurationSeconds": null,
+        "endedAt": null,
+        "startTimeZone": "Asia/Ulaanbaatar"
+      },
+      "now": "2026-10-17T12:00:00Z",
+      "expected": {
+        "elapsed": 604800,
+        "remaining": null,
+        "goalReached": false,
+        "label": "7d 00h 00m",
+        "guideId": "long-ending"
+      }
+    },
+    {
+      "name": "marathon-ended",
+      "session": {
+        "id": "marathon-session",
+        "startedAt": "2026-10-10T12:00:00Z",
+        "plannedDurationSeconds": null,
+        "endedAt": "2026-10-11T18:00:00Z",
+        "startTimeZone": "Asia/Ulaanbaatar"
+      },
+      "now": "2026-10-17T12:00:00Z",
+      "expected": {
+        "elapsed": 108000,
+        "remaining": null,
+        "goalReached": false,
+        "label": "1d 06h 00m",
+        "guideId": "extended"
+      }
     }
   ]
 }

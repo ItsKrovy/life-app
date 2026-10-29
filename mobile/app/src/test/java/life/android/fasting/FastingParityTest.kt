@@ -54,7 +54,7 @@ class FastingParityTest {
             assertEquals(expected.getValue("label").jsonPrimitive.content, fastingDuration(elapsed))
             assertEquals(
                 expected.getValue("goalReached").jsonPrimitive.boolean,
-                elapsed >= session.plannedDurationSeconds,
+                session.plannedDurationSeconds?.let { elapsed >= it } ?: false,
             )
             assertEquals(
                 expected.getValue("guideId").jsonPrimitive.content,
@@ -84,15 +84,49 @@ class FastingParityTest {
     }
 
     @Test
+    fun marathonTracksElapsedTimeWithoutAPlannedEnd() {
+        val session =
+            LifeJson.decodeFromString(
+                FastingSession.serializer(),
+                """
+                {"id":"marathon-session","startedAt":"2026-10-20T00:00:00Z","plannedDurationSeconds":null,"startTimeZone":"Asia/Ulaanbaatar"}
+                """
+                    .trimIndent(),
+            )
+        val start = Instant.parse(session.startedAt).toEpochMilli()
+        assertNull(session.plannedEnd())
+        assertEquals(
+            session,
+            LifeJson.decodeFromString(
+                FastingSession.serializer(),
+                LifeJson.encodeToString(FastingSession.serializer(), session),
+            ),
+        )
+        assertEquals("00:00:00", fastingCountdown(session, start))
+        assertEquals("00:00:00", fastingCountdown(session, start + 59999))
+        assertEquals("00:00:01", fastingCountdown(session, start + 60000))
+        assertEquals("01:06:00", fastingCountdown(session, start + 108000000))
+        assertNull(session.endedAt)
+        assertNull(fastingCountdown(session.copy(endedAt = "2026-10-21T06:00:00Z"), start))
+    }
+
+    @Test
     fun countdownRoundsUpMinutesAndClampsAtTheGoalWithoutEndingTheSession() {
-        val session = FastingSession("status-session", "2026-10-20T00:00:00Z", 108000, null, "Asia/Ulaanbaatar")
+        val session =
+            FastingSession(
+                "status-session",
+                "2026-10-20T00:00:00Z",
+                108000,
+                null,
+                "Asia/Ulaanbaatar",
+            )
         val start = Instant.parse(session.startedAt).toEpochMilli()
         assertEquals("01:06:00", fastingCountdown(session, start))
         assertEquals("01:06:00", fastingCountdown(session, start + 59999))
         assertEquals("01:05:59", fastingCountdown(session, start + 60000))
-        assertEquals("00:00:01", fastingCountdown(session, session.plannedEnd() - 1))
-        assertEquals("00:00:00", fastingCountdown(session, session.plannedEnd()))
-        assertEquals("00:00:00", fastingCountdown(session, session.plannedEnd() + 86400000))
+        assertEquals("00:00:01", fastingCountdown(session, session.plannedEnd()!! - 1))
+        assertEquals("00:00:00", fastingCountdown(session, session.plannedEnd()!!))
+        assertEquals("00:00:00", fastingCountdown(session, session.plannedEnd()!! + 86400000))
         assertNull(session.endedAt)
         assertNull(fastingCountdown(session.copy(endedAt = "2026-10-21T06:00:00Z"), start))
         assertNull(fastingCountdown(session.copy(deletedAt = "2026-10-21T06:00:00Z"), start))

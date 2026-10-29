@@ -30,6 +30,48 @@ for (const c of fixtures.cases)
     assert.equal(durationLabel(t.elapsed), c.expected.label);
     assert.equal(currentGuide(t.elapsed).id, c.expected.guideId);
   });
+test("Marathon has no goal and can switch to or from a timed plan before being ended", () => {
+  let d = applyFastingAction(
+    emptyFasting(),
+    { ...start(), plannedDurationSeconds: null },
+    at,
+    now,
+  );
+  const state = timing(d.sessions[0], now);
+  assert.equal(state.elapsed, 72000);
+  assert.equal(state.remaining, null);
+  assert.equal(state.progress, null);
+  assert.equal(state.plannedEnd, null);
+  assert.equal(state.goalReached, false);
+  d = applyFastingAction(
+    d,
+    { action: "update", id: "session-one", plannedDurationSeconds: 57600 },
+    at,
+    now,
+  );
+  assert.equal(timing(d.sessions[0], now).goalReached, true);
+  d = applyFastingAction(
+    d,
+    { action: "update", id: "session-one", plannedDurationSeconds: null },
+    at,
+    now,
+  );
+  assert.equal(timing(d.sessions[0], now).goalReached, false);
+  assert.equal(activeSession(d)?.plannedDurationSeconds, null);
+  assert.throws(
+    () => applyFastingAction(d, start("another-session"), at, now),
+    /active|overlap/,
+  );
+  d = applyFastingAction(
+    d,
+    { action: "end", id: "session-one", endedAt: "2026-10-22T07:00:00Z" },
+    at,
+    now,
+  );
+  assert.equal(activeSession(d), undefined);
+  assert.equal(timing(d.sessions[0], now + 86400000).elapsed, 68400);
+  assert.equal(d.sessions[0].plannedDurationSeconds, null);
+});
 test("one active session, overlap validation, future actual times and finite durations", () => {
   const d = applyFastingAction(emptyFasting(), start(), at, now);
   assert.equal(activeSession(d)?.id, "session-one");

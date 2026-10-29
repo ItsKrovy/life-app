@@ -4,7 +4,7 @@ import { Timer } from "lucide-react";
 import { DataBoundary } from "@/components/ui/data-loading";
 import { FastingIndicator } from "@/modules/fasting/indicator";
 import { fastingStore } from "@/modules/fasting/lib/store";
-import { activeSession, durationLabel } from "@/modules/fasting/lib/types";
+import { activeSession, durationLabel, plannedDurationLabel } from "@/modules/fasting/lib/types";
 
 function FastingSummary() {
   const data = useSyncExternalStore(fastingStore.subscribe, fastingStore.get, fastingStore.getServer);
@@ -14,8 +14,8 @@ function FastingSummary() {
   return <div className="space-y-4">
     <p className="text-2xl font-semibold">{active ? "Fast in progress" : "No active fast"}</p>
     {active ? <>
-      <p className="text-sm text-[var(--muted)]">{durationLabel(active.plannedDurationSeconds)} planned · Started {new Date(active.startedAt).toLocaleString()}</p>
-      <div className="status-fasting-countdown"><span className="text-sm text-[var(--muted)]">Remaining</span><FastingIndicator /></div>
+      <p className="text-sm text-[var(--muted)]">{plannedDurationLabel(active.plannedDurationSeconds)} · Started {new Date(active.startedAt).toLocaleString()}</p>
+      <div className="status-fasting-countdown"><span className="text-sm text-[var(--muted)]">{active.plannedDurationSeconds === null ? "Elapsed" : "Remaining"}</span><FastingIndicator /></div>
     </> : <p className="text-sm text-[var(--muted)]">{latest
       ? `Last fast · ${durationLabel((Date.parse(latest.endedAt!) - Date.parse(latest.startedAt)) / 1000)}`
       : "Start a fast to see your progress here."}</p>}

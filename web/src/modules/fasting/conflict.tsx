@@ -3,6 +3,7 @@ import {
   activeSession,
   applyFastingAction,
   durationLabel,
+  plannedDurationLabel,
   normalizeFasting,
 } from "./lib/types";
 import { anchoredNow, fastingStore } from "./lib/store";
@@ -53,7 +54,7 @@ export function FastingConflictDetails({
                 .map((s) => (
                   <div key={s.id} className="space-y-1 break-words">
                     <p>Start: {s.startedAt}</p>
-                    <p>Goal: {durationLabel(s.plannedDurationSeconds)}</p>
+                    <p>Goal: {plannedDurationLabel(s.plannedDurationSeconds)}</p>
                     <p>
                       End: {s.endedAt ?? "Not recorded"}
                       {s.deletedAt ? " · deleted" : ""}

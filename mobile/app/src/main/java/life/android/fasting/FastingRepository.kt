@@ -287,7 +287,7 @@ class FastingRepository(
                     FastingSession(
                         id!!,
                         change.getValue("startedAt").jsonPrimitive.content,
-                        change.getValue("plannedDurationSeconds").jsonPrimitive.long,
+                        change.getValue("plannedDurationSeconds").jsonPrimitive.longOrNull,
                         null,
                         change.getValue("startTimeZone").jsonPrimitive.content,
                         at,
@@ -329,7 +329,8 @@ class FastingRepository(
                 listOf("startedAt", "plannedDurationSeconds", "endedAt", "note").mapNotNull { key ->
                     op[key]?.jsonPrimitive?.content?.let { value ->
                         when (key) {
-                            "plannedDurationSeconds" -> "Goal: " + fastingDuration(value.toLong())
+                            "plannedDurationSeconds" ->
+                                "Goal: " + fastingPlanLabel(value.toLongOrNull())
                             "startedAt" -> "Start: $value"
                             "endedAt" -> "Ending: $value"
                             else -> "Note: $value"
