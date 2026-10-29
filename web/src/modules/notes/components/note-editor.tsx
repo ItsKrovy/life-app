@@ -8,6 +8,7 @@ import {
   itemTotal,
   noteTotals,
   normalizePurchaseUrl,
+  sortNoteItems,
   type Note,
   type NoteCurrency,
   type NoteItem,
@@ -94,8 +95,8 @@ export function NoteEditor({
           }
         />
         {note.items.length > 0 && (
-          <ul className="divide-y">
-            {note.items.map((item) => (
+          <ul aria-label="Checklist items" className="divide-y">
+            {sortNoteItems(note.items).map((item) => (
               <li key={item.id} className="py-3">
                 {editing === item.id ? (
                   <ItemForm
@@ -154,6 +155,30 @@ export function NoteEditor({
                           Open purchase link
                         </a>
                       )}
+                      <label
+                        className={cn(
+                          "mt-1 flex min-h-10 w-fit cursor-pointer items-center gap-2 text-xs",
+                          item.priority ? "font-medium text-amber-600 dark:text-amber-400" : "text-muted-foreground",
+                        )}
+                      >
+                        <input
+                          type="checkbox"
+                          aria-label={`Priority for ${item.text}`}
+                          checked={item.priority}
+                          className="size-4 accent-amber-500"
+                          onChange={(e) =>
+                            updateNote(note.id, (current) => ({
+                              ...current,
+                              items: current.items.map((row) =>
+                                row.id === item.id
+                                  ? { ...row, priority: e.target.checked }
+                                  : row,
+                              ),
+                            }))
+                          }
+                        />
+                        Priority
+                      </label>
                     </div>
                     <button
                       className={quietButton}
@@ -254,7 +279,7 @@ function ItemForm({
   item?: NoteItem;
   currency: NoteCurrency;
   onSave: (
-    value: Pick<NoteItem, "text" | "quantity" | "unitPrice" | "purchaseUrl">,
+    value: Pick<NoteItem, "text" | "quantity" | "unitPrice" | "purchaseUrl" | "priority">,
   ) => void;
   onCancel: () => void;
 }) {
@@ -262,6 +287,7 @@ function ItemForm({
   const [quantity, setQuantity] = useState(item?.quantity?.toString() ?? "");
   const [price, setPrice] = useState(item?.unitPrice?.toString() ?? "");
   const [link, setLink] = useState(item?.purchaseUrl ?? "");
+  const [priority, setPriority] = useState(item?.priority ?? false);
   const [error, setError] = useState("");
   return (
     <form
@@ -289,7 +315,7 @@ function ItemForm({
           );
           return;
         }
-        onSave({ text: text.trim(), quantity: qty, unitPrice, purchaseUrl });
+        onSave({ text: text.trim(), quantity: qty, unitPrice, purchaseUrl, priority });
       }}
     >
       <label className="block space-y-1 text-xs">
@@ -341,6 +367,15 @@ function ItemForm({
           value={link}
           onChange={(e) => setLink(e.target.value)}
         />
+      </label>
+      <label className="flex min-h-10 w-fit cursor-pointer items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={priority}
+          className="size-4 accent-amber-500"
+          onChange={(e) => setPriority(e.target.checked)}
+        />
+        Priority
       </label>
       {error && (
         <p role="alert" className="text-sm text-destructive">

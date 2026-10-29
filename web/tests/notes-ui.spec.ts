@@ -151,7 +151,7 @@ test("notes support text, priced checklists, edits, reloads, remote refresh and 
     updatedAt: new Date(Date.now() + 1000).toISOString(),
     notes: [{ ...cloud!.notes[0], body: "Updated on another device" }],
   };
-  await page.getByRole("button", { name: "Retry sync", exact: true }).click();
+  await page.getByRole("main").getByRole("button", { name: "Retry sync", exact: true }).click();
   await expect(page.getByLabel("Note text")).toHaveValue(
     "Updated on another device",
   );
@@ -204,6 +204,6 @@ test("notes support text, priced checklists, edits, reloads, remote refresh and 
   expect(cloud!.notes).toEqual([]);
   await page.goto("/");
   await expect(
-    page.getByRole("link", { name: /Notes Plans, little lists/ }),
+    page.getByRole("link", { name: "Open Notes & thoughts", exact: true }),
   ).toBeVisible();
 });

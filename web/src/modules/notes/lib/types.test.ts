@@ -7,6 +7,7 @@ import {
   noteTotals,
   normalizePurchaseUrl,
   moveNoteBefore,
+  sortNoteItems,
   type Note,
   type NoteItem,
 } from "./types";
@@ -15,6 +16,7 @@ const item = (value: Partial<NoteItem>): NoteItem => ({
   id: "row",
   text: "Thing",
   checked: false,
+  priority: false,
   quantity: null,
   unitPrice: null,
   purchaseUrl: "",
@@ -104,6 +106,7 @@ test("normalization keeps plain notes and strips invalid rows and numeric data w
     id: "invalid",
     text: "Invalid numbers",
     checked: false,
+    priority: false,
     quantity: null,
     unitPrice: null,
     purchaseUrl: "",
@@ -116,6 +119,37 @@ test("normalization keeps plain notes and strips invalid rows and numeric data w
     ),
     null,
   );
+});
+
+test("checklists show alphabetical priorities first and all checked rows last without changing stored order", () => {
+  const items = [
+    item({ id: "done-priority", text: "A checked priority", checked: true, priority: true }),
+    item({ id: "regular-z", text: "Zucchini" }),
+    item({ id: "priority-z", text: "Zebra", priority: true }),
+    item({ id: "done", text: "Checked", checked: true }),
+    item({ id: "regular-a", text: "Apples" }),
+    item({ id: "priority-b", text: "bread", priority: true }),
+    item({ id: "priority-a", text: "  Apples", priority: true }),
+    item({ id: "priority-a2", text: "apples", priority: true }),
+  ];
+  const original = [...items];
+  assert.deepEqual(sortNoteItems(items).map((row) => row.id), [
+    "priority-a", "priority-a2", "priority-b", "priority-z",
+    "regular-z", "regular-a", "done-priority", "done",
+  ]);
+  assert.deepEqual(items, original);
+  const unchecked = items.map((row) => row.id === "done-priority" ? { ...row, checked: false } : row);
+  assert.equal(sortNoteItems(unchecked)[0].id, "done-priority");
+});
+
+test("priority defaults to false for old or malformed rows and survives normalization when enabled", () => {
+  const data = normalizeNotesData({ notes: [{ id: "buylist", items: [
+    { id: "old", text: "Old item" },
+    { id: "invalid", text: "Invalid priority", priority: "true" },
+    item({ id: "priority", priority: true, checked: true }),
+  ] }] });
+  assert.deepEqual(data.notes[0].items.map((row) => row.priority), [false, false, true]);
+  assert.deepEqual(normalizeNotesData(data), data);
 });
 
 test("purchase links accept web URLs, reject unsafe protocols and support old checklist items", () => {

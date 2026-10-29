@@ -4,6 +4,7 @@ export type NoteItem = {
   id: string;
   text: string;
   checked: boolean;
+  priority: boolean;
   quantity: number | null;
   unitPrice: number | null;
   purchaseUrl: string;
@@ -70,6 +71,7 @@ export function normalizeNotesData(raw: unknown): NotesData {
               id: item.id,
               text: item.text,
               checked: item.checked === true,
+              priority: item.priority === true,
               quantity: optionalNumber(item.quantity, true),
               unitPrice: optionalNumber(item.unitPrice),
               purchaseUrl: normalizePurchaseUrl(item.purchaseUrl),
@@ -99,6 +101,18 @@ export function normalizeNotesData(raw: unknown): NotesData {
         : createDefaultNotesData().updatedAt,
     notes,
   };
+}
+
+/** Priority items are alphabetical; other rows retain their order, with checked rows last. */
+export function sortNoteItems(items: NoteItem[]): NoteItem[] {
+  return [...items].sort((a, b) => {
+    if (a.checked !== b.checked) return a.checked ? 1 : -1;
+    if (a.checked) return 0;
+    if (a.priority !== b.priority) return a.priority ? -1 : 1;
+    return a.priority
+      ? a.text.trim().localeCompare(b.text.trim(), undefined, { sensitivity: "base" })
+      : 0;
+  });
 }
 
 /** An omitted quantity means one. An omitted price is unknown, not zero. */

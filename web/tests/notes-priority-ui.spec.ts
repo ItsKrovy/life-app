@@ -3,13 +3,13 @@ import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { fromJSON, toCrossJSON } from "seroval";
 import { normalizeNotesData, type NotesData } from "../src/modules/notes/lib/types";
 
-async function notesFixture(context: BrowserContext) {
+async function notesFixture(context: BrowserContext, initialCloud?: NotesData) {
   await context.addCookies([{
     name: "life_session",
     value: createHash("sha256").update("mnt-session-v1:fixture-password").digest("hex"),
     url: "http://127.0.0.1:3102", httpOnly: true,
   }]);
-  let cloud = normalizeNotesData({ updatedAt: "2026-10-23T12:00:00.000Z", notes: [
+  let cloud = initialCloud ?? normalizeNotesData({ updatedAt: "2026-10-23T12:00:00.000Z", notes: [
     { id: "shopping", title: "Shopping", body: "Pick up groceries", items: [
       { id: "milk", text: "Milk", checked: false, quantity: 2, unitPrice: 5000 },
     ] },
@@ -46,16 +46,16 @@ async function notesFixture(context: BrowserContext) {
       body: JSON.stringify(toCrossJSON({ result, error: undefined, context: {} })),
     });
   });
-  return { writes, cloud: () => cloud };
+  return { writes, cloud: () => cloud, setCloud: (value: NotesData) => { cloud = value; } };
 }
 
 const titles = (page: Page) => page.getByRole("list", { name: "Notes by priority" }).getByRole("heading");
 
 async function dragToTop(page: Page, name: string) {
   const handle = page.getByRole("button", { name: `Reorder ${name}`, exact: true });
+  await handle.hover();
   const from = (await handle.boundingBox())!;
   const to = (await page.getByRole("button", { name: "Reorder Shopping", exact: true }).boundingBox())!;
-  await handle.hover();
   await page.mouse.down();
   await page.mouse.move(from.x + from.width / 2, to.y + to.height / 2 - 10, { steps: 24 });
 }
@@ -127,6 +127,78 @@ test("drag priority saves once on drop and survives reload; keyboard order and n
   await page.getByRole("button", { name: "Delete note", exact: true }).click();
   await expect(page).toHaveURL(/\/notes$/);
   await expect(titles(page)).toHaveText(["Work", "Ideas", "Shopping"]);
+  expect(errors).toEqual([]);
+});
+
+test("buylist priorities sort alphabetically above unfinished rows and checked rows stay last across saves and refreshes", async ({ page, context }) => {
+  const fixture = await notesFixture(context, normalizeNotesData({
+    updatedAt: "2026-10-23T12:00:00.000Z",
+    notes: [{ id: "buylist", title: "Buylist", items: [
+      { id: "avocado", text: "Avocado", checked: true, priority: true },
+      { id: "zucchini", text: "Zucchini" },
+      { id: "bread", text: "bread", priority: true },
+      { id: "apples", text: "Apples" },
+      { id: "coffee", text: "Coffee", priority: true, quantity: 2, unitPrice: 5000, purchaseUrl: "https://shop.example/coffee" },
+      { id: "soap", text: "Soap", checked: true },
+    ] }],
+  }));
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await page.goto("/notes/buylist");
+  const items = page.getByRole("list", { name: "Checklist items" }).getByRole("listitem");
+  const names = items.locator("p:first-child");
+  await expect(names).toHaveText(["bread", "Coffee", "Zucchini", "Apples", "Avocado", "Soap"]);
+  expect(fixture.writes).toHaveLength(0);
+  await expect(page.getByRole("checkbox", { name: "Priority for Zucchini", exact: true })).not.toBeChecked();
+  await page.getByRole("checkbox", { name: "Priority for Apples", exact: true }).check();
+  await expect(names).toHaveText(["Apples", "bread", "Coffee", "Zucchini", "Avocado", "Soap"]);
+  await page.getByRole("checkbox", { name: "Mark bread complete", exact: true }).check();
+  await expect(names).toHaveText(["Apples", "Coffee", "Zucchini", "Avocado", "bread", "Soap"]);
+  await expect(page.getByRole("checkbox", { name: "Priority for bread", exact: true })).toBeChecked();
+  await page.getByRole("checkbox", { name: "Priority for Avocado", exact: true }).uncheck();
+  await expect(names).toHaveText(["Apples", "Coffee", "Zucchini", "Avocado", "bread", "Soap"]);
+  await page.getByRole("checkbox", { name: "Mark bread incomplete", exact: true }).uncheck();
+  await expect(names).toHaveText(["Apples", "bread", "Coffee", "Zucchini", "Avocado", "Soap"]);
+  await page.getByRole("checkbox", { name: "Priority for Apples", exact: true }).uncheck();
+  await expect(names).toHaveText(["bread", "Coffee", "Zucchini", "Apples", "Avocado", "Soap"]);
+  await page.getByRole("button", { name: "Edit Coffee", exact: true }).click();
+  await expect(page.getByRole("checkbox", { name: "Priority", exact: true })).toBeChecked();
+  await page.getByLabel("Item", { exact: true }).fill("Apricots");
+  await page.getByRole("button", { name: "Save item", exact: true }).click();
+  await expect(names).toHaveText(["Apricots", "bread", "Zucchini", "Apples", "Avocado", "Soap"]);
+  await expect(page.getByRole("link", { name: "Open purchase link for Apricots" })).toHaveAttribute("href", "https://shop.example/coffee");
+  await expect(page.getByText(/Estimated total:/)).toContainText("10,000");
+  await page.getByRole("button", { name: "Add checklist item", exact: true }).click();
+  await page.getByLabel("Item", { exact: true }).fill("Dates");
+  await page.getByRole("checkbox", { name: "Priority", exact: true }).check();
+  await page.getByRole("button", { name: "Add item", exact: true }).click();
+  const order = ["Apricots", "bread", "Dates", "Zucchini", "Apples", "Avocado", "Soap"];
+  await expect(names).toHaveText(order);
+  await expect(page.getByText("All notes synced", { exact: true })).toBeVisible();
+  expect(fixture.cloud().notes[0].items.find(item => item.text === "Dates")?.priority).toBe(true);
+  expect(fixture.cloud().notes[0].items.find(item => item.id === "avocado")?.priority).toBe(false);
+  const beforeReload = fixture.writes.length;
+  await page.reload();
+  await expect(names).toHaveText(order);
+  await expect(page.getByRole("checkbox", { name: "Priority for Dates", exact: true })).toBeChecked();
+  expect(fixture.writes).toHaveLength(beforeReload);
+  fixture.setCloud({
+    ...fixture.cloud(),
+    updatedAt: new Date(Date.now() + 1000).toISOString(),
+    notes: fixture.cloud().notes.map(note => ({ ...note, items: note.items.map(item =>
+      item.id === "zucchini" || item.id === "apples" ? { ...item, priority: true } : item,
+    ) })),
+  });
+  await page.getByRole("main").getByRole("button", { name: "Retry sync", exact: true }).click();
+  await expect(names).toHaveText(["Apples", "Apricots", "bread", "Dates", "Zucchini", "Avocado", "Soap"]);
+  await expect(page.getByRole("checkbox", { name: "Priority for Zucchini", exact: true })).toBeChecked();
+  expect(fixture.writes).toHaveLength(beforeReload);
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: "/tmp/life-buylist-priority-mobile.png", fullPage: true });
   expect(errors).toEqual([]);
 });
 
