@@ -1,12 +1,15 @@
 name: Deploy storage coordinator
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - master
     paths:
       - "storage-coordinator/**"
       - "web/src/lib/storage-protocol.ts"
+      # Bundled by storage-coordinator/src/index.ts; deploy validation changes too.
+      - "web/src/modules/fasting/lib/types.ts"
       - ".github/workflows/storage-coordinator-deploy.yml"
 
 permissions:

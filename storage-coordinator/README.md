@@ -31,12 +31,20 @@ production URL and namespaces; providers are mocked in the DO runtime tests.
 
 The `Deploy storage coordinator` GitHub Actions workflow runs on pushes to
 `master` that change `storage-coordinator/**`, the shared
-`web/src/lib/storage-protocol.ts`, or the deployment workflow. It installs locked dependencies with Node 24, runs typechecking,
+`web/src/lib/storage-protocol.ts`, the shared fasting validator
+`web/src/modules/fasting/lib/types.ts`, or the deployment workflow. It installs locked dependencies with Node 24, runs typechecking,
 tests, and a deployment dry run, then deploys `life-storage-coordinator` using
 the checked-in Wrangler configuration. Deployments run one at a time.
 
-To test the deployment trigger, push a small change to this README to `master`,
-then check the `Deploy storage coordinator` run in the repository's Actions tab.
+You can also run it manually from **Actions → Deploy storage coordinator → Run
+workflow**, selecting `master`, to redeploy the current backend without another
+code change.
+
+If Marathon reports `400: Choose a valid start in the past and a positive
+duration.`, the coordinator still has the validator from before Marathon support.
+Deploy the current coordinator, then retry synchronization on the affected device.
+Both web and coordinator must accept `plannedDurationSeconds: null`; deploying
+only web leaves the older Worker rejecting otherwise valid Marathon saves.
 
 Set these repository secrets in GitHub Actions before the first deployment:
 
