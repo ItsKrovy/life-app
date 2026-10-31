@@ -4,7 +4,7 @@ import { formatAnswers, keepPracticeAnswers, parsePrompts } from "./lib/practice
 import { koreanPracticeStore } from "./lib/practice-store";
 import "./practice.css";
 
-const inputClass = "w-full rounded-xl border border-[var(--border)] bg-background px-4 py-3 text-base leading-7 outline-none transition-colors placeholder:text-[var(--muted)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] disabled:opacity-60";
+const inputClass = "w-full rounded-xl border border-[var(--border)] bg-background px-4 py-3 text-xl leading-8 outline-none transition-colors placeholder:text-[var(--muted)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] disabled:opacity-60";
 const secondaryButton = "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border px-4 py-2 text-sm hover:bg-[var(--card-elevated)] focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50";
 
 export function KoreanPractice() {
