@@ -968,7 +968,8 @@ html.light .border-zinc-800 {
 .v2-money-input:focus-within {
   outline: 2px solid var(--accent);
 }
-.v2-reminder-entry input[type="date"] {
+.v2-reminder-entry input[type="date"],
+.v2-reminder-entry .v2-interest-basis {
   flex: 0 0 auto;
   width: auto;
   min-width: 160px;
@@ -980,6 +981,20 @@ html.light .border-zinc-800 {
   background: var(--card);
   color: var(--foreground);
   font-size: 14px;
+}
+.v2-reminder-entry .v2-interest-basis {
+  min-width: 120px;
+}
+.v2-interest-preview {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.v2-interest-preview strong {
+  color: var(--foreground);
+  font-variant-numeric: tabular-nums;
 }
 .v2-reminder-entry button {
   flex-shrink: 0;
@@ -1188,7 +1203,8 @@ html.light .border-zinc-800 {
     width: 100%;
   }
   .v2-money-input,
-  .v2-reminder-entry input[type="date"] {
+  .v2-reminder-entry input[type="date"],
+  .v2-reminder-entry .v2-interest-basis {
     flex-grow: 1;
   }
   .v2-reminder-entry button {

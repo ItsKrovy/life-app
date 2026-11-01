@@ -1,0 +1,149 @@
+import { createHash } from "node:crypto";
+import { expect, test, type BrowserContext } from "@playwright/test";
+import { fromJSON, toCrossJSON } from "seroval";
+import { createDefaultSettings, type PlannerSettings } from "../src/modules/savings/lib/defaults";
+
+test.use({ timezoneId: "Asia/Ulaanbaatar" });
+
+async function savingsFixture(context: BrowserContext, taxRate = 10) {
+  await context.addCookies([{
+    name: "life_session",
+    value: createHash("sha256").update("mnt-session-v1:fixture-password").digest("hex"),
+    url: "http://127.0.0.1:3102", httpOnly: true,
+  }]);
+  let cloud: { updatedAt: string; settings: PlannerSettings } = {
+    updatedAt: "2026-11-01T04:00:00.000Z",
+    settings: {
+      ...createDefaultSettings(), reminderStartMonth: "2026-10", taxRate,
+      accrualOpeningBalance: { amount: 1_300_000, effectiveDate: "2026-10-01" },
+    },
+  };
+  await context.route("**/_serverFn/**", async route => {
+    const url = new URL(route.request().url());
+    const name = Buffer.from(url.pathname.split("/").pop()!, "base64url").toString();
+    const payload = route.request().postData() ?? url.searchParams.get("payload");
+    const request = payload ? fromJSON(JSON.parse(payload)) as {
+      data: PlannerSettings | { settings: PlannerSettings }
+    } : null;
+    const service = { configured: true, connected: true };
+    let result: unknown;
+    if (name.includes("getStorageStatus")) result = { blob: service, supabase: service, coordinator: service };
+    else if (name.includes("getBlobStatus")) result = service;
+    else if (name.includes("loadPlannerStateFromBlob")) result = { ok: true, envelope: cloud };
+    else if (name.includes("savePlannerStateToBlob")) {
+      const data = request!.data;
+      cloud = {
+        updatedAt: "2026-11-01T04:00:01.000Z",
+        settings: structuredClone("settings" in data ? data.settings : data),
+      };
+      result = { ok: true, updatedAt: cloud.updatedAt };
+    } else if (name.includes("loadJsonBlob")) result = { ok: true, envelope: null };
+    else if (name.includes("/subscriptions/lib/fx.functions")) result = { version: 1, updatedAt: "", bills: [], payments: [] };
+    else { await route.continue(); return; }
+    await route.fulfill({
+      status: 200,
+      headers: { "content-type": "application/json", "x-tss-serialized": "true" },
+      body: JSON.stringify(toCrossJSON({ result, error: undefined, context: {} })),
+    });
+  });
+  return () => cloud.settings;
+}
+
+for (const scenario of [
+  { basis: "gross", amount: "18626.37", taxRate: 10, net: 16763.73 },
+  { basis: "gross", amount: "0.05", taxRate: 10, net: 0.04 },
+  { basis: "gross", amount: "0", taxRate: 10, net: 0 },
+  { basis: "gross", amount: "200.05", taxRate: 15, net: 170.04 },
+  { basis: "net", amount: "16763.73", taxRate: 10, net: 16763.73 },
+]) {
+  test(`${scenario.basis} interest ${scenario.amount} at ${scenario.taxRate}% saves ${scenario.net} exactly once`, async ({ page, context }) => {
+    const cloud = await savingsFixture(context, scenario.taxRate);
+    const errors: string[] = [];
+    page.on("pageerror", error => errors.push(error.message));
+    await page.clock.install({ time: new Date("2026-11-01T04:00:00Z") });
+    await page.goto("/savings");
+    const reminder = page.getByRole("region", { name: "Savings reminders" });
+    await reminder.getByRole("combobox", { name: "Interest amount basis for October 2026" }).selectOption(scenario.basis);
+    await reminder.getByRole("spinbutton").fill(scenario.amount);
+    await expect(reminder.locator(".v2-interest-preview")).toContainText("Add to Savings:");
+    if (scenario.basis === "gross") {
+      await expect(reminder.locator(".v2-interest-preview")).toContainText(`${scenario.taxRate}% tax:`);
+    } else {
+      await expect(reminder.locator(".v2-interest-preview")).toContainText("Tax already deducted");
+    }
+    const preview = await reminder.locator(".v2-interest-preview strong").innerText();
+    await reminder.getByRole("button", { name: "Confirm and apply to Savings" }).click();
+    await expect(reminder).toHaveCount(0);
+    await expect(page.getByRole("status").filter({ hasText: "Interest recorded in Savings:" })).toContainText(preview);
+    await expect.poll(() => cloud().depositHistory.length).toBe(1);
+    expect(cloud().depositHistory[0].amount).toBe(scenario.net);
+    expect(cloud().balance).toBe(1_300_000 + scenario.net);
+    expect(cloud().totalInterestEarned).toBe(scenario.net);
+    // Restore the saved document without a cache, as on another device.
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Savings", exact: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Savings reminders" })).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("mnt-planner-v1")!).balance))
+      .toBe(1_300_000 + scenario.net);
+    expect(cloud().depositHistory).toHaveLength(1);
+    expect(errors).toEqual([]);
+  });
+}
+
+test("interest modes preserve drafts and keep the amount visible on every reminder page", async ({ page, context }) => {
+  await savingsFixture(context);
+  await page.clock.install({ time: new Date("2026-11-01T04:00:00Z") });
+  for (const path of ["/", "/spend", "/spend/transactions", "/savings"]) {
+    await page.goto(path);
+    const reminder = page.getByRole("region", { name: "Savings reminders" });
+    const basis = reminder.getByRole("combobox", { name: "Interest amount basis for October 2026" });
+    const amount = reminder.getByRole("spinbutton");
+    await expect(basis).toHaveValue("gross");
+    await amount.fill("18626.37");
+    await basis.selectOption("net");
+    await amount.fill("16763.73");
+    await basis.selectOption("gross");
+    await expect(amount).toHaveValue("18626.37");
+    await expect(amount).toHaveAccessibleName("Interest before tax for October 2026");
+    await basis.selectOption("net");
+    await expect(amount).toHaveValue("16763.73");
+    await expect(amount).toHaveAccessibleName("Interest after tax for October 2026");
+    for (const theme of ["dark", "light"]) {
+      await page.evaluate(theme => {
+        document.documentElement.classList.toggle("light", theme === "light");
+        document.documentElement.classList.toggle("dark", theme === "dark");
+      }, theme);
+      for (const width of [320, 390, 768, 1522]) {
+        await page.setViewportSize({ width, height: 1000 });
+        await amount.fill("1234567.89");
+        const layout = await reminder.evaluate(region => {
+          const input = region.querySelector<HTMLInputElement>('input[type="number"]')!;
+          const style = getComputedStyle(input);
+          const measure = document.createElement("canvas").getContext("2d")!;
+          measure.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+          return {
+            overflow: region.scrollWidth - region.clientWidth,
+            available: input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - 20,
+            textWidth: measure.measureText(input.value).width,
+            controls: [...region.querySelectorAll("input, select, button")].map(control => {
+              const rect = control.getBoundingClientRect();
+              return { left: rect.left, right: rect.right };
+            }),
+          };
+        });
+        expect(layout.overflow).toBeLessThanOrEqual(1);
+        expect(layout.available).toBeGreaterThan(layout.textWidth);
+        for (const control of layout.controls) {
+          expect(control.left).toBeGreaterThanOrEqual(0);
+          expect(control.right).toBeLessThanOrEqual(width);
+        }
+      }
+    }
+  }
+  await page.setViewportSize({ width: 390, height: 1000 });
+  const reminder = page.getByRole("region", { name: "Savings reminders" });
+  await reminder.getByRole("combobox").selectOption("gross");
+  await reminder.getByRole("spinbutton").fill("18626.37");
+  await reminder.screenshot({ path: "/tmp/life-reminder-before-tax-mobile.png" });
+});

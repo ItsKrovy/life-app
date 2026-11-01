@@ -9,6 +9,7 @@ import {
   LoaderCircle,
 } from "lucide-react";
 import { usePlannerState } from "@/modules/savings/hooks/use-planner-state";
+import { netAfterTax, round2 } from "@/modules/savings/lib/calc";
 import {
   completeSavingsReminder,
   initializeSavingsReminders,
@@ -25,19 +26,33 @@ import { formatMoney } from "../lib/format";
 function ReminderRow({
   reminder,
   currency,
+  taxRate,
   onComplete,
   onSkip,
 }: {
   reminder: SavingsReminder;
   currency: string;
+  taxRate: number;
   onComplete: (message: string) => void;
   onSkip: (message: string) => void;
 }) {
-  const [amount, setAmount] = useState(() => reminder.kind === "interest" ? String(reminder.suggestedAmount) : "");
+  const interest = reminder.kind === "interest";
+  const [amountBasis, setAmountBasis] = useState<"gross" | "net">("gross");
+  const [amounts, setAmounts] = useState(() => ({
+    gross: reminder.estimatedGross == null ? "" : String(reminder.estimatedGross),
+    net: interest ? String(reminder.suggestedAmount) : "",
+  }));
+  const basis = interest ? amountBasis : "net";
+  const amount = amounts[basis];
+  const enteredAmount = Number(amount);
+  const recordedAmount = interest && basis === "gross"
+    ? netAfterTax(enteredAmount, taxRate)
+    : enteredAmount;
+  const validPreview = amount.trim() !== "" && Number.isFinite(enteredAmount)
+    && enteredAmount >= 0 && enteredAmount <= Number.MAX_SAFE_INTEGER / 100;
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const [creditDate, setCreditDate] = useState(() => format(new Date(), "yyyy-MM-dd"));
-  const interest = reminder.kind === "interest";
   return (
     <form
       className="v2-reminder-row"
@@ -50,11 +65,11 @@ function ReminderRow({
           if (!amount.trim()) throw new Error("Enter the actual amount first.");
           await completeSavingsReminder(
             reminder,
-            Number(amount),
+            recordedAmount,
             creditDate,
           );
           onComplete(
-            `${interest ? "Interest" : "Transfer"} recorded in Savings: ${formatMoney(Number(amount), currency)}.`,
+            `${interest ? "Interest" : "Transfer"} recorded in Savings: ${formatMoney(recordedAmount, currency, { precise: true })}.`,
           );
         } catch (err) {
           setError(
@@ -81,13 +96,25 @@ function ReminderRow({
         </div>
         <p>
           {interest
-            ? `Please enter or correct last month’s interest amount after tax (10% already deducted). Earning period ${reminder.earningMonth}. Gross ${formatMoney(reminder.estimatedGross ?? 0, currency)} · estimated tax ${formatMoney(reminder.estimatedTax ?? 0, currency)} · expected net credit ${formatMoney(reminder.estimatedNet ?? 0, currency)}. Enter the actual net credit; tax will not be deducted again.`
+            ? `Enter last month’s interest as shown by your bank, before or after tax. Earning period ${reminder.earningMonth}. Estimated before tax ${formatMoney(reminder.estimatedGross ?? 0, currency)} · estimated tax ${formatMoney(reminder.estimatedTax ?? 0, currency)} · expected net credit ${formatMoney(reminder.estimatedNet ?? 0, currency)}.`
             : `Have you sent ${formatMoney(reminder.suggestedAmount, currency)} to savings? That's your self-tax for this cycle.`}
         </p>
       </div>
       <div className="v2-reminder-entry">
+        {interest && (
+          <select
+            className="v2-interest-basis"
+            aria-label={`Interest amount basis for ${reminder.label}`}
+            value={amountBasis}
+            onChange={(event) => setAmountBasis(event.target.value === "gross" ? "gross" : "net")}
+            disabled={pending}
+          >
+            <option value="gross">Before tax</option>
+            <option value="net">After tax</option>
+          </select>
+        )}
         <label className="sr-only" htmlFor={reminder.id}>
-          {interest ? "Interest received" : "Amount transferred"} for{" "}
+          {interest ? `Interest ${basis === "gross" ? "before" : "after"} tax` : "Amount transferred"} for{" "}
           {reminder.label}
         </label>
         <div className="v2-money-input">
@@ -97,12 +124,16 @@ function ReminderRow({
             type="number"
             inputMode="decimal"
             min={interest ? 0 : 0.01}
+            max={Number.MAX_SAFE_INTEGER / 100}
             step="0.01"
             required
-            placeholder={String(reminder.suggestedAmount || (interest ? "0" : ""))}
+            placeholder={interest ? "0.00" : String(reminder.suggestedAmount || "")}
             value={amount}
-            onChange={(event) => setAmount(event.target.value)}
-            aria-describedby={error ? `${reminder.id}-error` : undefined}
+            onChange={(event) => setAmounts((previous) => ({ ...previous, [basis]: event.target.value }))}
+            aria-describedby={[
+              interest ? `${reminder.id}-preview` : "",
+              error ? `${reminder.id}-error` : "",
+            ].filter(Boolean).join(" ") || undefined}
           />
         </div>
         {interest ? (
@@ -148,6 +179,20 @@ function ReminderRow({
         >
           Skip
         </button> : null}
+        {interest && (
+          <p id={`${reminder.id}-preview`} className="v2-interest-preview" aria-live="polite">
+            {validPreview ? (
+              <>
+                {basis === "gross"
+                  ? `${taxRate}% tax: ${formatMoney(round2(enteredAmount - recordedAmount), currency, { precise: true })} · `
+                  : "Tax already deducted · "}
+                Add to Savings: <strong>{formatMoney(recordedAmount, currency, { precise: true })}</strong>
+              </>
+            ) : basis === "gross"
+              ? `Enter the amount before tax. We’ll deduct ${taxRate}% automatically.`
+              : "Enter the amount after tax. We’ll save it as entered."}
+          </p>
+        )}
       </div>
       {error && (
         <p id={`${reminder.id}-error`} className="v2-form-error" role="alert">
@@ -222,6 +267,7 @@ export function SavingsReminders() {
               key={reminder.id}
               reminder={reminder}
               currency="MNT"
+              taxRate={settings.taxRate}
               onComplete={setMessage}
               onSkip={setMessage}
             />
