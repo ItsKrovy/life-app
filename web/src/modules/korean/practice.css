@@ -1,5 +1,56 @@
 @import "@fontsource-variable/noto-sans-kr";
 
-.korean-practice textarea[lang="ko"] {
+.korean-practice textarea[lang="ko"],
+.korean-spelling-mirror {
   font-family: "Noto Sans KR Variable", sans-serif;
+}
+
+.korean-spelling-input { position: relative; }
+
+.korean-spelling-input textarea,
+.korean-spelling-mirror {
+  box-sizing: border-box;
+  padding: 0.75rem 1rem;
+  font-size: 1.25rem;
+  line-height: 2rem;
+  font-weight: 400;
+  letter-spacing: normal;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: normal;
+  tab-size: 8;
+}
+
+.korean-spelling-input textarea {
+  display: block;
+  width: 100%;
+  resize: vertical;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--background);
+  outline: none;
+}
+
+.korean-spelling-input textarea::placeholder { color: var(--muted); }
+.korean-spelling-input textarea:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.korean-spelling-overlay {
+  position: absolute;
+  inset: 1px;
+  overflow: hidden;
+  border-radius: 0.75rem;
+  pointer-events: none;
+}
+
+.korean-spelling-mirror { color: transparent; }
+.korean-misspelling {
+  text-decoration-line: underline;
+  text-decoration-style: wavy;
+  text-decoration-color: #ef4444;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+  text-decoration-skip-ink: none;
 }

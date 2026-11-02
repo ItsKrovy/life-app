@@ -2,6 +2,8 @@ import { useRef, useState, useSyncExternalStore } from "react";
 import { Check, Copy, PencilLine } from "lucide-react";
 import { formatAnswers, keepPracticeAnswers, parsePrompts } from "./lib/practice";
 import { koreanPracticeStore } from "./lib/practice-store";
+import { useSpelling } from "./lib/use-spelling";
+import { SpellingTextarea } from "./spelling-textarea";
 import "./practice.css";
 
 const inputClass = "w-full rounded-xl border border-[var(--border)] bg-background px-4 py-3 text-xl leading-8 outline-none transition-colors placeholder:text-[var(--muted)] focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent-soft)] disabled:opacity-60";
@@ -9,6 +11,7 @@ const secondaryButton = "inline-flex min-h-11 items-center justify-center gap-2 
 
 export function KoreanPractice() {
   const { sheet, error: storageError, ready } = useSyncExternalStore(koreanPracticeStore.subscribe, koreanPracticeStore.get, koreanPracticeStore.getServer);
+  const spelling = useSpelling(ready);
   const [promptDraft, setPromptDraft] = useState<string | null>(null);
   const [promptError, setPromptError] = useState("");
   const [lines, setLines] = useState(false);
@@ -62,6 +65,9 @@ export function KoreanPractice() {
     <p role={storageError ? "alert" : "status"} className="text-xs text-[var(--muted)]">
       {storageError ?? "Saves automatically in this browser only."}
     </p>
+    <p role="status" className="text-xs text-[var(--muted)]">
+      {spelling.status === "loading" ? "Loading Korean spelling dictionary…" : spelling.status === "error" ? <>Spelling check unavailable. You can keep writing. <button type="button" className="underline" onClick={spelling.retry}>Retry spelling check</button></> : "Spelling only · checked on this device. Red underlines mark unrecognized words; names may be flagged. No grammar checking or autocorrect."}
+    </p>
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
       <section aria-labelledby="lesson-heading" className="min-w-0 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -91,8 +97,7 @@ export function KoreanPractice() {
               <span className="pt-0.5 text-base font-medium leading-7">{exercise.prompt}</span>
               <span className="sr-only"> — Korean answer {exercise.number}</span>
             </label>
-            <textarea id={`korean-answer-${exercise.number}`} lang="ko" rows={3} spellCheck={false} autoCapitalize="off" className={`${inputClass} mt-4 resize-y`} placeholder="한국어로 써 보세요…" value={exercise.answer} onChange={event => {
-              const answer = event.target.value;
+            <SpellingTextarea id={`korean-answer-${exercise.number}`} value={exercise.answer} checker={spelling} onChange={answer => {
               koreanPracticeStore.set(previous => ({
                 exercises: previous.exercises.map(item => item.number === exercise.number ? { ...item, answer } : item),
               }));

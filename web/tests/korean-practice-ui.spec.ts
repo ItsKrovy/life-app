@@ -115,3 +115,64 @@ test("pasted lessons generate inputs, retain unchanged answers, and fit a phone 
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(page.getByRole("textbox", { name: /Korean answer 1$/ })).toHaveValue("돈이 필요해요");
 });
+
+test("local spelling underlines typos, pauses for composition, and works offline without changing answers", async ({ page, context }) => {
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/korean");
+  await expect(page.getByText("Spelling only · checked on this device.", { exact: false })).toBeVisible({ timeout: 30_000 });
+  const answer = page.getByRole("textbox", { name: /Korean answer 5$/ });
+  const underlines = answer.locator("..").locator(".korean-misspelling");
+  const requests: string[] = [];
+  page.on("request", request => requests.push(request.url()));
+  await context.setOffline(true);
+  await answer.fill("안녕하세요 학교에 가요 안녕하세욯");
+  await expect(underlines).toHaveText(["안녕하세욯"]);
+  await expect(answer).toHaveValue("안녕하세요 학교에 가요 안녕하세욯");
+  await expect(page.getByRole("textbox", { name: "Collected Korean answers" })).toHaveValue("5. 안녕하세요 학교에 가요 안녕하세욯");
+  await answer.dispatchEvent("compositionstart", { data: "ㅎ" });
+  await expect(underlines).toHaveCount(0);
+  await answer.fill("안녕하세욯 사괗");
+  await page.waitForTimeout(400);
+  await expect(underlines).toHaveCount(0);
+  await answer.dispatchEvent("compositionend", { data: "괗" });
+  await expect(underlines).toHaveText(["안녕하세욯", "사괗"]);
+  await answer.fill("안녕하세요 사과");
+  await expect(underlines).toHaveCount(0);
+  await answer.fill("먹어요 밥을 나는");
+  await page.waitForTimeout(400);
+  await expect(underlines).toHaveCount(0);
+  const longAnswer = "안녕하세요 학교에 가요 사괗\n".repeat(12);
+  await answer.fill(longAnswer);
+  await expect(underlines).toHaveCount(12);
+  await answer.evaluate(element => {
+    element.style.height = "160px";
+    element.scrollTop = element.scrollHeight;
+    element.dispatchEvent(new Event("scroll"));
+  });
+  await expect.poll(() => answer.evaluate(element => {
+    const mirror = element.parentElement!.querySelector<HTMLElement>(".korean-spelling-mirror")!;
+    return mirror.style.width === `${element.clientWidth}px` && mirror.style.transform.includes(`${-element.scrollTop}px`);
+  })).toBe(true);
+  await page.screenshot({ path: "test-results/korean-spelling-mobile.png", fullPage: true });
+  expect(requests.filter(url => !/\.(woff2?|ttf)(\?|$)/.test(url))).toEqual([]);
+  expect(errors).toEqual([]);
+  await context.setOffline(false);
+  await page.reload();
+  await expect(answer).toHaveValue(longAnswer);
+  await expect(underlines).toHaveCount(12);
+});
+
+test("a failed dictionary load leaves editing available and can be retried", async ({ page }) => {
+  await page.route(/index\.aff/, route => route.abort());
+  await page.goto("/korean");
+  const retry = page.getByRole("button", { name: "Retry spelling check" });
+  await expect(retry).toBeVisible({ timeout: 30_000 });
+  const answer = page.getByRole("textbox", { name: /Korean answer 5$/ });
+  await answer.fill("안녕하세욯");
+  await expect(page.getByRole("textbox", { name: "Collected Korean answers" })).toHaveValue("5. 안녕하세욯");
+  await page.unroute(/index\.aff/);
+  await retry.click();
+  await expect(answer.locator("..").locator(".korean-misspelling")).toHaveText(["안녕하세욯"]);
+});
