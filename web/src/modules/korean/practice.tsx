@@ -1,6 +1,6 @@
 import { useRef, useState, useSyncExternalStore } from "react";
 import { Check, Copy, PencilLine } from "lucide-react";
-import { formatAnswers, keepPracticeAnswers, parsePrompts } from "./lib/practice";
+import { formatAnswers, keepPracticeAnswers, parsePrompts, splitPromptParts } from "./lib/practice";
 import { koreanPracticeStore } from "./lib/practice-store";
 import { useSpelling } from "./lib/use-spelling";
 import { SpellingTextarea } from "./spelling-textarea";
@@ -20,6 +20,8 @@ export function KoreanPractice() {
   const outputRef = useRef<HTMLTextAreaElement>(null);
   const exercises = sheet.exercises;
   const completed = exercises.filter(exercise => exercise.answer.trim()).length;
+  const totalParts = exercises.reduce((total, exercise) => total + splitPromptParts(exercise.prompt).length, 0);
+  const checkedParts = exercises.reduce((total, exercise) => total + (exercise.checkedParts?.length ?? 0), 0);
   const output = formatAnswers(exercises, lines ? "\n" : " ");
   const copied = !!output && copiedText === output;
 
@@ -38,6 +40,17 @@ export function KoreanPractice() {
     } catch (error) {
       setPromptError(error instanceof Error ? error.message : "Unable to create the sheet.");
     }
+  }
+
+  function togglePart(number: number, index: number) {
+    koreanPracticeStore.set(previous => ({
+      exercises: previous.exercises.map(item => item.number === number && item.answer.trim() ? {
+        ...item,
+        checkedParts: item.checkedParts?.includes(index)
+          ? item.checkedParts.filter(part => part !== index)
+          : [...(item.checkedParts ?? []), index],
+      } : item),
+    }));
   }
 
   async function copyAnswers() {
@@ -90,19 +103,36 @@ export function KoreanPractice() {
             <button type="button" className={secondaryButton} onClick={() => setPromptDraft(null)}>Cancel</button>
           </div>
         </form>}
+        <p className="text-xs leading-5 text-[var(--muted)]">Click a clause to mark it green when translated; orange means remaining. Editing your answer resets its marks.</p>
         <div className="space-y-4">
-          {exercises.map(exercise => <div key={`${exercise.number}:${exercise.prompt}`} className="life-surface p-5 sm:p-6">
-            <label htmlFor={`korean-answer-${exercise.number}`} className="flex items-start gap-3">
-              <span className="flex h-8 min-w-8 items-center justify-center rounded-lg bg-[var(--accent-soft)] px-1 text-sm font-semibold text-[var(--accent)]">{exercise.number}.</span>
-              <span className="pt-0.5 text-base font-medium leading-7">{exercise.prompt}</span>
-              <span className="sr-only"> — Korean answer {exercise.number}</span>
-            </label>
-            <SpellingTextarea id={`korean-answer-${exercise.number}`} value={exercise.answer} checker={spelling} onChange={answer => {
-              koreanPracticeStore.set(previous => ({
-                exercises: previous.exercises.map(item => item.number === exercise.number ? { ...item, answer } : item),
-              }));
-            }} />
-          </div>)}
+          {exercises.map(exercise => {
+            const parts = splitPromptParts(exercise.prompt);
+            const checked = exercise.checkedParts ?? [];
+            return <div key={`${exercise.number}:${exercise.prompt}`} className="life-surface p-5 sm:p-6">
+              <div className="flex items-start gap-3">
+                <span className="flex h-8 min-w-8 items-center justify-center rounded-lg bg-[var(--accent-soft)] px-1 text-sm font-semibold text-[var(--accent)]">{exercise.number}.</span>
+                <p role="group" aria-label={`English clauses for answer ${exercise.number}`} className="min-w-0 flex-1 pt-0.5 text-base font-medium leading-7">
+                  {parts.map((part, index) => <span key={index} role="button" tabIndex={exercise.answer.trim() ? 0 : -1}
+                    aria-pressed={checked.includes(index)} aria-disabled={!exercise.answer.trim()}
+                    className={`korean-prompt-part${checked.includes(index) ? " korean-prompt-completed" : ""}`}
+                    onClick={() => togglePart(exercise.number, index)}
+                    onKeyDown={event => {
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        togglePart(exercise.number, index);
+                      }
+                    }}>{part}</span>)}
+                </p>
+              </div>
+              <label htmlFor={`korean-answer-${exercise.number}`} className="sr-only">{exercise.prompt} — Korean answer {exercise.number}</label>
+              <p role="status" className="sr-only">{checked.length} of {parts.length} clauses marked</p>
+              <SpellingTextarea id={`korean-answer-${exercise.number}`} value={exercise.answer} checker={spelling} onChange={answer => {
+                koreanPracticeStore.set(previous => ({
+                  exercises: previous.exercises.map(item => item.number === exercise.number && item.answer !== answer ? { ...item, answer, checkedParts: [] } : item),
+                }));
+              }} />
+            </div>;
+          })}
         </div>
         {!exercises.length && <p className="life-surface p-6 text-sm text-[var(--muted)]">Paste your sentences in Edit lesson to start practicing.</p>}
       </section>
@@ -115,6 +145,7 @@ export function KoreanPractice() {
           <span className="rounded-full bg-[var(--accent-soft)] px-3 py-1 text-xs font-medium text-[var(--accent)]">{completed} / {exercises.length}</span>
         </div>
         <p className="text-sm leading-6 text-[var(--muted)]">Everything you type appears here, with its original number. Blank answers are skipped.</p>
+        <p role="status" className="text-xs text-[var(--muted)]">{checkedParts} of {totalParts} clauses marked.{checkedParts < totalParts ? " Review orange clauses before copying." : " All clauses marked."}</p>
         <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm text-[var(--muted)]"><input type="checkbox" className="h-4 w-4 accent-[var(--accent)]" checked={lines} onChange={event => setLines(event.target.checked)} />One answer per line</label>
         <textarea ref={outputRef} aria-label="Collected Korean answers" lang="ko" readOnly spellCheck={false} className={`${inputClass} min-h-64 resize-y bg-[var(--card-elevated)] lg:h-[min(48vh,32rem)]`} value={output} placeholder="Your numbered answers will appear here as you type…" onFocus={event => event.target.select()} />
         <button type="button" className="v2-primary-button w-full disabled:cursor-not-allowed disabled:opacity-50" disabled={!output} onClick={() => void copyAnswers()}>

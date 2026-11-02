@@ -1,4 +1,4 @@
-export type Exercise = { number: number; prompt: string; answer: string };
+export type Exercise = { number: number; prompt: string; answer: string; checkedParts?: number[] };
 export type PracticeSheet = { exercises: Exercise[] };
 
 export const starterPrompts = `5. Because I didn't have money yesterday, I couldn't buy bread.
@@ -46,15 +46,20 @@ export function normalizePractice(raw: unknown): PracticeSheet {
     const number = exercise.number;
     if (typeof number !== "number" || !Number.isSafeInteger(number) || number < 1 || seen.has(number) || typeof exercise.prompt !== "string" || !exercise.prompt.trim()) return [];
     seen.add(number);
-    return [{ number, prompt: exercise.prompt, answer: typeof exercise.answer === "string" ? exercise.answer : "" }];
+    const answer = typeof exercise.answer === "string" ? exercise.answer : "";
+    const partCount = splitPromptParts(exercise.prompt).length;
+    const checkedParts = answer.trim() && Array.isArray(exercise.checkedParts)
+      ? [...new Set(exercise.checkedParts.filter((part): part is number => typeof part === "number" && Number.isSafeInteger(part) && part >= 0 && part < partCount))]
+      : [];
+    return [{ number, prompt: exercise.prompt, answer, ...(checkedParts.length ? { checkedParts } : {}) }];
   }) };
 }
 
 export function keepPracticeAnswers(exercises: Exercise[], previous: Exercise[]): Exercise[] {
-  return exercises.map(exercise => ({
-    ...exercise,
-    answer: previous.find(old => old.number === exercise.number && old.prompt === exercise.prompt)?.answer ?? "",
-  }));
+  return exercises.map(exercise => {
+    const old = previous.find(old => old.number === exercise.number && old.prompt === exercise.prompt);
+    return { ...exercise, answer: old?.answer ?? "", ...(old?.checkedParts?.length ? { checkedParts: [...old.checkedParts] } : {}) };
+  });
 }
 
 export function formatAnswers(exercises: Exercise[], separator = " "): string {
@@ -62,4 +67,25 @@ export function formatAnswers(exercises: Exercise[], separator = " "): string {
     const answer = exercise.answer.replace(/\s+/g, " ").trim();
     return answer ? [`${exercise.number}. ${answer}`] : [];
   }).join(separator);
+}
+
+const hasWords = /[\p{L}\p{N}]/u;
+
+/** Keep every English clause visible as its own review item, preserving the original text. */
+export function splitPromptParts(text: string): string[] {
+  const parts: string[] = [];
+  let offset = 0;
+  for (const match of text.matchAll(/[,，、.!?。！？]+["'”’»)\]}]*/gu)) {
+    // Keep prices and other numbers in the same review item.
+    if (/^[.,，]$/u.test(match[0]) && /\p{N}/u.test(text[match.index - 1] ?? "") && /\p{N}/u.test(text[match.index + 1] ?? "")) continue;
+    const end = match.index + match[0].length;
+    const part = text.slice(offset, end);
+    if (!hasWords.test(part)) continue;
+    parts.push(part);
+    offset = end;
+  }
+  const tail = text.slice(offset);
+  if (hasWords.test(tail) || (!parts.length && tail)) parts.push(tail);
+  else if (parts.length) parts[parts.length - 1] += tail;
+  return parts;
 }

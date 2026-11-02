@@ -16,9 +16,10 @@ test("practice persists locally across reloads without changing the grades cache
   const grades = JSON.stringify({ updatedAt: "", grades: [] });
   storage.setItem("life:korean-grades-v1", grades);
   const store = createPracticeStore(() => storage);
-  store.set({ exercises: [{ number: 7, prompt: "I need bread.", answer: "빵이 필요해요" }] });
+  store.set({ exercises: [{ number: 7, prompt: "Before taking the bus, buy bread.", answer: "버스를 타기 전에 빵을 사세요.", checkedParts: [0] }] });
   const reloaded = createPracticeStore(() => storage);
   assert.deepEqual(reloaded.get().sheet, store.get().sheet);
+  assert.deepEqual(reloaded.get().sheet.exercises[0].checkedParts, [0]);
   assert.equal(reloaded.get().ready, true);
   assert.equal(reloaded.getServer().ready, false);
   assert.equal(storage.getItem("life:korean-grades-v1"), grades);
