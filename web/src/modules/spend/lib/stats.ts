@@ -87,7 +87,7 @@ export function liveWindowExpenses(
 ): Expense[] {
   const from = config?.spendFrom
   const after = config?.countSpendAfter
-  return spendingExpenses(expenses).filter((e) => {
+  return limitExpenses(expenses).filter((e) => {
     if (from && e.date < from) return false
     if (after && (!e.createdAt || e.createdAt <= after)) return false
     return true
@@ -143,7 +143,7 @@ export function lastMonthTotal(expenses: Expense[], now = new Date()): number {
 }
 
 /**
- * Calendar daily average including zero-spend days.
+ * Daily-limit spending average including zero-spend days; essential bills stay out.
  * Example: spent 50k day 1, 0 day 2 → average 25k.
  */
 export function dailyAverage(
@@ -163,7 +163,7 @@ export function dailyAverage(
     return sum(spentDays) / spentDays.length
   }
 
-  const total = totalInRange(expenses, start, now)
+  const total = totalInRange(limitExpenses(expenses), start, now)
   return total / lastDays
 }
 
@@ -357,7 +357,7 @@ export function monthSpendBuffer(
   const start = startOfMonth(now)
   const today = startOfDay(now)
   const daysElapsed = Math.max(1, differenceInCalendarDays(today, start) + 1)
-  const spent = thisMonthTotal(expenses, now)
+  const spent = thisMonthTotal(limitExpenses(expenses), now)
   return spendBuffer(spent, dailyLimit, daysElapsed, undefined, dailyLimit)
 }
 

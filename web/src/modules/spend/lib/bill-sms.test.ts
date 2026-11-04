@@ -4,6 +4,7 @@ import { occurrenceId, recordPayment } from "@/modules/subscriptions/lib/calc";
 import { matchBillCharge } from "@/modules/subscriptions/lib/reserve";
 import { createDefaultSubscriptionsData, type Bill } from "@/modules/subscriptions/lib/types";
 import { createDefaultAppData, type AppData } from "../types";
+import { buildSpendView } from "./mobile-snapshot";
 import { applyEssentialCharge, releaseEssentialCharge } from "./reserved-expense";
 import { survivalSnapshot } from "./revenue";
 import { applySms } from "./sms";
@@ -35,6 +36,12 @@ test("MONPAPOS configured on an essential bill draws its reserve and settles exa
   const paid = recordPayment(bills, payment.billId, payment.amount, payment.paidOn, payment.dueDate);
   assert.equal(paid.payments.length, 1);
   assert.equal(paid.bills[0].nextDue, "2026-12-04");
+  const view = buildSpendView(result.data, now, paid);
+  assert.equal(view.survival.spentThisCycle, 0);
+  assert.equal(view.survival.remaining, 900_000);
+  assert.equal(view.leftover?.spent, 0);
+  assert.equal(view.pace.average, 0);
+  assert.equal(view.dailyAverage30, 0);
   const retry = applySms(result.data, sms(), now, matchBillCharge(paid, "MONPAPOS", 100_000, date));
   assert.equal(retry.duplicate, true);
   assert.equal(retry.billPayment, undefined);
@@ -62,6 +69,11 @@ test("ordinary non-essential bill SMS remains spending, links the expense and pr
   assert.ok(result.data.selfTax.accrued > 0);
   assert.equal(result.billPayment?.amount, 99_999.75);
   assert.equal(result.transaction?.amount, 99_999.75);
+  const view = buildSpendView(result.data, now);
+  assert.equal(view.survival.spentThisCycle, 100_000);
+  assert.equal(view.leftover?.spent, 100_000);
+  assert.equal(view.pace.average, 100_000);
+  assert.equal(view.dailyAverage30, 100_000 / 30);
 });
 
 test("bill settlement works while tracking is off or the cycle has ended", () => {

@@ -93,7 +93,9 @@ stays unknown.
 
 Recording an essential payment advances the bill, draws the reserved fund, and
 records or reclassifies a Spend expense that stays out of the daily spending
-limit. The cash still leaves the cycle balance. A bank debit whose remarks
+limit, daily averages, and recovery calculations. This applies to recorded
+balance cycles and default daily budgets. The cash still leaves the cycle
+balance. A bank debit whose remarks
 name the essential bill does the same and does not create a second expense.
 A non-essential payment only advances the bill; its bank charge remains a
 normal expense inside the spending limit.
