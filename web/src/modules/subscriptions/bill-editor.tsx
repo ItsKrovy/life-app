@@ -56,6 +56,7 @@ export function BillEditor({
       frequency,
       autopay: values.get("autopay") === "on",
       essential,
+      remarks: String(values.get("remarks") ?? "").trim(),
       notes: String(values.get("notes")).trim(),
       coverFromLeftoverDue: nextDue === bill.nextDue ? bill.coverFromLeftoverDue : undefined,
     };
@@ -132,6 +133,13 @@ export function BillEditor({
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" name="autopay" defaultChecked={bill.autopay} />
         Autopay is set up with the provider
+      </label>
+      <label className="block space-y-1 text-sm">
+        <span>Remarks (optional)</span>
+        <input className={field} name="remarks" maxLength={1000} defaultValue={bill.remarks ?? ""} placeholder="e.g. MONPAPOS" />
+        <span className="block text-xs text-zinc-500">
+          Automatically mark paid when an expense SMS contains this text in its remarks, ignoring letter case. If several bills match, the closest MNT amount wins.
+        </span>
       </label>
       <label className="block space-y-1 text-sm">
         <span>Notes (optional)</span>

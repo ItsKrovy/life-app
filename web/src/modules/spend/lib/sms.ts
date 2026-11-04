@@ -5,7 +5,7 @@ import {
   retargetStartBalance,
 } from "./apply-expense";
 import { applyNewBalance } from "./archive";
-import type { EssentialMatch } from "@/modules/subscriptions/lib/reserve";
+import type { BillMatch } from "@/modules/subscriptions/lib/reserve";
 import {
   DEFAULT_PAYDAY,
   isReservedExpense,
@@ -49,8 +49,8 @@ export type ApplySmsResult = {
   skipped?: ApplySmsSkipped;
   startedCycle?: boolean;
   transaction?: BankTransaction;
-  /** Set when this debit should also record the essential bill payment. */
-  essentialPayment?: EssentialMatch & { amount: number; paidOn: string };
+  /** Set when this debit should also record a bill payment. */
+  billPayment?: BillMatch & { amount: number; paidOn: string };
 };
 
 /** @deprecated use ApplySmsResult */
@@ -188,12 +188,14 @@ function findExpenseBySmsKey(data: AppData, smsKey: string): Expense | undefined
 function findUnlinkedReserved(
   expenses: Expense[],
   parsed: ParsedDebit,
+  bill?: BillMatch | null,
 ): Expense | undefined {
   const amount = Math.round(parsed.amount);
   const pool = expenses.filter(
     (expense) =>
       isReservedExpense(expense) &&
       !expense.smsKey &&
+      (!bill || expense.billId === bill.billId) &&
       Math.round(expense.amount) === amount &&
       expense.date === parsed.date,
   );
@@ -230,7 +232,7 @@ export function applyDebitSms(
   parsed: ParsedDebit,
   message: string,
   now = new Date(),
-  essential?: EssentialMatch | null,
+  bill?: BillMatch | null,
 ): ApplyDebitSmsResult {
   const smsKey = smsKeyFromMessage(message);
   if (smsKeyAlreadySeen(data, smsKey)) {
@@ -241,6 +243,12 @@ export function applyDebitSms(
     };
   }
 
+  const transferRemarks = isOwnAccountTransfer(parsed.remarks) || isSavingsOrSelfTaxRemarks(parsed.remarks);
+  const loanRemarks = isLoanPaymentRemarks(parsed.remarks);
+  // A configured remark is an explicit bill rule, including MONPAPOS. Keep
+  // legacy name/amount guesses from consuming unrelated transfers or loans.
+  const matchedBill = bill && (bill.matchedBy === "remarks" || (!transferRemarks && !loanRemarks)) ? bill : null;
+  const billPayment = matchedBill ? { ...matchedBill, amount: parsed.amount, paidOn: parsed.date } : undefined;
   const snap = survivalSnapshot(data.revenue, data.expenses, now);
   if (snap.awaitingBalance) {
     return {
@@ -248,6 +256,7 @@ export function applyDebitSms(
       expense: null,
       duplicate: false,
       skipped: "awaiting_cycle",
+      billPayment,
     };
   }
 
@@ -263,15 +272,16 @@ export function applyDebitSms(
       expense: null,
       duplicate: false,
       skipped: "tracking_off",
+      billPayment,
     };
   }
 
   // Own-account moves are savings or self-tax. A same-day reserved bill of the
   // same amount must not swallow that SMS.
-  const transfer = isOwnAccountTransfer(parsed.remarks) || isSavingsOrSelfTaxRemarks(parsed.remarks);
-  const loanPayment = isLoanPaymentRemarks(parsed.remarks);
+  const transfer = !matchedBill && transferRemarks;
+  const loanPayment = !matchedBill?.essential && loanRemarks;
   if (!transfer && !loanPayment) {
-    const reserved = findUnlinkedReserved(data.expenses, parsed);
+    const reserved = findUnlinkedReserved(data.expenses, parsed, matchedBill);
     if (reserved) {
       const patched = { ...reserved, smsKey };
       const expenses = data.expenses.map((e) => (e.id === reserved.id ? patched : e));
@@ -279,7 +289,8 @@ export function applyDebitSms(
         { ...data, expenses }, Math.round(parsed.balance), now,
         { expectedBankChange: 0 },
       );
-      return { data: next, expense: patched, duplicate: false };
+      return { data: next, expense: patched, duplicate: false,
+        billPayment: patched.billOccurrenceId === matchedBill?.occurrenceId ? billPayment : undefined };
     }
   }
 
@@ -303,13 +314,13 @@ export function applyDebitSms(
   const amount = Math.round(parsed.amount);
   const paySelfTax = !loanPayment && !isSavingsOrSelfTaxRemarks(parsed.remarks)
     && transfer && isSelfTaxPaymentAmount(data, amount);
-  const settleEssential = !transfer && !loanPayment ? essential ?? null : null;
-  const category = loanPayment ? "bills" : paySelfTax ? "self_tax" : transfer ? "savings" : settleEssential ? "bills" : "other";
+  const settleEssential = matchedBill?.essential ? matchedBill : null;
+  const category = loanPayment ? "bills" : paySelfTax ? "self_tax" : transfer ? "savings" : matchedBill ? "bills" : "other";
 
   const added = addExpense(data, {
     amount,
     category,
-    kind: loanPayment ? "loan" : paySelfTax ? "self_tax" : transfer ? "savings" : settleEssential ? "reserved" : undefined,
+    kind: loanPayment ? "loan" : paySelfTax ? "self_tax" : transfer ? "savings" : settleEssential ? "reserved" : matchedBill ? "spend" : undefined,
     note: parsed.remarks,
     date: parsed.date,
     createdAt: now.toISOString(),
@@ -320,6 +331,10 @@ export function applyDebitSms(
 
   let next = added.data;
   let expense = added.expense;
+  if (matchedBill) {
+    expense = { ...expense, billId: matchedBill.billId, billOccurrenceId: matchedBill.occurrenceId };
+    next = { ...next, expenses: [expense, ...data.expenses] };
+  }
   if (paySelfTax) {
     const current = resolveSelfTax(data.selfTax);
     const entryId = latestRevenue(data.revenue)?.id;
@@ -337,9 +352,7 @@ export function applyDebitSms(
     data: next,
     expense,
     duplicate: false,
-    essentialPayment: settleEssential
-      ? { ...settleEssential, amount, paidOn: parsed.date }
-      : undefined,
+    billPayment,
   };
 }
 
@@ -450,7 +463,7 @@ function applySmsToBudget(
   data: AppData,
   message: string,
   now = new Date(),
-  essential?: EssentialMatch | null,
+  bill?: BillMatch | null,
 ): ApplySmsResult {
   if (isCreditMessage(message)) {
     const parsed = parseCredit(message);
@@ -471,7 +484,7 @@ function applySmsToBudget(
   if (!parsed) {
     return { data, expense: null, duplicate: false, skipped: "unparsed" };
   }
-  return applyDebitSms(data, parsed, message, now, essential);
+  return applyDebitSms(data, parsed, message, now, bill);
 }
 
 /** Record all bank money movements independently of spending/cycle tracking. */
@@ -479,12 +492,12 @@ export function applySms(
   data: AppData,
   message: string,
   now = new Date(),
-  essential?: EssentialMatch | null,
+  bill?: BillMatch | null,
   timestamp?: string,
   receivedAt = now,
 ): ApplySmsResult {
   const parsed = parseBankMessage(message);
-  if (!parsed) return applySmsToBudget(data, message, now, essential);
+  if (!parsed) return applySmsToBudget(data, message, now, bill);
   const id = smsKeyFromMessage(message);
   if (smsKeyAlreadySeen(data, id)) return { data, expense: findExpenseBySmsKey(data, id) ?? null, duplicate: true };
   const suppliedTime = timestamp ? new Date(/^\d{13}$/.test(timestamp) ? Number(timestamp) : timestamp) : null;
@@ -498,7 +511,7 @@ export function applySms(
   const latest = data.bankTransactions?.[0];
   // A delayed relay may fill history, but must not reset the live budget to an old SMS.
   const historical = latest && compareBankTransactions(transaction, latest) < 0;
-  const result: ApplySmsResult = historical ? { data, expense: null, duplicate: false } : applySmsToBudget(data, message, now, essential);
+  const result: ApplySmsResult = historical ? { data, expense: null, duplicate: false } : applySmsToBudget(data, message, now, bill);
   const bankTransactions = [transaction, ...(data.bankTransactions ?? [])].sort((a, b) => compareBankTransactions(b, a));
   return { ...result, transaction, data: { ...result.data, bankTransactions,
     dailyBalances: refreshDailyBalances(bankTransactions, data.dailyBalances ?? [], receivedAt.toISOString()) } };

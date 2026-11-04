@@ -250,6 +250,8 @@ const essentialDebit = applyDebitSms(cycle(1_000_000), parsedMerchant!, MERCHANT
   occurrenceId: '["bill-power","2026-08-23"]',
   name: "Electricity",
   dueDate: "2026-08-23",
+  essential: true,
+  matchedBy: "name",
 });
 
 const toSaving = applyDebitSms(cycle(1_000_000), parsedToSaving!, TO_SAVING, now);
@@ -295,8 +297,8 @@ const checks: Array<[string, boolean]> = [
     "essential debit is reserved and settles the bill",
     essentialDebit.expense?.kind === "reserved"
       && essentialDebit.expense.category === "bills"
-      && essentialDebit.essentialPayment?.billId === "bill-power"
-      && essentialDebit.essentialPayment.amount === 10_000,
+      && essentialDebit.billPayment?.billId === "bill-power"
+      && essentialDebit.billPayment.amount === 10_000,
   ],
   ["own-account is not taxed", own.data.selfTax.accrued === 0],
   ["own-account remaining matches bank", ownSnap.remaining === 351879],

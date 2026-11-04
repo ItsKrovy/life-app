@@ -27,6 +27,8 @@ export type Bill = {
   autopay: boolean;
   /** Mandatory cost held out of the balance. A charge draws the reserve and skips the spending limit. */
   essential?: boolean;
+  /** Text to look for in bank SMS remarks when automatically recording a payment. */
+  remarks?: string;
   notes: string;
 };
 export type Payment = {
@@ -135,6 +137,7 @@ export function normalizeSubscriptionsData(raw: unknown): SubscriptionsData {
                 : undefined,
             autopay: b.autopay === true,
             essential: b.essential === true,
+            remarks: typeof b.remarks === "string" ? b.remarks.trim() : "",
             notes: typeof b.notes === "string" ? b.notes : "",
             serviceWindow: normalizeServiceWindow(b.serviceWindow),
           }))

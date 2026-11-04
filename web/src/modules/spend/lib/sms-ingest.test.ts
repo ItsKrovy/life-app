@@ -7,7 +7,11 @@ import { join } from 'node:path'
 import test from 'node:test'
 import EmbeddedPostgres from 'embedded-postgres'
 import { getDb, getSql } from '@/lib/db/client'
+import { saveDocument } from '@/lib/db/storage'
 import { nowInTimeZone } from '@/lib/timezone'
+import { readSubscriptionsData } from '@/modules/subscriptions/lib/blob'
+import { createDefaultSubscriptionsData, type Bill } from '@/modules/subscriptions/lib/types'
+import { createDefaultAppData } from '../types'
 import { ingestBankSms } from './sms-ingest'
 import { loadSpendData, saveDailyBankBalance } from './spend-blob'
 import { buildMobileSnapshot } from './mobile-snapshot'
@@ -59,6 +63,52 @@ test('SMS ingestion and the morning snapshot persist atomically through real Pos
     assert.equal(snapshot.spend.transactions.length, 2)
     const logs = await getSql()`select payload from documents where pathname = 'spend/logs.json'`
     assert.ok(JSON.stringify(logs).includes('income_added'))
+
+    // Exercise the real SMS endpoint's writes to both documents. Shared
+    // MONPAPOS remarks must choose the closest amount, including non-essentials.
+    const date = '2026-10-28'
+    const bill: Bill = { id: 'small', name: 'Small loan', amount: 30_000, remarks: 'MONPAPOS',
+      category: 'Other', frequency: 'monthly', nextDue: date, anchorDay: 28,
+      paused: false, autopay: false, essential: false, notes: '' }
+    const bills = { ...createDefaultSubscriptionsData(), bills: [bill,
+      { ...bill, id: 'large', name: 'Large loan', amount: 70_000, essential: true },
+      { ...bill, id: 'phone', name: 'Phone', amount: 50_000, remarks: 'PHONE PAYMENT' },
+    ] }
+    const spend = { ...createDefaultAppData(), revenue: { payday: 22, setupMode: 'balance' as const,
+      entries: [{ id: 'cycle', amount: 1_000_000, receivedOn: '2026-10-01', createdAt: '2026-10-01T00:00:00Z' }],
+      endDate: '2026-10-31', spendFrom: '2026-10-01', saveThisMonth: false, savePercent: 0 } }
+    await saveDocument('subscriptions/data.json', { data: bills })
+    await saveDocument('spend/data.json', { data: spend })
+    const received = nowInTimeZone('Asia/Ulaanbaatar', morning)
+    const debit = (amount: number, balance: number, remarks = 'MONPAPOS') => ({
+      message: `110*****02 has been debited with ${amount.toFixed(2)}. Date: ${date}. Remarks: ${remarks} Balance: ${balance.toFixed(2)},`,
+    })
+    const first = debit(68_000, 932_000)
+    const deliveries = await Promise.all([ingestBankSms(first, received), ingestBankSms(first, received)])
+    assert.ok(deliveries.every(result => result.status === 200 && result.json.ok))
+    assert.equal(deliveries.filter(result => result.json.duplicate).length, 1)
+    let paid = await readSubscriptionsData()
+    assert.deepEqual(paid.payments.map(p => p.billId), ['large'])
+    assert.equal(paid.payments[0].amount, 68_000)
+    assert.equal(paid.bills.find(b => b.id === 'large')?.nextDue, '2026-11-28')
+    assert.equal((await loadSpendData()).expenses[0].kind, 'reserved')
+    assert.equal((await ingestBankSms(debit(31_000, 901_000), received)).json.ok, true)
+    paid = await readSubscriptionsData()
+    assert.deepEqual(paid.payments.map(p => p.billId), ['large', 'small'])
+    const loan = (await loadSpendData()).expenses.find(e => e.billId === 'small')
+    assert.equal(loan?.kind, 'loan')
+    // Explicit remarks also settle while Spend tracking is off.
+    const tracking = await loadSpendData()
+    await saveDocument('spend/data.json', { data: { ...tracking, settings: { ...tracking.settings, trackingEnabled: false } } })
+    assert.equal((await ingestBankSms(debit(49_999.75, 851_000.25, 'POS phone payment'), received)).json.ok, true)
+    paid = await readSubscriptionsData()
+    assert.deepEqual(paid.payments.map(p => p.billId), ['large', 'small', 'phone'])
+    assert.equal(paid.payments[2].amount, 49_999.75)
+    const final = await loadSpendData()
+    assert.equal(final.expenses.length, 2)
+    assert.equal(final.bankTransactions?.length, 3)
+    const updated = buildMobileSnapshot({ spend: final, subscriptions: paid, now: received })
+    assert.ok(updated.bills?.items.every(b => b.nextDue === '2026-11-28'))
   } finally {
     if (connected) {
       await getDb().$client.end({ timeout: 1 })

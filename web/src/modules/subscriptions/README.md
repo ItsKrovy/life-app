@@ -84,6 +84,24 @@ name the essential bill does the same and does not create a second expense.
 A non-essential payment only advances the bill; its bank charge remains a
 normal expense inside the spending limit.
 
+Bills have an optional **Remarks** field, separate from notes. A debit SMS whose
+bank remarks contain that text (ignoring case and repeated whitespace) records
+one payment for the bill's oldest unpaid occurrence. This works for essential
+and non-essential bills, including `MONPAPOS`, even while Spend tracking is off
+or the cycle has ended. Paused bills are excluded. When multiple configured
+remarks match, the closest estimated MNT amount wins; equal amounts prefer the
+nearest due date, then the earlier due date and bill ID. Foreign bills use
+their MNT conversion; unavailable estimates rank after known amounts.
+
+Configured remarks take precedence over automatic guesses. Bills with no
+configured remarks keep the existing essential-bill name match or unique exact
+amount match within three days of the due date. A configured bill does not use
+those guesses when its remarks differ. Essential matches draw the reserve;
+ordinary non-essential matches stay in spending, and non-essential `MONPAPOS`
+matches retain loan accounting. Duplicate SMS deliveries do not pay another
+occurrence. Both saved documents use the existing Pusher invalidations so web,
+Android, and desktop refresh their bills and balances.
+
 ## Manual and automatic coverage
 
 An active bill can be explicitly marked **Cover from leftover**. The marker is

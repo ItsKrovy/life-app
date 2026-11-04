@@ -4,8 +4,9 @@ import { isPusherConfigured } from "@/lib/pusher";
 import { loadPlannerSettings } from "@/modules/savings/lib/planner-blob";
 import { readSubscriptionsData, subscriptionsFromPayload } from "@/modules/subscriptions/lib/blob";
 import { createDefaultSubscriptionsData } from "@/modules/subscriptions/lib/types";
+import { projectSubscriptions } from "@/modules/subscriptions/lib/projection";
 import { recordPayment } from "@/modules/subscriptions/lib/calc";
-import { matchEssentialCharge } from "@/modules/subscriptions/lib/reserve";
+import { matchBillCharge } from "@/modules/subscriptions/lib/reserve";
 import { parseDebit } from "./sms";
 import { createDefaultAppData, type AppData } from "../types";
 import {
@@ -57,10 +58,13 @@ export async function ingestBankSms(
   // Lock the spend row so two deliveries of one SMS cannot each insert
   // their own id. The last unlocked save used to keep one row on the server
   // and publish both, which the phone then showed as copies.
-  const subscriptions = await readSubscriptionsData().catch(() => createDefaultSubscriptionsData());
   const parsedDebit = parseDebit(message);
-  const essential = parsedDebit
-    ? matchEssentialCharge(
+  let subscriptions = await readSubscriptionsData().catch(() => createDefaultSubscriptionsData());
+  if (parsedDebit && subscriptions.bills.some((bill) => bill.currency && bill.currency !== "MNT")) {
+    subscriptions = await projectSubscriptions(subscriptions);
+  }
+  const bill = parsedDebit
+    ? matchBillCharge(
         subscriptions,
         parsedDebit.remarks,
         parsedDebit.amount,
@@ -71,7 +75,7 @@ export async function ingestBankSms(
     const current = row
       ? spendDataFromDocument(row.payload)
       : createDefaultAppData();
-    const result = applySms(current, message, now, essential, body.timestamp, new Date());
+    const result = applySms(current, message, now, bill, body.timestamp, new Date());
     // not_debit / unparsed return the same object and must not be rewritten.
     if (result.duplicate || result.data === current) {
       return { save: null, value: { current, result, saved: false as const } };
@@ -86,8 +90,8 @@ export async function ingestBankSms(
     };
   }, "sms");
   const { current, result } = outcome;
-  if (outcome.saved && result.essentialPayment) {
-    const payment = result.essentialPayment;
+  if (outcome.saved && result.billPayment) {
+    const payment = result.billPayment;
     try {
       await modifyDocument("subscriptions/data.json", (row) => {
         const payload = row?.payload;
