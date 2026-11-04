@@ -15,6 +15,8 @@ import { createDefaultAppData } from '../types'
 import { ingestBankSms } from './sms-ingest'
 import { loadSpendData, saveDailyBankBalance } from './spend-blob'
 import { buildMobileSnapshot } from './mobile-snapshot'
+import { ingestIncomingSms } from './incoming-sms'
+import type { IncomingSms } from './sms'
 
 test('SMS ingestion and the morning snapshot persist atomically through real Postgres, without Pusher', async () => {
   const socket = createServer()
@@ -109,6 +111,50 @@ test('SMS ingestion and the morning snapshot persist atomically through real Pos
     assert.equal(final.bankTransactions?.length, 3)
     const updated = buildMobileSnapshot({ spend: final, subscriptions: paid, now: received })
     assert.ok(updated.bills?.items.every(b => b.nextDue === '2026-11-28'))
+
+    // Utility inquiries update only the linked bill, never Spend or payment history.
+    const electric: Bill = { ...bill, id: 'electricity', name: 'Electricity', amount: 50_000,
+      essential: true, autopay: true, remarks: 'POWER BILL', nextDue: '2026-10-25', anchorDay: 25,
+      electricityAccountCode: '2162264' }
+    await saveDocument('subscriptions/data.json', { data: { ...paid, bills: [...paid.bills, electric] } })
+    await saveDocument('spend/data.json', { data: spend })
+    const beforeInquiry = await loadSpendData()
+    const inquiry = (message: string, timestamp = '2026-10-17T02:00:00Z') => ({
+      sender: '137004', number: '137004', message, timestamp,
+    })
+    const noBalance = inquiry('KOD: 2162264,tulburiin uldegdelgui baina. UBTsTS XK', '2026-10-15T02:00:00Z')
+    assert.equal((await ingestIncomingSms(noBalance, received)).json.billFound, false)
+    assert.equal((await readSubscriptionsData()).bills.find(b => b.id === electric.id)?.amount, 50_000)
+    const positive = inquiry('KOD: 2162264,uldegdel: 6932MNT baina. Dans: Turiin bank 190034102100001164. UBT')
+    const utilityDeliveries = await Promise.all([ingestIncomingSms(positive, received), ingestIncomingSms(positive, received)])
+    assert.ok(utilityDeliveries.every(r => r.status === 200 && r.json.ok && r.json.billFound))
+    assert.equal(utilityDeliveries.filter(r => r.json.duplicate).length, 1)
+    const afterInquiry = await readSubscriptionsData()
+    assert.equal(afterInquiry.bills.find(b => b.id === electric.id)?.amount, 6932)
+    assert.equal(afterInquiry.bills.find(b => b.id === electric.id)?.nextDue, '2026-10-25')
+    assert.deepEqual(afterInquiry.payments, paid.payments)
+    assert.deepEqual(await loadSpendData(), beforeInquiry)
+    const refreshedMobile = buildMobileSnapshot({ spend: beforeInquiry, subscriptions: afterInquiry, now: received })
+    assert.equal(refreshedMobile.bills?.items.find(b => b.id === electric.id)?.amount, 6932)
+    assert.equal(JSON.stringify(refreshedMobile).includes('2162264'), false)
+    assert.equal((await ingestIncomingSms(noBalance, received)).json.skipped, 'older electricity reading')
+    assert.equal((await ingestIncomingSms({ ...positive, sender: 'someone', number: 'someone' }, received)).status, 400)
+    assert.equal((await ingestIncomingSms({ ...positive, timestamp: undefined }, received)).status, 400)
+    assert.equal((await ingestIncomingSms(inquiry('KOD: 999,uldegdel: 6932MNT baina.'), received)).status, 422)
+
+    // The bank debit remains the only automatic payment confirmation.
+    const electricDebit = { message: '110*****02 has been debited with 6,932.00. Date: 2026-10-25. Remarks: POWER BILL Balance: 844,068.25,', timestamp: '2026-10-25T02:00:00Z' }
+    assert.equal((await ingestIncomingSms(electricDebit, received)).json.ok, true)
+    const electricPaid = await readSubscriptionsData()
+    assert.equal(electricPaid.bills.find(b => b.id === electric.id)?.nextDue, '2026-11-25')
+    assert.equal(electricPaid.payments.filter(p => p.billId === electric.id).length, 1)
+    assert.equal((await ingestIncomingSms(electricDebit, received)).json.duplicate, true)
+    assert.equal((await ingestIncomingSms({ ...electricDebit, number: 1900, timestamp: Date.parse(electricDebit.timestamp) } as unknown as IncomingSms, received)).json.duplicate, true)
+    assert.equal((await ingestIncomingSms({ ...positive, number: 137004, timestamp: Date.parse(positive.timestamp) } as unknown as IncomingSms, received)).json.duplicate, true)
+    const staleReply = await ingestIncomingSms({ ...positive, timestamp: '2026-10-24T02:00:00Z',
+      message: positive.message.replace('6932MNT', '9000MNT') }, received)
+    assert.equal(staleReply.json.updatedBill, false)
+    assert.equal((await readSubscriptionsData()).bills.find(b => b.id === electric.id)?.amount, 6932)
   } finally {
     if (connected) {
       await getDb().$client.end({ timeout: 1 })

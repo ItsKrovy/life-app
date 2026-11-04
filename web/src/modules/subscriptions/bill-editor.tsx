@@ -14,11 +14,13 @@ export function BillEditor({
   isNew,
   onSave,
   onDelete,
+  otherElectricityCodes = [],
 }: {
   bill: Bill;
   isNew: boolean;
   onSave: (bill: Bill) => void;
   onDelete: () => void;
+  otherElectricityCodes?: string[];
 }) {
   const [frequency, setFrequency] = useState(bill.frequency);
   const [nextDue, setNextDue] = useState(bill.nextDue);
@@ -27,6 +29,7 @@ export function BillEditor({
   const [serviceWindow, setServiceWindow] = useState(bill.serviceWindow);
   const [periodTouched, setPeriodTouched] = useState(false);
   const [periodError, setPeriodError] = useState("");
+  const [smsError, setSmsError] = useState("");
   const anchorDay = nextDue === bill.nextDue ? bill.anchorDay : Number(nextDue.slice(8));
   function changeWindow(next: ServiceWindow | undefined) {
     setPeriodTouched(true);
@@ -44,11 +47,21 @@ export function BillEditor({
     const name = String(values.get("name")).trim();
     const amount = Number(values.get("amount"));
     if (!name || !Number.isFinite(amount) || amount < 0 || !validDate(nextDue)) return;
+    const electricityAccountCode = String(values.get("electricityAccountCode") ?? "").trim();
+    const currency = String(values.get("currency"));
+    if (electricityAccountCode && (currency !== "MNT" || frequency !== "monthly")) {
+      setSmsError("Electricity SMS needs a monthly bill in MNT.");
+      return;
+    }
+    if (electricityAccountCode && otherElectricityCodes.includes(electricityAccountCode)) {
+      setSmsError("This electricity account code is already linked to another bill.");
+      return;
+    }
     const next: Bill = {
       ...bill,
       name,
       amount,
-      currency: String(values.get("currency")),
+      currency,
       conversion: undefined,
       nextDue,
       anchorDay,
@@ -57,6 +70,8 @@ export function BillEditor({
       autopay: values.get("autopay") === "on",
       essential,
       remarks: String(values.get("remarks") ?? "").trim(),
+      electricityAccountCode: electricityAccountCode || undefined,
+      electricityReading: electricityAccountCode === bill.electricityAccountCode ? bill.electricityReading : undefined,
       notes: String(values.get("notes")).trim(),
       coverFromLeftoverDue: nextDue === bill.nextDue ? bill.coverFromLeftoverDue : undefined,
     };
@@ -141,6 +156,14 @@ export function BillEditor({
           Automatically mark paid when an expense SMS contains this text in its remarks, ignoring letter case. If several bills match, the closest MNT amount wins.
         </span>
       </label>
+      <label className="block space-y-1 text-sm">
+        <span>Electricity account code (optional)</span>
+        <input className={field} name="electricityAccountCode" inputMode="numeric" pattern="[0-9]{1,20}" maxLength={20} defaultValue={bill.electricityAccountCode ?? ""} placeholder="e.g. 2162264" aria-describedby="electricity-code-help" />
+        <span id="electricity-code-help" className="block text-xs text-zinc-500">
+          Replies from 137004 update this monthly MNT bill. No outstanding balance keeps your estimate; a balance inquiry never marks it paid.
+        </span>
+      </label>
+      {smsError && <p className="text-xs text-rose-400" role="alert">{smsError}</p>}
       <label className="block space-y-1 text-sm">
         <span>Notes (optional)</span>
         <textarea className={field} name="notes" maxLength={1000} defaultValue={bill.notes} placeholder="Account reference or payment instructions" />

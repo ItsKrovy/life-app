@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { documentsConfigured } from "@/lib/coordinator-client";
 import { secretsMatch } from "@/lib/secrets";
 import { nowInTimeZone } from "@/lib/timezone";
-import { ingestBankSms } from "@/modules/spend/lib/sms-ingest";
+import { ingestIncomingSms } from "@/modules/spend/lib/incoming-sms";
 import type { IncomingSms } from "@/modules/spend/lib/sms";
 
 function smsSecret(): string {
@@ -42,14 +42,14 @@ export const Route = createFileRoute("/api/")({
           return Response.json({ error: "invalid json" }, { status: 400 });
         }
 
-        const message = (body.message ?? "").trim();
+        const message = typeof body?.message === "string" ? body.message.trim() : "";
         if (!message) {
           return Response.json({ error: "missing message" }, { status: 400 });
         }
 
         try {
           const now = nowInTimeZone();
-          const ingested = await ingestBankSms(body, now);
+          const ingested = await ingestIncomingSms(body, now);
           return Response.json(ingested.json, { status: ingested.status });
         } catch (e) {
           const messageText =

@@ -16,7 +16,7 @@ import { loadPlannerSettings } from "@/modules/savings/lib/planner-blob";
 import { loadActionLogs } from "@/modules/spend/lib/action-log-blob";
 import { buildMobileSnapshot } from "@/modules/spend/lib/mobile-snapshot";
 import { realtimePublicConfig } from "@/modules/spend/lib/realtime";
-import { ingestBankSms } from "@/modules/spend/lib/sms-ingest";
+import { ingestIncomingSms } from "@/modules/spend/lib/incoming-sms";
 import type { IncomingSms } from "@/modules/spend/lib/sms";
 import { loadSpendData } from "@/modules/spend/lib/spend-blob";
 
@@ -122,7 +122,7 @@ export const Route = createFileRoute("/api/kotlin")({
         }
         try {
           const now = nowInTimeZone(requestTimeZone(request));
-          const ingested = await ingestBankSms(body, now);
+          const ingested = await ingestIncomingSms(body, now);
           return json(ingested.json, ingested.status);
         } catch (error) {
           const message =

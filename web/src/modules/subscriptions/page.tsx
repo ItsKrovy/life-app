@@ -34,6 +34,8 @@ import { useAppData } from "@/modules/spend/hooks/useFinance";
 import { buildSpendView } from "@/modules/spend/lib/mobile-snapshot";
 import { subscriptionsStore as store } from "./lib/store";
 import { type Bill, type Category } from "./lib/types";
+import { electricityStatus } from "./lib/electricity";
+import { applyBillEdit } from "./lib/edit";
 import {
   billAmount,
   daysUntil,
@@ -299,6 +301,9 @@ export function SubscriptionsPage() {
                           {bill.notes}
                         </p>
                       )}
+                      {bill.electricityAccountCode && (
+                        <p className="mt-2 text-xs text-zinc-400">{electricityStatus(bill)}</p>
+                      )}
                     </div>
                     <div className="text-right">
                       <p className="font-semibold tabular-nums">
@@ -491,12 +496,13 @@ export function SubscriptionsPage() {
               key={editor.id}
               bill={editor}
               isNew={!data.bills.some((b) => b.id === editor.id)}
+              otherElectricityCodes={data.bills.filter(b => b.id !== editor.id).flatMap(b => b.electricityAccountCode ? [b.electricityAccountCode] : [])}
               onSave={(bill) => {
                 store.set((prev) => ({
                   ...prev,
                   updatedAt: new Date().toISOString(),
                   bills: prev.bills.some((b) => b.id === bill.id)
-                    ? prev.bills.map((b) => (b.id === bill.id ? bill : b))
+                    ? prev.bills.map((b) => (b.id === bill.id ? applyBillEdit(editor, bill, b) : b))
                     : [...prev.bills, bill],
                 }));
                 setEditor(null);

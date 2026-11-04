@@ -6,6 +6,20 @@ Monthly and yearly bills retain their original billing day through shorter month
 
 Run recurrence and payment tests: `npx tsx --test src/modules/subscriptions/lib/calc.test.ts`.
 
+## Electricity SMS balances
+
+Link an active monthly MNT bill using **Electricity account code**. Authenticated
+SMS uploads from `137004` parse `KOD: <code>,uldegdel: <amount>MNT baina.` or
+`tulburiin uldegdelgui baina.`. Positive balances update the matching unpaid
+month's amount without recording payment; zero-balance replies preserve the
+estimate. Original receive timestamps deduplicate retries and reject older
+observations. Paid or different months are never repriced by delayed replies.
+The existing subscriptions document invalidations refresh web, Android, and desktop.
+
+See [MacroDroid setup](../../../docs/electricity-sms-macrodroid.md) for the daily
+request, receive, and offline upload retry macros. Run electricity tests with
+`node --import tsx --test src/modules/subscriptions/lib/electricity.test.ts`.
+
 ## Occurrence and arrears rules
 
 The saved `nextDue` is the oldest unpaid occurrence. Every recurrence from that

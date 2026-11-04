@@ -11,6 +11,14 @@ export type Category = (typeof categories)[number];
 export type ServiceWindow =
   | { kind: "prepaid" | "postpaid" | "calendar" | "previous-calendar" }
   | { kind: "custom"; start: string; end: string; startDay: number; endDay: number };
+export type ElectricityReading = {
+  accountCode: string;
+  smsId: string;
+  receivedAt: string;
+  balance: number;
+  /** Set only when this reading priced this unpaid occurrence. */
+  dueDate?: string;
+};
 export type Bill = {
   id: string;
   name: string;
@@ -29,6 +37,9 @@ export type Bill = {
   essential?: boolean;
   /** Text to look for in bank SMS remarks when automatically recording a payment. */
   remarks?: string;
+  /** Explicit linkage for balance replies from 137004. */
+  electricityAccountCode?: string;
+  electricityReading?: ElectricityReading;
   notes: string;
 };
 export type Payment = {
@@ -66,6 +77,16 @@ function dayInMonth(value: unknown, fallback: number): number {
   return Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 31
     ? (value as number)
     : fallback;
+}
+export function normalizeElectricityReading(value: unknown, accountCode?: string): ElectricityReading | undefined {
+  if (!value || typeof value !== "object" || !accountCode) return undefined;
+  const reading = value as Partial<ElectricityReading>;
+  if (reading.accountCode !== accountCode || typeof reading.smsId !== "string" ||
+      reading.smsId.length > 256 || !reading.smsId || typeof reading.receivedAt !== "string" ||
+      !Number.isFinite(Date.parse(reading.receivedAt)) || typeof reading.balance !== "number" ||
+      !Number.isFinite(reading.balance) || reading.balance < 0) return undefined;
+  return { accountCode, smsId: reading.smsId, receivedAt: new Date(reading.receivedAt).toISOString(),
+    balance: reading.balance, dueDate: validDate(reading.dueDate) ? reading.dueDate : undefined };
 }
 export function normalizeServiceWindow(value: unknown): ServiceWindow | undefined {
   if (!value || typeof value !== "object") return undefined;
@@ -138,6 +159,11 @@ export function normalizeSubscriptionsData(raw: unknown): SubscriptionsData {
             autopay: b.autopay === true,
             essential: b.essential === true,
             remarks: typeof b.remarks === "string" ? b.remarks.trim() : "",
+            electricityAccountCode: typeof b.electricityAccountCode === "string" && /^\d{1,20}$/.test(b.electricityAccountCode.trim())
+              ? b.electricityAccountCode.trim() : undefined,
+            electricityReading: normalizeElectricityReading(b.electricityReading,
+              typeof b.electricityAccountCode === "string" && /^\d{1,20}$/.test(b.electricityAccountCode.trim())
+                ? b.electricityAccountCode.trim() : undefined),
             notes: typeof b.notes === "string" ? b.notes : "",
             serviceWindow: normalizeServiceWindow(b.serviceWindow),
           }))
