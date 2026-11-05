@@ -34,6 +34,9 @@ Use `createModuleStore` from `src/lib/module-store.ts`. Every module owns one JS
 - Exception: Korean sentence practice is a local scratch sheet at
   `life:korean-practice-v1`. Keep prompts and answers out of cloud documents and
   Pusher sync. Korean weekly grades still use `korean/data.json`.
+- Exception: the heater schedule playground is local only at
+  `life:heater-playground-v1`. Keep its sample and saved experiments out of
+  `status/data.json`, Pusher sync, and the shared heater indicator.
 - Shared helpers: `loadJsonBlob` / `saveJsonBlob` in `src/lib/blob.functions.ts` (Supabase via Drizzle).
 - Savings keeps its own planner store so existing calc data still loads.
 - Compute stays on Vercel / the browser. Postgres is storage only — no Edge Functions.

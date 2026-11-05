@@ -12,7 +12,7 @@ export function StatusPage({ segments }: ModulePageProps) {
         <p className="mt-2 text-sm text-[var(--muted)]">Your home, weather, fasting, learning, watchlist, and notes in one place.</p>
       </div>
     </header>
-    {current === "electric-heater-schedule" && <HeaterStatus />}
+    {current === "electric-heater-schedule" && <HeaterStatus playground={segments[1] === "playground"} />}
     {current === "weather" && <WeatherStatus />}
     {current === "fasting" && <FastingStatus />}
   </div>;

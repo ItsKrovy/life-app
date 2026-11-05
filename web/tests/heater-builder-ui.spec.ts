@@ -10,6 +10,7 @@ async function fixture(context: BrowserContext, page: Page) {
   const state = {
     cloud: { ...defaultSchedule(), updatedAt: "2026-11-05T00:00:00Z", periods: [{ start: "07:00", end: "08:00" }] },
     writes: 0,
+    cloudUnavailable: false,
     beforeSave: null as (() => Promise<void>) | null,
   };
   await page.route("**/_serverFn/**", async route => {
@@ -23,7 +24,9 @@ async function fixture(context: BrowserContext, page: Page) {
     if (name.includes("getStorageStatus")) result = { blob: service, supabase: service, coordinator: service };
     else if (name.includes("getBlobStatus")) result = service;
     else if (name.includes("loadPlannerStateFromBlob")) result = { ok: true, envelope: null };
-    else if (name.includes("loadJsonBlob")) result = { ok: true, envelope: request?.data.pathname === "status/data.json" ? { data: state.cloud, updatedAt: state.cloud.updatedAt } : null };
+    else if (name.includes("loadJsonBlob")) result = request?.data.pathname === "status/data.json" && state.cloudUnavailable
+      ? { ok: false, error: "Cloud unavailable for fixture" }
+      : { ok: true, envelope: request?.data.pathname === "status/data.json" ? { data: state.cloud, updatedAt: state.cloud.updatedAt } : null };
     else if (name.includes("saveJsonBlob") && request?.data.pathname === "status/data.json") {
       state.writes++;
       const saved = request.data.value!;
@@ -166,4 +169,163 @@ test("cancel adopts an idle refresh and an in-flight save cannot erase the next 
   await expect(page.getByRole("list", { name: "Schedule sequence", exact: true })).toContainText("01:00–01:30");
   expect(state.cloud.periods).toEqual([{ start: "07:00", end: "09:30" }]);
   expect(state.writes).toBe(1);
+});
+
+test("playground previews and saves locally across reloads without changing the shared schedule", async ({ context, page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  const state = await fixture(context, page);
+  const shared = structuredClone(state.cloud);
+  const indicator = page.getByTitle("Based on your saved schedule");
+  const indicatorText = await indicator.textContent();
+  await page.getByRole("link", { name: "Playground", exact: true }).click();
+  const playground = page.getByRole("region", { name: "Heater schedule playground", exact: true });
+  const summary = playground.getByRole("region", { name: "Daily heater summary" }).locator("dd").first();
+  await expect(summary).toHaveText("2h 15min");
+  await expect(page.getByRole("button", { name: "Save schedule", exact: true })).toHaveCount(0);
+  await page.getByLabel("Range 1 OFF time").fill("02:00");
+  await expect(summary).toHaveText("2h 30min");
+  expect(await page.evaluate(() => localStorage.getItem("life:heater-playground-v1"))).toBeNull();
+  await page.getByRole("button", { name: "Save on this device", exact: true }).click();
+  await expect(page.getByText("Saved on this device only.", { exact: true })).toBeVisible();
+  await page.clock.runFor(600);
+  expect(state.writes).toBe(0);
+  expect(state.cloud).toEqual(shared);
+  await expect(indicator).toHaveText(indicatorText!);
+
+  await page.reload();
+  await expect(page.getByLabel("Range 1 OFF time")).toHaveValue("02:00");
+  await expect(summary).toHaveText("2h 30min");
+  // Reset is a draft change until explicitly saved.
+  await page.getByRole("button", { name: "Reset to sample", exact: true }).click();
+  await expect(page.getByLabel("Range 1 OFF time")).toHaveValue("01:45");
+  await page.reload();
+  await expect(page.getByLabel("Range 1 OFF time")).toHaveValue("02:00");
+
+  // The existing builder works here and updates the preview before saving.
+  await page.getByRole("button", { name: "Build with durations", exact: true }).click();
+  await page.getByRole("button", { name: "Add ON period", exact: true }).click();
+  await expect(summary).toHaveText("30min");
+  await page.getByRole("button", { name: "Save on this device", exact: true }).click();
+  await page.reload();
+  await expect(summary).toHaveText("30min");
+  await expect(page.getByLabel("Range 1 ON time")).toHaveValue("01:00");
+  await expect(page.getByLabel("Range 2 ON time")).toHaveCount(0);
+
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({ width, height: 1000 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: test.info().outputPath(`heater-playground-${width}.png`), fullPage: true });
+  }
+  await page.getByRole("link", { name: "Saved schedule", exact: true }).click();
+  await expect(page.getByLabel("Range 1 ON time")).toHaveValue("07:00");
+  await expect(page.getByLabel("Range 1 OFF time")).toHaveValue("08:00");
+  expect(state.writes).toBe(0);
+  expect(state.cloud).toEqual(shared);
+  expect(errors).toEqual([]);
+});
+
+test("playground keeps failed local saves editable and persists repeating cycles after retry", async ({ context, page }) => {
+  const state = await fixture(context, page);
+  await page.getByRole("link", { name: "Playground", exact: true }).click();
+  await expect(page.getByLabel("Range 1 ON time")).toHaveValue("01:00");
+  await page.evaluate(() => {
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === "life:heater-playground-v1") throw new DOMException("Quota exceeded", "QuotaExceededError");
+      setItem.call(this, key, value);
+    };
+    Object.assign(window, { restorePlaygroundStorage: () => { Storage.prototype.setItem = setItem; } });
+  });
+  await page.getByLabel("Schedule type").selectOption("repeat");
+  await page.getByLabel(/Known ON start time/).fill("2026-11-04T11:00");
+  await page.getByLabel("Stay OFF for (minutes)").fill("90");
+  await page.getByLabel("Stay ON for (minutes)").fill("30");
+  const summary = page.getByRole("region", { name: "Daily heater summary" }).locator("dd").first();
+  await expect(summary).toHaveText("6h");
+  await page.getByRole("button", { name: "Save on this device", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText("Could not save on this device");
+  await expect(page.getByLabel("Stay OFF for (minutes)")).toHaveValue("90");
+  await expect(page.getByText("Saved on this device only.", { exact: true })).toHaveCount(0);
+  expect(state.writes).toBe(0);
+  await page.evaluate(() => (window as unknown as { restorePlaygroundStorage: () => void }).restorePlaygroundStorage());
+  await page.getByRole("button", { name: "Save on this device", exact: true }).click();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(page.getByText("Saved on this device only.", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Schedule type")).toHaveValue("repeat");
+  await expect(page.getByLabel("Stay OFF for (minutes)")).toHaveValue("90");
+  await expect(summary).toHaveText("6h");
+  await page.getByLabel("Enable schedule").uncheck();
+  await expect(summary).toHaveText("0min");
+  await page.getByRole("button", { name: "Save on this device", exact: true }).click();
+  await page.reload();
+  await expect(page.getByLabel("Enable schedule")).not.toBeChecked();
+  await page.clock.runFor(600);
+  expect(state.writes).toBe(0);
+});
+
+test("all ten presets preview locally and the chosen preset survives a reload", async ({ context, page }) => {
+  const state = await fixture(context, page);
+  const shared = structuredClone(state.cloud);
+  await page.getByRole("link", { name: "Playground", exact: true }).click();
+  const summary = page.getByRole("region", { name: "Daily heater summary" }).locator("dd").first();
+  const presets = [
+    ["Gentle baseline", "6h"],
+    ["Spring level 1", "1h"], ["Spring level 2", "2h"], ["Spring level 3", "3h"],
+    ["Autumn level 1", "4h"], ["Autumn level 2", "6h"], ["Autumn level 3", "8h"],
+    ["Winter level 1", "12h"], ["Winter level 2", "16h"], ["Winter level 3", "18h"],
+  ];
+  await expect(page.getByRole("button", { name: /^Load (Gentle|Spring|Autumn|Winter)/ })).toHaveCount(10);
+  for (const [name, total] of presets) {
+    const load = page.getByRole("button", { name: `Load ${name}`, exact: true });
+    await load.click();
+    await expect(load).toHaveAttribute("aria-pressed", "true");
+    await expect(summary).toHaveText(total);
+    expect(await page.evaluate(() => localStorage.getItem("life:heater-playground-v1"))).toBeNull();
+  }
+  await page.getByRole("button", { name: "Save on this device", exact: true }).click();
+  await page.clock.runFor(600);
+  expect(state.writes).toBe(0);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Load Winter level 3", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(summary).toHaveText("18h");
+  const periods = page.getByText("View or edit 24 ON periods", { exact: true });
+  await expect(periods).toBeVisible();
+  await expect(page.getByLabel("Range 1 ON time")).not.toBeVisible();
+  await periods.click();
+  await expect(page.getByLabel("Range 1 ON time")).toBeVisible();
+  await periods.click();
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({ width, height: 1000 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: test.info().outputPath(`heater-presets-${width}.png`), fullPage: true });
+  }
+  await page.getByRole("button", { name: "Load Spring level 1", exact: true }).click();
+  await expect(summary).toHaveText("1h");
+  await page.reload();
+  await expect(summary).toHaveText("18h");
+  await page.getByRole("link", { name: "Saved schedule", exact: true }).click();
+  await expect(page.getByLabel("Range 1 OFF time")).toHaveValue("08:00");
+  expect(state.writes).toBe(0);
+  expect(state.cloud).toEqual(shared);
+});
+
+test("playground remains usable when cloud loading fails and its local data is corrupt", async ({ context, page }) => {
+  const state = await fixture(context, page);
+  state.cloudUnavailable = true;
+  await page.evaluate(() => {
+    localStorage.removeItem("life:status-v1");
+    localStorage.setItem("life:heater-playground-v1", "invalid json");
+  });
+  await page.goto("/status/electric-heater-schedule/playground");
+  await expect(page.getByRole("alert")).toContainText("Could not load the local playground");
+  await page.getByRole("button", { name: "Load Gentle baseline", exact: true }).click();
+  await page.getByRole("button", { name: "Save on this device", exact: true }).click();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(page.getByText("Saved on this device only.", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Load Gentle baseline", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("region", { name: "Daily heater summary" }).locator("dd").first()).toHaveText("6h");
+  expect(state.writes).toBe(0);
 });

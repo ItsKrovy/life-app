@@ -3,8 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { Flame } from "lucide-react";
 import { statusStore } from "./lib/store";
 import { heaterStatus } from "./lib/schedule";
-export function useHeaterStatus() {
-  const schedule = useSyncExternalStore(statusStore.subscribe, statusStore.get, statusStore.getServer);
+export function useHeaterClock() {
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
     const tick = () => setNow(Date.now());
@@ -13,6 +12,11 @@ export function useHeaterStatus() {
     window.addEventListener("focus", tick);
     return () => { clearInterval(timer); window.removeEventListener("focus", tick); };
   }, []);
+  return now;
+}
+export function useHeaterStatus() {
+  const schedule = useSyncExternalStore(statusStore.subscribe, statusStore.get, statusStore.getServer);
+  const now = useHeaterClock();
   return { schedule, status: heaterStatus(schedule, now ?? 0), now };
 }
 export function HeaterIndicator() {
