@@ -7,6 +7,8 @@ import {
   pgTable,
   text,
   timestamp,
+  unique,
+  index,
 } from "drizzle-orm/pg-core";
 
 
@@ -35,6 +37,35 @@ export const documentStorageControl = pgTable("document_storage_control", {
   id: integer("id").primaryKey(),
   mode: text("mode").notNull().default("legacy"),
 });
+
+/** Private delivery state, never synchronized to module documents or Pusher. */
+export const financeReportRuns = pgTable("finance_report_runs", {
+  id: text("id").primaryKey(),
+  recipient: text("recipient").notNull(),
+  dedupeKey: text("dedupe_key").notNull(),
+  revision: integer("revision").notNull(),
+  kind: text("kind").notNull(),
+  deliveryStatus: text("delivery_status").notNull().default("pending"),
+  leaseUntil: timestamp("lease_until", { withTimezone: true }),
+  nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  payload: jsonb("payload").notNull(),
+}, t => [unique().on(t.recipient, t.dedupeKey, t.revision)]);
+export const financeReportDispatchState = pgTable("finance_report_dispatch_state", {
+  recipient: text("recipient").primaryKey(), weekStart: text("week_start").notNull(),
+  activatedAt: timestamp("activated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+export const financeReportEvents = pgTable("finance_report_events", {
+  id: text("id").primaryKey(), emailId: text("email_id").notNull(), eventType: text("event_type").notNull(),
+  occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(), reportId: text("report_id"),
+  receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
+});
+export const financeReportAiUsage = pgTable("finance_report_ai_usage", {
+  id: text("id").primaryKey(), month: text("month").notNull(), model: text("model").notNull(),
+  reservedMicros: integer("reserved_micros").notNull(), chargedMicros: integer("charged_micros"),
+  status: text("status").notNull(), usage: jsonb("usage"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, t => [index("finance_report_ai_month").on(t.month)]);
 
 /** Binary uploads (exports, snapshots, statements). */
 export const files = pgTable("files", {

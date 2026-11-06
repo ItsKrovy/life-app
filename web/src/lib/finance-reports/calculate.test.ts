@@ -1,0 +1,61 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { calculateReport, minor } from "./calculate";
+import { expense, fixtureSources } from "./fixtures.test-helpers";
+import { reportPeriod } from "./periods";
+
+const now = new Date("2026-11-09T01:00:00Z");
+const weekly = reportPeriod("scheduled", now, "Asia/Ulaanbaatar");
+test("money retains hundredths, archive/live/SMS/bill identities deduplicate, cash never adds to purchases", () => {
+  const s = fixtureSources();
+  s.spend.expenses = [expense("same", "2026-11-03", 1.11, { smsKey: "sms-1" }), expense("bill", "2026-11-04", 2.22, { kind: "reserved", billOccurrenceId: '["b","2026-11-04"]' })];
+  s.spend.archives = [{ id: "a", archivedAt: now.toISOString(), expenses: [expense("same", "2026-11-03", 999), expense("duplicate", "2026-11-03", 1.11, { smsKey: "sms-1" })], revenue: s.spend.revenue, budget: s.spend.budget, loans: [], selfTax: s.spend.selfTax }];
+  s.spend.bankTransactions = [{ id: "sms-1", direction: "expense", amount: 1.11, balance: 100, date: "2026-11-03", occurredAt: "2026-11-03T01:00:00Z", recordedAt: "2026-11-03T01:00:00Z", note: "private sms" }];
+  s.bills!.payments = [{ id: "p", billId: "b", name: "Bill", amount: 2.22, dueDate: "2026-11-04", paidOn: "2026-11-04", nextDue: "2026-12-04" }];
+  const f = calculateReport(s, weekly, now);
+  assert.equal(f.totals.spending, 111); assert.equal(f.totals.essentialBills, 222);
+  assert.equal(f.totals.bankOutflows, 111); assert.equal(f.totals.bankOnlyOutflows, 0);
+  assert.equal(minor(0.1) + minor(0.2), 30);
+});
+test("refund cash and transfers retain separate dates and meanings", () => {
+  const s = fixtureSources();
+  s.spend.expenses = [expense("old", "2026-10-20", 100, { refundedAt: "2026-11-05T01:00:00Z", refundAmount: 80.51, refundReceivedOn: "2026-11-05" }),
+    expense("purchase", "2026-11-03", 40, { refundedAt: "2026-11-04T01:00:00Z" }),
+    expense("save", "2026-11-04", 10, { kind: "savings", category: "savings" }), expense("tax", "2026-11-04", 5, { kind: "self_tax" }),
+    expense("loan", "2026-11-04", 20, { kind: "loan" }), expense("bet", "2026-11-04", 30, { bet: { odds: 2, status: "won", updatedAt: "2026-11-04T02:00:00Z" } })];
+  const f = calculateReport(s, weekly, now);
+  assert.equal(f.totals.spending, 4000); assert.equal(f.totals.refunds, 8051);
+  assert.equal(f.totals.savingsTransfers, 1000); assert.equal(f.totals.selfTax, 500);
+  assert.equal(f.totals.loanPayments, 2000); assert.equal(f.totals.betting, 3000);
+  assert.ok(f.warnings.some(w => w.includes("older refunds")));
+});
+test("manual overview includes today through the captured cutoff but comparisons use completed days", () => {
+  const s = fixtureSources(), cutoff = new Date("2026-11-07T07:00:00Z");
+  s.spend.expenses = [expense("old", "2026-10-31", 10), expense("today", "2026-11-07", 100), expense("future", "2026-11-07", 999, { createdAt: "2026-11-07T08:00:00Z" })];
+  const f = calculateReport(s, reportPeriod("manual", cutoff, "Asia/Ulaanbaatar"), cutoff);
+  assert.equal(f.totals.spending, 11000); assert.equal(f.completed.spending, 1000); assert.equal(f.today!.spending, 10000);
+  assert.equal(f.comparisons.previous.change, 1000); assert.equal(f.comparisons.previous.percent, null);
+  assert.equal(f.comparisons.previous.baseline, "new_spending");
+});
+test("missing history, missing optional documents, changed budgets and stale balances are explicit", () => {
+  const s = fixtureSources();
+  s.spend.revenue.spendFrom = "2026-11-05"; s.spend.budget.updatedAt = "2026-11-08T00:00:00Z";
+  s.savings = null; s.bills = null;
+  const f = calculateReport(s, weekly, now);
+  assert.equal(f.assessment, "insufficient_data"); assert.equal(f.comparisons.previous.available, false);
+  assert.equal(f.totals.deposits, null); assert.equal(f.totals.budget, null);
+  assert.equal(f.balance.change, null); assert.equal(f.current.runwayDays, null);
+});
+test("savings source IDs deduplicate deposits and current principal is never projected into old periods", () => {
+  const s = fixtureSources();
+  s.savings!.balance = 999999; s.savings!.accrualOpeningBalance = undefined;
+  s.savings!.depositHistory = [{ id: "a", sourceId: "source-1", amount: 12.34, date: "2026-11-04" }, { id: "b", sourceId: "source-1", amount: 12.34, date: "2026-11-04" }, { id: "c", amount: 5.67, date: "2026-11-04", reminderKind: "interest" }];
+  const f = calculateReport(s, weekly, now);
+  assert.equal(f.totals.deposits, 1234); assert.equal(f.totals.creditedInterest, 567); assert.equal(f.savings.opening, null);
+});
+test("recorded bill payment uses actual MNT paid, not its earlier FX estimate", () => {
+  const s = fixtureSources();
+  s.bills!.payments = [{ id: "foreign-paid", billId: "usd-bill", name: "Bill", amount: 73000, dueDate: "2026-11-04", paidOn: "2026-11-04", nextDue: "2026-12-04",
+    conversion: { originalAmount: 20, originalCurrency: "USD", convertedAmount: 72000, convertedCurrency: "MNT", exchangeRate: "3600", exchangeRateDate: "2026-11-03", exchangeRateProvider: "golomt", exchangeRateType: "non_cash_sell" } }];
+  assert.equal(calculateReport(s, weekly, now).totals.essentialBills, 7300000);
+});

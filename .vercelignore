@@ -1,7 +1,8 @@
 # The Vercel project's Root Directory is web, so deploy from the repository root.
 # Keep local credentials, recovery copies, and other apps out of the upload.
-mobile/
-storage-coordinator/
+/mobile/
+/desktop/
+/storage-coordinator/
 bug/
 **/.env
 **/.env.*
@@ -14,3 +15,6 @@ bug/
 **/dist/
 web/test-results/
 web/playwright-report/
+web/.finance-report-preview/
+**/.finance-report-preview/**
+/mail-design.html

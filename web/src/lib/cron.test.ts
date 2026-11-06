@@ -83,7 +83,13 @@ const { crons } = JSON.parse(
 );
 checks.push([
   "Vercel invokes the existing endpoint once daily at 00:00 UTC (08:00 Ulaanbaatar)",
-  crons.length === 1 && crons[0].path === "/api/cj" && crons[0].schedule === "0 0 * * *",
+  crons.filter((c: { path: string }) => c.path === "/api/cj").length === 1 &&
+    crons.find((c: { path: string }) => c.path === "/api/cj")?.schedule === "0 0 * * *",
+]);
+checks.push([
+  "Finance email dispatcher runs independently once daily at 01:00 UTC",
+  crons.filter((c: { path: string }) => c.path === "/api/reports/dispatch").length === 1 &&
+    crons.find((c: { path: string }) => c.path === "/api/reports/dispatch")?.schedule === "0 1 * * *",
 ]);
 // The scheduler's whole hour must be accepted, including month/year boundaries.
 for (const date of ["2026-01-01", "2026-10-01", "2026-12-31"]) {

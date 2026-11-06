@@ -10,6 +10,42 @@ import life.android.AppContainer
 import life.android.data.DEFAULT_BASE_URL
 
 class LifeViewModel(private val container: AppContainer) : ViewModel() {
+    private val _emailPending = MutableStateFlow(false)
+    val emailPending: StateFlow<Boolean> = _emailPending.asStateFlow()
+    private val _emailMessage = MutableStateFlow("")
+    val emailMessage: StateFlow<String> = _emailMessage.asStateFlow()
+    val emailHasRequest: Boolean get() = container.prefs.financeEmailRequest != null
+
+    fun emailOverview() {
+        if (_emailPending.value) return
+        _emailPending.value = true
+        viewModelScope.launch {
+            try {
+                val secret = container.secrets.get() ?: throw IllegalStateException("Sign in with your mobile secret first")
+                val requestId = container.prefs.financeEmailRequest ?: java.util.UUID.randomUUID().toString().also {
+                    container.prefs.financeEmailRequest = it
+                }
+                val reportId = container.prefs.financeEmailReportId
+                _emailMessage.value = "Preparing your overview…"
+                val report = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    life.android.data.FinanceReportApi().request(container.prefs.baseUrl, secret, requestId, reportId).getOrThrow()
+                }
+                container.prefs.financeEmailReportId = report.id
+                _emailMessage.value = when (report.deliveryStatus) {
+                    "accepted", "delivered" -> {
+                        container.prefs.financeEmailRequest = null
+                        container.prefs.financeEmailReportId = null
+                        if (report.deliveryStatus == "delivered") "Overview delivered to your email." else "Overview accepted for email delivery."
+                    }
+                    "bounced", "failed" -> "The saved report needs a delivery check before another send."
+                    else -> if (report.lastError == "provider_reconciliation_required") "The saved report needs a provider delivery check." else "Request saved. Retry to resume the same report; daily recovery will also retry."
+                }
+            } catch (error: Exception) {
+                if (error is kotlinx.coroutines.CancellationException) throw error
+                _emailMessage.value = error.message ?: "Request interrupted. Retry safely with the same request."
+            } finally { _emailPending.value = false }
+        }
+    }
     val state = container.repository.state
     val toast = container.repository.toast
     val refreshing = container.repository.refreshing

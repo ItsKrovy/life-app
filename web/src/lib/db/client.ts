@@ -1,6 +1,7 @@
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import * as schema from "./schema";
+import { FINANCE_REPORT_SCHEMA_SQL } from "../finance-reports/schema";
 
 const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS exchange_rates (
@@ -41,6 +42,7 @@ CREATE TABLE IF NOT EXISTS files (
   size integer NOT NULL,
   uploaded_at timestamptz NOT NULL DEFAULT now()
 );
+${FINANCE_REPORT_SCHEMA_SQL}
 `;
 
 export function databaseUrl(): string | undefined {

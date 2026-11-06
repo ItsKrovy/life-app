@@ -6,6 +6,14 @@ import life.android.sms.SmsSenderFilter
 class PrefsStore(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("life_prefs", Context.MODE_PRIVATE)
 
+    var financeEmailRequest: String?
+        get() = prefs.getString("finance_email_request_v1", null)
+        set(value) { prefs.edit().putString("finance_email_request_v1", value).commit() }
+
+    var financeEmailReportId: String?
+        get() = prefs.getString("finance_email_report_id_v1", null)
+        set(value) { prefs.edit().putString("finance_email_report_id_v1", value).commit() }
+
     var baseUrl: String
         get() = prefs.getString(BASE_URL, DEFAULT_BASE_URL)?.trim()?.ifEmpty { DEFAULT_BASE_URL } ?: DEFAULT_BASE_URL
         set(value) {

@@ -76,6 +76,10 @@ fun SpendScreen(
     refreshing: Boolean,
     onRefresh: () -> Unit,
     onOpenActivity: () -> Unit,
+    emailPending: Boolean = false,
+    emailMessage: String = "",
+    emailHasRequest: Boolean = false,
+    onEmailOverview: () -> Unit = {},
 ) {
     val spend = snapshot.spend
     val currency = snapshot.currency
@@ -95,6 +99,13 @@ fun SpendScreen(
                     Text("Daily pace", color = colors.text, fontSize = 28.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp)
                 }
                 TextButton(onClick = onOpenActivity) { Text("Transactions", color = colors.accent) }
+            }
+
+            LifeCard {
+                TextButton(onClick = onEmailOverview, enabled = !emailPending) {
+                    Text(if (emailPending) "Preparing email…" else if (emailHasRequest) "Retry email request" else "Email overview now", color = colors.accent)
+                }
+                Muted(emailMessage.ifBlank { "Last week's same weekday through now, emailed to your configured inbox." })
             }
 
             SegmentedTabs(

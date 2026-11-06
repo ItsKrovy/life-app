@@ -24,6 +24,6 @@ export default defineConfig({
       srcDirectory: "src",
     }),
     viteReact(),
-    nitro(),
+    nitro({ vercel: { functionRules: { "/api/reports/**": { maxDuration: 300 } } } }),
   ],
 });

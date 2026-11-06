@@ -288,7 +288,14 @@ private fun MainShell(
                         onOpenSavings = { vm.openTab("savings") },
                         onOpenActivity = { vm.openTab("activity") },
                     )
-                    "spend" -> SpendScreen(snapshot, refreshing, vm::refresh) { vm.openTab("activity") }
+                    "spend" -> {
+                        val emailPending by vm.emailPending.collectAsStateWithLifecycle()
+                        val emailMessage by vm.emailMessage.collectAsStateWithLifecycle()
+                        SpendScreen(snapshot, refreshing, vm::refresh,
+                            onOpenActivity = { vm.openTab("activity") },
+                            emailPending = emailPending, emailMessage = emailMessage,
+                            emailHasRequest = vm.emailHasRequest, onEmailOverview = vm::emailOverview)
+                    }
                     "activity" -> ActivityScreen(
                         snapshot, highlightedIds, refreshing, vm::refresh, vm::clearHighlights,
                     )

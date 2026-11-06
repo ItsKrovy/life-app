@@ -21,6 +21,14 @@ import { Route as HubModuleIndexRouteImport } from './routes/_hub/$module/index'
 import { Route as HubModuleSplatRouteImport } from './routes/_hub/$module/$'
 import { Route as ApiBlobDownloadRouteImport } from './routes/api/blob/download'
 import { Route as ApiKoreanOperationRouteImport } from './routes/api/korean/operation'
+import { Route as ApiReportsCorrectRouteImport } from './routes/api/reports/correct'
+import { Route as ApiReportsDispatchRouteImport } from './routes/api/reports/dispatch'
+import { Route as ApiReportsPreviewRouteImport } from './routes/api/reports/preview'
+import { Route as ApiReportsReconcileRouteImport } from './routes/api/reports/reconcile'
+import { Route as ApiReportsRequestRouteImport } from './routes/api/reports/request'
+import { Route as ApiReportsRetryRouteImport } from './routes/api/reports/retry'
+import { Route as ApiReportsStatusRouteImport } from './routes/api/reports/status'
+import { Route as ApiReportsWebhookRouteImport } from './routes/api/reports/webhook'
 
 const HubRoute = HubRouteImport.update({
   id: '/_hub',
@@ -81,6 +89,46 @@ const ApiKoreanOperationRoute = ApiKoreanOperationRouteImport.update({
   path: '/api/korean/operation',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiReportsCorrectRoute = ApiReportsCorrectRouteImport.update({
+  id: '/api/reports/correct',
+  path: '/api/reports/correct',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiReportsDispatchRoute = ApiReportsDispatchRouteImport.update({
+  id: '/api/reports/dispatch',
+  path: '/api/reports/dispatch',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiReportsPreviewRoute = ApiReportsPreviewRouteImport.update({
+  id: '/api/reports/preview',
+  path: '/api/reports/preview',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiReportsReconcileRoute = ApiReportsReconcileRouteImport.update({
+  id: '/api/reports/reconcile',
+  path: '/api/reports/reconcile',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiReportsRequestRoute = ApiReportsRequestRouteImport.update({
+  id: '/api/reports/request',
+  path: '/api/reports/request',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiReportsRetryRoute = ApiReportsRetryRouteImport.update({
+  id: '/api/reports/retry',
+  path: '/api/reports/retry',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiReportsStatusRoute = ApiReportsStatusRouteImport.update({
+  id: '/api/reports/status',
+  path: '/api/reports/status',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiReportsWebhookRoute = ApiReportsWebhookRouteImport.update({
+  id: '/api/reports/webhook',
+  path: '/api/reports/webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof HubIndexRoute
@@ -93,6 +141,14 @@ export interface FileRoutesByFullPath {
   '/$module/$': typeof HubModuleSplatRoute
   '/api/blob/download': typeof ApiBlobDownloadRoute
   '/api/korean/operation': typeof ApiKoreanOperationRoute
+  '/api/reports/correct': typeof ApiReportsCorrectRoute
+  '/api/reports/dispatch': typeof ApiReportsDispatchRoute
+  '/api/reports/preview': typeof ApiReportsPreviewRoute
+  '/api/reports/reconcile': typeof ApiReportsReconcileRoute
+  '/api/reports/request': typeof ApiReportsRequestRoute
+  '/api/reports/retry': typeof ApiReportsRetryRoute
+  '/api/reports/status': typeof ApiReportsStatusRoute
+  '/api/reports/webhook': typeof ApiReportsWebhookRoute
   '/$module/': typeof HubModuleIndexRoute
 }
 export interface FileRoutesByTo {
@@ -105,6 +161,14 @@ export interface FileRoutesByTo {
   '/$module/$': typeof HubModuleSplatRoute
   '/api/blob/download': typeof ApiBlobDownloadRoute
   '/api/korean/operation': typeof ApiKoreanOperationRoute
+  '/api/reports/correct': typeof ApiReportsCorrectRoute
+  '/api/reports/dispatch': typeof ApiReportsDispatchRoute
+  '/api/reports/preview': typeof ApiReportsPreviewRoute
+  '/api/reports/reconcile': typeof ApiReportsReconcileRoute
+  '/api/reports/request': typeof ApiReportsRequestRoute
+  '/api/reports/retry': typeof ApiReportsRetryRoute
+  '/api/reports/status': typeof ApiReportsStatusRoute
+  '/api/reports/webhook': typeof ApiReportsWebhookRoute
   '/$module': typeof HubModuleIndexRoute
 }
 export interface FileRoutesById {
@@ -120,6 +184,14 @@ export interface FileRoutesById {
   '/_hub/$module/$': typeof HubModuleSplatRoute
   '/api/blob/download': typeof ApiBlobDownloadRoute
   '/api/korean/operation': typeof ApiKoreanOperationRoute
+  '/api/reports/correct': typeof ApiReportsCorrectRoute
+  '/api/reports/dispatch': typeof ApiReportsDispatchRoute
+  '/api/reports/preview': typeof ApiReportsPreviewRoute
+  '/api/reports/reconcile': typeof ApiReportsReconcileRoute
+  '/api/reports/request': typeof ApiReportsRequestRoute
+  '/api/reports/retry': typeof ApiReportsRetryRoute
+  '/api/reports/status': typeof ApiReportsStatusRoute
+  '/api/reports/webhook': typeof ApiReportsWebhookRoute
   '/_hub/$module/': typeof HubModuleIndexRoute
 }
 export interface FileRouteTypes {
@@ -135,6 +207,14 @@ export interface FileRouteTypes {
     | '/$module/$'
     | '/api/blob/download'
     | '/api/korean/operation'
+    | '/api/reports/correct'
+    | '/api/reports/dispatch'
+    | '/api/reports/preview'
+    | '/api/reports/reconcile'
+    | '/api/reports/request'
+    | '/api/reports/retry'
+    | '/api/reports/status'
+    | '/api/reports/webhook'
     | '/$module/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -147,6 +227,14 @@ export interface FileRouteTypes {
     | '/$module/$'
     | '/api/blob/download'
     | '/api/korean/operation'
+    | '/api/reports/correct'
+    | '/api/reports/dispatch'
+    | '/api/reports/preview'
+    | '/api/reports/reconcile'
+    | '/api/reports/request'
+    | '/api/reports/retry'
+    | '/api/reports/status'
+    | '/api/reports/webhook'
     | '/$module'
   id:
     | '__root__'
@@ -161,6 +249,14 @@ export interface FileRouteTypes {
     | '/_hub/$module/$'
     | '/api/blob/download'
     | '/api/korean/operation'
+    | '/api/reports/correct'
+    | '/api/reports/dispatch'
+    | '/api/reports/preview'
+    | '/api/reports/reconcile'
+    | '/api/reports/request'
+    | '/api/reports/retry'
+    | '/api/reports/status'
+    | '/api/reports/webhook'
     | '/_hub/$module/'
   fileRoutesById: FileRoutesById
 }
@@ -173,6 +269,14 @@ export interface RootRouteChildren {
   ApiIndexRoute: typeof ApiIndexRoute
   ApiBlobDownloadRoute: typeof ApiBlobDownloadRoute
   ApiKoreanOperationRoute: typeof ApiKoreanOperationRoute
+  ApiReportsCorrectRoute: typeof ApiReportsCorrectRoute
+  ApiReportsDispatchRoute: typeof ApiReportsDispatchRoute
+  ApiReportsPreviewRoute: typeof ApiReportsPreviewRoute
+  ApiReportsReconcileRoute: typeof ApiReportsReconcileRoute
+  ApiReportsRequestRoute: typeof ApiReportsRequestRoute
+  ApiReportsRetryRoute: typeof ApiReportsRetryRoute
+  ApiReportsStatusRoute: typeof ApiReportsStatusRoute
+  ApiReportsWebhookRoute: typeof ApiReportsWebhookRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -261,6 +365,62 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiKoreanOperationRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/reports/correct': {
+      id: '/api/reports/correct'
+      path: '/api/reports/correct'
+      fullPath: '/api/reports/correct'
+      preLoaderRoute: typeof ApiReportsCorrectRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/reports/dispatch': {
+      id: '/api/reports/dispatch'
+      path: '/api/reports/dispatch'
+      fullPath: '/api/reports/dispatch'
+      preLoaderRoute: typeof ApiReportsDispatchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/reports/preview': {
+      id: '/api/reports/preview'
+      path: '/api/reports/preview'
+      fullPath: '/api/reports/preview'
+      preLoaderRoute: typeof ApiReportsPreviewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/reports/reconcile': {
+      id: '/api/reports/reconcile'
+      path: '/api/reports/reconcile'
+      fullPath: '/api/reports/reconcile'
+      preLoaderRoute: typeof ApiReportsReconcileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/reports/request': {
+      id: '/api/reports/request'
+      path: '/api/reports/request'
+      fullPath: '/api/reports/request'
+      preLoaderRoute: typeof ApiReportsRequestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/reports/retry': {
+      id: '/api/reports/retry'
+      path: '/api/reports/retry'
+      fullPath: '/api/reports/retry'
+      preLoaderRoute: typeof ApiReportsRetryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/reports/status': {
+      id: '/api/reports/status'
+      path: '/api/reports/status'
+      fullPath: '/api/reports/status'
+      preLoaderRoute: typeof ApiReportsStatusRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/reports/webhook': {
+      id: '/api/reports/webhook'
+      path: '/api/reports/webhook'
+      fullPath: '/api/reports/webhook'
+      preLoaderRoute: typeof ApiReportsWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -299,6 +459,14 @@ const rootRouteChildren: RootRouteChildren = {
   ApiIndexRoute: ApiIndexRoute,
   ApiBlobDownloadRoute: ApiBlobDownloadRoute,
   ApiKoreanOperationRoute: ApiKoreanOperationRoute,
+  ApiReportsCorrectRoute: ApiReportsCorrectRoute,
+  ApiReportsDispatchRoute: ApiReportsDispatchRoute,
+  ApiReportsPreviewRoute: ApiReportsPreviewRoute,
+  ApiReportsReconcileRoute: ApiReportsReconcileRoute,
+  ApiReportsRequestRoute: ApiReportsRequestRoute,
+  ApiReportsRetryRoute: ApiReportsRetryRoute,
+  ApiReportsStatusRoute: ApiReportsStatusRoute,
+  ApiReportsWebhookRoute: ApiReportsWebhookRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

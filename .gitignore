@@ -27,3 +27,4 @@ desktop/src-tauri/target/
 desktop/src-tauri/gen/
 desktop/dist/
 desktop/.build-tools/
+web/.finance-report-preview/

@@ -16,7 +16,8 @@
     "migrate:coordinator": "npx tsx --env-file=.env scripts/migrate-coordinator.ts",
     "typecheck": "tsc --noEmit",
     "test": "node scripts/run-tests.mjs",
-    "test:korean-ui": "playwright test"
+    "test:korean-ui": "playwright test",
+    "reports:preview": "node --env-file=.env --import tsx scripts/preview-finance-report.ts"
   },
   "dependencies": {
     "@fontsource-variable/noto-sans-kr": "^5.3.1",
