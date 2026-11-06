@@ -4,6 +4,7 @@ import { subscriptionsStore } from "@/modules/subscriptions/lib/store";
 import { useEstimates } from "@/modules/subscriptions/lib/use-estimates";
 import { SpendPreview } from "../components/SpendPreview";
 import { BalanceCalendar } from "../components/BalanceCalendar";
+import { BetTracker } from "../components/BetTracker";
 import { useAppData } from "../hooks/useFinance";
 import { survivalWithBillHold } from "../lib/bill-hold";
 import { DEFAULT_PAYDAY } from "../types";
@@ -33,6 +34,7 @@ export function SpendPreviewPage() {
           <p className="v2-page-description">Explore spending plans, review daily balances, and estimate your take-home salary.</p>
         </div>
       </header>
+      <BetTracker overview />
       <SpendPreview
         expenses={expenses}
         revenue={revenue}

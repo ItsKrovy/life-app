@@ -1,6 +1,7 @@
 import { Archive } from 'lucide-react'
 import { useMemo } from 'react'
 import { format, parseISO } from 'date-fns'
+import { EmailOverview } from '@/modules/finance/email-overview'
 import { Collapsible } from '../components/Collapsible'
 import { ExpenseList } from '../components/ExpenseList'
 import { SelfTaxCard } from '../components/SelfTaxCard'
@@ -43,9 +44,12 @@ export function ExpensesPage() {
   return (
     <div className="page">
       <header className="page-header">
-        <div>
-          <p className="eyebrow">History</p>
-          <h1>Transactions</h1>
+        <div className="flex w-full flex-wrap items-center justify-between gap-4">
+          <div>
+            <p className="eyebrow">History</p>
+            <h1>Transactions</h1>
+          </div>
+          <EmailOverview />
         </div>
         <div className="header-stats">
           <div className="header-stat"><span className="muted">Money in · bank SMS</span><strong>{formatMoney(incomeTotal, currency, { precise: true })}</strong></div>

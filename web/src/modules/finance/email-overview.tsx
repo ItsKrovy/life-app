@@ -28,7 +28,7 @@ export function EmailOverview() {
   }, []);
 
   async function send() {
-    if (busy.current) return;
+    if (busy.current || !window.confirm("Are you sure?")) return;
     busy.current = true; setPending(true); setMessage("Preparing your overview…");
     const current = request.current ?? { requestId: crypto.randomUUID() };
     request.current = current;
@@ -58,7 +58,7 @@ export function EmailOverview() {
     finally { busy.current = false; setPending(false); }
   }
 
-  return <div className="px-4 py-3 text-sm">
+  return <div className="ml-auto min-w-0 max-w-xs text-right text-sm">
     <button type="button" onClick={send} disabled={pending || enabled !== true} className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 font-medium disabled:opacity-50">
       <Mail size={16} aria-hidden="true" />{pending ? "Preparing email…" : retrying ? "Retry email request" : "Email overview now"}
     </button>
