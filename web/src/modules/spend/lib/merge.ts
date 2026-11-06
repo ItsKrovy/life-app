@@ -214,6 +214,7 @@ export function mergeAppData(args: MergeArgs<AppData>): AppData {
     // share those increments, so adding their deltas would count them twice.
     missingAmounts: Math.max(base?.missingAmounts ?? 0, local.missingAmounts ?? 0, remote.missingAmounts ?? 0),
     expenses,
+    incomeBetFlags: mergeById(base?.incomeBetFlags ?? null, local.incomeBetFlags ?? [], remote.incomeBetFlags ?? [], newer),
     // Bank receipts are immutable server records; an older/offline client cannot delete them.
     bankTransactions: normalizeBankTransactions([
       ...(base?.bankTransactions ?? []), ...(local.bankTransactions ?? []), ...(remote.bankTransactions ?? []),

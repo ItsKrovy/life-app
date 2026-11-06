@@ -99,6 +99,10 @@ export function normalizeAppData(raw: unknown): AppData {
         : 0,
     expenses,
     bankTransactions,
+    incomeBetFlags: Array.isArray(data.incomeBetFlags) ? data.incomeBetFlags.filter((flag) =>
+      flag && typeof flag.id === 'string' && flag.id && typeof flag.flagged === 'boolean' &&
+      typeof flag.updatedAt === 'string' && Number.isFinite(Date.parse(flag.updatedAt)),
+    ).map(({ id, flagged, updatedAt }) => ({ id, flagged, updatedAt })) : [],
     dailyBalances: normalizeDailyBalances(data.dailyBalances),
     budget: {
       dailyLimit,

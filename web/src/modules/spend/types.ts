@@ -240,6 +240,8 @@ export interface AppData {
   /** Lifetime unlogged deductions discovered when reconciling bank SMS balances. */
   missingAmounts: number
   expenses: Expense[]
+  /** User labels are separate from immutable bank receipts. False retains an unflag revision for sync. */
+  incomeBetFlags?: { id: string; flagged: boolean; updatedAt: string }[]
   bankTransactions?: BankTransaction[]
   dailyBalances?: DailyBankBalance[]
   budget: Budget

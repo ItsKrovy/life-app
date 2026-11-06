@@ -19,6 +19,8 @@ import {
 import { transactionRows } from '../lib/bank-ledger'
 import { formatMoney } from '../lib/format'
 import {
+  useAppData,
+  useSetIncomeBetFlag,
   useDeleteExpense,
   useMarkExpenseAsSavings,
   useSelfTax,
@@ -49,6 +51,10 @@ export function ExpenseList({
   transactions,
   editableIds,
 }: ExpenseListProps) {
+  const { data: appData } = useAppData()
+  const incomeBetFlags = appData?.incomeBetFlags
+  const setIncomeBetFlag = useSetIncomeBetFlag()
+  const [incomeBetError, setIncomeBetError] = useState('')
   const del = useDeleteExpense()
   const markAsSavings = useMarkExpenseAsSavings()
   const setRefunded = useSetExpenseRefunded()
@@ -73,7 +79,7 @@ export function ExpenseList({
       ? selfTaxOnAmount(pendingDelete.taxedAmount, selfTax.rate)
       : 0
 
-  const rows = useMemo(() => transactionRows(expenses, transactions ?? []), [expenses, transactions])
+  const rows = useMemo(() => transactionRows(expenses, transactions ?? [], incomeBetFlags), [expenses, transactions, incomeBetFlags])
   const filtered = useMemo(() => {
     let list = rows
     if (category !== 'all') {
@@ -86,7 +92,7 @@ export function ExpenseList({
       list = list.filter(
         (e) =>
           e.note.toLowerCase().includes(q) ||
-          (e.bank?.direction === 'income' ? 'income' : getCategory(e.category).label.toLowerCase()).includes(q),
+          (e.bank?.direction === 'income' ? `income${e.betIncome ? ' bet betting' : ''}` : getCategory(e.category).label.toLowerCase()).includes(q),
       )
     }
     if (limit) list = list.slice(0, limit)
@@ -103,6 +109,7 @@ export function ExpenseList({
 
   return (
     <div className="expense-list-wrap">
+      {incomeBetError && <p role="alert">{incomeBetError}</p>}
       {showFilters && (
         <div className="list-filters">
           <input
@@ -155,6 +162,7 @@ export function ExpenseList({
             const loanPayment = isLoanPaymentExpense(e)
             const refunded = isRefundedExpense(e)
             const recovered = isRecoveryIncome(e)
+            const incomeBetEditable = !readOnly && income && Boolean(e.bank)
             const recoveryEditable = !readOnly && income && (!recovered || !editableIds || editableIds.has(e.id))
             return (
               <li
@@ -165,7 +173,7 @@ export function ExpenseList({
                   selfTax && 'self-tax',
                   refunded && 'refunded',
                   recovered && 'recovered',
-                  rowReadOnly && !recoveryEditable && 'read-only',
+                  rowReadOnly && !recoveryEditable && !incomeBetEditable && 'read-only',
                 )}
               >
                 <div
@@ -177,6 +185,7 @@ export function ExpenseList({
                 <div className="expense-meta">
                   <div className="expense-title">
                     {e.note || cat.label}
+                    {e.betIncome && <span className="self-tax-badge">Bet income</span>}
                     {e.bet && <span className="self-tax-badge">Bet · {e.bet.status} · {e.bet.odds}</span>}
                     {income && <span className="savings-badge">Income</span>}
                     {refunded && <span className="refund-badge">Refunded</span>}
@@ -217,10 +226,18 @@ export function ExpenseList({
                 <div className="expense-amount">
                   {income ? '+' : transactions ? '−' : ''}{formatMoney(e.bank?.amount ?? e.amount, currency, { precise: Boolean(e.bank) })}
                 </div>
-                {(!rowReadOnly || recoveryEditable) && (
+                {(!rowReadOnly || recoveryEditable || incomeBetEditable) && (
                   <ExpenseActionsMenu label={e.note || cat.label} open={openActionsId === e.id}
                     onOpenChange={(open) => setOpenActionsId(open ? e.id : null)}>
                     {!rowReadOnly && canFlagBet(e) && <button type="button" onClick={() => setBetExpenseId(e.id)}>{e.bet ? 'Edit bet / outcome' : 'Flag as bet'}</button>}
+                    {incomeBetEditable && e.bank && <button type="button" role="switch" aria-checked={Boolean(e.betIncome)}
+                      disabled={setIncomeBetFlag.isPending}
+                      title="Label this income for reference only. Does not change any totals or bet outcomes."
+                      onClick={() => {
+                        setIncomeBetError('')
+                        void setIncomeBetFlag.mutateAsync({ transactionId: e.bank!.id, flagged: !e.betIncome })
+                          .catch((err) => setIncomeBetError(err instanceof Error ? err.message : 'Unable to save income label.'))
+                      }}>{e.betIncome ? 'Remove bet income flag' : 'Flag as bet income'}</button>}
                     {recoveryEditable && e.bank && (
                       <button type="button" role="switch" aria-checked={recovered}
                         aria-label="Recover" className="expense-recover-action"

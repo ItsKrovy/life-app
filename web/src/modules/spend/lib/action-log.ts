@@ -520,6 +520,19 @@ export function diffActionLogs(
   const cycleCtx = { at, source, cycleId: nextCycleId };
 
   const previousBankIds = new Set((prev.bankTransactions ?? []).map(row => row.id));
+  const previousIncomeFlags = new Map((prev.incomeBetFlags ?? []).map((flag) => [flag.id, flag]));
+  for (const flag of next.incomeBetFlags ?? []) {
+    if (Boolean(previousIncomeFlags.get(flag.id)?.flagged) === flag.flagged) continue;
+    const receipt = next.bankTransactions?.find((row) => row.id === flag.id && row.direction === 'income');
+    if (!receipt) continue;
+    logs.push(entry({
+      id: `income-bet-label:${flag.id}:${flag.flagged}:${flag.updatedAt}`,
+      at: flag.updatedAt, source, cycleId: nextCycleId, type: 'expense_updated',
+      title: flag.flagged ? 'Income flagged as bet' : 'Bet income flag removed',
+      detail: `${receipt.note || 'Income'} · Label only`,
+      amounts: {}, meta: { smsKey: receipt.id, date: receipt.date, direction: receipt.direction },
+    }));
+  }
   const expenseSmsKeys = new Set(next.expenses.map(row => row.smsKey));
   for (const transaction of next.bankTransactions ?? []) {
     if (previousBankIds.has(transaction.id)) continue;

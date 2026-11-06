@@ -1,3 +1,4 @@
+import { setIncomeBetFlag } from '../lib/income-bet';
 import { format, startOfDay } from "date-fns";
 import { useCallback, useRef, useState, useSyncExternalStore } from "react";
 import type {
@@ -230,6 +231,12 @@ export function useSetExpenseRefunded() {
       ? recordExpenseRefund(data, id, amount ?? NaN)
       : setExpenseRefunded(data, id, false));
     return id;
+  });
+}
+
+export function useSetIncomeBetFlag() {
+  return useStoreMutation(async ({ transactionId, flagged }: { transactionId: string; flagged: boolean }) => {
+    await updateAppData((data) => setIncomeBetFlag(data, transactionId, flagged));
   });
 }
 

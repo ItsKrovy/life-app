@@ -81,10 +81,11 @@ export function bankBalanceOn(data: AppData, date: string): DailyBankBalance | n
   return (data.dailyBalances ?? []).find(row => row.id <= date) ?? null
 }
 
-export type TransactionRow = Expense & { bank?: BankTransaction; bankOnly?: boolean }
+export type TransactionRow = Expense & { bank?: BankTransaction; bankOnly?: boolean; betIncome?: boolean }
 
 /** Join bank receipts to editable spending rows without showing a debit twice. */
-export function transactionRows(expenses: Expense[], transactions: BankTransaction[]): TransactionRow[] {
+export function transactionRows(expenses: Expense[], transactions: BankTransaction[], flags: AppData['incomeBetFlags'] = []): TransactionRow[] {
+  const flaggedIncome = new Set(flags.filter((flag) => flag.flagged).map((flag) => flag.id))
   const bySms = new Map(expenses.filter(row => row.smsKey).map(row => [row.smsKey!, row]))
   const bankKeys = new Set(transactions.map(row => row.id))
   return [
@@ -93,7 +94,7 @@ export function transactionRows(expenses: Expense[], transactions: BankTransacti
       const expense = bank.direction === 'expense' || (match && isRecoveryIncome(match)) ? match : undefined
       return { ...(expense ?? { id: bank.id, amount: bank.amount, category: 'other' as const,
         note: bank.note, date: bank.date, createdAt: bank.occurredAt }),
-        bank, bankOnly: !expense }
+        bank, bankOnly: !expense, betIncome: bank.direction === 'income' && flaggedIncome.has(bank.id) }
     }),
     ...expenses.filter(row => !row.smsKey || !bankKeys.has(row.smsKey)),
   ].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))
