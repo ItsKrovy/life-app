@@ -22,6 +22,7 @@ function sameCharge(expense: Expense, charge: EssentialCharge): boolean {
     !isSavingsExpense(expense) &&
     !isSelfTaxExpense(expense) &&
     !expense.refundedAt &&
+    !expense.bet &&
     expense.kind !== 'recovery' &&
     !expense.billOccurrenceId &&
     Math.round(expense.amount) === Math.round(charge.amount) &&

@@ -20,7 +20,7 @@ export type { Achievement }
 
 /** Consumption only — savings and self-tax transfers have their own totals. */
 function consumeExpenses(expenses: Expense[]): Expense[] {
-  return expenses.filter((e) => !isRecoveryIncome(e) && !isRefundedExpense(e) && !isSavingsExpense(e) && !isSelfTaxExpense(e) && !isLoanPaymentExpense(e))
+  return expenses.filter((e) => (!e.bet || e.bet.status === 'lost') && !isRecoveryIncome(e) && !isRefundedExpense(e) && !isSavingsExpense(e) && !isSelfTaxExpense(e) && !isLoanPaymentExpense(e))
 }
 
 function parseDay(iso: string): Date {

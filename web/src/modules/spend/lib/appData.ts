@@ -348,6 +348,9 @@ function normalizeExpense(raw: Expense): Expense {
       : undefined
   return {
     ...raw,
+    bet: raw.bet && Number.isFinite(raw.bet.odds) && raw.bet.odds > 1 &&
+      ['pending', 'won', 'lost'].includes(raw.bet.status) && Number.isFinite(Date.parse(raw.bet.updatedAt))
+      ? raw.bet : undefined,
     refundedAt,
     refundAmount,
     refundReceivedOn: refundAmount ? refundReceivedOn : undefined,

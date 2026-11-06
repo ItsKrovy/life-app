@@ -199,6 +199,10 @@ private fun ExpenseRow(
                 else -> ""
             }
             Muted("${cat.label}$kind")
+            expense.bet?.let { bet ->
+                Muted("Bet · ${bet.status} · odds ${bet.odds}")
+                if (bet.status == "won") Muted("Expected return: ${Money.format(expense.amount * bet.odds, currency)} · not added to account")
+            }
             expense.bank?.let { Muted("Bank balance after: ${Money.format(it.balance, currency, true)}") }
             expense.refundAmount?.takeIf { expense.refundedAt != null }?.let { amount ->
                 Muted("Received ${Money.format(amount, currency)} · added to balance")

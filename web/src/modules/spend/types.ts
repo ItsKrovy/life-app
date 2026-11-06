@@ -25,6 +25,8 @@ export interface Expense {
   note: string
   date: string // yyyy-MM-dd
   createdAt: string // ISO
+  /** Bet outcome only; expected returns never credit the account. */
+  bet?: { odds: number; status: 'pending' | 'won' | 'lost'; updatedAt: string }
   /** Revision of an income recovery mark. Cash is already included in the bank balance. */
   recoveredAt?: string
   /** Returned purchase: excluded from spending while the original payment stays in history. */
@@ -319,7 +321,7 @@ export function isRecoveryIncome(e: Pick<Expense, 'kind'>): boolean {
 
 /** Transfers and bill receipts have their own reversal flows. */
 export function canRefundExpense(e: Expense): boolean {
-  return !isRecoveryIncome(e) && !isSavingsExpense(e) && !isSelfTaxExpense(e) &&
+  return !e.bet && !isRecoveryIncome(e) && !isSavingsExpense(e) && !isSelfTaxExpense(e) &&
     !isLoanPaymentExpense(e) && !isReservedExpense(e) && !e.billOccurrenceId
 }
 

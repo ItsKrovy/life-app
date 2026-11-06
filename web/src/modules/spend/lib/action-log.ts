@@ -186,6 +186,7 @@ function expenseSig(expense: Expense): string {
     expense.date,
     expense.kind ?? "",
     expense.smsKey ?? "",
+    expense.bet ? JSON.stringify(expense.bet) : "",
     expense.refundedAt ?? "",
     expense.refundAmount ?? "",
     expense.refundReceivedOn ?? "",
@@ -205,6 +206,7 @@ function isEmptyAppData(data: AppData): boolean {
 }
 
 function consumeAmount(expense: Expense): number {
+  if (expense.bet && expense.bet.status !== "lost") return 0;
   if (isRecoveryIncome(expense)) return -expense.amount;
   if (isRefundedExpense(expense) || isSavingsExpense(expense) || isSelfTaxExpense(expense) || isLoanPaymentExpense(expense)) return 0;
   return Math.round(expense.amount);
@@ -230,7 +232,7 @@ function archiveAmounts(archive: CycleArchive): {
     (archive.revenue.entries ?? []).map((e) => Math.round(e.amount)),
   );
   const expenseCount = archive.expenses.filter(
-    (e) => !isRecoveryIncome(e) && !isRefundedExpense(e) && !isSavingsExpense(e) && !isSelfTaxExpense(e) && !isLoanPaymentExpense(e),
+    (e) => (!e.bet || e.bet.status === 'lost') && !isRecoveryIncome(e) && !isRefundedExpense(e) && !isSavingsExpense(e) && !isSelfTaxExpense(e) && !isLoanPaymentExpense(e),
   ).length;
   return { spent, saved, selfTax, salary, expenseCount };
 }
@@ -579,7 +581,7 @@ export function diffActionLogs(
             : kind === "self_tax"
               ? "Self-tax updated"
               : "Expense updated",
-        detail: `${describeExpense(expense)}${refundCredit ? ` · ${refundCredit > 0 ? 'Added' : 'Removed'} ${formatMoney(Math.abs(refundCredit), next.settings.currency)} ${refundCredit > 0 ? 'to' : 'from'} balance` : ''}`,
+        detail: `${describeExpense(expense)}${expense.bet ? ` · Bet ${expense.bet.status} · odds ${expense.bet.odds}` : ""}${refundCredit ? ` · ${refundCredit > 0 ? 'Added' : 'Removed'} ${formatMoney(Math.abs(refundCredit), next.settings.currency)} ${refundCredit > 0 ? 'to' : 'from'} balance` : ''}`,
         amounts: { amount: refundAmountChanged ? Math.abs(refundCredit) : expense.amount,
           spent: consumeAmount(expense) - consumeAmount(before) },
         meta: {
@@ -897,6 +899,23 @@ export function diffActionLogs(
     }
   }
 
+  // Outcomes may be resolved after their spending cycle has been archived.
+  for (const archive of next.archives) {
+    const previous = prev.archives.find((row) => row.id === archive.id);
+    if (!previous) continue;
+    for (const expense of archive.expenses) {
+      const before = previous.expenses.find((row) => row.id === expense.id);
+      if (!before || JSON.stringify(before.bet) === JSON.stringify(expense.bet)) continue;
+      logs.push(entry({
+        id: `bet-updated:${expense.id}:${expense.bet?.updatedAt ?? at}`,
+        at, source, cycleId: archive.id, type: 'expense_updated',
+        title: 'Archived bet updated',
+        detail: `${describeExpense(expense)} · Bet ${expense.bet?.status ?? 'removed'} · odds ${expense.bet?.odds ?? '—'}`,
+        amounts: { amount: expense.amount, spent: consumeAmount(expense) - consumeAmount(before) },
+        meta: { expenseId: expense.id, date: expense.date },
+      }));
+    }
+  }
   return logs;
 }
 

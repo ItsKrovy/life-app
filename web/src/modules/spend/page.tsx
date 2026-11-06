@@ -1,3 +1,4 @@
+import { BetTracker } from './components/BetTracker';
 import { ModuleDataBoundary } from "@/components/shell/module-data-boundary";
 import { Link } from "@tanstack/react-router";
 import {
@@ -81,6 +82,7 @@ export function SpendPage({ segments }: ModulePageProps) {
         })}
       </nav>
       <ModuleDataBoundary module="spend" segment={sub}>
+      <BetTracker />
       {sub === "transactions" || sub === "expenses" ? (
         <ExpensesPage />
       ) : sub === "what-if" ? (

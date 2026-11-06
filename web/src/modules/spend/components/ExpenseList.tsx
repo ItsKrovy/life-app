@@ -1,3 +1,5 @@
+import { FlagBetDialog } from './BetTracker'
+import { canFlagBet } from '../lib/bets'
 import clsx from 'clsx'
 import { format, parseISO } from 'date-fns'
 import { ArrowDownLeft, Pencil, PiggyBank, RotateCcw, Trash2 } from 'lucide-react'
@@ -58,6 +60,8 @@ export function ExpenseList({
   const [reverseSelfTax, setReverseSelfTax] = useState(true)
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState<string>('all')
+  const [betExpenseId, setBetExpenseId] = useState<string | null>(null)
+  const pendingBet = expenses.find((expense) => expense.id === betExpenseId)
   const [refundExpenseId, setRefundExpenseId] = useState<string | null>(null)
   const [openActionsId, setOpenActionsId] = useState<string | null>(null)
   const pendingRefund = expenses.find((expense) => expense.id === refundExpenseId)
@@ -173,6 +177,7 @@ export function ExpenseList({
                 <div className="expense-meta">
                   <div className="expense-title">
                     {e.note || cat.label}
+                    {e.bet && <span className="self-tax-badge">Bet · {e.bet.status} · {e.bet.odds}</span>}
                     {income && <span className="savings-badge">Income</span>}
                     {refunded && <span className="refund-badge">Refunded</span>}
                     {recovered && <span className="recovery-badge">Recover · Offsets spending</span>}
@@ -187,7 +192,9 @@ export function ExpenseList({
                     {loanPayment && <span className="savings-badge">Loan payment · Not spending</span>}
                   </div>
                   <div className="expense-sub">
-                    {recovered
+                    {e.bet
+                      ? `Bet · ${e.bet.status === 'lost' ? 'lost stake counts as spending' : 'excluded from spending; cash remains deducted'}`
+                      : recovered
                       ? 'Income · reduces spending and recovery days'
                       : refunded
                       ? `${cat.label} · excluded from spending totals`
@@ -213,6 +220,7 @@ export function ExpenseList({
                 {(!rowReadOnly || recoveryEditable) && (
                   <ExpenseActionsMenu label={e.note || cat.label} open={openActionsId === e.id}
                     onOpenChange={(open) => setOpenActionsId(open ? e.id : null)}>
+                    {!rowReadOnly && canFlagBet(e) && <button type="button" onClick={() => setBetExpenseId(e.id)}>{e.bet ? 'Edit bet / outcome' : 'Flag as bet'}</button>}
                     {recoveryEditable && e.bank && (
                       <button type="button" role="switch" aria-checked={recovered}
                         aria-label="Recover" className="expense-recover-action"
@@ -237,7 +245,7 @@ export function ExpenseList({
                         <span>{refunded ? 'Edit or undo refund' : 'Refund'}</span>
                       </button>
                     )}
-                    {!income && !savings && !selfTax && !loanPayment && !refunded && !recovered && (
+                    {!income && !savings && !selfTax && !loanPayment && !refunded && !recovered && !e.bet && (
                       <>
                         <button
                           type="button"
@@ -310,6 +318,8 @@ export function ExpenseList({
           })}
         </ul>
       )}
+
+      {pendingBet && !readOnly && <FlagBetDialog key={pendingBet.id} expense={pendingBet} onClose={() => setBetExpenseId(null)} />}
 
       {pendingRefund && !readOnly && (
         <RefundDialog key={pendingRefund.id} expense={pendingRefund} currency={currency}

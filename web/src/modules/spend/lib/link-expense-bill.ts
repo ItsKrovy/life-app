@@ -24,7 +24,7 @@ export function linkExpenseToBill(
 ): AppData {
   const existing = data.expenses.find((expense) => expense.id === input.id)
   const occurrence = occurrenceId(bill.id, bill.nextDue)
-  if (!existing || existing.kind === 'recovery' || existing.refundedAt || existing.billOccurrenceId || isSavingsExpense(existing) || isSelfTaxExpense(existing)
+  if (!existing || existing.bet || existing.kind === 'recovery' || existing.refundedAt || existing.billOccurrenceId || isSavingsExpense(existing) || isSelfTaxExpense(existing)
     || data.expenses.some((expense) => expense.billOccurrenceId === occurrence)) {
     throw new Error('This expense or bill is already linked or cannot be linked.')
   }

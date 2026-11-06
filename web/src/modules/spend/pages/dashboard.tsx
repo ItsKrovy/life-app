@@ -1,3 +1,4 @@
+import { BetTracker } from '../components/BetTracker';
 import { DataLoading, DataBoundary } from "@/components/ui/data-loading";
 import { useEstimates } from "@/modules/subscriptions/lib/use-estimates";
 import { SavingsReminders } from "../components/SavingsReminders";
@@ -435,6 +436,7 @@ export function DashboardPage() {
         </div>
       )}
 
+      <BetTracker overview />
       <OverviewCard
         metrics={metrics.filter(
           (m) =>

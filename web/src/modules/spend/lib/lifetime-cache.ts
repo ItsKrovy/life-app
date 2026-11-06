@@ -30,7 +30,7 @@ export type LifetimeCache = {
 };
 
 function consumeExpenses(rows: Expense[]): Expense[] {
-  return rows.filter((row) => !isRecoveryIncome(row) && !isRefundedExpense(row) && !isSavingsExpense(row) && !isSelfTaxExpense(row) && !isLoanPaymentExpense(row));
+  return rows.filter((row) => (!row.bet || row.bet.status === 'lost') && !isRecoveryIncome(row) && !isRefundedExpense(row) && !isSavingsExpense(row) && !isSelfTaxExpense(row) && !isLoanPaymentExpense(row));
 }
 
 export function buildLifetimeCache(

@@ -86,6 +86,13 @@ data class ErrorBody(
 )
 
 @Serializable
+data class Bet(
+    val odds: Double,
+    val status: String,
+    val updatedAt: String,
+)
+
+@Serializable
 data class Expense(
     val id: String,
     val amount: Double,
@@ -97,6 +104,7 @@ data class Expense(
     val revenueEntryId: String? = null,
     val taxedAmount: Double? = null,
     val smsKey: String? = null,
+    val bet: Bet? = null,
     val refundedAt: String? = null,
     val refundedTax: Double? = null,
     val refundAmount: Double? = null,
@@ -344,7 +352,23 @@ data class BalanceComparison(
 )
 
 @Serializable
+data class BettingSummary(
+    val bets: List<Expense> = emptyList(),
+    val pending: List<Expense> = emptyList(),
+    val wins: Int = 0,
+    val lossesCount: Int = 0,
+    val winRate: Double? = null,
+    val staked: Double = 0.0,
+    val atRisk: Double = 0.0,
+    val expectedReturns: Double = 0.0,
+    val profit: Double = 0.0,
+    val losses: Double = 0.0,
+    val net: Double = 0.0,
+)
+
+@Serializable
 data class SpendSnapshot(
+    val betting: BettingSummary? = null,
     val billAdvice: BillAdvice? = null,
     val updatedAt: String = "",
     val currency: String = "MNT",

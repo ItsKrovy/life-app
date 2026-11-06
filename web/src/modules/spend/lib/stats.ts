@@ -31,7 +31,7 @@ import {
  */
 export function spendingExpenses(expenses: Expense[]): Expense[] {
   return [
-    ...cashExpenses(expenses).filter((e) => !isRefundedExpense(e)),
+    ...cashExpenses(expenses).filter((e) => !isRefundedExpense(e) && (!e.bet || e.bet.status === 'lost')),
     // Keep persisted receipts positive; project income as a credit only in spend math.
     ...expenses.filter(isRecoveryIncome).map((e) => ({ ...e, amount: -Math.abs(e.amount) })),
   ]

@@ -106,6 +106,17 @@ fun SpendScreen(
             when (pane) {
                 "overview" -> {
                     life.android.ui.components.BillsCard(spend.billAdvice, snapshot.bills?.fxStatus)
+                    spend.betting?.takeIf { it.bets.isNotEmpty() }?.let { bets ->
+                        LifeCard {
+                            Eyebrow("BETTING · LIFETIME")
+                            MoneyText("${if (bets.net > 0) "+" else ""}${Money.format(bets.net, currency)}", size = 24.sp)
+                            Muted("${bets.wins} won · ${bets.lossesCount} lost · Win rate ${bets.winRate?.let { "${kotlin.math.round(it)}%" } ?: "—"}")
+                            Muted("Profit on wins ${Money.format(bets.profit, currency)} · Lost stakes ${Money.format(bets.losses, currency)}")
+                            Muted("Staked ${Money.format(bets.staked, currency)} · At risk ${Money.format(bets.atRisk, currency)}")
+                            Muted("Expected returns ${Money.format(bets.expectedReturns, currency)} · includes stakes · not added to account")
+                            if (bets.pending.isNotEmpty()) Muted("${bets.pending.size} flagged bets need an outcome. Open Spending on the web to mark lost or won.")
+                        }
+                    }
                     SurvivalBlock(spend, currency)
                     spend.balanceComparison?.let { BalanceComparisonCard(it, currency) }
 

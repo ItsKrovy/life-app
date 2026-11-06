@@ -23,6 +23,7 @@ object SnapshotMerge {
             spend = incoming.spend.copy(
                 expenses = expenses,
                 transactions = previous.spend.transactions,
+                betting = previous.spend.betting,
                 billAdvice = incoming.spend.billAdvice ?: previous.spend.billAdvice?.copy(leftover = null, rawLeftover = null, shortfall = null, safeToSpend = null, spendableAfterBills = null),
                 latestExpense = incoming.latestExpense
                     ?: incoming.spend.latestExpense

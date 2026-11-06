@@ -1,3 +1,4 @@
+import { betSummary } from './bets';
 import { billAmount, unpaidSchedules } from "@/modules/subscriptions/lib/calc";
 import { servicePeriod } from "@/modules/subscriptions/lib/period";
 import { billAdvice } from "@/modules/subscriptions/lib/advice";
@@ -224,6 +225,7 @@ export function buildSpendView(
         : undefined;
 
   return {
+    betting: betSummary(data),
     billAdvice: bills,
     currency,
     dailyLimit,
