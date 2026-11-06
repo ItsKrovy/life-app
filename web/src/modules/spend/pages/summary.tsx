@@ -21,7 +21,7 @@ import { StatGrid } from '../components/StatGrid'
 import { useSettings } from '../hooks/useFinance'
 import { useLifetimeCache } from '../hooks/useLifetimeCache'
 import { formatMoney, pluralDays } from '../lib/format'
-import { getCategory } from '../types'
+import { getCategory, type AppSettings } from '../types'
 
 function formatDay(iso: string): string {
   return format(parseISO(iso.length === 10 ? `${iso}T12:00:00` : iso), 'MMM d, yyyy')
@@ -35,8 +35,8 @@ function expenseLine(expense: {
   date: string
   note: string
   category: Parameters<typeof getCategory>[0]
-}): string {
-  const cat = getCategory(expense.category)
+}, settings?: AppSettings): string {
+  const cat = getCategory(expense.category, settings)
   const note = expense.note || cat.label
   return `${cat.emoji} ${note} · ${formatDay(expense.date)}`
 }
@@ -195,7 +195,7 @@ export function SummaryPage() {
           }
           hint={
             summary.highestSpend
-              ? expenseLine(summary.highestSpend)
+              ? expenseLine(summary.highestSpend, settings)
               : undefined
           }
           icon={<Landmark size={18} />}
@@ -213,7 +213,7 @@ export function SummaryPage() {
               tone="warn"
               label="Highest spend"
               value={formatMoney(summary.highestSpend.amount, currency)}
-              sub={expenseLine(summary.highestSpend)}
+              sub={expenseLine(summary.highestSpend, settings)}
             />
           )}
           {summary.lowestSpend && (
@@ -222,7 +222,7 @@ export function SummaryPage() {
               tone="good"
               label="Lowest spend"
               value={formatMoney(summary.lowestSpend.amount, currency)}
-              sub={expenseLine(summary.lowestSpend)}
+              sub={expenseLine(summary.lowestSpend, settings)}
             />
           )}
           {summary.highestDay && (
@@ -289,7 +289,7 @@ export function SummaryPage() {
               icon={<Coins size={16} />}
               tone="accent"
               label="Top category"
-              value={getCategory(summary.topCategory.category).label}
+              value={getCategory(summary.topCategory.category, settings).label}
               sub={`${formatMoney(summary.topCategory.total, currency)} lifetime`}
             />
           )}

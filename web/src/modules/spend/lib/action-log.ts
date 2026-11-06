@@ -747,7 +747,8 @@ export function diffActionLogs(
     );
   } else if (
     prev.settings.currency !== next.settings.currency ||
-    (prev.settings.smsSender ?? "") !== (next.settings.smsSender ?? "")
+    (prev.settings.smsSender ?? "") !== (next.settings.smsSender ?? "") ||
+    JSON.stringify(prev.settings.categories ?? []) !== JSON.stringify(next.settings.categories ?? [])
   ) {
     logs.push(
       entry({
@@ -763,6 +764,9 @@ export function diffActionLogs(
             : null,
           (prev.settings.smsSender ?? "") !== (next.settings.smsSender ?? "")
             ? `SMS sender ${next.settings.smsSender || "cleared"}`
+            : null,
+          JSON.stringify(prev.settings.categories ?? []) !== JSON.stringify(next.settings.categories ?? [])
+            ? 'Expense categories and SMS remarks updated'
             : null,
         ]
           .filter(Boolean)

@@ -1,13 +1,4 @@
-export type CategoryId =
-  | 'food'
-  | 'transport'
-  | 'shopping'
-  | 'bills'
-  | 'entertainment'
-  | 'health'
-  | 'savings'
-  | 'self_tax'
-  | 'other'
+export type CategoryId = string
 
 export type ExpenseKind = 'spend' | 'savings' | 'self_tax' | 'reserved' | 'loan' | 'recovery'
 
@@ -16,6 +7,8 @@ export interface Category {
   label: string
   emoji: string
   color: string
+  /** Literal fragments to match against incoming bank SMS remarks. */
+  smsRemarks?: string[]
 }
 
 export interface Expense {
@@ -143,6 +136,8 @@ export interface RevenueConfig {
 
 export interface AppSettings {
   currency: string
+  /** Spend category overrides and custom categories. System transfers stay fixed. */
+  categories?: Category[]
   /**
    * When false, SMS and the add-expense form are ignored.
    * A new cycle turns this back on.
@@ -291,8 +286,22 @@ export const SPEND_CATEGORIES: Category[] = CATEGORIES.filter(
   (c) => c.id !== 'savings' && c.id !== 'self_tax',
 )
 
-export function getCategory(id: CategoryId): Category {
-  return CATEGORIES.find((c) => c.id === id) ?? CATEGORIES[CATEGORIES.length - 1]!
+export function getCategories(settings?: Pick<AppSettings, 'categories'>): Category[] {
+  const configured = settings?.categories ?? []
+  return [
+    ...CATEGORIES.map((category) => category.id === 'savings' || category.id === 'self_tax'
+      ? category
+      : configured.find((item) => item.id === category.id) ?? category),
+    ...configured.filter((category) => !CATEGORIES.some((item) => item.id === category.id)),
+  ]
+}
+
+export function getSpendCategories(settings?: Pick<AppSettings, 'categories'>): Category[] {
+  return getCategories(settings).filter((category) => category.id !== 'savings' && category.id !== 'self_tax')
+}
+
+export function getCategory(id: CategoryId, settings?: Pick<AppSettings, 'categories'>): Category {
+  return getCategories(settings).find((c) => c.id === id) ?? CATEGORIES[CATEGORIES.length - 1]!
 }
 
 export function isSavingsExpense(e: Pick<Expense, 'kind' | 'category'>): boolean {

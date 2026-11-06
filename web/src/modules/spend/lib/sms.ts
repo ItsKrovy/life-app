@@ -19,6 +19,7 @@ import { latestRevenue, nextSalaryCreditAfter, survivalSnapshot } from "./revenu
 import { resolveSelfTax } from "./selfTax";
 import { compareBankTransactions, refreshDailyBalances, validBankDate } from "./bank-ledger";
 import type { BankTransaction } from "../types";
+import { categoryForSmsRemarks } from "./categories";
 
 export type IncomingSms = {
   sender?: string;
@@ -315,7 +316,7 @@ export function applyDebitSms(
   const paySelfTax = !loanPayment && !isSavingsOrSelfTaxRemarks(parsed.remarks)
     && transfer && isSelfTaxPaymentAmount(data, amount);
   const settleEssential = matchedBill?.essential ? matchedBill : null;
-  const category = loanPayment ? "bills" : paySelfTax ? "self_tax" : transfer ? "savings" : matchedBill ? "bills" : "other";
+  const category = loanPayment ? "bills" : paySelfTax ? "self_tax" : transfer ? "savings" : matchedBill ? "bills" : categoryForSmsRemarks(data.settings, parsed.remarks);
 
   const added = addExpense(data, {
     amount,

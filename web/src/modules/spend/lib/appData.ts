@@ -19,6 +19,7 @@ import {
   type Wish,
 } from '../types'
 import { normalizeLoans } from './loans'
+import { normalizeCategories } from './categories'
 import { resolveSelfTax } from './selfTax'
 import { normalizeWishes } from './wishes'
 import { coalesceSelfTaxTransfers } from './self-tax-transfer'
@@ -116,6 +117,7 @@ export function normalizeAppData(raw: unknown): AppData {
       currency: data.settings?.currency ?? DEFAULT_CURRENCY,
       trackingEnabled: isTrackingEnabled(data.settings),
       smsSender: normalizeSmsSender(data.settings?.smsSender),
+      categories: normalizeCategories(data.settings?.categories),
     },
     revenue: {
       payday,

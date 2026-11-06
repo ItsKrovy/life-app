@@ -1,5 +1,5 @@
 use crate::{
-    model::Expense,
+    model::{Category, Expense},
     schedule::{HeaterSchedule, HeaterStatus},
 };
 use chrono::DateTime;
@@ -77,7 +77,12 @@ impl ExpenseTracker {
         }
         true
     }
-    pub fn accept(&mut self, expenses: &[Expense], currency: &str) -> Option<Alert> {
+    pub fn accept(
+        &mut self,
+        expenses: &[Expense],
+        currency: &str,
+        categories: &[Category],
+    ) -> Option<Alert> {
         let mut added = Vec::new();
         for expense in expenses {
             let created = DateTime::parse_from_rfc3339(&expense.created_at)
@@ -98,7 +103,11 @@ impl ExpenseTracker {
         let body = if added.len() == 1 {
             let expense = added[0];
             let label = if expense.note.trim().is_empty() {
-                &expense.category
+                categories
+                    .iter()
+                    .find(|category| category.id == expense.category)
+                    .map(|category| &category.label)
+                    .unwrap_or(&expense.category)
             } else {
                 &expense.note
             };
@@ -204,14 +213,14 @@ mod tests {
         let new = expense("new", "1970-01-01T00:01:00Z");
         let mut t = ExpenseTracker::default();
         t.seed(std::slice::from_ref(&old), 1);
-        assert!(t.accept(std::slice::from_ref(&old), "MNT").is_none());
+        assert!(t.accept(std::slice::from_ref(&old), "MNT", &[]).is_none());
         assert_eq!(
-            t.accept(&[old, new.clone()], "MNT").unwrap().title,
+            t.accept(&[old, new.clone()], "MNT", &[]).unwrap().title,
             "New expense"
         );
-        assert!(t.accept(&[new], "MNT").is_none());
+        assert!(t.accept(&[new], "MNT", &[]).is_none());
         assert!(t
-            .accept(&[expense("late-old", "1970-01-01T00:00:00Z")], "MNT")
+            .accept(&[expense("late-old", "1970-01-01T00:00:00Z")], "MNT", &[])
             .is_none());
     }
     #[test]
@@ -219,11 +228,29 @@ mod tests {
         let mut t = ExpenseTracker::default();
         t.seed(&[], 0);
         let e = expense("new", "1970-01-01T00:01:00Z");
-        let _ignored = t.accept(std::slice::from_ref(&e), "MNT");
-        assert!(t.accept(std::slice::from_ref(&e), "MNT").is_none());
+        let _ignored = t.accept(std::slice::from_ref(&e), "MNT", &[]);
+        assert!(t.accept(std::slice::from_ref(&e), "MNT", &[]).is_none());
         t.seed(&[], 120_000);
         assert!(t
-            .accept(&[expense("missed", "1970-01-01T00:01:30Z")], "MNT")
+            .accept(&[expense("missed", "1970-01-01T00:01:30Z")], "MNT", &[])
             .is_none());
+    }
+
+    #[test]
+    fn custom_category_labels_describe_expenses_without_notes() {
+        let categories = vec![Category {
+            id: "category-123".into(),
+            label: "Groceries".into(),
+        }];
+        let mut tracker = ExpenseTracker::default();
+        tracker.seed(&[], 0);
+        let mut entry = expense("new", "1970-01-01T00:01:00Z");
+        entry.category = "category-123".into();
+        entry.note.clear();
+        let alert = tracker
+            .accept(std::slice::from_ref(&entry), "MNT", &categories)
+            .unwrap();
+        assert_eq!(alert.body, "1200 MNT · Groceries");
+        assert!(tracker.accept(&[entry], "MNT", &categories).is_none());
     }
 }

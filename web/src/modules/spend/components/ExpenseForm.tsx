@@ -7,7 +7,7 @@ import { format } from 'date-fns'
 import { Plus, Save, X } from 'lucide-react'
 import { useState, useSyncExternalStore, type FormEvent } from 'react'
 import {
-  SPEND_CATEGORIES,
+  getSpendCategories,
   isTrackingEnabled,
   type CategoryId,
   type Expense,
@@ -162,7 +162,7 @@ export function ExpenseForm({ initial, onDone, compact }: ExpenseFormProps) {
       <div className="form-row">
         <label>Category</label>
         <div className="category-grid">
-          {SPEND_CATEGORIES.map((c) => (
+          {getSpendCategories(settings).map((c) => (
             <button
               key={c.id}
               type="button"
@@ -178,6 +178,7 @@ export function ExpenseForm({ initial, onDone, compact }: ExpenseFormProps) {
                   : undefined
               }
               disabled={linked}
+              aria-pressed={category === c.id}
               onClick={() => { setCategory(c.id); resetMatch() }}
             >
               <span>{c.emoji}</span>

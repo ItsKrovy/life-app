@@ -48,7 +48,7 @@ import {
 } from "./wishes";
 import { serializeActionLogForMobile, type ActionLogDoc } from "./action-log";
 import {
-  CATEGORIES,
+  getCategories,
   DEFAULT_PAYDAY,
   getCategory,
   isTrackingEnabled,
@@ -161,7 +161,7 @@ export function buildSpendView(
     startOfMonth(now),
     endOfMonth(now),
   ).map((row) => {
-    const category = getCategory(row.category);
+    const category = getCategory(row.category, data.settings);
     return {
       category: row.category,
       total: row.total,
@@ -302,7 +302,7 @@ export function buildSpendView(
           }
         : null,
     },
-    categories: CATEGORIES,
+    categories: getCategories(data.settings).map(({ id, label, emoji, color }) => ({ id, label, emoji, color })),
     foresee:
       survival.status === "active" && survival.daysLeft > 0
         ? foreseeThroughEnd({
@@ -431,7 +431,8 @@ export function buildMobileSnapshot(input: {
       updatedAt: input.spend.updatedAt,
       ...view,
       budget: input.spend.budget,
-      settings: input.spend.settings,
+      settings: { currency: input.spend.settings.currency, trackingEnabled: input.spend.settings.trackingEnabled,
+        smsSender: input.spend.settings.smsSender },
       revenue: input.spend.revenue,
       expenses: input.spend.expenses.filter((expense) => !isRecoveryIncome(expense)),
       seenSmsKeys: input.spend.seenSmsKeys ?? [],
@@ -497,6 +498,8 @@ export function buildRealtimePayload(
       survival: s.survival,
       budget: s.budget,
       settings: s.settings,
+      // Only the labels needed for this notification; remark rules stay in storage.
+      categories: s.categories.filter((category) => [s.latestExpense, ...added].some((expense) => expense?.category === category.id)),
       revenue: { ...s.revenue, entries: [] },
       categoryBreakdown: [],
       dailySeries: [],

@@ -7,6 +7,7 @@ import {
 } from 'recharts'
 import { getCategory, type CategoryId } from '../types'
 import { formatMoney } from '../lib/format'
+import { useSettings } from '../hooks/useFinance'
 
 interface Slice {
   category: CategoryId
@@ -24,15 +25,16 @@ export function CategoryChart({
   currency = 'MNT',
   empty = 'Category breakdown appears once you log expenses this month.',
 }: CategoryChartProps) {
+  const { data: settings } = useSettings()
   if (data.length === 0) {
     return <div className="chart-empty">{empty}</div>
   }
 
   const chartData = data.map((d) => ({
-    name: getCategory(d.category).label,
+    name: getCategory(d.category, settings).label,
     value: d.total,
-    color: getCategory(d.category).color,
-    emoji: getCategory(d.category).emoji,
+    color: getCategory(d.category, settings).color,
+    emoji: getCategory(d.category, settings).emoji,
   }))
 
   const total = chartData.reduce((a, b) => a + b.value, 0)

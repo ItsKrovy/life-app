@@ -6,6 +6,7 @@ import type {
   AppSettings,
   Budget,
   CategoryId,
+  Category,
   Expense,
   RevenueConfig,
   SyncStatus,
@@ -51,6 +52,7 @@ import { linkExpenseToBill } from "../lib/link-expense-bill";
 import { markExpenseAsSavings } from "../lib/reclassify-expense";
 import { recordExpenseRefund, setExpenseRefunded } from "../lib/refund-expense";
 import { setIncomeRecovered } from "../lib/recover-expense";
+import { saveCategory, deleteCategory } from '../lib/categories';
 
 function uid(): string {
   return crypto.randomUUID();
@@ -350,9 +352,21 @@ export function useSettings() {
 }
 
 export function useUpdateSettings() {
-  return useStoreMutation(async (settings: AppSettings) => {
-    await updateAppData((d) => ({ ...d, settings }));
+  return useStoreMutation(async (settings: Partial<AppSettings>) => {
+    await updateAppData((d) => ({ ...d, settings: { ...d.settings, ...settings } }));
     return settings;
+  });
+}
+
+export function useSaveCategory() {
+  return useStoreMutation(async (category: Category) => {
+    await updateAppData((data) => saveCategory(data, category));
+  });
+}
+
+export function useDeleteCategory() {
+  return useStoreMutation(async (id: string) => {
+    await updateAppData((data) => deleteCategory(data, id));
   });
 }
 

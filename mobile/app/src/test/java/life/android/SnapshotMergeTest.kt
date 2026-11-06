@@ -5,6 +5,7 @@ import life.android.data.ActionLogEntry
 import life.android.data.ActionLogSnapshot
 import life.android.data.BadSnapshotVersion
 import life.android.data.Expense
+import life.android.data.CategoryInfo
 import life.android.data.MobileSnapshot
 import life.android.data.RealtimeConfig
 import life.android.data.SpendSnapshot
@@ -16,6 +17,25 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SnapshotMergeTest {
+    @Test
+    fun compactExpenseEventsMergeCategoryLabelsAndFullRefreshOwnsDeletions() {
+        val food = CategoryInfo("food", "Eating out", "🍜", "#123456")
+        val market = CategoryInfo("groceries", "Groceries", "🥬", "#22c55e")
+        val first = snap("2026-11-07T04:00:00Z", listOf(expense("a"))).let {
+            it.copy(spend = it.spend.copy(categories = listOf(food)))
+        }
+        val event = snap("2026-11-07T04:01:00Z", listOf(expense("b").copy(category = "groceries"))).let {
+            it.copy(spend = it.spend.copy(categories = listOf(market)))
+        }
+        val merged = SnapshotMerge.mergeRealtime(first, event)
+        assertEquals(listOf(food, market), merged.spend.categories)
+        val legacyEvent = event.copy(generatedAt = "2026-11-07T04:02:00Z", spend = event.spend.copy(categories = emptyList()))
+        assertEquals(merged.spend.categories, SnapshotMerge.mergeRealtime(merged, legacyEvent).spend.categories)
+        val refreshed = first.copy(generatedAt = "2026-11-07T04:03:00Z")
+        assertEquals(listOf(food), SnapshotMerge.mergeFullGet(merged, refreshed).spend.categories)
+        assertEquals(merged.spend.categories, SnapshotMerge.mergeFullGet(merged, first).spend.categories)
+    }
+
     @Test
     fun fullSnapshotUpdatesRefundWithoutTreatingItAsANewExpense() {
         val original = expense("game")

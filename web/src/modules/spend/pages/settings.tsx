@@ -10,6 +10,7 @@ import { useRef, useState, useSyncExternalStore, type FormEvent } from 'react'
 import { useEstimates } from '@/modules/subscriptions/lib/use-estimates'
 import { subscriptionsStore } from '@/modules/subscriptions/lib/store'
 import { LoanManager } from '../components/LoanManager'
+import { CategorySettings } from '../components/CategorySettings'
 import { RefreshBalanceButton } from '../components/RefreshBalanceButton'
 import { DailyDefaultForm, RevenueForm } from '../components/RevenueForm'
 import { SpendToggles } from '../components/SpendToggles'
@@ -103,7 +104,7 @@ export function SettingsPage() {
   function handleCurrency(e: FormEvent) {
     e.preventDefault()
     void updateSettings
-      .mutateAsync({ ...(settings ?? {}), currency })
+      .mutateAsync({ currency })
       .then(() => setMessage('Currency updated'))
   }
 
@@ -112,7 +113,6 @@ export function SettingsPage() {
     const next = smsSender.trim()
     void updateSettings
       .mutateAsync({
-        ...(settings ?? { currency: DEFAULT_CURRENCY }),
         smsSender: next || undefined,
       })
       .then(() => {
@@ -193,6 +193,7 @@ export function SettingsPage() {
       {message && <div className="toast-inline">{message}</div>}
 
       <div className="settings-grid">
+        <CategorySettings />
         <section className="card">
           <h2>Cloud sync</h2>
           <p className="muted settings-desc">

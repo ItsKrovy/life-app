@@ -235,8 +235,8 @@ export function AnalyticsPage() {
                 <strong>
                   {formatMoney(biggest.amount, currency)}
                   <span className="highlight-sub">
-                    {getCategory(biggest.category).emoji}{' '}
-                    {biggest.note || getCategory(biggest.category).label} ·{' '}
+                    {getCategory(biggest.category, settings).emoji}{' '}
+                    {biggest.note || getCategory(biggest.category, settings).label} ·{' '}
                     {format(new Date(biggest.date + 'T12:00:00'), 'MMM d')}
                   </span>
                 </strong>

@@ -17,6 +17,7 @@ import { loadSpendData, saveDailyBankBalance } from './spend-blob'
 import { buildMobileSnapshot } from './mobile-snapshot'
 import { ingestIncomingSms } from './incoming-sms'
 import type { IncomingSms } from './sms'
+import { saveCategory } from './categories'
 
 test('SMS ingestion and the morning snapshot persist atomically through real Postgres, without Pusher', async () => {
   const socket = createServer()
@@ -85,6 +86,19 @@ test('SMS ingestion and the morning snapshot persist atomically through real Pos
     const debit = (amount: number, balance: number, remarks = 'MONPAPOS') => ({
       message: `110*****02 has been debited with ${amount.toFixed(2)}. Date: ${date}. Remarks: ${remarks} Balance: ${balance.toFixed(2)},`,
     })
+    // Category settings survive a real storage round trip and are applied inside
+    // the locked SMS write before snapshots or notifications can observe it.
+    const categorized = saveCategory(spend, { id: 'groceries', label: 'Groceries', emoji: '🥬', color: '#22c55e', smsRemarks: ['NOMIN'] })
+    await saveDocument('spend/data.json', { data: categorized })
+    const merchant = debit(10_000, 990_000, 'POS NOMIN')
+    const merchantCopies = await Promise.all([ingestBankSms(merchant, received), ingestBankSms(merchant, received)])
+    assert.equal(merchantCopies.filter(result => result.json.duplicate).length, 1)
+    const merchantSaved = await loadSpendData()
+    assert.equal(merchantSaved.expenses.length, 1)
+    assert.equal(merchantSaved.expenses[0]!.category, 'groceries')
+    assert.equal(merchantSaved.bankTransactions?.[0]?.note, 'POS NOMIN')
+    assert.equal(buildMobileSnapshot({ spend: merchantSaved, now: received }).spend.categories.find(category => category.id === 'groceries')?.label, 'Groceries')
+    await saveDocument('spend/data.json', { data: spend })
     const first = debit(68_000, 932_000)
     const deliveries = await Promise.all([ingestBankSms(first, received), ingestBankSms(first, received)])
     assert.ok(deliveries.every(result => result.status === 200 && result.json.ok))

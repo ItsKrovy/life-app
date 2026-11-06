@@ -92,9 +92,17 @@ pub struct Expense {
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
+pub struct Category {
+    pub id: String,
+    pub label: String,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
 pub struct Spend {
     #[serde(default)]
     pub expenses: Vec<Expense>,
+    #[serde(default)]
+    pub categories: Vec<Category>,
 }
 
 #[derive(Clone, Debug, Deserialize)]

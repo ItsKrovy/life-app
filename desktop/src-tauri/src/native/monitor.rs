@@ -69,10 +69,11 @@ pub fn apply_snapshot(inner: &mut Inner, snapshot: Snapshot, directory: &Path) -
         return None;
     }
     let alert = if inner.seeded {
-        inner
-            .cache
-            .expenses
-            .accept(&snapshot.spend.expenses, &snapshot.currency)
+        inner.cache.expenses.accept(
+            &snapshot.spend.expenses,
+            &snapshot.currency,
+            &snapshot.spend.categories,
+        )
     } else {
         inner
             .cache
@@ -307,9 +308,10 @@ async fn session(app: &tauri::AppHandle, shared: &Shared, config: &WorkerConfig)
                     match payload["event"].as_str().unwrap_or_default() {
                         "expense-added" => {
                             let Ok(expenses) = serde_json::from_value::<Vec<Expense>>(data["addedExpenses"].clone()) else { continue; };
+                            let categories = serde_json::from_value::<Vec<crate::model::Category>>(data["spend"]["categories"].clone()).unwrap_or_default();
                             let alert = {
                                 let mut inner = shared.inner.lock().unwrap();
-                                let alert = inner.cache.expenses.accept(&expenses, data["currency"].as_str().unwrap_or("MNT"));
+                                let alert = inner.cache.expenses.accept(&expenses, data["currency"].as_str().unwrap_or("MNT"), &categories);
                                 let _ = storage::write(&shared.directory.join("cache.json"), &inner.cache);
                                 alert
                             };

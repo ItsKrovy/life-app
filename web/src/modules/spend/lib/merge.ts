@@ -11,6 +11,7 @@ import {
   type Expense,
   type RevenueConfig,
   type SelfTax,
+  getSpendCategories,
 } from "../types";
 import { normalizeAppData, touch } from "./appData";
 import { isTaxableExpense, selfTaxOnAmount } from "./selfTax";
@@ -208,6 +209,33 @@ export function mergeAppData(args: MergeArgs<AppData>): AppData {
   const expenses = coalesceSelfTaxTransfers(sortExpenses(
     mergeById(base?.expenses ?? null, local.expenses, remote.expenses, newer),
   ));
+  const archives = mergeById(base?.archives ?? null, local.archives, remote.archives, newer);
+  const baseCategories = base ? getSpendCategories(base.settings) : null;
+  const localCategories = getSpendCategories(local.settings);
+  const remoteCategories = getSpendCategories(remote.settings);
+  const categories = local.settings.categories || remote.settings.categories ? mergeById(
+    baseCategories, localCategories, remoteCategories, newer,
+  ).map((category) => {
+    const ancestor = baseCategories?.find((item) => item.id === category.id);
+    const left = localCategories.find((item) => item.id === category.id);
+    const right = remoteCategories.find((item) => item.id === category.id);
+    if (!ancestor || !left || !right) return category;
+    return {
+      id: category.id,
+      label: pickScalar(ancestor.label, left.label, right.label, newer),
+      emoji: pickScalar(ancestor.emoji, left.emoji, right.emoji, newer),
+      color: pickScalar(ancestor.color, left.color, right.color, newer),
+      smsRemarks: pickScalar(ancestor.smsRemarks ?? [], left.smsRemarks ?? [], right.smsRemarks ?? [], newer),
+    };
+  }) : undefined;
+  // A category can be removed while another device receives its first SMS.
+  // Retain the label whenever the merged history still references that category.
+  if (categories) {
+    const used = new Set([...expenses, ...archives.flatMap((archive) => archive.expenses)].map((expense) => expense.category));
+    for (const category of [...localCategories, ...remoteCategories, ...(baseCategories ?? [])]) {
+      if (used.has(category.id) && !categories.some((item) => item.id === category.id)) categories.push(category);
+    }
+  }
   const merged: AppData = {
     version: 1,
     // Only server SMS ingestion increments this lifetime counter. Cached copies
@@ -237,22 +265,18 @@ export function mergeAppData(args: MergeArgs<AppData>): AppData {
         newer,
       ),
       smsSender: pickScalar(
-        base?.settings.smsSender,
-        local.settings.smsSender,
-        remote.settings.smsSender,
+        base ? base.settings.smsSender ?? null : undefined,
+        local.settings.smsSender ?? null,
+        remote.settings.smsSender ?? null,
         newer,
-      ),
+      ) ?? undefined,
+      categories,
     },
     revenue: mergeRevenue(base?.revenue, local.revenue, remote.revenue, newer),
     selfTax: mergeSelfTax(args, rate, newer, expenses),
     loans: mergeById(base?.loans ?? null, local.loans, remote.loans, newer),
     wishes: mergeById(base?.wishes ?? null, local.wishes, remote.wishes, newer),
-    archives: mergeById(
-      base?.archives ?? null,
-      local.archives,
-      remote.archives,
-      newer,
-    ),
+    archives,
     seenSmsKeys: mergeSeenSmsKeys(
       base?.seenSmsKeys,
       local.seenSmsKeys,

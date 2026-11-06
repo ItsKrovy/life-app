@@ -21,7 +21,6 @@ export function SpendToggles({ compact = false }: { compact?: boolean }) {
           disabled={pending}
           onClick={() =>
             void update.mutateAsync({
-              ...(settings ?? { currency: "MNT" }),
               trackingEnabled: !tracking,
             })
           }

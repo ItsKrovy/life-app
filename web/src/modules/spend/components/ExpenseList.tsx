@@ -6,6 +6,7 @@ import { ArrowDownLeft, Pencil, PiggyBank, RotateCcw, Trash2 } from 'lucide-reac
 import { useMemo, useState } from 'react'
 import {
   getCategory,
+  getCategories,
   canRefundExpense,
   isRecoveryIncome,
   isRefundedExpense,
@@ -92,12 +93,12 @@ export function ExpenseList({
       list = list.filter(
         (e) =>
           e.note.toLowerCase().includes(q) ||
-          (e.bank?.direction === 'income' ? `income${e.betIncome ? ' bet betting' : ''}` : getCategory(e.category).label.toLowerCase()).includes(q),
+          (e.bank?.direction === 'income' ? `income${e.betIncome ? ' bet betting' : ''}` : getCategory(e.category, appData?.settings).label.toLowerCase()).includes(q),
       )
     }
     if (limit) list = list.slice(0, limit)
     return list
-  }, [rows, category, query, limit])
+  }, [rows, category, query, limit, appData?.settings])
 
   if (editing) {
     return (
@@ -127,15 +128,7 @@ export function ExpenseList({
             <option value="all">All categories</option>
             {transactions && <option value="income">Income</option>}
             {transactions && <option value="outgoing">Money out</option>}
-            <option value="food">Food & Drink</option>
-            <option value="transport">Transport</option>
-            <option value="shopping">Shopping</option>
-            <option value="bills">Bills</option>
-            <option value="entertainment">Fun</option>
-            <option value="health">Health</option>
-            <option value="savings">Savings</option>
-            <option value="self_tax">Self-tax</option>
-            <option value="other">Other</option>
+            {getCategories(appData?.settings).map((category) => <option key={category.id} value={category.id}>{category.label}</option>)}
           </select>
         </div>
       )}
@@ -154,7 +147,7 @@ export function ExpenseList({
         <ul className="expense-list">
           {filtered.map((e) => {
             const income = e.bank?.direction === 'income' || isRecoveryIncome(e)
-            const cat = income ? { label: 'Income', emoji: '↙', color: '#22c55e' } : getCategory(e.category)
+            const cat = income ? { label: 'Income', emoji: '↙', color: '#22c55e' } : getCategory(e.category, appData?.settings)
             const rowReadOnly = readOnly || e.bankOnly || (editableIds && !editableIds.has(e.id))
             const reserved = isReservedExpense(e)
             const savings = isSavingsExpense(e)

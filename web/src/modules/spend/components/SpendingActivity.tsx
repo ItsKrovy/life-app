@@ -4,13 +4,6 @@ import { addDays, format } from "date-fns";
 import {
   ArrowUpRight,
   Receipt,
-  Utensils,
-  Bus,
-  ShoppingBag,
-  HeartPulse,
-  Zap,
-  CircleDollarSign,
-  type LucideIcon,
 } from "lucide-react";
 import {
   type Expense,
@@ -20,15 +13,7 @@ import {
 } from "../types";
 import { formatMoney } from "../lib/format";
 import { totalOnDate } from "../lib/stats";
-
-const categoryIcons: Partial<Record<Expense["category"], LucideIcon>> = {
-  food: Utensils,
-  transport: Bus,
-  shopping: ShoppingBag,
-  health: HeartPulse,
-  self_tax: Zap,
-  savings: CircleDollarSign,
-};
+import { useSettings } from '../hooks/useFinance';
 
 export function SpendingActivity({
   expenses,
@@ -40,6 +25,7 @@ export function SpendingActivity({
   dailyLimit: number;
 }) {
   const [period, setPeriod] = useState(7);
+  const { data: settings } = useSettings();
   const today = new Date();
   const days = Array.from({ length: period }, (_, index) => {
     const date = addDays(today, index - period + 1);
@@ -136,16 +122,16 @@ export function SpendingActivity({
         <div className="v2-recent-list">
           {recent.length ? (
             recent.map((expense) => {
-              const category = getCategory(expense.category);
-              const Icon = categoryIcons[expense.category] ?? Receipt;
+              const category = getCategory(expense.category, settings);
               const transfer =
                 isSavingsExpense(expense) || isSelfTaxExpense(expense);
               return (
                 <div className="v2-transaction" key={expense.id}>
                   <span
-                    className={`v2-transaction-icon cat-${expense.category}`}
+                    className="v2-transaction-icon"
+                    style={{ background: `${category.color}22`, color: category.color }}
                   >
-                    <Icon size={18} />
+                    {category.emoji}
                   </span>
                   <div>
                     <strong>{expense.note || category.label}</strong>
