@@ -27,17 +27,19 @@ object SmsMatch {
     /**
      * `rows` must already be newest-first. Prefer a bank SMS from the configured
      * sender; otherwise any bank SMS; otherwise the newest row from that sender.
+     * Every candidate must pass this phone's upload allowlist first.
      */
-    fun pickLatest(rows: List<InboxSms>, sender: String): InboxSms? {
-        if (rows.isEmpty()) return null
+    fun pickLatest(rows: List<InboxSms>, sender: String, allowedSenders: String): InboxSms? {
+        val allowedRows = rows.filter { SmsSenderFilter.isAllowed(it.address, allowedSenders) }
+        if (allowedRows.isEmpty()) return null
         val filter = sender.trim()
-        val bank = rows.filter { looksLikeBank(it.body) }
+        val bank = allowedRows.filter { looksLikeBank(it.body) }
         if (filter.isNotEmpty()) {
             bank.firstOrNull { senderMatches(it.address, filter) }?.let { return it }
         }
         bank.firstOrNull()?.let { return it }
         if (filter.isNotEmpty()) {
-            return rows.firstOrNull { senderMatches(it.address, filter) }
+            return allowedRows.firstOrNull { senderMatches(it.address, filter) }
         }
         return null
     }

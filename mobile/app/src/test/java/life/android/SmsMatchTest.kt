@@ -9,6 +9,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SmsMatchTest {
+    private val allowedSenders = "GOLOMT, 4336"
     private val debit = InboxSms(
         address = "GOLOMT",
         body = "110*****02 has been debited with 10,000.00. Date: 2026-08-23. Remarks: POS UB PAY Balance: 351,878.57,",
@@ -45,15 +46,33 @@ class SmsMatchTest {
     @Test
     fun pickPrefersConfiguredSenderBankSms() {
         val rows = listOf(debit, credit, other)
-        assertEquals(debit, SmsMatch.pickLatest(rows, "GOLOMT"))
-        assertEquals(credit, SmsMatch.pickLatest(rows, "4336"))
-        assertEquals(debit, SmsMatch.pickLatest(rows, ""))
-        assertNull(SmsMatch.pickLatest(emptyList(), "GOLOMT"))
+        assertEquals(debit, SmsMatch.pickLatest(rows, "GOLOMT", allowedSenders))
+        assertEquals(credit, SmsMatch.pickLatest(rows, "4336", allowedSenders))
+        assertEquals(debit, SmsMatch.pickLatest(rows, "", allowedSenders))
+        assertNull(SmsMatch.pickLatest(emptyList(), "GOLOMT", allowedSenders))
     }
 
     @Test
     fun pickFallsBackToAnyBankSms() {
         val rows = listOf(credit, other)
-        assertEquals(credit, SmsMatch.pickLatest(rows, "GOLOMT"))
+        assertEquals(credit, SmsMatch.pickLatest(rows, "GOLOMT", allowedSenders))
+    }
+
+    @Test
+    fun refreshOnlyConsidersAllowedSendersIncludingFallbacks() {
+        val rows = listOf(debit, credit, other)
+        assertEquals(credit, SmsMatch.pickLatest(rows, "GOLOMT", "4336"))
+        assertEquals(credit, SmsMatch.pickLatest(rows, "", "4336"))
+        assertNull(SmsMatch.pickLatest(rows, "GOLOMT", "132525"))
+        assertNull(SmsMatch.pickLatest(rows, "", ""))
+        assertNull(SmsMatch.pickLatest(listOf(other), "GOLOMT", "4336"))
+    }
+
+    @Test
+    fun looseWebPreferenceCannotExpandTheLocalAllowlist() {
+        val promo = debit.copy(address = "GOLOMTPROMO", dateMillis = 4)
+        val rows = listOf(promo, debit, credit)
+        assertEquals(debit, SmsMatch.pickLatest(rows, "GOLOMT", "GOLOMT"))
+        assertNull(SmsMatch.pickLatest(listOf(promo), "GOLOMT", "GOLOMT"))
     }
 }

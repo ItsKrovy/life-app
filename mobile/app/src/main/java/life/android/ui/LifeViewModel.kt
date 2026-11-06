@@ -103,6 +103,10 @@ class LifeViewModel(private val container: AppContainer) : ViewModel() {
         container.prefs.smsSubmitEnabled = enabled
     }
 
+    fun setSmsAllowedSenders(senders: String) {
+        container.prefs.smsAllowedSenders = senders
+    }
+
     fun saveSmsSecret(secret: String) {
         container.secrets.saveSmsSecret(secret)
     }

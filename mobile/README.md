@@ -153,10 +153,14 @@ Amounts below the bank's SMS threshold may be missing until the next report.
 Replaces MacroDroid’s `POST /api` with the app itself — no third-party app:
 
 1. Manifest receiver `SmsReceiver` handles `android.provider.Telephony.SMS_RECEIVED` (multi-part messages joined) and hands off to a WorkManager job (expedited on Android 12+). The receiver never waits for an upload or reads encrypted credentials on the UI thread. SMS broadcasts can start the app when it is not running; Android may delay the job, including when expedited quota is exhausted. Pending bodies are stored in the app's private, non-backed-up outbox and removed after completion. Network errors, HTTP 429, and server errors retry up to three times with exponential backoff; the server deduplicates repeat uploads.
-2. It relays nothing unless **all** hold: the `RECEIVE_SMS` runtime permission, the “Relay bank SMS” toggle (default **off**), a saved `SMS_SECRET`, and a completed `MOBILE_SECRET` setup. On a fresh install none of these are true, so nothing can leave the phone.
+2. It relays nothing unless **all** hold: the `RECEIVE_SMS` runtime permission, the “Relay bank SMS” toggle (default **off**), a saved `SMS_SECRET`, a completed `MOBILE_SECRET` setup, and a sender on this phone's **Allowed senders** list. On a fresh install the permissions, toggle, and credentials are unset, so nothing can leave the phone. Nonmatching senders are discarded before their bodies enter the outbox. The worker rechecks the current list before each upload, including retries and messages queued before an upgrade.
 3. The server dedups identical messages by FNV-1a hash (`smsKey`), so keeping MacroDroid as backup while you switch is safe — post it twice, log it once.
 
-Set it up in **Settings → Bank SMS relay**: toggle on, grant SMS access when prompted, paste the server’s `SMS_SECRET` (the same value MacroDroid uses), and save. `SMS_SECRET` is stored in EncryptedSharedPreferences, never in the APK or BuildConfig.
+Set it up in **Settings → Bank SMS relay**: review **Allowed senders**, toggle on, grant SMS access when prompted, paste the server’s `SMS_SECRET` (the same value MacroDroid uses), and save. `SMS_SECRET` is stored in EncryptedSharedPreferences, never in the APK or BuildConfig.
+
+The sender list defaults to `132525, GolomtBank` on both new installs and upgrades. Enter numbers or alphanumeric sender IDs separated by commas, semicolons, or new lines, then tap **Save senders**. Matching uses the full sender, ignoring case, spaces, and punctuation; it never uses substring or phone-number suffix matching. An empty list blocks all SMS uploads. Add `137004` explicitly if you want electricity replies relayed too.
+
+This list is device-local consent, like the relay toggle: it is not stored in shared documents or published over Pusher. Web and desktop continue receiving the existing persisted document changes and compact expense events for allowed SMS. The web's bank sender setting remains a preference for **Refresh balance**; it cannot expand the phone's allowlist. Inbox selection and the final balance-refresh upload both check the local list. Any separate MacroDroid relay still needs its own sender filter.
 
 ## Package
 

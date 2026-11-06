@@ -13,10 +13,10 @@ class SmsInbox(private val context: Context) {
         ContextCompat.checkSelfPermission(context, Manifest.permission.READ_SMS) ==
             PackageManager.PERMISSION_GRANTED
 
-    fun latestMatching(sender: String?): SmsPayload? {
+    fun latestMatching(sender: String?, allowedSenders: String): SmsPayload? {
         if (!hasReadPermission()) return null
         val rows = readInbox(limit = 40)
-        val picked = SmsMatch.pickLatest(rows, sender.orEmpty()) ?: return null
+        val picked = SmsMatch.pickLatest(rows, sender.orEmpty(), allowedSenders) ?: return null
         return smsPayloadOrNull(picked.address, listOf(picked.body), picked.dateMillis)
     }
 

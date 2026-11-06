@@ -32,8 +32,10 @@ class SmsReceiver : BroadcastReceiver() {
                 if (!container.prefs.smsSubmitEnabled) return@launch
                 val messages = Telephony.Sms.Intents.getMessagesFromIntent(intent) ?: return@launch
                 if (messages.isEmpty()) return@launch
+                val sender = messages.first().originatingAddress
+                if (!SmsSenderFilter.isAllowed(sender, container.prefs.smsAllowedSenders)) return@launch
                 val payload = smsPayloadOrNull(
-                    sender = messages.first().originatingAddress,
+                    sender = sender,
                     parts = messages.map { it.messageBody },
                     timestampMillis = messages.first().timestampMillis,
                 ) ?: return@launch

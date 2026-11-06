@@ -21,6 +21,7 @@ import life.android.realtime.DocumentSync
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import life.android.sms.SmsInbox
+import life.android.sms.SmsSenderFilter
 import life.android.work.RefreshWorker
 import android.content.Context
 
@@ -385,11 +386,10 @@ class LifeRepository(
             markRefreshError("Grant SMS read so the phone can refresh the balance")
             return
         }
-        val payload = withContext(io) { smsInbox.latestMatching(sender) }
+        val payload = withContext(io) { smsInbox.latestMatching(sender, prefs.smsAllowedSenders) }
         if (payload == null) {
             markRefreshError(
-                if (sender.isBlank()) "No bank debit/credit SMS in the inbox"
-                else "No SMS from $sender in the inbox",
+                "No matching SMS from an allowed sender. Check Settings → Bank SMS relay → Allowed senders.",
             )
             return
         }
@@ -399,9 +399,13 @@ class LifeRepository(
             return
         }
         val result = withContext(io) {
-            smsSubmitter.submitAsMobile(prefs.baseUrl, secret, payload)
+            // The list may have changed while the inbox or credentials were read.
+            if (SmsSenderFilter.isAllowed(payload.sender, prefs.smsAllowedSenders)) {
+                smsSubmitter.submitAsMobile(prefs.baseUrl, secret, payload)
+            } else null
         }
         when (result) {
+            null -> markRefreshError("SMS sender is no longer allowed on this phone")
             is SmsSubmitter.Result.Accepted -> refreshInternal(fromUser = false)
             is SmsSubmitter.Result.Rejected -> markRefreshError(result.message)
             is SmsSubmitter.Result.Network -> markRefreshError(result.message)

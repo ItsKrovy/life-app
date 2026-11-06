@@ -80,6 +80,8 @@ fun SettingsScreen(
     var billReminders by rememberSaveable { mutableStateOf(prefs.billRemindersEnabled) }
     var listen by rememberSaveable { mutableStateOf(prefs.keepListening) }
     var smsToggle by rememberSaveable { mutableStateOf(prefs.smsSubmitEnabled) }
+    var smsSenders by rememberSaveable { mutableStateOf(prefs.smsAllowedSenders) }
+    var savedSmsSenders by rememberSaveable { mutableStateOf(prefs.smsAllowedSenders) }
     var smsSecret by rememberSaveable { mutableStateOf("") }
     var smsVisible by rememberSaveable { mutableStateOf(false) }
     var smsSaved by remember { mutableStateOf(vm.smsSecretSet) }
@@ -242,7 +244,7 @@ fun SettingsScreen(
         LifeCard {
             Eyebrow("Bank SMS relay")
             Spacer(Modifier.height(8.dp))
-            Muted("Receives the bank debit SMS and relays it to POST /api, replacing MacroDroid. Off by default; fires only when both secrets are configured. Refresh balance on the web also needs inbox read.")
+            Muted("Automatically forwards SMS from your allowed senders. Off by default; requires both secrets. Refresh balance on the web also needs inbox read.")
             ToggleRow(
                 "Relay bank SMS",
                 when {
@@ -263,8 +265,39 @@ fun SettingsScreen(
             if (!smsGranted || !smsReadGranted) {
                 Muted("Grant SMS access so the relay can receive messages and Refresh balance can read the latest bank SMS.")
             }
+            Spacer(Modifier.height(10.dp))
+            OutlinedTextField(
+                value = smsSenders,
+                onValueChange = { smsSenders = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Allowed senders") },
+                placeholder = { Text("132525, GolomtBank") },
+                minLines = 2,
+                maxLines = 4,
+                shape = RoundedCornerShape(14.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = colors.accent,
+                    unfocusedBorderColor = colors.border,
+                    focusedTextColor = colors.text,
+                    unfocusedTextColor = colors.text,
+                ),
+            )
+            Muted("Separate numbers or sender names with commas or new lines. Matches the full sender, ignoring case, spaces and punctuation. An empty list blocks all SMS uploads.")
+            Button(
+                onClick = {
+                    vm.setSmsAllowedSenders(smsSenders)
+                    smsSenders = prefs.smsAllowedSenders
+                    savedSmsSenders = smsSenders
+                },
+                enabled = smsSenders.trim() != savedSmsSenders,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = colors.accentStrong,
+                    contentColor = androidx.compose.ui.graphics.Color.White,
+                ),
+            ) { Text(if (smsSenders.trim() == savedSmsSenders) "Senders saved" else "Save senders") }
+            Muted("This list stays on this phone and also limits Refresh balance. For electricity replies, add 137004.")
             snapshot?.spend?.settings?.smsSender?.takeIf { it.isNotBlank() }?.let { sender ->
-                Muted("Web sender filter: $sender")
+                Muted("Preferred sender for web balance refresh: $sender. It must also be allowed above.")
             }
             Spacer(Modifier.height(10.dp))
             OutlinedTextField(

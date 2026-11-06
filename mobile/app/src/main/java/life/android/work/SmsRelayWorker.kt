@@ -19,6 +19,7 @@ import life.android.LifeApp
 import life.android.data.LifeJson
 import life.android.data.SmsPayload
 import life.android.data.SmsSubmitter
+import life.android.sms.SmsSenderFilter
 import java.io.File
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
@@ -39,17 +40,22 @@ class SmsRelayWorker(context: Context, params: WorkerParameters) : CoroutineWork
             file.delete()
             return@withContext Result.success()
         }
-        val secret = container.secrets.getSmsSecret()
-        if (secret == null) {
-            file.delete()
-            return@withContext Result.success()
-        }
         val payload = try {
             LifeJson.decodeFromString(SmsPayload.serializer(), file.readText())
         } catch (e: Exception) {
             Log.e("SmsRelayWorker", "Could not read queued SMS", e)
             file.delete()
             return@withContext Result.failure()
+        }
+        val secret = container.secrets.getSmsSecret()
+        if (secret == null) {
+            file.delete()
+            return@withContext Result.success()
+        }
+        // Apply the current list to retries and work queued by older versions too.
+        if (!SmsSenderFilter.isAllowed(payload.sender, container.prefs.smsAllowedSenders)) {
+            file.delete()
+            return@withContext Result.success()
         }
         val result = container.smsSubmitter.submit(baseUrl!!, secret, payload)
         val retry = when (result) {

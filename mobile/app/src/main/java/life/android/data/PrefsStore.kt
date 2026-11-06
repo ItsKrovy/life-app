@@ -1,6 +1,7 @@
 package life.android.data
 
 import android.content.Context
+import life.android.sms.SmsSenderFilter
 
 class PrefsStore(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("life_prefs", Context.MODE_PRIVATE)
@@ -39,11 +40,20 @@ class PrefsStore(context: Context) {
             prefs.edit().putBoolean(SMS_SUBMIT, value).apply()
         }
 
+    // Keep SMS upload consent on this device; remote settings cannot widen it.
+    var smsAllowedSenders: String
+        get() = prefs.getString(SMS_ALLOWED_SENDERS, SmsSenderFilter.DEFAULT_SENDERS)
+            ?: SmsSenderFilter.DEFAULT_SENDERS
+        set(value) {
+            prefs.edit().putString(SMS_ALLOWED_SENDERS, value.trim()).apply()
+        }
+
     private companion object {
         const val BASE_URL = "base_url"
         const val NOTIFS = "notifications"
         const val LISTEN = "keep_listening"
         const val DARK = "dark_theme"
         const val SMS_SUBMIT = "sms_submit"
+        const val SMS_ALLOWED_SENDERS = "sms_allowed_senders"
     }
 }
