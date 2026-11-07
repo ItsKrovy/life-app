@@ -13,7 +13,7 @@
 .korean-prompt-part[aria-disabled="true"] { cursor: text; }
 .korean-prompt-part:not([aria-disabled="true"]):hover { text-decoration: underline; }
 .korean-prompt-part:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-foreground);
   outline-offset: 3px;
   border-radius: 2px;
 }
@@ -45,9 +45,9 @@
   outline: none;
 }
 
-.korean-spelling-input textarea::placeholder { color: var(--muted); }
+.korean-spelling-input textarea::placeholder { color: var(--muted-foreground); }
 .korean-spelling-input textarea:focus {
-  border-color: var(--accent);
+  border-color: var(--accent-foreground);
   box-shadow: 0 0 0 2px var(--accent-soft);
 }
 

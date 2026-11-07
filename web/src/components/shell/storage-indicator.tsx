@@ -68,7 +68,7 @@ export function StorageIndicator() {
           <span key={key} title={reasonFor(key)} className="inline-flex items-center gap-1.5 whitespace-nowrap">
             <span aria-hidden="true" className={cn("h-1.5 w-1.5 shrink-0 rounded-full",
               label === "Online" ? "bg-emerald-500" : label === "Offline" ? "bg-red-400"
-                : "bg-zinc-400")} />
+                : "bg-input")} />
             <span>{name}: <span className="text-muted-foreground">{label}</span></span>
           </span>
         );

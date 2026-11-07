@@ -89,7 +89,7 @@ function ConflictPanel({
           if (event.shiftKey && (document.activeElement === first || document.activeElement === panelRef.current)) { event.preventDefault(); last.focus(); }
           else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
         }}
-        className="relative z-10 grid w-full max-w-2xl gap-4 rounded-2xl border border-amber-500/25 bg-zinc-950 p-5 shadow-2xl outline-none sm:p-6 max-h-[90vh] overflow-y-auto"
+        className="relative z-10 grid w-full max-w-2xl gap-4 rounded-2xl border border-amber-500/25 bg-background p-5 shadow-2xl outline-none sm:p-6 max-h-[90vh] overflow-y-auto"
       >
         <div className="flex items-start gap-3">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-400">
@@ -98,11 +98,11 @@ function ConflictPanel({
           <div className="min-w-0 space-y-1">
             <h2
               id={titleId}
-              className="text-lg font-semibold tracking-tight text-zinc-50"
+              className="text-lg font-semibold tracking-tight text-foreground"
             >
               Different {conflict.title} copies
             </h2>
-            <p id={descriptionId} className="text-sm text-zinc-400">
+            <p id={descriptionId} className="text-sm text-muted-foreground">
               This device and the cloud do not match. Compare last modified and
               size, then keep one copy. The other will be replaced — download it
               first if you want both.
@@ -148,7 +148,7 @@ function ConflictPanel({
             {error}
           </p>
         ) : (
-          <p className="text-[11px] text-zinc-500">
+          <p className="text-[11px] text-muted-foreground">
             You have to pick one. Closing this window would leave the copies
             unsynced.
           </p>
@@ -184,13 +184,13 @@ function CopyCard({
   return (
     <div
       className={cn(
-        "flex flex-col gap-3 rounded-xl border bg-zinc-900/70 p-4",
-        newer ? "border-emerald-500/35" : "border-zinc-800"
+        "flex flex-col gap-3 rounded-xl border bg-card/70 p-4",
+        newer ? "border-emerald-500/35" : "border-border"
       )}
     >
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-sm font-medium text-zinc-100">
-          <Icon className="h-4 w-4 text-zinc-400" />
+        <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+          <Icon className="h-4 w-4 text-muted-foreground" />
           {label}
         </div>
         <div className="flex flex-wrap justify-end gap-1">
@@ -209,14 +209,14 @@ function CopyCard({
 
       <dl className="grid gap-2 text-sm">
         <div className="flex items-baseline justify-between gap-3">
-          <dt className="text-zinc-500">Last modified</dt>
-          <dd className="text-right font-medium text-zinc-100">
+          <dt className="text-muted-foreground">Last modified</dt>
+          <dd className="text-right font-medium text-foreground">
             {formatSyncTime(side.updatedAt)}
           </dd>
         </div>
         <div className="flex items-baseline justify-between gap-3">
-          <dt className="text-zinc-500">Size</dt>
-          <dd className="text-right font-medium text-zinc-100">
+          <dt className="text-muted-foreground">Size</dt>
+          <dd className="text-right font-medium text-foreground">
             {formatBytes(side.sizeBytes)}
           </dd>
         </div>

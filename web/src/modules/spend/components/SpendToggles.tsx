@@ -1,8 +1,11 @@
 import clsx from "clsx";
+import { useId } from "react";
+import { Switch } from "@/components/ui/switch";
 import { isTrackingEnabled } from "../types";
 import { useSettings, useUpdateSettings } from "../hooks/useFinance";
 
 export function SpendToggles({ compact = false }: { compact?: boolean }) {
+  const id = useId();
   const { data: settings } = useSettings();
   const update = useUpdateSettings();
   const tracking = isTrackingEnabled(settings);
@@ -10,23 +13,19 @@ export function SpendToggles({ compact = false }: { compact?: boolean }) {
 
   return (
     <div className={clsx("spend-toggles", compact && "compact")}>
-      <label className="tracking-switch-label">
+      <label htmlFor={id} className="tracking-switch-label">
         <span>Track expenses</span>
-        <button
-          type="button"
-          role="switch"
+        <Switch
+          id={id}
           aria-label="Track expenses"
-          aria-checked={tracking}
-          className={clsx("tracking-switch", tracking && "on")}
+          checked={tracking}
           disabled={pending}
-          onClick={() =>
+          onCheckedChange={(checked) =>
             void update.mutateAsync({
-              trackingEnabled: !tracking,
+              trackingEnabled: checked,
             })
           }
-        >
-          <span className="tracking-switch-knob" />
-        </button>
+        />
       </label>
     </div>
   );

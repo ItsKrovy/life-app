@@ -37,7 +37,7 @@ export function SalaryEstimateCard() {
         <CircleDollarSign size={22} aria-hidden="true" />
         <h2 id={`${id}-title`} className="text-lg font-semibold">Salary estimate</h2>
       </div>
-      <p className="text-sm text-[var(--muted)]">Your YouTube earnings, after an estimated 15% tax and $10 transfer deduction.</p>
+      <p className="text-sm text-[var(--muted-foreground)]">Your YouTube earnings, after an estimated 15% tax and $10 transfer deduction.</p>
       <form className="grid gap-4" onSubmit={(event) => {
         event.preventDefault();
         if (!canSave) return;
@@ -50,7 +50,7 @@ export function SalaryEstimateCard() {
         </label>
         <div className="flex flex-wrap items-center gap-3">
           <Button type="submit" disabled={!canSave}>{amount === null && saved.youtubeEarningsUsd !== null ? "Clear saved amount" : "Save amount"}</Button>
-          <p className="text-xs text-[var(--muted)]" role="status">
+          <p className="text-xs text-[var(--muted-foreground)]" role="status">
             {loadingSaved ? "Loading saved amount…"
               : storage.status === "conflict" ? "Choose which saved copy to keep."
               : saved.updatedAt ? storage.status === "synced" ? "Amount synced"
@@ -60,7 +60,7 @@ export function SalaryEstimateCard() {
               : "Save your amount to use it again later."}
           </p>
         </div>
-        <p className="text-xs text-[var(--muted)]">
+        <p className="text-xs text-[var(--muted-foreground)]">
           {validRate
             ? `Income exchange rate · Golomt non-cash buy · $1 = ₮${rate.toLocaleString("en-US")} · ${exchangeRate?.rateDate}${stale ? " · Last saved rate (stale)" : ""}`
             : isLoading ? "Loading the income exchange rate…" : "USD non-cash buy rate unavailable."}
@@ -68,13 +68,13 @@ export function SalaryEstimateCard() {
       </form>
       <div aria-live="polite" aria-atomic="true" className="rounded-xl bg-[var(--card-elevated)] p-4">
         {valid ? <>
-          <p className="text-sm text-[var(--muted)]">You will most likely get around</p>
+          <p className="text-sm text-[var(--muted-foreground)]">You will most likely get around</p>
           <p className="mt-1 text-xl font-semibold">{usd(net)}{validRate && ` · ₮${Math.round(net * rate).toLocaleString("en-US")}`}</p>
-          <p className="mt-2 text-sm text-[var(--muted)]">{usd(gross)} − {usd(gross * 0.15)} tax − $10 transfer deduction</p>
+          <p className="mt-2 text-sm text-[var(--muted-foreground)]">{usd(gross)} − {usd(gross * 0.15)} tax − $10 transfer deduction</p>
           {!validRate && <p className="mt-2 text-sm">The MNT estimate will appear when the USD non-cash buy rate is available.</p>}
-        </> : <p className="text-sm text-[var(--muted)]">Enter your earnings to see your estimated take-home amount.</p>}
+        </> : <p className="text-sm text-[var(--muted-foreground)]">Enter your earnings to see your estimated take-home amount.</p>}
       </div>
-      <p className="text-xs text-[var(--muted)]">YouTube → AdSense: around the 10th–13th · AdSense sends: around the 21st–22nd · Available after your bank reviews it. Final amount depends on the bank’s exchange rate and deductions.</p>
+      <p className="text-xs text-[var(--muted-foreground)]">YouTube → AdSense: around the 10th–13th · AdSense sends: around the 21st–22nd · Available after your bank reviews it. Final amount depends on the bank’s exchange rate and deductions.</p>
     </section>
   );
 }

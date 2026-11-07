@@ -84,17 +84,17 @@ export function FxWarning({ status }: { status?: FxStatus }) {
             {status?.rates?.length ? (
               <div className="space-y-3">
                 {status.rates.map((rate) => (
-                  <div key={rate.baseCurrency} className="rounded-xl border border-zinc-800 p-3">
-                    <p className="font-medium text-zinc-100">
+                  <div key={rate.baseCurrency} className="rounded-xl border border-border p-3">
+                    <p className="font-medium text-foreground">
                       1 {rate.baseCurrency} = {changeNumber.format(Number(rate.rate))} MNT
                     </p>
-                    <p className="mt-1 text-xs text-zinc-400">Rate date: {rate.rateDate}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">Rate date: {rate.rateDate}</p>
                     {status.dailyChanges?.find((change) => change.currency === rate.baseCurrency) ? (
                       <RateChange change={status.dailyChanges.find((change) => change.currency === rate.baseCurrency)!} />
                     ) : (
-                      <p className="mt-2 text-xs text-zinc-400">No up or down movement reported for today.</p>
+                      <p className="mt-2 text-xs text-muted-foreground">No up or down movement reported for today.</p>
                     )}
-                    <p className="mt-1 text-xs text-zinc-400">
+                    <p className="mt-1 text-xs text-muted-foreground">
                       Last refreshed: {new Date(rate.fetchedAt).toLocaleString("en-GB", {
                         timeZone: "Asia/Ulaanbaatar",
                         dateStyle: "medium",
@@ -105,11 +105,11 @@ export function FxWarning({ status }: { status?: FxStatus }) {
                 ))}
               </div>
             ) : (
-              <p className="text-sm text-zinc-400">
+              <p className="text-sm text-muted-foreground">
                 No saved rates are available. Use “Update now” to fetch rates.
               </p>
             )}
-            <p className="text-xs text-zinc-400">
+            <p className="text-xs text-muted-foreground">
               Rates shown cover your foreign bill currencies, or USD when all bills
               are in MNT. Scheduled refresh runs during the 08:00–08:59 Ulaanbaatar
               morning window. You can also refresh using “Update now”.

@@ -75,8 +75,8 @@ export function ControlPanel({ state }: Props) {
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between space-y-0">
-        <CardTitle className="flex items-center gap-2 text-zinc-100 text-base font-semibold">
-          <Settings2 className="h-4 w-4 text-zinc-400" />
+        <CardTitle className="flex items-center gap-2 text-foreground text-base font-semibold">
+          <Settings2 className="h-4 w-4 text-muted-foreground" />
           Control panel
         </CardTitle>
         <Button size="sm" variant="ghost" onClick={resetToReal} className="text-xs">
@@ -85,7 +85,7 @@ export function ControlPanel({ state }: Props) {
         </Button>
       </CardHeader>
       <CardContent className="space-y-5">
-        <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 px-3 py-2.5 text-xs text-zinc-400 leading-relaxed">
+        <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 px-3 py-2.5 text-xs text-muted-foreground leading-relaxed">
           <p className="font-medium text-emerald-300/90">
             {TDBM_COMPOUND.bank} · {TDBM_COMPOUND.productName}
           </p>
@@ -106,10 +106,10 @@ export function ControlPanel({ state }: Props) {
           />
         </Field>
 
-        <div className="space-y-3 rounded-xl border border-zinc-800 bg-zinc-950/40 p-3">
+        <div className="space-y-3 rounded-xl border border-border bg-background/40 p-3">
           <div>
-            <p className="text-sm font-medium text-zinc-100">Bank interest</p>
-            <p className="mt-1 text-[11px] leading-relaxed text-zinc-500">
+            <p className="text-sm font-medium text-foreground">Bank interest</p>
+            <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
               Copy the accumulated interest currently shown by TDB. That is the only value you
               need to enter.
             </p>
@@ -124,12 +124,12 @@ export function ControlPanel({ state }: Props) {
               onChange={(e) => saveAccumulatedInterest(Number(e.target.value) || 0)}
             />
           </Field>
-          <div className="rounded-lg border border-emerald-500/15 bg-emerald-500/5 px-3 py-2 text-xs text-zinc-400">
-            <span className="text-zinc-500">Daily interest:</span>{" "}
+          <div className="rounded-lg border border-emerald-500/15 bg-emerald-500/5 px-3 py-2 text-xs text-muted-foreground">
+            <span className="text-muted-foreground">Daily interest:</span>{" "}
             <span className="font-medium tabular-nums text-emerald-300">
               {formatMNT(currentDailyInterest)}
             </span>
-            <span className="text-zinc-500"> · counts completed bank days; the new month starts at zero</span>
+            <span className="text-muted-foreground"> · counts completed bank days; the new month starts at zero</span>
           </div>
         </div>
 
@@ -154,7 +154,7 @@ export function ControlPanel({ state }: Props) {
               />
             ) : null}
           </div>
-          <p className="text-[11px] text-zinc-500">
+          <p className="text-[11px] text-muted-foreground">
             Saved on Important and in Playground so you can copy it when
             transferring.
           </p>
@@ -162,7 +162,7 @@ export function ControlPanel({ state }: Props) {
 
         <Field label="Term">
           <select
-            className="flex h-9 w-full rounded-md border border-zinc-800 bg-zinc-950 px-3 text-sm text-zinc-100"
+            className="flex h-9 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground"
             value={term}
             onChange={(e) =>
               applyProduct(Number(e.target.value) === 12 ? 12 : 24, channel)
@@ -175,7 +175,7 @@ export function ControlPanel({ state }: Props) {
 
         <Field label="Opening channel">
           <select
-            className="flex h-9 w-full rounded-md border border-zinc-800 bg-zinc-950 px-3 text-sm text-zinc-100"
+            className="flex h-9 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground"
             value={channel}
             onChange={(e) =>
               applyProduct(term, e.target.value === "branch" ? "branch" : "online")
@@ -221,7 +221,7 @@ export function ControlPanel({ state }: Props) {
             value={[settings.targetRetirementAge]}
             onValueChange={([v]) => update("targetRetirementAge", v)}
           />
-          <div className="flex justify-between text-[10px] text-zinc-600">
+          <div className="flex justify-between text-[10px] text-muted-foreground">
             <span>50</span>
             <span>55</span>
             <span>60</span>

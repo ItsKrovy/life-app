@@ -7,7 +7,7 @@ import { categories, validDate, type Bill, type Category, type ServiceWindow } f
 import { ServicePeriodFields } from "./service-period-fields";
 
 const field =
-  "w-full rounded-xl border border-zinc-700 bg-zinc-900 px-3 py-2.5 text-sm text-zinc-100 focus:outline-none focus:ring-2 focus:ring-violet-500";
+  "w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring";
 
 export function BillEditor({
   bill,
@@ -140,7 +140,7 @@ export function BillEditor({
         />
         <span>
           Essential bill
-          <span className="mt-0.5 block text-xs text-zinc-500">
+          <span className="mt-0.5 block text-xs text-muted-foreground">
             Held from your balance, like a payday keep. A charge draws that fund and stays out of the daily spending limit. Entertainment bills stay off so they count toward the limit.
           </span>
         </span>
@@ -152,14 +152,14 @@ export function BillEditor({
       <label className="block space-y-1 text-sm">
         <span>Remarks (optional)</span>
         <input className={field} name="remarks" maxLength={1000} defaultValue={bill.remarks ?? ""} placeholder="e.g. MONPAPOS" />
-        <span className="block text-xs text-zinc-500">
+        <span className="block text-xs text-muted-foreground">
           Automatically mark paid when an expense SMS contains this text in its remarks, ignoring letter case. If several bills match, the closest MNT amount wins.
         </span>
       </label>
       <label className="block space-y-1 text-sm">
         <span>Electricity account code (optional)</span>
         <input className={field} name="electricityAccountCode" inputMode="numeric" pattern="[0-9]{1,20}" maxLength={20} defaultValue={bill.electricityAccountCode ?? ""} placeholder="e.g. 2162264" aria-describedby="electricity-code-help" />
-        <span id="electricity-code-help" className="block text-xs text-zinc-500">
+        <span id="electricity-code-help" className="block text-xs text-muted-foreground">
           Replies from 137004 update this monthly MNT bill. No outstanding balance keeps your estimate; a balance inquiry never marks it paid.
         </span>
       </label>

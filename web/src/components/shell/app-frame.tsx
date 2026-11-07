@@ -2,7 +2,8 @@ import { BackgroundSync } from "./background-sync";
 import { ModuleDataBoundary } from "./module-data-boundary";
 import { Link, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState, useSyncExternalStore, useTransition } from "react";
-import { Home, LogOut, Moon, Sun, ChevronRight, PanelLeftClose, PanelLeftOpen, LayoutGrid, Wallet, NotebookPen, Layers } from "lucide-react";
+import { Home, LogOut, Moon, Sun, ChevronRight, PanelLeftClose, PanelLeftOpen, LayoutGrid, Wallet, NotebookPen, Layers, LockKeyhole } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { logout } from "@/lib/auth.functions";
 import { clearCachedAuthStatus } from "@/lib/offline";
 import { FinanceNavigation, financeIds } from "@/modules/finance/navigation";
@@ -33,6 +34,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
   const [logoutPending, startLogout] = useTransition();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [interactive, setInteractive] = useState(false);
   const theme = useSyncExternalStore(subscribeTheme, getThemeSnapshot, getServerThemeSnapshot);
   const destination = spaceDestinations.find(item => item.id === currentModule || (item.id === "finance" && currentModule === "spend"));
 
@@ -41,6 +43,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
     document.body.style.pointerEvents = "";
     document.body.removeAttribute("inert");
     document.body.removeAttribute("data-scroll-locked");
+    setInteractive(true);
   }, []);
   useEffect(() => {
     void hydrateAllModules();
@@ -52,26 +55,25 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
     {navigating && <div className="navigation-progress" role="status" aria-label="Loading page"><span /></div>}
     <a href="#main-content" className="skip-link">Skip to content</a>
     <aside className="v2-sidebar">
-      <Link to="/" className="v2-brand" aria-label="Life home"><span className="space-brand-icon"><Layers size={23} /></span><span className="space-brand-name">life<span className="v2-brand-period">.</span></span><sup>03</sup></Link>
-      <p className="v2-sidebar-caption">YOUR LIFE, A LITTLE CLEARER.</p>
+      <Link to="/" className="v2-brand" aria-label="Life home"><span className="space-brand-icon"><Layers size={18} /></span><span className="space-brand-name">life<span className="v2-brand-period">.</span></span></Link>
+      <p className="v2-sidebar-caption">Your personal workspace</p>
       <SpaceNavigation collapsed={collapsed} />
-      <div className="space-sidebar-bottom"><span className="space-private"><span />Your personal workspace</span><button className="v2-icon-button" onClick={() => setCollapsed(value => !value)} aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!collapsed}>{collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}</button></div>
+      <div className="space-sidebar-bottom"><span className="space-private"><LockKeyhole size={12} />Only you</span><Button variant="ghost" size="icon" disabled={!interactive} onClick={() => setCollapsed(value => !value)} aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!collapsed}>{collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}</Button></div>
     </aside>
     <div className="v2-workspace">
       <header className="v2-topbar">
         <div className="v2-breadcrumb"><span>My workspace</span><ChevronRight size={14} /><strong>{destination?.title ?? "Overview"}</strong></div>
-        <SpaceSearch />
-        <div className="v2-tools"><div className="space-storage"><StorageIndicator /></div><DocumentSyncIndicator />
-          <button className="v2-icon-button" onClick={toggleTheme} aria-label={theme === "dark" ? "Use light theme" : "Use dark theme"}>{theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}</button>
-          <button className="v2-icon-button" aria-label="Log out" disabled={logoutPending} onClick={() => startLogout(async () => {
+        <div className="v2-tools"><SpaceSearch /><span className="space-topbar-divider" aria-hidden="true" /><DocumentSyncIndicator />
+          <Button variant="ghost" size="icon" disabled={!interactive} onClick={toggleTheme} aria-label={theme === "dark" ? "Use light theme" : "Use dark theme"}>{theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}</Button>
+          <Button variant="ghost" size="icon" aria-label="Log out" disabled={!interactive || logoutPending} onClick={() => startLogout(async () => {
             try { await logout(); } catch { /* Existing offline logout behavior. */ }
             clearCachedAuthStatus();
             await navigate({ to: "/login", search: { from: undefined }, replace: true });
-          })}><LogOut size={17} /></button>
+          })}><LogOut size={17} /></Button>
         </div>
       </header>
       <main id="main-content" className="v2-main">
-        <div className="space-context-row"><span className="space-context-label">{pathname === "/" ? "THE BIG PICTURE" : destination?.group ?? "YOUR SPACE"}</span><div className="v2-statusbar" aria-label="Active trackers"><WeatherIndicator /><HeaterIndicator /><FastingIndicator /></div></div>
+        <div className="space-context-row"><div className="space-context-meta"><span className="space-context-label">{pathname === "/" ? "THE BIG PICTURE" : destination?.group ?? "YOUR SPACE"}</span><div className="space-storage"><StorageIndicator /></div></div><div className="v2-statusbar" aria-label="Active trackers"><WeatherIndicator /><HeaterIndicator /><FastingIndicator /></div></div>
         {inFinance && <FinanceNavigation current={currentModule} />}
         {inUtility && <UtilityNavigation module={currentModule} segment={currentSegment} />}
         <ModuleDataBoundary module={currentModule === "spend" ? "" : currentModule} segment={currentSegment}>{children}</ModuleDataBoundary>

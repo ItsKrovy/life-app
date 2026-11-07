@@ -95,13 +95,13 @@ export function Playground({ state }: Props) {
 
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-zinc-100 text-base font-semibold">
+          <CardTitle className="flex items-center gap-2 text-foreground text-base font-semibold">
             <Zap className="h-4 w-4 text-amber-400" />
             Sensitivity
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-muted-foreground">
             Current path at retirement:{" "}
             <span className="text-emerald-400 font-medium">
               {formatMNT(baseProjection.finalBalance)}
@@ -175,8 +175,8 @@ export function Playground({ state }: Props) {
 
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-zinc-100 text-base font-semibold">
-            <Calculator className="h-4 w-4 text-violet-400" />
+          <CardTitle className="flex items-center gap-2 text-foreground text-base font-semibold">
+            <Calculator className="h-4 w-4 text-accent-foreground" />
             Reverse goal
           </CardTitle>
         </CardHeader>
@@ -187,7 +187,7 @@ export function Playground({ state }: Props) {
               {goal !== "" && (
                 <button
                   type="button"
-                  className="text-[11px] text-zinc-500 hover:text-zinc-300"
+                  className="text-[11px] text-muted-foreground hover:text-foreground"
                   onClick={() => setGoal("")}
                 >
                   Clear
@@ -201,19 +201,19 @@ export function Playground({ state }: Props) {
               placeholder="e.g. 10000000"
             />
           </div>
-          <div className="rounded-xl bg-violet-500/10 border border-violet-500/20 p-4">
-            <p className="text-xs text-zinc-400">Required monthly contribution</p>
-            <p className="text-2xl font-semibold text-violet-300 tabular-nums mt-1">
+          <div className="rounded-xl bg-accent border border-border p-4">
+            <p className="text-xs text-muted-foreground">Required monthly contribution</p>
+            <p className="text-2xl font-semibold text-accent-foreground tabular-nums mt-1">
               {hasGoal ? formatMNT(needed) : "—"}
             </p>
-            <p className="text-[11px] text-zinc-500 mt-1">
+            <p className="text-[11px] text-muted-foreground mt-1">
               On top of current balance · age {settings.targetRetirementAge}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
             <Button
               size="sm"
-              variant="soft"
+              variant="secondary"
               disabled={!hasGoal}
               onClick={() => {
                 update("monthlyContribution", needed);
@@ -238,9 +238,9 @@ export function Playground({ state }: Props) {
             </Button>
           </div>
           {settings.monthlyContribution > 0 && (
-            <p className="text-[11px] text-zinc-500">
+            <p className="text-[11px] text-muted-foreground">
               Chart currently uses monthly contribution of{" "}
-              <span className="text-zinc-300 tabular-nums">
+              <span className="text-foreground tabular-nums">
                 {formatMNT(settings.monthlyContribution)}
               </span>
               .
@@ -251,8 +251,8 @@ export function Playground({ state }: Props) {
 
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-zinc-100 text-base font-semibold">
-            <History className="h-4 w-4 text-zinc-400" />
+          <CardTitle className="flex items-center gap-2 text-foreground text-base font-semibold">
+            <History className="h-4 w-4 text-muted-foreground" />
             Deposit log
           </CardTitle>
         </CardHeader>
@@ -302,15 +302,15 @@ export function Playground({ state }: Props) {
           </Button>
 
           {settings.depositHistory.length === 0 ? (
-            <p className="text-xs text-zinc-500">No deposits logged yet.</p>
+            <p className="text-xs text-muted-foreground">No deposits logged yet.</p>
           ) : (
             <ul className="space-y-2 max-h-40 overflow-y-auto">
               {settings.depositHistory.map((d) => (
                 <li
                   key={d.id}
-                  className="flex justify-between text-xs border-b border-zinc-800/80 pb-2"
+                  className="flex justify-between text-xs border-b border-border/80 pb-2"
                 >
-                  <span className="text-zinc-400">
+                  <span className="text-muted-foreground">
                     {d.date}
                     {d.note ? ` · ${d.note}` : ""}
                   </span>
@@ -319,7 +319,7 @@ export function Playground({ state }: Props) {
                   </span>
                   <button
                     type="button"
-                    className="text-zinc-600 hover:text-red-400"
+                    className="text-muted-foreground hover:text-red-400"
                     aria-label={`Remove transaction from ${d.date}`}
                     onClick={() => removeDeposit(d.id)}
                   >

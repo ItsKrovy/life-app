@@ -18,10 +18,10 @@ export function SavingsWidget() {
 
   return (
     <div className="space-y-2">
-      <p className="text-2xl font-semibold tabular-nums tracking-tight text-zinc-50">
+      <p className="text-2xl font-semibold tabular-nums tracking-tight text-foreground">
         {formatMNT(settings.balance)}
       </p>
-      <p className="text-xs text-zinc-500">
+      <p className="text-xs text-muted-foreground">
         {settings.monthlyRate.toFixed(2)}% / mo · {settings.termMonths}-month
         compound
       </p>

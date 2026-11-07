@@ -87,19 +87,19 @@ export function BillSpendCard({ advice }: { advice: BillAdvice }) {
       role={urgent ? "alert" : "region"}
     >
       <div className="flex items-start gap-3">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-violet-500/25 bg-violet-500/10 text-violet-300">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border bg-accent text-accent-foreground">
           <CalendarClock className="h-4.5 w-4.5" />
         </div>
         <div className="min-w-0 flex-1">
           <p className="life-eyebrow">Reserved Fund</p>
           <h2 className="mt-1 font-semibold">{first ? "Bill commitments" : "No other bills to cover"}</h2>
         </div>
-        <Link to="/$module" params={{ module: "subscriptions" }} className="inline-flex items-center gap-1 text-sm font-medium text-violet-300">
+        <Link to="/$module" params={{ module: "subscriptions" }} className="inline-flex items-center gap-1 text-sm font-medium text-accent-foreground">
           Manage <ChevronRight className="h-3.5 w-3.5" />
         </Link>
       </div>
       {first && (
-        <div className="mt-4 space-y-3 border-t border-violet-500/15 pt-4">
+        <div className="mt-4 space-y-3 border-t border-border pt-4">
           {advice.marked.map((bill) => {
             const covered = billCoveragePercent(bill.amount, bill.allocated);
             const coverageLabel = covered === null ? "Coverage unavailable" : `${Math.round(covered)}% covered`;
@@ -113,9 +113,9 @@ export function BillSpendCard({ advice }: { advice: BillAdvice }) {
                 <div className="relative z-1 flex flex-wrap items-baseline justify-between gap-2">
                   <div className="min-w-0">
                     <p className="text-sm font-medium">{bill.name}</p>
-                    <p className="text-xs text-zinc-500">{dueText(bill.daysUntil)}{bill.inReservedFund ? " · essential, estimate still open" : bill.essential ? " · essential, not in this cycle's fund" : " · counts toward your spending limit"}</p>
+                    <p className="text-xs text-muted-foreground">{dueText(bill.daysUntil)}{bill.inReservedFund ? " · essential, estimate still open" : bill.essential ? " · essential, not in this cycle's fund" : " · counts toward your spending limit"}</p>
                     {bill.periodStart && bill.periodEnd && (
-                      <p className="text-xs text-zinc-400">Covers {formatPeriod(bill.periodStart, bill.periodEnd)}</p>
+                      <p className="text-xs text-muted-foreground">Covers {formatPeriod(bill.periodStart, bill.periodEnd)}</p>
                     )}
                     <span className="sr-only">{coverageLabel}</span>
                   </div>
@@ -124,19 +124,19 @@ export function BillSpendCard({ advice }: { advice: BillAdvice }) {
               </div>
             );
           })}
-          <p className="text-sm text-zinc-300">{guidance}</p>
-          {advice.markedCount > 1 && <p className="text-xs text-zinc-500">Combined commitment: {advice.markedTotal === null ? "unavailable" : formatMoney(advice.markedTotal, "MNT")}.</p>}
+          <p className="text-sm text-foreground">{guidance}</p>
+          {advice.markedCount > 1 && <p className="text-xs text-muted-foreground">Combined commitment: {advice.markedTotal === null ? "unavailable" : formatMoney(advice.markedTotal, "MNT")}.</p>}
         </div>
       )}
-      {!first && <p className="mt-3 text-sm text-zinc-400">{guidance}</p>}
+      {!first && <p className="mt-3 text-sm text-muted-foreground">{guidance}</p>}
       {advice.reservedFund.required != null && (
-        <p className="mt-3 text-xs text-zinc-500">
+        <p className="mt-3 text-xs text-muted-foreground">
           Reserved Fund: {formatMoney(advice.reservedFund.required, "MNT")} still held{advice.reservedFund.funded === null
             ? " · funding unavailable."
             : ` · ${formatMoney(advice.reservedFund.funded, "MNT")} funded from your balance${(advice.reservedFund.drawn ?? 0) > 0 ? ` · ${formatMoney(advice.reservedFund.drawn ?? 0, "MNT")} drawn` : ""} · ${formatMoney(advice.reservedFund.shortfall ?? 0, "MNT")} short.`}
         </p>
       )}
-      <p className="mt-3 text-xs text-zinc-500">Essential charges draw the Reserved Fund and stay out of the daily spending limit. Bill commitments track the other bills, and those charges count toward the limit.</p>
+      <p className="mt-3 text-xs text-muted-foreground">Essential charges draw the Reserved Fund and stay out of the daily spending limit. Bill commitments track the other bills, and those charges count toward the limit.</p>
     </section>
   );
 }

@@ -37,7 +37,7 @@ export function FastingConflictDetails({
       .map((s) => s.id),
   );
   return (
-    <div className="space-y-4 rounded-xl border border-violet-500/30 p-4 text-sm text-zinc-200">
+    <div className="space-y-4 rounded-xl border border-border p-4 text-sm text-foreground">
       <p className="font-medium">Compare the affected values</p>
       <div className="grid gap-4 sm:grid-cols-2">
         {[
@@ -47,7 +47,7 @@ export function FastingConflictDetails({
           const d = value as typeof left;
           return (
             <div key={String(label)} className="space-y-2">
-              <p className="font-medium text-violet-300">{String(label)}</p>
+              <p className="font-medium text-accent-foreground">{String(label)}</p>
               {d.sessions
                 .filter((s) => changed.has(s.id))
                 .slice(-5)
@@ -83,12 +83,12 @@ export function FastingConflictDetails({
         })}
       </div>
       {session && (
-        <div className="space-y-2 border-t border-zinc-700 pt-4">
+        <div className="space-y-2 border-t border-border pt-4">
           <p>You can record an ending while resolving synchronization.</p>
           <label className="block">
             Actual ending
             <input
-              className="mt-2 w-full rounded-lg bg-zinc-900 p-3"
+              className="mt-2 w-full rounded-lg bg-card p-3"
               type="datetime-local"
               step="1"
               value={ending}
@@ -96,7 +96,7 @@ export function FastingConflictDetails({
             />
           </label>
           <button
-            className="min-h-11 rounded-lg bg-violet-600 px-4 text-white"
+            className="min-h-11 rounded-lg bg-primary px-4 text-primary-foreground"
             onClick={() => {
               try {
                 const endedAt = new Date(ending).toISOString();

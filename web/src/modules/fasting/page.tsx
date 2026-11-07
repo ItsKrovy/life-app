@@ -55,10 +55,10 @@ import {
 } from "./lib/content";
 
 const button =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--card-elevated)] px-4 py-2 text-sm font-medium transition-colors hover:bg-[var(--accent-soft)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-50";
-const primary = `${button} !border-violet-500 !bg-violet-600 !text-white hover:!bg-violet-700`;
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--card-elevated)] px-4 py-2 text-sm font-medium transition-colors hover:bg-[var(--accent-soft)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--accent-foreground)] disabled:cursor-not-allowed disabled:opacity-50";
+const primary = `${button} !border-transparent !bg-primary !text-primary-foreground hover:!bg-primary/80`;
 const field =
-  "mt-2 w-full rounded-xl border border-[var(--border)] bg-[var(--card-elevated)] p-3 text-[var(--foreground)] focus:outline-2 focus:outline-[var(--accent)]";
+  "mt-2 w-full rounded-xl border border-[var(--border)] bg-[var(--card-elevated)] p-3 text-[var(--foreground)] focus:outline-2 focus:outline-[var(--accent-foreground)]";
 function Surface({
   children,
   className = "",
@@ -74,7 +74,7 @@ function Surface({
 }
 function Muted({ children }: { children: ReactNode }) {
   return (
-    <p className="text-sm leading-relaxed text-[var(--muted)]">{children}</p>
+    <p className="text-sm leading-relaxed text-[var(--muted-foreground)]">{children}</p>
   );
 }
 const dateLabel = (at: string | number) =>
@@ -113,7 +113,7 @@ function useNow() {
 }
 function Sources({ card }: { card: GuideCard }) {
   return (
-    <details className="mt-4 text-xs text-[var(--muted)]">
+    <details className="mt-4 text-xs text-[var(--muted-foreground)]">
       <summary className="min-h-8 cursor-pointer">Sources & context</summary>
       <p className="mt-2">
         {card.evidenceNote} Editorial check: {card.reviewedOn} · Content v
@@ -155,19 +155,19 @@ function Guide({
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: reduced ? 0 : 0.2 }}
     >
-      <p className="mb-3 flex items-center gap-2 text-xs font-medium uppercase tracking-[.15em] text-[var(--accent)]">
+      <p className="mb-3 flex items-center gap-2 text-xs font-medium uppercase tracking-[.15em] text-[var(--accent-foreground)]">
         <BookOpen size={15} />
         {preview ? "Reading preview" : "Your companion"}
       </p>
       {card.timeRangeLabel && (
-        <p className="mb-2 text-sm font-medium text-[var(--accent)]">
+        <p className="mb-2 text-sm font-medium text-[var(--accent-foreground)]">
           {card.timeRangeLabel}
         </p>
       )}
       <h2 className="mb-4 text-2xl font-semibold tracking-tight">
         {card.title}
       </h2>
-      <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
+      <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">
         {card.kind === "fact"
           ? "The science"
           : card.kind === "safety"
@@ -203,7 +203,7 @@ function Guide({
                 <th scope="row" className="py-3 pr-4 align-top font-medium">
                   {row.duration}
                 </th>
-                <td className="py-3 align-top text-[var(--muted)]">
+                <td className="py-3 align-top text-[var(--muted-foreground)]">
                   {row.evidence}
                 </td>
               </tr>
@@ -232,7 +232,7 @@ function Suitability() {
       <Muted>
         {c.body} {c.tryThis}
       </Muted>
-      <p className="mt-2 text-xs text-[var(--muted)]">
+      <p className="mt-2 text-xs text-[var(--muted-foreground)]">
         Water-permitted fasting only. This guide cannot replace your care
         instructions.
       </p>
@@ -367,7 +367,7 @@ function PlanEditor({
                   setHours("0");
                   setMinutes("0");
                 }}
-                className={`${button} ${!marathon && unit === "hours" && amount === String(n) ? "!border-violet-500 !bg-[var(--accent-soft)]" : ""}`}
+                className={`${button} ${!marathon && unit === "hours" && amount === String(n) ? "!border-border !bg-[var(--accent-soft)]" : ""}`}
               >
                 {n}h
               </button>
@@ -377,7 +377,7 @@ function PlanEditor({
             type="button"
             aria-pressed={marathon}
             onClick={() => setMarathon(!marathon)}
-            className={`${button} w-full ${marathon ? "!border-violet-500 !bg-[var(--accent-soft)]" : ""}`}
+            className={`${button} w-full ${marathon ? "!border-border !bg-[var(--accent-soft)]" : ""}`}
           >
             Marathon · no duration
           </button>
@@ -827,7 +827,7 @@ function HistoryCalendar({ sessions }: { sessions: FastingSession[] }) {
         {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => (
           <span
             key={day}
-            className="py-2 text-center text-xs text-[var(--muted)]"
+            className="py-2 text-center text-xs text-[var(--muted-foreground)]"
           >
             {day}
           </span>
@@ -844,11 +844,11 @@ function HistoryCalendar({ sessions }: { sessions: FastingSession[] }) {
               aria-label={`${date}${total ? ` · ${durationLabel(total)} recorded` : " · no sessions"}`}
               aria-pressed={date === selected}
               onClick={() => setSelected(date)}
-              className={`flex min-h-16 flex-col items-center justify-center rounded-lg border text-sm sm:min-h-20 ${total ? "border-violet-500 bg-[var(--accent-soft)]" : "border-[var(--border)]"} ${date === selected ? "ring-2 ring-violet-500" : ""}`}
+              className={`flex min-h-16 flex-col items-center justify-center rounded-lg border text-sm sm:min-h-20 ${total ? "border-border bg-[var(--accent-soft)]" : "border-[var(--border)]"} ${date === selected ? "ring-2 ring-ring" : ""}`}
             >
               <span>{i + 1}</span>
               {total !== undefined && (
-                <span className="mt-1 text-[10px] font-mono text-[var(--accent)] sm:text-xs">
+                <span className="mt-1 text-[10px] font-mono text-[var(--accent-foreground)] sm:text-xs">
                   {Math.round(total / 360) / 10}h
                 </span>
               )}
@@ -862,7 +862,7 @@ function HistoryCalendar({ sessions }: { sessions: FastingSession[] }) {
           {sessions
             .filter((s) => historyDate(s) === selected)
             .map((s) => (
-              <p key={s.id} className="text-sm text-[var(--muted)]">
+              <p key={s.id} className="text-sm text-[var(--muted-foreground)]">
                 {durationLabel(timing(s, 0).elapsed)} · {s.startTimeZone}
                 {s.note ? ` · ${s.note}` : ""}
               </p>
@@ -991,7 +991,7 @@ function FastingHistory({
             <Surface key={s.id}>
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
-                  <p className="text-xs text-[var(--muted)]">
+                  <p className="text-xs text-[var(--muted-foreground)]">
                     {historyDate(s)} · {s.startTimeZone}
                   </p>
                   <h3 className="my-2 text-2xl font-mono">
@@ -1026,7 +1026,7 @@ function FastingHistory({
                 <p className="mt-4 whitespace-pre-wrap text-sm">{s.note}</p>
               )}
               {s.checkIns.length > 0 && (
-                <details className="mt-3 text-sm text-[var(--muted)]">
+                <details className="mt-3 text-sm text-[var(--muted-foreground)]">
                   <summary className="cursor-pointer">
                     {s.checkIns.length} check-ins
                   </summary>
@@ -1059,7 +1059,7 @@ function FastingHistory({
                   <span>{week}</span>
                   <div className="h-2 overflow-hidden rounded-full bg-[var(--accent-soft)]">
                     <div
-                      className="h-full rounded-full bg-violet-500"
+                      className="h-full rounded-full bg-primary"
                       style={{
                         width: `${Math.min(100, (seconds / Math.max(...weeks.values())) * 100)}%`,
                       }}
@@ -1069,7 +1069,7 @@ function FastingHistory({
                 </div>
               ))}
           </div>
-          <p className="mt-4 text-xs text-[var(--muted)]">
+          <p className="mt-4 text-xs text-[var(--muted-foreground)]">
             A reflection of recorded time, without a duration ranking or streak.
           </p>
         </Surface>
@@ -1407,17 +1407,17 @@ export function FastingPage({ segments }: ModulePageProps) {
     <div className="fasting-module mx-auto max-w-7xl space-y-7 rounded-3xl bg-[var(--background)] p-4 pb-10 sm:p-7">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="mb-2 text-xs font-semibold uppercase tracking-[.24em] text-[var(--accent)]">
+          <p className="mb-2 text-xs font-semibold uppercase tracking-[.24em] text-[var(--accent-foreground)]">
             A LITTLE TIME. A LITTLE AWARENESS.
           </p>
           <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
             Fasting
           </h1>
-          <p className="mt-2 text-sm text-[var(--muted)]">
+          <p className="mt-2 text-sm text-[var(--muted-foreground)]">
             Your time. Your pace.
           </p>
         </div>
-        <span className="flex items-center gap-2 text-xs text-[var(--muted)]">
+        <span className="flex items-center gap-2 text-xs text-[var(--muted-foreground)]">
           <span
             className={`h-2 w-2 rounded-full ${storage.status === "synced" ? "bg-emerald-500" : "bg-amber-500"}`}
           />
@@ -1446,7 +1446,7 @@ export function FastingPage({ segments }: ModulePageProps) {
                 ? { module: "fasting" }
                 : { module: "fasting", _splat: id }
             }
-            className={`${button} ${tab === id ? "!border-violet-500 !bg-[var(--accent-soft)] text-[var(--accent)]" : ""}`}
+            className={`${button} ${tab === id ? "!border-border !bg-[var(--accent-soft)] text-[var(--accent-foreground)]" : ""}`}
             aria-current={tab === id ? "page" : undefined}
           >
             <Icon size={16} />
@@ -1529,7 +1529,7 @@ export function FastingPage({ segments }: ModulePageProps) {
       )}
       {tab === "timer" && !active && latest && (
         <Surface>
-          <p className="mb-2 text-xs uppercase tracking-wider text-[var(--accent)]">
+          <p className="mb-2 text-xs uppercase tracking-wider text-[var(--accent-foreground)]">
             YOUR MOST RECENT SESSION
           </p>
           <h2 className="text-xl font-semibold">Fast recorded</h2>
@@ -1578,7 +1578,7 @@ export function FastingPage({ segments }: ModulePageProps) {
           </div>
           {[...new Set(catalog.cards.map((c) => c.scope))].map((topic) => (
             <section key={topic}>
-              <h3 className="mb-4 text-sm font-semibold uppercase tracking-wider text-[var(--accent)]">
+              <h3 className="mb-4 text-sm font-semibold uppercase tracking-wider text-[var(--accent-foreground)]">
                 {topic}
               </h3>
               <div className="grid gap-4 md:grid-cols-2">
@@ -1603,7 +1603,7 @@ export function FastingPage({ segments }: ModulePageProps) {
         <>
           <div className="grid items-start gap-6 lg:grid-cols-[1.05fr_1fr]">
             <Surface className="relative overflow-hidden text-center">
-              <div className="flex items-center justify-between text-xs text-[var(--muted)]">
+              <div className="flex items-center justify-between text-xs text-[var(--muted-foreground)]">
                 <span className="flex items-center gap-2">
                   <Timer size={15} />
                   {active ? "YOUR CURRENT FAST" : "A MOMENT FOR YOURSELF"}
@@ -1629,7 +1629,7 @@ export function FastingPage({ segments }: ModulePageProps) {
                     cy="120"
                     r="106"
                     fill="none"
-                    stroke="var(--accent)"
+                    stroke="var(--accent-foreground)"
                     strokeWidth="5"
                     strokeLinecap="round"
                     strokeDasharray={666.018}
@@ -1642,7 +1642,7 @@ export function FastingPage({ segments }: ModulePageProps) {
                   />
                 </svg>
                 <div className="px-6">
-                  <p className="mb-3 text-xs uppercase tracking-[.2em] text-[var(--muted)]">
+                  <p className="mb-3 text-xs uppercase tracking-[.2em] text-[var(--muted-foreground)]">
                     {active ? "Elapsed time" : "READY WHEN YOU ARE"}
                   </p>
                   <p
@@ -1656,7 +1656,7 @@ export function FastingPage({ segments }: ModulePageProps) {
                         : "—"
                       : "Your pace"}
                   </p>
-                  <p className="mt-4 text-sm text-[var(--muted)]">
+                  <p className="mt-4 text-sm text-[var(--muted-foreground)]">
                     {active?.plannedDurationSeconds === null
                       ? "Marathon · no duration"
                       : state?.goalReached
@@ -1671,7 +1671,7 @@ export function FastingPage({ segments }: ModulePageProps) {
                 <>
                   <div className="mb-6 grid grid-cols-2 gap-4 text-left">
                     <div>
-                      <p className="mb-1 text-xs uppercase tracking-wide text-[var(--muted)]">
+                      <p className="mb-1 text-xs uppercase tracking-wide text-[var(--muted-foreground)]">
                         Started
                       </p>
                       <p className="text-sm">
@@ -1679,7 +1679,7 @@ export function FastingPage({ segments }: ModulePageProps) {
                       </p>
                     </div>
                     <div>
-                      <p className="mb-1 text-xs uppercase tracking-wide text-[var(--muted)]">
+                      <p className="mb-1 text-xs uppercase tracking-wide text-[var(--muted-foreground)]">
                         {active.plannedDurationSeconds === null
                           ? "Marathon"
                           : `Chosen finish · ${durationLabel(active.plannedDurationSeconds)}`}
@@ -1695,7 +1695,7 @@ export function FastingPage({ segments }: ModulePageProps) {
                   </div>
                   {state?.goalReached &&
                     active.plannedDurationSeconds !== null && (
-                      <p className="mb-4 text-sm text-[var(--accent)]">
+                      <p className="mb-4 text-sm text-[var(--accent-foreground)]">
                         Past planned time:{" "}
                         {durationLabel(
                           state.elapsed - active.plannedDurationSeconds,
@@ -1781,7 +1781,7 @@ export function FastingPage({ segments }: ModulePageProps) {
                     Plan your fast
                     <ArrowRight size={17} />
                   </button>
-                  <p className="mt-4 text-xs text-[var(--muted)]">
+                  <p className="mt-4 text-xs text-[var(--muted-foreground)]">
                     No streaks. No pressure. You can end whenever you need to.
                   </p>
                 </>
@@ -1802,7 +1802,7 @@ export function FastingPage({ segments }: ModulePageProps) {
                   </button>
                 )}
               </Surface>
-              <div className="flex items-start gap-3 px-2 text-[var(--muted)]">
+              <div className="flex items-start gap-3 px-2 text-[var(--muted-foreground)]">
                 <Info size={18} className="mt-1 shrink-0" />
                 <Muted>
                   Explore fasting science, one topic at a time. Checkpoint times
@@ -1814,7 +1814,7 @@ export function FastingPage({ segments }: ModulePageProps) {
           <Surface>
             <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
               <div>
-                <p className="mb-1 text-xs uppercase tracking-[.16em] text-[var(--accent)]">
+                <p className="mb-1 text-xs uppercase tracking-[.16em] text-[var(--accent-foreground)]">
                   EXPLORE AT YOUR OWN PACE
                 </p>
                 <h2 className="text-xl font-semibold">Along the way</h2>
@@ -1832,10 +1832,10 @@ export function FastingPage({ segments }: ModulePageProps) {
                   <button
                     key={c.id}
                     aria-pressed={(selected ?? current.id) === c.id}
-                    className={`flex min-h-20 items-center gap-3 rounded-xl border p-4 text-left transition-colors hover:bg-[var(--accent-soft)] ${(selected ?? current.id) === c.id ? "border-violet-500 bg-[var(--accent-soft)]" : "border-[var(--border)]"}`}
+                    className={`flex min-h-20 items-center gap-3 rounded-xl border p-4 text-left transition-colors hover:bg-[var(--accent-soft)] ${(selected ?? current.id) === c.id ? "border-border bg-[var(--accent-soft)]" : "border-[var(--border)]"}`}
                     onClick={() => setSelected(c.id)}
                   >
-                    <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent)]">
+                    <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[var(--accent-foreground)]">
                       {past && !isCurrent ? (
                         <Check size={14} />
                       ) : (
@@ -1845,7 +1845,7 @@ export function FastingPage({ segments }: ModulePageProps) {
                       )}
                     </span>
                     <span>
-                      <span className="block text-xs text-[var(--muted)]">
+                      <span className="block text-xs text-[var(--muted-foreground)]">
                         {c.timeRangeLabel} ·{" "}
                         {isCurrent
                           ? "Current reading"
@@ -1861,7 +1861,7 @@ export function FastingPage({ segments }: ModulePageProps) {
               })}
             </div>
             {active && (
-              <p className="mt-5 text-sm text-[var(--accent)]">
+              <p className="mt-5 text-sm text-[var(--accent-foreground)]">
                 {plannedDurationLabel(active.plannedDurationSeconds)} ·
                 independent of educational checkpoints.
               </p>
@@ -1906,7 +1906,7 @@ export function FastingPage({ segments }: ModulePageProps) {
                     ? "Correct your plan"
                     : "Make a little space"}
           </DialogTitle>
-          <DialogDescription className="!text-[var(--muted)]">
+          <DialogDescription className="!text-[var(--muted-foreground)]">
             {modal === "end"
               ? "Your actual time matters."
               : "Your record is yours to shape."}

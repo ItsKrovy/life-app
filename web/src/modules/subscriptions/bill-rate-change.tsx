@@ -18,7 +18,7 @@ export function BillRateChange({ bill, change }: { bill: Bill; change?: FxDailyC
   const Icon = cheaper ? ArrowDown : ArrowUp;
   return (
     <p
-      className="mt-1 flex items-center justify-end gap-1 whitespace-nowrap text-xs tabular-nums text-zinc-400"
+      className="mt-1 flex items-center justify-end gap-1 whitespace-nowrap text-xs tabular-nums text-muted-foreground"
       aria-label={`Estimated MNT cost: ${amountFormat.format(before)} yesterday, ${amountFormat.format(after)} today, ${cheaper ? "decreased" : "increased"}`}
     >
       <span>{amountFormat.format(before)} → {amountFormat.format(after)}</span>

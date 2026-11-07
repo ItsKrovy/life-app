@@ -86,10 +86,10 @@ export function ProjectionChart({
     <Card className="overflow-hidden" id={chartId}>
       <CardHeader className="flex flex-row items-center justify-between gap-4 space-y-0">
         <div>
-          <CardTitle className="text-zinc-100 text-base font-semibold">
+          <CardTitle className="text-foreground text-base font-semibold">
             Retirement projection
           </CardTitle>
-          <p className="text-xs text-zinc-500 mt-1">
+          <p className="text-xs text-muted-foreground mt-1">
             Day-accurate compound · tax on interest each month
           </p>
         </div>
@@ -110,36 +110,37 @@ export function ProjectionChart({
             <ComposedChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
               <defs>
                 <linearGradient id="baseFill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#10b981" stopOpacity={0.35} />
-                  <stop offset="100%" stopColor="#10b981" stopOpacity={0} />
+                  <stop offset="0%" stopColor="var(--chart-2)" stopOpacity={0.35} />
+                  <stop offset="100%" stopColor="var(--chart-2)" stopOpacity={0} />
                 </linearGradient>
                 <linearGradient id="foreseeFill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#38bdf8" stopOpacity={0.25} />
-                  <stop offset="100%" stopColor="#38bdf8" stopOpacity={0} />
+                  <stop offset="0%" stopColor="var(--chart-4)" stopOpacity={0.25} />
+                  <stop offset="100%" stopColor="var(--chart-4)" stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="#27272a" vertical={false} />
+              <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
               <XAxis
                 dataKey="age"
                 type="number"
                 domain={["dataMin", "dataMax"]}
                 tickFormatter={(v) => `${Number(v).toFixed(0)}`}
-                stroke="#52525b"
+                stroke="var(--muted-foreground)"
                 fontSize={11}
                 tickLine={false}
-                label={{ value: "Age", position: "insideBottomRight", offset: -4, fill: "#71717a", fontSize: 11 }}
+                label={{ value: "Age", position: "insideBottomRight", offset: -4, fill: "var(--muted-foreground)", fontSize: 11 }}
               />
               <YAxis
                 tickFormatter={(v) => formatMNTShort(Number(v)).replace(" ₮", "")}
-                stroke="#52525b"
+                stroke="var(--muted-foreground)"
                 fontSize={11}
                 tickLine={false}
                 width={52}
               />
               <Tooltip
                 contentStyle={{
-                  background: "#09090b",
-                  border: "1px solid #27272a",
+                  background: "var(--popover)",
+                  border: "1px solid var(--border)",
+                  color: "var(--popover-foreground)",
                   borderRadius: 12,
                   fontSize: 12,
                 }}
@@ -160,20 +161,20 @@ export function ProjectionChart({
               />
               <ReferenceLine
                 x={50}
-                stroke="#a1a1aa"
+                stroke="var(--muted-foreground)"
                 strokeDasharray="4 4"
-                label={{ value: "50", fill: "#a1a1aa", fontSize: 10, position: "insideTopLeft" }}
+                label={{ value: "50", fill: "var(--muted-foreground)", fontSize: 10, position: "insideTopLeft" }}
               />
               <ReferenceLine
                 x={60}
-                stroke="#a1a1aa"
+                stroke="var(--muted-foreground)"
                 strokeDasharray="4 4"
-                label={{ value: "60", fill: "#a1a1aa", fontSize: 10, position: "insideTopLeft" }}
+                label={{ value: "60", fill: "var(--muted-foreground)", fontSize: 10, position: "insideTopLeft" }}
               />
               <Area
                 type="monotone"
                 dataKey="base"
-                stroke="#10b981"
+                stroke="var(--chart-2)"
                 strokeWidth={2.5}
                 fill="url(#baseFill)"
                 dot={false}
@@ -183,7 +184,7 @@ export function ProjectionChart({
                 <Line
                   type="monotone"
                   dataKey="foresee"
-                  stroke="#38bdf8"
+                  stroke="var(--chart-4)"
                   strokeWidth={2}
                   strokeDasharray="6 4"
                   dot={false}
@@ -235,8 +236,8 @@ function MiniStat({
   accent?: boolean;
 }) {
   return (
-    <div className="rounded-xl bg-zinc-950/50 border border-zinc-800 px-3 py-2">
-      <p className="text-[11px] text-zinc-500">{label}</p>
+    <div className="rounded-xl bg-background/50 border border-border px-3 py-2">
+      <p className="text-[11px] text-muted-foreground">{label}</p>
       <p
         className={`text-sm font-semibold tabular-nums ${
           accent ? "text-sky-400" : "text-emerald-400"

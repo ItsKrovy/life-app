@@ -14,16 +14,16 @@ export function FastingWidget() {
     .sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0];
   return (
     <div className="space-y-2">
-      <Timer className="text-[var(--accent)]" size={24} />
+      <Timer className="text-[var(--accent-foreground)]" size={24} />
       <h3 className="text-lg font-semibold">Fasting</h3>
-      <p className="text-sm text-[var(--muted)]">
+      <p className="text-sm text-[var(--muted-foreground)]">
         {active
           ? `${plannedDurationLabel(active.plannedDurationSeconds)} · session active`
           : latest
             ? `Last recorded · ${durationLabel((Date.parse(latest.endedAt!) - Date.parse(latest.startedAt)) / 1000)}`
             : "Your time. Your pace. A thoughtful fasting companion."}
       </p>
-      <span className="text-sm text-[var(--accent)]">
+      <span className="text-sm text-[var(--accent-foreground)]">
         {active ? "Open your fast →" : "Explore Fasting →"}
       </span>
     </div>

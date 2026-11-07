@@ -10,6 +10,7 @@ import { MoviesWidget } from "@/modules/movies/widget";
 import { KoreanWidget } from "@/modules/korean/widget";
 import { FinanceCard } from "@/modules/finance/widget";
 import { SavingsReminders } from "@/modules/spend/components/SavingsReminders";
+import { Button } from "@/components/ui/button";
 
 // The server cannot know the browser's clock or timezone. Use the same neutral
 // text for SSR and hydration, then subscribe to the browser's local minute.
@@ -58,7 +59,7 @@ export function HomeHub() {
     <div className="v2-home">
       <header className="life-page-header">
         <HomeGreeting />
-        <button type="button" onClick={() => setExpenseOpen(true)} className="v2-primary-button"><Plus size={17} />Add expense</button>
+        <Button type="button" size="lg" onClick={() => setExpenseOpen(true)}><Plus size={17} />Add expense</Button>
       </header>
       <SavingsReminders />
       <div className="v2-section-title">

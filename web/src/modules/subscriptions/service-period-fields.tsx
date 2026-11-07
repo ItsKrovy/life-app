@@ -2,7 +2,7 @@ import { servicePeriod, serviceWindowChoices, serviceWindowHint, formatPeriod } 
 import { validDate, type Bill, type ServiceWindow } from "./lib/types";
 
 const field =
-  "w-full rounded-xl border border-zinc-700 bg-zinc-900 px-3 py-2.5 text-sm text-zinc-100 focus:outline-none focus:ring-2 focus:ring-violet-500";
+  "w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring";
 
 export function ServicePeriodFields({
   frequency,
@@ -64,7 +64,7 @@ export function ServicePeriodFields({
     onChange(next);
   }
   return (
-    <fieldset className="space-y-2 rounded-xl border border-zinc-800 p-3">
+    <fieldset className="space-y-2 rounded-xl border border-border p-3">
       <legend className="px-1 text-sm">Service period</legend>
       <label className="block space-y-1 text-sm">
         <span>What this payment covers</span>
@@ -106,14 +106,14 @@ export function ServicePeriodFields({
           </label>
         </div>
       )}
-      <p className="text-xs text-zinc-400" aria-live="polite">
+      <p className="text-xs text-muted-foreground" aria-live="polite">
         {inverted
           ? "The service period starts after it ends."
           : period
             ? `This payment covers ${formatPeriod(period.start, period.end)}.`
             : "Commitments will show the due date only."}
       </p>
-      <p className="text-xs text-zinc-500">{serviceWindowHint(serviceWindow, frequency)}</p>
+      <p className="text-xs text-muted-foreground">{serviceWindowHint(serviceWindow, frequency)}</p>
     </fieldset>
   );
 }

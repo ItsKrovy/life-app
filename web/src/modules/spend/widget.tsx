@@ -34,15 +34,15 @@ export function SpendWidget() {
 
   return (
     <div className="space-y-2">
-      <p className="text-2xl font-semibold tabular-nums tracking-tight text-zinc-50">
+      <p className="text-2xl font-semibold tabular-nums tracking-tight text-foreground">
         {formatMoney(today, currency)}
       </p>
-      <p className="text-xs text-zinc-500">spent {format(now, "MMM d")}</p>
+      <p className="text-xs text-muted-foreground">spent {format(now, "MMM d")}</p>
       {!isTrackingEnabled(data.settings) && (
         <p className="text-xs text-amber-400">tracking off</p>
       )}
       {survival.status === "active" && (
-        <p className="text-xs text-zinc-400">
+        <p className="text-xs text-muted-foreground">
           {survival.daysLeft} day{survival.daysLeft === 1 ? "" : "s"} left ·{" "}
           {formatMoney(survival.dailySurvival, currency)}/day
         </p>

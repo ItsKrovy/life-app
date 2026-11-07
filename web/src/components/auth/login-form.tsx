@@ -1,6 +1,6 @@
 import { useState, useTransition } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { Lock, Loader2 } from "lucide-react";
+import { Layers, Loader2, LockKeyhole } from "lucide-react";
 import { APP_NAME } from "@/lib/brand";
 import { login } from "@/lib/auth.functions";
 import { rememberAuthStatus } from "@/lib/offline";
@@ -44,14 +44,15 @@ export function LoginForm({ from }: { from?: string }) {
   };
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-background px-4">
-      <Card className="relative w-full max-w-sm">
-        <CardHeader className="items-center gap-3 text-center">
-          <div className="flex size-12 items-center justify-center rounded-2xl border border-[var(--border)] bg-[var(--accent-soft)]">
-            <Lock className="size-5 text-[var(--accent)]" />
+    <div className="flex min-h-dvh flex-col items-center justify-center gap-6 bg-background px-5 py-12">
+      <div className="flex items-center gap-2.5 text-sm font-medium"><Layers className="size-4" />life.</div>
+      <Card className="relative w-full max-w-sm [--card-spacing:--spacing(6)]">
+        <CardHeader className="justify-items-center gap-3 text-center">
+          <div className="mb-1 flex size-10 items-center justify-center rounded-lg border bg-muted">
+            <LockKeyhole className="size-4" />
           </div>
-          <CardTitle className="text-lg text-zinc-100">{APP_NAME}</CardTitle>
-          <p className="text-xs text-zinc-500">
+          <CardTitle className="text-lg text-foreground">{APP_NAME}</CardTitle>
+          <p className="text-xs text-muted-foreground">
             Enter the password to continue
           </p>
         </CardHeader>
@@ -77,7 +78,7 @@ export function LoginForm({ from }: { from?: string }) {
                 {error}
               </p>
             )}
-            <Button type="submit" className="w-full" disabled={pending || !password}>
+            <Button type="submit" size="lg" className="w-full" disabled={pending || !password}>
               {pending ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -90,6 +91,7 @@ export function LoginForm({ from }: { from?: string }) {
           </form>
         </CardContent>
       </Card>
+      <p className="text-xs text-muted-foreground">Your life. A little more intentional.</p>
     </div>
   );
 }

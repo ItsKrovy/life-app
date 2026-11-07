@@ -48,11 +48,11 @@ export function ForeseePanel({ state }: Props) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-zinc-100 text-base font-semibold">
+        <CardTitle className="flex items-center gap-2 text-foreground text-base font-semibold">
           <Eye className="h-4 w-4 text-sky-400" />
           Foresee simulator
         </CardTitle>
-        <p className="text-xs text-zinc-500">
+        <p className="text-xs text-muted-foreground">
           Play with deposits without changing your real balance. Apply only when ready.
         </p>
       </CardHeader>
@@ -90,7 +90,7 @@ export function ForeseePanel({ state }: Props) {
           >
             Monthly recurring
           </Button>
-          <Button type="button" size="sm" variant="soft" className="ml-auto" onClick={handleAdd}>
+          <Button type="button" size="sm" variant="secondary" className="ml-auto" onClick={handleAdd}>
             <Plus className="h-4 w-4" />
             Add scenario
           </Button>
@@ -98,7 +98,7 @@ export function ForeseePanel({ state }: Props) {
 
         <AnimatePresence mode="popLayout">
           {foreseeComparison.results.length === 0 && (
-            <p className="text-sm text-zinc-500 py-4 text-center border border-dashed border-zinc-800 rounded-xl">
+            <p className="text-sm text-muted-foreground py-4 text-center border border-dashed border-border rounded-xl">
               No scenarios yet. Add a deposit to see age 50 / 55 / 60 impact.
             </p>
           )}
@@ -112,11 +112,11 @@ export function ForeseePanel({ state }: Props) {
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.98 }}
-                className="rounded-xl border border-zinc-800 bg-zinc-950/50 p-4"
+                className="rounded-xl border border-border bg-background/50 p-4"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <p className="font-medium text-zinc-100 flex items-center gap-2">
+                    <p className="font-medium text-foreground flex items-center gap-2">
                       {scenario.name}
                       {meta?.applied && (
                         <span className="text-[10px] uppercase tracking-wide text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded">
@@ -124,7 +124,7 @@ export function ForeseePanel({ state }: Props) {
                         </span>
                       )}
                     </p>
-                    <p className="text-xs text-zinc-500 mt-0.5">
+                    <p className="text-xs text-muted-foreground mt-0.5">
                       {scenario.type === "one-time" ? "One-time" : "Monthly"} ·{" "}
                       {formatMNT(scenario.amount)}
                     </p>
@@ -132,7 +132,7 @@ export function ForeseePanel({ state }: Props) {
                   <Button
                     size="icon"
                     variant="ghost"
-                    className="h-8 w-8 text-zinc-500 hover:text-red-400"
+                    className="h-8 w-8 text-muted-foreground hover:text-red-400"
                     onClick={() => removeScenario(scenario.id)}
                   >
                     <Trash2 className="h-4 w-4" />
@@ -148,7 +148,7 @@ export function ForeseePanel({ state }: Props) {
 
                 <Button
                   className="mt-3 w-full"
-                  variant="soft"
+                  variant="secondary"
                   size="sm"
                   disabled={meta?.applied}
                   onClick={() => setConfirmId(scenario.id)}
@@ -209,7 +209,7 @@ export function ForeseePanel({ state }: Props) {
 function Impact({ label, value }: { label: string; value: number }) {
   return (
     <div className="rounded-lg bg-sky-500/5 border border-sky-500/10 px-2 py-1.5">
-      <p className="text-[10px] text-zinc-500">{label}</p>
+      <p className="text-[10px] text-muted-foreground">{label}</p>
       <p className="text-xs font-semibold text-sky-400 tabular-nums">
         {value >= 0 ? "+" : ""}
         {formatMNT(value, { compact: true })}

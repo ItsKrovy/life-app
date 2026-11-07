@@ -50,8 +50,8 @@ import { spendStore } from "@/modules/spend/lib/store";
 import { applyEssentialCharge, releaseEssentialCharge } from "@/modules/spend/lib/reserved-expense";
 
 const field =
-  "w-full rounded-xl border border-zinc-700 bg-zinc-900 px-3 py-2.5 text-sm text-zinc-100 focus:outline-none focus:ring-2 focus:ring-violet-500";
-const panel = "rounded-[20px] border border-violet-500/20 bg-zinc-900/50 p-5";
+  "w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring";
+const panel = "rounded-[20px] border border-border bg-card/50 p-5";
 const presets = [
   { name: "Electricity", category: "Utilities", icon: Zap, essential: true },
   { name: "Internet", category: "Internet & phone", icon: Wifi, essential: true },
@@ -131,7 +131,7 @@ export function SubscriptionsPage() {
           <h1 className="mt-2 text-3xl font-semibold tracking-tight">
             Bills & subscriptions
           </h1>
-          <p className="mt-2 text-sm text-zinc-400">
+          <p className="mt-2 text-sm text-muted-foreground">
             Know what’s coming. Keep track of what’s paid.
           </p>
         </div>
@@ -140,7 +140,7 @@ export function SubscriptionsPage() {
           Add bill
         </Button>
       </header>
-      <p className="text-xs text-zinc-500" role="status">
+      <p className="text-xs text-muted-foreground" role="status">
         {storage.status === "synced"
           ? "Changes saved to cloud"
           : storage.status === "syncing"
@@ -152,17 +152,17 @@ export function SubscriptionsPage() {
                 : "Saved on this device · sync pending"}
         {storage.error ? ` · ${storage.error}` : ""}
       </p>
-      {isLoading && <p className="text-xs text-zinc-500" role="status">Loading bill estimates…</p>}
+      {isLoading && <p className="text-xs text-muted-foreground" role="status">Loading bill estimates…</p>}
       <section className={panel} aria-label="Reserved Fund and bill commitments summary">
         <p className="life-eyebrow">Reserved Fund</p>
         <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-          <div><p className="text-xs text-zinc-500">Still held</p><p className="mt-1 font-semibold">{coverage?.reservedFund.required == null ? "—" : formatMNT(coverage.reservedFund.required)}</p></div>
-          <div><p className="text-xs text-zinc-500">Drawn this cycle</p><p className="mt-1 font-semibold">{coverage?.reservedFund.drawn == null ? "—" : formatMNT(coverage.reservedFund.drawn)}</p></div>
-          <div><p className="text-xs text-zinc-500">Shortfall</p><p className="mt-1 font-semibold">{coverage?.reservedFund.shortfall == null ? "—" : formatMNT(coverage.reservedFund.shortfall)}</p></div>
-          <div><p className="text-xs text-zinc-500">Bill commitments</p><p className="mt-1 font-semibold">{coverage?.markedTotal == null ? "—" : formatMNT(coverage.markedTotal)}</p></div>
-          <div><p className="text-xs text-zinc-500">Spendable after commitments</p><p className="mt-1 font-semibold">{coverage?.spendableAfterBills == null ? "—" : formatMNT(coverage.spendableAfterBills)}</p></div>
+          <div><p className="text-xs text-muted-foreground">Still held</p><p className="mt-1 font-semibold">{coverage?.reservedFund.required == null ? "—" : formatMNT(coverage.reservedFund.required)}</p></div>
+          <div><p className="text-xs text-muted-foreground">Drawn this cycle</p><p className="mt-1 font-semibold">{coverage?.reservedFund.drawn == null ? "—" : formatMNT(coverage.reservedFund.drawn)}</p></div>
+          <div><p className="text-xs text-muted-foreground">Shortfall</p><p className="mt-1 font-semibold">{coverage?.reservedFund.shortfall == null ? "—" : formatMNT(coverage.reservedFund.shortfall)}</p></div>
+          <div><p className="text-xs text-muted-foreground">Bill commitments</p><p className="mt-1 font-semibold">{coverage?.markedTotal == null ? "—" : formatMNT(coverage.markedTotal)}</p></div>
+          <div><p className="text-xs text-muted-foreground">Spendable after commitments</p><p className="mt-1 font-semibold">{coverage?.spendableAfterBills == null ? "—" : formatMNT(coverage.spendableAfterBills)}</p></div>
         </div>
-        <p className="mt-3 text-xs text-zinc-500">
+        <p className="mt-3 text-xs text-muted-foreground">
           {coverage?.reservedFund.status === "no_cycle"
             ? "Start a financial cycle in Spend. Essential bills are then held out of that balance until a charge draws the fund."
             : coverage?.reservedFund.status === "incomplete"
@@ -199,11 +199,11 @@ export function SubscriptionsPage() {
           },
         ].map((stat) => (
           <div key={stat.label} className={panel}>
-            <p className="text-xs text-zinc-400">{stat.label}</p>
+            <p className="text-xs text-muted-foreground">{stat.label}</p>
             <p className="mt-2 text-2xl font-semibold tabular-nums">
               {stat.value}
             </p>
-            <p className="mt-2 text-xs text-zinc-500">{stat.detail}</p>
+            <p className="mt-2 text-xs text-muted-foreground">{stat.detail}</p>
           </div>
         ))}
       </section>
@@ -254,13 +254,13 @@ export function SubscriptionsPage() {
             </div>
             {!bills.length ? (
               <div className={`${panel} py-12 text-center`}>
-                <CalendarClock className="mx-auto h-9 w-9 text-violet-400" />
+                <CalendarClock className="mx-auto h-9 w-9 text-accent-foreground" />
                 <h3 className="mt-4 font-medium">
                   {data.bills.length
                     ? "No matching bills"
                     : "Give your monthly bills a home"}
                 </h3>
-                <p className="mx-auto mt-2 max-w-md text-sm text-zinc-400">
+                <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
                   {data.bills.length
                     ? "Try another search or filter."
                     : "Start with electricity or internet, then add the subscriptions you want to keep an eye on."}
@@ -286,23 +286,23 @@ export function SubscriptionsPage() {
                     key={bill.id}
                     className={`${panel} flex flex-wrap items-center gap-4 ${marked ? "border-emerald-500/40" : ""} ${!bill.paused && days < 0 ? "border-rose-500/40" : ""}`}
                   >
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-violet-500/10 text-violet-300">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground">
                       <CalendarClock className="h-5 w-5" />
                     </div>
                     <div className="min-w-0 flex-1">
                       <h3 className="break-words font-medium">{bill.name}</h3>
-                      <p className="mt-1 text-xs text-zinc-500">
+                      <p className="mt-1 text-xs text-muted-foreground">
                         {bill.category} · {bill.frequency}
                         {bill.essential ? " · Essential" : ""}
                         {bill.autopay ? " · Autopay" : ""}
                       </p>
                       {bill.notes && (
-                        <p className="mt-2 whitespace-pre-wrap break-words text-xs text-zinc-400">
+                        <p className="mt-2 whitespace-pre-wrap break-words text-xs text-muted-foreground">
                           {bill.notes}
                         </p>
                       )}
                       {bill.electricityAccountCode && (
-                        <p className="mt-2 text-xs text-zinc-400">{electricityStatus(bill)}</p>
+                        <p className="mt-2 text-xs text-muted-foreground">{electricityStatus(bill)}</p>
                       )}
                     </div>
                     <div className="text-right">
@@ -318,20 +318,20 @@ export function SubscriptionsPage() {
                         />
                       )}
                       <p
-                        className={`mt-1 text-xs ${!bill.paused && days < 0 ? "text-rose-400" : !bill.paused && days <= AUTO_COVER_HORIZON_DAYS ? "text-amber-400" : "text-zinc-400"}`}
+                        className={`mt-1 text-xs ${!bill.paused && days < 0 ? "text-rose-400" : !bill.paused && days <= AUTO_COVER_HORIZON_DAYS ? "text-amber-400" : "text-muted-foreground"}`}
                       >
                         {status} · {bill.nextDue}
                       </p>
                       {period && (
-                        <p className="mt-1 text-xs text-zinc-400">
+                        <p className="mt-1 text-xs text-muted-foreground">
                           Covers {formatPeriod(period.start, period.end)}
                         </p>
                       )}
                     </div>
-                    <div className="flex w-full flex-wrap gap-2 border-t border-zinc-800 pt-3 sm:w-auto sm:border-0 sm:pt-0">
+                    <div className="flex w-full flex-wrap gap-2 border-t border-border pt-3 sm:w-auto sm:border-0 sm:pt-0">
                       <Button
                         size="sm"
-                        variant={marked ? "soft" : "outline"}
+                        variant={marked ? "secondary" : "outline"}
                         disabled={bill.paused || nextCycle || heldInFund || autoCovered}
                         aria-label={`${heldInFund ? "Held in the Reserved Fund" : autoCovered ? "Automatically covered from leftover" : marked ? "Covered from leftover" : "Cover from leftover"}: ${bill.name}, due ${bill.nextDue}, ${marked ? "checked" : "unchecked"}`}
                         aria-pressed={marked}
@@ -364,7 +364,7 @@ export function SubscriptionsPage() {
                       {!bill.paused && (
                         <Button
                           size="sm"
-                          variant="soft"
+                          variant="secondary"
                           onClick={() => setPayment(bill)}
                         >
                           Mark paid
@@ -406,7 +406,7 @@ export function SubscriptionsPage() {
                 );
               })
             )}
-            <p className="text-xs leading-relaxed text-zinc-500">
+            <p className="text-xs leading-relaxed text-muted-foreground">
               Estimates use your saved amounts; yearly bills are spread over 12
               months. A service period repeats with the bill and shows on
               commitments; held money still follows the due date. Pausing
@@ -420,12 +420,12 @@ export function SubscriptionsPage() {
           <section className={panel}>
             <h2 className="text-lg font-semibold">Payment history</h2>
             {!data.payments.length ? (
-              <p className="mt-3 text-sm text-zinc-500">
+              <p className="mt-3 text-sm text-muted-foreground">
                 Recorded payments will appear here, including the actual amount
                 paid.
               </p>
             ) : (
-              <ul className="mt-3 divide-y divide-zinc-800">
+              <ul className="mt-3 divide-y divide-border">
                 {[...data.payments].reverse().map((p) => {
                   const bill = data.bills.find((b) => b.id === p.billId);
                   const canUndo =
@@ -440,7 +440,7 @@ export function SubscriptionsPage() {
                     >
                       <div className="min-w-0 flex-1">
                         <p className="break-words text-sm">{p.name}</p>
-                        <p className="text-xs text-zinc-500">
+                        <p className="text-xs text-muted-foreground">
                           Paid {p.paidOn} · cycle due {p.dueDate}
                           {p.periodStart && p.periodEnd
                             ? ` · covers ${formatPeriod(p.periodStart, p.periodEnd)}`

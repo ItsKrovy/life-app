@@ -26,7 +26,7 @@ export const Route = createRootRoute({
         content: "One place for daily spending, compound savings.",
       },
       { name: "application-name", content: APP_NAME },
-      { name: "theme-color", content: "#070b12" },
+      { name: "theme-color", content: "#171717" },
       { name: "mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       {
@@ -70,7 +70,7 @@ function RootDocument({ children }: { children: ReactNode }) {
         />
         <HeadContent />
       </head>
-      <body className="flex min-h-full flex-col bg-zinc-950 font-sans text-zinc-100">
+      <body className="flex min-h-full flex-col bg-background font-sans text-foreground">
         {children}
         {import.meta.env.DEV &&
         import.meta.env.VITE_ROUTER_DEVTOOLS === "true" ? (

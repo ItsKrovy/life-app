@@ -24,11 +24,11 @@ export function SubscriptionsWidget() {
   if (isLoading) return <DataLoading label="Loading bill estimates…" compact />;
   return (
     <div className="space-y-2">
-      <p className="text-2xl font-semibold text-zinc-50">
+      <p className="text-2xl font-semibold text-foreground">
         {estimateLabel(monthlyCost(active))}
-        <span className="text-xs font-normal text-zinc-500"> / month</span>
+        <span className="text-xs font-normal text-muted-foreground"> / month</span>
       </p>
-      <p className="text-xs text-zinc-500">
+      <p className="text-xs text-muted-foreground">
         {reserved?.required != null
           ? `Reserved Fund: ${formatMNT(reserved.required)} held${(reserved.drawn ?? 0) > 0 ? ` · ${formatMNT(reserved.drawn ?? 0)} drawn` : ""}. `
           : reserved?.status === "no_cycle"

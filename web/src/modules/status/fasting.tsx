@@ -14,9 +14,9 @@ function FastingSummary() {
   return <div className="space-y-4">
     <p className="text-2xl font-semibold">{active ? "Fast in progress" : "No active fast"}</p>
     {active ? <>
-      <p className="text-sm text-[var(--muted)]">{plannedDurationLabel(active.plannedDurationSeconds)} · Started {new Date(active.startedAt).toLocaleString()}</p>
-      <div className="status-fasting-countdown"><span className="text-sm text-[var(--muted)]">{active.plannedDurationSeconds === null ? "Elapsed" : "Remaining"}</span><FastingIndicator /></div>
-    </> : <p className="text-sm text-[var(--muted)]">{latest
+      <p className="text-sm text-[var(--muted-foreground)]">{plannedDurationLabel(active.plannedDurationSeconds)} · Started {new Date(active.startedAt).toLocaleString()}</p>
+      <div className="status-fasting-countdown"><span className="text-sm text-[var(--muted-foreground)]">{active.plannedDurationSeconds === null ? "Elapsed" : "Remaining"}</span><FastingIndicator /></div>
+    </> : <p className="text-sm text-[var(--muted-foreground)]">{latest
       ? `Last fast · ${durationLabel((Date.parse(latest.endedAt!) - Date.parse(latest.startedAt)) / 1000)}`
       : "Start a fast to see your progress here."}</p>}
     <Link to="/$module" params={{ module: "fasting" }} className="v2-primary-button inline-flex">Open Fasting</Link>

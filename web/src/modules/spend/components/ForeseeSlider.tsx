@@ -21,7 +21,6 @@ export function ForeseeSlider({ points, value, onChange }: Props) {
         <strong>{point.day === 1 ? "Today" : point.label}</strong>
       </div>
       <Slider
-        accent="violet"
         min={1}
         max={max}
         step={1}

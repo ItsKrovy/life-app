@@ -293,8 +293,8 @@ export function MyFiles({ state, chartElementId = "projection-chart" }: Props) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-zinc-100 text-base font-semibold">
-          <FolderOpen className="h-4 w-4 text-zinc-400" />
+        <CardTitle className="flex items-center gap-2 text-foreground text-base font-semibold">
+          <FolderOpen className="h-4 w-4 text-muted-foreground" />
           My Files & Export
         </CardTitle>
         <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -357,28 +357,28 @@ export function MyFiles({ state, chartElementId = "projection-chart" }: Props) {
         )}
 
         <div>
-          <p className="text-xs font-medium text-zinc-400 mb-2">Stored files</p>
+          <p className="text-xs font-medium text-muted-foreground mb-2">Stored files</p>
           {!blobReady && (
-            <p className="text-xs text-zinc-500 border border-dashed border-zinc-800 rounded-xl p-4 text-center">
+            <p className="text-xs text-muted-foreground border border-dashed border-border rounded-xl p-4 text-center">
               Cloud storage offline. Set{" "}
-              <code className="text-zinc-300">DATABASE_URL</code> in{" "}
-              <code className="text-zinc-300">.env</code> and restart{" "}
-              <code className="text-zinc-300">npm run dev</code>.
+              <code className="text-foreground">DATABASE_URL</code> in{" "}
+              <code className="text-foreground">.env</code> and restart{" "}
+              <code className="text-foreground">npm run dev</code>.
               {blobError ? ` (${blobError})` : ""}
             </p>
           )}
           {blobReady && files.length === 0 && (
-            <p className="text-xs text-zinc-500">No uploads yet.</p>
+            <p className="text-xs text-muted-foreground">No uploads yet.</p>
           )}
           <ul className="space-y-2">
             {files.map((f) => (
               <li
                 key={f.url}
-                className="flex items-center justify-between gap-2 text-xs rounded-lg border border-zinc-800 bg-zinc-950/40 px-3 py-2"
+                className="flex items-center justify-between gap-2 text-xs rounded-lg border border-border bg-background/40 px-3 py-2"
               >
                 <div className="min-w-0">
-                  <p className="truncate text-zinc-200 font-medium">{f.pathname}</p>
-                  <p className="text-zinc-500">
+                  <p className="truncate text-foreground font-medium">{f.pathname}</p>
+                  <p className="text-muted-foreground">
                     {f.uploadedAt ? new Date(f.uploadedAt).toLocaleString() : ""}
                     {f.size ? ` · ${(f.size / 1024).toFixed(1)} KB` : ""}
                   </p>
@@ -399,7 +399,7 @@ export function MyFiles({ state, chartElementId = "projection-chart" }: Props) {
                   <Button
                     size="icon"
                     variant="ghost"
-                    className="h-8 w-8 text-zinc-500 hover:text-red-400"
+                    className="h-8 w-8 text-muted-foreground hover:text-red-400"
                     onClick={() => {
                       startTransition(async () => {
                         await deleteBlobFile({ data: { url: f.url } });

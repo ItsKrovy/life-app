@@ -34,7 +34,7 @@ export function SavingsPage({}: ModulePageProps) {
           <h1 className="mt-2 text-3xl font-semibold tracking-tight">
             Savings
           </h1>
-          <p className="mt-2 text-sm text-zinc-400">
+          <p className="mt-2 text-sm text-muted-foreground">
             Small contributions. A future with more possibilities.
           </p>
         </div>
@@ -103,7 +103,7 @@ export function SavingsPage({}: ModulePageProps) {
         </TabsContent>
       </Tabs>
 
-      <p className="pb-6 text-center text-[11px] text-zinc-600">
+      <p className="pb-6 text-center text-[11px] text-muted-foreground">
         {state.settings.monthlyRate > 0
           ? `${state.settings.productName} · ${state.settings.termMonths}-month term · ${state.settings.monthlyRate}% / mo compound`
           : state.settings.termMonths > 0

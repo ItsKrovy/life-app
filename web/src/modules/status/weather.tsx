@@ -34,7 +34,7 @@ export function WeatherStatus() {
   const { data, loading, error, refresh } = useWeather();
   return <section className="max-w-4xl space-y-5" aria-labelledby="weather-heading" aria-busy={loading}>
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div><h2 id="weather-heading" className="text-xl font-semibold">Weather in {WEATHER_LOCATION}</h2><p className="mt-1 text-sm text-[var(--muted)]">Local forecast · Celsius</p></div>
+      <div><h2 id="weather-heading" className="text-xl font-semibold">Weather in {WEATHER_LOCATION}</h2><p className="mt-1 text-sm text-[var(--muted-foreground)]">Local forecast · Celsius</p></div>
       <button type="button" className="inline-flex items-center gap-2 rounded-lg border border-[var(--border)] px-3 py-2 text-sm disabled:opacity-50" onClick={refresh} disabled={loading}>
         <RefreshCw size={15} className={loading ? "animate-spin" : ""} aria-hidden="true" />{loading ? "Refreshing…" : "Refresh weather"}
       </button>
@@ -46,29 +46,29 @@ export function WeatherStatus() {
     {data && <>
       <div className="rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5 sm:p-7">
         <div className="flex items-center gap-5">
-          <div className="text-[var(--accent)]"><WeatherIcon code={data.code} isDay={data.isDay} size={46} /></div>
+          <div className="text-[var(--accent-foreground)]"><WeatherIcon code={data.code} isDay={data.isDay} size={46} /></div>
           <div><p className="text-4xl font-semibold tracking-tight tabular-nums">{temperatureLabel(data.temperature)}</p>
-            <p className="mt-2 text-[var(--muted)]">{weatherCondition(data.code).label}</p></div>
+            <p className="mt-2 text-[var(--muted-foreground)]">{weatherCondition(data.code).label}</p></div>
         </div>
         <dl className="mt-6 grid grid-cols-1 gap-4 border-t border-[var(--border)] pt-5 sm:grid-cols-3">
-          <div><dt className="text-sm text-[var(--muted)]">Feels like</dt><dd className="mt-1 text-lg font-medium">{temperatureLabel(data.feelsLike)}</dd></div>
-          <div><dt className="flex items-center gap-1.5 text-sm text-[var(--muted)]"><Wind size={15} aria-hidden="true" />Wind</dt><dd className="mt-1 text-lg font-medium">{Math.round(data.wind)} km/h</dd></div>
-          <div><dt className="flex items-center gap-1.5 text-sm text-[var(--muted)]"><Droplets size={15} aria-hidden="true" />Humidity</dt><dd className="mt-1 text-lg font-medium">{Math.round(data.humidity)}%</dd></div>
+          <div><dt className="text-sm text-[var(--muted-foreground)]">Feels like</dt><dd className="mt-1 text-lg font-medium">{temperatureLabel(data.feelsLike)}</dd></div>
+          <div><dt className="flex items-center gap-1.5 text-sm text-[var(--muted-foreground)]"><Wind size={15} aria-hidden="true" />Wind</dt><dd className="mt-1 text-lg font-medium">{Math.round(data.wind)} km/h</dd></div>
+          <div><dt className="flex items-center gap-1.5 text-sm text-[var(--muted-foreground)]"><Droplets size={15} aria-hidden="true" />Humidity</dt><dd className="mt-1 text-lg font-medium">{Math.round(data.humidity)}%</dd></div>
         </dl>
-        <p className="mt-5 text-xs text-[var(--muted)]">{error ? "Last reading" : "Updated"} · {new Date(data.observedAt).toLocaleString(undefined, { timeZone: WEATHER_TIMEZONE })} (Ulaanbaatar)</p>
+        <p className="mt-5 text-xs text-[var(--muted-foreground)]">{error ? "Last reading" : "Updated"} · {new Date(data.observedAt).toLocaleString(undefined, { timeZone: WEATHER_TIMEZONE })} (Ulaanbaatar)</p>
       </div>
       <section aria-labelledby="forecast-heading" className="space-y-3">
         <h3 id="forecast-heading" className="font-semibold">Five-day forecast</h3>
         <ol className="grid gap-3 sm:grid-cols-5">
           {data.forecast.map(day => <li key={day.at} className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 sm:flex-col sm:text-center">
             <p className="text-sm font-medium">{new Date(day.at).toLocaleDateString(undefined, { timeZone: WEATHER_TIMEZONE, weekday: "short", day: "numeric" })}</p>
-            <div className="flex min-w-0 items-center gap-2 sm:flex-col"><WeatherIcon code={day.code} /><span className="text-xs text-[var(--muted)]">{weatherCondition(day.code).label}</span></div>
-            <div className="shrink-0 text-right sm:text-center"><p className="text-sm tabular-nums">{temperatureLabel(day.high)} <span className="text-[var(--muted)]">/ {temperatureLabel(day.low)}</span></p>
-              <p className="mt-1 text-xs text-[var(--muted)]">{day.precipitation}% precip.</p></div>
+            <div className="flex min-w-0 items-center gap-2 sm:flex-col"><WeatherIcon code={day.code} /><span className="text-xs text-[var(--muted-foreground)]">{weatherCondition(day.code).label}</span></div>
+            <div className="shrink-0 text-right sm:text-center"><p className="text-sm tabular-nums">{temperatureLabel(day.high)} <span className="text-[var(--muted-foreground)]">/ {temperatureLabel(day.low)}</span></p>
+              <p className="mt-1 text-xs text-[var(--muted-foreground)]">{day.precipitation}% precip.</p></div>
           </li>)}
         </ol>
       </section>
     </>}
-    <p className="text-xs text-[var(--muted)]">Weather data by <a className="underline underline-offset-2" href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a>. Refreshes every 15 minutes while this app is visible.</p>
+    <p className="text-xs text-[var(--muted-foreground)]">Weather data by <a className="underline underline-offset-2" href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a>. Refreshes every 15 minutes while this app is visible.</p>
   </section>;
 }

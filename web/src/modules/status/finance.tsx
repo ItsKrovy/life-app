@@ -24,7 +24,7 @@ function SpendSummary() {
   const currency = data.settings.currency ?? "MNT";
   return <div className="space-y-3">
     <p className="text-3xl font-semibold tabular-nums">{now ? formatMoney(totalOnDate(data.expenses, now), currency) : "—"}</p>
-    <p className="text-sm text-[var(--muted)]">Spent today</p>
+    <p className="text-sm text-[var(--muted-foreground)]">Spent today</p>
     <p className="border-t border-[var(--border)] pt-3 text-sm">{isTrackingEnabled(data.settings)
       ? `Daily limit · ${formatMoney(data.budget.dailyLimit, currency)}` : "Spending tracking is off"}</p>
   </div>;
@@ -34,7 +34,7 @@ function SavingsSummary() {
   const settings = useSyncExternalStore(subscribePlanner, getPlannerSnapshot, getServerPlannerSnapshot);
   return <div className="space-y-3">
     <p className="text-3xl font-semibold tabular-nums">{formatMNT(settings.balance)}</p>
-    <p className="text-sm text-[var(--muted)]">Savings balance</p>
+    <p className="text-sm text-[var(--muted-foreground)]">Savings balance</p>
     <p className="border-t border-[var(--border)] pt-3 text-sm">{settings.monthlyRate.toFixed(2)}% monthly interest · {settings.termMonths} months</p>
   </div>;
 }
@@ -45,7 +45,7 @@ function BillsSummary() {
   const next = unpaid[0];
   return <div className="space-y-3">
     <p className="text-3xl font-semibold tabular-nums">{unpaid.length}</p>
-    <p className="text-sm text-[var(--muted)]">Active bill{unpaid.length === 1 ? "" : "s"}</p>
+    <p className="text-sm text-[var(--muted-foreground)]">Active bill{unpaid.length === 1 ? "" : "s"}</p>
     <p className="border-t border-[var(--border)] pt-3 text-sm">{next ? `Next unpaid · ${next.name} · ${next.nextDue}` : "No active bills"}</p>
   </div>;
 }

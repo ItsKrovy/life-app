@@ -58,7 +58,7 @@ export function CopyAccountNumber({
 
   if (!value) {
     if (!emptyHint) return null;
-    return <p className={cn("text-xs text-zinc-500", className)}>{emptyHint}</p>;
+    return <p className={cn("text-xs text-muted-foreground", className)}>{emptyHint}</p>;
   }
 
   return (
@@ -67,18 +67,18 @@ export function CopyAccountNumber({
         "flex items-center justify-between gap-3",
         compact
           ? ""
-          : "rounded-xl border border-zinc-800/80 bg-black/30 px-3 py-2.5",
+          : "rounded-xl border border-border/80 bg-muted/50 px-3 py-2.5",
         className,
       )}
     >
       {!hideValue && (
         <div className="min-w-0">
           {!compact && (
-            <p className="text-[11px] uppercase tracking-wide text-zinc-500">
+            <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
               Account number
             </p>
           )}
-          <p className="truncate font-mono text-sm font-medium tabular-nums tracking-wide text-zinc-100">
+          <p className="truncate font-mono text-sm font-medium tabular-nums tracking-wide text-foreground">
             {value}
           </p>
         </div>

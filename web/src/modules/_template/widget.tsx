@@ -10,7 +10,7 @@ export function TemplateWidget() {
     templateStore.getServer
   );
   return (
-    <p className="text-sm text-zinc-400">
+    <p className="text-sm text-muted-foreground">
       {data.items.length} saved item{data.items.length === 1 ? "" : "s"}
     </p>
   );
