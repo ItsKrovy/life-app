@@ -3468,7 +3468,8 @@ html.light .spend-module {
   gap: 19px;
 }
 .v2-balance-hero {
-  color: var(--primary-foreground);
+  --balance-hero-foreground: var(--primary-foreground);
+  color: var(--balance-hero-foreground);
   background: var(--primary);
   border-radius: var(--radius-xl);
   padding: 27px 29px 20px;
@@ -3476,6 +3477,10 @@ html.light .spend-module {
   overflow: hidden;
   display: flex;
   flex-direction: column;
+}
+html.dark .v2-balance-hero {
+  --balance-hero-foreground: var(--card-foreground);
+  background: var(--card);
 }
 .v2-hero-top {
   display: flex;
@@ -3491,15 +3496,15 @@ html.light .spend-module {
   gap: 9px;
   font-size: 9px;
   letter-spacing: 1.4px;
-  color: color-mix(in oklch, var(--primary-foreground) 72%, transparent);
+  color: color-mix(in oklch, var(--balance-hero-foreground) 72%, transparent);
 }
 .v2-window-pill {
   font-size: 9px;
-  background: color-mix(in oklch, var(--primary-foreground) 5%, transparent);
-  border: 1px solid color-mix(in oklch, var(--primary-foreground) 20%, transparent);
+  background: color-mix(in oklch, var(--balance-hero-foreground) 5%, transparent);
+  border: 1px solid color-mix(in oklch, var(--balance-hero-foreground) 20%, transparent);
   padding: 5px 9px;
   border-radius: 6px;
-  color: color-mix(in oklch, var(--primary-foreground) 72%, transparent);
+  color: color-mix(in oklch, var(--balance-hero-foreground) 72%, transparent);
 }
 .v2-balance-value {
   font-size: clamp(33px, 3.5vw, 49px);
@@ -3513,7 +3518,7 @@ html.light .spend-module {
 }
 .v2-balance-hero > p {
   font-size: 10px;
-  color: color-mix(in oklch, var(--primary-foreground) 72%, transparent);
+  color: color-mix(in oklch, var(--balance-hero-foreground) 72%, transparent);
   position: relative;
   z-index: 1;
 }
@@ -3527,25 +3532,25 @@ html.light .spend-module {
   display: flex;
   justify-content: space-between;
   font-size: 9px;
-  color: color-mix(in oklch, var(--primary-foreground) 72%, transparent);
+  color: color-mix(in oklch, var(--balance-hero-foreground) 72%, transparent);
   margin-bottom: 9px;
   gap: 12px;
 }
 .v2-progress-track {
   height: 5px;
   border-radius: 9px;
-  background: color-mix(in oklch, var(--primary-foreground) 15%, transparent);
+  background: color-mix(in oklch, var(--balance-hero-foreground) 15%, transparent);
   overflow: hidden;
 }
 .v2-progress-track > div {
   height: 100%;
   border-radius: 9px;
-  background: var(--primary-foreground);
+  background: var(--balance-hero-foreground);
 }
 .v2-hero-bottom {
   display: flex;
   justify-content: space-between;
-  border-top: 1px solid color-mix(in oklch, var(--primary-foreground) 15%, transparent);
+  border-top: 1px solid color-mix(in oklch, var(--balance-hero-foreground) 15%, transparent);
   padding-top: 16px;
   margin-top: 23px;
   font-size: 9px;
@@ -3557,18 +3562,18 @@ html.light .spend-module {
   display: flex;
   align-items: center;
   gap: 6px;
-  color: color-mix(in oklch, var(--primary-foreground) 72%, transparent);
+  color: color-mix(in oklch, var(--balance-hero-foreground) 72%, transparent);
 }
 .v2-hero-bottom > a {
   display: flex;
   align-items: center;
   gap: 7px;
-  color: var(--primary-foreground);
+  color: var(--balance-hero-foreground);
 }
 .v2-live-dot {
   width: 5px;
   height: 5px;
-  background: var(--primary-foreground);
+  background: var(--balance-hero-foreground);
   border-radius: 50%;
 }
 .v2-hero-orbit { display: none; }
