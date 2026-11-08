@@ -60,7 +60,10 @@ Do not import `setPlannerSettings` from other modules.
 ## UI
 
 - Hub chrome (nav, theme, login) lives in `src/components/shell/`.
-- Shared primitives: `src/components/ui/` (Tailwind + shadcn-style).
+- Use shadcn/ui for new UI and when implementing or replacing existing components.
+  Reuse the shared primitives in `src/components/ui/`; add missing shadcn components
+  using the project's `components.json` configuration. Prefer their accessible
+  dialog, menu, form, and focus-management patterns over custom implementations.
 - Spend still uses its own CSS under `.spend-module`. New modules should use Tailwind like savings.
 - Home cards come from `module.Widget`. Keep widgets small and read-only.
 - Use `<Link>` from `@tanstack/react-router`. Never interpolate params into `to`.

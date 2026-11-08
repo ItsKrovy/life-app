@@ -3,7 +3,14 @@ import { canFlagBet } from '../lib/bets'
 import clsx from 'clsx'
 import { format, parseISO } from 'date-fns'
 import { ArrowDownLeft, Pencil, PiggyBank, RotateCcw, Trash2 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import {
   getCategory,
   getCategories,
@@ -63,6 +70,7 @@ export function ExpenseList({
   const { data: selfTax } = useSelfTax()
   const listCurrency = currency
   const [editing, setEditing] = useState<Expense | null>(null)
+  const editReturnFocus = useRef<HTMLElement | null>(null)
   const [pendingDelete, setPendingDelete] = useState<Expense | null>(null)
   const [reverseSelfTax, setReverseSelfTax] = useState(true)
   const [query, setQuery] = useState('')
@@ -99,14 +107,6 @@ export function ExpenseList({
     if (limit) list = list.slice(0, limit)
     return list
   }, [rows, category, query, limit, appData?.settings])
-
-  if (editing) {
-    return (
-      <div className="card">
-        <ExpenseForm initial={editing} onDone={() => setEditing(null)} />
-      </div>
-    )
-  }
 
   return (
     <div className="expense-list-wrap">
@@ -328,6 +328,24 @@ export function ExpenseList({
           })}
         </ul>
       )}
+
+      <Dialog open={editing !== null} onOpenChange={(open) => { if (!open) setEditing(null) }}>
+        <DialogContent className="spend-module expense-dialog"
+          onOpenAutoFocus={() => {
+            // The menu has returned focus to its persistent row trigger.
+            editReturnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+          }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            editReturnFocus.current?.focus({ preventScroll: true })
+          }}>
+          <DialogHeader>
+            <DialogTitle>Edit expense</DialogTitle>
+            <DialogDescription>Update this expense without leaving your place in the list.</DialogDescription>
+          </DialogHeader>
+          {editing && <ExpenseForm key={editing.id} initial={editing} compact onDone={() => setEditing(null)} />}
+        </DialogContent>
+      </Dialog>
 
       {pendingBet && !readOnly && <FlagBetDialog key={pendingBet.id} expense={pendingBet} onClose={() => setBetExpenseId(null)} />}
 
