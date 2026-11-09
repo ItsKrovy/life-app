@@ -589,6 +589,13 @@ data class BillAdvice(
 )
 
 @Serializable
+data class BillDiscount(
+    val percent: Double,
+    val startsOn: String,
+    val endsOn: String,
+)
+
+@Serializable
 data class ScheduledBill(
     val id: String,
     val name: String,
@@ -599,6 +606,9 @@ data class ScheduledBill(
     val coverFromLeftoverDue: String? = null,
     val periodStart: String? = null,
     val periodEnd: String? = null,
+    val baseAmount: Double? = null,
+    val discountedAmount: Double? = null,
+    val discount: BillDiscount? = null,
 )
 
 @Serializable

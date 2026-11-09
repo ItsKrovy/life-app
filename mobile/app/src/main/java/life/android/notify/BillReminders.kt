@@ -71,7 +71,7 @@ class BillReminders(private val context: Context, private val prefs: PrefsStore)
                 flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
                 putExtra("open", "spend")
             }, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-            val amount = Money.format(bill.amount, "MNT")
+            val amount = Money.format(BillReminderPlan.amountDue(bill, tomorrow), "MNT")
             val warning = snapshot.spend.billAdvice?.takeIf { it.asOf == now.toLocalDate().toString() }?.let { BillCopy.warning(it) }
             val reserved = snapshot.spend.billAdvice?.let { BillCopy.reservedFundLine(it) }
             val body = listOfNotNull("${bill.name} is due tomorrow ($tomorrow) - $amount.", warning, reserved, "Based on your last synced bills.").joinToString("\n")

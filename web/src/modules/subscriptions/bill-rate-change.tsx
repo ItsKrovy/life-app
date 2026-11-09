@@ -1,6 +1,8 @@
 import { ArrowDown, ArrowUp } from "lucide-react";
 import type { FxDailyChange } from "@/lib/fx/types";
 import type { Bill } from "./lib/types";
+import { billAmount } from "./lib/calc";
+import { billOriginalAmount } from "./lib/discount";
 
 const amountFormat = new Intl.NumberFormat("en-US", {
   minimumFractionDigits: 2,
@@ -12,8 +14,8 @@ export function BillRateChange({ bill, change }: { bill: Bill; change?: FxDailyC
   const cheaper = change.direction === "down";
   const currentRate = Number(bill.conversion.exchangeRate);
   const previousRate = currentRate + (cheaper ? change.amount : -change.amount);
-  const before = Math.round(bill.amount * previousRate * 100) / 100;
-  const after = bill.conversion.convertedAmount;
+  const before = Math.round(billOriginalAmount(bill) * previousRate * 100) / 100;
+  const after = billAmount(bill);
   if (!Number.isFinite(before) || previousRate <= 0 || !Number.isFinite(after)) return null;
   const Icon = cheaper ? ArrowDown : ArrowUp;
   return (

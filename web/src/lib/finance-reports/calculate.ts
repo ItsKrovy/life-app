@@ -3,7 +3,8 @@ import { dedupeExpenses } from "../../modules/spend/lib/appData";
 import { coalesceSelfTaxTransfers } from "../../modules/spend/lib/self-tax-transfer";
 import { compareBankTransactions } from "../../modules/spend/lib/bank-ledger";
 import { isLoanPaymentExpense, isRecoveryIncome, isReservedExpense, isSavingsExpense, isSelfTaxExpense, type Expense } from "../../modules/spend/types";
-import { unpaidOccurrences } from "../../modules/subscriptions/lib/calc";
+import { billAmount, unpaidOccurrences } from "../../modules/subscriptions/lib/calc";
+import { billOriginalAmount } from "../../modules/subscriptions/lib/discount";
 import { calculateMonthlyAccrual } from "../../modules/savings/lib/interest-accrual";
 import { calendarDateInTimeZone } from "../timezone";
 import { contains, shiftDate, type DateRange, type ReportPeriod } from "./periods";
@@ -148,8 +149,8 @@ export function calculateReport(s: ReportSources, period: ReportPeriod, generate
   }
   const bills = s.bills ? unpaidOccurrences(s.bills, shiftDate(currentDate, 6)).map(b => ({
     due: b.nextDue, name: b.name.slice(0, 100),
-    amount: !b.currency || b.currency === "MNT" ? minor(b.amount) : b.conversion ? minor(b.conversion.convertedAmount) : null,
-    original: `${b.amount} ${b.currency ?? "MNT"}`, rate: b.conversion ? `${b.conversion.exchangeRate} on ${b.conversion.exchangeRateDate} (estimate)` : null,
+    amount: Number.isFinite(billAmount(b)) ? minor(billAmount(b)) : null,
+    original: `${billOriginalAmount(b)} ${b.currency ?? "MNT"}`, rate: b.conversion ? `${b.conversion.exchangeRate} on ${b.conversion.exchangeRateDate} (estimate)` : null,
   })) : null;
   const currentBank = observed(shiftDate(currentDate, 1));
   const reserve = sum(bills?.flatMap(b => b.amount === null ? [] : [b.amount]) ?? []);

@@ -1,4 +1,5 @@
 import type { Conversion } from "@/lib/fx/types";
+import { billConversion, billOriginalAmount } from "./discount";
 import { advanceServiceWindow, servicePeriod } from "./period";
 import type { Bill, ServiceWindow, SubscriptionsData } from "./types";
 export function todayKey(date = new Date()): string {
@@ -51,8 +52,8 @@ export function daysUntil(due: string, today: string): number {
 }
 export function billAmount(bill: Bill): number {
   return !bill.currency || bill.currency === "MNT"
-    ? bill.amount
-    : (bill.conversion?.convertedAmount ?? NaN);
+    ? billOriginalAmount(bill)
+    : (billConversion(bill)?.convertedAmount ?? NaN);
 }
 export function estimateLabel(amount: number): string {
   return Number.isFinite(amount)
@@ -105,7 +106,7 @@ export function recordPayment(
     payments: [
       ...data.payments,
       {
-        conversion,
+        conversion: conversion ? billConversion({ ...bill, conversion }) : undefined,
         id: crypto.randomUUID(),
         billId,
         occurrenceId: occurrenceId(billId, bill.nextDue),

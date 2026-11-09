@@ -21,6 +21,20 @@ const bill: Bill = {
   autopay: false,
   notes: "private account reference",
 };
+test("mobile carries discounted charges and cached reminder prices, then restores full price after payment", () => {
+  const discounted = { ...bill, discount: { percent: 30, startsOn: "2026-09-20", endsOn: "2026-10-20" } };
+  const subscriptions = { ...createDefaultSubscriptionsData(), bills: [discounted] };
+  const input = { spend: createDefaultAppData(), now: new Date(2026, 8, 19, 8), subscriptions };
+  const snapshot = buildMobileSnapshot(input);
+  assert.equal(snapshot.bills?.items[0].amount, 105000);
+  assert.equal(snapshot.bills?.items[0].baseAmount, 150000);
+  assert.equal(snapshot.bills?.items[0].discountedAmount, 105000);
+  assert.deepEqual(snapshot.bills?.items[0].discount, discounted.discount);
+  assert.equal(snapshot.spend.billAdvice?.dueSoonTotal, 105000);
+  const paid = recordPayment(subscriptions, bill.id, 105000, "2026-09-20", bill.nextDue);
+  assert.equal(buildMobileSnapshot({ ...input, subscriptions: paid }).bills?.items[0].amount, 150000);
+  assert.equal("bills" in buildRealtimePayload(snapshot), false);
+});
 test("mobile sends active schedules, while realtime carries bounded advice without private notes", () => {
   const snapshot = buildMobileSnapshot({
     spend: createDefaultAppData(),

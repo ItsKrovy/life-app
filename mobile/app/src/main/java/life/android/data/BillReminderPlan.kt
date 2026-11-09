@@ -3,9 +3,22 @@ package life.android.data
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZonedDateTime
+import java.math.BigDecimal
+import java.math.RoundingMode
 
 /** Calendar dates follow the device timezone, including DST and travel. */
 object BillReminderPlan {
+    /** Reprice future recurrences from cached schedules without a network request. */
+    fun amountDue(bill: ScheduledBill, dueDate: LocalDate): Double {
+        val base = bill.baseAmount ?: return bill.amount
+        val discount = bill.discount ?: return base
+        val date = dueDate.toString()
+        if (date < discount.startsOn || date >= discount.endsOn) return base
+        bill.discountedAmount?.let { return it }
+        return BigDecimal.valueOf(base).multiply(BigDecimal.valueOf(100.0 - discount.percent))
+            .divide(BigDecimal.valueOf(100)).setScale(2, RoundingMode.HALF_UP).toDouble()
+    }
+
     fun nextAlarm(now: ZonedDateTime): ZonedDateTime {
         val morning = now.toLocalDate().atTime(8, 0).atZone(now.zone)
         return if (morning.isAfter(now)) morning else now.toLocalDate().plusDays(1).atTime(8, 0).atZone(now.zone)

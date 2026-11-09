@@ -1,0 +1,83 @@
+import { createHash } from "node:crypto";
+import { expect, test } from "@playwright/test";
+import { fromJSON, toCrossJSON } from "seroval";
+import { normalizeSubscriptionsData, type SubscriptionsData } from "../src/modules/subscriptions/lib/types";
+
+test.use({ timezoneId: "Asia/Ulaanbaatar" });
+
+test("a temporary bill discount saves, reloads, expires on the next cycle, and supports undo and removal", async ({ page, context }) => {
+  await context.addCookies([{ name: "life_session",
+    value: createHash("sha256").update("mnt-session-v1:fixture-password").digest("hex"),
+    url: "http://127.0.0.1:3102", httpOnly: true }]);
+  let cloud = normalizeSubscriptionsData({ updatedAt: "2026-11-09T00:00:00Z", bills: [{
+    id: "internet", name: "Internet", amount: 50000, currency: "MNT", category: "Internet & phone",
+    frequency: "monthly", nextDue: "2026-11-09", anchorDay: 9, paused: false, autopay: false, notes: "",
+  }] });
+  await context.route("**/_serverFn/**", async route => {
+    const url = new URL(route.request().url());
+    const name = Buffer.from(url.pathname.split("/").pop()!, "base64url").toString();
+    const payload = route.request().postData() ?? url.searchParams.get("payload");
+    const request = payload ? fromJSON(JSON.parse(payload)) as { data: { pathname?: string; value?: SubscriptionsData } } : null;
+    let result: unknown;
+    if (name.includes("estimateBills")) result = { ...cloud, fxStatus: { lastSuccessfulRefreshAt: "2026-11-09T00:00:00Z", isStale: false, staleDays: 0, incomeRate: null } };
+    else if (!name.includes("/lib/blob.functions")) { await route.continue(); return; }
+    else if (name.includes("getStorageStatus")) {
+      const service = { configured: true, connected: true };
+      result = { blob: service, supabase: service, coordinator: service };
+    } else if (name.includes("getBlobStatus")) result = { configured: true, connected: true };
+    else if (name.includes("loadPlannerStateFromBlob")) result = { ok: true, envelope: null };
+    else if (name.includes("loadJsonBlob")) result = { ok: true,
+      envelope: request?.data.pathname === "subscriptions/data.json" ? { updatedAt: cloud.updatedAt, data: cloud } : null };
+    else if (name.includes("saveJsonBlob")) {
+      if (request?.data.pathname === "subscriptions/data.json") cloud = normalizeSubscriptionsData(request.data.value);
+      result = { ok: true, updatedAt: request?.data.value?.updatedAt, value: request?.data.value };
+    } else { await route.continue(); return; }
+    await route.fulfill({ status: 200, headers: { "content-type": "application/json", "x-tss-serialized": "true" },
+      body: JSON.stringify(toCrossJSON({ result, error: undefined, context: {} })) });
+  });
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await page.clock.install({ time: new Date("2026-11-09T04:00:00Z") });
+  await page.goto("/subscriptions");
+  await page.getByRole("button", { name: "Edit Internet", exact: true }).click();
+  let dialog = page.getByRole("dialog");
+  await dialog.getByRole("switch", { name: "Temporary discount" }).click();
+  await expect(dialog.getByLabel("Discount (%)")).toHaveValue("30");
+  await expect(dialog.getByLabel("Duration (months)")).toHaveValue("1");
+  await expect(dialog.getByLabel("Full price resumes")).toHaveValue("2026-12-09");
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width}px overflow`).toBe(true);
+  }
+  await dialog.getByRole("button", { name: "Save bill", exact: true }).click();
+  await page.clock.runFor(1500);
+  await expect.poll(() => cloud.bills[0].discount).toEqual({ percent: 30, startsOn: "2026-11-09", endsOn: "2026-12-09" });
+  await expect(page.locator("article").filter({ hasText: "Internet" })).toContainText("30% off");
+  await page.reload();
+  await page.getByRole("button", { name: "Edit Internet", exact: true }).click();
+  dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("switch", { name: "Temporary discount" })).toBeChecked();
+  await expect(dialog.getByLabel("Discount (%)")).toHaveValue("30");
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
+  await page.getByRole("button", { name: "Mark paid", exact: true }).click();
+  dialog = page.getByRole("dialog");
+  await expect(dialog.getByLabel("Actual amount (₮)")).toHaveValue("35000");
+  await dialog.getByRole("button", { name: "Confirm payment", exact: true }).click();
+  await page.clock.runFor(1500);
+  await expect.poll(() => cloud.bills[0].nextDue).toBe("2026-12-09");
+  expect(cloud.bills[0].amount).toBe(50000);
+  expect(cloud.payments[0].amount).toBe(35000);
+  await expect(page.locator("article").filter({ hasText: "Internet" })).toContainText("original price restored");
+  await page.getByRole("tab", { name: /Payment history/ }).click();
+  await page.getByRole("button", { name: "Undo payment for Internet due 2026-11-09" }).click();
+  await page.clock.runFor(1500);
+  await expect.poll(() => cloud.bills[0].nextDue).toBe("2026-11-09");
+  await page.getByRole("tab", { name: /Bills ·/ }).click();
+  await page.getByRole("button", { name: "Edit Internet", exact: true }).click();
+  dialog = page.getByRole("dialog");
+  await dialog.getByRole("switch", { name: "Temporary discount" }).click();
+  await dialog.getByRole("button", { name: "Save bill", exact: true }).click();
+  await page.clock.runFor(1500);
+  await expect.poll(() => cloud.bills[0].discount).toBeUndefined();
+  expect(errors).toEqual([]);
+});

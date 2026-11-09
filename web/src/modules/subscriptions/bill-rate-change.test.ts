@@ -36,3 +36,12 @@ test("bill row omits comparisons when conversion or daily comparison is unavaila
     change: { currency: "USD", direction: "up", amount: 10 },
   })), "");
 });
+
+test("FX comparisons use the discounted bill on both sides", () => {
+  const markup = renderToStaticMarkup(createElement(BillRateChange, {
+    bill: { ...bill, discount: { percent: 30, startsOn: "2026-09-01", endsOn: "2026-10-01" } },
+    change: { currency: "USD", direction: "up", amount: 10 },
+  }));
+  assert.match(markup, /24,430.00/);
+  assert.match(markup, /24,500.00/);
+});

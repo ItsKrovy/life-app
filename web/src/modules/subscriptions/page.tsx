@@ -36,6 +36,7 @@ import { subscriptionsStore as store } from "./lib/store";
 import { type Bill, type Category } from "./lib/types";
 import { electricityStatus } from "./lib/electricity";
 import { applyBillEdit } from "./lib/edit";
+import { billDiscountPercent, billOriginalAmount } from "./lib/discount";
 import {
   billAmount,
   daysUntil,
@@ -180,7 +181,7 @@ export function SubscriptionsPage() {
           {
             label: "Monthly estimate",
             value: displayEstimate(monthly),
-            detail: `${displayEstimate(monthly * 12)} / year · active bills`,
+            detail: `${displayEstimate(monthly * 12)} annualized · next due prices`,
           },
           {
             label: `Due in ${AUTO_COVER_HORIZON_DAYS} days`,
@@ -269,6 +270,7 @@ export function SubscriptionsPage() {
             ) : (
               bills.map((bill) => {
                 const days = daysUntil(bill.nextDue, today);
+                const discountPercent = billDiscountPercent(bill);
                 const period = servicePeriod(bill);
                 const nextCycle = !!fundCycle && bill.nextDue > fundCycle.endDate;
                 const heldInFund = isHeldByReservedFund(bill, fundCycle);
@@ -308,9 +310,18 @@ export function SubscriptionsPage() {
                     <div className="text-right">
                       <p className="font-semibold tabular-nums">
                         {bill.currency && bill.currency !== "MNT"
-                          ? `${bill.amount} ${bill.currency} ≈ ${displayEstimate(billAmount(bill))}`
-                          : formatMNT(bill.amount)}
+                          ? `${billOriginalAmount(bill)} ${bill.currency} ≈ ${displayEstimate(billAmount(bill))}`
+                          : formatMNT(billAmount(bill))}
                       </p>
+                      {bill.discount && (
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {discountPercent > 0
+                            ? `${discountPercent}% off · normally ${bill.amount} ${bill.currency ?? "MNT"} · full price from ${bill.discount.endsOn}`
+                            : bill.nextDue < bill.discount.startsOn
+                              ? `${bill.discount.percent}% off from ${bill.discount.startsOn} until ${bill.discount.endsOn} (exclusive)`
+                              : `Discount ended ${bill.discount.endsOn} · original price restored`}
+                        </p>
+                      )}
                       {!isLoading && (
                         <BillRateChange
                           bill={bill}

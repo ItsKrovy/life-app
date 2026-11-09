@@ -6,6 +6,17 @@ import org.junit.Test
 import java.time.ZonedDateTime
 
 class BillReminderTest {
+    @Test fun cachedRemindersApplySaleToTheDueDateAndRestoreTheBasePriceAfterExpiry() {
+        val bill = ScheduledBill("sale", "Internet", 35000.0, "2026-11-09", baseAmount = 50000.0,
+            discountedAmount = 35000.0, discount = BillDiscount(30.0, "2026-11-09", "2026-12-09"))
+        assertEquals(50000.0, BillReminderPlan.amountDue(bill, java.time.LocalDate.parse("2026-11-08")), 0.0)
+        assertEquals(35000.0, BillReminderPlan.amountDue(bill, java.time.LocalDate.parse("2026-11-09")), 0.0)
+        assertEquals(50000.0, BillReminderPlan.amountDue(bill, java.time.LocalDate.parse("2026-12-09")), 0.0)
+        val foreign = bill.copy(amount = 20107.23, baseAmount = 28740.03, discountedAmount = 20107.23)
+        assertEquals(20107.23, BillReminderPlan.amountDue(foreign, java.time.LocalDate.parse("2026-11-09")), 0.0)
+        assertEquals(35000.0, BillReminderPlan.amountDue(bill.copy(baseAmount = null), java.time.LocalDate.parse("2026-12-09")), 0.0)
+    }
+
     private val electricity = ScheduledBill("power", "Electricity", 150000.0, "2026-09-20", "monthly", 20)
     private val advice = BillAdvice("2026-09-19", "2026-09-26", BillSummary("power", "Electricity", 150000.0, "2026-09-20"), 150000.0, 1, 0, 50000.0, 100000.0, 0.0,
         marked = listOf(MarkedBillAdvice("power", "Electricity", 150000.0, "2026-09-20", 1, 50000.0, 100000.0, 2, false, "partial")),

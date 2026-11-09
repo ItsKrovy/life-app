@@ -1,9 +1,13 @@
 import { currencies } from "@/lib/fx/types";
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { billAmount } from "./lib/calc";
+import { billOriginalAmount, discountEndDate } from "./lib/discount";
 import { serviceWindowError, suggestedServiceWindow } from "./lib/period";
-import { categories, validDate, type Bill, type Category, type ServiceWindow } from "./lib/types";
+import { categories, normalizeBillDiscount, validDate, type Bill, type Category, type ServiceWindow } from "./lib/types";
 import { ServicePeriodFields } from "./service-period-fields";
 
 const field =
@@ -30,6 +34,19 @@ export function BillEditor({
   const [periodTouched, setPeriodTouched] = useState(false);
   const [periodError, setPeriodError] = useState("");
   const [smsError, setSmsError] = useState("");
+  const discountId = useId();
+  const [discountEnabled, setDiscountEnabled] = useState(!!bill.discount);
+  const [discountPercent, setDiscountPercent] = useState(String(bill.discount?.percent ?? 30));
+  const [discountStart, setDiscountStart] = useState(bill.discount?.startsOn ?? bill.nextDue);
+  const [discountEnd, setDiscountEnd] = useState(bill.discount?.endsOn ?? discountEndDate(bill.nextDue, 1));
+  const [discountMonths, setDiscountMonths] = useState(() => {
+    if (!bill.discount) return "1";
+    const { startsOn, endsOn } = bill.discount;
+    const months = (Number(endsOn.slice(0, 4)) - Number(startsOn.slice(0, 4))) * 12
+      + Number(endsOn.slice(5, 7)) - Number(startsOn.slice(5, 7));
+    return discountEndDate(startsOn, months) === endsOn ? String(months) : "";
+  });
+  const [discountError, setDiscountError] = useState("");
   const anchorDay = nextDue === bill.nextDue ? bill.anchorDay : Number(nextDue.slice(8));
   function changeWindow(next: ServiceWindow | undefined) {
     setPeriodTouched(true);
@@ -49,6 +66,13 @@ export function BillEditor({
     if (!name || !Number.isFinite(amount) || amount < 0 || !validDate(nextDue)) return;
     const electricityAccountCode = String(values.get("electricityAccountCode") ?? "").trim();
     const currency = String(values.get("currency"));
+    const discount = discountEnabled ? normalizeBillDiscount({
+      percent: Number(discountPercent), startsOn: discountStart, endsOn: discountEnd,
+    }) : undefined;
+    if (discountEnabled && !discount) {
+      setDiscountError("Enter a discount above 0% and up to 100%, with an end date after the start date.");
+      return;
+    }
     if (electricityAccountCode && (currency !== "MNT" || frequency !== "monthly")) {
       setSmsError("Electricity SMS needs a monthly bill in MNT.");
       return;
@@ -61,6 +85,7 @@ export function BillEditor({
       ...bill,
       name,
       amount,
+      discount,
       currency,
       conversion: undefined,
       nextDue,
@@ -104,6 +129,47 @@ export function BillEditor({
           </select>
         </label>
       </div>
+      <fieldset className="space-y-3 rounded-xl border border-border p-3">
+        <div className="flex items-center justify-between gap-3">
+          <Label htmlFor={discountId}>Temporary discount</Label>
+          <Switch id={discountId} checked={discountEnabled} onCheckedChange={setDiscountEnabled} />
+        </div>
+        {discountEnabled && <>
+          <div className="grid grid-cols-2 gap-3">
+            <Label className="block space-y-1">
+              <span>Discount (%)</span>
+              <Input type="number" min="0.01" max="100" step="0.01" required value={discountPercent}
+                onChange={(event) => setDiscountPercent(event.target.value)} />
+            </Label>
+            <Label className="block space-y-1">
+              <span>Duration (months)</span>
+              <Input type="number" min="1" max="1200" step="1" value={discountMonths} placeholder="Custom dates"
+                onChange={(event) => {
+                  setDiscountMonths(event.target.value);
+                  setDiscountEnd(discountEndDate(discountStart, Number(event.target.value)));
+                }} />
+            </Label>
+            <Label className="block space-y-1">
+              <span>Discount starts</span>
+              <Input type="date" min="1900-01-01" max="9998-12-31" required value={discountStart}
+                onChange={(event) => {
+                  setDiscountStart(event.target.value);
+                  if (discountMonths) setDiscountEnd(discountEndDate(event.target.value, Number(discountMonths)));
+                }} />
+            </Label>
+            <Label className="block space-y-1">
+              <span>Full price resumes</span>
+              <Input type="date" min={discountStart} max="9999-12-31" required value={discountEnd}
+                onChange={(event) => { setDiscountEnd(event.target.value); setDiscountMonths(""); }} />
+            </Label>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Applies to bills due from {discountStart || "the start date"} up to, but excluding, {discountEnd || "the end date"}.
+            The original amount stays saved and resumes automatically.
+          </p>
+          {discountError && <p className="text-xs text-rose-400" role="alert">{discountError}</p>}
+        </>}
+      </fieldset>
       <label className="block space-y-1 text-sm">
         <span>Next unpaid due date</span>
         <input className={field} name="nextDue" type="date" required min="1900-01-01" max="9998-12-31" value={nextDue} onChange={(event) => setNextDue(event.target.value)} />
@@ -214,6 +280,9 @@ export function PaymentRecorder({
         onConfirm(amount, paidOn, serviceWindow ?? null);
       }}
     >
+      {bill.discount && billOriginalAmount(bill) !== bill.amount && (
+        <p className="text-sm text-muted-foreground">{bill.discount.percent}% discount included for this due date.</p>
+      )}
       <ServicePeriodFields
         frequency={bill.frequency}
         nextDue={bill.nextDue}

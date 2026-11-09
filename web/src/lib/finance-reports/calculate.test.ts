@@ -6,6 +6,14 @@ import { reportPeriod } from "./periods";
 
 const now = new Date("2026-11-09T01:00:00Z");
 const weekly = reportPeriod("scheduled", now, "Asia/Ulaanbaatar");
+test("upcoming report obligations apply sales only inside their due-date window", () => {
+  const s = fixtureSources();
+  const bill = { id: "sale", name: "Internet", amount: 50000, currency: "MNT", category: "Utilities" as const,
+    frequency: "monthly" as const, anchorDay: 9, nextDue: "2026-11-09", paused: false, autopay: false, notes: "",
+    discount: { percent: 30, startsOn: "2026-11-09", endsOn: "2026-12-09" } };
+  s.bills!.bills = [bill, { ...bill, id: "expired", discount: { ...bill.discount, endsOn: "2026-11-09", startsOn: "2026-10-09" } }];
+  assert.deepEqual(calculateReport(s, weekly, now).current.bills?.map(b => b.amount), [5000000, 3500000]);
+});
 test("money retains hundredths, archive/live/SMS/bill identities deduplicate, cash never adds to purchases", () => {
   const s = fixtureSources();
   s.spend.expenses = [expense("same", "2026-11-03", 1.11, { smsKey: "sms-1" }), expense("bill", "2026-11-04", 2.22, { kind: "reserved", billOccurrenceId: '["b","2026-11-04"]' })];

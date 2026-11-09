@@ -23,6 +23,8 @@ export type Bill = {
   id: string;
   name: string;
   amount: number;
+  /** Temporary percentage off occurrences due in [startsOn, endsOn). Base amount is retained. */
+  discount?: BillDiscount;
   currency?: string;
   conversion?: Conversion;
   category: Category;
@@ -41,6 +43,12 @@ export type Bill = {
   electricityAccountCode?: string;
   electricityReading?: ElectricityReading;
   notes: string;
+};
+export type BillDiscount = {
+  percent: number;
+  startsOn: string;
+  /** Full price resumes on this date. */
+  endsOn: string;
 };
 export type Payment = {
   occurrenceId?: string;
@@ -72,6 +80,15 @@ export function validDate(value: unknown): value is string {
     Number.isFinite(Date.parse(value)) &&
     new Date(value).toISOString().slice(0, 10) === value
   );
+}
+export function normalizeBillDiscount(value: unknown): BillDiscount | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const discount = value as Partial<BillDiscount>;
+  if (typeof discount.percent !== "number" || !Number.isFinite(discount.percent) ||
+      discount.percent <= 0 || discount.percent > 100 ||
+      !validDate(discount.startsOn) || !validDate(discount.endsOn) ||
+      discount.startsOn >= discount.endsOn) return undefined;
+  return { percent: discount.percent, startsOn: discount.startsOn, endsOn: discount.endsOn };
 }
 function dayInMonth(value: unknown, fallback: number): number {
   return Number.isInteger(value) && (value as number) >= 1 && (value as number) <= 31
@@ -143,6 +160,7 @@ export function normalizeSubscriptionsData(raw: unknown): SubscriptionsData {
                 ? b.currency
                 : "MNT",
             conversion: undefined,
+            discount: normalizeBillDiscount(b.discount),
             category: categories.includes(b.category) ? b.category : "Other",
             anchorDay:
               Number.isInteger(b.anchorDay) &&

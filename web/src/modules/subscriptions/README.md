@@ -6,6 +6,27 @@ Monthly and yearly bills retain their original billing day through shorter month
 
 Run recurrence and payment tests: `npx tsx --test src/modules/subscriptions/lib/calc.test.ts`.
 
+## Temporary discounts
+
+The bill editor supports a percentage sale with a start date and duration in
+calendar months, or a custom date when full price resumes. A 30% discount for
+one month starting November 9 applies to due dates from November 9 through
+December 8; December 9 uses the original price. Month ends clamp to the last
+day of shorter months. The original amount is always retained.
+
+Discounts are stored with the bill in `subscriptions/data.json` and use the
+existing document synchronization path. Pricing is determined by each unpaid
+occurrence's due date, so overdue sale occurrences keep their correct price and
+future occurrences restore full price without a scheduled write or polling.
+Discounts apply in the source currency, rounded to cents before FX conversion.
+Payment history retains actual amounts and the discounted conversion receipt;
+undo restores the occurrence and its applicable discount.
+
+Budget holds, SMS matching, financial reports and mobile snapshots share the
+same calculation. Android reminders receive base and discounted MNT estimates
+plus the validity dates, allowing cached future reminders to restore full price.
+Compact Pusher events remain unchanged; document events refresh the full snapshot.
+
 ## Electricity SMS balances
 
 Link an active monthly MNT bill using **Electricity account code**. Authenticated
