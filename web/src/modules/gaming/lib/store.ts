@@ -1,5 +1,5 @@
 import { createModuleStore } from "@/lib/module-store";
-import { emptyPlanner, isActiveCommander, isCommanderPaused, normalizePlanner, type Commander } from "./types";
+import { emptyPlanner, isActiveCommander, isCommanderPaused, normalizePlanner, type Commander, type QueueNote } from "./types";
 
 export const gamingStore = createModuleStore({
   id: "gaming",
@@ -11,11 +11,48 @@ export const gamingStore = createModuleStore({
   getUpdatedAt: data => data.updatedAt,
 });
 
-function update(change: (commanders: Commander[]) => Commander[]) {
+function update(change: (commanders: Commander[]) => Commander[], changeNotes?: (notes: QueueNote[]) => QueueNote[]) {
   gamingStore.set(data => {
     const commanders = change(data.commanders);
-    return commanders === data.commanders ? data : { ...data, updatedAt: new Date().toISOString(), commanders };
+    if (commanders === data.commanders) return data;
+    return { ...data, updatedAt: new Date().toISOString(), commanders,
+      ...(changeNotes ? { queueNotes: changeNotes(data.queueNotes ?? []) } : {}) };
   });
+}
+
+function moveQueueNotes(notes: QueueNote[], beforeCommanderId: string, movedAt: number): QueueNote[] {
+  return notes.map(note => note.beforeCommanderId === beforeCommanderId && note.movedAt === null
+    ? { ...note, movedAt } : note);
+}
+
+function updateQueueNotes(change: (notes: QueueNote[]) => QueueNote[]) {
+  gamingStore.set(data => {
+    const previous = data.queueNotes ?? [];
+    const queueNotes = change(previous);
+    return queueNotes === previous ? data : { ...data, updatedAt: new Date().toISOString(), queueNotes };
+  });
+}
+
+export function addQueueNote(beforeCommanderId: string, text: string, saveToReminders = false): string | undefined {
+  const trimmed = text.trim();
+  if (!trimmed) return "Enter a reminder note.";
+  if (!beforeCommanderId.trim() || (!saveToReminders &&
+    !gamingStore.get().commanders.some(commander => commander.id === beforeCommanderId && commander.startedAt === null))) {
+    return "This commander is no longer in the queue.";
+  }
+  updateQueueNotes(notes => [...notes, { id: crypto.randomUUID(), text: trimmed, beforeCommanderId,
+    movedAt: saveToReminders ? Date.now() : null }]);
+}
+
+export function setQueueNote(id: string, text: string): void {
+  updateQueueNotes(notes => {
+    if (!notes.some(note => note.id === id && note.text !== text)) return notes;
+    return notes.map(note => note.id === id ? { ...note, text } : note);
+  });
+}
+
+export function removeQueueNote(id: string): void {
+  updateQueueNotes(notes => notes.some(note => note.id === id) ? notes.filter(note => note.id !== id) : notes);
 }
 
 export function addCommander(name: string, start: boolean): string | undefined {
@@ -54,7 +91,7 @@ export function startCommander(id: string) {
     const target = list.find(c => c.id === id);
     if (!target || target.maxedAt !== null || (target.startedAt !== null && !isCommanderPaused(target))) return list;
     return list.map(c => c.id === id ? activateInvestment(c, now) : c);
-  });
+  }, notes => moveQueueNotes(notes, id, now));
 }
 
 export function switchCommander(id: string) {
@@ -63,7 +100,7 @@ export function switchCommander(id: string) {
     const target = list.find(c => c.id === id);
     if (!target || target.maxedAt !== null || isActiveCommander(target)) return list;
     return list.map(c => c.id === id ? activateInvestment(c, now) : pauseInvestment(c, now));
-  });
+  }, notes => moveQueueNotes(notes, id, now));
 }
 
 export function maxCommander(id: string) {
@@ -101,5 +138,7 @@ export function moveCommander(id: string, direction: -1 | 1) {
 }
 
 export function removeCommander(id: string) {
-  update(list => list.filter(c => c.id !== id || c.maxedAt !== null));
+  const now = Date.now();
+  update(list => list.some(c => c.id === id && c.maxedAt === null)
+    ? list.filter(c => c.id !== id || c.maxedAt !== null) : list, notes => moveQueueNotes(notes, id, now));
 }

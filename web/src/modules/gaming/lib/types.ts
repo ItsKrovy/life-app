@@ -9,10 +9,17 @@ export type Commander = {
   pauses?: InvestmentPause[];
 };
 
-export type GamingData = { version: 1; updatedAt: string; commanders: Commander[] };
+export type QueueNote = {
+  id: string;
+  text: string;
+  beforeCommanderId: string;
+  movedAt: number | null;
+};
+
+export type GamingData = { version: 1; updatedAt: string; commanders: Commander[]; queueNotes?: QueueNote[] };
 
 export function emptyPlanner(): GamingData {
-  return { version: 1, updatedAt: "", commanders: [] };
+  return { version: 1, updatedAt: "", commanders: [], queueNotes: [] };
 }
 
 function validTime(value: unknown): value is number {
@@ -74,7 +81,20 @@ export function normalizePlanner(raw: unknown): GamingData {
       startedAt, maxedAt, pauses: startedAt === null ? [] : normalizePauses(entry.pauses, maxedAt),
     });
   }
-  return { version: 1, updatedAt: typeof data.updatedAt === "string" ? data.updatedAt : "", commanders };
+  const queueNotes: QueueNote[] = [];
+  const seenNotes = new Set<string>();
+  for (const entry of Array.isArray(data.queueNotes) ? data.queueNotes : []) {
+    if (!entry || typeof entry.id !== "string" || !entry.id || seenNotes.has(entry.id) ||
+      typeof entry.text !== "string" || typeof entry.beforeCommanderId !== "string" || !entry.beforeCommanderId) continue;
+    seenNotes.add(entry.id);
+    const commander = commanders.find(value => value.id === entry.beforeCommanderId);
+    // Old or remote copies can still contain a pending note after its commander
+    // leaves the queue. Recover its placement without inventing a new timestamp.
+    const movedAt = validTime(entry.movedAt) ? entry.movedAt
+      : commander?.startedAt === null ? null : commander?.startedAt ?? 0;
+    queueNotes.push({ id: entry.id, text: entry.text, beforeCommanderId: entry.beforeCommanderId, movedAt });
+  }
+  return { version: 1, updatedAt: typeof data.updatedAt === "string" ? data.updatedAt : "", commanders, queueNotes };
 }
 
 export function durationLabel(milliseconds: number) {

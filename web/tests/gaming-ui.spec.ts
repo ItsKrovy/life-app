@@ -366,3 +366,155 @@ test("an open start-date draft survives a remote switch and returns focus to the
   expect(state.cloud?.commanders.find(c => c.id === "joan")?.startedAt).toBe(switchedAt);
   expect(state.saves).toBe(1);
 });
+
+test("queue pairing reminders stay outside investment calculations and move below the cards when switching", async ({ page, context }) => {
+  const now = Date.parse("2026-11-12T09:00:00Z");
+  const state = await mockPlanner(page, context, {
+    version: 1, updatedAt: "2026-11-11T09:00:00Z", commanders: [
+      { id: "sun", name: "Sun Tzu", note: "Keep the investment note.", startedAt: Date.parse("2026-11-11T09:00:00Z"), maxedAt: null },
+      { id: "joan", name: "Joan of Arc", note: "", startedAt: null, maxedAt: null },
+      { id: "richard", name: "Richard I", note: "", startedAt: null, maxedAt: null },
+      { id: "cao", name: "Cao Cao", note: "", startedAt: Date.parse("2026-11-07T09:00:00Z"), maxedAt: Date.parse("2026-11-09T09:00:00Z") },
+    ],
+  });
+  await page.clock.setFixedTime(new Date(now));
+  await page.goto("/gaming");
+  const queue = page.getByRole("list", { name: "Investment queue", exact: true });
+  await expect(queue.locator("summary")).toHaveCount(2);
+  const originalQueue = await queue.locator("summary").allTextContents();
+  const originalCommanders = await page.evaluate(() => JSON.parse(localStorage.getItem("life:gaming-v1")!).commanders);
+  await page.getByRole("button", { name: "Add note before Richard I", exact: true }).click();
+  const editor = page.getByRole("dialog", { name: "Add pairing reminder", exact: true });
+  await editor.getByLabel("Pairing reminder", { exact: true }).fill("   ");
+  await editor.getByRole("button", { name: "Add note", exact: true }).click();
+  await expect(editor).toBeVisible();
+  expect(state.saves).toBe(0);
+  await editor.getByLabel("Pairing reminder", { exact: true }).fill("  Joan + Richard for the next march.  ");
+  await editor.getByRole("button", { name: "Add note", exact: true }).click();
+  await expect(editor).toHaveCount(0);
+  const pending = page.getByRole("textbox", { name: "Pairing reminder before Richard I", exact: true });
+  await expect(pending).toHaveValue("Joan + Richard for the next march.");
+  await pending.fill("Joan + Richard: keep them paired.");
+  await expect.poll(() => state.cloud?.queueNotes?.[0].text).toBe("Joan + Richard: keep them paired.");
+  expect(state.cloud?.queueNotes?.[0].movedAt).toBeNull();
+  expect(state.cloud?.commanders).toEqual(originalCommanders);
+  expect(await queue.locator("summary").allTextContents()).toEqual(originalQueue);
+  await expect(page.locator("article")).toContainText("1d");
+  const firstBounds = await queue.locator("summary").first().boundingBox();
+  const noteBounds = await pending.boundingBox();
+  const secondBounds = await queue.locator("summary").nth(1).boundingBox();
+  expect(noteBounds!.y).toBeGreaterThan(firstBounds!.y + firstBounds!.height);
+  expect(noteBounds!.y + noteBounds!.height).toBeLessThan(secondBounds!.y);
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    if (width === 390) await page.screenshot({ path: "/tmp/agent-browser/gaming-reminders-mobile.png", fullPage: true });
+  }
+
+  const beforeSwitch = state.saves;
+  const richard = queue.locator("li").filter({ has: page.locator("summary", { hasText: "Richard I" }) });
+  await richard.locator("summary").click();
+  await richard.getByRole("button", { name: "Switch to Richard I", exact: true }).click();
+  const saved = page.getByRole("list", { name: "Saved pairing reminders", exact: true });
+  await expect(saved.getByRole("textbox", { name: "Saved pairing reminder", exact: true })).toHaveValue("Joan + Richard: keep them paired.");
+  await expect(pending).toHaveCount(0);
+  await expect(page.locator("article")).toContainText("Richard I");
+  await expect.poll(() => state.cloud?.queueNotes?.[0].movedAt).toBe(now);
+  expect(state.saves).toBe(beforeSwitch + 1);
+  expect(state.cloud?.commanders.find(c => c.id === "joan")?.startedAt).toBeNull();
+  expect(state.cloud?.commanders.find(c => c.id === "sun")?.note).toBe("Keep the investment note.");
+  const cardBottoms = await page.getByRole("heading", { name: /^(Active investment|Investment queue)$/ }).evaluateAll(headings =>
+    headings.map(heading => heading.parentElement!.getBoundingClientRect().bottom));
+  const savedBounds = await saved.boundingBox();
+  expect(savedBounds!.y).toBeGreaterThan(Math.max(...cardBottoms));
+  await saved.getByRole("textbox", { name: "Saved pairing reminder", exact: true }).fill("Joan + Richard: use this pair in KvK.");
+  await expect.poll(() => state.cloud?.queueNotes?.[0].text).toBe("Joan + Richard: use this pair in KvK.");
+  const afterEdit = state.saves;
+  await page.reload();
+  await expect(saved.getByRole("textbox", { name: "Saved pairing reminder", exact: true })).toHaveValue("Joan + Richard: use this pair in KvK.");
+  expect(state.saves).toBe(afterEdit);
+  await saved.getByRole("button", { name: "Delete pairing reminder", exact: true }).click();
+  await expect.poll(() => state.cloud?.queueNotes).toEqual([]);
+  await page.reload();
+  await expect(page.getByRole("textbox", { name: "Saved pairing reminder", exact: true })).toHaveCount(0);
+});
+
+test("pairing reminders start with the next commander and refresh from another device without echo saves", async ({ page, context }) => {
+  const now = Date.parse("2026-11-12T09:00:00Z");
+  const state = await mockPlanner(page, context, {
+    version: 1, updatedAt: "2026-11-11T09:00:00Z", commanders: [
+      { id: "sun", name: "Sun Tzu", note: "", startedAt: null, maxedAt: null },
+      { id: "joan", name: "Joan of Arc", note: "", startedAt: null, maxedAt: null },
+    ], queueNotes: [
+      { id: "first-pair", text: "Sun + Joan.", beforeCommanderId: "sun", movedAt: null },
+      { id: "later-pair", text: "Joan + Richard.", beforeCommanderId: "joan", movedAt: null },
+    ],
+  });
+  await page.clock.setFixedTime(new Date(now));
+  await page.goto("/gaming");
+  const sunReminder = page.getByRole("textbox", { name: "Pairing reminder before Sun Tzu", exact: true });
+  await expect(sunReminder).toHaveValue("Sun + Joan.");
+  state.cloud = { ...state.cloud!, updatedAt: "2026-11-12T08:00:00Z", queueNotes: state.cloud!.queueNotes!.map(note =>
+    note.id === "first-pair" ? { ...note, text: "Sun + Joan, updated on another device." } : note) };
+  await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+  await expect(sunReminder).toHaveValue("Sun + Joan, updated on another device.");
+  expect(state.saves).toBe(0);
+  await page.getByRole("button", { name: "Start investment", exact: true }).click();
+  const saved = page.getByRole("list", { name: "Saved pairing reminders", exact: true });
+  await expect(saved.getByRole("textbox", { name: "Saved pairing reminder", exact: true })).toHaveValue("Sun + Joan, updated on another device.");
+  await expect.poll(() => state.cloud?.queueNotes?.find(note => note.id === "first-pair")?.movedAt).toBe(now);
+  expect(state.saves).toBe(1);
+
+  const pendingJoan = page.getByRole("listitem", { name: "Pairing reminder before Joan of Arc", exact: true });
+  await pendingJoan.getByRole("button", { name: "Delete pairing reminder", exact: true }).click();
+  await expect.poll(() => state.cloud?.queueNotes?.map(note => note.id)).toEqual(["first-pair"]);
+  expect(state.cloud?.commanders.find(c => c.id === "joan")?.startedAt).toBeNull();
+  const beforeRemote = state.saves;
+  state.cloud = { ...state.cloud!, updatedAt: "2026-11-12T09:01:00Z", queueNotes: [
+    { ...state.cloud!.queueNotes![0], text: "Saved reminder corrected remotely." },
+  ] };
+  await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+  await expect(saved.getByRole("textbox", { name: "Saved pairing reminder", exact: true })).toHaveValue("Saved reminder corrected remotely.");
+  expect(state.saves).toBe(beforeRemote);
+  state.cloud = { ...state.cloud!, updatedAt: "2026-11-12T09:02:00Z", queueNotes: [] };
+  await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+  await expect(page.getByRole("textbox", { name: "Saved pairing reminder", exact: true })).toHaveCount(0);
+  expect(state.saves).toBe(beforeRemote);
+});
+
+for (const remoteChange of ["starts", "is removed"] as const) {
+  test(`an open pairing draft survives when its commander ${remoteChange} on another device`, async ({ page, context }) => {
+    const now = Date.parse("2026-11-12T09:00:00Z");
+    const state = await mockPlanner(page, context, {
+      version: 1, updatedAt: "2026-11-11T09:00:00Z", commanders: [
+        { id: "sun", name: "Sun Tzu", note: "Keep Sun’s plan.", startedAt: null, maxedAt: null },
+        { id: "joan", name: "Joan of Arc", note: "Keep Joan’s plan.", startedAt: null, maxedAt: null },
+      ],
+    });
+    await page.clock.setFixedTime(new Date(now));
+    await page.goto("/gaming");
+    await page.getByRole("button", { name: "Add note before Joan of Arc", exact: true }).click();
+    const editor = page.getByRole("dialog", { name: "Add pairing reminder", exact: true });
+    await editor.getByLabel("Pairing reminder", { exact: true }).fill("Keep Sun + Joan together after this investment.");
+
+    state.cloud = { ...state.cloud!, updatedAt: "2026-11-12T08:59:00Z", commanders: remoteChange === "starts"
+      ? state.cloud!.commanders.map(commander => commander.id === "joan" ? { ...commander, startedAt: now - 60_000 } : commander)
+      : state.cloud!.commanders.filter(commander => commander.id !== "joan") };
+    await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+    await expect(editor).toBeVisible();
+    await expect(editor.getByText("This commander is no longer queued. Save this reminder below the planner instead.", { exact: true })).toBeVisible();
+    await expect(editor.getByLabel("Pairing reminder", { exact: true })).toHaveValue("Keep Sun + Joan together after this investment.");
+    expect(state.saves).toBe(0);
+    const remoteCommanders = await page.evaluate(() => JSON.parse(localStorage.getItem("life:gaming-v1")!).commanders);
+    await editor.getByRole("button", { name: "Save reminder", exact: true }).click();
+    await expect(editor).toHaveCount(0);
+    const saved = page.getByRole("list", { name: "Saved pairing reminders", exact: true });
+    await expect(saved.getByRole("textbox", { name: "Saved pairing reminder", exact: true })).toHaveValue("Keep Sun + Joan together after this investment.");
+    await expect.poll(() => state.cloud?.queueNotes?.[0].movedAt).toBe(now);
+    expect(state.saves).toBe(1);
+    expect(state.cloud?.commanders).toEqual(remoteCommanders);
+    await page.reload();
+    await expect(saved.getByRole("textbox", { name: "Saved pairing reminder", exact: true })).toHaveValue("Keep Sun + Joan together after this investment.");
+    expect(state.saves).toBe(1);
+  });
+}

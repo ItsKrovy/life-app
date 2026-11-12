@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { addCommander, gamingStore, maxCommander, moveCommander, pauseCommander, removeCommander, setCommanderNote, setCommanderStartDate, startCommander, switchCommander } from "./lib/store";
 import { durationLabel, investedDuration, isActiveCommander, isCommanderPaused, type Commander } from "./lib/types";
+import { AddQueueNote, QueueNoteDialog, QueueNoteRow, SavedQueueNotes } from "./queue-notes";
 
 const suggestedNames = ["Alexander the Great", "Björn Ironside", "Cao Cao", "Charles Martel", "Joan of Arc", "Richard I", "Sun Tzu", "Yi Seong-Gye"];
 const dateFormat = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" });
@@ -193,8 +194,7 @@ function PausedCommander({ commander, hasActive, now, onEdit }: {
 function QueuedCommander({ commander, index, count, canStart, estimatedFinish }: {
   commander: Commander; index: number; count: number; canStart: boolean; estimatedFinish: number | null;
 }) {
-  return <li className="rounded-lg border border-border">
-    <details className="group">
+  return <details className="group rounded-lg border border-border">
       <summary className="flex cursor-pointer list-none items-center gap-3 rounded-lg p-3 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
         <span className="grid size-7 shrink-0 place-items-center rounded-md bg-muted font-mono text-xs tabular-nums">{String(index + 1).padStart(2, "0")}</span>
         <span className="min-w-0 flex-1 break-words font-medium">{commander.name}
@@ -214,17 +214,19 @@ function QueuedCommander({ commander, index, count, canStart, estimatedFinish }:
           </div>
         </div>
       </div>
-    </details>
-  </li>;
+  </details>;
 }
 
 export function GamingPage() {
   const data = useSyncExternalStore(gamingStore.subscribe, gamingStore.get, gamingStore.getServer);
   const [editingCommander, setEditingCommander] = useState<Commander | null>(null);
+  const [reminderCommander, setReminderCommander] = useState<Commander | null>(null);
   const commanderToEdit = editingCommander && (data.commanders.find(c => c.id === editingCommander.id) ?? editingCommander);
   const active = data.commanders.filter(isActiveCommander);
   const paused = data.commanders.filter(isCommanderPaused);
   const queue = data.commanders.filter(c => c.startedAt === null);
+  const queueNotes = data.queueNotes ?? [];
+  const savedNotes = queueNotes.filter(note => note.movedAt !== null).sort((a, b) => a.movedAt! - b.movedAt!);
   const history = data.commanders.filter(c => c.maxedAt !== null).sort((a, b) => b.maxedAt! - a.maxedAt!);
   const next = queue[0];
   const now = usePlannerClock(Boolean(active.length || next));
@@ -268,14 +270,24 @@ export function GamingPage() {
         </div>}
       </Card>
       <Card className="gap-4 p-5 sm:p-6">
-        <h2 className="flex items-center gap-2.5 text-lg font-semibold"><ListOrdered className="size-5 text-teal-700 dark:text-teal-300" />Investment queue</h2>
+        <h2 id="investment-queue-title" tabIndex={-1} className="flex items-center gap-2.5 text-lg font-semibold"><ListOrdered className="size-5 text-teal-700 dark:text-teal-300" />Investment queue</h2>
         <CommanderForm />
-        {queue.length ? <><ol className="space-y-2">{queue.map((c, index) => <QueuedCommander key={c.id} commander={c} index={index} count={queue.length}
-          canStart={!active.length} estimatedFinish={average === null ? null : queueStartsAt + average * (index + 1)} />)}</ol>
+        {queue.length ? <><ol aria-label="Investment queue" className="space-y-2">{queue.map((c, index) => {
+          const notes = queueNotes.filter(note => note.movedAt === null && note.beforeCommanderId === c.id);
+          return <li key={c.id} className="space-y-2">
+            <AddQueueNote commander={c} onAdd={setReminderCommander} />
+            {notes.length > 0 && <ul aria-label={`Pairing reminders before ${c.name}`} className="space-y-2">
+              {notes.map(note => <QueueNoteRow key={note.id} note={note} beforeName={c.name} />)}
+            </ul>}
+            <QueuedCommander commander={c} index={index} count={queue.length}
+              canStart={!active.length} estimatedFinish={average === null ? null : queueStartsAt + average * (index + 1)} />
+          </li>;
+        })}</ol>
           {average !== null && <p className="text-xs text-muted-foreground">Estimates use your average time to max and assume consecutive investments.</p>}</>
           : <p className="text-sm text-muted-foreground">Add the commanders you want to invest in next.</p>}
       </Card>
     </div>
+    <SavedQueueNotes notes={savedNotes} />
     {paused.length > 0 && <Card className="gap-4 p-5 sm:p-6">
       <div className="space-y-1">
         <h2 className="flex items-center gap-2.5 text-lg font-semibold"><Pause className="size-5 text-teal-700 dark:text-teal-300" />Paused investments</h2>
@@ -305,5 +317,7 @@ export function GamingPage() {
       </details>)}</div> : <p className="text-sm text-muted-foreground">Mark a commander as maxed to record how long the investment took.</p>}
     </Card>
     {commanderToEdit && <EditStartDate key={commanderToEdit.id} commander={commanderToEdit} onClose={() => setEditingCommander(null)} />}
+    {reminderCommander && <QueueNoteDialog key={reminderCommander.id} commander={reminderCommander}
+      queued={queue.some(c => c.id === reminderCommander.id)} onClose={() => setReminderCommander(null)} />}
   </div>;
 }
