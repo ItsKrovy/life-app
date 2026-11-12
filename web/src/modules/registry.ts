@@ -15,6 +15,7 @@ import { spendModule } from "@/modules/spend/module";
 import { RESERVED_MODULE_IDS, type LifeModule } from "@/modules/types";
 
 import { financeModule } from "@/modules/finance/module";
+import { gamingModule } from "@/modules/gaming/module";
 import { moviesModule } from "@/modules/movies/module";
 import { koreanModule } from "@/modules/korean/module";
 import { notesModule } from "@/modules/notes/module";
@@ -30,6 +31,7 @@ export const modules: LifeModule[] = [
   subscriptionsModule,
   notesModule,
   fastingModule,
+  gamingModule,
 ];
 
 const byId = new Map(modules.map((m) => [m.id, m]));

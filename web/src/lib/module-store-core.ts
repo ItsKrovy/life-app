@@ -607,7 +607,9 @@ export function createStore<T>(
 
     setStorageInfo({
       status: "synced",
-      source: "default",
+      // A confirmed empty cloud document is usable during a background read.
+      // Keep open editors mounted just as we do for a populated document.
+      source: "blob",
       lastSyncedAt: null,
       error: null,
     });

@@ -10,6 +10,8 @@ import { expensesAddedSince, publishExpenseAdded } from "@/modules/spend/lib/rea
 export async function deliverStorageEffects(snapshot: Snapshot, previous: Snapshot | null, source?: string) {
   // A staging callback must never create entries in the legacy production store.
   if (!coordinatorEnabled()) throw new Error("Coordinator effects are not enabled");
+  // An initial tombstone reserves a version on first read without changing user data.
+  if (!previous && snapshot.deleted && source === "system") return;
   if (snapshot.pathname !== "spend/data.json" || snapshot.deleted) {
     if (isPusherConfigured() && !await publishDocumentChanged(snapshot.pathname, snapshot.operationId)) {
       throw new Error("Notification pending");

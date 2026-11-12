@@ -1,5 +1,5 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Home, Wallet, PiggyBank, ReceiptText, NotebookPen, Languages, Clapperboard, Timer, CloudSun, Settings, type LucideIcon } from "lucide-react";
+import { Home, Wallet, PiggyBank, ReceiptText, NotebookPen, Languages, Clapperboard, Timer, CloudSun, Gamepad2, Settings, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export const spaceDestinations: { id: string; title: string; description: string; group: string; icon: LucideIcon }[] = [
@@ -11,6 +11,7 @@ export const spaceDestinations: { id: string; title: string; description: string
   { id: "movies", title: "Watchlist", description: "Movies & shows worth your time", group: "Personal", icon: Clapperboard },
   { id: "fasting", title: "Fasting", description: "Find your daily rhythm", group: "Personal", icon: Timer },
   { id: "status", title: "Utilities", description: "Weather & heater schedules", group: "Utilities", icon: CloudSun },
+  { id: "gaming", title: "Gaming", description: "Rise of Kingdoms commander planner", group: "Utilities", icon: Gamepad2 },
 ];
 
 export function SpaceNavigation({ collapsed = false, onNavigate }: { collapsed?: boolean; onNavigate?: () => void }) {
@@ -20,7 +21,7 @@ export function SpaceNavigation({ collapsed = false, onNavigate }: { collapsed?:
     <Link to="/" className={cn("v2-nav-link", pathname === "/" && "active")} aria-current={pathname === "/" ? "page" : undefined} title={collapsed ? "Overview" : undefined} onClick={onNavigate}>
       <Home size={18} /><span className="space-nav-label">Overview</span>
     </Link>
-    {["Finance", "Personal", "Utilities"].map(group => <div className="space-nav-group" key={group}>
+    {["Finance", "Utilities"].map(group => <div className="space-nav-group" key={group}>
       <p className="v2-nav-label">{group}</p>
       {spaceDestinations.filter(item => item.group === group).map(item => {
         const active = current === item.id || (item.id === "finance" && current === "spend");

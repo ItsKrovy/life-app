@@ -22,6 +22,9 @@ test("workspace navigation, keyboard search, direct expense entry and mobile men
   await page.getByRole("button", { name: "Collapse sidebar" }).click();
   await expect(page.locator(".v2-app")).toHaveClass(/sidebar-collapsed/);
   await page.getByRole("button", { name: "Expand sidebar" }).click();
+  await expect(page.locator("aside").getByText("Personal", { exact: true })).toHaveCount(0);
+  await expect(page.locator("aside").getByRole("link", { name: /^(Notes|Korean|Watchlist|Fasting)$/ })).toHaveCount(0);
+  await expect(page.locator("aside").getByRole("link", { name: "Gaming" })).toBeVisible();
   await page.keyboard.press("Control+k");
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.getByRole("textbox", { name: "Search destinations" }).fill("notes");
@@ -38,8 +41,9 @@ test("workspace navigation, keyboard search, direct expense entry and mobile men
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("navigation", { name: "Mobile primary" }).getByRole("button", { name: "More" }).click();
   await expect(page.getByRole("dialog", { name: "Your spaces" })).toBeVisible();
-  await page.getByRole("dialog").getByRole("link", { name: "Watchlist", exact: true }).click();
-  await expect(page).toHaveURL(/\/movies$/);
+  await page.getByRole("dialog").getByRole("link", { name: "Gaming", exact: true }).click();
+  await expect(page).toHaveURL(/\/gaming$/);
+  await expect(page.getByRole("heading", { name: "Rise of Kingdoms" })).toBeVisible();
   await expect(page.getByRole("dialog")).not.toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.screenshot({ path: "/tmp/agent-browser/workspace-mobile.png", fullPage: true });
