@@ -43,6 +43,16 @@ export function setCommanderNote(id: string, note: string) {
   update(list => list.map(c => c.id === id ? { ...c, note } : c));
 }
 
+export function setCommanderStartDate(id: string, startedAt: number): string | undefined {
+  if (startedAt < 0 || !Number.isFinite(new Date(startedAt).getTime())) return "Enter a valid start date.";
+  const commander = gamingStore.get().commanders.find(c => c.id === id);
+  if (!commander || commander.startedAt === null) return "This commander has no investment to edit.";
+  if (startedAt > Date.now()) return "Start date cannot be in the future.";
+  if (commander.maxedAt !== null && startedAt > commander.maxedAt) return "Start date cannot be after the maxed date.";
+  if (commander.startedAt === startedAt) return;
+  update(list => list.map(c => c.id === id ? { ...c, startedAt } : c));
+}
+
 export function moveCommander(id: string, direction: -1 | 1) {
   update(list => {
     const queue = list.filter(c => c.startedAt === null);
@@ -53,6 +63,6 @@ export function moveCommander(id: string, direction: -1 | 1) {
   });
 }
 
-export function removeQueued(id: string) {
-  update(list => list.filter(c => c.id !== id || c.startedAt !== null));
+export function removeCommander(id: string) {
+  update(list => list.filter(c => c.id !== id || c.maxedAt !== null));
 }

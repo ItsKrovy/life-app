@@ -1,12 +1,12 @@
 import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
-import { ArrowDown, ArrowUp, Check, ChevronDown, Clock3, Crown, Flag, ListOrdered, NotebookPen, Plus, Swords, Trash2, Trophy } from "lucide-react";
+import { ArrowDown, ArrowUp, CalendarDays, Check, ChevronDown, Clock3, Crown, Flag, ListOrdered, NotebookPen, Plus, Swords, Trash2, Trophy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { addCommander, gamingStore, maxCommander, moveCommander, removeQueued, setCommanderNote, startCommander } from "./lib/store";
+import { addCommander, gamingStore, maxCommander, moveCommander, removeCommander, setCommanderNote, setCommanderStartDate, startCommander } from "./lib/store";
 import { durationLabel, type Commander } from "./lib/types";
 
 const suggestedNames = ["Alexander the Great", "Björn Ironside", "Cao Cao", "Charles Martel", "Joan of Arc", "Richard I", "Sun Tzu", "Yi Seong-Gye"];
@@ -54,21 +54,80 @@ function StartDialog() {
 }
 
 function ConfirmAction({ commander, remove = false }: { commander: Commander; remove?: boolean }) {
-  const action = remove ? "Remove from queue" : "Mark as maxed";
+  const queued = commander.startedAt === null;
+  const action = remove ? (queued ? "Remove from queue" : "Remove commander") : "Mark as maxed";
   return <Dialog>
     <DialogTrigger asChild>{remove
-      ? <Button size="icon" variant="ghost" title={action} aria-label={`Remove ${commander.name} from queue`}><Trash2 /></Button>
+      ? <Button size={queued ? "icon" : "default"} variant="ghost" title={action}
+          aria-label={`Remove ${commander.name}${queued ? " from queue" : ""}`}><Trash2 />{!queued && "Remove"}</Button>
       : <Button variant="outline"><Check />{action}</Button>}
     </DialogTrigger>
     <DialogContent>
       <DialogHeader>
         <DialogTitle>{remove ? `Remove ${commander.name}?` : `Maxed ${commander.name}?`}</DialogTitle>
-        <DialogDescription>{remove ? "This removes the queued commander and their note." : "This records the finish time and moves the commander to your investment history."}</DialogDescription>
+        <DialogDescription>{remove
+          ? (queued ? "This removes the queued commander and their note." : "This deletes the active investment and its note without recording it as maxed.")
+          : "This records the finish time and moves the commander to your investment history."}</DialogDescription>
       </DialogHeader>
       <DialogFooter>
         <DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose>
-        <DialogClose asChild><Button variant={remove ? "destructive" : "default"} onClick={() => remove ? removeQueued(commander.id) : maxCommander(commander.id)}>{action}</Button></DialogClose>
+        <DialogClose asChild><Button variant={remove ? "destructive" : "default"} onClick={() => remove ? removeCommander(commander.id) : maxCommander(commander.id)}>{action}</Button></DialogClose>
       </DialogFooter>
+    </DialogContent>
+  </Dialog>;
+}
+
+function localDateTime(timestamp: number) {
+  const date = new Date(timestamp);
+  return new Date(timestamp - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
+
+function EditStartDate({ commander }: { commander: Commander }) {
+  const [open, setOpen] = useState(false);
+  const [date, setDate] = useState("");
+  const [initialDate, setInitialDate] = useState("");
+  const [error, setError] = useState("");
+  const inputId = `start-date-${commander.id}`;
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (date === initialDate) {
+      setOpen(false);
+      return;
+    }
+    const startedAt = date === localDateTime(commander.startedAt!) ? commander.startedAt! : new Date(date).getTime();
+    const message = setCommanderStartDate(commander.id, startedAt);
+    setError(message ?? "");
+    if (!message) setOpen(false);
+  }
+  return <Dialog open={open} onOpenChange={nextOpen => {
+    if (nextOpen) {
+      const initial = localDateTime(commander.startedAt!);
+      setDate(initial);
+      setInitialDate(initial);
+      setError("");
+    }
+    setOpen(nextOpen);
+  }}>
+    <DialogTrigger asChild><Button variant="outline"><CalendarDays />Edit start date</Button></DialogTrigger>
+    <DialogContent>
+      <DialogHeader>
+        <DialogTitle>Edit start date for {commander.name}</DialogTitle>
+        <DialogDescription>Set when you began investing, using this device’s local date and time.</DialogDescription>
+      </DialogHeader>
+      <form onSubmit={submit} noValidate className="space-y-4">
+        <div className="space-y-2">
+          <Label htmlFor={inputId}>Start date</Label>
+          <Input id={inputId} type="datetime-local" required value={date}
+            min={localDateTime(0)} max={localDateTime(Math.min(commander.maxedAt ?? Date.now(), Date.now()))}
+            aria-invalid={Boolean(error)} aria-describedby={error ? `${inputId}-error` : undefined}
+            onChange={event => { setDate(event.target.value); setError(""); }} />
+          {error && <p id={`${inputId}-error`} role="alert" className="text-sm text-destructive">{error}</p>}
+        </div>
+        <DialogFooter>
+          <DialogClose asChild><Button type="button" variant="outline">Cancel</Button></DialogClose>
+          <Button type="submit">Save changes</Button>
+        </DialogFooter>
+      </form>
     </DialogContent>
   </Dialog>;
 }
@@ -154,7 +213,11 @@ export function GamingPage() {
             </div>
           </div>
           <CommanderNote commander={c} />
-          <ConfirmAction commander={c} />
+          <div className="flex flex-wrap gap-2">
+            <ConfirmAction commander={c} />
+            <EditStartDate commander={c} />
+            <ConfirmAction commander={c} remove />
+          </div>
         </article>) : <div className="flex flex-col items-start gap-4 rounded-xl border border-teal-600/20 bg-teal-600/5 p-5">
           <div>
             <h3 className="break-words font-serif text-2xl">{next ? next.name : "Choose a commander"}</h3>
@@ -186,6 +249,7 @@ export function GamingPage() {
         </summary>
         <div className="space-y-3 pb-4">
           <p className="text-xs text-muted-foreground">Started {dateFormat.format(c.startedAt!)} · Maxed {dateFormat.format(c.maxedAt!)}</p>
+          <EditStartDate commander={c} />
           <CommanderNote commander={c} />
         </div>
       </details>)}</div> : <p className="text-sm text-muted-foreground">Mark a commander as maxed to record how long the investment took.</p>}
