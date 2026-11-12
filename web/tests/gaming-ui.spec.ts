@@ -213,3 +213,156 @@ test("date editor preserves remote corrections and keeps an edited draft during 
   await expect.poll(() => state.cloud?.commanders[0].startedAt).toBe(Date.parse("2026-11-08T09:00:00Z"));
   expect(state.cloud?.commanders[0].note).toBe("Latest remote note.");
 });
+
+test("pause, switch and resume preserve invested time while excluding paused days", async ({ page, context }) => {
+  const startedAt = Date.parse("2026-11-10T09:00:00Z");
+  const state = await mockPlanner(page, context, {
+    version: 1, updatedAt: "2026-11-10T09:00:00Z", commanders: [
+      { id: "sun", name: "Sun Tzu", note: "Return after Joan.", startedAt, maxedAt: null },
+      { id: "joan", name: "Joan of Arc", note: "Keep this pairing.", startedAt: null, maxedAt: null },
+      { id: "richard", name: "Richard I", note: "Next investment.", startedAt: null, maxedAt: null },
+    ],
+  });
+  await page.clock.setFixedTime(new Date("2026-11-12T09:00:00Z"));
+  await page.goto("/gaming");
+  const active = page.locator("article");
+  await expect(active).toContainText("Sun Tzu");
+  await expect(active).toContainText("2d");
+  await active.getByRole("button", { name: "Pause", exact: true }).click();
+  const paused = page.getByRole("list", { name: "Paused investments", exact: true });
+  const pausedSun = paused.locator("details").filter({ has: page.locator("summary", { hasText: "Sun Tzu" }) });
+  await expect(pausedSun.locator("summary")).toContainText("2d");
+  await expect.poll(() => state.cloud?.commanders.find(c => c.id === "sun")?.pauses).toEqual([
+    { pausedAt: Date.parse("2026-11-12T09:00:00Z"), resumedAt: null },
+  ]);
+  const afterPause = state.saves;
+  await page.clock.setFixedTime(new Date("2026-11-13T09:00:00Z"));
+  await page.reload();
+  await expect(pausedSun.locator("summary")).toContainText("2d");
+  await expect(page.getByRole("button", { name: "Pause", exact: true })).toHaveCount(0);
+  expect(state.saves).toBe(afterPause);
+
+  const queuedJoan = page.getByRole("listitem").filter({ hasText: "Joan of Arc" });
+  await queuedJoan.locator("summary").click();
+  await queuedJoan.getByRole("button", { name: "Start", exact: true }).click();
+  await expect(active).toContainText("Joan of Arc");
+  await expect.poll(() => state.cloud?.commanders.find(c => c.id === "joan")?.startedAt).toBe(Date.parse("2026-11-13T09:00:00Z"));
+  await page.clock.setFixedTime(new Date("2026-11-14T09:00:00Z"));
+  await page.reload();
+  await expect(active).toContainText("1d");
+  await pausedSun.locator("summary").click();
+  await expect(pausedSun.getByLabel("Note for Sun Tzu")).toHaveValue("Return after Joan.");
+  await pausedSun.getByRole("button", { name: "Switch to Sun Tzu", exact: true }).click();
+  await expect(active).toContainText("Sun Tzu");
+  await expect(active).toContainText("2d");
+  await expect.poll(() => state.cloud?.commanders.find(c => c.id === "sun")?.pauses?.[0].resumedAt).toBe(Date.parse("2026-11-14T09:00:00Z"));
+  expect(state.cloud?.commanders.find(c => c.id === "sun")?.startedAt).toBe(startedAt);
+  expect(state.cloud?.commanders.find(c => c.id === "joan")?.pauses).toEqual([
+    { pausedAt: Date.parse("2026-11-14T09:00:00Z"), resumedAt: null },
+  ]);
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    if (width === 390) await page.screenshot({ path: "/tmp/agent-browser/gaming-paused-mobile.png", fullPage: true });
+  }
+  const afterSwitch = state.saves;
+  await page.clock.setFixedTime(new Date("2026-11-15T09:00:00Z"));
+  await page.reload();
+  await expect(active).toContainText("Sun Tzu");
+  await expect(active).toContainText("3d");
+  expect(state.saves).toBe(afterSwitch);
+  await active.getByRole("button", { name: "Mark as maxed", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Mark as maxed", exact: true }).click();
+  const maxed = page.getByRole("heading", { name: "Maxed commanders", exact: true }).locator("..").locator("..");
+  await expect(maxed).toContainText("Average time to max · 3d");
+  await expect(maxed.locator("summary").filter({ hasText: "Sun Tzu" })).toContainText("3d");
+  const queuedRichard = page.getByRole("listitem").filter({ hasText: "Richard I" });
+  await expect(queuedRichard).toContainText("Est. max Nov 18, 2026");
+  await expect.poll(() => state.cloud?.commanders.find(c => c.id === "sun")?.maxedAt).toBe(Date.parse("2026-11-15T09:00:00Z"));
+
+  await page.clock.setFixedTime(new Date("2026-11-17T09:00:00Z"));
+  await page.reload();
+  const pausedJoan = paused.locator("details").filter({ has: page.locator("summary", { hasText: "Joan of Arc" }) });
+  await expect(pausedJoan.locator("summary")).toContainText("1d");
+  await pausedJoan.locator("summary").click();
+  await expect(pausedJoan.getByLabel("Note for Joan of Arc")).toHaveValue("Keep this pairing.");
+  await pausedJoan.getByRole("button", { name: "Resume", exact: true }).click();
+  await expect(active).toContainText("Joan of Arc");
+  await expect(active).toContainText("1d");
+  await expect(active.getByLabel("Note for Joan of Arc")).toHaveValue("Keep this pairing.");
+  await expect(queuedRichard).toContainText("Est. max Nov 22, 2026");
+  await expect.poll(() => state.cloud?.commanders.find(c => c.id === "joan")?.pauses?.[0].resumedAt).toBe(Date.parse("2026-11-17T09:00:00Z"));
+  const beforeRemotePause = state.saves;
+  await page.clock.setFixedTime(new Date("2026-11-18T09:00:00Z"));
+  state.cloud = { ...state.cloud!, updatedAt: "2026-11-18T08:00:00Z", commanders: state.cloud!.commanders.map(c => c.id === "joan"
+    ? { ...c, pauses: [...(c.pauses ?? []), { pausedAt: Date.parse("2026-11-17T10:00:00Z"), resumedAt: null }] } : c) };
+  await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+  await expect(pausedJoan.locator("summary")).toContainText("1d 1h");
+  await expect(active).toHaveCount(0);
+  expect(state.saves).toBe(beforeRemotePause);
+});
+
+test("switching directly to a queued commander pauses the active investment in the same save", async ({ page, context }) => {
+  const state = await mockPlanner(page, context, {
+    version: 1, updatedAt: "2026-11-10T09:00:00Z", commanders: [
+      { id: "sun", name: "Sun Tzu", note: "Keep Sun’s plan.", startedAt: Date.parse("2026-11-10T09:00:00Z"), maxedAt: null },
+      { id: "joan", name: "Joan of Arc", note: "Keep Joan’s plan.", startedAt: null, maxedAt: null },
+    ],
+  });
+  await page.clock.setFixedTime(new Date("2026-11-12T09:00:00Z"));
+  await page.goto("/gaming");
+  const queued = page.getByRole("listitem").filter({ hasText: "Joan of Arc" });
+  await queued.locator("summary").click();
+  await queued.getByRole("button", { name: "Switch to Joan of Arc", exact: true }).click();
+  await expect(page.locator("article")).toContainText("Joan of Arc");
+  await expect.poll(() => state.cloud?.commanders.find(c => c.id === "joan")?.startedAt).toBe(Date.parse("2026-11-12T09:00:00Z"));
+  expect(state.saves).toBe(1);
+  expect(state.cloud?.commanders.find(c => c.id === "sun")).toMatchObject({
+    note: "Keep Sun’s plan.", startedAt: Date.parse("2026-11-10T09:00:00Z"),
+    pauses: [{ pausedAt: Date.parse("2026-11-12T09:00:00Z"), resumedAt: null }],
+  });
+  await page.reload();
+  await expect(page.locator("article")).toContainText("Joan of Arc");
+  await expect(page.getByLabel("Note for Joan of Arc")).toHaveValue("Keep Joan’s plan.");
+  expect(state.saves).toBe(1);
+});
+
+test("an open start-date draft survives a remote switch and returns focus to the paused commander", async ({ page, context }) => {
+  const state = await mockPlanner(page, context, {
+    version: 1, updatedAt: "2026-11-10T09:00:00Z", commanders: [
+      { id: "sun", name: "Sun Tzu", note: "Original Sun note.", startedAt: Date.parse("2026-11-10T09:00:00Z"), maxedAt: null },
+      { id: "joan", name: "Joan of Arc", note: "Joan’s plan.", startedAt: null, maxedAt: null },
+    ],
+  });
+  await page.clock.setFixedTime(new Date("2026-11-12T09:00:00Z"));
+  await page.goto("/gaming");
+  await page.locator("article").getByRole("button", { name: "Edit start date", exact: true }).click();
+  const editor = page.getByRole("dialog", { name: "Edit start date for Sun Tzu" });
+  const date = editor.getByLabel("Start date", { exact: true });
+  await date.fill("2026-11-09T17:00");
+  await expect(date).toHaveAttribute("max", "2026-11-12T17:00");
+
+  const switchedAt = Date.parse("2026-11-11T10:00:00Z");
+  state.cloud = { ...state.cloud!, updatedAt: "2026-11-12T08:00:00Z", commanders: state.cloud!.commanders.map(c => c.id === "sun"
+    ? { ...c, note: "Updated while paused on another device.", pauses: [{ pausedAt: switchedAt, resumedAt: null }] }
+    : { ...c, startedAt: switchedAt }) };
+  await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+  await expect(date).toHaveAttribute("max", "2026-11-11T18:00");
+  await expect(editor).toBeVisible();
+  await expect(date).toHaveValue("2026-11-09T17:00");
+  expect(state.saves).toBe(0);
+
+  await editor.getByRole("button", { name: "Save changes", exact: true }).click();
+  await expect(editor).toHaveCount(0);
+  const pausedSun = page.getByRole("list", { name: "Paused investments", exact: true }).locator("details")
+    .filter({ has: page.locator("summary", { hasText: "Sun Tzu" }) });
+  await expect(pausedSun.getByRole("button", { name: "Edit start date", exact: true })).toBeFocused();
+  await expect(pausedSun.getByLabel("Note for Sun Tzu")).toHaveValue("Updated while paused on another device.");
+  await expect(page.locator("article")).toContainText("Joan of Arc");
+  await expect.poll(() => state.cloud?.commanders.find(c => c.id === "sun")?.startedAt).toBe(Date.parse("2026-11-09T09:00:00Z"));
+  expect(state.cloud?.commanders.find(c => c.id === "sun")).toMatchObject({
+    note: "Updated while paused on another device.", pauses: [{ pausedAt: switchedAt, resumedAt: null }],
+  });
+  expect(state.cloud?.commanders.find(c => c.id === "joan")?.startedAt).toBe(switchedAt);
+  expect(state.saves).toBe(1);
+});
