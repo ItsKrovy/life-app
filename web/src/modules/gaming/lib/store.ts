@@ -9,6 +9,7 @@ export const gamingStore = createModuleStore({
   defaultValue: emptyPlanner,
   normalize: normalizePlanner,
   getUpdatedAt: data => data.updatedAt,
+  saveDebounceMs: 5_000,
 });
 
 function update(change: (commanders: Commander[]) => Commander[], changeNotes?: (notes: QueueNote[]) => QueueNote[]) {

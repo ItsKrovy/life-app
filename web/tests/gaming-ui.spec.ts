@@ -1,7 +1,10 @@
 import { createHash } from "node:crypto";
-import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { expect as baseExpect, test, type BrowserContext, type Page } from "@playwright/test";
 import { fromJSON, toCrossJSON } from "seroval";
 import type { GamingData } from "../src/modules/gaming/lib/types";
+
+const expect = baseExpect.configure({ timeout: 10_000 });
+test.setTimeout(60_000);
 
 async function mockPlanner(page: Page, context: BrowserContext, initial?: GamingData) {
   await context.addCookies([{ name: "life_session", value: createHash("sha256").update("mnt-session-v1:fixture-password").digest("hex"),
@@ -32,6 +35,45 @@ async function mockPlanner(page: Page, context: BrowserContext, initial?: Gaming
 }
 
 test.use({ timezoneId: "Asia/Ulaanbaatar" });
+
+test("commander notes and pairing reminders sync once after five seconds without typing", async ({ page, context }) => {
+  const state = await mockPlanner(page, context, {
+    version: 1, updatedAt: "2026-11-11T09:00:00Z", commanders: [
+      { id: "sun", name: "Sun Tzu", note: "Original note.", startedAt: Date.parse("2026-11-11T09:00:00Z"), maxedAt: null },
+      { id: "joan", name: "Joan of Arc", note: "", startedAt: null, maxedAt: null },
+    ], queueNotes: [
+      { id: "pending", text: "Original pairing.", beforeCommanderId: "joan", movedAt: null },
+      { id: "saved", text: "Original reminder.", beforeCommanderId: "sun", movedAt: Date.parse("2026-11-11T09:00:00Z") },
+    ],
+  });
+  await page.clock.install({ time: new Date("2026-11-12T09:00:00Z") });
+  await page.clock.pauseAt(new Date("2026-11-12T09:00:01Z"));
+  await page.goto("/gaming");
+  const commanderNote = page.getByLabel("Note for Sun Tzu", { exact: true });
+  await expect(commanderNote).toHaveValue("Original note.");
+  await page.clock.runFor(1_000);
+  await commanderNote.fill("Save sculptures for the next skill.");
+  await page.clock.runFor(3_000);
+  expect(state.saves).toBe(0);
+  await page.getByRole("textbox", { name: "Pairing reminder before Joan of Arc", exact: true }).fill("Pair Joan with Sun.");
+  await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+  await page.clock.runFor(3_000);
+  expect(state.saves).toBe(0);
+  await page.getByRole("textbox", { name: "Saved pairing reminder", exact: true }).fill("Keep this pair for KvK.");
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("life:gaming-v1")!).queueNotes[1].text)).toBe("Keep this pair for KvK.");
+  await page.clock.runFor(4_999);
+  expect(state.saves).toBe(0);
+  await page.clock.runFor(1);
+  await expect.poll(() => state.saves).toBe(1);
+  expect(state.cloud?.commanders[0].note).toBe("Save sculptures for the next skill.");
+  expect(state.cloud?.queueNotes?.map(note => note.text)).toEqual(["Pair Joan with Sun.", "Keep this pair for KvK."]);
+  await page.clock.runFor(60_000);
+  expect(state.saves).toBe(1);
+  await commanderNote.fill("");
+  await page.clock.runFor(5_000);
+  await expect.poll(() => state.saves).toBe(2);
+  expect(state.cloud?.commanders[0].note).toBe("");
+});
 
 test("plan, reorder, time and annotate commander investments on one page", async ({ page, context }) => {
   const state = await mockPlanner(page, context);

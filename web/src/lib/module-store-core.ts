@@ -73,6 +73,8 @@ export type ModuleStoreConfig<T> = {
   title?: string;
   /** Last-modified for conflict comparison. Never used to auto-overwrite. */
   getUpdatedAt?: (value: T) => string | undefined;
+  /** Idle time before an automatic cloud save. Local edits are cached immediately. */
+  saveDebounceMs?: number;
   /** Extra localStorage keys to try on first load (old apps). */
   legacyLocalKeys?: string[];
   /**
@@ -139,6 +141,7 @@ export function createStore<T>(
   let localRevision = 0;
   let queue: Promise<unknown> = Promise.resolve();
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
+  let saveGeneration = 0;
   function enqueue<R>(operation: () => Promise<R>): Promise<R> {
     const result = queue.then(operation);
     queue = result.catch(() => {});
@@ -149,17 +152,19 @@ export function createStore<T>(
   function scheduleSave() {
     if (typeof window === "undefined") return;
     clearTimeout(saveTimer);
+    const generation = ++saveGeneration;
     saveTimer = setTimeout(() => {
       saveTimer = undefined;
       void enqueue(async () => {
-        if (pendingRemote || resolvingConflict ||
+        if (generation !== saveGeneration || pendingRemote || resolvingConflict ||
           (storageInfo.status === "synced" && samePayload(readBase(), get()))) return;
         await pushLocal();
         // An edit during the save needs one more pass; a failed save waits for
         // reconnection/manual retry instead of starting a request loop.
-        if (!storageInfo.error && !pendingRemote && storageInfo.status === "local-only") scheduleSave();
+        if (!storageInfo.error && !pendingRemote && storageInfo.status === "local-only" &&
+          saveTimer === undefined && generation === saveGeneration) scheduleSave();
       });
-    }, 500);
+    }, config.saveDebounceMs ?? 500);
   }
 
   function notify() {
@@ -404,14 +409,26 @@ export function createStore<T>(
 
   async function pushLocal(
     source: StorageInfo["source"] = "local",
-    opts?: { skipRemoteMerge?: boolean; conflicts?: number }
+    opts?: { skipRemoteMerge?: boolean; conflicts?: number; immediate?: boolean }
   ) {
+    // Refresh/reconnect may reconcile a dirty document while typing. Keep the
+    // pending idle deadline unless the user explicitly pushes or picks a copy.
+    if (!opts?.immediate && saveTimer !== undefined) {
+      setStorageInfo({ status: "local-only", source: "local", error: null });
+      return;
+    }
+    const generation = saveGeneration;
     setStorageInfo({ status: "syncing", source, error: null });
     try {
       const pendingRaw = localStorage.getItem(operationKey);
       const pending = pendingRaw ? JSON.parse(pendingRaw) as { value: T; context: SaveContext } : null;
       if (!pending && !opts?.skipRemoteMerge) await mergeIfRemoteChanged();
       if (pendingRemote) return;
+      // A new keystroke during the pre-save read starts another full idle wait.
+      if (!opts?.immediate && generation !== saveGeneration) {
+        setStorageInfo({ status: "local-only", source: "local", error: null });
+        return;
+      }
       const toSave = pending ? pending.value : snapshot(get());
       const context = pending?.context ?? (remoteVersion ? {
         operationId: crypto.randomUUID(), expected: remoteVersion, updatedAt: new Date().toISOString(),
@@ -424,7 +441,7 @@ export function createStore<T>(
         localStorage.removeItem(operationKey);
         localStorage.removeItem(pendingKey);
         if ((opts?.conflicts ?? 0) < 3) {
-          await pushLocal(source, { conflicts: (opts?.conflicts ?? 0) + 1 });
+          await pushLocal(source, { ...opts, conflicts: (opts?.conflicts ?? 0) + 1 });
           return;
         }
       }
@@ -498,7 +515,7 @@ export function createStore<T>(
     // reading/merging newer remote state. Receipts survive other device writes.
     if (localStorage.getItem(operationKey)) {
       await pushLocal();
-      if (storageInfo.error || pendingRemote) return;
+      if (storageInfo.error || pendingRemote || localStorage.getItem(operationKey)) return;
     }
     const revision = localRevision;
     const hasLocal = hasStoredLocal();
@@ -631,7 +648,7 @@ export function createStore<T>(
       }
 
       dropConflict();
-      await pushLocal("local", { skipRemoteMerge: true });
+      await pushLocal("local", { skipRemoteMerge: true, immediate: true });
       if (storageInfo.error) {
         const error = storageInfo.error;
         publishConflict(get(), remote.value, remote.updatedAt);
@@ -662,7 +679,7 @@ export function createStore<T>(
     saveTimer = undefined;
     if (storageInfo.status === "synced" && samePayload(readBase(), get())) return;
     dropConflict();
-    await pushLocal();
+    await pushLocal("local", { immediate: true });
     if (storageInfo.error || pendingRemote) throw new Error(storageInfo.error ?? "Resolve the cloud conflict first");
   }
 

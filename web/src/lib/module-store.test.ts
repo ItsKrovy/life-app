@@ -140,6 +140,8 @@ for (const empty of [false, true]) {
     read.resolve({ ok: true, envelope: empty ? null : { data: doc(0, "remote"), updatedAt: "remote" } });
     await hydration;
     assert.ok(h.store.get().rows.some((row) => row.id === "local"));
+    assert.deepEqual(h.writes, []);
+    mock.timers.tick(500); await tick();
     assert.deepEqual(h.writes.at(-1), h.store.get());
   });
 }
@@ -243,6 +245,91 @@ test("automatic save follows up an in-flight edit without replaying an acknowled
   assert.equal(h.writes.length, 2);
 });
 
+test("a five-second debounce restarts with each edit and survives background refresh", async () => {
+  const h = harness({ config: { saveDebounceMs: 5_000 } });
+  await h.store.hydrate();
+  h.store.set(doc(1, "first"));
+  assert.deepEqual(JSON.parse(disk.get("test")!), doc(1, "first"));
+  mock.timers.tick(3_000); await tick();
+  assert.deepEqual(h.writes, []);
+  h.store.set(doc(2, "latest"));
+  await h.store.refresh();
+  mock.timers.tick(4_999); await tick();
+  assert.deepEqual(h.writes, []);
+  assert.equal(h.store.getStorage().status, "local-only");
+  mock.timers.tick(1); await tick();
+  assert.deepEqual(h.writes, [doc(2, "latest")]);
+  mock.timers.tick(60_000); await tick();
+  assert.equal(h.writes.length, 1);
+});
+
+test("typing during an automatic pre-save read waits for the new idle deadline", async () => {
+  const h = harness({ config: { saveDebounceMs: 5_000 } });
+  await h.store.hydrate();
+  const read = deferred<Awaited<ReturnType<typeof h.transport.load>>>();
+  const load = h.transport.load;
+  h.transport.load = () => read.promise;
+  h.store.set(doc(1, "first"));
+  mock.timers.tick(5_000); await tick();
+  h.store.set(doc(2, "latest"));
+  read.resolve(await load());
+  await tick();
+  assert.deepEqual(h.writes, []);
+  h.transport.load = load;
+  mock.timers.tick(4_999); await tick();
+  assert.deepEqual(h.writes, []);
+  mock.timers.tick(1); await tick();
+  assert.deepEqual(h.writes, [doc(2, "latest")]);
+});
+
+test("a queued automatic save cannot bypass a newer edit's idle deadline", async () => {
+  const h = harness({ config: { saveDebounceMs: 5_000 } });
+  await h.store.hydrate();
+  const read = deferred<Awaited<ReturnType<typeof h.transport.load>>>();
+  const load = h.transport.load;
+  h.transport.load = () => read.promise;
+  const refresh = h.store.refresh();
+  await tick();
+  h.store.set(doc(1, "first"));
+  mock.timers.tick(5_000); await tick();
+  h.store.set(doc(2, "latest"));
+  h.transport.load = load;
+  read.resolve(await load());
+  await refresh;
+  await tick();
+  assert.deepEqual(h.writes, []);
+  mock.timers.tick(4_999); await tick();
+  assert.deepEqual(h.writes, []);
+  mock.timers.tick(1); await tick();
+  assert.deepEqual(h.writes, [doc(2, "latest")]);
+});
+
+test("refresh while typing defers an uncertain operation without reading ahead of its replay", async () => {
+  const h = harness({ config: { saveDebounceMs: 5_000 } });
+  await h.store.hydrate();
+  const context = { operationId: "pending-operation", expected: { generation: "generation", revision: 1 }, updatedAt: "2026-11-12T09:00:00Z" };
+  disk.set("test:operation", JSON.stringify({ value: doc(1, "first"), context }));
+  disk.set("test:pending", JSON.stringify(doc(1, "first")));
+  let reads = 0;
+  const load = h.transport.load;
+  h.transport.load = () => { reads++; return load(); };
+  const save = h.transport.save;
+  const contexts: unknown[] = [];
+  h.transport.save = (value, operation) => { contexts.push(operation); return save(value, operation); };
+  h.store.set(doc(2, "latest"));
+  await h.store.refresh();
+  assert.equal(reads, 0);
+  assert.deepEqual(h.writes, []);
+  assert.ok(disk.has("test:operation"));
+  mock.timers.tick(5_000); await tick();
+  assert.deepEqual(h.writes, [doc(1, "first")]);
+  assert.deepEqual(contexts[0], context);
+  assert.deepEqual(h.store.get(), doc(2, "latest"));
+  mock.timers.tick(5_000); await tick();
+  assert.deepEqual(h.writes, [doc(1, "first"), doc(2, "latest")]);
+  assert.equal(h.store.getStorage().status, "synced");
+});
+
 test("failed automatic saves retain local changes without idle retries", async () => {
   const h = harness(); await h.store.hydrate();
   let attempts = 0;
@@ -344,11 +431,13 @@ test("ordinary startup fetches newer cloud data even with an existing cache", as
   assert.equal(h.writes.length, 0, "opening a clean cache does not write it back");
 });
 
-test("manual refresh saves an edit once and then stays idle", async () => {
+test("refresh during a pending edit preserves its debounce and then stays idle", async () => {
   const h = harness();
   await h.store.hydrate();
   h.store.set(doc(1, "action"));
   await h.store.refresh();
+  assert.deepEqual(h.writes, []);
+  mock.timers.tick(500); await tick();
   assert.deepEqual(h.writes, [doc(1, "action")]);
   mock.timers.tick(800);
   await tick();
