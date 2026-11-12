@@ -33,7 +33,7 @@ function updateQueueNotes(change: (notes: QueueNote[]) => QueueNote[]) {
   });
 }
 
-export function addQueueNote(beforeCommanderId: string, text: string, saveToReminders = false): string | undefined {
+export function addQueueNote(beforeCommanderId: string, text: string, saveToReminders = false, position?: "after"): string | undefined {
   const trimmed = text.trim();
   if (!trimmed) return "Enter a reminder note.";
   if (!beforeCommanderId.trim() || (!saveToReminders &&
@@ -41,7 +41,7 @@ export function addQueueNote(beforeCommanderId: string, text: string, saveToRemi
     return "This commander is no longer in the queue.";
   }
   updateQueueNotes(notes => [...notes, { id: crypto.randomUUID(), text: trimmed, beforeCommanderId,
-    movedAt: saveToReminders ? Date.now() : null }]);
+    movedAt: saveToReminders ? Date.now() : null, ...(position === "after" ? { position } : {}) }]);
 }
 
 export function setQueueNote(id: string, text: string): void {

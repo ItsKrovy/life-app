@@ -518,3 +518,62 @@ for (const remoteChange of ["starts", "is removed"] as const) {
     expect(state.saves).toBe(1);
   });
 }
+
+test("a reminder below the last queued commander stays with that commander until their investment starts", async ({ page, context }) => {
+  const now = Date.parse("2026-11-12T09:00:00Z");
+  const state = await mockPlanner(page, context, {
+    version: 1, updatedAt: "2026-11-11T09:00:00Z", commanders: [
+      { id: "sun", name: "Sun Tzu", note: "Keep investing.", startedAt: Date.parse("2026-11-11T09:00:00Z"), maxedAt: null },
+      { id: "richard", name: "Richard I", note: "Keep this note too.", startedAt: null, maxedAt: null },
+      { id: "cao", name: "Cao Cao", note: "", startedAt: Date.parse("2026-11-07T09:00:00Z"), maxedAt: Date.parse("2026-11-09T09:00:00Z") },
+    ],
+  });
+  await page.clock.setFixedTime(new Date(now));
+  await page.goto("/gaming");
+  const queue = page.getByRole("list", { name: "Investment queue", exact: true });
+  await expect(queue.locator("summary")).toHaveCount(1);
+  const originalQueue = await queue.locator("summary").allTextContents();
+  const originalCommanders = await page.evaluate(() => JSON.parse(localStorage.getItem("life:gaming-v1")!).commanders);
+  const addAfter = page.getByRole("button", { name: "Add note after Richard I", exact: true });
+  await expect(addAfter).toBeVisible();
+  const lastBounds = await queue.locator("summary").last().boundingBox();
+  const addBounds = await addAfter.boundingBox();
+  expect(addBounds!.y).toBeGreaterThanOrEqual(lastBounds!.y + lastBounds!.height);
+  await addAfter.click();
+  const editor = page.getByRole("dialog", { name: "Add pairing reminder", exact: true });
+  await expect(editor.getByText(/This note appears after Richard I\./)).toBeVisible();
+  await editor.getByLabel("Pairing reminder", { exact: true }).fill("Richard + Sun for the final march.");
+  await editor.getByRole("button", { name: "Add note", exact: true }).click();
+  const reminder = page.getByRole("textbox", { name: "Pairing reminder after Richard I", exact: true });
+  await expect(reminder).toHaveValue("Richard + Sun for the final march.");
+  const noteBounds = await reminder.boundingBox();
+  expect(noteBounds!.y).toBeGreaterThan(lastBounds!.y + lastBounds!.height);
+  await reminder.fill("Richard + Sun: remember their pairing.");
+  await expect.poll(() => state.cloud?.queueNotes?.[0].text).toBe("Richard + Sun: remember their pairing.");
+  expect(state.cloud?.commanders).toEqual(originalCommanders);
+  expect(await queue.locator("summary").allTextContents()).toEqual(originalQueue);
+  await expect(page.locator("article")).toContainText("1d");
+  const beforeReload = state.saves;
+  await page.reload();
+  await expect(reminder).toHaveValue("Richard + Sun: remember their pairing.");
+  expect(state.saves).toBe(beforeReload);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.screenshot({ path: "/tmp/agent-browser/gaming-last-queue-note-desktop.png", fullPage: true });
+
+  await page.getByLabel("Add commander to queue").fill("Joan of Arc");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(queue.locator("summary")).toHaveCount(2);
+  const richardBounds = await queue.locator("summary").first().boundingBox();
+  const retainedBounds = await reminder.boundingBox();
+  const joanBounds = await queue.locator("summary").last().boundingBox();
+  expect(retainedBounds!.y).toBeGreaterThan(richardBounds!.y + richardBounds!.height);
+  expect(retainedBounds!.y + retainedBounds!.height).toBeLessThan(joanBounds!.y);
+  const richard = queue.locator("li").filter({ has: page.locator("summary", { hasText: "Richard I" }) });
+  await richard.locator("summary").click();
+  await richard.getByRole("button", { name: "Switch to Richard I", exact: true }).click();
+  await expect(reminder).toHaveCount(0);
+  await expect(page.getByRole("list", { name: "Saved pairing reminders", exact: true }).getByRole("textbox", { name: "Saved pairing reminder", exact: true }))
+    .toHaveValue("Richard + Sun: remember their pairing.");
+  await expect.poll(() => state.cloud?.queueNotes?.[0].movedAt).toBe(now);
+  expect(state.cloud?.commanders.find(commander => commander.name === "Joan of Arc")?.startedAt).toBeNull();
+});

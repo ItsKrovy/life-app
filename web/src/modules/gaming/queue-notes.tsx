@@ -8,36 +8,40 @@ import { Textarea } from "@/components/ui/textarea";
 import { addQueueNote, removeQueueNote, setQueueNote } from "./lib/store";
 import type { Commander, QueueNote } from "./lib/types";
 
-export function AddQueueNote({ commander, onAdd }: { commander: Commander; onAdd: (commander: Commander) => void }) {
+export function AddQueueNote({ commander, position, onAdd }: {
+  commander: Commander; position?: "after"; onAdd: (commander: Commander, position?: "after") => void;
+}) {
   return <div className="flex items-center gap-2">
     <span className="h-px flex-1 bg-border" />
-    <Button id={`add-queue-note-${commander.id}`} variant="ghost" size="sm" aria-label={`Add note before ${commander.name}`}
-      className="text-xs text-muted-foreground" onClick={() => onAdd(commander)}>
+    <Button id={`add-queue-note-${position ?? "before"}-${commander.id}`} variant="ghost" size="sm" aria-label={`Add note ${position ?? "before"} ${commander.name}`}
+      className="text-xs text-muted-foreground" onClick={() => onAdd(commander, position)}>
       <Plus />Add note
     </Button>
     <span className="h-px flex-1 bg-border" />
   </div>;
 }
 
-export function QueueNoteDialog({ commander, queued, onClose }: { commander: Commander; queued: boolean; onClose: () => void }) {
+export function QueueNoteDialog({ commander, position, queued, onClose }: {
+  commander: Commander; position?: "after"; queued: boolean; onClose: () => void;
+}) {
   const [text, setText] = useState("");
   const [error, setError] = useState("");
   const inputId = `pairing-reminder-${commander.id}`;
   function submit(event: FormEvent) {
     event.preventDefault();
-    const message = addQueueNote(commander.id, text, !queued);
+    const message = addQueueNote(commander.id, text, !queued, position);
     setError(message ?? "");
     if (!message) onClose();
   }
   return <Dialog open onOpenChange={nextOpen => { if (!nextOpen) onClose(); }}>
     <DialogContent onCloseAutoFocus={event => {
       event.preventDefault();
-      (document.getElementById(`add-queue-note-${commander.id}`) ?? document.getElementById("investment-queue-title"))?.focus();
+      (document.getElementById(`add-queue-note-${position ?? "before"}-${commander.id}`) ?? document.getElementById("investment-queue-title"))?.focus();
     }}>
       <DialogHeader>
         <DialogTitle>Add pairing reminder</DialogTitle>
         <DialogDescription>{queued
-          ? `This note appears before ${commander.name}. When you start their investment, it moves below the planner.`
+          ? `This note appears ${position ?? "before"} ${commander.name}. When you start their investment, it moves below the planner.`
           : "This commander is no longer queued. Save this reminder below the planner instead."}</DialogDescription>
       </DialogHeader>
       <form onSubmit={submit} className="space-y-4">
@@ -57,8 +61,8 @@ export function QueueNoteDialog({ commander, queued, onClose }: { commander: Com
   </Dialog>;
 }
 
-export function QueueNoteRow({ note, beforeName }: { note: QueueNote; beforeName?: string }) {
-  const label = beforeName ? `Pairing reminder before ${beforeName}` : "Saved pairing reminder";
+export function QueueNoteRow({ note, commanderName }: { note: QueueNote; commanderName?: string }) {
+  const label = commanderName ? `Pairing reminder ${note.position ?? "before"} ${commanderName}` : "Saved pairing reminder";
   const inputId = `queue-note-${note.id}`;
   return <li aria-label={label} className="flex items-start gap-2 rounded-lg border border-amber-500/25 bg-amber-500/5 p-2">
     <NotebookPen aria-hidden="true" className="mt-2.5 size-4 shrink-0 text-amber-700 dark:text-amber-300" />

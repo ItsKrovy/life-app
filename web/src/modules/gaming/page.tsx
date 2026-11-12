@@ -220,7 +220,10 @@ function QueuedCommander({ commander, index, count, canStart, estimatedFinish }:
 export function GamingPage() {
   const data = useSyncExternalStore(gamingStore.subscribe, gamingStore.get, gamingStore.getServer);
   const [editingCommander, setEditingCommander] = useState<Commander | null>(null);
-  const [reminderCommander, setReminderCommander] = useState<Commander | null>(null);
+  const [reminderDraft, setReminderDraft] = useState<{ commander: Commander; position?: "after" } | null>(null);
+  function openQueueNote(commander: Commander, position?: "after") {
+    setReminderDraft({ commander, position });
+  }
   const commanderToEdit = editingCommander && (data.commanders.find(c => c.id === editingCommander.id) ?? editingCommander);
   const active = data.commanders.filter(isActiveCommander);
   const paused = data.commanders.filter(isCommanderPaused);
@@ -274,13 +277,19 @@ export function GamingPage() {
         <CommanderForm />
         {queue.length ? <><ol aria-label="Investment queue" className="space-y-2">{queue.map((c, index) => {
           const notes = queueNotes.filter(note => note.movedAt === null && note.beforeCommanderId === c.id);
+          const beforeNotes = notes.filter(note => note.position !== "after");
+          const afterNotes = notes.filter(note => note.position === "after");
           return <li key={c.id} className="space-y-2">
-            <AddQueueNote commander={c} onAdd={setReminderCommander} />
-            {notes.length > 0 && <ul aria-label={`Pairing reminders before ${c.name}`} className="space-y-2">
-              {notes.map(note => <QueueNoteRow key={note.id} note={note} beforeName={c.name} />)}
+            <AddQueueNote commander={c} onAdd={openQueueNote} />
+            {beforeNotes.length > 0 && <ul aria-label={`Pairing reminders before ${c.name}`} className="space-y-2">
+              {beforeNotes.map(note => <QueueNoteRow key={note.id} note={note} commanderName={c.name} />)}
             </ul>}
             <QueuedCommander commander={c} index={index} count={queue.length}
               canStart={!active.length} estimatedFinish={average === null ? null : queueStartsAt + average * (index + 1)} />
+            {index + 1 === queue.length && <AddQueueNote commander={c} position="after" onAdd={openQueueNote} />}
+            {afterNotes.length > 0 && <ul aria-label={`Pairing reminders after ${c.name}`} className="space-y-2">
+              {afterNotes.map(note => <QueueNoteRow key={note.id} note={note} commanderName={c.name} />)}
+            </ul>}
           </li>;
         })}</ol>
           {average !== null && <p className="text-xs text-muted-foreground">Estimates use your average time to max and assume consecutive investments.</p>}</>
@@ -317,7 +326,8 @@ export function GamingPage() {
       </details>)}</div> : <p className="text-sm text-muted-foreground">Mark a commander as maxed to record how long the investment took.</p>}
     </Card>
     {commanderToEdit && <EditStartDate key={commanderToEdit.id} commander={commanderToEdit} onClose={() => setEditingCommander(null)} />}
-    {reminderCommander && <QueueNoteDialog key={reminderCommander.id} commander={reminderCommander}
-      queued={queue.some(c => c.id === reminderCommander.id)} onClose={() => setReminderCommander(null)} />}
+    {reminderDraft && <QueueNoteDialog key={`${reminderDraft.commander.id}-${reminderDraft.position ?? "before"}`}
+      commander={reminderDraft.commander} position={reminderDraft.position}
+      queued={queue.some(c => c.id === reminderDraft.commander.id)} onClose={() => setReminderDraft(null)} />}
   </div>;
 }

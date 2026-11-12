@@ -126,6 +126,21 @@ test("reminders follow their commander during reorder and survive removal of tha
   assert.deepEqual(notes()[0], { ...note, movedAt: now });
 });
 
+test("a note under the last queued commander retains its position through reload and moves when that commander starts", () => {
+  const commanders = gamingStore.get().commanders;
+  assert.equal(addQueueNote("second", "Pair after the last commander.", false, "after"), undefined);
+  assert.equal(gamingStore.get().commanders, commanders);
+  const note = notes()[0];
+  assert.deepEqual(note, { id: note.id, text: "Pair after the last commander.", beforeCommanderId: "second", movedAt: null, position: "after" });
+  const restored = normalizePlanner(JSON.parse(JSON.stringify(gamingStore.get())));
+  assert.deepEqual(restored.queueNotes, [note]);
+  gamingStore.set(restored);
+  now += hour;
+  switchCommander("second");
+  assert.deepEqual(notes(), [{ ...note, movedAt: now }]);
+  assert.deepEqual(normalizePlanner(JSON.parse(JSON.stringify(gamingStore.get()))).queueNotes, notes());
+});
+
 test("normalization supplies legacy defaults and preserves valid pending, moved and blank reminders", () => {
   assert.deepEqual(normalizePlanner(null).queueNotes, []);
   assert.deepEqual(normalizePlanner({ commanders: [] }).queueNotes, []);

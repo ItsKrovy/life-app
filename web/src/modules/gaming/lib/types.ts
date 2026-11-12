@@ -14,6 +14,7 @@ export type QueueNote = {
   text: string;
   beforeCommanderId: string;
   movedAt: number | null;
+  position?: "after";
 };
 
 export type GamingData = { version: 1; updatedAt: string; commanders: Commander[]; queueNotes?: QueueNote[] };
@@ -92,7 +93,8 @@ export function normalizePlanner(raw: unknown): GamingData {
     // leaves the queue. Recover its placement without inventing a new timestamp.
     const movedAt = validTime(entry.movedAt) ? entry.movedAt
       : commander?.startedAt === null ? null : commander?.startedAt ?? 0;
-    queueNotes.push({ id: entry.id, text: entry.text, beforeCommanderId: entry.beforeCommanderId, movedAt });
+    queueNotes.push({ id: entry.id, text: entry.text, beforeCommanderId: entry.beforeCommanderId, movedAt,
+      ...(entry.position === "after" ? { position: "after" } : {}) });
   }
   return { version: 1, updatedAt: typeof data.updatedAt === "string" ? data.updatedAt : "", commanders, queueNotes };
 }
