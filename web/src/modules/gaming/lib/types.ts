@@ -1,3 +1,5 @@
+import { normalizeSpeedupSnapshots, type SpeedupSnapshot } from "./speedups";
+
 export type InvestmentPause = { pausedAt: number; resumedAt: number | null };
 
 export type Commander = {
@@ -37,10 +39,11 @@ export type GamingData = {
   queueNotes?: QueueNote[];
   gear?: GearItem[];
   gearNotes?: GearNote[];
+  speedups?: SpeedupSnapshot[];
 };
 
 export function emptyPlanner(): GamingData {
-  return { version: 1, updatedAt: "", commanders: [], queueNotes: [], gear: [], gearNotes: [] };
+  return { version: 1, updatedAt: "", commanders: [], queueNotes: [], gear: [], gearNotes: [], speedups: [] };
 }
 
 function validTime(value: unknown): value is number {
@@ -159,7 +162,8 @@ export function normalizePlanner(raw: unknown): GamingData {
       ...(entry.position === "after" ? { position: "after" } : {}) });
   }
   return { version: 1, updatedAt: typeof data.updatedAt === "string" ? data.updatedAt : "", commanders, queueNotes,
-    gear: normalizeGear(data.gear), gearNotes: normalizeGearNotes(data.gearNotes, data.gearQueueNotes) };
+    gear: normalizeGear(data.gear), gearNotes: normalizeGearNotes(data.gearNotes, data.gearQueueNotes),
+    speedups: normalizeSpeedupSnapshots(data.speedups) };
 }
 
 export function durationLabel(milliseconds: number) {

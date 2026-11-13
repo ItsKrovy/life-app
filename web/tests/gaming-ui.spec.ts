@@ -1,4 +1,6 @@
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { expect as baseExpect, test, type BrowserContext, type Page } from "@playwright/test";
 import { fromJSON, toCrossJSON } from "seroval";
 import type { GamingData } from "../src/modules/gaming/lib/types";
@@ -35,6 +37,84 @@ async function mockPlanner(page: Page, context: BrowserContext, initial?: Gaming
 }
 
 test.use({ timezoneId: "Asia/Ulaanbaatar" });
+
+test("speedup screenshots are read locally through upload and Ctrl+V, reviewed and saved", async ({ page, context }) => {
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  const state = await mockPlanner(page, context, { version: 1, updatedAt: "2026-11-11T09:00:00Z",
+    commanders: [{ id: "sun", name: "Sun Tzu", note: "Keep this", startedAt: null, maxedAt: null }] });
+  await page.goto("/gaming");
+  await page.getByRole("tab", { name: "Speedups", exact: true }).click();
+  const screenshot = fileURLToPath(new URL("./fixtures/rok-speedups.png", import.meta.url));
+  await page.getByLabel("Speedup screenshot", { exact: true }).setInputFiles(screenshot);
+  await expect(page.getByLabel("Building minutes", { exact: true })).toHaveValue("33107", { timeout: 60_000 });
+  for (const [label, value] of [["Research", "40815"], ["Training", "623188"], ["Healing", "55900"], ["Universal", "560173"]]) {
+    await expect(page.getByLabel(`${label} minutes`, { exact: true })).toHaveValue(value);
+  }
+  expect(state.saves).toBe(0);
+  await page.getByLabel("Building minutes", { exact: true }).fill("33,108");
+  await page.getByRole("button", { name: "Save snapshot", exact: true }).click();
+  await expect.poll(() => state.cloud?.speedups?.length).toBe(1);
+  expect(state.cloud?.speedups?.[0].minutes).toEqual({ building: 33108, research: 40815, training: 623188, healing: 55900, universal: 560173 });
+  expect(state.cloud?.commanders[0].note).toBe("Keep this");
+  expect(JSON.stringify(state.cloud)).not.toMatch(/data:image|\.png|base64/);
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.evaluate(async base64 => {
+    const bytes = Uint8Array.from(atob(base64), character => character.charCodeAt(0));
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": new Blob([bytes], { type: "image/png" }) })]);
+  }, readFileSync(screenshot).toString("base64"));
+  await page.keyboard.press("Control+V");
+  await expect(page.getByLabel("Building minutes", { exact: true })).toHaveValue("33107", { timeout: 60_000 });
+  await page.getByRole("tab", { name: "Commanders", exact: true }).click();
+  await page.getByRole("tab", { name: "Speedups", exact: true }).click();
+  await expect(page.getByLabel("Building minutes", { exact: true })).toHaveValue("33107");
+  await page.getByRole("button", { name: "Discard", exact: true }).click();
+  const beforeReload = state.saves;
+  await page.reload();
+  await page.getByRole("tab", { name: "Speedups", exact: true }).click();
+  await expect(page.getByRole("list", { name: "Speedup snapshot history" }).getByRole("listitem")).toHaveCount(1);
+  expect(state.saves).toBe(beforeReload);
+  expect(errors).toEqual([]);
+});
+
+test("daily speedup data table excludes baseline stock, sorts, filters and paginates", async ({ page, context }) => {
+  const snapshots = Array.from({ length: 12 }, (_, index) => ({ id: `snapshot-${index}`, capturedAt: Date.parse(`2026-11-${String(index + 1).padStart(2, "0")}T09:00:00Z`),
+    minutes: { building: 0, research: 0, training: (400 + 10 * index) * 1440, healing: 0, universal: 0 } })).reverse();
+  const state = await mockPlanner(page, context, { version: 1, updatedAt: "2026-11-12T09:00:00Z", commanders: [], speedups: snapshots });
+  await page.goto("/gaming");
+  await page.getByRole("tab", { name: "Speedups", exact: true }).click();
+  const table = page.getByRole("table", { name: "Daily speedup statistics", exact: true });
+  const latest = table.getByRole("row").filter({ hasText: "2026-11-12" });
+  await expect(latest.getByRole("cell")).toHaveText(["2026-11-12", "510d734,400 min", "+10d", "+110d", "10d / day"]);
+  await expect(table.getByRole("row")).toHaveCount(11);
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(table.getByRole("row")).toHaveCount(3);
+  const baseline = table.getByRole("row").filter({ hasText: "2026-11-01" });
+  await expect(baseline.getByRole("cell")).toHaveText(["2026-11-01Starting day", "400d576,000 min", "—", "0m", "—"]);
+  await page.getByRole("button", { name: "Previous", exact: true }).click();
+  await table.getByRole("button", { name: "Date", exact: true }).click();
+  await expect(table.getByRole("row").nth(1)).toContainText("2026-11-01");
+  await page.getByRole("combobox", { name: "Speedup type", exact: true }).click();
+  await page.getByRole("option", { name: "Building", exact: true }).click();
+  await expect(table.getByRole("row").filter({ hasText: "2026-11-12" }).getByRole("cell")).toHaveText(["2026-11-12", "0m0 min", "0m", "0m", "0d / day"]);
+  await page.getByRole("button", { name: "Enter minutes manually", exact: true }).click();
+  await page.getByLabel("Building minutes", { exact: true }).fill("123");
+  state.cloud = { ...state.cloud!, updatedAt: "2026-11-13T09:00:00Z", speedups: [{ id: "remote", capturedAt: Date.parse("2026-11-13T09:00:00Z"), minutes: { ...snapshots[0].minutes, building: 1440 } }, ...snapshots] };
+  await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+  await expect(table.getByRole("row").filter({ hasText: "2026-11-13" })).toContainText("+1d");
+  await expect(page.getByLabel("Building minutes", { exact: true })).toHaveValue("123");
+  expect(state.saves).toBe(0);
+  await page.getByRole("button", { name: "Save snapshot", exact: true }).click();
+  await expect(page.getByRole("alert")).toHaveText("Enter research speedups as a whole number of minutes.");
+  expect(state.saves).toBe(0);
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  }
+  await page.getByRole("button", { name: "Discard", exact: true }).click();
+  await page.screenshot({ path: "/tmp/agent-browser/speedups-desktop.png", fullPage: true });
+});
 
 test("commander notes and pairing reminders sync once after five seconds without typing", async ({ page, context }) => {
   const state = await mockPlanner(page, context, {

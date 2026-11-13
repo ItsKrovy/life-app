@@ -11,7 +11,7 @@ export const spaceDestinations: { id: string; title: string; description: string
   { id: "movies", title: "Watchlist", description: "Movies & shows worth your time", group: "Personal", icon: Clapperboard },
   { id: "fasting", title: "Fasting", description: "Find your daily rhythm", group: "Personal", icon: Timer },
   { id: "status", title: "Utilities", description: "Weather & heater schedules", group: "Utilities", icon: CloudSun },
-  { id: "gaming", title: "Gaming", description: "Rise of Kingdoms commander planner", group: "Utilities", icon: Gamepad2 },
+  { id: "gaming", title: "Gaming", description: "Rise of Kingdoms commanders, gear, and speedups", group: "Utilities", icon: Gamepad2 },
 ];
 
 export function SpaceNavigation({ collapsed = false, onNavigate }: { collapsed?: boolean; onNavigate?: () => void }) {

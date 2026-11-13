@@ -21,6 +21,7 @@
 /dist
 /build
 /public/dictionaries/korean/
+/public/ocr/
 
 # next.js (legacy)
 /.next/

@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { GearingPage } from "./gearing";
+import { SpeedupsPage } from "./speedups";
 import { Textarea } from "@/components/ui/textarea";
 import { addCommander, gamingStore, maxCommander, moveCommander, pauseCommander, removeCommander, setCommanderNote, setCommanderStartDate, startCommander, switchCommander } from "./lib/store";
 import { durationLabel, investedDuration, isActiveCommander, isCommanderPaused, type Commander } from "./lib/types";
@@ -326,6 +327,7 @@ function CommanderPlanner() {
 }
 
 export function GamingPage() {
+  const [tab, setTab] = useState("commanders");
   return <div className="space-y-5">
     <datalist id="rok-commander-names">{suggestedNames.map(name => <option key={name} value={name} />)}</datalist>
     <header className="relative isolate flex min-h-48 items-end overflow-hidden rounded-2xl bg-teal-950 px-6 py-7 text-white sm:min-h-56 sm:px-9 sm:py-8">
@@ -336,13 +338,15 @@ export function GamingPage() {
         <h1 className="font-serif text-4xl leading-tight tracking-tight sm:text-6xl">Rise of Kingdoms</h1>
       </div>
     </header>
-    <Tabs defaultValue="commanders" className="gap-5">
-      <TabsList aria-label="Rise of Kingdoms planners" className="h-10">
+    <Tabs value={tab} onValueChange={setTab} className="gap-5">
+      <TabsList aria-label="Rise of Kingdoms planners" className="h-auto flex-wrap">
         <TabsTrigger value="commanders" className="px-4"><Swords />Commanders</TabsTrigger>
         <TabsTrigger value="gearing" className="px-4"><Shield />Gearing</TabsTrigger>
+        <TabsTrigger value="speedups" className="px-4"><Clock3 />Speedups</TabsTrigger>
       </TabsList>
       <TabsContent value="commanders" forceMount className="data-[state=inactive]:hidden"><CommanderPlanner /></TabsContent>
       <TabsContent value="gearing" forceMount className="data-[state=inactive]:hidden"><GearingPage /></TabsContent>
+      <TabsContent value="speedups" forceMount className="data-[state=inactive]:hidden"><SpeedupsPage active={tab === "speedups"} /></TabsContent>
     </Tabs>
   </div>;
 }
