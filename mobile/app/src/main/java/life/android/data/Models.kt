@@ -142,6 +142,7 @@ data class Leftover(
     val spent: Double,
     val daysElapsed: Int,
     val dailyPlan: Double,
+    val cashDeficit: Double = 0.0,
 )
 
 @Serializable
@@ -314,6 +315,7 @@ data class ForeseeDay(
     val leftover: Double = 0.0,
     val daysLeft: Int = 0,
     val dailySurvival: Double = 0.0,
+    val cashDeficit: Double = 0.0,
 )
 
 @Serializable

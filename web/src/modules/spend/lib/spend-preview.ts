@@ -2,7 +2,7 @@ import { addDays, format, isValid, parseISO, startOfDay } from "date-fns";
 import type { SubscriptionsData } from "@/modules/subscriptions/lib/types";
 import type { Expense, RevenueConfig } from "../types";
 import { survivalWithBillHold } from "./bill-hold";
-import { confidentSpendBuffer, liveWindowExpenses, recoveryDays, spendingPlanDaily, totalOnDate, trackingPace } from "./stats";
+import { cashRecoveryDeficit, confidentSpendBuffer, liveWindowExpenses, recoverySnapshot, spendingPlanDaily, totalOnDate, trackingPace } from "./stats";
 
 export type SpendSchedule = { frequency: "once" | "daily" | "weekly"; startDate: string; weekday?: number };
 
@@ -47,10 +47,16 @@ export function spendPreview(input: {
   const buffer = confidentSpendBuffer(baseline, input.expenses, dailyPlan, input.now);
   const days = buffer?.daysElapsed || pace.days || 1;
   const spent = (buffer?.spent ?? pace.total) + total;
+  const projectedBuffer = {
+    amount: 0, expected: dailyPlan * days, daysElapsed: days, spent, dailyPlan,
+    cashDeficit: survival.status === "active"
+      ? cashRecoveryDeficit(survival.remaining, dailyPlan, survival.daysLeft)
+      : 0,
+  };
   return {
     survival, today, dates, total, validSchedule,
     baselineDaily: baseline.dailySurvival,
-    recovery: recoveryDays(spent, days, dailyPlan),
+    recovery: recoverySnapshot(pace, projectedBuffer, dailyPlan).recoveryDays,
     overToday: input.dailyLimit > 0 ? Math.max(0, today - input.dailyLimit) : null,
   };
 }

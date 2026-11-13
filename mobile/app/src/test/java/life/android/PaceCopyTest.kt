@@ -47,4 +47,32 @@ class PaceCopyTest {
         val snap = snapshot()
         assertTrue(Copy.paceBanner(snap.copy(survival = snap.survival.copy(daysLeft = 2))).sub.contains("extends beyond"))
     }
+
+    @Test
+    fun cashShortfallExtendsRecoveryPastTheSpendingAverage() {
+        val snap = snapshot().copy(
+            dailyLimit = 64000.0 / 11,
+            leftover = Leftover(0.0, 1482943.0, 1788865.0, 22, 67406.5, cashDeficit = 610065.0),
+            survival = Survival(status = "active", daysLeft = 11, remaining = 64000.0),
+        )
+        val copy = Copy.paceBanner(snap)
+        assertTrue(copy.title.contains("10 days at ₮0"))
+        assertTrue(copy.sub.contains("Cash is ₮610,065 short"))
+        assertTrue(copy.sub.contains("waiting does not add money"))
+        assertFalse(copy.title.contains("5 days"))
+        val buffer = snap.leftover!!
+        val tomorrow = snap.copy(leftover = buffer.copy(daysElapsed = 23, expected = buffer.dailyPlan * 23, cashDeficit = buffer.cashDeficit - buffer.dailyPlan))
+        assertTrue(Copy.paceBanner(tomorrow).title.contains("9 days at ₮0"))
+    }
+
+    @Test
+    fun cashShortfallCannotBeCoveredByAQuietAverage() {
+        val snap = snapshot().copy(
+            dailyLimit = 64000.0 / 11, todayTotal = 7000.0, todayCovered = true,
+            leftover = Leftover(0.0, 1482943.0, 100000.0, 22, 67406.5, cashDeficit = 610065.0),
+            survival = Survival(status = "active", daysLeft = 11, remaining = 64000.0),
+        )
+        assertTrue(Copy.paceBanner(snap).title.contains("10 days at ₮0"))
+        assertFalse(Copy.paceBanner(snap).title.contains("quieter days"))
+    }
 }

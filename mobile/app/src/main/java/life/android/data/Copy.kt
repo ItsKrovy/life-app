@@ -195,14 +195,16 @@ object Copy {
         val windowSpent = if (buffer != null && buffer.daysElapsed > 0) buffer.spent else pace.total
         val plan = if (buffer != null && buffer.daysElapsed > 0) buffer.dailyPlan else limit
         val average = if (windowDays > 0) windowSpent / windowDays else 0.0
-        val deficit = kotlin.math.max(0.0, windowSpent - plan * windowDays)
+        val spendingDeficit = kotlin.math.max(0.0, windowSpent - plan * windowDays)
+        val cashDeficit = buffer?.cashDeficit ?: 0.0
+        val deficit = kotlin.math.max(spendingDeficit, cashDeficit)
         val overallRecover = recoveryDaysForOver(deficit, plan)
         val overToday = today > limit && limit > 0
         val underPace = windowDays > 0 && plan > 0 && overallRecover == 0
         val leftoverAmt = buffer?.amount ?: kotlin.math.max(0.0, pace.allowed - pace.total)
 
         val covered = if (buffer != null && buffer.daysElapsed > 0) {
-            windowDays > 1 && buffer.expected > 0 && windowSpent <= buffer.expected
+            windowDays > 1 && buffer.expected > 0 && windowSpent <= buffer.expected && cashDeficit <= 0.0
         } else spend.todayCovered
         if (overToday && covered) {
             val prior = kotlin.math.max(0, windowDays - 1)
@@ -216,13 +218,16 @@ object Copy {
             )
         }
         if (overallRecover > 0) {
+            val cashLimited = overallRecover > recoveryDaysForOver(spendingDeficit, plan)
             val horizon = if (spend.survival.status == "active" && overallRecover >= spend.survival.daysLeft) {
                 " Recovery extends beyond this balance window."
             } else ""
             return PaceBannerCopy(
                 if (overToday) Tone.Bad else Tone.Warn,
-                "Average is ${Money.format(average, currency)}/day — need ${pluralDays(overallRecover)} at ${Money.format(0.0, currency)} to recover",
-                "${Money.format(windowSpent, currency)} over ${pluralDays(windowDays)} · ${Money.format(deficit, currency)} above the ${Money.format(plan, currency)}/day plan. Assumes no further spending.$horizon",
+                if (cashLimited) "Need ${pluralDays(overallRecover)} at ${Money.format(0.0, currency)} to cover the remaining plan"
+                else "Average is ${Money.format(average, currency)}/day — need ${pluralDays(overallRecover)} at ${Money.format(0.0, currency)} to recover",
+                if (cashLimited) "Cash is ${Money.format(cashDeficit, currency)} short of funding future days at the ${Money.format(plan, currency)}/day plan. Assumes no further spending; waiting does not add money.$horizon"
+                else "${Money.format(windowSpent, currency)} over ${pluralDays(windowDays)} · ${Money.format(deficit, currency)} above the ${Money.format(plan, currency)}/day plan. Assumes no further spending.$horizon",
             )
         }
         if (underPace) {
@@ -243,6 +248,7 @@ object Copy {
 
     private fun recoveryDaysForOver(over: Double, dailyLimit: Double): Int {
         if (dailyLimit <= 0 || over <= 0) return 0
-        return kotlin.math.ceil(over / dailyLimit).toInt()
+        val days = over / dailyLimit
+        return kotlin.math.max(0, kotlin.math.ceil(days - Math.ulp(1.0) * kotlin.math.max(1.0, days) * 4).toInt())
     }
 }

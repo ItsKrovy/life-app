@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { addDays } from "date-fns";
 import { test } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -7,7 +8,7 @@ import { createDefaultAppData, type AppData } from "../types";
 import { buildSpendView as buildSnapshotView } from "./mobile-snapshot";
 import { resetWindowPreview, resetSpendWindow } from "./reset-window";
 import { spendPreview } from "./spend-preview";
-import { recoveryDays, recoverySnapshot, spendBuffer, unusedDaysCoverToday } from "./stats";
+import { billFundingWindow, cashRecoveryDeficit, cycleSpendBuffer, futurePlannedCash, recoveryDays, recoverySnapshot, spendBuffer, unusedDaysCoverToday } from "./stats";
 
 const now = new Date("2026-10-15T12:00:00");
 function buildSpendView(data: AppData, date: Date) {
@@ -92,4 +93,89 @@ test("default daily budgets retain fixed-allowance recovery without a recorded b
     todaySpend: 0, dailyLimit: 0, pace: view.pace, buffer: view.leftover,
   }));
   assert.match(html, /No spendable balance left/);
+});
+
+function cashLimitedFixture() {
+  const data = createDefaultAppData();
+  data.revenue = {
+    payday: 22, setupMode: "balance", spendFrom: "2026-10-23", endDate: "2026-11-23",
+    entries: [{ id: "cycle", amount: 2_157_008, receivedOn: "2026-10-23", createdAt: "2026-10-23T00:00:00Z" }],
+  };
+  data.expenses = [
+    { id: "spend", amount: 1_788_865, category: "food", note: "", date: "2026-10-23", createdAt: "2026-10-23T01:00:00Z" },
+    // These labels remove spending, but the bank has not returned the cash.
+    { id: "bet", amount: 304_143, category: "other", note: "", date: "2026-10-23", createdAt: "2026-10-23T02:00:00Z", bet: { odds: 2, status: "pending", updatedAt: "2026-10-23T02:00:00Z" } },
+  ];
+  return data;
+}
+
+test("64k over 11 remaining days cannot recover in five days against a 67,407/day plan", () => {
+  const date = new Date("2026-11-13T12:00:00");
+  const data = cashLimitedFixture();
+  const view = buildSpendView(data, date);
+  const buffer = view.leftover!;
+  const recovery = recoverySnapshot(view.pace, buffer, view.dailyLimit);
+  assert.equal(view.survival.remaining, 64_000);
+  assert.equal(view.survival.daysLeft, 11);
+  assert.equal(buffer.daysElapsed, 22);
+  assert.equal(Math.round(buffer.dailyPlan), 67_407);
+  assert.equal(recovery.spendingDeficit, 305_922);
+  assert.equal(recoveryDays(buffer.spent, buffer.daysElapsed, buffer.dailyPlan), 5);
+  assert.equal(recovery.cashDeficit, 610_065);
+  assert.equal(recovery.recoveryDays, 10);
+  assert.equal(resetWindowPreview(data, 0, date)!.recoveryDays, 10);
+  assert.equal(spendPreview({ amount: 0, expenses: data.expenses, revenue: data.revenue, dailyLimit: view.dailyLimit, now: date }).recovery, 10);
+  assert.equal(billFundingWindow({ ...view.survival, endDate: new Date("2026-11-23T12:00:00") }, buffer, date)!.recoveryDeficit, recovery.cashDeficit);
+  const html = renderToStaticMarkup(createElement(PaceBanner, {
+    todaySpend: 0, dailyLimit: view.dailyLimit, pace: view.pace, buffer, daysLeft: 11,
+  }));
+  assert.match(html, /<strong>10 days<\/strong>/);
+  assert.match(html, /Cash is ₮610,065 short/);
+  assert.match(html, /waiting does not add money/);
+});
+
+test("Foresee reserves future planned cash and agrees with each fresh daily snapshot", () => {
+  const date = new Date("2026-11-13T12:00:00");
+  const data = cashLimitedFixture();
+  const view = buildSpendView(data, date);
+  assert.equal(view.foresee.length, 11);
+  for (const [index, point] of view.foresee.entries()) {
+    const fresh = buildSpendView(data, addDays(date, index));
+    assert.equal(point.remaining, 64_000);
+    assert.equal(point.leftover, fresh.canSpend);
+    assert.equal(point.cashDeficit, fresh.leftover!.cashDeficit);
+    assert.equal(recoverySnapshot(fresh.pace, fresh.leftover, fresh.dailyLimit).recoveryDays, 10 - index);
+    assert.equal(point.underLimit, index === 10);
+    assert.ok(point.leftover <= Math.max(0, point.remaining - futurePlannedCash(view.leftover!.dailyPlan, point.daysLeft)));
+    assert.equal(point.leftover, index === 10 ? 64_000 : 0);
+  }
+});
+
+test("a quiet spending average cannot claim unused days cover a cash shortfall", () => {
+  const buffer = spendBuffer(100_000, 67_406.5, 22, 64_000, undefined, 11);
+  const pace = { start: now, end: now, days: 22, total: 100_000, average: 100_000 / 22, allowed: buffer.expected, overBudget: 0 };
+  assert.equal(unusedDaysCoverToday(7_000, 64_000 / 11, buffer, pace), false);
+  assert.equal(recoverySnapshot(pace, buffer, 64_000 / 11).recoveryDays, 10);
+});
+
+test("a depleted cash balance reports recovery beyond the end and resets cleanly", () => {
+  const date = new Date("2026-11-13T12:00:00");
+  const data = cashLimitedFixture();
+  const preview = spendPreview({ amount: 64_001, expenses: data.expenses, revenue: data.revenue, dailyLimit: 64_000 / 11, now: date });
+  assert.equal(preview.survival.remaining, -1);
+  assert.equal(preview.recovery, 11);
+  const reset = buildSpendView(resetSpendWindow(data, { paydayKeep: 0, now: date }), date);
+  assert.equal(reset.survival.remaining, 64_000);
+  assert.equal(recoverySnapshot(reset.pace, reset.leftover, reset.dailyLimit).recoveryDays, 0);
+});
+
+test("fractional daily plans do not add recovery days at funded boundaries", () => {
+  const plan = 1_000_000 / 30;
+  const buffer = cycleSpendBuffer(1_000_000, 100_000, 900_000,
+    new Date("2026-11-01T12:00:00"), new Date("2026-11-30T12:00:00"), new Date("2026-11-03T12:00:00"));
+  assert.equal(buffer.cashDeficit, 0);
+  assert.equal(cashRecoveryDeficit(900_000, plan, 28), 0);
+  assert.equal(recoverySnapshot(buildSpendView(fixture(), now).pace, buffer, plan).recoveryDays, 0);
+  // 30k / 7 cannot be represented exactly; three allowances are still three days.
+  assert.equal(recoveryDays((30_000 / 7) * 4, 1, 30_000 / 7), 3);
 });

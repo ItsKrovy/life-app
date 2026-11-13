@@ -412,7 +412,8 @@ export function DashboardPage() {
         total={survival.spendable}
         daysLeft={displayDaysLeft}
         today={isForeseeMode ? displayAverage : todayTotal}
-        dailyLimit={dailyLimit}
+        dailyLimit={isForeseeMode ? dailyPlan : dailyLimit}
+        cashDeficit={foreseePoint?.cashDeficit}
         safe={afterBills}
         currency={currency}
         forecast={isForeseeMode}
@@ -427,6 +428,9 @@ export function DashboardPage() {
           <span>
             <strong>Foresee mode is on</strong> · Showing the page as of{" "}
             {foreseePoint.label}, assuming no new spending.
+            {foreseePoint.cashDeficit > 0
+              ? ` Cash is still ${formatMoney(foreseePoint.cashDeficit, currency)} short of funding future planned days.`
+              : " Leftover keeps future planned days funded and cannot exceed your remaining cash."}
           </span>
           <button type="button" onClick={() => setForeseeDay(1)}>
             <RotateCcw size={14} aria-hidden="true" />

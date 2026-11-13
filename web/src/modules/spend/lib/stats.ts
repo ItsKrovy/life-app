@@ -195,6 +195,8 @@ export interface SpendBuffer {
   daysElapsed: number
   /** Leftover stacking rate: min(even-split, hard daily cap) when a cap is set. */
   dailyPlan: number
+  /** Shortfall in cash needed for planned days after today, independent of spend labels. */
+  cashDeficit?: number
 }
 
 /** Recovery judges past spending against the cycle plan, not cash left per future day. */
@@ -211,13 +213,22 @@ export function recoverySnapshot(pace: PaceSnapshot, buffer?: SpendBuffer | null
   const days = window?.daysElapsed ?? pace.days
   const spent = window?.spent ?? pace.total
   const dailyPlan = window?.dailyPlan ?? dailyLimit
+  const spendingDeficit = Math.max(0, spent - dailyPlan * days)
+  const cashDeficit = window?.cashDeficit ?? 0
+  const spendingRecoveryDays = recoveryDays(spent, days, dailyPlan)
   return {
     days,
     spent,
     dailyPlan,
     average: days > 0 ? spent / days : 0,
-    deficit: Math.max(0, spent - dailyPlan * days),
-    recoveryDays: recoveryDays(spent, days, dailyPlan),
+    spendingDeficit,
+    spendingRecoveryDays,
+    cashDeficit,
+    deficit: Math.max(spendingDeficit, cashDeficit),
+    recoveryDays: Math.max(
+      spendingRecoveryDays,
+      dailyPlan > 0 ? ceilRecoveryDays(cashDeficit / dailyPlan) : 0,
+    ),
   }
 }
 
@@ -233,6 +244,18 @@ export function stackingDailyPlan(dailyPlan: number, dailyLimit?: number): numbe
   return dailyPlan
 }
 
+/** Today's allowance is already counted; keep every later day's plan in cash. */
+export function futurePlannedCash(dailyPlan: number, daysLeft: number): number {
+  return Math.max(0, dailyPlan) * Math.max(0, daysLeft - 1)
+}
+
+export function cashRecoveryDeficit(remaining: number, dailyPlan: number, daysLeft: number): number {
+  const required = futurePlannedCash(dailyPlan, daysLeft)
+  const deficit = required - remaining
+  const precision = Number.EPSILON * Math.max(1, required, Math.abs(remaining)) * 4
+  return deficit > precision ? deficit : 0
+}
+
 /**
  * Money left unused because spending ran under the daily allowance.
  *
@@ -243,6 +266,8 @@ export function stackingDailyPlan(dailyPlan: number, dailyLimit?: number): numbe
  * against min(plan, limit) and stays 0 while the running average is still
  * over the cap, so it waits out recovery days before growing — at most
  * one day's cap per idle day, never the unused even-split dump.
+ * In a balance window, future days' allowances must also remain funded:
+ * expenses excluded from the spending average can still have used real cash.
  */
 export function spendBuffer(
   spent: number,
@@ -250,9 +275,14 @@ export function spendBuffer(
   daysElapsed: number,
   remaining?: number,
   dailyLimit?: number,
+  daysLeft?: number,
 ): SpendBuffer {
   const pace = stackingDailyPlan(dailyPlan, dailyLimit)
   const expected = pace > 0 && daysElapsed > 0 ? pace * daysElapsed : 0
+  const futureCash = daysLeft !== undefined ? futurePlannedCash(pace, daysLeft) : 0
+  const cashDeficit = remaining !== undefined && daysLeft !== undefined
+    ? cashRecoveryDeficit(remaining, pace, daysLeft)
+    : undefined
   let amount = expected > 0 ? expected - spent : 0
   if (amount < 0) amount = 0
   if (
@@ -264,7 +294,7 @@ export function spendBuffer(
     amount = 0
   }
   if (remaining !== undefined) {
-    amount = Math.min(amount, Math.max(0, remaining))
+    amount = Math.min(amount, Math.max(0, remaining - futureCash))
   }
   return {
     amount: Math.round(amount),
@@ -272,6 +302,7 @@ export function spendBuffer(
     spent,
     daysElapsed,
     dailyPlan: pace,
+    ...(cashDeficit !== undefined ? { cashDeficit } : {}),
   }
 }
 
@@ -297,7 +328,8 @@ export function cycleSpendBuffer(
     differenceInCalendarDays(today < until ? today : until, from) + 1,
   )
   const dailyPlan = fullDays > 0 && spendable > 0 ? spendable / fullDays : 0
-  return spendBuffer(spent, dailyPlan, daysElapsed, remaining, dailyLimit || undefined)
+  const daysLeft = Math.max(0, differenceInCalendarDays(until, today) + 1)
+  return spendBuffer(spent, dailyPlan, daysElapsed, remaining, dailyLimit || undefined, daysLeft)
 }
 
 /** Only an active recorded balance can fund future bill recovery. */
@@ -312,7 +344,8 @@ export function billFundingWindow(
   return {
     endDate: format(survival.endDate, 'yyyy-MM-dd'),
     remaining: survival.remaining,
-    recoveryDeficit: Math.max(0, buffer.spent - buffer.expected - elapsed * buffer.dailyPlan),
+    recoveryDeficit: Math.max(0, buffer.spent - buffer.expected - elapsed * buffer.dailyPlan,
+      (buffer.cashDeficit ?? 0) - elapsed * buffer.dailyPlan),
   }
 }
 
@@ -410,7 +443,12 @@ export function recoveryDays(
   if (totalSpend / daysElapsed <= dailyLimit) return 0
   // min d: totalSpend / (daysElapsed + d) ≤ dailyLimit
   // d ≥ totalSpend/dailyLimit - daysElapsed
-  return Math.max(0, Math.ceil(totalSpend / dailyLimit - daysElapsed))
+  return ceilRecoveryDays(totalSpend / dailyLimit - daysElapsed)
+}
+
+/** Fractional daily plans must not turn an exact boundary into an extra day. */
+function ceilRecoveryDays(days: number): number {
+  return Math.max(0, Math.ceil(days - Number.EPSILON * Math.max(1, Math.abs(days)) * 4))
 }
 
 /** Recovery if only today’s spend mattered (same math with 1 day). */
@@ -433,7 +471,8 @@ export function unusedDaysCoverToday(
 ): boolean {
   if (!(dailyLimit > 0) || todaySpend <= dailyLimit) return false
   if (buffer && buffer.daysElapsed > 0) {
-    return buffer.daysElapsed > 1 && buffer.expected > 0 && buffer.spent <= buffer.expected
+    return buffer.daysElapsed > 1 && buffer.expected > 0 && buffer.spent <= buffer.expected &&
+      !(buffer.cashDeficit && buffer.cashDeficit > 0)
   }
   return pace.days > 1 && pace.average <= dailyLimit
 }
@@ -534,6 +573,7 @@ export type ForeseePoint = {
   leftover: number
   daysLeft: number
   dailySurvival: number
+  cashDeficit: number
 }
 
 /** Same spend window the pace / recovery banner uses. */
@@ -559,6 +599,7 @@ export function foreseeSpendWindow(
  * average includes those overspent days (not only today). Leftover waits
  * out the deficit, then stacks unused cap (min of even-split and the
  * hard daily limit) — not the unused even-split dump.
+ * Future planned days stay reserved even when the spending average recovers.
  */
 export function foreseeThroughEnd(input: {
   todaySpend: number
@@ -590,7 +631,8 @@ export function foreseeThroughEnd(input: {
     const averagedOver = useWindowAverage ? elapsed : day
     const spendForAverage = useWindowAverage ? windowSpent : input.todaySpend
     const averageDaily = averagedOver > 0 ? spendForAverage / averagedOver : 0
-    const leftoverRaw =
+    const daysLeft = days - day + 1
+    const buffer =
       input.dailyPlan > 0
         ? spendBuffer(
             windowSpent,
@@ -598,23 +640,26 @@ export function foreseeThroughEnd(input: {
             elapsed,
             remaining,
             input.dailyLimit || undefined,
-          ).amount
-        : input.leftoverToday + input.dailyPlan * (day - 1)
+            daysLeft,
+          )
+        : null
+    const leftoverRaw = buffer?.amount ?? input.leftoverToday + input.dailyPlan * (day - 1)
     const leftover = Math.round(
       Math.min(Math.max(0, leftoverRaw), Math.max(0, remaining)),
     )
-    const daysLeft = days - day + 1
     points.push({
       day,
       date: format(date, 'yyyy-MM-dd'),
       label: format(date, 'MMM d'),
       averageDaily,
       averagedOver,
-      underLimit: !(input.dailyLimit > 0) || averageDaily <= input.dailyLimit,
+      underLimit: (!(input.dailyLimit > 0) || averageDaily <= input.dailyLimit) &&
+        !(buffer?.cashDeficit && buffer.cashDeficit > 0),
       remaining,
       leftover,
       daysLeft,
       dailySurvival: daysLeft > 0 ? remaining / daysLeft : 0,
+      cashDeficit: buffer?.cashDeficit ?? 0,
     })
   }
   return points

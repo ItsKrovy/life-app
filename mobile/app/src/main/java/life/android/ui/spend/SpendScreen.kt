@@ -422,8 +422,10 @@ private fun ForeseeBlock(spend: SpendSnapshot, currency: String) {
                 if (point.underLimit) Tone.Good else Tone.Bad,
             )
             Mini(
-                if (!spend.hasHardLimit) "Today spread" else if (point.underLimit) "Under plan" else "Over plan",
-                if (spend.hasHardLimit) {
+                if (point.cashDeficit > 0) "Cash shortfall" else if (!spend.hasHardLimit) "Today spread" else if (point.underLimit) "Under plan" else "Over plan",
+                if (point.cashDeficit > 0) {
+                    Money.format(point.cashDeficit, currency)
+                } else if (spend.hasHardLimit) {
                     val sign = if (over > 0) "+" else ""
                     "$sign${Money.format(over, currency)}"
                 } else {
@@ -443,6 +445,7 @@ private fun ForeseeBlock(spend: SpendSnapshot, currency: String) {
             "If you spend ₮0 after today, ${Money.format(points.first().averageDaily, currency)}/day averages down across $averagedOver day${if (averagedOver == 1) "" else "s"}${if (averagedOver > point.day) " (including days already spent)" else ""}. Remaining ${Money.format(point.remaining, currency)} · ${point.daysLeft} day${if (point.daysLeft == 1) "" else "s"} left from ${point.label}.",
             maxLines = 4,
         )
+        Muted("Leftover keeps future planned days funded and cannot exceed your remaining cash.")
     }
 }
 

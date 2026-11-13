@@ -127,10 +127,15 @@ function resolvePace(props: {
   }
 
   if (overallRecover > 0) {
+    const cashLimited = overallRecover > window.spendingRecoveryDays;
     return {
       tone: overToday ? "bad" : "warn",
       icon: overToday ? <AlertTriangle size={22} /> : <HeartPulse size={22} />,
-      title: (
+      title: cashLimited ? (
+        <>
+          Need <strong>{pluralDays(overallRecover)}</strong> at {formatMoney(0, currency)} to cover the remaining plan
+        </>
+      ) : (
         <>
           Average is {formatMoney(window.average, currency)}/day — need{" "}
           <strong>{pluralDays(overallRecover)}</strong> at {formatMoney(0, currency)} to recover
@@ -138,9 +143,18 @@ function resolvePace(props: {
       ),
       sub: (
         <>
-          {formatMoney(windowSpent, currency)} over {pluralDays(windowDays)} ·{" "}
-          {formatMoney(window.deficit, currency)} above the{" "}
-          {formatMoney(window.dailyPlan, currency)}/day plan. Assumes no further spending.
+          {cashLimited ? (
+            <>
+              Cash is {formatMoney(window.cashDeficit, currency)} short of funding future days at the{" "}
+              {formatMoney(window.dailyPlan, currency)}/day plan. Assumes no further spending; waiting does not add money.
+            </>
+          ) : (
+            <>
+              {formatMoney(windowSpent, currency)} over {pluralDays(windowDays)} ·{" "}
+              {formatMoney(window.deficit, currency)} above the{" "}
+              {formatMoney(window.dailyPlan, currency)}/day plan. Assumes no further spending.
+            </>
+          )}
           {daysLeft !== undefined && overallRecover >= daysLeft
             ? " Recovery extends beyond this balance window."
             : null}

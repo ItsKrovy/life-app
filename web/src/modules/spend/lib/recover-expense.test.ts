@@ -16,7 +16,7 @@ import { survivalSnapshot } from './revenue'
 import { isTaxableExpense } from './selfTax'
 import { applySms } from './sms'
 import { spendPreview } from './spend-preview'
-import { biggestExpense, confidentSpendBuffer, recoverySnapshot, spendingExpenses, thisMonthTotal, totalOnDate, trackingPace } from './stats'
+import { biggestExpense, confidentSpendBuffer, recoveryDays, recoverySnapshot, spendingExpenses, thisMonthTotal, totalOnDate, trackingPace } from './stats'
 
 const now = new Date('2026-10-28T04:00:00Z')
 const repayment = '110*****02 has been credited with 500,000.00. Date: 2026-10-28. Remarks: Loan repaid Balance: 900,000.00,'
@@ -75,11 +75,15 @@ test('ordinary income offsets spending only when selected; undo, SMS retry, and 
   assert.equal(setIncomeRecovered(input, 'missing', true, now), input)
 })
 
-test('surplus credits offset later spending and previews without showing negative daily spend', () => {
+test('surplus credits offset later spending while previews still require cash for future days', () => {
   const result = recover(received({ ...fixture(), expenses: fixture().expenses.filter(e => e.id === 'loan') }))
   assert.equal(thisMonthTotal(result.expenses, now), -100_000)
   assert.equal(totalOnDate(result.expenses, now), 0)
-  assert.equal(spendPreview({ amount: 200_000, expenses: result.expenses, revenue: result.revenue, dailyLimit: 50_000, now }).recovery, 1)
+  const preview = spendPreview({ amount: 200_000, expenses: result.expenses, revenue: result.revenue, dailyLimit: 50_000, now })
+  // The credit clears the spending deficit sooner, but does not add bank cash again.
+  assert.equal(recoveryDays(100_000, 1, preview.survival.baselineDaily), 1)
+  assert.equal(preview.survival.remaining, 700_000)
+  assert.equal(preview.recovery, 9)
   const later = addExpense(result, { id: 'later', amount: 200_000, category: 'food', note: 'Later spend', date: '2026-10-29' }, new Date('2026-10-29T04:00:00Z')).data
   assert.equal(thisMonthTotal(later.expenses, new Date('2026-10-29T04:00:00Z')), 100_000)
 })

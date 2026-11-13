@@ -108,6 +108,7 @@ function serializeBuffer(buffer: SpendBuffer | null) {
     spent: buffer.spent,
     daysElapsed: buffer.daysElapsed,
     dailyPlan: buffer.dailyPlan,
+    cashDeficit: buffer.cashDeficit,
   };
 }
 

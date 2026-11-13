@@ -12,6 +12,7 @@ type Props = {
   safe: number | null;
   currency: string;
   forecast: boolean;
+  cashDeficit?: number;
 };
 export function BalanceHero({
   remaining,
@@ -23,10 +24,12 @@ export function BalanceHero({
   safe,
   currency,
   forecast,
+  cashDeficit = 0,
 }: Props) {
   const used =
     total > 0 ? Math.min(100, Math.max(0, (spent / total) * 100)) : 0;
-  const over = dailyLimit > 0 && today > dailyLimit;
+  const cashShort = forecast && cashDeficit > 0;
+  const over = cashShort || (dailyLimit > 0 && today > dailyLimit);
   return (
     <div className="v2-balance-grid">
       <section className="v2-balance-hero">
@@ -85,7 +88,7 @@ export function BalanceHero({
             </span>
             <span>{forecast ? "Projected daily average" : "Spent today"}</span>
             <span className={`v2-status-pill ${over ? "critical" : ""}`}>
-              {dailyLimit > 0
+              {cashShort ? "Cash shortfall" : dailyLimit > 0
                 ? over
                   ? "Over limit"
                   : "Within limit"
@@ -94,7 +97,9 @@ export function BalanceHero({
           </div>
           <strong>{formatMoney(today, currency)}</strong>
           <p>
-            {dailyLimit > 0
+            {cashShort
+              ? `Cash is ${formatMoney(cashDeficit, currency)} short of funding future planned days.`
+              : dailyLimit > 0
               ? `${formatMoney(Math.abs(dailyLimit - today), currency)} ${over ? "above" : "left under"} your daily limit`
               : "Add a daily limit in Settings to track your pace."}
           </p>
