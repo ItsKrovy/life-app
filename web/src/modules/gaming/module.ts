@@ -6,7 +6,7 @@ import { GamingPage } from "./page";
 export const gamingModule: LifeModule = {
   id: "gaming",
   title: "Gaming",
-  description: "Plan commander and gear investments in Rise of Kingdoms.",
+  description: "Plan commander investments and track gear blueprints and forging.",
   href: "/gaming",
   icon: Gamepad2,
   accent: "amber",

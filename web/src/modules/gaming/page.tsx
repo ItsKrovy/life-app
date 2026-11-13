@@ -6,9 +6,9 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, Di
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { GearingPage } from "./gearing";
 import { Textarea } from "@/components/ui/textarea";
-import { gamingStore, plannerItems, plannerNotes } from "./lib/store";
-import { PlannerContext, plannerId, planners, usePlanner } from "./planner-context";
+import { addCommander, gamingStore, maxCommander, moveCommander, pauseCommander, removeCommander, setCommanderNote, setCommanderStartDate, startCommander, switchCommander } from "./lib/store";
 import { durationLabel, investedDuration, isActiveCommander, isCommanderPaused, type Commander } from "./lib/types";
 import { AddQueueNote, QueueNoteDialog, QueueNoteRow, SavedQueueNotes } from "./queue-notes";
 
@@ -16,23 +16,22 @@ const suggestedNames = ["Alexander the Great", "Björn Ironside", "Cao Cao", "Ch
 const dateFormat = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" });
 
 function CommanderForm({ start, onAdded }: { start?: boolean; onAdded?: () => void }) {
-  const { kind, actions, subject, nameLabel } = usePlanner();
   const [name, setName] = useState("");
   const [error, setError] = useState("");
-  const inputId = plannerId(kind, start ? "start-commander" : "queue-commander");
+  const inputId = start ? "start-commander" : "queue-commander";
   function submit(event: FormEvent) {
     event.preventDefault();
-    const message = actions.add(name, Boolean(start));
+    const message = addCommander(name, Boolean(start));
     setError(message ?? "");
     if (message) return;
     setName("");
     onAdded?.();
   }
   return <form onSubmit={submit} className="space-y-2">
-    <Label htmlFor={inputId} className={start ? "" : "sr-only"}>{start ? nameLabel : `Add ${subject} to queue`}</Label>
+    <Label htmlFor={inputId} className={start ? "" : "sr-only"}>{start ? "Commander name" : "Add commander to queue"}</Label>
     <div className="flex items-center gap-2">
-      <Input id={inputId} value={name} list={kind === "commanders" ? "rok-commander-names" : undefined} autoComplete="off" maxLength={100}
-        placeholder={nameLabel} className="h-10" aria-invalid={Boolean(error)}
+      <Input id={inputId} value={name} list="rok-commander-names" autoComplete="off" maxLength={100}
+        placeholder="Commander name" className="h-10" aria-invalid={Boolean(error)}
         aria-describedby={error ? `${inputId}-error` : undefined}
         onChange={event => { setName(event.target.value); setError(""); }} />
       <Button type="submit" variant={start ? "default" : "secondary"} className="h-10">
@@ -44,14 +43,13 @@ function CommanderForm({ start, onAdded }: { start?: boolean; onAdded?: () => vo
 }
 
 function StartDialog() {
-  const { subject } = usePlanner();
   const [open, setOpen] = useState(false);
   return <Dialog open={open} onOpenChange={setOpen}>
     <DialogTrigger asChild><Button className="h-10"><Plus />Start investment</Button></DialogTrigger>
     <DialogContent>
       <DialogHeader>
         <DialogTitle>Start an investment</DialogTitle>
-        <DialogDescription>Choose a {subject} to start tracking time to max.</DialogDescription>
+        <DialogDescription>Choose a commander to start tracking time to max.</DialogDescription>
       </DialogHeader>
       <CommanderForm start onAdded={() => setOpen(false)} />
     </DialogContent>
@@ -59,9 +57,8 @@ function StartDialog() {
 }
 
 function ConfirmAction({ commander, remove = false }: { commander: Commander; remove?: boolean }) {
-  const { actions, subject } = usePlanner();
   const queued = commander.startedAt === null;
-  const action = remove ? (queued ? "Remove from queue" : `Remove ${subject}`) : "Mark as maxed";
+  const action = remove ? (queued ? "Remove from queue" : "Remove commander") : "Mark as maxed";
   return <Dialog>
     <DialogTrigger asChild>{remove
       ? <Button size={queued ? "icon" : "default"} variant="ghost" title={action}
@@ -72,12 +69,12 @@ function ConfirmAction({ commander, remove = false }: { commander: Commander; re
       <DialogHeader>
         <DialogTitle>{remove ? `Remove ${commander.name}?` : `Maxed ${commander.name}?`}</DialogTitle>
         <DialogDescription>{remove
-          ? (queued ? `This removes the queued ${subject} and its note.` : "This deletes the investment and its note without recording it as maxed.")
-          : `This records the finish time and moves the ${subject} to your investment history.`}</DialogDescription>
+          ? (queued ? "This removes the queued commander and their note." : "This deletes the investment and its note without recording it as maxed.")
+          : "This records the finish time and moves the commander to your investment history."}</DialogDescription>
       </DialogHeader>
       <DialogFooter>
         <DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose>
-        <DialogClose asChild><Button variant={remove ? "destructive" : "default"} onClick={() => remove ? actions.remove(commander.id) : actions.max(commander.id)}>{action}</Button></DialogClose>
+        <DialogClose asChild><Button variant={remove ? "destructive" : "default"} onClick={() => remove ? removeCommander(commander.id) : maxCommander(commander.id)}>{action}</Button></DialogClose>
       </DialogFooter>
     </DialogContent>
   </Dialog>;
@@ -89,18 +86,16 @@ function localDateTime(timestamp: number) {
 }
 
 function EditStartDateButton({ commander, onEdit }: { commander: Commander; onEdit: (commander: Commander) => void }) {
-  const { kind } = usePlanner();
-  return <Button id={plannerId(kind, `edit-start-date-${commander.id}`)} variant="outline" onClick={() => onEdit(commander)}>
+  return <Button id={`edit-start-date-${commander.id}`} variant="outline" onClick={() => onEdit(commander)}>
     <CalendarDays />Edit start date
   </Button>;
 }
 
 function EditStartDate({ commander, onClose }: { commander: Commander; onClose: () => void }) {
-  const { kind, actions } = usePlanner();
   const [initialDate] = useState(() => localDateTime(commander.startedAt!));
   const [date, setDate] = useState(initialDate);
   const [error, setError] = useState("");
-  const inputId = plannerId(kind, `start-date-${commander.id}`);
+  const inputId = `start-date-${commander.id}`;
   const pausedAt = commander.pauses?.find(pause => pause.resumedAt === null)?.pausedAt;
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -109,14 +104,14 @@ function EditStartDate({ commander, onClose }: { commander: Commander; onClose: 
       return;
     }
     const startedAt = date === localDateTime(commander.startedAt!) ? commander.startedAt! : new Date(date).getTime();
-    const message = actions.setStartDate(commander.id, startedAt);
+    const message = setCommanderStartDate(commander.id, startedAt);
     setError(message ?? "");
     if (!message) onClose();
   }
   return <Dialog open onOpenChange={nextOpen => { if (!nextOpen) onClose(); }}>
     <DialogContent onCloseAutoFocus={event => {
       event.preventDefault();
-      const trigger = document.getElementById(plannerId(kind, `edit-start-date-${commander.id}`));
+      const trigger = document.getElementById(`edit-start-date-${commander.id}`);
       const details = trigger?.closest("details");
       if (details) details.open = true;
       trigger?.focus();
@@ -144,14 +139,13 @@ function EditStartDate({ commander, onClose }: { commander: Commander; onClose: 
 }
 
 function CommanderNote({ commander }: { commander: Commander }) {
-  const { kind, actions, noteLabel, notePlaceholder } = usePlanner();
-  const id = plannerId(kind, `note-${commander.id}`);
+  const id = `note-${commander.id}`;
   return <div className="space-y-2">
-    <Label htmlFor={id} className="gap-2 text-xs text-muted-foreground"><NotebookPen size={14} />{noteLabel}</Label>
+    <Label htmlFor={id} className="gap-2 text-xs text-muted-foreground"><NotebookPen size={14} />Commander note</Label>
     <Textarea id={id} aria-label={`Note for ${commander.name}`} value={commander.note} rows={2}
-      placeholder={notePlaceholder}
+      placeholder="Skill goals, pairings, or sculptures to save…"
       className="min-h-16 resize-y bg-background/60"
-      onChange={event => actions.setNote(commander.id, event.target.value)} />
+      onChange={event => setCommanderNote(commander.id, event.target.value)} />
   </div>;
 }
 
@@ -167,10 +161,9 @@ function usePlannerClock(running: boolean) {
 }
 
 function InvestmentAction({ commander, hasActive }: { commander: Commander; hasActive: boolean }) {
-  const { actions } = usePlanner();
   const paused = isCommanderPaused(commander);
   return <Button variant="outline" size="sm" aria-label={hasActive ? `Switch to ${commander.name}` : undefined}
-    onClick={() => hasActive ? actions.switchTo(commander.id) : actions.start(commander.id)}>
+    onClick={() => hasActive ? switchCommander(commander.id) : startCommander(commander.id)}>
     {hasActive ? <ArrowRightLeft /> : paused ? <Play /> : <Flag />}
     {hasActive ? "Switch here" : paused ? "Resume" : "Start"}
   </Button>;
@@ -203,7 +196,6 @@ function PausedCommander({ commander, hasActive, now, onEdit }: {
 function QueuedCommander({ commander, index, count, canStart, estimatedFinish }: {
   commander: Commander; index: number; count: number; canStart: boolean; estimatedFinish: number | null;
 }) {
-  const { actions } = usePlanner();
   return <details className="group rounded-lg border border-border">
       <summary className="flex cursor-pointer list-none items-center gap-3 rounded-lg p-3 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
         <span className="grid size-7 shrink-0 place-items-center rounded-md bg-muted font-mono text-xs tabular-nums">{String(index + 1).padStart(2, "0")}</span>
@@ -218,8 +210,8 @@ function QueuedCommander({ commander, index, count, canStart, estimatedFinish }:
         <div className="flex flex-wrap items-center gap-1">
           <InvestmentAction commander={commander} hasActive={!canStart} />
           <div className="ml-auto flex gap-1">
-            <Button variant="ghost" size="icon" aria-label={`Move ${commander.name} up`} title="Move up" disabled={index === 0} onClick={() => actions.move(commander.id, -1)}><ArrowUp /></Button>
-            <Button variant="ghost" size="icon" aria-label={`Move ${commander.name} down`} title="Move down" disabled={index + 1 === count} onClick={() => actions.move(commander.id, 1)}><ArrowDown /></Button>
+            <Button variant="ghost" size="icon" aria-label={`Move ${commander.name} up`} title="Move up" disabled={index === 0} onClick={() => moveCommander(commander.id, -1)}><ArrowUp /></Button>
+            <Button variant="ghost" size="icon" aria-label={`Move ${commander.name} down`} title="Move down" disabled={index + 1 === count} onClick={() => moveCommander(commander.id, 1)}><ArrowDown /></Button>
             <ConfirmAction commander={commander} remove />
           </div>
         </div>
@@ -227,22 +219,20 @@ function QueuedCommander({ commander, index, count, canStart, estimatedFinish }:
   </details>;
 }
 
-function InvestmentPlanner() {
-  const { kind, actions, subject, plural, historyLabel, remindersLabel } = usePlanner();
+function CommanderPlanner() {
   const data = useSyncExternalStore(gamingStore.subscribe, gamingStore.get, gamingStore.getServer);
   const [editingCommander, setEditingCommander] = useState<Commander | null>(null);
   const [reminderDraft, setReminderDraft] = useState<{ commander: Commander; position?: "after" } | null>(null);
   function openQueueNote(commander: Commander, position?: "after") {
     setReminderDraft({ commander, position });
   }
-  const items = plannerItems(data, kind);
-  const commanderToEdit = editingCommander && (items.find(c => c.id === editingCommander.id) ?? editingCommander);
-  const active = items.filter(isActiveCommander);
-  const paused = items.filter(isCommanderPaused);
-  const queue = items.filter(c => c.startedAt === null);
-  const queueNotes = plannerNotes(data, kind);
+  const commanderToEdit = editingCommander && (data.commanders.find(c => c.id === editingCommander.id) ?? editingCommander);
+  const active = data.commanders.filter(isActiveCommander);
+  const paused = data.commanders.filter(isCommanderPaused);
+  const queue = data.commanders.filter(c => c.startedAt === null);
+  const queueNotes = data.queueNotes ?? [];
   const savedNotes = queueNotes.filter(note => note.movedAt !== null).sort((a, b) => a.movedAt! - b.movedAt!);
-  const history = items.filter(c => c.maxedAt !== null).sort((a, b) => b.maxedAt! - a.maxedAt!);
+  const history = data.commanders.filter(c => c.maxedAt !== null).sort((a, b) => b.maxedAt! - a.maxedAt!);
   const next = queue[0];
   const now = usePlannerClock(Boolean(active.length || next));
   const average = history.length ? history.reduce((sum, c) => sum + investedDuration(c, now), 0) / history.length : null;
@@ -262,41 +252,41 @@ function InvestmentPlanner() {
           </div>
           <CommanderNote commander={c} />
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" onClick={() => actions.pause(c.id)}><Pause />Pause</Button>
+            <Button variant="outline" onClick={() => pauseCommander(c.id)}><Pause />Pause</Button>
             <ConfirmAction commander={c} />
             <EditStartDateButton commander={c} onEdit={setEditingCommander} />
             <ConfirmAction commander={c} remove />
           </div>
         </article>) : <div className="flex flex-col items-start gap-4 rounded-xl border border-teal-600/20 bg-teal-600/5 p-5">
           <div>
-            <h3 className="break-words font-serif text-2xl">{next ? next.name : `Choose a ${subject}`}</h3>
+            <h3 className="break-words font-serif text-2xl">{next ? next.name : "Choose a commander"}</h3>
             <p className="mt-1 text-sm text-muted-foreground">{next ? "First in your investment queue." : "Start the clock when you begin investing."}</p>
           </div>
-          {next ? <Button className="h-10" onClick={() => actions.start(next.id)}><Flag />Start investment</Button> : <StartDialog />}
+          {next ? <Button className="h-10" onClick={() => startCommander(next.id)}><Flag />Start investment</Button> : <StartDialog />}
         </div>}
       </Card>
       <Card className="gap-4 p-5 sm:p-6">
-        <h2 id={plannerId(kind, "investment-queue-title")} tabIndex={-1} className="flex items-center gap-2.5 text-lg font-semibold"><ListOrdered className="size-5 text-teal-700 dark:text-teal-300" />Investment queue</h2>
+        <h2 id="investment-queue-title" tabIndex={-1} className="flex items-center gap-2.5 text-lg font-semibold"><ListOrdered className="size-5 text-teal-700 dark:text-teal-300" />Investment queue</h2>
         <CommanderForm />
         {queue.length ? <><ol aria-label="Investment queue" className="space-y-2">{queue.map((c, index) => {
-          const notes = queueNotes.filter(note => note.movedAt === null && note.beforeItemId === c.id);
+          const notes = queueNotes.filter(note => note.movedAt === null && note.beforeCommanderId === c.id);
           const beforeNotes = notes.filter(note => note.position !== "after");
           const afterNotes = notes.filter(note => note.position === "after");
           return <li key={c.id} className="space-y-2">
             <AddQueueNote commander={c} onAdd={openQueueNote} />
-            {beforeNotes.length > 0 && <ul aria-label={`${remindersLabel} before ${c.name}`} className="space-y-2">
+            {beforeNotes.length > 0 && <ul aria-label={`Pairing reminders before ${c.name}`} className="space-y-2">
               {beforeNotes.map(note => <QueueNoteRow key={note.id} note={note} commanderName={c.name} />)}
             </ul>}
             <QueuedCommander commander={c} index={index} count={queue.length}
               canStart={!active.length} estimatedFinish={average === null ? null : queueStartsAt + average * (index + 1)} />
             {index + 1 === queue.length && <AddQueueNote commander={c} position="after" onAdd={openQueueNote} />}
-            {afterNotes.length > 0 && <ul aria-label={`${remindersLabel} after ${c.name}`} className="space-y-2">
+            {afterNotes.length > 0 && <ul aria-label={`Pairing reminders after ${c.name}`} className="space-y-2">
               {afterNotes.map(note => <QueueNoteRow key={note.id} note={note} commanderName={c.name} />)}
             </ul>}
           </li>;
         })}</ol>
           {average !== null && <p className="text-xs text-muted-foreground">Estimates use your average time to max and assume consecutive investments.</p>}</>
-          : <p className="text-sm text-muted-foreground">Add the {plural} you want to invest in next.</p>}
+          : <p className="text-sm text-muted-foreground">Add the commanders you want to invest in next.</p>}
       </Card>
     </div>
     <SavedQueueNotes notes={savedNotes} />
@@ -311,7 +301,7 @@ function InvestmentPlanner() {
     </Card>}
     <Card className="gap-4 p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2.5 text-lg font-semibold"><Trophy className="size-5 text-amber-700 dark:text-amber-300" />{historyLabel}</h2>
+        <h2 className="flex items-center gap-2.5 text-lg font-semibold"><Trophy className="size-5 text-amber-700 dark:text-amber-300" />Maxed commanders</h2>
         {average !== null && <p className="text-xs text-muted-foreground">Average time to max · {durationLabel(average)}</p>}
       </div>
       {history.length ? <div className="divide-y divide-border">{history.map(c => <details className="group" key={c.id}>
@@ -326,7 +316,7 @@ function InvestmentPlanner() {
           <EditStartDateButton commander={c} onEdit={setEditingCommander} />
           <CommanderNote commander={c} />
         </div>
-      </details>)}</div> : <p className="text-sm text-muted-foreground">Mark a {subject} as maxed to record how long the investment took.</p>}
+      </details>)}</div> : <p className="text-sm text-muted-foreground">Mark a commander as maxed to record how long the investment took.</p>}
     </Card>
     {commanderToEdit && <EditStartDate key={commanderToEdit.id} commander={commanderToEdit} onClose={() => setEditingCommander(null)} />}
     {reminderDraft && <QueueNoteDialog key={`${reminderDraft.commander.id}-${reminderDraft.position ?? "before"}`}
@@ -342,7 +332,7 @@ export function GamingPage() {
       <img alt="" src="/gaming/kingdom.webp" fetchPriority="high" className="absolute inset-0 -z-20 size-full object-cover object-[72%_50%]" />
       <div className="absolute inset-0 -z-10 bg-linear-to-r from-[#092022]/90 via-[#122522]/45 to-transparent" />
       <div>
-        <p className="mb-3 flex items-center gap-2 text-xs font-semibold tracking-[0.16em] text-amber-200 uppercase"><Crown size={16} />Investment planner</p>
+        <p className="mb-3 flex items-center gap-2 text-xs font-semibold tracking-[0.16em] text-amber-200 uppercase"><Crown size={16} />Rise of Kingdoms planner</p>
         <h1 className="font-serif text-4xl leading-tight tracking-tight sm:text-6xl">Rise of Kingdoms</h1>
       </div>
     </header>
@@ -351,9 +341,8 @@ export function GamingPage() {
         <TabsTrigger value="commanders" className="px-4"><Swords />Commanders</TabsTrigger>
         <TabsTrigger value="gearing" className="px-4"><Shield />Gearing</TabsTrigger>
       </TabsList>
-      {(["commanders", "gearing"] as const).map(kind => <TabsContent key={kind} value={kind} forceMount className="data-[state=inactive]:hidden">
-        <PlannerContext.Provider value={planners[kind]}><InvestmentPlanner /></PlannerContext.Provider>
-      </TabsContent>)}
+      <TabsContent value="commanders" forceMount className="data-[state=inactive]:hidden"><CommanderPlanner /></TabsContent>
+      <TabsContent value="gearing" forceMount className="data-[state=inactive]:hidden"><GearingPage /></TabsContent>
     </Tabs>
   </div>;
 }

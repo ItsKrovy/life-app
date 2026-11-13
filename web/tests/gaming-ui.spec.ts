@@ -620,7 +620,7 @@ test("a reminder below the last queued commander stays with that commander until
   expect(state.cloud?.commanders.find(commander => commander.name === "Joan of Arc")?.startedAt).toBeNull();
 });
 
-test("gearing has its own queue, reminders, pauses and maxed history beside commanders", async ({ page, context }) => {
+test("gearing lists every item with two checkpoints and moves completed gear to history", async ({ page, context }) => {
   const state = await mockPlanner(page, context, {
     version: 1, updatedAt: "2026-11-10T09:00:00Z",
     commanders: [{ id: "sun", name: "Sun Tzu", note: "Keep commander progress", startedAt: Date.parse("2026-11-10T09:00:00Z"), maxedAt: null }],
@@ -632,115 +632,144 @@ test("gearing has its own queue, reminders, pauses and maxed history beside comm
   const originalCommanders = await page.evaluate(() => JSON.parse(localStorage.getItem("life:gaming-v1")!).commanders);
   await page.getByRole("tab", { name: "Gearing", exact: true }).click();
   const gear = page.getByRole("tabpanel", { name: "Gearing", exact: true });
-  await gear.getByRole("button", { name: "Start investment" }).click();
-  await page.getByRole("dialog").getByLabel("Gear name").fill("Infantry weapon");
-  await page.getByRole("dialog").getByRole("button", { name: "Start", exact: true }).click();
-  await gear.getByLabel("Note for Infantry weapon").fill("Save materials and blueprints");
-  for (const name of ["Helmet", "Boots"]) {
-    await gear.getByLabel("Add gear item to queue").fill(name);
-    await gear.getByRole("button", { name: "Add", exact: true }).click();
+  for (const name of ["Weapon", "Helmet", "Boots"]) {
+    await gear.getByLabel("Gear name", { exact: true }).fill(name);
+    await gear.getByRole("button", { name: "Add gear", exact: true }).click();
   }
-  const boots = gear.locator("details").filter({ has: page.locator("summary", { hasText: "Boots" }) });
-  await boots.locator("summary").click();
-  await boots.getByLabel("Note for Boots").fill("Refine for the infantry march");
-  await boots.getByRole("button", { name: "Move Boots up" }).click();
-  await expect(gear.getByRole("list", { name: "Investment queue", exact: true }).locator(":scope > li").first()).toContainText("Boots");
-  await gear.getByRole("button", { name: "Add note before Boots", exact: true }).click();
-  await page.getByRole("dialog").getByLabel("Gear reminder", { exact: true }).fill("Finish the set before refining");
-  await page.getByRole("dialog").getByRole("button", { name: "Add note", exact: true }).click();
-  await gear.getByRole("button", { name: "Add note after Helmet", exact: true }).click();
-  await page.getByRole("dialog").getByLabel("Gear reminder", { exact: true }).fill("Keep spare blueprints");
-  await page.getByRole("dialog").getByRole("button", { name: "Add note", exact: true }).click();
+  const progress = gear.getByRole("list", { name: "Gear in progress", exact: true });
+  await expect(progress.getByRole("listitem")).toHaveCount(3);
+  for (const name of ["Weapon", "Helmet", "Boots"]) {
+    await expect(progress.getByLabel(`Note for ${name}`, { exact: true })).toBeVisible();
+    await expect(progress.getByRole("switch", { name: `Blueprints done for ${name}`, exact: true })).not.toBeChecked();
+    await expect(progress.getByRole("switch", { name: `Forged done for ${name}`, exact: true })).not.toBeChecked();
+  }
+  await expect(gear.getByRole("button", { name: "Start investment", exact: true })).toHaveCount(0);
+  await expect(gear.getByRole("heading", { name: "Investment queue", exact: true })).toHaveCount(0);
+  await progress.getByLabel("Note for Weapon", { exact: true }).fill("Save legendary materials");
+  await progress.getByRole("switch", { name: "Blueprints done for Weapon", exact: true }).check();
+  await progress.getByRole("switch", { name: "Blueprints done for Helmet", exact: true }).check();
+  await expect(progress.getByRole("listitem")).toHaveCount(3);
+  await expect(progress.getByRole("switch", { name: "Forged done for Weapon", exact: true })).not.toBeChecked();
   await page.clock.runFor(5_000);
   await expect.poll(() => state.cloud?.gear?.length).toBe(3);
+  expect(state.cloud?.gear?.find(item => item.name === "Weapon")).toMatchObject({ blueprintsDone: true, forgedDone: false, completedAt: null });
   expect(state.cloud?.commanders).toEqual(originalCommanders);
-  expect(state.cloud?.gearQueueNotes?.map(note => note.text)).toEqual(["Finish the set before refining", "Keep spare blueprints"]);
 
-  await page.clock.fastForward(3_600_000);
-  await gear.getByRole("button", { name: "Pause", exact: true }).click();
-  await page.clock.fastForward(2 * 3_600_000);
-  const paused = gear.getByRole("list", { name: "Paused investments", exact: true });
-  await expect(paused).toContainText("1h invested");
-  await paused.locator("summary").click();
-  await paused.getByRole("button", { name: "Resume", exact: true }).click();
-  await gear.getByRole("button", { name: "Edit start date", exact: true }).click();
-  await page.getByRole("dialog").getByLabel("Start date").fill("2026-11-12T16:00");
-  await page.getByRole("dialog").getByRole("button", { name: "Save changes", exact: true }).click();
-  await gear.getByRole("button", { name: "Mark as maxed", exact: true }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Mark as maxed", exact: true }).click();
-  await expect(gear.getByRole("heading", { name: "Maxed gear", exact: true })).toBeVisible();
-  const maxed = gear.locator("details").filter({ has: page.locator("summary", { hasText: "Infantry weapon" }) });
-  await expect(maxed.locator("summary")).toContainText("2h");
-  await maxed.locator("summary").click();
-  await expect(maxed.getByLabel("Note for Infantry weapon")).toHaveValue("Save materials and blueprints");
-  await expect(boots).toContainText("Est. max");
-  await gear.getByRole("button", { name: "Start investment", exact: true }).click();
-  await expect(gear.getByRole("textbox", { name: "Saved gear reminder", exact: true })).toHaveValue("Finish the set before refining");
-  await gear.locator("summary").filter({ hasText: "Helmet" }).click();
-  await gear.getByRole("button", { name: "Remove Helmet from queue", exact: true }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Remove from queue", exact: true }).click();
-  const reminders = gear.getByRole("list", { name: "Saved gear reminders", exact: true });
-  await expect(reminders.getByRole("textbox")).toHaveCount(2);
-  await reminders.getByRole("textbox").first().fill("Set finished; refine next");
-  await reminders.getByRole("button", { name: "Delete gear reminder", exact: true }).last().click();
+  await progress.getByRole("switch", { name: "Forged done for Weapon", exact: true }).click();
+  const history = gear.getByRole("list", { name: "Gear history", exact: true });
+  await expect(history.getByRole("heading", { name: "Weapon", exact: true })).toBeVisible();
+  await expect(progress.getByRole("listitem")).toHaveCount(2);
+  await expect(history.getByRole("switch", { name: "Forged done for Weapon", exact: true })).toBeFocused();
+  await expect(history.getByLabel("Note for Weapon", { exact: true })).toHaveValue("Save legendary materials");
   await page.clock.runFor(5_000);
-  await expect.poll(() => state.cloud?.gearQueueNotes?.length).toBe(1);
-  expect(state.cloud?.gearQueueNotes?.[0].text).toBe("Set finished; refine next");
-  expect(state.cloud?.commanders).toEqual(originalCommanders);
-
+  await expect.poll(() => state.cloud?.gear?.find(item => item.name === "Weapon")?.completedAt).toBe(Date.parse("2026-11-12T09:00:06Z"));
   const saves = state.saves;
   await page.reload();
   await page.getByRole("tab", { name: "Gearing", exact: true }).click();
-  await expect(gear.getByLabel("Note for Boots")).toHaveValue("Refine for the infantry march");
-  await expect(gear.getByRole("textbox", { name: "Saved gear reminder", exact: true })).toHaveValue("Set finished; refine next");
+  await expect(history.getByRole("switch", { name: "Blueprints done for Weapon", exact: true })).toBeChecked();
+  await expect(progress.getByRole("switch", { name: "Blueprints done for Helmet", exact: true })).toBeChecked();
   expect(state.saves).toBe(saves);
+  await history.getByRole("switch", { name: "Blueprints done for Weapon", exact: true }).click();
+  await expect(progress.getByRole("listitem")).toHaveCount(3);
+  await expect(progress.getByRole("switch", { name: "Blueprints done for Weapon", exact: true })).toBeFocused();
+  await expect(progress.getByRole("switch", { name: "Forged done for Weapon", exact: true })).toBeChecked();
+  await progress.getByRole("switch", { name: "Blueprints done for Weapon", exact: true }).click();
+  await expect(history.getByRole("listitem")).toHaveCount(1);
+  await gear.getByLabel("New gear reminder", { exact: true }).fill("Keep spare blueprints");
+  await gear.getByRole("button", { name: "Add note", exact: true }).click();
+  await expect(gear.getByRole("list", { name: "Gear reminders", exact: true }).getByRole("textbox")).toHaveValue("Keep spare blueprints");
+  await gear.getByRole("button", { name: "Remove Boots", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Remove gear", exact: true }).click();
+  await expect(progress.getByRole("listitem")).toHaveCount(1);
+  await page.clock.runFor(5_000);
+  await expect.poll(() => state.cloud?.gear?.length).toBe(2);
+  expect(state.cloud?.commanders).toEqual(originalCommanders);
   for (const width of [320, 390, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
-  await page.screenshot({ path: "/tmp/agent-browser/gearing-desktop.png", fullPage: true });
+  await page.screenshot({ path: "/tmp/agent-browser/gearing-checkpoints-desktop.png", fullPage: true });
   await page.getByRole("tab", { name: "Commanders", exact: true }).click();
   await expect(page.getByLabel("Note for Sun Tzu")).toHaveValue("Keep commander progress");
 });
 
-test("gearing refreshes without echo saves and preserves drafts during a remote start", async ({ page, context }) => {
+test("gearing checkpoints refresh without echo saves and keep notes and form drafts", async ({ page, context }) => {
   const state = await mockPlanner(page, context, {
     version: 1, updatedAt: "2026-11-11T09:00:00Z", commanders: [],
-    gear: [{ id: "boots", name: "Boots", note: "Original gear note", startedAt: null, maxedAt: null }],
+    gear: [{ id: "boots", name: "Boots", note: "Original gear note", blueprintsDone: false, forgedDone: false, completedAt: null }],
   });
   await page.clock.install({ time: new Date("2026-11-12T09:00:00Z") });
   await page.clock.pauseAt(new Date("2026-11-12T09:00:01Z"));
   await page.goto("/gaming");
   await page.getByRole("tab", { name: "Gearing", exact: true }).click();
   const gear = page.getByRole("tabpanel", { name: "Gearing", exact: true });
-  await gear.locator("summary").click();
-  await expect(gear.getByLabel("Note for Boots")).toHaveValue("Original gear note");
-  await gear.getByLabel("Add gear item to queue").fill("Unsaved queue draft");
+  await expect(gear.getByLabel("Note for Boots", { exact: true })).toHaveValue("Original gear note");
+  await gear.getByLabel("Gear name", { exact: true }).fill("Unsaved gear draft");
+  await gear.getByLabel("New gear reminder", { exact: true }).fill("Unsaved reminder draft");
   await page.getByRole("tab", { name: "Commanders", exact: true }).click();
   await page.getByRole("tab", { name: "Gearing", exact: true }).click();
-  await expect(gear.getByLabel("Add gear item to queue")).toHaveValue("Unsaved queue draft");
-  await gear.getByRole("button", { name: "Add note before Boots", exact: true }).click();
-  const editor = page.getByRole("dialog");
-  await editor.getByLabel("Gear reminder", { exact: true }).fill("Keep my open reminder");
+  await expect(gear.getByLabel("Gear name", { exact: true })).toHaveValue("Unsaved gear draft");
   state.cloud = { ...state.cloud!, updatedAt: "2026-11-12T08:59:00Z", gear: [
-    { ...state.cloud!.gear![0], note: "Updated on another device", startedAt: Date.parse("2026-11-12T08:00:00Z") },
+    { ...state.cloud!.gear![0], note: "Updated on another device", blueprintsDone: true, forgedDone: true, completedAt: Date.parse("2026-11-12T08:00:00Z") },
   ] };
   await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
   await page.clock.runFor(100);
-  await expect(editor.getByText("This gear item is no longer queued. Save this reminder below the planner instead.", { exact: true })).toBeVisible();
-  await expect(editor.getByLabel("Gear reminder", { exact: true })).toHaveValue("Keep my open reminder");
+  const history = gear.getByRole("list", { name: "Gear history", exact: true });
+  await expect(history.getByLabel("Note for Boots", { exact: true })).toHaveValue("Updated on another device");
+  await expect(history.getByRole("switch", { name: "Blueprints done for Boots", exact: true })).toBeChecked();
+  await expect(history.getByRole("switch", { name: "Forged done for Boots", exact: true })).toBeChecked();
+  await expect(gear.getByLabel("New gear reminder", { exact: true })).toHaveValue("Unsaved reminder draft");
   expect(state.saves).toBe(0);
-  await editor.getByRole("button", { name: "Save reminder", exact: true }).click();
-  await page.clock.runFor(1);
-  await expect(gear.getByLabel("Note for Boots")).toHaveValue("Updated on another device");
-  await expect(gear.getByRole("heading", { name: "Investment queue", exact: true })).toBeFocused();
-  await gear.getByLabel("Note for Boots").fill("Edited on this device");
+  await history.getByLabel("Note for Boots", { exact: true }).fill("Edited on this device");
   await page.clock.runFor(4_999);
   expect(state.saves).toBe(0);
   await page.clock.runFor(1);
   await expect.poll(() => state.saves).toBe(1);
   expect(state.cloud?.gear?.[0].note).toBe("Edited on this device");
-  expect(state.cloud?.gearQueueNotes?.[0].text).toBe("Keep my open reminder");
+  expect(state.cloud?.gear?.[0].completedAt).toBe(Date.parse("2026-11-12T08:00:00Z"));
   await page.clock.runFor(60_000);
+  expect(state.saves).toBe(1);
+});
+
+test("gearing migrates the previous planner and preserves pending and saved reminders without a save", async ({ page, context }) => {
+  // This fixture deliberately uses the document shape from before checkpoints.
+  const legacy = {
+    version: 1, updatedAt: "2026-11-11T09:00:00Z", commanders: [],
+    gear: [
+      { id: "queued", name: "Helmet", note: "Blueprint plan", startedAt: null, maxedAt: null },
+      { id: "active", name: "Boots", note: "Materials plan", startedAt: Date.parse("2026-11-10T09:00:00Z"), maxedAt: null },
+      { id: "done", name: "Weapon", note: "Finished", startedAt: Date.parse("2026-11-10T09:00:00Z"), maxedAt: Date.parse("2026-11-11T09:00:00Z") },
+    ], gearQueueNotes: [
+      { id: "pending", text: "Old queue note", beforeGearId: "queued", movedAt: null },
+      { id: "saved", text: "Old saved reminder", beforeGearId: "active", movedAt: Date.parse("2026-11-10T09:00:00Z") },
+    ],
+  };
+  const state = await mockPlanner(page, context, legacy as unknown as GamingData);
+  await page.clock.install({ time: new Date("2026-11-12T09:00:00Z") });
+  await page.clock.pauseAt(new Date("2026-11-12T09:00:01Z"));
+  await page.goto("/gaming");
+  await page.getByRole("tab", { name: "Gearing", exact: true }).click();
+  const gear = page.getByRole("tabpanel", { name: "Gearing", exact: true });
+  const progress = gear.getByRole("list", { name: "Gear in progress", exact: true });
+  await expect(progress.getByRole("listitem")).toHaveCount(2);
+  await expect(progress.getByLabel("Note for Helmet", { exact: true })).toHaveValue("Blueprint plan");
+  await expect(progress.getByRole("switch", { name: "Blueprints done for Boots", exact: true })).not.toBeChecked();
+  const history = gear.getByRole("list", { name: "Gear history", exact: true });
+  await expect(history.getByLabel("Note for Weapon", { exact: true })).toHaveValue("Finished");
+  await expect(history.getByRole("switch", { name: "Blueprints done for Weapon", exact: true })).toBeChecked();
+  await expect(history.getByRole("switch", { name: "Forged done for Weapon", exact: true })).toBeChecked();
+  const reminders = gear.getByRole("list", { name: "Gear reminders", exact: true });
+  await expect(reminders.getByRole("textbox").first()).toHaveValue("Old queue note");
+  await expect(reminders.getByRole("textbox").last()).toHaveValue("Old saved reminder");
+  await page.clock.runFor(60_000);
+  expect(state.saves).toBe(0);
+  await reminders.getByRole("textbox").first().fill("Updated old note");
+  await page.clock.runFor(5_000);
+  await expect.poll(() => state.saves).toBe(1);
+  expect(state.cloud?.gearNotes?.map(note => note.text)).toEqual(["Updated old note", "Old saved reminder"]);
+  expect(state.cloud?.gear?.find(item => item.id === "done")?.completedAt).toBe(Date.parse("2026-11-11T09:00:00Z"));
+  await page.reload();
+  await page.getByRole("tab", { name: "Gearing", exact: true }).click();
+  await expect(reminders.getByRole("textbox").first()).toHaveValue("Updated old note");
   expect(state.saves).toBe(1);
 });
