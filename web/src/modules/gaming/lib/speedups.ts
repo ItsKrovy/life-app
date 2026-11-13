@@ -1,12 +1,17 @@
 import { calendarDateInTimeZone, DEFAULT_TIME_ZONE } from "@/lib/timezone";
 
-export const SPEEDUP_TYPES = [
-  { id: "building", label: "Building" },
-  { id: "research", label: "Research" },
+export const PRIMARY_SPEEDUP_TYPES = [
   { id: "training", label: "Training" },
   { id: "healing", label: "Healing" },
   { id: "universal", label: "Universal" },
 ] as const;
+
+export const SECONDARY_SPEEDUP_TYPES = [
+  { id: "building", label: "Building" },
+  { id: "research", label: "Research" },
+] as const;
+
+export const SPEEDUP_TYPES = [...PRIMARY_SPEEDUP_TYPES, ...SECONDARY_SPEEDUP_TYPES] as const;
 
 export type SpeedupType = typeof SPEEDUP_TYPES[number]["id"];
 export type SpeedupAmounts = Record<SpeedupType, number>;
@@ -79,7 +84,6 @@ export function normalizeSpeedupSnapshots(raw: unknown): SpeedupSnapshot[] {
   return snapshots.sort((a, b) => b.capturedAt - a.capturedAt);
 }
 
-export type SpeedupStatType = SpeedupType | "all";
 export type SpeedupDay = {
   date: string;
   stock: number;
@@ -92,11 +96,10 @@ export type SpeedupDay = {
 
 /** First snapshot is the starting stock. Later days use their last snapshot;
  * unobserved days are not invented. Rates use calendar days, including gaps. */
-export function speedupDailyStats(snapshots: SpeedupSnapshot[], category: SpeedupStatType = "all", timeZone = DEFAULT_TIME_ZONE): SpeedupDay[] {
+export function speedupDailyStats(snapshots: SpeedupSnapshot[], category: SpeedupType, timeZone = DEFAULT_TIME_ZONE): SpeedupDay[] {
   if (!snapshots.length) return [];
   const ordered = [...snapshots].reverse().sort((a, b) => a.capturedAt - b.capturedAt);
-  const stock = (snapshot: SpeedupSnapshot) => category === "all"
-    ? SPEEDUP_TYPES.reduce((sum, { id }) => sum + snapshot.minutes[id], 0) : snapshot.minutes[category];
+  const stock = (snapshot: SpeedupSnapshot) => snapshot.minutes[category];
   const baseline = ordered[0];
   const baselineDate = calendarDateInTimeZone(timeZone, new Date(baseline.capturedAt));
   const latestByDate = new Map<string, SpeedupSnapshot>();

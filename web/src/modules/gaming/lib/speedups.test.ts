@@ -62,7 +62,7 @@ function snapshot(id: string, date: string, days: number, building = 0): Speedup
 }
 
 test("400 days starting stock then 410 the next day means 10 gained and 10 days per day", () => {
-  const rows = speedupDailyStats([snapshot("next", "2026-11-11T09:00:00Z", 410), snapshot("start", "2026-11-10T09:00:00Z", 400)]);
+  const rows = speedupDailyStats([snapshot("next", "2026-11-11T09:00:00Z", 410), snapshot("start", "2026-11-10T09:00:00Z", 400)], "universal");
   assert.equal(rows[0].gained, 10 * 1440);
   assert.equal(rows[0].change, 10 * 1440);
   assert.equal(rows[0].average, 10 * 1440);
@@ -83,12 +83,26 @@ test("daily stats use the first-ever baseline, last daily observation, gaps, neg
   assert.equal(rows[0].change, -5 * 1440);
   assert.equal(rows[0].daysSincePrevious, 2);
   assert.equal(speedupDailyStats(history, "building")[0].average, 1440 / 3);
-  assert.equal(speedupDailyStats(history)[0].gained, 16 * 1440);
+  assert.equal(speedupDailyStats(history, "universal")[0].gained, 15 * 1440);
 });
 
 test("local midnight and year boundaries use calendar days in Ulaanbaatar", () => {
-  const rows = speedupDailyStats([snapshot("next", "2027-01-01T16:01:00Z", 410), snapshot("first", "2026-12-31T15:59:00Z", 400)]);
+  const rows = speedupDailyStats([snapshot("next", "2027-01-01T16:01:00Z", 410), snapshot("first", "2026-12-31T15:59:00Z", 400)], "universal");
   assert.equal(rows[1].date, "2026-12-31");
   assert.equal(rows[0].date, "2027-01-02");
   assert.equal(rows[0].average, 5 * 1440);
+});
+
+test("each speedup type keeps its own stock, gain and daily average", () => {
+  const history: SpeedupSnapshot[] = [
+    { id: "next", capturedAt: Date.parse("2026-11-11T09:00:00Z"), minutes: { building: 2880, research: 4320, training: 15840, healing: 5760, universal: 33120 } },
+    { id: "start", capturedAt: Date.parse("2026-11-10T09:00:00Z"), minutes: { building: 1440, research: 1440, training: 14400, healing: 7200, universal: 28800 } },
+  ];
+  for (const [category, stock, gain] of [["training", 15840, 1440], ["healing", 5760, -1440], ["universal", 33120, 4320], ["building", 2880, 1440], ["research", 4320, 2880]] as const) {
+    const latest = speedupDailyStats(history, category)[0];
+    assert.equal(latest.stock, stock, category);
+    assert.equal(latest.gained, gain, category);
+    assert.equal(latest.change, gain, category);
+    assert.equal(latest.average, gain, category);
+  }
 });

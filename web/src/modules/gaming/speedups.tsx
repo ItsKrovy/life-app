@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { gamingStore } from "./lib/store";
 import { removeSpeedupSnapshot, saveSpeedupSnapshot } from "./lib/speedup-store";
 import { recognizeSpeedups, validateSpeedupImage } from "./lib/speedup-ocr";
-import { parseSpeedupMinutes, SPEEDUP_TYPES, speedupDuration, type SpeedupAmounts, type SpeedupSnapshot, type SpeedupType } from "./lib/speedups";
+import { parseSpeedupMinutes, PRIMARY_SPEEDUP_TYPES, SECONDARY_SPEEDUP_TYPES, SPEEDUP_TYPES, speedupDuration, type SpeedupAmounts, type SpeedupSnapshot, type SpeedupType } from "./lib/speedups";
 import { SpeedupStats } from "./speedup-stats";
 import { DEFAULT_TIME_ZONE } from "@/lib/timezone";
 
@@ -32,21 +32,24 @@ function DeleteSnapshot({ snapshot }: { snapshot: SpeedupSnapshot }) {
   </Dialog>;
 }
 
-function Amounts({ snapshot, previous }: { snapshot: SpeedupSnapshot; previous?: SpeedupSnapshot }) {
-  return <dl className="divide-y divide-border">
-    {SPEEDUP_TYPES.map(({ id, label }) => {
-      const minutes = snapshot.minutes[id];
-      const change = previous ? minutes - previous.minutes[id] : 0;
-      return <div key={id} className="flex items-center justify-between gap-3 py-3">
-        <dt className="text-sm text-muted-foreground">{label}</dt>
-        <dd className="text-right">
-          <p className="text-sm font-semibold tabular-nums">{minutes.toLocaleString()} <span className="font-normal text-muted-foreground">min</span></p>
-          <p className="text-xs text-muted-foreground">{speedupDuration(minutes)}</p>
-          {previous && change !== 0 && <p className="mt-1 text-xs tabular-nums text-muted-foreground">{change > 0 ? "+" : "−"}{Math.abs(change).toLocaleString()} min</p>}
-        </dd>
-      </div>;
-    })}
-  </dl>;
+function Amounts({ snapshot, previous, prominent = false }: { snapshot?: SpeedupSnapshot; previous?: SpeedupSnapshot; prominent?: boolean }) {
+  return <div className="space-y-3">
+    {[PRIMARY_SPEEDUP_TYPES, SECONDARY_SPEEDUP_TYPES].map((types, index) => <dl key={index} className={prominent && index === 0 ? "space-y-3" : "divide-y divide-border"}>
+      {types.map(({ id, label }) => {
+        const minutes = snapshot?.minutes[id];
+        const change = minutes !== undefined && previous ? minutes - previous.minutes[id] : 0;
+        const highlight = prominent && index === 0;
+        return <div key={id} className={highlight ? "flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/20 bg-primary/5 p-4" : "flex items-center justify-between gap-3 py-3"}>
+          <dt className={highlight ? "font-semibold" : "text-sm text-muted-foreground"}>{label}</dt>
+          <dd className="text-right">
+            <p className={highlight ? "text-xl font-semibold tabular-nums" : "text-sm font-semibold tabular-nums"}>{minutes === undefined ? "—" : speedupDuration(minutes)}</p>
+            {minutes !== undefined && <p className="text-xs tabular-nums text-muted-foreground">{minutes.toLocaleString()} min</p>}
+            {previous && change !== 0 && <p className="mt-1 text-xs tabular-nums text-muted-foreground">{change > 0 ? "+" : "−"}{Math.abs(change).toLocaleString()} min</p>}
+          </dd>
+        </div>;
+      })}
+    </dl>)}
+  </div>;
 }
 
 export function SpeedupsPage({ active }: { active: boolean }) {
@@ -143,10 +146,8 @@ export function SpeedupsPage({ active }: { active: boolean }) {
           <h2 className="flex items-center gap-2 text-lg font-semibold"><Clock3 className="size-5 text-teal-700 dark:text-teal-300" />Current speedups</h2>
           <p className="mt-1 text-xs text-muted-foreground">{snapshots[0] ? `Last recorded ${snapshotTime(snapshots[0].capturedAt)}` : "Save your first snapshot to track your inventory."}</p>
         </div>
-        {snapshots[0] ? <Amounts snapshot={snapshots[0]} previous={snapshots[1]} /> : <dl className="divide-y divide-border">
-          {SPEEDUP_TYPES.map(({ id, label }) => <div key={id} className="flex justify-between py-3 text-sm"><dt className="text-muted-foreground">{label}</dt><dd>—</dd></div>)}
-        </dl>}
-        <p className="text-xs text-muted-foreground">Universal is the game’s plain “Speedup” row. Each import records your total stock at that moment.</p>
+        <Amounts snapshot={snapshots[0]} previous={snapshots[1]} prominent />
+        <p className="text-xs text-muted-foreground">Each type is tracked separately. Universal is the game’s plain “Speedup” row.</p>
       </Card>
       <Card className="gap-4 p-5 sm:p-6">
         <div>

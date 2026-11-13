@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { DEFAULT_TIME_ZONE } from "@/lib/timezone";
-import { SPEEDUP_TYPES, speedupDailyStats, speedupDuration, type SpeedupDay, type SpeedupSnapshot, type SpeedupStatType } from "./lib/speedups";
+import { PRIMARY_SPEEDUP_TYPES, SPEEDUP_TYPES, speedupDailyStats, speedupDuration, type SpeedupDay, type SpeedupSnapshot, type SpeedupType } from "./lib/speedups";
 
 function signedDuration(minutes: number) {
   return `${minutes > 0 ? "+" : minutes < 0 ? "−" : ""}${speedupDuration(Math.abs(minutes))}`;
@@ -72,28 +72,36 @@ function DailyTable({ days }: { days: SpeedupDay[] }) {
 }
 
 export function SpeedupStats({ snapshots }: { snapshots: SpeedupSnapshot[] }) {
-  const [category, setCategory] = useState<SpeedupStatType>("all");
-  const days = useMemo(() => speedupDailyStats(snapshots, category), [snapshots, category]);
+  const [category, setCategory] = useState<SpeedupType>("training");
+  const stats = useMemo(() => SPEEDUP_TYPES.map(type => ({ ...type, days: speedupDailyStats(snapshots, type.id) })), [snapshots]);
+  const selected = stats.find(type => type.id === category)!;
   const first = snapshots.at(-1);
-  const startingStock = first ? category === "all" ? SPEEDUP_TYPES.reduce((sum, { id }) => sum + first.minutes[id], 0) : first.minutes[category] : null;
-  const latest = days[0];
   return <Card className="min-w-0 gap-4 p-5 sm:p-6">
+    <div><h2 className="text-lg font-semibold">Daily speedup stats</h2><p className="mt-1 text-xs text-muted-foreground">Gains and averages are separate for each type. Starting stock is excluded.</p></div>
+    <div className="grid gap-3 sm:grid-cols-3">
+      {PRIMARY_SPEEDUP_TYPES.map(({ id, label }) => {
+        const latest = stats.find(type => type.id === id)!.days[0];
+        return <section key={id} aria-labelledby={`speedup-summary-${id}`} className="min-w-0 space-y-3 rounded-xl border border-primary/20 bg-primary/5 p-4">
+          <h3 id={`speedup-summary-${id}`} className="font-semibold">{label}</h3>
+          <dl className="space-y-3">
+            <div><dt className="text-xs text-muted-foreground">Net gain since start</dt><dd className="mt-1 text-xl font-semibold tabular-nums">{latest ? signedDuration(latest.gained) : "—"}</dd></div>
+            <div><dt className="text-xs text-muted-foreground">Average per day</dt><dd className="mt-1 font-medium tabular-nums">{dailyRate(latest?.average ?? null)}</dd></div>
+            <div><dt className="text-xs text-muted-foreground">Starting stock</dt><dd className="mt-1 text-sm tabular-nums">{first ? speedupDuration(first.minutes[id]) : "—"}</dd></div>
+          </dl>
+        </section>;
+      })}
+    </div>
     <div className="flex flex-wrap items-end justify-between gap-3">
-      <div><h2 className="text-lg font-semibold">Daily speedup stats</h2><p className="mt-1 text-xs text-muted-foreground">Starting stock is excluded from gains and averages.</p></div>
+      <h3 className="font-semibold">{selected.label} history</h3>
       <div className="space-y-1.5">
         <Label htmlFor="speedup-stat-type">Speedup type</Label>
-        <Select value={category} onValueChange={value => setCategory(value as SpeedupStatType)}>
+        <Select value={category} onValueChange={value => setCategory(value as SpeedupType)}>
           <SelectTrigger id="speedup-stat-type" className="w-44"><SelectValue /></SelectTrigger>
-          <SelectContent><SelectItem value="all">All speedups</SelectItem>{SPEEDUP_TYPES.map(({ id, label }) => <SelectItem key={id} value={id}>{label}</SelectItem>)}</SelectContent>
+          <SelectContent>{SPEEDUP_TYPES.map(({ id, label }) => <SelectItem key={id} value={id}>{label}</SelectItem>)}</SelectContent>
         </Select>
       </div>
     </div>
-    <dl className="grid gap-3 rounded-lg bg-muted/50 p-4 sm:grid-cols-3">
-      <div><dt className="text-xs text-muted-foreground">Starting stock</dt><dd className="mt-1 text-lg font-semibold tabular-nums">{startingStock === null ? "—" : speedupDuration(startingStock)}</dd></div>
-      <div><dt className="text-xs text-muted-foreground">Net gain since start</dt><dd className="mt-1 text-lg font-semibold tabular-nums">{latest ? signedDuration(latest.gained) : "—"}</dd></div>
-      <div><dt className="text-xs text-muted-foreground">Average per day</dt><dd className="mt-1 text-lg font-semibold tabular-nums">{dailyRate(latest?.average ?? null)}</dd></div>
-    </dl>
-    <DailyTable key={category} days={days} />
+    <DailyTable key={category} days={selected.days} />
     <p className="text-xs leading-relaxed text-muted-foreground">Dates use {DEFAULT_TIME_ZONE}. The first snapshot is your baseline; each date shows its last snapshot. Average = (stock − starting stock) ÷ calendar days since the start. Changes are net: using speedups reduces them. Missing dates are not estimated.</p>
   </Card>;
 }

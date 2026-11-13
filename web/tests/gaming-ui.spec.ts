@@ -78,12 +78,18 @@ test("speedup screenshots are read locally through upload and Ctrl+V, reviewed a
   expect(errors).toEqual([]);
 });
 
-test("daily speedup data table excludes baseline stock, sorts, filters and paginates", async ({ page, context }) => {
+test("speedup summaries stay separate and daily history sorts, filters and paginates", async ({ page, context }) => {
   const snapshots = Array.from({ length: 12 }, (_, index) => ({ id: `snapshot-${index}`, capturedAt: Date.parse(`2026-11-${String(index + 1).padStart(2, "0")}T09:00:00Z`),
-    minutes: { building: 0, research: 0, training: (400 + 10 * index) * 1440, healing: 0, universal: 0 } })).reverse();
+    minutes: { building: (50 + 2 * index) * 1440, research: (20 + index) * 1440, training: (400 + 10 * index) * 1440, healing: (30 - index) * 1440, universal: (200 + 3 * index) * 1440 } })).reverse();
   const state = await mockPlanner(page, context, { version: 1, updatedAt: "2026-11-12T09:00:00Z", commanders: [], speedups: snapshots });
   await page.goto("/gaming");
   await page.getByRole("tab", { name: "Speedups", exact: true }).click();
+  for (const [type, gain, average, starting] of [["Training", "+110d", "10d / day", "400d"], ["Healing", "−11d", "−1d / day", "30d"], ["Universal", "+33d", "3d / day", "200d"]]) {
+    const summary = page.getByRole("region", { name: type, exact: true });
+    await expect(summary).toBeVisible();
+    await expect(summary.locator("dd")).toHaveText([gain, average, starting]);
+  }
+  await expect(page.getByRole("combobox", { name: "Speedup type", exact: true })).toHaveText("Training");
   const table = page.getByRole("table", { name: "Daily speedup statistics", exact: true });
   const latest = table.getByRole("row").filter({ hasText: "2026-11-12" });
   await expect(latest.getByRole("cell")).toHaveText(["2026-11-12", "510d734,400 min", "+10d", "+110d", "10d / day"]);
@@ -96,17 +102,24 @@ test("daily speedup data table excludes baseline stock, sorts, filters and pagin
   await table.getByRole("button", { name: "Date", exact: true }).click();
   await expect(table.getByRole("row").nth(1)).toContainText("2026-11-01");
   await page.getByRole("combobox", { name: "Speedup type", exact: true }).click();
+  await expect(page.getByRole("option")).toHaveText(["Training", "Healing", "Universal", "Building", "Research"]);
+  await page.getByRole("option", { name: "Healing", exact: true }).click();
+  await expect(table.getByRole("row").filter({ hasText: "2026-11-12" }).getByRole("cell")).toHaveText(["2026-11-12", "19d27,360 min", "−1d", "−11d", "−1d / day"]);
+  await page.getByRole("combobox", { name: "Speedup type", exact: true }).click();
+  await page.getByRole("option", { name: "Universal", exact: true }).click();
+  await expect(table.getByRole("row").filter({ hasText: "2026-11-12" }).getByRole("cell")).toHaveText(["2026-11-12", "233d335,520 min", "+3d", "+33d", "3d / day"]);
+  await page.getByRole("combobox", { name: "Speedup type", exact: true }).click();
   await page.getByRole("option", { name: "Building", exact: true }).click();
-  await expect(table.getByRole("row").filter({ hasText: "2026-11-12" }).getByRole("cell")).toHaveText(["2026-11-12", "0m0 min", "0m", "0m", "0d / day"]);
+  await expect(table.getByRole("row").filter({ hasText: "2026-11-12" }).getByRole("cell")).toHaveText(["2026-11-12", "72d103,680 min", "+2d", "+22d", "2d / day"]);
   await page.getByRole("button", { name: "Enter minutes manually", exact: true }).click();
   await page.getByLabel("Building minutes", { exact: true }).fill("123");
-  state.cloud = { ...state.cloud!, updatedAt: "2026-11-13T09:00:00Z", speedups: [{ id: "remote", capturedAt: Date.parse("2026-11-13T09:00:00Z"), minutes: { ...snapshots[0].minutes, building: 1440 } }, ...snapshots] };
+  state.cloud = { ...state.cloud!, updatedAt: "2026-11-13T09:00:00Z", speedups: [{ id: "remote", capturedAt: Date.parse("2026-11-13T09:00:00Z"), minutes: { ...snapshots[0].minutes, building: snapshots[0].minutes.building + 1440 } }, ...snapshots] };
   await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
   await expect(table.getByRole("row").filter({ hasText: "2026-11-13" })).toContainText("+1d");
   await expect(page.getByLabel("Building minutes", { exact: true })).toHaveValue("123");
   expect(state.saves).toBe(0);
   await page.getByRole("button", { name: "Save snapshot", exact: true }).click();
-  await expect(page.getByRole("alert")).toHaveText("Enter research speedups as a whole number of minutes.");
+  await expect(page.getByRole("alert")).toHaveText("Enter training speedups as a whole number of minutes.");
   expect(state.saves).toBe(0);
   for (const width of [320, 390, 1280]) {
     await page.setViewportSize({ width, height: 900 });

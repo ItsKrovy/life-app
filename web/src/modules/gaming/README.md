@@ -35,8 +35,12 @@ gross earnings. Each observed date in Asia/Ulaanbaatar uses its final snapshot.
 The earliest snapshot remains the baseline even when more snapshots are added
 on the starting day. Unobserved dates are not filled with invented values.
 
+Training, healing, and universal have prominent inventory tiles and separate
+gain and daily-average summaries. Building and research stay secondary. Types
+are never combined into one total.
+
 The shadcn data table uses TanStack Table for sorting and pagination, and filters
-by individual category or all five combined. For each date it shows stock,
+by individual category, starting with training. For each date it shows stock,
 change since the previous observed date, net gain since the starting snapshot,
 and average daily gain:
 
