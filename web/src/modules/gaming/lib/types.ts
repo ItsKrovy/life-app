@@ -1,6 +1,6 @@
 export type InvestmentPause = { pausedAt: number; resumedAt: number | null };
 
-export type Commander = {
+export type Investment = {
   id: string;
   name: string;
   note: string;
@@ -9,18 +9,31 @@ export type Commander = {
   pauses?: InvestmentPause[];
 };
 
-export type QueueNote = {
+export type Commander = Investment;
+
+export type PlannerQueueNote = {
   id: string;
   text: string;
-  beforeCommanderId: string;
+  beforeItemId: string;
   movedAt: number | null;
   position?: "after";
 };
 
-export type GamingData = { version: 1; updatedAt: string; commanders: Commander[]; queueNotes?: QueueNote[] };
+// Preserve the existing commander document shape while keeping gear targets explicit.
+export type QueueNote = Omit<PlannerQueueNote, "beforeItemId"> & { beforeCommanderId: string };
+export type GearQueueNote = Omit<PlannerQueueNote, "beforeItemId"> & { beforeGearId: string };
+export type PlannerKind = "commanders" | "gearing";
+export type GamingData = {
+  version: 1;
+  updatedAt: string;
+  commanders: Investment[];
+  queueNotes?: QueueNote[];
+  gear?: Investment[];
+  gearQueueNotes?: GearQueueNote[];
+};
 
 export function emptyPlanner(): GamingData {
-  return { version: 1, updatedAt: "", commanders: [], queueNotes: [] };
+  return { version: 1, updatedAt: "", commanders: [], queueNotes: [], gear: [], gearQueueNotes: [] };
 }
 
 function validTime(value: unknown): value is number {
@@ -69,11 +82,9 @@ export function investedDuration(commander: Commander, now: number): number {
   return Math.max(0, end - commander.startedAt - paused);
 }
 
-export function normalizePlanner(raw: unknown): GamingData {
-  if (!raw || typeof raw !== "object") return emptyPlanner();
-  const data = raw as Partial<GamingData>;
-  const commanders: Commander[] = [];
-  for (const entry of Array.isArray(data.commanders) ? data.commanders : []) {
+function normalizeInvestments(raw: unknown): Investment[] {
+  const commanders: Investment[] = [];
+  for (const entry of Array.isArray(raw) ? raw : []) {
     if (!entry || typeof entry.id !== "string" || !entry.id || typeof entry.name !== "string" || !entry.name.trim()) continue;
     const startedAt = validTime(entry.startedAt) ? entry.startedAt : null;
     const maxedAt = startedAt !== null && validTime(entry.maxedAt) && entry.maxedAt >= startedAt ? entry.maxedAt : null;
@@ -82,21 +93,39 @@ export function normalizePlanner(raw: unknown): GamingData {
       startedAt, maxedAt, pauses: startedAt === null ? [] : normalizePauses(entry.pauses, maxedAt),
     });
   }
-  const queueNotes: QueueNote[] = [];
+  return commanders;
+}
+
+function normalizeQueueNotes(raw: unknown, commanders: Investment[], targetKey: "beforeCommanderId" | "beforeGearId"): PlannerQueueNote[] {
+  const queueNotes: PlannerQueueNote[] = [];
   const seenNotes = new Set<string>();
-  for (const entry of Array.isArray(data.queueNotes) ? data.queueNotes : []) {
+  for (const entry of Array.isArray(raw) ? raw : []) {
     if (!entry || typeof entry.id !== "string" || !entry.id || seenNotes.has(entry.id) ||
-      typeof entry.text !== "string" || typeof entry.beforeCommanderId !== "string" || !entry.beforeCommanderId) continue;
+      typeof entry.text !== "string" || typeof entry[targetKey] !== "string" || !entry[targetKey]) continue;
     seenNotes.add(entry.id);
-    const commander = commanders.find(value => value.id === entry.beforeCommanderId);
+    const commander = commanders.find(value => value.id === entry[targetKey]);
     // Old or remote copies can still contain a pending note after its commander
     // leaves the queue. Recover its placement without inventing a new timestamp.
     const movedAt = validTime(entry.movedAt) ? entry.movedAt
       : commander?.startedAt === null ? null : commander?.startedAt ?? 0;
-    queueNotes.push({ id: entry.id, text: entry.text, beforeCommanderId: entry.beforeCommanderId, movedAt,
+    queueNotes.push({ id: entry.id, text: entry.text, beforeItemId: entry[targetKey], movedAt,
       ...(entry.position === "after" ? { position: "after" } : {}) });
   }
-  return { version: 1, updatedAt: typeof data.updatedAt === "string" ? data.updatedAt : "", commanders, queueNotes };
+  return queueNotes;
+}
+
+export function normalizePlanner(raw: unknown): GamingData {
+  if (!raw || typeof raw !== "object") return emptyPlanner();
+  const data = raw as Partial<GamingData>;
+  const commanders = normalizeInvestments(data.commanders);
+  const gear = normalizeInvestments(data.gear);
+  return {
+    version: 1, updatedAt: typeof data.updatedAt === "string" ? data.updatedAt : "", commanders, gear,
+    queueNotes: normalizeQueueNotes(data.queueNotes, commanders, "beforeCommanderId")
+      .map(({ beforeItemId, ...note }) => ({ ...note, beforeCommanderId: beforeItemId })),
+    gearQueueNotes: normalizeQueueNotes(data.gearQueueNotes, gear, "beforeGearId")
+      .map(({ beforeItemId, ...note }) => ({ ...note, beforeGearId: beforeItemId })),
+  };
 }
 
 export function durationLabel(milliseconds: number) {
