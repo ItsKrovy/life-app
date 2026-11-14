@@ -19,6 +19,8 @@ export type SpeedupSnapshot = {
   id: string;
   capturedAt: number;
   minutes: SpeedupAmounts;
+  /** Exclude the change into this snapshot from gains; use its stock for the next change. */
+  spending?: boolean;
 };
 
 /** Missing or invalid values stay missing; they must never become zero stock. */
@@ -79,7 +81,8 @@ export function normalizeSpeedupSnapshots(raw: unknown): SpeedupSnapshot[] {
       !SPEEDUP_TYPES.every(({ id }) => Number.isSafeInteger(entry.minutes[id]) && entry.minutes[id] >= 0)) continue;
     seen.add(entry.id);
     snapshots.push({ id: entry.id, capturedAt: entry.capturedAt,
-      minutes: Object.fromEntries(SPEEDUP_TYPES.map(({ id }) => [id, entry.minutes[id]])) as SpeedupAmounts });
+      minutes: Object.fromEntries(SPEEDUP_TYPES.map(({ id }) => [id, entry.minutes[id]])) as SpeedupAmounts,
+      ...(entry.spending === true ? { spending: true } : {}) });
   }
   return snapshots.sort((a, b) => b.capturedAt - a.capturedAt);
 }
@@ -94,27 +97,33 @@ export type SpeedupDay = {
   baseline: boolean;
 };
 
-/** First snapshot is the starting stock. Later days use their last snapshot;
- * unobserved days are not invented. Rates use calendar days, including gaps. */
+/** Accumulate changes between snapshots, excluding changes into spending checkpoints.
+ * Then group by date so same-day gains survive spending. Rates include calendar gaps. */
 export function speedupDailyStats(snapshots: SpeedupSnapshot[], category: SpeedupType, timeZone = DEFAULT_TIME_ZONE): SpeedupDay[] {
   if (!snapshots.length) return [];
   const ordered = [...snapshots].reverse().sort((a, b) => a.capturedAt - b.capturedAt);
   const stock = (snapshot: SpeedupSnapshot) => snapshot.minutes[category];
   const baseline = ordered[0];
   const baselineDate = calendarDateInTimeZone(timeZone, new Date(baseline.capturedAt));
-  const latestByDate = new Map<string, SpeedupSnapshot>();
-  for (const snapshot of ordered) latestByDate.set(calendarDateInTimeZone(timeZone, new Date(snapshot.capturedAt)), snapshot);
-  let previousDate = baselineDate;
+  const latestByDate = new Map<string, { stock: number; gained: number }>();
   let previousStock = stock(baseline);
-  return [...latestByDate].map(([date, snapshot]) => {
+  let gained = 0;
+  for (const snapshot of ordered) {
     const current = stock(snapshot);
+    if (!snapshot.spending) gained += current - previousStock;
+    previousStock = current;
+    latestByDate.set(calendarDateInTimeZone(timeZone, new Date(snapshot.capturedAt)), { stock: current, gained });
+  }
+  let previousDate = baselineDate;
+  let previousGain = 0;
+  return [...latestByDate].map(([date, day]) => {
     const days = (Date.parse(date) - Date.parse(baselineDate)) / 86_400_000;
     const daysSincePrevious = (Date.parse(date) - Date.parse(previousDate)) / 86_400_000;
-    const result: SpeedupDay = { date, stock: current, change: current - previousStock, daysSincePrevious,
-      gained: current - stock(baseline), average: days ? (current - stock(baseline)) / days : null,
+    const result: SpeedupDay = { date, stock: day.stock, change: day.gained - previousGain, daysSincePrevious,
+      gained: day.gained, average: days ? day.gained / days : null,
       baseline: date === baselineDate };
     previousDate = date;
-    previousStock = current;
+    previousGain = day.gained;
     return result;
   }).reverse();
 }

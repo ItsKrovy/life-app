@@ -5,8 +5,9 @@ import { Card } from "@/components/ui/card";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { gamingStore } from "./lib/store";
-import { removeSpeedupSnapshot, saveSpeedupSnapshot } from "./lib/speedup-store";
+import { removeSpeedupSnapshot, saveSpeedupSnapshot, setSpeedupSnapshotSpending } from "./lib/speedup-store";
 import { recognizeSpeedups, validateSpeedupImage } from "./lib/speedup-ocr";
 import { parseSpeedupMinutes, PRIMARY_SPEEDUP_TYPES, SECONDARY_SPEEDUP_TYPES, SPEEDUP_TYPES, speedupDuration, type SpeedupAmounts, type SpeedupSnapshot, type SpeedupType } from "./lib/speedups";
 import { SpeedupStats } from "./speedup-stats";
@@ -58,6 +59,7 @@ export function SpeedupsPage({ active }: { active: boolean }) {
   const [preview, setPreview] = useState<{ file: File; url: string } | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [capturedAt, setCapturedAt] = useState(0);
+  const [spending, setSpending] = useState(false);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState("");
   const [message, setMessage] = useState("");
@@ -68,7 +70,7 @@ export function SpeedupsPage({ active }: { active: boolean }) {
   useEffect(() => () => { controller.current?.abort(); }, []);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview.url); }, [preview]);
 
-  const readScreenshot = useCallback(async (file: File) => {
+  const readScreenshot = useCallback(async (file: File, retry = false) => {
     const invalid = validateSpeedupImage(file);
     if (invalid) { setError(invalid); return; }
     controller.current?.abort();
@@ -76,7 +78,10 @@ export function SpeedupsPage({ active }: { active: boolean }) {
     controller.current = request;
     setPreview({ file, url: URL.createObjectURL(file) });
     setDraft(emptyDraft());
-    setCapturedAt(Date.now());
+    if (!retry) {
+      setCapturedAt(Date.now());
+      setSpending(false);
+    }
     setBusy(true);
     setMessage("");
     setError("");
@@ -114,6 +119,7 @@ export function SpeedupsPage({ active }: { active: boolean }) {
     setProgress("");
     setDraft(null);
     setPreview(null);
+    setSpending(false);
     setError("");
     setMessage("");
   }
@@ -133,10 +139,10 @@ export function SpeedupsPage({ active }: { active: boolean }) {
       if (value === null) { setError(`Enter ${label.toLowerCase()} speedups as a whole number of minutes.`); return; }
       minutes[id] = value;
     }
-    const failure = saveSpeedupSnapshot(minutes as SpeedupAmounts, capturedAt);
+    const failure = saveSpeedupSnapshot(minutes as SpeedupAmounts, capturedAt, spending);
     if (failure) { setError(failure); return; }
     discard();
-    setMessage("Snapshot added. Your current amounts are updated.");
+    setMessage(spending ? "Spending checkpoint added. Current amounts updated; this change is excluded from gains." : "Snapshot added. Your current amounts are updated.");
   }
 
   return <div className="space-y-5">
@@ -169,7 +175,7 @@ export function SpeedupsPage({ active }: { active: boolean }) {
             if (file) void readScreenshot(file);
           }} />
         </div>
-        <p className="text-xs text-muted-foreground">Read on this device. Only the saved amounts and snapshot time sync to your account.</p>
+        <p className="text-xs text-muted-foreground">Read on this device. Saved amounts, snapshot time and spending flags sync to your account.</p>
         {!draft && <Button variant="ghost" className="self-start" onClick={manual}><Pencil />Enter minutes manually</Button>}
         {busy && <div role="status" className="flex items-center gap-2 text-sm"><Loader2 className="size-4 animate-spin" />{progress || "Reading screenshot…"}<Button variant="ghost" size="sm" className="ml-auto" onClick={discard}>Cancel</Button></div>}
         {preview && <details className="group rounded-lg border border-border">
@@ -188,10 +194,17 @@ export function SpeedupsPage({ active }: { active: boolean }) {
             <Input id={`speedup-${id}`} inputMode="numeric" autoComplete="off" value={draft[id]} placeholder="Enter minutes" required
               onChange={event => { setDraft(current => current && ({ ...current, [id]: event.target.value })); setError(""); }} />
           </div>)}
+          <div className="rounded-lg border border-border p-3">
+            <div className="flex items-center justify-between gap-3">
+              <Label htmlFor="speedup-spending">Flag as spending</Label>
+              <Switch id="speedup-spending" checked={spending} onCheckedChange={setSpending} aria-describedby="speedup-spending-help" />
+            </div>
+            <p id="speedup-spending-help" className="mt-2 text-xs text-muted-foreground">Use for a screenshot taken after spending. The change from the previous snapshot is excluded from gains. Future gains start from these amounts. Save a snapshot before spending to keep gains earned since your last upload.</p>
+          </div>
           <div className="flex flex-wrap gap-2">
             <Button type="submit"><Check />Save snapshot</Button>
             <Button type="button" variant="outline" onClick={discard}><X />Discard</Button>
-            {preview && <Button type="button" variant="ghost" onClick={() => void readScreenshot(preview.file)}>Retry recognition</Button>}
+            {preview && <Button type="button" variant="ghost" onClick={() => void readScreenshot(preview.file, true)}>Retry recognition</Button>}
           </div>
         </form>}
       </Card>
@@ -199,15 +212,23 @@ export function SpeedupsPage({ active }: { active: boolean }) {
     <SpeedupStats snapshots={snapshots} />
     <Card className="gap-3 p-5 sm:p-6">
       <h2 className="text-lg font-semibold">Snapshot history</h2>
+      {snapshots.length > 0 && <p id="spending-checkpoint-help" className="text-xs text-muted-foreground">Flag a snapshot taken after spending to exclude its change from Net gain and daily gain. Earlier gains stay; future gains count from the new amounts. Remove the flag to count the change again.</p>}
       {snapshots.length ? <ul aria-label="Speedup snapshot history" className="divide-y divide-border">
         {snapshots.map((snapshot, index) => <li key={snapshot.id} className="flex items-start gap-2 py-2">
           <details className="group min-w-0 flex-1">
             <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2 rounded-md py-2 text-sm [&::-webkit-details-marker]:hidden">
               <time dateTime={new Date(snapshot.capturedAt).toISOString()}>{snapshotTime(snapshot.capturedAt)}</time>
               {index === 0 && <span className="rounded bg-teal-600/10 px-2 py-0.5 text-xs text-teal-700 dark:text-teal-300">Current</span>}
+              {snapshot.spending && <span className="rounded bg-amber-600/10 px-2 py-0.5 text-xs text-amber-700 dark:text-amber-300">Spending checkpoint</span>}
               <ChevronDown className="ml-auto size-4 group-open:rotate-180" />
             </summary>
             <Amounts snapshot={snapshot} previous={snapshots[index + 1]} />
+            <div className="flex items-center justify-between gap-3 border-t border-border py-3">
+              <Label htmlFor={`speedup-spending-${snapshot.id}`}>Flag as spending</Label>
+              <Switch id={`speedup-spending-${snapshot.id}`} checked={!!snapshot.spending}
+                aria-label={`Flag as spending for snapshot from ${snapshotTime(snapshot.capturedAt)}`} aria-describedby="spending-checkpoint-help"
+                onCheckedChange={checked => setSpeedupSnapshotSpending(snapshot.id, checked)} />
+            </div>
           </details>
           <DeleteSnapshot snapshot={snapshot} />
         </li>)}

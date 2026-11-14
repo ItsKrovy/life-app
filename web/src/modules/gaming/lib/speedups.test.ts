@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import { gamingStore, setCommanderNote } from "./store";
 import { emptyPlanner, normalizePlanner } from "./types";
-import { removeSpeedupSnapshot, saveSpeedupSnapshot } from "./speedup-store";
+import { removeSpeedupSnapshot, saveSpeedupSnapshot, setSpeedupSnapshotSpending } from "./speedup-store";
 import { normalizeSpeedupSnapshots, parseSpeedupMinutes, parseSpeedupText, speedupDailyStats, type SpeedupAmounts, type SpeedupSnapshot } from "./speedups";
 
 const sample: SpeedupAmounts = { building: 33107, research: 40815, training: 623188, healing: 55900, universal: 560173 };
@@ -104,5 +104,73 @@ test("each speedup type keeps its own stock, gain and daily average", () => {
     assert.equal(latest.gained, gain, category);
     assert.equal(latest.change, gain, category);
     assert.equal(latest.average, gain, category);
+  }
+});
+
+test("spending flags save and round-trip without changing stock or other planner data", () => {
+  const initial = { ...emptyPlanner(), commanders: [{ id: "sun", name: "Sun Tzu", note: "Keep", startedAt: null, maxedAt: null }] };
+  gamingStore.set(initial);
+  saveSpeedupSnapshot(sample, 1_000, true);
+  const saved = gamingStore.get();
+  const checkpoint = saved.speedups![0];
+  assert.equal(checkpoint.spending, true);
+  assert.deepEqual(normalizePlanner(JSON.parse(JSON.stringify(saved))).speedups, saved.speedups);
+  setSpeedupSnapshotSpending(checkpoint.id, true);
+  setSpeedupSnapshotSpending("missing", true);
+  assert.equal(gamingStore.get(), saved);
+  setSpeedupSnapshotSpending(checkpoint.id, false);
+  assert.equal(gamingStore.get().speedups![0].spending, undefined);
+  assert.equal(gamingStore.get().speedups![0].minutes, checkpoint.minutes);
+  assert.equal(gamingStore.get().commanders, initial.commanders);
+  assert.equal(gamingStore.get().speedups![0].capturedAt, 1_000);
+  assert.deepEqual(normalizeSpeedupSnapshots([{ ...checkpoint, spending: "true" }]), [{ id: checkpoint.id, capturedAt: 1_000, minutes: sample }]);
+});
+
+test("spending checkpoints preserve prior gains and start future gains from the lower stock", () => {
+  const history = [snapshot("start", "2026-11-10T09:00:00Z", 400), snapshot("earned", "2026-11-11T09:00:00Z", 410),
+    { ...snapshot("spent", "2026-11-12T09:00:00Z", 200), spending: true }, snapshot("next", "2026-11-13T09:00:00Z", 210)];
+  const rows = speedupDailyStats(history, "universal");
+  assert.deepEqual(rows.map(row => [row.stock / 1440, row.change / 1440, row.gained / 1440]), [
+    [210, 10, 20], [200, 0, 10], [410, 10, 10], [400, 0, 0],
+  ]);
+  assert.equal(rows[0].average, 20 * 1440 / 3);
+  gamingStore.set({ ...emptyPlanner(), speedups: history });
+  setSpeedupSnapshotSpending("spent", false);
+  assert.equal(speedupDailyStats(gamingStore.get().speedups!, "universal")[0].gained, -190 * 1440);
+  setSpeedupSnapshotSpending("spent", true);
+  assert.equal(speedupDailyStats(gamingStore.get().speedups!, "universal")[0].gained, 20 * 1440);
+  removeSpeedupSnapshot("spent");
+  assert.equal(speedupDailyStats(gamingStore.get().speedups!, "universal")[0].gained, -190 * 1440);
+});
+
+test("same-day earnings survive consecutive spending checkpoints before daily grouping", () => {
+  const history = [snapshot("start", "2026-11-10T08:00:00Z", 400), snapshot("earned", "2026-11-10T09:00:00Z", 410),
+    { ...snapshot("spent", "2026-11-10T10:00:00Z", 200), spending: true },
+    { ...snapshot("spent-again", "2026-11-10T11:00:00Z", 150), spending: true },
+    snapshot("later", "2026-11-10T12:00:00Z", 155), { ...snapshot("last", "2026-11-10T13:00:00Z", 100), spending: true },
+    snapshot("next", "2026-11-13T09:00:00Z", 110)];
+  const rows = speedupDailyStats(history.reverse(), "universal");
+  assert.equal(rows[1].stock, 100 * 1440);
+  assert.equal(rows[1].change, 15 * 1440);
+  assert.equal(rows[1].average, null);
+  assert.equal(rows[0].change, 10 * 1440);
+  assert.equal(rows[0].gained, 25 * 1440);
+  assert.equal(rows[0].average, 25 * 1440 / 3);
+  assert.equal(rows[0].daysSincePrevious, 3);
+});
+
+test("spending excludes the checkpoint change for every category across local midnight", () => {
+  const history: SpeedupSnapshot[] = [
+    { id: "start", capturedAt: Date.parse("2026-11-10T15:57:00Z"), minutes: sample, spending: true },
+    { id: "spent", capturedAt: Date.parse("2026-11-10T15:59:00Z"), minutes: { building: 0, research: 0, training: 0, healing: 0, universal: 0 }, spending: true },
+    { id: "next", capturedAt: Date.parse("2026-11-10T16:01:00Z"), minutes: { building: 60, research: 120, training: 180, healing: 240, universal: 300 } },
+  ];
+  for (const category of ["building", "research", "training", "healing", "universal"] as const) {
+    const rows = speedupDailyStats(history, category);
+    assert.equal(rows[0].date, "2026-11-11");
+    assert.equal(rows[0].gained, history[2].minutes[category]);
+    assert.equal(rows[0].change, history[2].minutes[category]);
+    assert.equal(rows[0].average, history[2].minutes[category]);
+    assert.equal(rows[1].gained, 0);
   }
 });

@@ -54,9 +54,11 @@ test("speedup screenshots are read locally through upload and Ctrl+V, reviewed a
   }
   expect(state.saves).toBe(0);
   await page.getByLabel("Building minutes", { exact: true }).fill("33,108");
+  await page.getByRole("switch", { name: "Flag as spending", exact: true }).check();
   await page.getByRole("button", { name: "Save snapshot", exact: true }).click();
   await expect.poll(() => state.cloud?.speedups?.length).toBe(1);
   expect(state.cloud?.speedups?.[0].minutes).toEqual({ building: 33108, research: 40815, training: 623188, healing: 55900, universal: 560173 });
+  expect(state.cloud?.speedups?.[0].spending).toBe(true);
   expect(state.cloud?.commanders[0].note).toBe("Keep this");
   expect(JSON.stringify(state.cloud)).not.toMatch(/data:image|\.png|base64/);
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
@@ -66,6 +68,7 @@ test("speedup screenshots are read locally through upload and Ctrl+V, reviewed a
   }, readFileSync(screenshot).toString("base64"));
   await page.keyboard.press("Control+V");
   await expect(page.getByLabel("Building minutes", { exact: true })).toHaveValue("33107", { timeout: 60_000 });
+  await expect(page.getByRole("switch", { name: "Flag as spending", exact: true })).not.toBeChecked();
   await page.getByRole("tab", { name: "Commanders", exact: true }).click();
   await page.getByRole("tab", { name: "Speedups", exact: true }).click();
   await expect(page.getByLabel("Building minutes", { exact: true })).toHaveValue("33107");
@@ -75,6 +78,59 @@ test("speedup screenshots are read locally through upload and Ctrl+V, reviewed a
   await page.getByRole("tab", { name: "Speedups", exact: true }).click();
   await expect(page.getByRole("list", { name: "Speedup snapshot history" }).getByRole("listitem")).toHaveCount(1);
   expect(state.saves).toBe(beforeReload);
+  expect(errors).toEqual([]);
+});
+
+test("spending checkpoints keep earned gains, sync flags and resume counting from the new inventory", async ({ page, context }) => {
+  const amounts = (trainingDays: number) => ({ building: 0, research: 0, training: trainingDays * 1440, healing: 0, universal: 0 });
+  const state = await mockPlanner(page, context, { version: 1, updatedAt: "2026-11-11T09:00:00Z", commanders: [], speedups: [
+    { id: "earned", capturedAt: Date.parse("2026-11-11T09:00:00Z"), minutes: amounts(410) },
+    { id: "start", capturedAt: Date.parse("2026-11-10T09:00:00Z"), minutes: amounts(400) },
+  ] });
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await page.clock.install({ time: new Date("2026-11-12T09:00:00Z") });
+  await page.goto("/gaming");
+  await page.getByRole("tab", { name: "Speedups", exact: true }).click();
+  await page.getByRole("button", { name: "Enter minutes manually", exact: true }).click();
+  for (const type of ["Building", "Research", "Healing", "Universal"]) await page.getByLabel(`${type} minutes`, { exact: true }).fill("0");
+  await page.getByLabel("Training minutes", { exact: true }).fill(String(200 * 1440));
+  await page.getByRole("switch", { name: "Flag as spending", exact: true }).check();
+  await page.getByRole("button", { name: "Save snapshot", exact: true }).click();
+  const summary = page.getByRole("region", { name: "Training", exact: true });
+  const table = page.getByRole("table", { name: "Daily speedup statistics", exact: true });
+  await expect(summary.locator("dd")).toHaveText(["+10d", "5d / day", "400d"]);
+  await expect(table.getByRole("row").filter({ hasText: "2026-11-12" }).getByRole("cell")).toHaveText(["2026-11-12", "200d288,000 min", "0m", "+10d", "5d / day"]);
+  await expect.poll(() => state.cloud?.speedups?.[0].spending).toBe(true);
+  await page.reload();
+  await page.getByRole("tab", { name: "Speedups", exact: true }).click();
+  const newest = page.getByRole("list", { name: "Speedup snapshot history" }).getByRole("listitem").first();
+  await expect(newest).toContainText("Spending checkpoint");
+  await newest.locator("summary").click();
+  await newest.getByRole("switch").uncheck();
+  await expect(summary.locator("dd")).toHaveText(["−200d", "−100d / day", "400d"]);
+  await expect.poll(() => state.cloud?.speedups?.[0].spending).toBeUndefined();
+  const savesBeforeRefresh = state.saves;
+  await page.getByRole("button", { name: "Enter minutes manually", exact: true }).click();
+  await page.getByLabel("Training minutes", { exact: true }).fill("123");
+  await page.getByRole("switch", { name: "Flag as spending", exact: true }).check();
+  state.cloud = { ...state.cloud!, updatedAt: "2026-11-13T09:00:00Z", speedups: [
+    { id: "next", capturedAt: Date.parse("2026-11-13T09:00:00Z"), minutes: amounts(210) },
+    ...state.cloud!.speedups!.map(snapshot => snapshot.id === "earned" || snapshot.id === "start" ? snapshot : { ...snapshot, spending: true }),
+  ] };
+  await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+  await expect(summary.locator("dd")).toHaveText(["+20d", "6.67d / day", "400d"]);
+  await expect(table.getByRole("row").filter({ hasText: "2026-11-13" }).getByRole("cell")).toHaveText(["2026-11-13", "210d302,400 min", "+10d", "+20d", "6.67d / day"]);
+  await expect(page.getByLabel("Training minutes", { exact: true })).toHaveValue("123");
+  await expect(page.getByRole("switch", { name: "Flag as spending", exact: true })).toBeChecked();
+  await page.waitForTimeout(5_200);
+  expect(state.saves).toBe(savesBeforeRefresh);
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  }
+  await page.getByRole("button", { name: "Discard", exact: true }).click();
+  await page.screenshot({ path: "/tmp/agent-browser/speedup-spending-checkpoint.png", fullPage: true });
   expect(errors).toEqual([]);
 });
 

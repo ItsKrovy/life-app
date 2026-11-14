@@ -35,7 +35,7 @@ const columns: ColumnDef<Features, SpeedupDay>[] = [
   { accessorKey: "stock", sortFn: "basic", header: ({ column }) => <SortHeader column={column}>Stock</SortHeader>, cell: ({ row }) => <div className="whitespace-nowrap tabular-nums">
     {speedupDuration(row.original.stock)}<p className="mt-1 text-xs text-muted-foreground">{row.original.stock.toLocaleString()} min</p>
   </div> },
-  { accessorKey: "change", sortFn: "basic", header: ({ column }) => <SortHeader column={column}>Change</SortHeader>, cell: ({ row }) => <div className="whitespace-nowrap tabular-nums">
+  { accessorKey: "change", sortFn: "basic", header: ({ column }) => <SortHeader column={column}>Daily gain</SortHeader>, cell: ({ row }) => <div className="whitespace-nowrap tabular-nums">
     {row.original.baseline && !row.original.change ? "—" : signedDuration(row.original.change)}
     {row.original.daysSincePrevious > 1 && <p className="mt-1 text-xs text-muted-foreground">over {row.original.daysSincePrevious} days</p>}
   </div> },
@@ -50,7 +50,7 @@ function DailyTable({ days }: { days: SpeedupDay[] }) {
   return <div className="min-w-0 space-y-3">
     <div className="overflow-hidden rounded-lg border border-border">
       <Table aria-label="Daily speedup statistics">
-        <TableCaption className="sr-only">Speedup stock, net change and daily average by date</TableCaption>
+        <TableCaption className="sr-only">Speedup stock, daily gain and daily average by date, excluding spending checkpoints</TableCaption>
         <TableHeader>{table.getHeaderGroups().map(group => <TableRow key={group.id}>
           {group.headers.map(header => <TableHead key={header.id} aria-sort={header.column.getIsSorted() === "asc" ? "ascending" : header.column.getIsSorted() === "desc" ? "descending" : "none"}>
             {header.isPlaceholder ? null : <table.FlexRender header={header} />}
@@ -77,7 +77,7 @@ export function SpeedupStats({ snapshots }: { snapshots: SpeedupSnapshot[] }) {
   const selected = stats.find(type => type.id === category)!;
   const first = snapshots.at(-1);
   return <Card className="min-w-0 gap-4 p-5 sm:p-6">
-    <div><h2 className="text-lg font-semibold">Daily speedup stats</h2><p className="mt-1 text-xs text-muted-foreground">Gains and averages are separate for each type. Starting stock is excluded.</p></div>
+    <div><h2 className="text-lg font-semibold">Daily speedup stats</h2><p className="mt-1 text-xs text-muted-foreground">Gains and averages are separate for each type. Starting stock and changes flagged as spending are excluded.</p></div>
     <div className="grid gap-3 sm:grid-cols-3">
       {PRIMARY_SPEEDUP_TYPES.map(({ id, label }) => {
         const latest = stats.find(type => type.id === id)!.days[0];
@@ -102,6 +102,6 @@ export function SpeedupStats({ snapshots }: { snapshots: SpeedupSnapshot[] }) {
       </div>
     </div>
     <DailyTable key={category} days={selected.days} />
-    <p className="text-xs leading-relaxed text-muted-foreground">Dates use {DEFAULT_TIME_ZONE}. The first snapshot is your baseline; each date shows its last snapshot. Average = (stock − starting stock) ÷ calendar days since the start. Changes are net: using speedups reduces them. Missing dates are not estimated.</p>
+    <p className="text-xs leading-relaxed text-muted-foreground">Dates use {DEFAULT_TIME_ZONE}. Each date shows its last stock and gains since the previous recorded date. Spending checkpoints update stock without adding or subtracting gains; the next snapshot counts from those amounts. Average = Net gain ÷ calendar days since the start. Unflagged spending still reduces gains. Missing dates are not estimated.</p>
   </Card>;
 }

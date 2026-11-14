@@ -10,8 +10,8 @@ document consumer or writer; mobile browsers use the same module.
 
 Open **Speedups** and upload, drop or paste a PNG, JPEG or WebP screenshot with
 Ctrl+V / Cmd+V. The English **Speedup Type / Total Duration** table is supported.
-Images stay on the device; only reviewed minute totals and snapshot timestamps
-are saved. Missing values remain blank, and manual entry is available. New
+Images stay on the device; only reviewed minute totals, snapshot timestamps and
+spending flags are saved. Missing values remain blank, and manual entry is available. New
 snapshots record absolute stock, rather than adding stock to previous totals.
 Deleting the newest snapshot restores the preceding current inventory.
 
@@ -29,9 +29,18 @@ URL together when upgrading OCR dependencies.
 
 ## Daily statistics
 
-The first recorded snapshot is the starting inventory. Gains are net stock
-changes, so speedups used appear as decreases; screenshots alone cannot measure
-gross earnings. Each observed date in Asia/Ulaanbaatar uses its final snapshot.
+The first recorded snapshot is the starting inventory. After spending speedups,
+upload the new totals and turn on **Flag as spending** during review, or expand
+the saved snapshot in history and turn on its flag. This checkpoint updates
+inventory but excludes the entire change from the previous snapshot from Net
+gain, daily gain and averages. Earlier gains remain, and subsequent gains count
+from the checkpoint's new stock. Removing the flag counts that change again.
+Save a snapshot before spending if you want to retain gains earned since your
+last upload; a screenshot alone cannot separate earning from spending.
+
+Gains accumulate between every pair of snapshots before grouping by date, so
+same-day gains before and after spending are retained. Unflagged spending still
+appears as a decrease. Each observed date in Asia/Ulaanbaatar uses its final stock.
 The earliest snapshot remains the baseline even when more snapshots are added
 on the starting day. Unobserved dates are not filled with invented values.
 
@@ -41,10 +50,10 @@ are never combined into one total.
 
 The shadcn data table uses TanStack Table for sorting and pagination, and filters
 by individual category, starting with training. For each date it shows stock,
-change since the previous observed date, net gain since the starting snapshot,
+gain since the previous observed date, Net gain since the starting snapshot,
 and average daily gain:
 
-`(latest stock − starting stock) / calendar days since the starting date`
+`Net gain excluding spending checkpoints / calendar days since the starting date`
 
 For example, 400 days at the start and 410 the following day produces 10 days
 gained and an average of 10 days per day. With no elapsed calendar day, the
