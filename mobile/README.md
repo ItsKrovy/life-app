@@ -158,9 +158,11 @@ Replaces MacroDroid’s `POST /api` with the app itself — no third-party app:
 
 Set it up in **Settings → Bank SMS relay**: review **Allowed senders**, toggle on, grant SMS access when prompted, paste the server’s `SMS_SECRET` (the same value MacroDroid uses), and save. `SMS_SECRET` is stored in EncryptedSharedPreferences, never in the APK or BuildConfig.
 
-The sender list defaults to `132525, GolomtBank` on both new installs and upgrades. Enter numbers or alphanumeric sender IDs separated by commas, semicolons, or new lines, then tap **Save senders**. Matching uses the full sender, ignoring case, spaces, and punctuation; it never uses substring or phone-number suffix matching. An empty list blocks all SMS uploads. Add `137004` explicitly if you want electricity replies relayed too.
+The sender list defaults to `TDB` when no list has been saved. Existing saved lists survive upgrades: when switching from Golomt, replace the old bank entries with `TDB` and tap **Save senders**. Retain `137004` if you already relay electricity replies. Enter numbers or alphanumeric sender IDs separated by commas, semicolons, or new lines. Matching uses the full sender, ignoring case, spaces, and punctuation; it never uses substring or phone-number suffix matching. An empty list blocks all SMS uploads.
 
 This list is device-local consent, like the relay toggle: it is not stored in shared documents or published over Pusher. Web and desktop continue receiving the existing persisted document changes and compact expense events for allowed SMS. The web's bank sender setting remains a preference for **Refresh balance**; it cannot expand the phone's allowlist. Inbox selection and the final balance-refresh upload both check the local list. Any separate MacroDroid relay still needs its own sender filter.
+
+TDB's Latin-script `dansand … orlogo` / `dansnaas -… zarlaga` receipts are supported for automatic relay and **Refresh balance**, alongside the older Golomt English format. See [TDB bank switch](../web/docs/tdb-bank-sms.md) for account cutover and manual classification.
 
 ## Package
 

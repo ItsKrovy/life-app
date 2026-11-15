@@ -144,7 +144,7 @@ export interface AppSettings {
    */
   trackingEnabled?: boolean
   /**
-   * Bank SMS sender to read on “Refresh balance” (name or number, e.g. GOLOMT).
+   * Bank SMS sender to read on “Refresh balance” (name or number, e.g. TDB).
    * The phone matches inbox address against this string.
    */
   smsSender?: string

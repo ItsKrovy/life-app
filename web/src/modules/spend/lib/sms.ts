@@ -63,9 +63,14 @@ function parseMoney(raw: string): number {
   return Number(raw.replace(/,/g, ""));
 }
 
-/** FNV-1a so identical MacroDroid retries share a stable expense key. */
-export function smsKeyFromMessage(message: string): string {
-  const text = message.trim();
+/** TDB omits time/remarks; receive time distinguishes identical same-day receipts. */
+export function smsKeyFromMessage(message: string, timestamp?: string): string {
+  let text = message.trim();
+  const received = timestamp ? new Date(/^\d{13}$/.test(timestamp) ? Number(timestamp) : timestamp) : null;
+  if (/^TDB:/i.test(text) && received && Number.isFinite(received.getTime())) {
+    text += `\n${received.toISOString()}`;
+  }
+  // FNV-1a keeps retries stable and preserves existing Golomt keys.
   let hash = 2166136261;
   for (let i = 0; i < text.length; i++) {
     hash ^= text.charCodeAt(i);
@@ -75,16 +80,34 @@ export function smsKeyFromMessage(message: string): string {
 }
 
 export function isDebitMessage(message: string): boolean {
-  return /has been debited/i.test(message);
+  return /has been debited/i.test(message) || parseTdbMessage(message)?.credited === false;
 }
 
 export function isCreditMessage(message: string): boolean {
-  return /has been credited/i.test(message);
+  return /has been credited/i.test(message) || parseTdbMessage(message)?.credited === true;
 }
 
 type ParsedBankSms = ParsedDebit & { credited: boolean };
 
+function parseTdbMessage(text: string): ParsedBankSms | null {
+  const match = text.trim().match(
+    /^TDB:\s*Tanii\s+\d+\s+(dansand|dansnaas)\s+(-?)((?:\d{1,3}(?:,\d{3})+|\d+)\.\d{2})\s+MNT\s+(orlogo|zarlaga)\s+hiigdej\s+bolomjit\s+uldegdel\s+((?:\d{1,3}(?:,\d{3})+|\d+)\.\d{2})\s+bolloo\.\s*(\d{2})\.(\d{2})\.(\d{2})\.?$/i,
+  );
+  if (!match) return null;
+  const credited = match[1]!.toLowerCase() === "dansand";
+  if (credited ? match[2] !== "" || match[4]!.toLowerCase() !== "orlogo"
+    : match[2] !== "-" || match[4]!.toLowerCase() !== "zarlaga") return null;
+  const amount = parseMoney(match[3]!);
+  const balance = parseMoney(match[5]!);
+  const date = `20${match[8]}-${match[6]}-${match[7]}`;
+  if (!Number.isFinite(amount) || amount <= 0 || !Number.isFinite(balance) || !validBankDate(date)) return null;
+  // This template supplies no merchant/transfer/salary remarks. Leave them empty
+  // so classification rules cannot infer information the bank did not send.
+  return { amount, balance, date, remarks: "", credited };
+}
+
 function parseBankMessage(text: string): ParsedBankSms | null {
+  if (/^\s*TDB:/i.test(text)) return parseTdbMessage(text);
   const match = text.match(
     /has been (debited|credited) with\s+([\d,]+\.\d{2}).*?Date:\s*(\d{4}-\d{2}-\d{2}).*?Remarks:\s*(.+?)\s*Balance:\s*([\d,]+\.\d{2})/is,
   );
@@ -234,8 +257,8 @@ export function applyDebitSms(
   message: string,
   now = new Date(),
   bill?: BillMatch | null,
+  smsKey = smsKeyFromMessage(message),
 ): ApplyDebitSmsResult {
-  const smsKey = smsKeyFromMessage(message);
   if (smsKeyAlreadySeen(data, smsKey)) {
     return {
       data,
@@ -281,7 +304,7 @@ export function applyDebitSms(
   // same amount must not swallow that SMS.
   const transfer = !matchedBill && transferRemarks;
   const loanPayment = !matchedBill?.essential && loanRemarks;
-  if (!transfer && !loanPayment) {
+  if (!transfer && !loanPayment && parsed.remarks.trim()) {
     const reserved = findUnlinkedReserved(data.expenses, parsed, matchedBill);
     if (reserved) {
       const patched = { ...reserved, smsKey };
@@ -366,8 +389,8 @@ export function applyGoogleCreditSms(
   parsed: ParsedDebit,
   message: string,
   now = new Date(),
+  smsKey = smsKeyFromMessage(message),
 ): ApplySmsResult {
-  const smsKey = smsKeyFromMessage(message);
   if (smsKeyAlreadySeen(data, smsKey)) {
     return {
       data,
@@ -426,8 +449,8 @@ export function applyCreditSms(
   parsed: ParsedDebit,
   message: string,
   now = new Date(),
+  smsKey = smsKeyFromMessage(message),
 ): ApplySmsResult {
-  const smsKey = smsKeyFromMessage(message);
   if (smsKeyAlreadySeen(data, smsKey)) {
     return {
       data,
@@ -465,6 +488,7 @@ function applySmsToBudget(
   message: string,
   now = new Date(),
   bill?: BillMatch | null,
+  smsKey = smsKeyFromMessage(message),
 ): ApplySmsResult {
   if (isCreditMessage(message)) {
     const parsed = parseCredit(message);
@@ -472,9 +496,9 @@ function applySmsToBudget(
       return { data, expense: null, duplicate: false, skipped: "unparsed" };
     }
     if (isGoogleCreditRemarks(parsed.remarks)) {
-      return applyGoogleCreditSms(data, parsed, message, now);
+      return applyGoogleCreditSms(data, parsed, message, now, smsKey);
     }
-    return applyCreditSms(data, parsed, message, now);
+    return applyCreditSms(data, parsed, message, now, smsKey);
   }
 
   if (!isDebitMessage(message)) {
@@ -485,7 +509,7 @@ function applySmsToBudget(
   if (!parsed) {
     return { data, expense: null, duplicate: false, skipped: "unparsed" };
   }
-  return applyDebitSms(data, parsed, message, now, bill);
+  return applyDebitSms(data, parsed, message, now, bill, smsKey);
 }
 
 /** Record all bank money movements independently of spending/cycle tracking. */
@@ -499,7 +523,7 @@ export function applySms(
 ): ApplySmsResult {
   const parsed = parseBankMessage(message);
   if (!parsed) return applySmsToBudget(data, message, now, bill);
-  const id = smsKeyFromMessage(message);
+  const id = smsKeyFromMessage(message, timestamp);
   if (smsKeyAlreadySeen(data, id)) return { data, expense: findExpenseBySmsKey(data, id) ?? null, duplicate: true };
   const suppliedTime = timestamp ? new Date(/^\d{13}$/.test(timestamp) ? Number(timestamp) : timestamp) : null;
   const transaction: BankTransaction = {
@@ -512,7 +536,7 @@ export function applySms(
   const latest = data.bankTransactions?.[0];
   // A delayed relay may fill history, but must not reset the live budget to an old SMS.
   const historical = latest && compareBankTransactions(transaction, latest) < 0;
-  const result: ApplySmsResult = historical ? { data, expense: null, duplicate: false } : applySmsToBudget(data, message, now, bill);
+  const result: ApplySmsResult = historical ? { data, expense: null, duplicate: false } : applySmsToBudget(data, message, now, bill, id);
   const bankTransactions = [transaction, ...(data.bankTransactions ?? [])].sort((a, b) => compareBankTransactions(b, a));
   return { ...result, transaction, data: { ...result.data, bankTransactions,
     dailyBalances: refreshDailyBalances(bankTransactions, data.dailyBalances ?? [], receivedAt.toISOString()) } };

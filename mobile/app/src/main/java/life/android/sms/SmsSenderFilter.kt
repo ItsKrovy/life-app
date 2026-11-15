@@ -2,7 +2,7 @@ package life.android.sms
 
 /** Device-local consent for SMS uploads, independent of the web's balance preference. */
 object SmsSenderFilter {
-    const val DEFAULT_SENDERS = "132525, GolomtBank"
+    const val DEFAULT_SENDERS = "TDB"
 
     fun isAllowed(address: String?, allowedSenders: String): Boolean {
         val sender = normalize(address.orEmpty())

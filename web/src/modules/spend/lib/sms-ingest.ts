@@ -63,7 +63,7 @@ export async function ingestBankSms(
   if (parsedDebit && subscriptions.bills.some((bill) => bill.currency && bill.currency !== "MNT")) {
     subscriptions = await projectSubscriptions(subscriptions);
   }
-  const bill = parsedDebit
+  const bill = parsedDebit?.remarks.trim()
     ? matchBillCharge(
         subscriptions,
         parsedDebit.remarks,
@@ -118,14 +118,14 @@ export async function ingestBankSms(
   }
 
   if (result.skipped === "not_debit") {
-    await logSmsIngest(current, result, message, now, "skipped");
+    await logSmsIngest(current, result, message, now, "skipped", body.timestamp);
     return {
       status: 200,
       json: { ok: false, skipped: "not a debit" },
     };
   }
   if (result.skipped === "unparsed" && !result.transaction) {
-    await logSmsIngest(current, result, message, now, "skipped");
+    await logSmsIngest(current, result, message, now, "skipped", body.timestamp);
     return {
       status: 200,
       json: { ok: false, skipped: "unparsed" },
@@ -150,6 +150,7 @@ export async function ingestBankSms(
     message,
     now,
     result.duplicate ? "duplicate" : result.transaction ? "ok" : result.skipped ? "skipped" : "ok",
+    body.timestamp,
   );
 
   const snap = survivalSnapshot(result.data.revenue, result.data.expenses, now);
@@ -181,6 +182,7 @@ async function logSmsIngest(
   message: string,
   now: Date,
   outcome: "ok" | "duplicate" | "skipped",
+  timestamp?: string,
 ): Promise<void> {
   try {
     const at = now.toISOString();
@@ -198,7 +200,7 @@ async function logSmsIngest(
     entries.push(
       smsActionLog({
         at,
-        smsKey: smsKeyFromMessage(message),
+        smsKey: smsKeyFromMessage(message, timestamp),
         cycleId: liveCycleId(result.data) ?? liveCycleId(previous),
         outcome,
         skipped: result.skipped ?? null,

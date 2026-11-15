@@ -7,11 +7,17 @@ data class InboxSms(
 )
 
 object SmsMatch {
+    private val tdbReceipt = Regex(
+        """^TDB:\s*Tanii\s+\d+\s+(?:dansand\s+[\d,.]+\s+MNT\s+orlogo|dansnaas\s+-[\d,.]+\s+MNT\s+zarlaga)\s+hiigdej\s+bolomjit\s+uldegdel\s+[\d,.]+\s+bolloo\.\s*\d{2}\.\d{2}\.\d{2}\.?$""",
+        RegexOption.IGNORE_CASE,
+    )
+
     fun looksLikeBank(body: String): Boolean {
         val text = body.trim()
         if (text.isEmpty()) return false
         return text.contains("has been debited", ignoreCase = true) ||
-            text.contains("has been credited", ignoreCase = true)
+            text.contains("has been credited", ignoreCase = true) ||
+            tdbReceipt.matches(text)
     }
 
     fun senderMatches(address: String, filter: String): Boolean {

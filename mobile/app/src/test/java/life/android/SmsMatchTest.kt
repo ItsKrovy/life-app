@@ -34,6 +34,24 @@ class SmsMatchTest {
         assertFalse(SmsMatch.looksLikeBank("  "))
     }
 
+    private val tdbCredit = InboxSms("TDB",
+        "TDB: Tanii 4000000000 dansand 56,000.00 MNT orlogo hiigdej bolomjit uldegdel 56,000.00 bolloo. 11.15.26", 5)
+    private val tdbDebit = InboxSms("TDB",
+        "TDB: Tanii 4000000000 dansnaas -5,000.00 MNT zarlaga hiigdej bolomjit uldegdel 50,950.00 bolloo. 11.15.26", 6)
+
+    @Test
+    fun detectsTdbReceiptsAndSelectsThemForBalanceRefresh() {
+        assertTrue(SmsMatch.looksLikeBank(tdbCredit.body))
+        assertTrue(SmsMatch.looksLikeBank(tdbDebit.body))
+        assertTrue(SmsMatch.looksLikeBank(tdbDebit.body.replace(" MNT ", "\nMNT ")))
+        assertFalse(SmsMatch.looksLikeBank("TDB: Your OTP is 123456"))
+        val rows = listOf(tdbDebit.copy(body = "TDB: Your OTP is 123456", dateMillis = 7), tdbDebit, tdbCredit, debit)
+        assertEquals(tdbDebit, SmsMatch.pickLatest(rows, "TDB", "TDB"))
+        assertEquals(tdbDebit, SmsMatch.pickLatest(rows, "", "TDB"))
+        assertEquals(debit, SmsMatch.pickLatest(rows, "TDB", "GOLOMT"))
+        assertNull(SmsMatch.pickLatest(listOf(tdbDebit), "TDB", "GOLOMT"))
+    }
+
     @Test
     fun senderMatchIsLoose() {
         assertTrue(SmsMatch.senderMatches("GOLOMT", "golomt"))

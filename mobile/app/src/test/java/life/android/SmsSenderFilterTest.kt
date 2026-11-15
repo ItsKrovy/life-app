@@ -9,8 +9,11 @@ class SmsSenderFilterTest {
     @Test
     fun defaultsAllowOnlyTheRequestedSenders() {
         val allowed = SmsSenderFilter.DEFAULT_SENDERS
-        assertTrue(SmsSenderFilter.isAllowed("132525", allowed))
-        assertTrue(SmsSenderFilter.isAllowed("GolomtBank", allowed))
+        assertTrue(SmsSenderFilter.isAllowed("TDB", allowed))
+        assertTrue(SmsSenderFilter.isAllowed("tdb", allowed))
+        assertFalse(SmsSenderFilter.isAllowed("132525", allowed))
+        assertFalse(SmsSenderFilter.isAllowed("GolomtBank", allowed))
+        assertFalse(SmsSenderFilter.isAllowed("TDBPromo", allowed))
         assertFalse(SmsSenderFilter.isAllowed("137004", allowed))
         assertFalse(SmsSenderFilter.isAllowed("Friend", allowed))
     }

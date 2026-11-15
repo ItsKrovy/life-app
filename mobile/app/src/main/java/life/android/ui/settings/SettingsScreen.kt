@@ -271,7 +271,7 @@ fun SettingsScreen(
                 onValueChange = { smsSenders = it },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("Allowed senders") },
-                placeholder = { Text("132525, GolomtBank") },
+                placeholder = { Text("TDB") },
                 minLines = 2,
                 maxLines = 4,
                 shape = RoundedCornerShape(14.dp),

@@ -169,6 +169,35 @@ test('SMS ingestion and the morning snapshot persist atomically through real Pos
       message: positive.message.replace('6932MNT', '9000MNT') }, received)
     assert.equal(staleReply.json.updatedBill, false)
     assert.equal((await readSubscriptionsData()).bills.find(b => b.id === electric.id)?.amount, 6932)
+    // TDB's remark-free format must use the same durable ingest path, but must
+    // not settle an essential bill solely because its amount happens to match.
+    const tdbTime = nowInTimeZone('Asia/Ulaanbaatar', new Date('2026-11-15T05:00:00Z'))
+    await saveDocument('spend/data.json', { data: { ...spend,
+      revenue: { ...spend.revenue, endDate: '2026-11-23' } } })
+    await saveDocument('subscriptions/data.json', { data: { ...createDefaultSubscriptionsData(),
+      bills: [{ ...bill, id: 'tdb-phone', name: 'Phone', amount: 5_000, remarks: '', essential: true,
+        nextDue: '2026-11-15', anchorDay: 15 }] } })
+    const tdbCredit = { sender: 'TDB', timestamp: '2026-11-15T04:00:00Z',
+      message: 'TDB: Tanii 4000000000 dansand 56,000.00 MNT orlogo hiigdej bolomjit uldegdel 56,000.00 bolloo. 11.15.26' }
+    const tdbCopies = await Promise.all([ingestIncomingSms(tdbCredit, tdbTime), ingestIncomingSms(tdbCredit, tdbTime)])
+    assert.ok(tdbCopies.every(result => result.json.ok))
+    assert.equal(tdbCopies.filter(result => result.json.duplicate).length, 1)
+    const tdbDebit = { sender: 'TDB', timestamp: '2026-11-15T05:00:00Z',
+      message: 'TDB: Tanii 4000000000 dansnaas -5,000.00 MNT zarlaga hiigdej bolomjit uldegdel 50,950.00 bolloo. 11.15.26' }
+    const tdbResult = await ingestIncomingSms(tdbDebit, tdbTime)
+    assert.equal(tdbResult.json.ok, true)
+    assert.equal(tdbResult.json.amount, 5_000)
+    assert.equal(tdbResult.json.direction, 'expense')
+    assert.equal((await ingestIncomingSms(tdbDebit, tdbTime)).json.duplicate, true)
+    const tdbSaved = await loadSpendData()
+    assert.equal(tdbSaved.bankTransactions?.length, 2)
+    assert.equal(tdbSaved.expenses.length, 1)
+    assert.equal(tdbSaved.expenses[0]?.category, 'other')
+    assert.equal(tdbSaved.expenses[0]?.billId, undefined)
+    assert.equal(tdbSaved.dailyBalances?.[0]?.balance, 50_950)
+    assert.equal(tdbSaved.archives.length, 0)
+    assert.equal((await readSubscriptionsData()).payments.length, 0)
+    assert.equal(buildMobileSnapshot({ spend: tdbSaved, now: tdbTime }).spend.transactions.length, 2)
   } finally {
     if (connected) {
       await getDb().$client.end({ timeout: 1 })

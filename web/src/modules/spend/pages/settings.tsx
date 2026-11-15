@@ -359,7 +359,7 @@ export function SettingsPage() {
             rebalances remaining, the daily limit, and recovery days. Keep
             listening must be on. Set the sender if the inbox has more than
             one bank thread — name or number as it appears on the phone
-            (e.g. GOLOMT).
+            (e.g. TDB).
           </p>
           <p className="muted settings-desc">
             Current sender:{' '}
@@ -370,7 +370,7 @@ export function SettingsPage() {
             <input
               id="smsSender"
               type="text"
-              placeholder="e.g. GOLOMT or 4336"
+              placeholder="e.g. TDB"
               value={smsSender}
               onChange={(e) => setSmsSenderDraft(e.target.value)}
             />
