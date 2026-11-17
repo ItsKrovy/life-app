@@ -3,7 +3,6 @@
  */
 import { mergeAppData } from "./merge";
 import { createDefaultAppData, type AppData, type Expense } from "../types";
-import { collectSelfTax, resolveSelfTax, selfTaxOnAmount } from "./selfTax";
 
 function expense(
   partial: Partial<Expense> & Pick<Expense, "id" | "amount">,
@@ -19,11 +18,9 @@ function expense(
 }
 
 function withExpense(data: AppData, e: Expense): AppData {
-  const selfTax = collectSelfTax(resolveSelfTax(data.selfTax), e.amount);
   return {
     ...data,
     expenses: [e, ...data.expenses],
-    selfTax,
     updatedAt: e.createdAt,
   };
 }
@@ -49,8 +46,7 @@ const combined = mergeAppData({
 });
 
 const ids = combined.expenses.map((e) => e.id).sort();
-const expectedAccrued =
-  selfTaxOnAmount(1000) + selfTaxOnAmount(1500);
+const expectedAccrued = 0;
 
 const deletedLocal: AppData = {
   ...base,
@@ -113,7 +109,7 @@ const checks: Array<[string, boolean]> = [
   ["keeps phone expense", ids.includes("phone")],
   ["keeps pc expense", ids.includes("pc")],
   ["no duplicate ids", combined.expenses.length === 2],
-  ["accrued is sum of both taxes", combined.selfTax.accrued === expectedAccrued],
+  ["merging expenses does not accrue self-tax", combined.selfTax.accrued === expectedAccrued],
   ["delete drops gone", !afterDeleteIds.has("gone")],
   ["delete keeps local leftover", afterDeleteIds.has("keep")],
   ["delete keeps remote add", afterDeleteIds.has("new")],
@@ -121,7 +117,7 @@ const checks: Array<[string, boolean]> = [
   ["both edits stay one row", bothEdited.expenses.length === 1],
   ["no-base still unions both", noBase.expenses.length === 2],
   [
-    "no-base accrued includes both taxes",
+    "no-base merge has no self-tax",
     noBase.selfTax.accrued === expectedAccrued,
   ],
 ];

@@ -30,7 +30,7 @@ test('fees accumulate once as each new SMS reveals them, without becoming expens
   assert.equal(second.data.missingAmounts, 150)
   assert.equal(third.data.missingAmounts, 350)
   assert.equal(third.data.expenses.length, 3)
-  assert.equal(third.data.selfTax.accrued, 5_700)
+  assert.equal(third.data.selfTax.accrued, 0)
   assert.equal(survivalSnapshot(third.data.revenue, third.data.expenses, now).remaining, 61_650)
   assert.equal(applySms(third.data, firstMessage, now).data.missingAmounts, 350)
   assert.equal(applySms(third.data, sms(8_000, 53_650), now).data.missingAmounts, 350)
@@ -64,7 +64,7 @@ test('previously logged reserved bills and self-tax payments are not deducted tw
   const taxable = createDefaultAppData()
   taxable.selfTax.accrued = 10_000
   const taxAtStart = applyNewBalance(taxable, {
-    amount: 100_000, endDate: '2026-09-30', saveThisMonth: false, paySelfTax: true, now,
+    amount: 100_000, endDate: '2026-09-30', saveThisMonth: false, now,
   })
   assert.equal(applySms(taxAtStart, sms(10_000, 89_950, 'OORIIN DANS KHOOR'), now).data.missingAmounts, 50)
 })
@@ -107,10 +107,10 @@ test('legacy JSON defaults to zero; snapshots and realtime carry the saved count
   assert.equal(buildRealtimePayload(snapshot).spend.missingAmounts, 350)
 })
 
-test('retired precision achievements are removed from existing saved summaries', () => {
+test('retired precision and self-tax achievements are removed from saved summaries', () => {
   const cache = buildLifetimeCache(cycle(), now)
-  cache.summary.achievements.push(...['no-impulse', 'budget-aware', 'precision-landing'].map(id => ({ ...cache.summary.achievements[0]!, id })))
+  cache.summary.achievements.push(...['no-impulse', 'budget-aware', 'precision-landing', 'tax-collector', 'pot-sweeper', 'tax-engine', 'surplus-pot-combo'].map(id => ({ ...cache.summary.achievements[0]!, id })))
   const parsed = parseLifetimeCache(cache)!
-  assert.equal(parsed.summary.achievements.length, 147)
-  assert.equal(parsed.summary.achievements.some(item => ['no-impulse', 'budget-aware', 'precision-landing'].includes(item.id)), false)
+  assert.equal(parsed.summary.achievements.length, 127)
+  assert.equal(parsed.summary.achievements.some(item => ['no-impulse', 'budget-aware', 'precision-landing', 'tax-collector', 'pot-sweeper', 'tax-engine', 'surplus-pot-combo'].includes(item.id)), false)
 })

@@ -1,5 +1,4 @@
 import {
-  mergeAdditiveNumber,
   mergeById,
   newerSide,
   pickScalar,
@@ -10,11 +9,9 @@ import {
   type Budget,
   type Expense,
   type RevenueConfig,
-  type SelfTax,
   getSpendCategories,
 } from "../types";
 import { normalizeAppData, touch } from "./appData";
-import { isTaxableExpense, selfTaxOnAmount } from "./selfTax";
 import { coalesceSelfTaxTransfers } from "./self-tax-transfer";
 import { invertSpendable } from "./apply-expense";
 import { spendableAmount } from "./savings";
@@ -25,32 +22,6 @@ function sortExpenses(list: Expense[]): Expense[] {
     (a, b) =>
       b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt),
   );
-}
-
-function taxOn(expense: Expense, rate: number): number {
-  if (expense.taxedAmount == null || !isTaxableExpense(expense)) return 0;
-  return selfTaxOnAmount(expense.taxedAmount, rate);
-}
-
-/**
- * When there is no last-synced snapshot, start from the newer document's
- * accrued pot and add tax from expenses that only exist on the other side.
- */
-function accruedWithoutBase(
-  local: AppData,
-  remote: AppData,
-  newer: "local" | "remote",
-  rate: number,
-): number {
-  const primary = newer === "local" ? local : remote;
-  const other = newer === "local" ? remote : local;
-  const primaryIds = new Set(primary.expenses.map((e) => e.id));
-  let accrued = primary.selfTax.accrued;
-  for (const expense of other.expenses) {
-    if (primaryIds.has(expense.id)) continue;
-    accrued += taxOn(expense, rate);
-  }
-  return Math.max(0, Math.round(accrued));
 }
 
 function mergeBudget(
@@ -122,7 +93,7 @@ function mergeRevenue(
       remote.selfTaxDeducted ?? 0,
       newer,
     ),
-    selfTaxDue: pickScalar(base?.selfTaxDue, local.selfTaxDue, remote.selfTaxDue, newer),
+    selfTaxDue: undefined,
     paydayKeep: pickScalar(
       base?.paydayKeep,
       local.paydayKeep,
@@ -159,37 +130,6 @@ function mergeSeenSmsKeys(
   return [...keys].slice(-200);
 }
 
-function mergeSelfTax(
-  args: MergeArgs<AppData>,
-  rate: number,
-  newer: "local" | "remote",
-  expenses: Expense[],
-): SelfTax {
-  if (!args.base) {
-    return {
-      rate,
-      accrued: accruedWithoutBase(args.local, args.remote, newer, rate),
-    };
-  }
-  return {
-    rate,
-    accrued: Math.max(0, mergeAdditiveNumber(
-      args.base.selfTax.accrued + settledTotal(args.base.expenses) + refundedTaxTotal(args.base.expenses),
-      args.local.selfTax.accrued + settledTotal(args.local.expenses) + refundedTaxTotal(args.local.expenses),
-      args.remote.selfTax.accrued + settledTotal(args.remote.expenses) + refundedTaxTotal(args.remote.expenses),
-    ) - settledTotal(expenses) - refundedTaxTotal(expenses)),
-  };
-}
-
-function settledTotal(expenses: Expense[]): number {
-  return expenses.reduce((sum, e) => sum + (e.selfTaxSettled ?? 0), 0);
-}
-
-// Two devices refunding the same purchase must reverse its tax only once.
-function refundedTaxTotal(expenses: Expense[]): number {
-  return expenses.reduce((sum, e) => sum + (e.refundedAt ? e.refundedTax ?? 0 : 0), 0);
-}
-
 export function mergeAppData(args: MergeArgs<AppData>): AppData {
   const local = args.local;
   const remote = args.remote;
@@ -197,13 +137,6 @@ export function mergeAppData(args: MergeArgs<AppData>): AppData {
   const newer = newerSide(
     args.localUpdatedAt ?? local.updatedAt,
     args.remoteUpdatedAt ?? remote.updatedAt,
-  );
-
-  const rate = pickScalar(
-    base?.selfTax.rate,
-    local.selfTax.rate,
-    remote.selfTax.rate,
-    newer,
   );
 
   const expenses = coalesceSelfTaxTransfers(sortExpenses(
@@ -273,7 +206,7 @@ export function mergeAppData(args: MergeArgs<AppData>): AppData {
       categories,
     },
     revenue: mergeRevenue(base?.revenue, local.revenue, remote.revenue, newer),
-    selfTax: mergeSelfTax(args, rate, newer, expenses),
+    selfTax: { accrued: 0, rate: 0 },
     loans: mergeById(base?.loans ?? null, local.loans, remote.loans, newer),
     wishes: mergeById(base?.wishes ?? null, local.wishes, remote.wishes, newer),
     archives,

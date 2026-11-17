@@ -4,11 +4,10 @@ import {
   retargetStartBalance,
 } from './apply-expense'
 import { survivalSnapshot } from './revenue'
-import { applySelfTaxOnUpdate, resolveSelfTax } from './selfTax'
 
 /**
  * Keep a mistaken spend in history while excluding it from spending totals.
- * Also reverse its accrued self-tax and refresh an active cycle's daily limit.
+ * Refresh an active cycle's daily limit.
  */
 export function markExpenseAsSavings(
   data: AppData,
@@ -41,21 +40,16 @@ export function markExpenseAsSavings(
     ...existing,
     category: 'savings',
     kind: 'savings',
+    taxedAmount: undefined,
     // A corrected bank transfer is not the automatic cycle reservation.
     revenueEntryId: undefined,
   }
-  const { selfTax, taxedAmount } = applySelfTaxOnUpdate(
-    resolveSelfTax(data.selfTax),
-    existing,
-    existing.amount,
-    patched,
-  )
   const expenses = data.expenses.map((expense) =>
-    expense.id === id ? { ...patched, taxedAmount } : expense,
+    expense.id === id ? patched : expense,
   )
 
   const retargeted = retargetStartBalance(
-    { ...data, expenses, selfTax },
+    { ...data, expenses },
     remainingBefore,
     now,
   )

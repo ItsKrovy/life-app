@@ -4,14 +4,12 @@ import { format, parseISO } from 'date-fns'
 import { EmailOverview } from '@/modules/finance/email-overview'
 import { Collapsible } from '../components/Collapsible'
 import { ExpenseList } from '../components/ExpenseList'
-import { SelfTaxCard } from '../components/SelfTaxCard'
 import { SavingsReminders } from '../components/SavingsReminders'
 import { TrackingPausedBanner } from '../components/SpendToggles'
 import {
   useAppData,
   useArchives,
   useExpenses,
-  useSelfTax,
   useSettings,
 } from '../hooks/useFinance'
 import { archivePeriodLabel, lifetimeExpenses } from '../lib/archive'
@@ -24,7 +22,6 @@ export function ExpensesPage() {
   const { data: expenses = [] } = useExpenses()
   const { data: archives = [] } = useArchives()
   const { data: settings } = useSettings()
-  const { data: selfTax } = useSelfTax()
   const currency = settings?.currency ?? 'MNT'
   const live = appData ?? createDefaultAppData()
   const allExpenses = useMemo(() => lifetimeExpenses(live), [live])
@@ -78,12 +75,6 @@ export function ExpensesPage() {
       <TrackingPausedBanner />
 
       <SavingsReminders />
-
-      <SelfTaxCard
-        accrued={selfTax.accrued}
-        rate={selfTax.rate}
-        currency={currency}
-      />
 
       <section className="card">
         <div className="card-header">

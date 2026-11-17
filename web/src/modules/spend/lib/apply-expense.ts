@@ -12,11 +12,6 @@ import {
   resolveSpendFrom,
 } from "./revenue";
 import { absorbedSpend, selfTaxDeducted, spendableAmount } from "./savings";
-import {
-  collectSelfTax,
-  isTaxableExpense,
-  resolveSelfTax,
-} from "./selfTax";
 import { cashSpentInWindow } from "./stats";
 
 export function addExpense(
@@ -29,23 +24,16 @@ export function addExpense(
     id?: string;
     createdAt?: string;
     smsKey?: string;
-    kind?: ExpenseKind;
+    kind?: Exclude<ExpenseKind, "self_tax">;
     billId?: string;
     billOccurrenceId?: string;
   },
   now = new Date(),
 ): { data: AppData; expense: Expense } {
+  if (input.category === "self_tax") throw new Error("The self-tax category is retired.");
   const kind =
     input.kind ??
-    (input.category === "savings"
-      ? "savings"
-      : input.category === "self_tax"
-        ? "self_tax"
-        : undefined);
-  const taxable = isTaxableExpense({ category: input.category, kind });
-  const selfTax = taxable
-    ? collectSelfTax(resolveSelfTax(data.selfTax), input.amount)
-    : resolveSelfTax(data.selfTax);
+    (input.category === "savings" ? "savings" : undefined);
   const expense: Expense = {
     id: input.id ?? crypto.randomUUID(),
     amount: input.amount,
@@ -53,7 +41,6 @@ export function addExpense(
     note: input.note.trim(),
     date: input.date,
     createdAt: input.createdAt ?? now.toISOString(),
-    taxedAmount: taxable ? input.amount : undefined,
     smsKey: input.smsKey,
     ...(kind ? { kind } : {}),
     ...(kind === "reserved" && input.billId ? { billId: input.billId } : {}),
@@ -65,7 +52,6 @@ export function addExpense(
     data: {
       ...data,
       expenses: [expense, ...data.expenses],
-      selfTax,
     },
     expense,
   };

@@ -113,17 +113,14 @@ const paid = applyNewBalance(cycle, {
   amount: 2_400_000,
   endDate: "2026-09-22",
   saveThisMonth: true,
-  paySelfTax: true,
   loan: { amount: 80_000, dueDate: "2026-09-10", note: "Bank" },
   now,
 });
-const previewBoth = cycleStartPreview(2_400_000, cycle, {
+const previewBoth = cycleStartPreview(2_400_000, {
   sentSavings: true,
-  sentSelfTax: true,
 });
-const previewNeither = cycleStartPreview(2_400_000, cycle, {
+const previewNeither = cycleStartPreview(2_400_000, {
   sentSavings: false,
-  sentSelfTax: false,
 });
 const impact = describeArchiveImpact(cycle);
 const firstSetup = applyNewBalance(fresh, {
@@ -201,7 +198,6 @@ const checks = [
   ["existing cycle will archive", willArchiveOnNewBalance(cycle) === true],
   ["impact counts expenses", impact.expenseCount === 2],
   ["impact counts pending loans only", impact.pendingLoanCount === 1],
-  ["impact counts self-tax", impact.selfTaxAccrued === 3_000],
   ["impact keeps wish count", impact.wishCount === 1],
   ["creates one archive", next.archives.length === 1],
   ["archive keeps past expenses", next.archives[0]!.expenses.length === 2],
@@ -226,18 +222,17 @@ const checks = [
     "wishlist items kept",
     next.wishes.some((w) => w.id === "wish-monitor" && !w.boughtAt),
   ],
-  ["self-tax accrued kept when not sent", next.selfTax.accrued === 3_000],
+  ["new cycles drop retired accrued obligations", next.selfTax.accrued === 0],
   ["self-tax accrued clears when sent", paid.selfTax.accrued === 0],
-  ["self-tax rate is 15%", next.selfTax.rate === 15],
+  ["new cycles have no self-tax rate", next.selfTax.rate === 0],
   [
     "preview savings is 10% of entered",
     previewBoth.savingsAmount === 240_000,
   ],
   [
     "preview uses 10% with no floor",
-    cycleStartPreview(1_200_000, cycle, {
+    cycleStartPreview(1_200_000, {
       sentSavings: true,
-      sentSelfTax: false,
     }).savingsAmount === 120_000,
   ],
   ["new cycle does not store a savings floor", next.revenue.saveMinAmount == null],
@@ -250,16 +245,15 @@ const checks = [
       now,
     }).expenses[0]?.amount === 120_000,
   ],
-  ["preview self-tax uses accrued", previewBoth.selfTaxAmount === 3_000],
-  // 2,400,000 − 240,000 savings − 3,000 self-tax.
-  ["preview final deducts both", previewBoth.finalBalance === 2_157_000],
+  // 2,400,000 − 240,000 savings.
+  ["preview deducts only savings", previewBoth.finalBalance === 2_160_000],
   [
     "preview neither leaves full amount",
     previewNeither.finalBalance === 2_400_000,
   ],
   [
-    "paid cycle deducts self-tax from spendable",
-    spendableAmount(2_400_000, paid.revenue) === 2_157_000,
+    "new cycle does not deduct self-tax from spendable",
+    spendableAmount(2_400_000, paid.revenue) === 2_160_000,
   ],
   [
     "unpaid cycle does not deduct self-tax",
@@ -270,9 +264,9 @@ const checks = [
     spendingExpenses(paid.expenses).length === 0,
   ],
   [
-    "paid cycle logs self-tax transfer",
+    "new cycle creates no self-tax transfer",
     Boolean(
-      paidSelfTax && paidSelfTax.amount === 3_000 && paidSelfTax.revenueEntryId,
+      !paidSelfTax,
     ),
   ],
   [
@@ -305,9 +299,9 @@ const checks = [
     trackingOff.settings.trackingEnabled === true,
   ],
   [
-    "stored self-tax rate becomes 15%",
+    "stored self-tax rate becomes inert",
     normalizeAppData({ selfTax: { accrued: 100, rate: 10 } }).selfTax.rate ===
-      15,
+      0,
   ],
   [
     "legacy docs default tracking on",

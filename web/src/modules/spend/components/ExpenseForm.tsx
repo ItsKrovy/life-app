@@ -14,13 +14,10 @@ import {
 } from '../types'
 import {
   useAddExpense,
-  useSelfTax,
   useSettings,
   useUpdateExpense,
   useLinkExpenseToBill,
 } from '../hooks/useFinance'
-import { formatShortAmount } from '../lib/format'
-import { selfTaxOnAmount } from '../lib/selfTax'
 
 interface ExpenseFormProps {
   initial?: Expense | null
@@ -37,7 +34,6 @@ export function ExpenseForm({ initial, onDone, compact }: ExpenseFormProps) {
   const [rejected, setRejected] = useState<string[]>([])
   const linked = Boolean(initial?.billOccurrenceId)
   const { data: settings } = useSettings()
-  const { data: selfTax } = useSelfTax()
   const currency = settings?.currency ?? 'MNT'
   const tracking = isTrackingEnabled(settings)
   const isEdit = Boolean(initial)
@@ -54,7 +50,6 @@ export function ExpenseForm({ initial, onDone, compact }: ExpenseFormProps) {
   )
   const [error, setError] = useState('')
   const [justSaved, setJustSaved] = useState(false)
-  const [punishmentTotal, setPunishmentTotal] = useState<number | null>(null)
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -87,7 +82,7 @@ export function ExpenseForm({ initial, onDone, compact }: ExpenseFormProps) {
         }
         onDone?.()
       } else {
-        const result = await add.mutateAsync({
+        await add.mutateAsync({
           amount: num,
           category,
           note,
@@ -97,7 +92,6 @@ export function ExpenseForm({ initial, onDone, compact }: ExpenseFormProps) {
         setNote('')
         setCategory('food')
         setDate(format(new Date(), 'yyyy-MM-dd'))
-        setPunishmentTotal(result.selfTaxAccrued)
         setJustSaved(true)
         window.setTimeout(() => setJustSaved(false), 2800)
         onDone?.()
@@ -113,12 +107,6 @@ export function ExpenseForm({ initial, onDone, compact }: ExpenseFormProps) {
   const allBills = unpaidSchedules(bills)
   const period = suggestion ? servicePeriod(suggestion) : null
   const resetMatch = () => { setSelectedBill(''); setRejected([]) }
-  const typedAmount = Number(amount)
-  const thisTax =
-    !isEdit && Number.isFinite(typedAmount)
-      ? selfTaxOnAmount(typedAmount, selfTax.rate)
-      : 0
-  const projectedPot = selfTax.accrued + thisTax
 
   return (
     <form
@@ -151,12 +139,6 @@ export function ExpenseForm({ initial, onDone, compact }: ExpenseFormProps) {
             disabled={linked || (!isEdit && !tracking)}
           />
         </div>
-        {!isEdit && thisTax > 0 && (
-          <p className="form-hint self-tax-hint">
-            +{formatShortAmount(thisTax)} punishment · total{' '}
-            {formatShortAmount(projectedPot)}
-          </p>
-        )}
       </div>
 
       <div className="form-row">
@@ -246,9 +228,7 @@ export function ExpenseForm({ initial, onDone, compact }: ExpenseFormProps) {
       {error && <p className="form-error">{error}</p>}
       {justSaved && !isEdit && (
         <p className="form-success">
-          {punishmentTotal != null && punishmentTotal > 0
-            ? `Total ${formatShortAmount(punishmentTotal)} as punishment`
-            : 'Saved'}
+          Saved
         </p>
       )}
 

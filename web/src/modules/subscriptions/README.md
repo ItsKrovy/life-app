@@ -105,7 +105,7 @@ estimate.
 `required`, `funded`, and `shortfall` describe only Reserved Fund. `markedTotal`
 is the commitment total, which excludes a priced fund. `additionalCommitments`
 matches that total while a fund price exists. `rawLeftover` is the confident
-Spend buffer after Savings, self-tax, payday keep, the essential hold, and
+Spend buffer after Savings, legacy paid transfers, payday keep, the essential hold, and
 recorded expenses have already affected the planning pot.
 `spendableAfterBills` subtracts commitments once and does not subtract the
 fund again. Missing FX makes the relevant totals incomplete; it is never

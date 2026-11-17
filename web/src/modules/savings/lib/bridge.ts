@@ -78,6 +78,4 @@ export function removeSpendTransfer(sourceId: string): void {
 export {
   initializeSavingsReminders,
   completeSavingsReminder,
-  skipSavingsReminder,
-  reconcileSavingsTransfers,
 } from "./reminder-actions";

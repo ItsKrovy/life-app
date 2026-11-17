@@ -2,7 +2,6 @@ import { format, parseISO, startOfDay } from 'date-fns'
 import {
   DEFAULT_SAVE_PERCENT,
   isSavingsExpense,
-  isSelfTaxExpense,
   type AppData,
   type CycleArchive,
   type Expense,
@@ -10,15 +9,12 @@ import {
 import { createLoan, isLoanPaid } from './loans'
 import { latestRevenue, recalculateHardLimit, withNewRevenueEntry } from './revenue'
 import { paydayKeep, savingsAmountFor, upsertCycleSavings } from './savings'
-import { resolveSelfTax, upsertCycleSelfTax } from './selfTax'
 
 export type NewBalanceInput = {
   amount: number
   endDate: string
   receivedOn?: string
   saveThisMonth: boolean
-  /** Deduct accrued self-tax from the new pot and log a savings transfer. */
-  paySelfTax?: boolean
   loan?: { amount: number; dueDate: string; note?: string }
   now?: Date
 }
@@ -28,37 +24,29 @@ export type CycleStartPreview = {
   saveMinAmount: number
   savingsAmount: number
   potentialSavings: number
-  selfTaxAccrued: number
-  selfTaxAmount: number
   finalBalance: number
 }
 
-/** Savings / self-tax deductions from a typed-in balance. */
+/** Savings deduction from a typed-in balance. */
 export function cycleStartPreview(
   amount: number,
-  data: Pick<AppData, 'revenue' | 'selfTax'>,
-  answers: { sentSavings: boolean; sentSelfTax: boolean },
+  answers: { sentSavings: boolean },
 ): CycleStartPreview {
   const savePercent = DEFAULT_SAVE_PERCENT
-  const selfTaxAccrued = resolveSelfTax(data.selfTax).accrued
   const potentialSavings = savingsAmountFor(amount, savePercent)
   const savingsAmount = answers.sentSavings ? potentialSavings : 0
-  const selfTaxAmount = answers.sentSelfTax ? selfTaxAccrued : 0
   return {
     savePercent,
     saveMinAmount: 0,
     savingsAmount,
     potentialSavings,
-    selfTaxAccrued,
-    selfTaxAmount,
-    finalBalance: Math.max(0, Math.round(amount) - savingsAmount - selfTaxAmount),
+    finalBalance: Math.max(0, Math.round(amount) - savingsAmount),
   }
 }
 
 export type ArchiveImpact = {
   expenseCount: number
   pendingLoanCount: number
-  selfTaxAccrued: number
   wishCount: number
   hasPriorBalance: boolean
 }
@@ -67,7 +55,6 @@ export type ArchiveImpact = {
 export function willArchiveOnNewBalance(data: AppData): boolean {
   if (data.expenses.length > 0) return true
   if ((data.loans ?? []).some((l) => !isLoanPaid(l) && l.amount > 0)) return true
-  if ((data.selfTax?.accrued ?? 0) > 0) return true
   if ((data.revenue?.entries?.length ?? 0) > 0) return true
   return false
 }
@@ -78,7 +65,6 @@ export function describeArchiveImpact(data: AppData): ArchiveImpact {
     pendingLoanCount: (data.loans ?? []).filter(
       (l) => !isLoanPaid(l) && l.amount > 0,
     ).length,
-    selfTaxAccrued: data.selfTax?.accrued ?? 0,
     wishCount: (data.wishes ?? []).filter((w) => !w.boughtAt && w.amount > 0)
       .length,
     hasPriorBalance: (data.revenue?.entries?.length ?? 0) > 0,
@@ -97,7 +83,7 @@ export function createCycleArchive(data: AppData, now = new Date()): CycleArchiv
     loans: (data.loans ?? [])
       .filter((l) => !isLoanPaid(l) && l.amount > 0)
       .map((l) => ({ ...l })),
-    selfTax: { ...resolveSelfTax(data.selfTax) },
+    selfTax: { ...data.selfTax },
     budget: { ...data.budget },
   }
 }
@@ -109,9 +95,6 @@ export function createCycleArchive(data: AppData, now = new Date()): CycleArchiv
  * - Past expenses move into `archives` (never deleted).
  * - Pending loans are dropped from live data (copied into the archive).
  * - Paid loans and wishlist items stay.
- * - Self-tax accrued stays unless they said they already sent it
- *   (then it is deducted from the new pot and the pot resets).
- *   The previous pot is always in the archive.
  * - Tracking turns back on so the new cycle records expenses.
  */
 export function applyNewBalance(data: AppData, input: NewBalanceInput): AppData {
@@ -119,10 +102,6 @@ export function applyNewBalance(data: AppData, input: NewBalanceInput): AppData 
   const today = startOfDay(now)
   const receivedOn = input.receivedOn ?? format(today, 'yyyy-MM-dd')
   const savePercent = DEFAULT_SAVE_PERCENT
-  const preview = cycleStartPreview(input.amount, data, {
-    sentSavings: input.saveThisMonth,
-    sentSelfTax: Boolean(input.paySelfTax),
-  })
   const shouldArchive = willArchiveOnNewBalance(data)
   const archive = shouldArchive ? createCycleArchive(data, now) : null
 
@@ -133,15 +112,9 @@ export function applyNewBalance(data: AppData, input: NewBalanceInput): AppData 
         (e) => isSavingsExpense(e) && e.revenueEntryId === latest!.id,
       )?.id
     : undefined
-  const reuseSelfTaxId = sameDay
-    ? data.expenses.find(
-        (e) => isSelfTaxExpense(e) && e.revenueEntryId === latest!.id,
-      )?.id
-    : undefined
 
   const paidLoans = (data.loans ?? []).filter((l) => isLoanPaid(l))
   const newLoan = input.loan ? createLoan(input.loan) : undefined
-  const currentSelfTax = resolveSelfTax(data.selfTax)
 
   const revenue = withNewRevenueEntry(
     {
@@ -152,8 +125,6 @@ export function applyNewBalance(data: AppData, input: NewBalanceInput): AppData 
       setupMode: 'balance',
       saveThisMonth: input.saveThisMonth,
       savePercent,
-      selfTaxDeducted: preview.selfTaxAmount > 0 ? preview.selfTaxAmount : undefined,
-      selfTaxDue: currentSelfTax.accrued,
       paydayKeep: paydayKeep(data.revenue) || undefined,
     },
     { amount: input.amount, receivedOn },
@@ -170,14 +141,6 @@ export function applyNewBalance(data: AppData, input: NewBalanceInput): AppData 
       savePercent,
       { reuseId: reuseSavingsId },
     )
-    expenses = upsertCycleSelfTax(
-      expenses,
-      revenue.entries,
-      entry,
-      Boolean(input.paySelfTax),
-      preview.selfTaxAmount,
-      { reuseId: reuseSelfTaxId },
-    )
   }
 
   const dailyLimit = recalculateHardLimit(
@@ -193,9 +156,7 @@ export function applyNewBalance(data: AppData, input: NewBalanceInput): AppData 
     expenses,
     revenue,
     loans: newLoan ? [newLoan, ...paidLoans] : paidLoans,
-    selfTax: input.paySelfTax
-      ? { ...currentSelfTax, accrued: 0 }
-      : currentSelfTax,
+    selfTax: { accrued: 0, rate: 0 },
     settings: {
       ...data.settings,
       trackingEnabled: true,

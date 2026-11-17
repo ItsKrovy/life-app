@@ -66,7 +66,7 @@ test("ordinary non-essential bill SMS remains spending, links the expense and pr
   assert.equal(result.expense?.kind, "spend");
   assert.equal(result.expense?.category, "bills");
   assert.equal(result.expense?.billId, bill.id);
-  assert.ok(result.data.selfTax.accrued > 0);
+  assert.equal(result.data.selfTax.accrued, 0);
   assert.equal(result.billPayment?.amount, 99_999.75);
   assert.equal(result.transaction?.amount, 99_999.75);
   const view = buildSpendView(result.data, now);

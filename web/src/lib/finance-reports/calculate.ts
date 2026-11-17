@@ -157,11 +157,11 @@ export function calculateReport(s: ReportSources, period: ReportPeriod, generate
   const current = {
     asOf: generatedAt.toISOString(), bankBalance: currentBank,
     runwayDays: currentBank && completed.dailyAverage > 0 && bills && !bills.some(b => b.amount === null)
-      ? Math.max(0, Math.floor((currentBank.amount - reserve - minor(s.spend.selfTax.accrued)) / completed.dailyAverage)) : null,
-    selfTaxDue: minor(s.spend.selfTax.accrued), bills,
+      ? Math.max(0, Math.floor((currentBank.amount - reserve) / completed.dailyAverage)) : null,
+    bills,
     loans: s.spend.loans.filter(l => !l.paidAt).map(l => ({ due: l.dueDate, amount: minor(l.amount) })),
   };
-  warnings.push("Runway estimates assume the recorded seven-day purchase rate continues, after listed bills and self-tax. Loan reminders are not a complete debt ledger. Savings deposits and Spend transfers are separate ledgers and are never added together.");
+  warnings.push("Runway estimates assume the recorded seven-day purchase rate continues, after listed bills. Loan reminders are not a complete debt ledger. Savings deposits and Spend transfers are separate ledgers and are never added together.");
   for (const source of s.sources) if (source.updatedAt && generatedAt.getTime() - Date.parse(source.updatedAt) > 7 * 86400000) warnings.push(`${source.pathname} has not changed in over seven days; verify source freshness.`);
   const signals: string[] = [];
   const enough = covered(period.completed) && comparisons.previous.available;
@@ -204,8 +204,7 @@ export function calculateReport(s: ReportSources, period: ReportPeriod, generate
     { id: "comparison.previous", label: "Previous completed days", value: comparisonEvidence(comparisons.previous), insertable: false },
     { id: "comparison.month", label: "Previous month completed days", value: comparisonEvidence(comparisons.month), insertable: false },
     { id: "current.obligations", label: "Bill obligations (as of generation)", value: bills === null ? "unavailable" : `${bills.length} listed unpaid obligations; known amounts total ${money(reserve, facts.currency)}. ${bills.some(b => b.amount === null) ? "Unconverted foreign bills excluded." : ""}`, insertable: false },
-    { id: "current.runway", label: "Current runway estimate after listed bills and self-tax", value: current.runwayDays === null ? "unavailable" : `${current.runwayDays} days` },
-    { id: "current.selfTax", label: "Current self-tax due", value: money(current.selfTaxDue, facts.currency) },
+    { id: "current.runway", label: "Current runway estimate after listed bills", value: current.runwayDays === null ? "unavailable" : `${current.runwayDays} days` },
     { id: "savings.estimatedInterest", label: "Period estimated gross accrued interest", value: estimatedGrossInterest === null ? "unavailable" : money(estimatedGrossInterest, facts.currency) },
     { id: "quality", label: "Limitations", value: warnings.join(" "), insertable: false },
     { id: "assessment", label: "Assessment", value: `${assessment}: ${signals.join(" ")}`, insertable: false },

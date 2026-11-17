@@ -114,10 +114,10 @@ const checks: Array<[string, boolean]> = [
   ['quiet-day earned', earned.has('quiet-day')],
   ['cycle-closed earned', earned.has('cycle-closed')],
   ['sent-to-savings earned', earned.has('sent-to-savings')],
-  ['tax-collector earned', earned.has('tax-collector')],
+  ['tax-collector retired', !summary.achievements.some(a => a.id === 'tax-collector')],
   ['got-it earned', earned.has('got-it')],
   ['million parked not earned yet', !earned.has('million-parked')],
-  ['catalog has 147 achievements', summary.achievements.length === 147],
+  ['catalog has 127 achievements', summary.achievements.length === 127],
   ['empty summary has no spend', empty.totalSpend === 0 && empty.spendCount === 0],
   ['empty achievements are locked', empty.achievements.every((a) => !a.earned)],
 ]

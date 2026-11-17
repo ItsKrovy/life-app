@@ -9,7 +9,7 @@ import { summaryStore } from "@/modules/spend/lib/summary-store";
 export const spendModule: LifeModule = {
   id: "spend",
   title: "Spend",
-  description: "Daily cash, survival, loans, and self-tax.",
+  description: "Daily cash, survival, loans, and savings.",
   href: "/spend",
   icon: Wallet,
   accent: "emerald",

@@ -190,31 +190,6 @@ fun SpendScreen(
                     ForeseeBlock(spend, currency)
                     LoanOrWishBlock(spend, currency)
 
-                    if (spend.selfTax.accrued > 0) {
-                        LifeCard {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                IconBadge(colors.warn) {
-                                    Icon(Icons.Outlined.Bolt, null, tint = colors.warn)
-                                }
-                                Column {
-                                    Eyebrow("Self-tax")
-                                    Text(
-                                        "Total ${Money.compact(spend.selfTax.accrued)} as punishment",
-                                        color = colors.text,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-                                    Muted(
-                                        "${Money.rate(spend.selfTax.rate, 0)} · " +
-                                            "${Money.format(spend.selfTax.accrued, currency)} to send",
-                                    )
-                                }
-                            }
-                        }
-                    }
-
                     LifeCard {
                         Eyebrow("Budget")
                         Spacer(Modifier.height(14.dp))

@@ -53,10 +53,6 @@ export async function readReportSources(read = loadDocumentState): Promise<Repor
         } catch { warnings.push("Upcoming foreign bill conversions unavailable; excluded from combined totals."); }
       }
     }
-    const taxReceipts = new Set([...spend.expenses, ...spend.archives.flatMap(a => a.expenses)].map(e => e.selfTaxReceiptId));
-    if (savings?.depositHistory.some(row => row.selfTaxTransfer && !taxReceipts.has(row.id))) {
-      warnings.push("A savings transfer may still be synchronizing; cross-document totals are qualified.");
-    }
     return { spend, savings, bills, sources, warnings };
   }
   throw new Error("finance_sources_changed_during_read");

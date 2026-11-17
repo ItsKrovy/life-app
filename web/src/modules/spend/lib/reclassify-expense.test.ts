@@ -27,7 +27,7 @@ function fixture(expense: Expense): AppData {
   }
 }
 
-test('marks an existing spend as savings and reverses its self-tax', () => {
+test('marks an existing spend as savings without changing legacy tax metadata', () => {
   const input = fixture({
     id: 'expense-1',
     amount: 322_000,
@@ -61,7 +61,7 @@ test('marks an existing spend as savings and reverses its self-tax', () => {
   assert.equal(corrected.note, 'Bank transfer')
   assert.equal(corrected.smsKey, 'sms-1')
   assert.equal(corrected.taxedAmount, undefined)
-  assert.equal(result.selfTax.accrued, 0)
+  assert.deepEqual(result.selfTax, input.selfTax)
   assert.equal(afterRemaining, beforeRemaining)
   assert.equal(result.revenue.entries[0]?.amount, 678_000)
 })

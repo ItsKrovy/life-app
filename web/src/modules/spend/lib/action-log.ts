@@ -292,11 +292,8 @@ function describeExpense(expense: Expense): string {
 function addedExpenseLog(
   expense: Expense,
   ctx: { at: string; source: ActionLogSource; cycleId: string | null },
-  prevAccrued: number,
-  nextAccrued: number,
 ): ActionLogEntry {
   const kind = expenseLogKind(expense);
-  const taxDelta = Math.max(0, nextAccrued - prevAccrued);
   if (isRecoveryIncome(expense)) return entry({
     id: `income-recovery:${expense.id}:on:${expense.recoveredAt}`, at: ctx.at,
     type: "income_recovered", source: ctx.source, cycleId: ctx.cycleId,
@@ -346,7 +343,6 @@ function addedExpenseLog(
     amounts: {
       amount: expense.amount,
       spent: consumeAmount(expense),
-      selfTax: taxDelta || undefined,
     },
     meta: {
       expenseId: expense.id,
@@ -553,8 +549,6 @@ export function diffActionLogs(
         addedExpenseLog(
           expense,
           cycleCtx,
-          prev.selfTax?.accrued ?? 0,
-          next.selfTax?.accrued ?? 0,
         ),
       );
     }
@@ -603,23 +597,6 @@ export function diffActionLogs(
           date: expense.date,
           ...(refundAmountChanged ? { refundAmount: expense.refundAmount ?? 0, previousRefundAmount: before.refundAmount ?? 0, balanceChange: refundCredit } : {}),
         },
-      }),
-    );
-  }
-
-  const paidSelfTax = logs.some((row) => row.type === "self_tax_paid");
-  const prevAccrued = prev.selfTax?.accrued ?? 0;
-  const nextAccrued = next.selfTax?.accrued ?? 0;
-  if (!cycleStarted && !paidSelfTax && prevAccrued > 0 && nextAccrued === 0) {
-    logs.push(
-      entry({
-        id: `self-tax-cleared:${at}`,
-        at,
-        type: "self_tax_cleared",
-        source,
-        cycleId: nextCycleId,
-        title: "Self-tax cleared",
-        amounts: { accrued: prevAccrued, selfTax: prevAccrued },
       }),
     );
   }

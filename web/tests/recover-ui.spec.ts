@@ -76,7 +76,7 @@ test('Recover in the three-dot menu offsets all spending with the full income, p
   await expect(spending).toHaveText('₮100,000')
   await expect.poll(() => cloud.expenses.find(isRecoveryIncome)?.recoveredAt).toBeTruthy()
   expect(survivalSnapshot(cloud.revenue, cloud.expenses, now).remaining).toBe(900_000)
-  expect(cloud.selfTax.accrued).toBe(90_000)
+  expect(cloud.selfTax.accrued).toBe(0)
   expect(cloud.bankTransactions?.[0]?.amount).toBe(500_000)
   await page.reload()
   await expect(row.locator('.recovery-badge')).toBeVisible()
@@ -86,7 +86,7 @@ test('Recover in the three-dot menu offsets all spending with the full income, p
   await recover.click()
   await expect(spending).toHaveText('₮600,000')
   await expect.poll(() => cloud.expenses.find(isRecoveryIncome)?.recoveredAt).toBeUndefined()
-  expect(cloud.selfTax.accrued).toBe(90_000)
+  expect(cloud.selfTax.accrued).toBe(0)
   expect(survivalSnapshot(cloud.revenue, cloud.expenses, now).remaining).toBe(900_000)
   const savedWrites = writes.length
   cloud = { ...setIncomeRecovered(cloud, cloud.bankTransactions![0]!.id, true, now), updatedAt: '2026-10-28T05:00:00Z' }

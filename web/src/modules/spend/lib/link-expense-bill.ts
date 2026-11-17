@@ -2,7 +2,6 @@ import { billAmount, daysUntil, occurrenceId, unpaidSchedules } from '@/modules/
 import { servicePeriod } from '@/modules/subscriptions/lib/period'
 import type { Bill, SubscriptionsData } from '@/modules/subscriptions/lib/types'
 import { isSavingsExpense, isSelfTaxExpense, type AppData, type Expense } from '../types'
-import { applySelfTaxOnUpdate, resolveSelfTax } from './selfTax'
 
 export function suggestedExpenseBills(data: SubscriptionsData, amount: number, date: string): Bill[] {
   if (!Number.isFinite(amount) || amount <= 0 || !Number.isFinite(Date.parse(date))) return []
@@ -30,6 +29,5 @@ export function linkExpenseToBill(
   }
   const patched: Expense = { ...existing, ...input, note: input.note.trim(), category: 'bills',
     billLinkedExpense: true, kind: bill.essential ? 'reserved' : 'spend', billId: bill.id, billOccurrenceId: occurrence }
-  const { selfTax, taxedAmount } = applySelfTaxOnUpdate(resolveSelfTax(data.selfTax), existing, input.amount, patched)
-  return { ...data, selfTax, expenses: data.expenses.map((expense) => expense.id === input.id ? { ...patched, taxedAmount } : expense) }
+  return { ...data, expenses: data.expenses.map((expense) => expense.id === input.id ? patched : expense) }
 }

@@ -13,7 +13,6 @@ import { expensesAddedSince } from './realtime'
 import { setIncomeRecovered } from './recover-expense'
 import { resetSpendWindow, restoreSpendWindow } from './reset-window'
 import { survivalSnapshot } from './revenue'
-import { isTaxableExpense } from './selfTax'
 import { applySms } from './sms'
 import { spendPreview } from './spend-preview'
 import { biggestExpense, confidentSpendBuffer, recoveryDays, recoverySnapshot, spendingExpenses, thisMonthTotal, totalOnDate, trackingPace } from './stats'
@@ -51,7 +50,6 @@ test('500k offsets the 400k loan and 100k of other spending, reducing a pre-exis
   assert.deepEqual(result.revenue, input.revenue)
   assert.deepEqual(result.bankTransactions, input.bankTransactions)
   assert.deepEqual(result.selfTax, input.selfTax)
-  assert.equal(isTaxableExpense(result.expenses.find(isRecoveryIncome)!), false)
   assert.equal(result.expenses.find(e => e.id === 'loan')?.amount, 400_000)
   assert.equal(biggestExpense(result.expenses, now)?.id, 'loan')
   assert.equal(lifetimeSummary(result, now).totalSpend, 100_000)

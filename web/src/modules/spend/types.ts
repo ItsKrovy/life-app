@@ -24,7 +24,7 @@ export interface Expense {
   recoveredAt?: string
   /** Returned purchase: excluded from spending while the original payment stays in history. */
   refundedAt?: string
-  /** Unpaid self-tax reversed by this refund, restored if the refund is undone. */
+  /** Legacy self-tax reversal metadata, retained for history only. */
   refundedTax?: number
   /** Actual cash received, entered manually. Missing on older refund marks. */
   refundAmount?: number
@@ -38,11 +38,10 @@ export interface Expense {
   revenueEntryId?: string
   /** Stable monthly confirmation receipt; also joins a later bank SMS. */
   selfTaxReceiptId?: string
-  /** Accrued pot cleared by this receipt, separate from the actual transfer amount. */
+  /** Legacy settled pot metadata, retained for historical receipts. */
   selfTaxSettled?: number
   /**
-   * Spend amount already collected into the self-tax pot.
-   * Omitted on older rows and on savings / self-tax payments.
+   * Legacy spend amount collected before self-tax was retired.
    */
   taxedAmount?: number
   /** Stable id from a bank SMS so MacroDroid retries do not double-log. */
@@ -108,7 +107,7 @@ export interface RevenueConfig {
    * Deducted from spendable; not counted as daily spend.
    */
   selfTaxDeducted?: number
-  /** Self-tax carried into this cycle. Frozen so new purchases belong to the next one. */
+  /** Legacy unpaid obligation. Ignored for live documents. */
   selfTaxDue?: number
   /**
    * Cash to still have on the account at the end date.
@@ -150,11 +149,11 @@ export interface AppSettings {
   smsSender?: string
 }
 
-/** Running “tax myself” pot — 15% of spends, paid when you choose. */
+/** Legacy document field. Live documents keep this inert for older clients. */
 export interface SelfTax {
-  /** Punishment not yet sent to savings. */
+  /** Historical unpaid amount; always zero for live documents. */
   accrued: number
-  /** Percent of each spend collected. Defaults to 15. */
+  /** Historical rate; always zero for live documents. */
   rate: number
 }
 
@@ -261,7 +260,6 @@ export const DEFAULT_DAILY_LIMIT = 0
 export const DEFAULT_CURRENCY = 'MNT'
 export const DEFAULT_PAYDAY = 22
 export const DEFAULT_SAVE_PERCENT = 10
-export const DEFAULT_SELF_TAX_RATE = 15
 
 export function isTrackingEnabled(
   settings?: Pick<AppSettings, 'trackingEnabled'> | null,
@@ -281,7 +279,7 @@ export const CATEGORIES: Category[] = [
   { id: 'other', label: 'Other', emoji: '📦', color: '#64748b' },
 ]
 
-/** Categories the user can pick when logging a spend. Savings / self-tax are automatic. */
+/** Categories for purchases. Transfer categories are reserved for bank and historical rows. */
 export const SPEND_CATEGORIES: Category[] = CATEGORIES.filter(
   (c) => c.id !== 'savings' && c.id !== 'self_tax',
 )
@@ -357,7 +355,7 @@ export function createDefaultAppData(): AppData {
     },
     selfTax: {
       accrued: 0,
-      rate: DEFAULT_SELF_TAX_RATE,
+      rate: 0,
     },
     loans: [],
     wishes: [],

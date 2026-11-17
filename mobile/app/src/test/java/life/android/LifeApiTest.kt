@@ -112,7 +112,6 @@ class LifeApiTest {
         assertEquals(400_000.0, snap.spend.todayTotal, 0.0)
         assertEquals("active", snap.spend.survival.status)
         assertEquals(16, snap.spend.survival.daysLeft)
-        assertEquals(60_000.0, snap.spend.selfTax.accrued, 0.0)
         assertEquals("spend", snap.realtime.channel)
         assertEquals("expense-added", snap.realtime.event)
         assertEquals("exp-1", snap.addedExpenses.first().id)

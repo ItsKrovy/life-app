@@ -157,12 +157,6 @@ data class Pace(
 )
 
 @Serializable
-data class SelfTax(
-    val accrued: Double = 0.0,
-    val rate: Double = 15.0,
-)
-
-@Serializable
 data class Survival(
     val status: String = "no_setup",
     val payday: Int = 0,
@@ -395,7 +389,6 @@ data class SpendSnapshot(
     val todayLeft: Double? = null,
     val leftover: Leftover? = null,
     val pace: Pace = Pace(),
-    val selfTax: SelfTax = SelfTax(),
     val missingAmounts: Double = 0.0,
     val categoryBreakdown: List<CategoryBreakdown> = emptyList(),
     val dailySeries: List<DailyPoint> = emptyList(),

@@ -10,7 +10,6 @@ import {
   PiggyBank,
   TrendingDown,
   TrendingUp,
-  Zap,
 } from 'lucide-react'
 import { format, parseISO } from 'date-fns'
 import clsx from 'clsx'
@@ -170,12 +169,6 @@ export function SummaryPage() {
           tone={summary.totalSaved > 0 ? 'good' : 'default'}
         />
         <StatCard
-          label="Self-tax paid"
-          value={formatMoney(summary.totalSelfTax, currency)}
-          hint={`${summary.selfTaxCount} payments`}
-          icon={<Zap size={18} />}
-        />
-        <StatCard
           label="Zero-spend days"
           value={String(summary.zeroDays)}
           hint={
@@ -254,15 +247,6 @@ export function SummaryPage() {
                   ? ` · ${summary.biggestSavings.note}`
                   : ''
               }`}
-            />
-          )}
-          {summary.biggestSelfTax && (
-            <HighlightCard
-              icon={<Zap size={16} />}
-              tone="warn"
-              label="Biggest self-tax"
-              value={formatMoney(summary.biggestSelfTax.amount, currency)}
-              sub={formatDay(summary.biggestSelfTax.date)}
             />
           )}
           {summary.biggestSalary && (

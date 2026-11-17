@@ -99,7 +99,7 @@ test('refund asks for actual cash, supports edit and undo, and refreshes remotel
   await expect.poll(() => cloud.expenses[0]?.refundedAt).toBeUndefined()
   expect(cloud.expenses[0]?.refundAmount).toBeUndefined()
   expect(survivalSnapshot(cloud.revenue, cloud.expenses, now).remaining).toBe(900_000)
-  expect(cloud.selfTax.accrued).toBe(15_000)
+  expect(cloud.selfTax.accrued).toBe(0)
   const savedWrites = writes.length
   cloud = { ...recordExpenseRefund(cloud, 'game', 90_000, now), updatedAt: '2026-10-24T12:00:00Z' }
   await page.evaluate(async () => {

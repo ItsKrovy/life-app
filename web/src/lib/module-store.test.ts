@@ -533,6 +533,19 @@ test("a clean Spend cache does not write unchanged Supabase data back on refresh
   assert.equal(h.store.getStorage().status, "synced");
 });
 
+test("retiring a remote self-tax pot does not echo the normalized document as a write", async () => {
+  const h = spendHarness();
+  const legacy = clone(h.store.get());
+  legacy.selfTax = { accrued: 277996, rate: 15 };
+  legacy.revenue.selfTaxDue = 277996;
+  h.setRemote(legacy);
+  await h.store.hydrate();
+  assert.equal(h.store.get().selfTax.accrued, 0);
+  assert.equal(h.store.get().revenue.selfTaxDue, undefined);
+  await h.store.refresh();
+  assert.equal(h.writes.length, 0);
+});
+
 test("explicit lifecycle push cancels its text debounce and never rewrites a clean snapshot", async () => {
   const h = harness();
   await h.store.hydrate();

@@ -39,11 +39,6 @@ import {
 } from "../lib/savings";
 import { addExpense } from "../lib/apply-expense";
 import { requestBalanceRefresh } from "../lib/refresh-balance.functions";
-import {
-  applySelfTaxOnDelete,
-  applySelfTaxOnUpdate,
-  resolveSelfTax,
-} from "../lib/selfTax";
 import { createLoan } from "../lib/loans";
 import { createWish } from "../lib/wishes";
 import { subscriptionsStore } from "@/modules/subscriptions/lib/store";
@@ -125,14 +120,6 @@ export function useExpenses() {
   };
 }
 
-export function useSelfTax() {
-  const q = useAppData();
-  return {
-    ...q,
-    data: q.data ? resolveSelfTax(q.data.selfTax) : resolveSelfTax(),
-  };
-}
-
 export function useAddExpense() {
   return useStoreMutation(
     async (input: {
@@ -141,7 +128,7 @@ export function useAddExpense() {
       note: string;
       date: string;
     }) => {
-      let result!: { expense: Expense; selfTaxAccrued: number };
+      let result!: { expense: Expense };
       await updateAppData((d) => {
         if (!isTrackingEnabled(d.settings)) {
           throw new Error("Tracking is off — expenses are not recorded");
@@ -155,7 +142,6 @@ export function useAddExpense() {
         });
         result = {
           expense: added.expense,
-          selfTaxAccrued: added.data.selfTax.accrued,
         };
         return added.data;
       });
@@ -201,17 +187,10 @@ export function useUpdateExpense() {
           note: input.note.trim(),
           date: input.date,
         };
-        const { selfTax, taxedAmount } = applySelfTaxOnUpdate(
-          resolveSelfTax(d.selfTax),
-          existing,
-          input.amount,
-          patched
-        );
         return {
           ...d,
-          selfTax,
           expenses: d.expenses.map((e) =>
-            e.id === input.id ? { ...patched, taxedAmount } : e
+            e.id === input.id ? patched : e
           ),
         };
       });
@@ -250,19 +229,11 @@ export function useSetIncomeRecovered() {
 
 export function useDeleteExpense() {
   return useStoreMutation(
-    async (input: { id: string; reverseSelfTax?: boolean }) => {
+    async (input: { id: string }) => {
       const { id } = input;
-      const reverseSelfTax = input.reverseSelfTax !== false;
       await updateAppData((d) => {
         const removed = d.expenses.find((e) => e.id === id);
         const expenses = d.expenses.filter((e) => e.id !== id);
-        const selfTax = removed
-          ? applySelfTaxOnDelete(
-              resolveSelfTax(d.selfTax),
-              removed,
-              reverseSelfTax,
-            )
-          : resolveSelfTax(d.selfTax);
         const latest = latestRevenue(d.revenue);
         const turningOffCurrentSavings = Boolean(
           removed &&
@@ -283,7 +254,7 @@ export function useDeleteExpense() {
           !latest ||
           !d.revenue.endDate
         ) {
-          return { ...d, expenses, selfTax };
+          return { ...d, expenses };
         }
         const revenue: RevenueConfig = {
           ...d.revenue,
@@ -294,10 +265,6 @@ export function useDeleteExpense() {
             ? undefined
             : d.revenue.selfTaxDeducted,
         };
-        const nextSelfTax =
-          turningOffCycleSelfTax && removed
-            ? { ...selfTax, accrued: selfTax.accrued + removed.amount }
-            : selfTax;
         const dailyLimit = recalculateHardLimit(
           latest.amount,
           d.revenue.endDate,
@@ -307,7 +274,6 @@ export function useDeleteExpense() {
         return {
           ...d,
           expenses,
-          selfTax: nextSelfTax,
           revenue,
           budget: {
             ...d.budget,
@@ -541,7 +507,6 @@ export function useAddRevenue() {
       endDate: string;
       receivedOn?: string;
       saveThisMonth?: boolean;
-      paySelfTax?: boolean;
       loan?: { amount: number; dueDate: string; note?: string };
     }) => {
       let result!: { revenue: RevenueConfig; dailyLimit: number };
@@ -551,7 +516,6 @@ export function useAddRevenue() {
           endDate: input.endDate,
           receivedOn: input.receivedOn,
           saveThisMonth: Boolean(input.saveThisMonth),
-          paySelfTax: Boolean(input.paySelfTax),
           loan: input.loan,
         });
         result = {

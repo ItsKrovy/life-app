@@ -130,7 +130,7 @@ const checks: Array<[string, boolean]> = [
   ["today's 90k is still in history", totalOnDate(resetNoKeep.expenses, now) === 90_000],
   ["today vs new limit recovery is 0 in the window", todayRecoveryDays(after.spentThisCycle, 21_000) === 0],
   ["leftover is one day's new cap", afterBuffer?.amount === 21_000],
-  ["self-tax on the 90k stays", resetNoKeep.selfTax.accrued === 13_500],
+  ["reset does not accrue self-tax", resetNoKeep.selfTax.accrued === 0],
   ["spend after reset counts", afterSpend.spentThisCycle === 10_000],
   ["remaining drops by the new spend", afterSpend.remaining === 200_000],
   ["keep preview holds 100k out of cash", keepPreview.newKeep === 100_000 && keepPreview.newPot === 110_000],

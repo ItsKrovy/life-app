@@ -489,13 +489,10 @@ button {
 }
 
 .stat-grid > .pace-banner,
-.stat-grid > .self-tax-card,
 .stat-grid > .loan-card {
   grid-column: 1 / -1;
   min-width: 0;
 }
-
-.stat-grid > .self-tax-card,
 .stat-grid > .loan-card {
   box-shadow: none;
 }
@@ -947,18 +944,6 @@ button {
 .expense-delete-confirm p {
   margin: 0;
   font-weight: 600;
-}
-
-.expense-delete-tax {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.5rem;
-  font-size: 0.875rem;
-  color: var(--text-muted);
-}
-
-.expense-delete-tax input {
-  margin-top: 0.15rem;
 }
 
 .expense-delete-actions {
@@ -1699,59 +1684,9 @@ button {
   vertical-align: middle;
 }
 
-.self-tax-card {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  background: linear-gradient(
-    135deg,
-    rgba(245, 158, 11, 0.12),
-    var(--bg-card) 60%
-  );
-  border-color: rgba(245, 158, 11, 0.35);
-}
-
-.self-tax-head {
-  display: flex;
-  gap: 0.85rem;
-  align-items: flex-start;
-  flex: 1;
-  min-width: 0;
-}
-
-.self-tax-head h2 {
-  margin: 0.1rem 0 0.3rem;
-}
-
-.self-tax-head .muted {
-  margin: 0;
-  line-height: 1.45;
-}
-
-.self-tax-card .pace-banner-icon {
-  color: var(--warn);
-  background: rgba(251, 191, 36, 0.15);
-}
-
-.self-tax-card .btn.primary {
-  background: linear-gradient(135deg, #fbbf24, #d97706);
-  color: #1c1003;
-  flex-shrink: 0;
-}
-
-.self-tax-actions {
-  flex-shrink: 0;
-}
-
 .survival-save-note {
   margin: 0 0 0.85rem;
   line-height: 1.45;
-}
-
-.self-tax-hint {
-  margin-top: 0.35rem;
 }
 
 .expense-item.self-tax {
@@ -3253,7 +3188,6 @@ button {
 
 /* Dashboard cards now share the same neutral violet surface as Bills coming up. */
 .page > .pace-banner,
-.dashboard-card-stack > .self-tax-card,
 .dashboard-card-stack > .loan-card,
 .dashboard-card-stack > .wish-card,
 .dashboard-card-stack > .empty-state,
@@ -3272,7 +3206,6 @@ button {
 .page > .pace-banner.tone-warn .pace-banner-icon,
 .page > .pace-banner.tone-bad .pace-banner-icon,
 .dashboard-card-stack .pace-banner-icon,
-.dashboard-card-stack .self-tax-card .pace-banner-icon,
 .dashboard-card-stack .loan-card .pace-banner-icon,
 .dashboard-card-stack .loan-card.tone-warn .pace-banner-icon,
 .dashboard-card-stack .loan-card.tone-bad .pace-banner-icon,
@@ -3281,8 +3214,7 @@ button {
   background: rgba(75, 110, 64, 0.14);
 }
 
-.dashboard-card-stack .btn.primary,
-.dashboard-card-stack .self-tax-card .btn.primary {
+.dashboard-card-stack .btn.primary {
   color: #f5f3ff;
   background: var(--primary);
 }
@@ -3772,9 +3704,7 @@ html.dark .v2-balance-hero {
 .spend-module .dashboard-card-stack > :only-child {
   grid-column: 1 / -1;
 }
-.spend-module .dashboard-card-stack > .self-tax-card {
-  align-self: start;
-}
+
 .spend-module .pace-banner {
   box-shadow: none;
   border-radius: 11px;
@@ -4214,20 +4144,13 @@ html.dark .v2-balance-hero {
   color: var(--foreground);
 }
 .spend-module .foresee-slider-label strong,
-.spend-module .wish-card-icon,
-.spend-module .selftax-card-icon {
+.spend-module .wish-card-icon {
   color: var(--accent-foreground);
 }
 .spend-module .overview-metric.tone-good > svg {
   color: var(--good);
 }
 @media (max-width: 640px) {
-  .spend-module .selftax-card {
-    flex-wrap: wrap;
-  }
-  .spend-module .selftax-actions {
-    flex-wrap: wrap;
-  }
   .spend-module .page-header-actions {
     gap: 8px;
   }
@@ -4237,15 +4160,6 @@ html.dark .v2-balance-hero {
   }
 }
 @media (max-width: 640px) {
-  .spend-module .self-tax-card {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 16px;
-  }
-  .spend-module .self-tax-actions {
-    justify-content: flex-start;
-    flex-wrap: wrap;
-  }
   .spend-module .page-header-actions .spend-toggles {
     width: auto;
   }

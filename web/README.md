@@ -28,14 +28,13 @@ Warm ivory canvas, forest-green actions and balance card, sage supporting surfac
 
 Amber means an action is due. Red means overdue bills, a shortfall, or overspending. Healthy status uses green. Warnings include explanatory text and icons. Keyboard focus, screen-reader labels, reduced motion, and browser zoom are supported.
 
-## Two todo features
+## Savings reminders
 
-- **Monthly interest:** at the top of Spending (also Home), enter actual credited interest. Outstanding months remain until recorded, including months when the app was closed. Enrollment starts with the first month using v2; no historical obligations are invented before that month. Zero interest is allowed.
-- **Monthly self-tax:** a reminder appears only after a new cycle is recorded and suggests that cycle's self-tax, with no extra percentage of the balance. Cycles with no self-tax have no transfer reminder. A credited bank SMS whose remarks contain case-sensitive `GOOGLE` starts that cycle automatically; the configured payday alone does not show the reminder. Enter the amount actually transferred. Cycles within seven days of payday use a stable payday-based receipt identity; other cycles get their own identity.
+Monthly interest reminders let you enter actual credited interest at the top of Spending, Home, and Savings. Outstanding months remain until recorded, including months when the app was closed. Zero interest is allowed. Each confirmation creates one persistent Savings ledger entry, using MNT.
 
-Each completion is one persistent Savings ledger entry. A self-tax confirmation also clears the pot carried into that cycle and records one transfer outside spending totals. A bank SMS containing `saving` or `savings` is recorded as a transfer and joined to the confirmation in either arrival order. The receipt retains the Spend operation so reload and reconnect can finish a partial save without another deposit. New purchases build the next cycle's pot. The Expenses tab has no separate Sent action. New-cycle setup asks about pending loans; self-tax is confirmed in the monthly reminder after setup. All reminder amounts are MNT, the Savings account currency.
+Self-tax has been retired in favor of the bank service. Purchases no longer accrue a tax pot, and cycles no longer create self-tax deductions or transfer reminders. Old unpaid pots are ignored on load and merge. Historical payments, archived cycles, bank receipts, and savings deposits remain intact; old paid deductions still preserve the recorded cash balance.
 
-`MONPAPOS` debits are recorded as loan payments. Savings, self-tax, and loan payments do not use daily spending limits or accrue self-tax; bank cash and the remaining daily allowance still follow the actual bank balance. Matching old Sent + savings SMS duplicates are joined conservatively when there is one row on each side with the same amount and date.
+Bank SMS containing `saving` or `savings`, and own-account moves, are recorded as savings transfers. `MONPAPOS` debits are loan payments. These transfers stay outside daily spending totals, while cash and the remaining daily allowance follow the bank balance. A case-sensitive `GOOGLE` credit starts a new cycle automatically. New-cycle setup asks about pending loans. Savings deposits are recorded separately in Savings.
 
 The Savings planner owns reminder enrollment and receipts in `state/planner.json`. The existing store writes a local cache immediately and syncs to the cloud when configured. Duplicate submissions and concurrent confirmations of the same period merge into one ledger entry and one balance contribution. Unpaid reminders have no dismiss action.
 
@@ -47,7 +46,7 @@ npm test
 npm run build
 ```
 
-The suite includes eight new reminder scenarios for month/payday boundaries, missed periods, leap years, early cycles, validation, reloads, and concurrent device merges. One inherited archive-test expectation was corrected: 2,400,000 minus 240,000 savings (10%) and 3,000 self-tax is 2,157,000.
+The suite covers interest reminders, validation, reloads, concurrent device merges, and retirement of self-tax without altering historical payment records.
 
 Browser verification covers reminder submission and reload, actual Savings totals, chart period selection, light/dark mode, six app routes, and 390/768/1440px layouts. Live database writes and production deployment are not part of local verification.
 

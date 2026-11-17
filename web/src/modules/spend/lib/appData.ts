@@ -20,7 +20,6 @@ import {
 } from '../types'
 import { normalizeLoans } from './loans'
 import { normalizeCategories } from './categories'
-import { resolveSelfTax } from './selfTax'
 import { normalizeWishes } from './wishes'
 import { coalesceSelfTaxTransfers } from './self-tax-transfer'
 import { normalizeBankTransactions, normalizeDailyBalances } from './bank-ledger'
@@ -139,8 +138,7 @@ export function normalizeAppData(raw: unknown): AppData {
         data.revenue.selfTaxDeducted > 0
           ? Math.round(data.revenue.selfTaxDeducted) + legacyDeduction
           : legacyDeduction || undefined,
-      selfTaxDue: typeof data.revenue?.selfTaxDue === 'number' && Number.isFinite(data.revenue.selfTaxDue)
-        ? Math.max(0, Math.round(data.revenue.selfTaxDue)) : undefined,
+      selfTaxDue: undefined,
       paydayKeep:
         typeof data.revenue?.paydayKeep === 'number' &&
         Number.isFinite(data.revenue.paydayKeep) &&
@@ -160,7 +158,8 @@ export function normalizeAppData(raw: unknown): AppData {
           ? data.revenue.countSpendAfter
           : undefined,
     },
-    selfTax: resolveSelfTax(data.selfTax),
+    // Retired feature: old/offline documents cannot restore an unpaid obligation.
+    selfTax: { accrued: 0, rate: 0 },
     loans: normalizeLoans(data.loans),
     wishes: normalizeWishes(data.wishes),
     archives: normalizeArchives(data.archives, bankTransactions),
@@ -271,7 +270,12 @@ function normalizeCycleArchive(raw: unknown, transactions: BankTransaction[]): C
           : undefined,
     },
     loans: normalizeLoans(r.loans),
-    selfTax: resolveSelfTax(r.selfTax),
+    selfTax: {
+      accrued: typeof r.selfTax?.accrued === 'number' && Number.isFinite(r.selfTax.accrued)
+        ? Math.max(0, Math.round(r.selfTax.accrued)) : 0,
+      rate: typeof r.selfTax?.rate === 'number' && Number.isFinite(r.selfTax.rate) && r.selfTax.rate >= 0
+        ? r.selfTax.rate : 15,
+    },
     budget: {
       dailyLimit:
         typeof r.budget?.dailyLimit === 'number' && r.budget.dailyLimit >= 0

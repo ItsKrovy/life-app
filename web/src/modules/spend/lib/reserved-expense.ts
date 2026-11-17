@@ -1,5 +1,4 @@
 import { addExpense } from "./apply-expense";
-import { applySelfTaxOnDelete, applySelfTaxOnUpdate, collectSelfTax, isTaxableExpense, resolveSelfTax } from "./selfTax";
 import {
   isReservedExpense,
   isSavingsExpense,
@@ -50,17 +49,10 @@ export function applyEssentialCharge(data: AppData, charge: EssentialCharge): Ap
       billOccurrenceId: charge.occurrenceId,
       smsKey: existing.smsKey ?? charge.smsKey,
     };
-    const { selfTax, taxedAmount } = applySelfTaxOnUpdate(
-      resolveSelfTax(data.selfTax),
-      existing,
-      existing.amount,
-      patched,
-    );
     return {
       ...data,
-      selfTax,
       expenses: data.expenses.map((expense) =>
-        expense.id === existing.id ? { ...patched, taxedAmount } : expense,
+        expense.id === existing.id ? patched : expense,
       ),
     };
   }
@@ -86,21 +78,15 @@ export function releaseEssentialCharge(data: AppData, occurrenceId: string): App
     delete patched.billLinkedExpense;
     delete patched.billId;
     delete patched.billOccurrenceId;
-    const selfTax = isReservedExpense(existing) && isTaxableExpense(patched)
-      ? collectSelfTax(resolveSelfTax(data.selfTax), existing.amount)
-      : resolveSelfTax(data.selfTax);
-    const taxedAmount = isTaxableExpense(patched) ? existing.amount : undefined;
     return {
       ...data,
-      selfTax,
       expenses: data.expenses.map((expense) =>
-        expense.id === existing.id ? { ...patched, taxedAmount } : expense,
+        expense.id === existing.id ? patched : expense,
       ),
     };
   }
   return {
     ...data,
-    selfTax: applySelfTaxOnDelete(resolveSelfTax(data.selfTax), existing),
     expenses: data.expenses.filter((expense) => expense.id !== existing.id),
   };
 }

@@ -239,7 +239,7 @@ export function LogsPage() {
         {header}
         <section className="card">
           <p className="muted">
-            Nothing logged yet. From here on, expenses, self-tax, cycles, cron,
+            Nothing logged yet. From here on, expenses, cycles, cron,
             and bank SMS stay in this list — even after a new cycle or Clear all
             data.
           </p>

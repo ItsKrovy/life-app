@@ -235,9 +235,7 @@ export function SettingsPage() {
         <section className="card">
           <h2>Current balance / end date</h2>
           <p className="muted settings-desc">
-            Saving a new balance asks whether a loan is still pending. After the
-            cycle starts, enter the self-tax amount you actually sent in the monthly reminder.
-            The last step shows the final starting balance — No cancels
+            Saving a new balance asks whether a loan is still pending. The last step shows the final starting balance — No cancels
             everything. Daily spending and leftover reset, wishlist goals
             stay, pending loans are archived, and past expenses move to
             Transactions → Past cycles.

@@ -9,7 +9,7 @@ const rangeLabel = (r: DateRange) => `${r.start} – ${shiftDate(r.endExclusive,
 const assessmentLabel = (s: string) => s === "insufficient_data" ? "Insufficient data" : s[0]!.toUpperCase() + s.slice(1);
 const labels: Partial<Record<keyof Totals, string>> = {
   spending: "Purchase spending", essentialBills: "Essential bills / standalone bill receipts", discretionary: "Discretionary purchases (shopping + entertainment)",
-  savingsTransfers: "Spend savings transfers", selfTax: "Self-tax transfers", loanPayments: "Loan payments", refunds: "Refund cash received",
+  savingsTransfers: "Spend savings transfers", selfTax: "Legacy self-tax transfers", loanPayments: "Loan payments", refunds: "Refund cash received",
   recoveryIncome: "Marked recovery inflows", betting: "Bet stakes (all outcomes)", bankInflows: "Observed bank inflows", bankOutflows: "Observed bank outflows",
   bankOnlyOutflows: "Uncategorized bank outflows (not added to spending)", deposits: "Planner recorded net deposits", creditedInterest: "Planner confirmed interest credits",
   budget: "Recoverable historical purchase budget", dailyAverage: "Purchase daily average",
@@ -33,7 +33,7 @@ export function renderReport(facts: ReportFacts, ai: AiOverview | null, options:
         c.available ? `${fmt(c.change)}${c.percent !== null ? ` (${c.percent > 0 ? "+" : ""}${c.percent}%)` : c.baseline === "new_spending" ? " · new spending" : " · no change"}` : c.reason!];
     }),
   ] });
-  sections.push({ title: "Finance details for the whole requested range", headers: ["Metric", "Recorded amount"], rows: Object.entries(labels).map(([key, label]) => [label!, fmt(facts.totals[key as keyof Totals] as number | null)]) });
+  sections.push({ title: "Finance details for the whole requested range", headers: ["Metric", "Recorded amount"], rows: Object.entries(labels).filter(([key]) => key !== "selfTax" || facts.totals.selfTax > 0).map(([key, label]) => [label!, fmt(facts.totals[key as keyof Totals] as number | null)]) });
   if (facts.today) sections.push({ title: `Request day (${p.completed.endExclusive}) — partial through the captured cutoff`, headers: ["Metric", "Amount so far"], rows: [
     ["Purchase spending", fmt(facts.today.spending)], ["Essential bills", fmt(facts.today.essentialBills)], ["Observed inflows", fmt(facts.today.bankInflows)], ["Observed outflows", fmt(facts.today.bankOutflows)],
   ], paragraphs: ["Activity on the captured request date is included above and excluded from completed-day change percentages and the assessment."] });
@@ -45,7 +45,7 @@ export function renderReport(facts: ReportFacts, ai: AiOverview | null, options:
     ["Reconstructed opening savings principal", fmt(facts.savings.opening)], ["Reconstructed closing savings principal", fmt(facts.savings.closing)], ["Estimated gross accrued interest", fmt(facts.savings.estimatedGrossInterest)],
   ], paragraphs: ["Bank flows describe the observed account and overlap with categorized payments. Do not add them to spending or treat them as consolidated income. Savings deposits and Spend transfers may describe the same transfer; they are not added together."] });
   sections.push({ title: `Current obligations and runway · as of ${facts.current.asOf}`, rows: [
-    ["Latest observed bank balance", boundary(facts.current.bankBalance)], ["Runway estimate after listed bills and self-tax", facts.current.runwayDays === null ? "Unavailable" : `${facts.current.runwayDays} days`], ["Self-tax due", fmt(facts.current.selfTaxDue)],
+    ["Latest observed bank balance", boundary(facts.current.bankBalance)], ["Runway estimate after listed bills", facts.current.runwayDays === null ? "Unavailable" : `${facts.current.runwayDays} days`],
   ], paragraphs: ["Runway uses the seven completed days' purchase average; unrecorded obligations, stale balances and future income are excluded."] });
   sections.push({ title: "Upcoming seven-day bills and overdue obligations", headers: ["Due", "Bill", "Amount / estimate"], rows: facts.current.bills?.map(b => [b.due, b.name, `${fmt(b.amount)}${b.rate ? ` · ${b.original} · rate ${b.rate}` : b.amount === null ? ` · ${b.original} (conversion unavailable)` : ""}`]) ?? [], paragraphs: facts.current.bills === null ? ["Bill source unavailable."] : facts.current.bills.length ? [] : ["No unpaid obligations recorded in this range."] });
   sections.push({ title: "Pending loan reminders", headers: ["Due", "Amount"], rows: facts.current.loans.map(l => [l.due, fmt(l.amount)]), paragraphs: ["These reminders do not establish total outstanding debt."] });

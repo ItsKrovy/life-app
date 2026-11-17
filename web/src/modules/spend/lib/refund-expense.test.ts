@@ -12,7 +12,6 @@ import { buildMobileSnapshot } from './mobile-snapshot'
 import { recordExpenseRefund, setExpenseRefunded } from './refund-expense'
 import { resetSpendWindow, restoreSpendWindow } from './reset-window'
 import { recalculateHardLimit, survivalSnapshot } from './revenue'
-import { applySelfTaxOnDelete, isTaxableExpense } from './selfTax'
 import { applySms } from './sms'
 import { biggestExpense, categoryBreakdown, thisMonthTotal, thisWeekTotal, totalOnDate } from './stats'
 
@@ -38,17 +37,16 @@ function remaining(data: AppData, at = now): number {
   return survivalSnapshot(data.revenue, data.expenses, at).remaining
 }
 
-test('a full refund removes spending and unpaid self-tax but keeps the purchase and cash debit', () => {
+test('a full refund removes spending and keeps the purchase and cash debit', () => {
   const input = fixture()
   const result = setExpenseRefunded(input, 'game', true, now)
   const expense = result.expenses[0]!
   assert.equal(expense.refundedAt, now.toISOString())
-  assert.equal(expense.refundedTax, 15_000)
+  assert.equal(expense.refundedTax, undefined)
   assert.equal(expense.amount, 100_000)
   assert.equal(expense.note, 'Game')
   assert.equal(expense.smsKey, 'original-debit')
   assert.equal(result.selfTax.accrued, 0)
-  assert.equal(isTaxableExpense(expense), false)
   assert.equal(totalOnDate(result.expenses, now), 0)
   assert.equal(thisWeekTotal(result.expenses, now), 0)
   assert.equal(thisMonthTotal(result.expenses, now), 0)
@@ -83,7 +81,7 @@ for (const smsFirst of [false, true]) {
     const undone = setExpenseRefunded(data, 'game', false, now)
     assert.equal(remaining(undone), 1_000_000)
     assert.equal(thisMonthTotal(undone.expenses, now), 100_000)
-    assert.equal(undone.selfTax.accrued, 15_000)
+    assert.equal(undone.selfTax.accrued, 0)
   })
 }
 
@@ -96,13 +94,12 @@ test('a later debit still reconciles cash and fees correctly while a refund is p
   assert.equal(thisMonthTotal(next.expenses, now), 20_000)
 })
 
-test('undo and repeated requests restore exactly the tax that was reversed', () => {
+test('undo and repeated requests preserve legacy metadata without accruing tax', () => {
   for (const accrued of [0, 5_000, 15_000, 25_000]) {
     const input = { ...fixture(), selfTax: { accrued, rate: 15 } }
     const refunded = setExpenseRefunded(input, 'game', true, now)
-    assert.equal(refunded.selfTax.accrued, Math.max(0, accrued - 15_000))
+    assert.equal(refunded.selfTax.accrued, accrued)
     assert.equal(setExpenseRefunded(refunded, 'game', true, now), refunded)
-    assert.deepEqual(applySelfTaxOnDelete(refunded.selfTax, refunded.expenses[0]!), refunded.selfTax)
     const restored = setExpenseRefunded(refunded, 'game', false, now)
     assert.equal(restored.selfTax.accrued, accrued)
     assert.deepEqual(restored.expenses, input.expenses)
@@ -142,14 +139,14 @@ test('transfers and linked bills cannot be refunded; legacy purchases remain sup
   const input = fixture()
   assert.equal(setExpenseRefunded(input, 'missing', true, now), input)
   delete input.expenses[0]!.taxedAmount
-  assert.equal(setExpenseRefunded(input, 'game', true, now).selfTax.accrued, 15_000)
+  assert.equal(setExpenseRefunded(input, 'game', true, now).selfTax.accrued, 0)
   const result = normalizeAppData(JSON.parse(JSON.stringify(setExpenseRefunded(fixture(), 'game', true, now))))
-  assert.equal(result.expenses[0]?.refundedTax, 15_000)
+  assert.equal(result.expenses[0]?.refundedTax, undefined)
   assert.equal(thisMonthTotal(result.expenses, now), 0)
   assert.equal(normalizeAppData({ ...input, expenses: [{ ...input.expenses[0], refundedAt: 'invalid', refundedTax: 15_000 }] }).expenses[0]?.refundedAt, undefined)
 })
 
-test('merging simultaneous refunds reverses tax once and preserves concurrent bank credits and new expenses', () => {
+test('merging refunds preserves concurrent bank credits and new expenses without restoring tax', () => {
   const base = { ...fixture(), selfTax: { accrued: 50_000, rate: 15 } }
   const local = setExpenseRefunded(base, 'game', true, now)
   const remote = setExpenseRefunded(base, 'game', true, new Date(now.getTime() + 1000))
@@ -157,15 +154,15 @@ test('merging simultaneous refunds reverses tax once and preserves concurrent ba
     base: ancestor, local: left, remote: right,
     localUpdatedAt: '2026-10-24T12:00:00Z', remoteUpdatedAt: '2026-10-24T12:00:01Z',
   })
-  assert.equal(merge(local, remote).selfTax.accrued, 35_000)
+  assert.equal(merge(local, remote).selfTax.accrued, 0)
   const credited = merge(local, applySms(base, credit, now).data)
   assert.equal(credited.expenses[0]?.refundedAt, now.toISOString())
   assert.equal(remaining(credited), 1_000_000)
   const purchase = addExpense(base, { id: 'lunch', amount: 20_000, category: 'food', note: 'Lunch', date: '2026-10-24' }, now).data
-  assert.equal(merge(local, purchase).selfTax.accrued, 38_000)
+  assert.equal(merge(local, purchase).selfTax.accrued, 0)
   assert.equal(merge(local, purchase).expenses.length, 2)
   const unrefunded = setExpenseRefunded(local, 'game', false, now)
-  assert.equal(merge(unrefunded, unrefunded, local).selfTax.accrued, 50_000)
+  assert.equal(merge(unrefunded, unrefunded, local).selfTax.accrued, 0)
 })
 
 test('action history records refund and undo with correct spending deltas', () => {
@@ -209,7 +206,7 @@ test('manual receipts add exactly the entered amount without an SMS or a new pur
     assert.equal(mobile.spend.expenses[0]?.refundAmount, amount)
     const undone = setExpenseRefunded(refunded, 'game', false, now)
     assert.equal(remaining(undone), 900_000)
-    assert.equal(undone.selfTax.accrued, 15_000)
+    assert.equal(undone.selfTax.accrued, 0)
     assert.equal(undone.expenses[0]?.refundAmount, undefined)
     assert.equal(setExpenseRefunded(undone, 'game', false, now), undone)
   }

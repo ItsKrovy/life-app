@@ -12,7 +12,7 @@ import {
   isGoogleCreditRemarks,
   isLoanPaymentRemarks,
   isOwnAccountTransfer,
-  isSavingsOrSelfTaxRemarks,
+  isSavingsTransferRemarks,
   parseCredit,
   parseDebit,
   smsKeyFromMessage,
@@ -20,7 +20,6 @@ import {
 import { invertSpendable } from "./apply-expense";
 import { hardLimitFromBalance, latestRevenue, survivalSnapshot } from "./revenue";
 import { spendableAmount } from "./savings";
-import { applySelfTaxOnDelete, collectSelfTax, resolveSelfTax, selfTaxOnAmount } from "./selfTax";
 import { isSavingsExpense, isSelfTaxExpense } from "../types";
 
 const OWN_ACCOUNT =
@@ -87,48 +86,6 @@ const merchantSnap = survivalSnapshot(merchant.data.revenue, merchant.data.expen
 const withSave = cycle(1_000_000, { saveThisMonth: true });
 const saved = applyDebitSms(withSave, parsedMerchant!, MERCHANT, now);
 const savedSnap = survivalSnapshot(saved.data.revenue, saved.data.expenses, now);
-
-const tax = selfTaxOnAmount(10_000);
-const pot = collectSelfTax(resolveSelfTax(), 10_000);
-const reversed = applySelfTaxOnDelete(
-  pot,
-  {
-    id: "e",
-    amount: 10_000,
-    category: "other",
-    note: "x",
-    date: today,
-    createdAt: now.toISOString(),
-    taxedAmount: 10_000,
-  },
-  true,
-);
-const kept = applySelfTaxOnDelete(
-  pot,
-  {
-    id: "e",
-    amount: 10_000,
-    category: "other",
-    note: "x",
-    date: today,
-    createdAt: now.toISOString(),
-    taxedAmount: 10_000,
-  },
-  false,
-);
-const paidPot = applySelfTaxOnDelete(
-  resolveSelfTax({ accrued: 0, rate: 15 }),
-  {
-    id: "e",
-    amount: 10_000,
-    category: "other",
-    note: "x",
-    date: today,
-    createdAt: now.toISOString(),
-    taxedAmount: 10_000,
-  },
-  true,
-);
 
 const invertTarget = 361_878;
 const inverted = invertSpendable(invertTarget, {
@@ -306,21 +263,18 @@ const checks: Array<[string, boolean]> = [
   ["merchant adds the expense", merchant.expense?.amount === 10000 && merchant.expense?.note === "POS UB PAY"],
   ["merchant expense date from sms", merchant.expense?.date === "2026-08-23"],
   ["merchant remaining matches bank", merchantSnap.remaining === 351879],
-  ["merchant collects self-tax", merchant.data.selfTax.accrued === tax],
+  ["merchant never accrues self-tax", merchant.data.selfTax.accrued === 0],
   ["does not archive / new cycle", merchant.data.revenue.entries.length === 1 && merchant.data.archives.length === 0],
   ["remaining with 15% savings still matches bank", savedSnap.remaining === 351879],
   ["invert spendable with savings", spendableAmount(inverted, { saveThisMonth: true, savePercent: 15 }) === invertTarget],
-  ["reverse subtracts accrued", reversed.accrued === 0],
-  ["no reverse keeps accrued", kept.accrued === tax],
-  ["reverse after paid adds back", paidPot.accrued === tax],
   ["closed cycle skips own-account sms", gap.skipped === "awaiting_cycle" && gap.data.expenses.length === 0],
   ["closed cycle does not tax", gap.data.selfTax.accrued === 3_000],
   ["closed cycle does not retarget", latestRevenue(gap.data.revenue)?.amount === 1_000_000],
   ["closed cycle remembers sms key", (gap.data.seenSmsKeys ?? []).length === 1],
   ["closed cycle retry is duplicate", gapAgain.duplicate === true],
   ["closed cycle skips merchant too", gapMerchant.skipped === "awaiting_cycle" && gapMerchant.data.selfTax.accrued === 3_000],
-  ["own-account matching accrued pays self-tax", Boolean(selfTaxSms.expense && isSelfTaxExpense(selfTaxSms.expense))],
-  ["self-tax sms clears the pot", selfTaxSms.data.selfTax.accrued === 0],
+  ["own-account transfer never becomes self-tax", Boolean(selfTaxSms.expense && isSavingsExpense(selfTaxSms.expense))],
+  ["transfer does not change retired metadata", selfTaxSms.data.selfTax.accrued === 3_000],
   ["self-tax sms is not extra tax", selfTaxSms.data.expenses.length === 1],
   ["in-app self-tax payment links sms", linkedPay.expense?.id === "st1" && linkedPay.expense?.smsKey != null],
   ["linked sms does not add a second row", linkedPay.data.expenses.length === 1],
@@ -335,8 +289,8 @@ const checks: Array<[string, boolean]> = [
     "MONPAPOS rebuilds daily limit from remaining",
     ignored.data.budget.dailyLimit === hardLimitFromBalance(351879, "2026-08-31", now),
   ],
-  ["plain saving remarks are transfers", isSavingsOrSelfTaxRemarks("saving") && isSavingsOrSelfTaxRemarks("to saving")],
-  ["to savings remarks are transfers", isSavingsOrSelfTaxRemarks("transfer to savings")],
+  ["plain saving remarks are transfers", isSavingsTransferRemarks("saving") && isSavingsTransferRemarks("to saving")],
+  ["to savings remarks are transfers", isSavingsTransferRemarks("transfer to savings")],
   ["to saving sms is recorded", toSaving.expense?.kind === "savings" && toSaving.data.expenses.length === 1],
   ["to saving does not collect self-tax", toSaving.data.selfTax.accrued === 0],
   ["to saving remaining matches bank", toSavingSnap.remaining === 850_000],
@@ -365,7 +319,7 @@ const checks: Array<[string, boolean]> = [
   ["Sunday 22nd rolls to Monday 23rd", cycleEndDateFromPayday(22, new Date(2026, 9, 22)) === "2026-11-23"],
   ["late credit on Monday still ends next month", cycleEndDateFromPayday(22, new Date(2026, 7, 24)) === "2026-09-22"],
   ["GOOGLE credit does not auto-save", googleCycle.data.revenue.saveThisMonth === false],
-  ["GOOGLE credit does not auto-pay self-tax", googleCycle.data.selfTax.accrued === 3_000],
+  ["GOOGLE credit drops old obligations", googleCycle.data.selfTax.accrued === 0],
   ["GOOGLE credit drops pending loans", googleCycle.data.loans.length === 0],
   ["GOOGLE credit turns tracking on", googleCycle.data.settings.trackingEnabled === true],
   ["GOOGLE credit remaining is the bank balance", googleSnap.remaining === 2_400_000],
@@ -403,10 +357,6 @@ for (const [label, ok] of checks) {
       savedRemaining: savedSnap.remaining,
       inverted,
       invertedSpendable: spendableAmount(inverted, { saveThisMonth: true, savePercent: 15 }),
-      reversed: reversed.accrued,
-      kept: kept.accrued,
-      paidPot: paidPot.accrued,
-      tax,
       gapSkipped: gap.skipped,
       selfTaxKind: selfTaxSms.expense?.kind,
       selfTaxAccrued: selfTaxSms.data.selfTax.accrued,

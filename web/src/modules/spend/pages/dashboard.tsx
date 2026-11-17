@@ -21,7 +21,6 @@ import {
   Scale,
   TrendingUp,
   Wallet,
-  Zap,
 } from "lucide-react";
 import { format } from "date-fns";
 import { useState, useSyncExternalStore } from "react";
@@ -45,7 +44,6 @@ import {
   useResetSpendWindow,
   useRestoreSpendWindow,
   useRevenue,
-  useSelfTax,
   useSettings,
   useWishes,
 } from "../hooks/useFinance";
@@ -79,7 +77,6 @@ export function DashboardPage() {
   const { data: budget } = useBudget();
   const { data: settings } = useSettings();
   const { data: revenueConfig } = useRevenue();
-  const { data: selfTax } = useSelfTax();
   const { data: allLoans = [] } = useLoans();
   const { data: allWishes = [] } = useWishes();
   const rawSubscriptions = useSyncExternalStore(
@@ -312,15 +309,6 @@ export function DashboardPage() {
     },
   ];
 
-  if (selfTax.accrued > 0) {
-    metrics.push({
-      label: "Self-tax accrued",
-      value: formatShortAmount(selfTax.accrued),
-      detail: `${selfTax.rate}% self-tax, ${formatMoney(selfTax.accrued, currency)} total.`,
-      icon: Zap,
-      tone: "warn",
-    });
-  }
   if (nextLoan) {
     metrics.push({
       label: "Next loan payment",

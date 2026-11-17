@@ -43,7 +43,7 @@ Use `createModuleStore` from `src/lib/module-store.ts`. Every module owns one JS
 
 ## Talking to savings
 
-Spend and savings stay separate. Cycle savings / self-tax rows in Spend do
+Spend and savings stay separate. Cycle savings and legacy self-tax rows in Spend do
 **not** bump the compound planner — deposits are logged by hand in Savings.
 
 If another module should add money to savings, call:
@@ -78,7 +78,7 @@ Do not import `setPlannerSettings` from other modules.
 - `DATABASE_URL` is the Supabase Postgres URI (transaction pooler is fine). `SMS_SECRET` gates `POST /api` (MacroDroid bank and electricity SMS) via header `x-sms-secret` — not the session cookie. Electricity replies from `137004` require the original receive timestamp and an explicitly linked monthly MNT bill; see `docs/electricity-sms-macrodroid.md`.
 - `MOBILE_SECRET` gates `GET /api/kotlin` via header `x-mobile-secret`. That route returns spend + savings plus calculated dashboard fields and the append-only action log (`actionLog`). Send `x-timezone` (IANA, e.g. `Asia/Ulaanbaatar`) so “today” matches the phone. New expenses trigger Pusher (`spend` / `expense-added`) when `PUSHER_*` is set. Pusher events omit the log (too large); the phone keeps the last GET copy until the next full snapshot.
 - Vercel Cron calls `GET /api/cj` once daily using `web/vercel.json`: `0 0 * * *` UTC is 08:00 Asia/Ulaanbaatar. Hobby may invoke anywhere from 08:00–08:59; the handler accepts that full hour. Set Production `CRON_SECRET` for Vercel's `Authorization: Bearer` header. Legacy `x-cron-secret`/`X_CRON_SECRET` support remains; if set, `X_CRON_SECRET` must equal `CRON_SECRET`. Disable the old external-server cron during cutover; keep one active scheduler. See `docs/morning-cron-rollout.md`. The handler refreshes Golomt FX rates and writes `spend/summary.json`. The summary/achievements page reads that document instead of recomputing. Each run also appends to `spend/logs.json` (the Logs page next to Summary).
-- Bank SMS credits and debits also persist in `spend/data.json` as `bankTransactions`, independently of spending tracking and cycle resets. `dailyBalances` caches bank-reported balances; the morning cron records yesterday, carrying the last observation when there was no SMS. Lookback reads these records without replaying archived expenses. Keep receipts immutable, retain cents, and exclude income from spending and self-tax. Transactions lives at `/spend/transactions`; `/spend/expenses` remains a bookmark alias. Full mobile snapshots include `spend.transactions`; compact Pusher expense events omit history.
+- Bank SMS credits and debits also persist in `spend/data.json` as `bankTransactions`, independently of spending tracking and cycle resets. `dailyBalances` caches bank-reported balances; the morning cron records yesterday, carrying the last observation when there was no SMS. Lookback reads these records without replaying archived expenses. Keep receipts immutable, retain cents, and exclude income from spending. Transactions lives at `/spend/transactions`; `/spend/expenses` remains a bookmark alias. Full mobile snapshots include `spend.transactions`; compact Pusher expense events omit history.
 - Session cookie: `life_session`.
 - Auth runs in `src/routes/_hub.tsx` (`beforeLoad`) and on storage server functions via `authMiddleware`.
 - Server-only work belongs in `createServerFn` (see `src/lib/auth.functions.ts` and `src/lib/blob.functions.ts`), except raw HTTP routes under `src/routes/api/`.

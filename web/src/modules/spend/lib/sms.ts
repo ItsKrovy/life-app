@@ -16,7 +16,6 @@ import {
   type Expense,
 } from "../types";
 import { latestRevenue, nextSalaryCreditAfter, survivalSnapshot } from "./revenue";
-import { resolveSelfTax } from "./selfTax";
 import { compareBankTransactions, refreshDailyBalances, validBankDate } from "./bank-ledger";
 import type { BankTransaction } from "../types";
 import { categoryForSmsRemarks } from "./categories";
@@ -163,7 +162,7 @@ export function cycleEndDateFromPayday(
   return format(nextSalaryCreditAfter(startOfDay(now), day), "yyyy-MM-dd");
 }
 
-/** Own-account moves (savings / self-tax), not merchant spend. */
+/** Own-account transfers, not merchant spend. */
 export function isOwnAccountTransfer(remarks: string): boolean {
   return (
     /ooriin\s+dans\s+khoor/i.test(remarks) ||
@@ -177,7 +176,7 @@ export function isLoanPaymentRemarks(remarks: string): boolean {
 }
 
 /** Bank remarks identifying a savings transfer, including plain "saving". */
-export function isSavingsOrSelfTaxRemarks(remarks: string): boolean {
+export function isSavingsTransferRemarks(remarks: string): boolean {
   return /\bsavings?\b/i.test(remarks);
 }
 
@@ -246,11 +245,6 @@ function findUnlinkedTransfer(
   return sameDay.length === 1 ? sameDay[0] : pool.length === 1 ? pool[0] : undefined;
 }
 
-function isSelfTaxPaymentAmount(data: AppData, amount: number): boolean {
-  const accrued = resolveSelfTax(data.selfTax).accrued;
-  return accrued > 0 && accrued === Math.round(amount);
-}
-
 export function applyDebitSms(
   data: AppData,
   parsed: ParsedDebit,
@@ -267,7 +261,7 @@ export function applyDebitSms(
     };
   }
 
-  const transferRemarks = isOwnAccountTransfer(parsed.remarks) || isSavingsOrSelfTaxRemarks(parsed.remarks);
+  const transferRemarks = isOwnAccountTransfer(parsed.remarks) || isSavingsTransferRemarks(parsed.remarks);
   const loanRemarks = isLoanPaymentRemarks(parsed.remarks);
   // A configured remark is an explicit bill rule, including MONPAPOS. Keep
   // legacy name/amount guesses from consuming unrelated transfers or loans.
@@ -300,7 +294,7 @@ export function applyDebitSms(
     };
   }
 
-  // Own-account moves are savings or self-tax. A same-day reserved bill of the
+  // Own-account moves are savings transfers. A same-day reserved bill of the
   // same amount must not swallow that SMS.
   const transfer = !matchedBill && transferRemarks;
   const loanPayment = !matchedBill?.essential && loanRemarks;
@@ -336,15 +330,13 @@ export function applyDebitSms(
   }
 
   const amount = Math.round(parsed.amount);
-  const paySelfTax = !loanPayment && !isSavingsOrSelfTaxRemarks(parsed.remarks)
-    && transfer && isSelfTaxPaymentAmount(data, amount);
   const settleEssential = matchedBill?.essential ? matchedBill : null;
-  const category = loanPayment ? "bills" : paySelfTax ? "self_tax" : transfer ? "savings" : matchedBill ? "bills" : categoryForSmsRemarks(data.settings, parsed.remarks);
+  const category = loanPayment ? "bills" : transfer ? "savings" : matchedBill ? "bills" : categoryForSmsRemarks(data.settings, parsed.remarks);
 
   const added = addExpense(data, {
     amount,
     category,
-    kind: loanPayment ? "loan" : paySelfTax ? "self_tax" : transfer ? "savings" : settleEssential ? "reserved" : matchedBill ? "spend" : undefined,
+    kind: loanPayment ? "loan" : transfer ? "savings" : settleEssential ? "reserved" : matchedBill ? "spend" : undefined,
     note: parsed.remarks,
     date: parsed.date,
     createdAt: now.toISOString(),
@@ -359,17 +351,8 @@ export function applyDebitSms(
     expense = { ...expense, billId: matchedBill.billId, billOccurrenceId: matchedBill.occurrenceId };
     next = { ...next, expenses: [expense, ...data.expenses] };
   }
-  if (paySelfTax) {
-    const current = resolveSelfTax(data.selfTax);
-    const entryId = latestRevenue(data.revenue)?.id;
-    expense = { ...expense, revenueEntryId: entryId, selfTaxSettled: current.accrued };
-    next = { ...next, expenses: [expense, ...data.expenses],
-      selfTax: { ...current, accrued: 0 },
-      revenue: { ...next.revenue, selfTaxDue: next.revenue.selfTaxDue ?? current.accrued,
-        selfTaxDeducted: (next.revenue.selfTaxDeducted ?? 0) + amount } };
-  }
   next = applyBankBalance(next, Math.round(parsed.balance), now, {
-    expectedBankChange: (transfer && !paySelfTax) || loanPayment ? -amount : 0,
+    expectedBankChange: transfer || loanPayment ? -amount : 0,
     reconfigureLimits: transfer || loanPayment,
   });
   return {
@@ -381,8 +364,8 @@ export function applyDebitSms(
 }
 
 /**
- * GOOGLE credit → new cycle from the bank balance. No auto savings,
- * self-tax, or loan — those are logged in the app afterwards.
+ * GOOGLE credit → new cycle from the bank balance.
+ * Savings and loans are logged in the app afterwards.
  */
 export function applyGoogleCreditSms(
   data: AppData,
@@ -424,7 +407,6 @@ export function applyGoogleCreditSms(
     endDate: cycleEndDateFromPayday(payday, from),
     receivedOn: parsed.date,
     saveThisMonth: false,
-    paySelfTax: false,
     now,
   });
 

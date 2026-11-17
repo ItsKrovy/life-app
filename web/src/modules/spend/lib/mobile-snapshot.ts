@@ -15,7 +15,6 @@ import { buildBalanceComparison } from "./balance-comparison";
 import { lifetimeExpenses } from "./archive";
 import { transactionRows } from "./bank-ledger";
 import { type SurvivalSnapshot } from "./revenue";
-import { resolveSelfTax } from "./selfTax";
 import {
   biggestExpense,
   categoryBreakdown,
@@ -197,7 +196,6 @@ export function buildSpendView(
   const discretionary = bills
     ? (bills.spendableAfterBills ?? undefined)
     : muteWarnings || !buffer ? undefined : canSpend;
-  const selfTax = resolveSelfTax(data.selfTax);
   const pendingLoans = activeLoans(data.loans);
   const nextLoan = soonestLoan(pendingLoans);
   const pendingWishes = activeWishes(data.wishes);
@@ -253,7 +251,6 @@ export function buildSpendView(
     survival: serializeSurvival(survival),
     balanceComparison: buildBalanceComparison(data, now),
     transactions: transactionRows(lifetimeExpenses(data), data.bankTransactions ?? [], data.incomeBetFlags),
-    selfTax,
     missingAmounts: data.missingAmounts ?? 0,
     categoryBreakdown: breakdown,
     dailySeries: series,
@@ -497,7 +494,6 @@ export function buildRealtimePayload(
       todayLeft: s.todayLeft,
       leftover: s.leftover,
       pace: s.pace,
-      selfTax: s.selfTax,
       missingAmounts: s.missingAmounts,
       survival: s.survival,
       budget: s.budget,

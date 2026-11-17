@@ -83,8 +83,8 @@ function typesOf(data: AppData, next: AppData): string[] {
     logs.length === 1 && logs[0]!.type === "expense_added",
   ]);
   checks.push([
-    "expense add keeps amount and self-tax",
-    logs[0]!.amounts?.amount === 12_000 && (logs[0]!.amounts?.selfTax ?? 0) > 0,
+    "expense add keeps amount without self-tax",
+    logs[0]!.amounts?.amount === 12_000 && logs[0]!.amounts?.selfTax === undefined,
   ]);
   checks.push(["expense add is not deletable-id-stable", logs[0]!.id === "expense-added:exp-1"]);
 }
@@ -137,8 +137,8 @@ function typesOf(data: AppData, next: AppData): string[] {
   const prev = baseCycle();
   const next: AppData = { ...prev, selfTax: { accrued: 0, rate: 10 } };
   checks.push([
-    "self-tax wipe without payment logs cleared",
-    typesOf(prev, next).includes("self_tax_cleared"),
+    "retired self-tax metadata does not log a clearing action",
+    !typesOf(prev, next).includes("self_tax_cleared"),
   ]);
 }
 
@@ -149,7 +149,6 @@ function typesOf(data: AppData, next: AppData): string[] {
     endDate: "2026-09-22",
     receivedOn: today,
     saveThisMonth: true,
-    paySelfTax: true,
     now,
   });
   const logs = diffActionLogs(prev, next, {
@@ -180,7 +179,7 @@ function typesOf(data: AppData, next: AppData): string[] {
       started!.cycleId !== ended!.cycleId,
   ]);
   checks.push(["new cycle logs savings transfer", types.includes("savings_added")]);
-  checks.push(["new cycle logs self-tax paid", types.includes("self_tax_paid")]);
+  checks.push(["new cycle does not log self-tax paid", !types.includes("self_tax_paid")]);
 }
 
 {
@@ -342,11 +341,11 @@ function typesOf(data: AppData, next: AppData): string[] {
 }
 
 {
-  const taxable = isTaxableCheck();
-  checks.push(["self tax on spend is included", taxable]);
+  const taxable = expenseHasNoTax();
+  checks.push(["self-tax is absent from new spending logs", taxable]);
 }
 
-function isTaxableCheck(): boolean {
+function expenseHasNoTax(): boolean {
   const prev = createDefaultAppData();
   const added = addExpense(prev, {
     amount: 10_000,
@@ -356,7 +355,7 @@ function isTaxableCheck(): boolean {
     id: "t1",
   });
   const logs = diffActionLogs(prev, added.data, { source: "sms" });
-  return (logs[0]?.amounts?.selfTax ?? 0) === 1_500;
+  return logs[0]?.amounts?.selfTax === undefined;
 }
 
 {

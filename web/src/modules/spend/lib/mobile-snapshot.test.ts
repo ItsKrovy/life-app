@@ -128,7 +128,7 @@ const checks: Array<[string, boolean]> = [
   ["leftover is unused planned spend", (view.leftover?.amount ?? -1) >= 0],
   ["can spend matches leftover", view.canSpend === view.leftover?.amount],
   ["latest expense is the food row", view.latestExpense?.id === "exp-1"],
-  ["self-tax accrued 15% of spend", view.selfTax.accrued === 60_000],
+  ["self-tax is absent from the mobile snapshot", !("selfTax" in view)],
   ["tracking defaults on", view.trackingEnabled === true],
   ["snapshot includes raw expenses", snapshot.spend.expenses.length === 1],
   ["snapshot action log defaults empty", snapshot.actionLog.entries.length === 0],
@@ -216,7 +216,6 @@ for (const [label, ok] of checks) {
       daysLeft: view.survival.daysLeft,
       leftover: view.leftover,
       canSpend: view.canSpend,
-      selfTax: view.selfTax,
       latest: view.latestExpense?.id,
     });
   } else {

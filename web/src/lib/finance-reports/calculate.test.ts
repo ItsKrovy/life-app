@@ -3,9 +3,30 @@ import { test } from "node:test";
 import { calculateReport, minor } from "./calculate";
 import { expense, fixtureSources } from "./fixtures.test-helpers";
 import { reportPeriod } from "./periods";
+import { renderReport } from "./render";
 
 const now = new Date("2026-11-09T01:00:00Z");
 const weekly = reportPeriod("scheduled", now, "Asia/Ulaanbaatar");
+
+test("retired self-tax does not reduce runway or appear as a current obligation", () => {
+  const sources = fixtureSources();
+  sources.spend.expenses = [expense("purchase", "2026-11-03", 100)];
+  sources.spend.bankTransactions = [{ id: "bank", direction: "income", amount: 1000,
+    balance: 1000, date: "2026-11-08", occurredAt: "2026-11-08T01:00:00Z",
+    recordedAt: "2026-11-08T01:00:00Z", note: "Income" }];
+  const baseline = calculateReport(sources, weekly, now);
+  assert.notEqual(baseline.current.runwayDays, null);
+  sources.spend.selfTax = { accrued: 900, rate: 15 };
+  sources.spend.revenue.selfTaxDue = 900;
+  const retired = calculateReport(sources, weekly, now);
+  assert.equal(retired.current.runwayDays, baseline.current.runwayDays);
+  assert.equal("selfTaxDue" in retired.current, false);
+  assert.equal(retired.evidence.some(row => row.id === "current.selfTax"), false);
+  const rendered = renderReport(retired, null);
+  assert.doesNotMatch(rendered.html, /self-tax/i);
+  assert.doesNotMatch(rendered.text, /self-tax/i);
+});
+
 test("upcoming report obligations apply sales only inside their due-date window", () => {
   const s = fixtureSources();
   const bill = { id: "sale", name: "Internet", amount: 50000, currency: "MNT", category: "Utilities" as const,

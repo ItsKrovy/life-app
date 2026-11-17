@@ -36,8 +36,8 @@ change.
 ## Classification and cycles
 
 These TDB receipts contain no transaction remarks. Debits enter the `other`
-category for manual classification; existing spending/self-tax rules still apply
-while tracking is on. Income never counts as spending or self-tax. A TDB credit
+category for manual classification; existing spending rules still apply
+while tracking is on. Income never counts as spending. A TDB credit
 does not automatically start a salary cycle. Start cycles manually, reclassify
 savings/loan transfers, and confirm bill payments manually. Remark-free receipts
 cannot automatically settle a bill or attach to a reserved payment just because

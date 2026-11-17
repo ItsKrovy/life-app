@@ -136,7 +136,7 @@ Pusher key is public. Channel is public `spend` (not `private-spend`). Event `ex
 
 ## Out of scope (v1)
 
-Logging expenses, paying self-tax, editing loans/wishes, hub cookie login, and recomputing leftover/survival on device. Trust the snapshot. If a screen needs a field, add it to `GET /api/kotlin` in `web/` — do not approximate it here.
+Logging expenses, editing loans/wishes, hub cookie login, and recomputing leftover/survival on device. Trust the snapshot. If a screen needs a field, add it to `GET /api/kotlin` in `web/` — do not approximate it here.
 
 The bank-SMS relay is intentionally thin: it forwards the raw SMS to the same `POST /api` MacroDroid uses. All parsing, dedup, and cycle math stay in `web/` (`src/modules/spend/lib/sms.ts`), so the phone never becomes the source of truth.
 

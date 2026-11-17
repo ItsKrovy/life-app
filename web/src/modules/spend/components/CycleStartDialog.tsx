@@ -22,7 +22,6 @@ import { LoanFields } from './LoanFields'
 
 export type CycleStartCommit = {
   saveThisMonth: boolean
-  paySelfTax: boolean
   loan?: { amount: number; dueDate: string; note?: string }
 }
 
@@ -60,7 +59,7 @@ export function CycleStartDialog({
   const [loanError, setLoanError] = useState('')
 
   const step = steps[Math.min(stepIndex, steps.length - 1)] ?? 'loans'
-  const preview = cycleStartPreview(amount, data, { sentSavings: false, sentSelfTax: false })
+  const preview = cycleStartPreview(amount, { sentSavings: false })
   const willArchive = willArchiveOnNewBalance(data)
   const impact = describeArchiveImpact(data)
   const dailyLimit = hardLimitFromBalance(preview.finalBalance, endDate)
@@ -173,7 +172,6 @@ export function CycleStartDialog({
     }
     onConfirm({
       saveThisMonth: false,
-      paySelfTax: false,
       loan,
     })
   }
@@ -449,12 +447,6 @@ function ConfirmStep({
           <li>
             <span>Savings {preview.savePercent}%</span>
             <span>−{formatMoney(preview.savingsAmount, currency)}</span>
-          </li>
-        )}
-        {preview.selfTaxAmount > 0 && (
-          <li>
-            <span>Self-tax</span>
-            <span>−{formatMoney(preview.selfTaxAmount, currency)}</span>
           </li>
         )}
         <li className="total">

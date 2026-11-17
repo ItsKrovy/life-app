@@ -10,7 +10,6 @@ import {
 } from 'date-fns'
 import { DEFAULT_TIME_ZONE } from '../../../lib/timezone'
 import {
-  DEFAULT_SELF_TAX_RATE,
   isSavingsExpense,
   isSelfTaxExpense,
   isRefundedExpense,
@@ -23,18 +22,23 @@ import {
 } from '../types'
 import { lifetimeExpenses } from './archive'
 import { planningAmount } from './savings'
-import { isTaxableExpense, selfTaxOnAmount } from './selfTax'
 import { sum } from './stats'
 
-// These challenges require precision the bank's ₮8,000 SMS threshold cannot provide.
-export const RETIRED_ACHIEVEMENT_IDS = new Set(['no-impulse', 'budget-aware', 'precision-landing'])
+// Hide retired self-tax challenges and precision challenges unsupported by the SMS threshold.
+export const RETIRED_ACHIEVEMENT_IDS = new Set([
+  'no-impulse', 'budget-aware', 'precision-landing', 'tax-collector',
+  'under-the-pot', 'pot-seedling', 'first-tithe', 'tax-machine',
+  'pot-growth', 'micro-saver', 'heavy-taxpayer', 'six-figure-pot',
+  'tax-collector-ii', 'half-million-taxed', 'consistent-tithe', 'tax-milestone',
+  'million-taxed', 'tax-titan', 'self-reliant', 'tax-mastermind',
+  'pot-sweeper', 'tax-engine', 'surplus-pot-combo',
+])
 
 export type AchievementStars = 1 | 2 | 3
 
 export type AchievementCategoryId =
   | 'discipline'
   | 'recovery'
-  | 'self-tax'
   | 'savings'
   | 'cycles'
   | 'logging'
@@ -59,7 +63,6 @@ export const ACHIEVEMENT_CATEGORIES: Array<{
 }> = [
   { id: 'discipline', title: 'Daily discipline', blurb: 'Stay under the line' },
   { id: 'recovery', title: 'Recovery & zero days', blurb: '₮0 days and bounce-backs' },
-  { id: 'self-tax', title: 'Self-tax pot', blurb: 'The 15% system' },
   { id: 'savings', title: 'Savings transfers', blurb: 'Park money for later' },
   { id: 'cycles', title: 'Cycle management', blurb: 'Payday windows' },
   { id: 'logging', title: 'Expense tracking', blurb: 'Keep the books' },
@@ -79,7 +82,6 @@ type DayFacts = {
   overLimit: boolean
   severeOver: boolean
   remaining: number
-  taxGenerated: number
   firstHour: number | null
   lastHour: number | null
   sameDayLogged: boolean
@@ -100,9 +102,7 @@ type CycleFacts = {
   zeroDays: number
   overLimitDays: number
   underLimitDays: number
-  taxGenerated: number
   cycleStartSavings: boolean
-  cycleStartSelfTax: boolean
   hasCustomSetup: boolean
   from: string | null
   to: string | null
@@ -163,12 +163,6 @@ function cycleWindow(
   const end = endDate ? parseDay(endDate) : today
   const to = end < today ? end : today
   return { from, to }
-}
-
-function taxOn(expense: Expense, rate: number): number {
-  if (!isTaxableExpense(expense)) return 0
-  const base = expense.taxedAmount ?? expense.amount
-  return selfTaxOnAmount(base, rate)
 }
 
 function longestTrueRun(flags: boolean[]): number {
@@ -242,7 +236,6 @@ type Slice = {
   salary: number
   spendable: number
   dailyLimit: number
-  taxRate: number
   from: Date | null
   to: Date | null
   hasCustomSetup: boolean
@@ -265,7 +258,6 @@ function archiveSlice(archive: CycleArchive, now: Date): Slice {
     salary,
     spendable,
     dailyLimit: archive.budget?.dailyLimit ?? 0,
-    taxRate: archive.selfTax?.rate ?? DEFAULT_SELF_TAX_RATE,
     from,
     to,
     hasCustomSetup:
@@ -295,7 +287,6 @@ function liveSlice(data: AppData, now: Date): Slice | null {
     salary,
     spendable,
     dailyLimit: data.budget?.dailyLimit ?? 0,
-    taxRate: data.selfTax?.rate ?? DEFAULT_SELF_TAX_RATE,
     from,
     to,
     hasCustomSetup:
@@ -337,8 +328,6 @@ function buildDays(
     const hasLimit = limit > 0
     const rows = spendByDate.get(key) ?? []
     const spend = sum(rows.map((e) => e.amount))
-    const rate = slice?.taxRate ?? DEFAULT_SELF_TAX_RATE
-    const taxGenerated = sum(rows.map((e) => taxOn(e, rate)))
     const hours = hoursByDate.get(key) ?? []
     const sameDayLogged =
       rows.length > 0 &&
@@ -355,7 +344,6 @@ function buildDays(
       overLimit,
       severeOver: hasLimit && spend > limit * 1.5,
       remaining: hasLimit ? limit - spend : 0,
-      taxGenerated,
       firstHour: hours.length ? Math.min(...hours) : null,
       lastHour: hours.length ? Math.max(...hours) : null,
       sameDayLogged,
@@ -399,12 +387,8 @@ function cycleFacts(slice: Slice, days: DayFacts[]): CycleFacts {
     zeroDays: inCycle.filter((d) => d.spend <= 0).length,
     overLimitDays: inCycle.filter((d) => d.overLimit).length,
     underLimitDays: inCycle.filter((d) => d.underLimit).length,
-    taxGenerated: sum(inCycle.map((d) => d.taxGenerated)),
     cycleStartSavings: slice.expenses.some(
       (e) => isSavingsExpense(e) && e.revenueEntryId,
-    ),
-    cycleStartSelfTax: slice.expenses.some(
-      (e) => isSelfTaxExpense(e) && e.revenueEntryId,
     ),
     hasCustomSetup: slice.hasCustomSetup,
     from: slice.from ? dayKey(slice.from) : null,
@@ -439,7 +423,6 @@ export function evaluateAchievements(
   const expenses = lifetimeExpenses(data)
   const spendRows = consumeExpenses(expenses)
   const savingsRows = expenses.filter(isSavingsExpense)
-  const selfTaxRows = expenses.filter(isSelfTaxExpense)
   const live = liveSlice(data, now)
   const archived = (data.archives ?? []).map((row) => archiveSlice(row, now))
   const slices = live ? [...archived, live] : archived
@@ -461,17 +444,6 @@ export function evaluateAchievements(
   const closed = cycles.filter((c) => !c.live)
 
   const totalSaved = sum(savingsRows.map((e) => e.amount))
-  const taxPaid = sum(selfTaxRows.map((e) => e.amount))
-  const taxGenerated = sum(
-    spendRows.map((e) => {
-      const slice = slices.find((s) => {
-        if (!s.from || !s.to) return false
-        const date = parseDay(e.date)
-        return date >= s.from && date <= s.to
-      })
-      return taxOn(e, slice?.taxRate ?? DEFAULT_SELF_TAX_RATE)
-    }),
-  )
   const totalSalary =
     sum((data.revenue.entries ?? []).map((e) => e.amount)) +
     sum(
@@ -567,14 +539,6 @@ export function evaluateAchievements(
   )
   const halfMonthFreeze = [...months.values()].some(
     (month) => month.filter((d) => d.spend <= 0).length >= 15,
-  )
-  const taxWeek = [...isoWeeks.values()].some(
-    (week) => sum(week.map((d) => d.taxGenerated)) > 10_000,
-  )
-  const consistentTithe = someSeq(
-    closed,
-    3,
-    (w) => w.every((c) => c.taxGenerated >= 20_000),
   )
   const stableRhythm = someSeq(closed, 3, (w) => {
     const spends = w.map((c) => c.spend)
@@ -675,27 +639,8 @@ export function evaluateAchievements(
     a('recovery-grandmaster', 'Recovery Grandmaster', 'Successfully recovered from 5 severe limit breaches across your history', 3, 'recovery', recoveryGrandmaster >= 5),
     a('half-month-freeze', 'Half-Month Freeze', '15 total ₮0 days in a single calendar month', 3, 'recovery', halfMonthFreeze),
 
-    // Category 3 — Self-tax
-    a('tax-collector', 'Tax Collector', 'Paid your first 15% self-tax entry into the pot', 1, 'self-tax', taxPaid > 0),
-    a('under-the-pot', 'Under the Pot', 'Finished a cycle below the self-tax planning pot limit', 1, 'self-tax', closed.some((c) => c.spendable > 0 && c.spend < c.spendable)),
-    a('pot-seedling', 'Pot Seedling', 'Accumulated ₮1,000 in your self-tax pot', 1, 'self-tax', taxGenerated >= 1_000),
-    a('first-tithe', 'First Tithe', 'Taxed yourself ₮5,000 across multiple entries', 1, 'self-tax', taxGenerated >= 5_000 && spendRows.length >= 2),
-    a('tax-machine', 'Tax Machine', 'Logged 10 transactions that generated self-tax', 1, 'self-tax', spendRows.length >= 10),
-    a('pot-growth', 'Pot Growth', 'Reached ₮10,000 total accumulated self-tax pot', 1, 'self-tax', taxGenerated >= 10_000),
-    a('micro-saver', 'Micro Saver', 'Generated at least ₮100 self-tax from a single day\'s spending', 1, 'self-tax', days.some((d) => d.taxGenerated >= 100)),
-    a('heavy-taxpayer', 'Heavy Taxpayer', 'Accumulated ₮50,000 in your self-tax pot', 2, 'self-tax', taxGenerated >= 50_000),
-    a('six-figure-pot', 'Six-Figure Pot', 'Reached ₮100,000 total in your self-tax pot', 2, 'self-tax', taxGenerated >= 100_000),
-    a('tax-collector-ii', 'Tax Collector II', 'Logged 100 individual self-tax automated additions', 2, 'self-tax', spendRows.length >= 100),
-    a('half-million-taxed', 'Half-Million Taxed', 'Accumulated ₮500,000 total in your self-tax pot over time', 2, 'self-tax', taxGenerated >= 500_000),
-    a('consistent-tithe', 'Consistent Tithe', 'Accumulated at least ₮20,000 in self-tax for 3 consecutive cycles', 2, 'self-tax', consistentTithe),
-    a('tax-milestone', 'Tax Milestone', 'Generated over ₮10,000 in self-tax in a single week', 2, 'self-tax', taxWeek),
-    a('million-taxed', 'Million Taxed', 'Accumulated ₮1,000,000 total in your self-tax pot', 3, 'self-tax', taxGenerated >= 1_000_000),
-    a('tax-titan', 'Tax Titan', 'Accumulated ₮5,000,000 total in your self-tax pot', 3, 'self-tax', taxGenerated >= 5_000_000),
-    a('self-reliant', 'Self-Reliant', 'Generated a self-tax pot equal to 20% of your total cycle budget', 3, 'self-tax', cycles.some((c) => c.spendable > 0 && c.taxGenerated >= c.spendable * 0.2)),
-    a('tax-mastermind', 'Tax Mastermind', 'Generated over ₮10,000,000 total in lifetime self-tax pot accumulation', 3, 'self-tax', taxGenerated >= 10_000_000),
-
     // Category 4 — Savings
-    a('sent-to-savings', 'Sent to Savings', 'Made your first official savings transfer from the 15% pot', 1, 'savings', totalSaved > 0),
+    a('sent-to-savings', 'Sent to Savings', 'Made your first savings transfer', 1, 'savings', totalSaved > 0),
     a('first-deposit', 'First Deposit', 'Transferred 10% of cycle balance directly into long-term savings', 1, 'savings', cycles.some((c) => c.cycleStartSavings)),
     a('savings-starter', 'Savings Starter', 'Parked ₮10,000 into savings in a single transfer', 1, 'savings', savingsRows.some((e) => e.amount >= 10_000)),
     a('parked-and-locked', 'Parked & Locked', 'Successfully closed 1 cycle savings transfer', 1, 'savings', closed.some((c) => c.saved > 0)),
@@ -705,7 +650,6 @@ export function evaluateAchievements(
     a('triple-sweep', 'Triple Sweep', 'Completed savings transfers for 3 consecutive cycles', 2, 'savings', consecutiveSavings >= 3),
     a('quarterly-sweeper', 'Quarterly Sweeper', 'Completed savings transfers across 6 consecutive cycles', 2, 'savings', consecutiveSavings >= 6),
     a('high-yield-cycle', 'High-Yield Cycle', 'Sent over 15% of total starting balance to savings in a single cycle', 2, 'savings', cycles.some((c) => c.salary > 0 && c.saved > c.salary * 0.15)),
-    a('pot-sweeper', 'Pot Sweeper', 'Emptied 100% of the self-tax pot into savings at cycle close', 2, 'savings', cycles.some((c) => c.cycleStartSelfTax)),
     a('ten-million-parked', 'Ten Million Parked', '₮10,000,000 sent to savings in total', 3, 'savings', totalSaved >= 10_000_000),
     a('fifty-million-vault', 'Fifty Million Vault', '₮50,000,000 sent to savings in total', 3, 'savings', totalSaved >= 50_000_000),
     a('unbroken-vault', 'Unbroken Vault', 'Completed automated 10% savings transfers for 12 consecutive cycles', 3, 'savings', consecutiveSavings >= 12),
@@ -786,10 +730,8 @@ export function evaluateAchievements(
     a('balanced-day', 'Balanced Day', 'Daily spend ended in an exact round number (e.g., ₮50,000)', 1, 'secret', days.some((d) => d.spend > 0 && d.spend % 10_000 === 0), true),
     a('ninja-recovery', 'Ninja Recovery', 'Over-spent by >50% of daily limit, then recovered in 24 hours with a ₮0 day', 2, 'secret', someSeq(days, 2, (w) => w[0]!.severeOver && w[1]!.spend <= 0), true),
     a('double-double', 'Double Double', '2 consecutive ₮0 days followed by 2 days at exactly 50% daily limit', 2, 'secret', someSeq(days, 4, (w) => w[0]!.spend <= 0 && w[1]!.spend <= 0 && halfLimit(w[2]!) && halfLimit(w[3]!)), true),
-    a('tax-engine', 'Tax Engine', 'Taxed yourself over ₮50,000 in a single day without going over daily limit', 2, 'secret', days.some((d) => d.taxGenerated > 50_000 && d.underLimit), true),
-    a('surplus-pot-combo', 'Surplus Pot Combo', 'Transferred both surplus balance AND 15% pot to savings on cycle end', 2, 'secret', cycles.some((c) => c.cycleStartSavings && c.cycleStartSelfTax), true),
     a('perfect-storm', 'The Perfect Storm', 'Ended cycle with >20% surplus, 10+ ₮0 days, and 0 over-limit warnings', 3, 'secret', closed.some((c) => c.spendable > 0 && c.remaining > c.spendable * 0.2 && c.zeroDays >= 10 && c.overLimitDays === 0), true),
-    a('financial-zen', 'Financial Zen', 'Maintained a 30-day streak of under-limit spending while saving 15%+ to pot', 3, 'secret', longestUnder >= 30 && cycles.some((c) => c.salary > 0 && c.saved >= c.salary * 0.15), true),
+    a('financial-zen', 'Financial Zen', 'Maintained a 30-day streak of under-limit spending while saving 15%+ of cycle balances', 3, 'secret', longestUnder >= 30 && cycles.some((c) => c.salary > 0 && c.saved >= c.salary * 0.15), true),
   ]
 
   return items

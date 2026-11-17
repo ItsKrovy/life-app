@@ -31,11 +31,9 @@ import {
   useSetIncomeBetFlag,
   useDeleteExpense,
   useMarkExpenseAsSavings,
-  useSelfTax,
   useSetExpenseRefunded,
   useSetIncomeRecovered,
 } from '../hooks/useFinance'
-import { isTaxableExpense, selfTaxOnAmount } from '../lib/selfTax'
 import { ExpenseForm } from './ExpenseForm'
 import { RefundDialog } from './RefundDialog'
 import { ExpenseActionsMenu } from './ExpenseActionsMenu'
@@ -67,12 +65,10 @@ export function ExpenseList({
   const markAsSavings = useMarkExpenseAsSavings()
   const setRefunded = useSetExpenseRefunded()
   const setRecovered = useSetIncomeRecovered()
-  const { data: selfTax } = useSelfTax()
   const listCurrency = currency
   const [editing, setEditing] = useState<Expense | null>(null)
   const editReturnFocus = useRef<HTMLElement | null>(null)
   const [pendingDelete, setPendingDelete] = useState<Expense | null>(null)
-  const [reverseSelfTax, setReverseSelfTax] = useState(true)
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState<string>('all')
   const [betExpenseId, setBetExpenseId] = useState<string | null>(null)
@@ -80,13 +76,6 @@ export function ExpenseList({
   const [refundExpenseId, setRefundExpenseId] = useState<string | null>(null)
   const [openActionsId, setOpenActionsId] = useState<string | null>(null)
   const pendingRefund = expenses.find((expense) => expense.id === refundExpenseId)
-
-  const pendingTax =
-    pendingDelete &&
-    isTaxableExpense(pendingDelete) &&
-    pendingDelete.taxedAmount != null
-      ? selfTaxOnAmount(pendingDelete.taxedAmount, selfTax.rate)
-      : 0
 
   const rows = useMemo(() => transactionRows(expenses, transactions ?? [], incomeBetFlags), [expenses, transactions, incomeBetFlags])
   const filtered = useMemo(() => {
@@ -307,14 +296,13 @@ export function ExpenseList({
                         if (selfTax) {
                           if (
                             confirm(
-                              'Delete this self-tax payment? The pot will not come back.',
+                              'Delete this historical transfer?',
                             )
                           ) {
                             void del.mutateAsync({ id: e.id })
                           }
                           return
                         }
-                        setReverseSelfTax(true)
                         setPendingDelete(e)
                       }}
                     >
@@ -362,19 +350,6 @@ export function ExpenseList({
             Delete {formatMoney(pendingDelete.amount, listCurrency)}
             {pendingDelete.note ? ` · ${pendingDelete.note}` : ''}?
           </p>
-          {pendingTax > 0 ? (
-            <label className="expense-delete-tax">
-              <input
-                type="checkbox"
-                checked={reverseSelfTax}
-                onChange={(e) => setReverseSelfTax(e.target.checked)}
-              />
-              Reverse {formatMoney(pendingTax, listCurrency)} self-tax
-              {selfTax.accrued < pendingTax
-                ? ' (add back to the pot)'
-                : ' from the pot'}
-            </label>
-          ) : null}
           <div className="expense-delete-actions">
             <button
               type="button"
@@ -391,7 +366,6 @@ export function ExpenseList({
                 void del
                   .mutateAsync({
                     id: pendingDelete.id,
-                    reverseSelfTax: pendingTax > 0 ? reverseSelfTax : true,
                   })
                   .then(() => setPendingDelete(null))
               }}

@@ -1,7 +1,6 @@
 import { format } from 'date-fns'
 import { canRefundExpense, isRefundedExpense, type AppData } from '../types'
 import { reconfigureLimitsFromRemaining } from './apply-expense'
-import { resolveSelfTax, selfTaxOnAmount } from './selfTax'
 
 /** Legacy mark / undo. New cash receipts must use recordExpenseRefund. */
 export function setExpenseRefunded(
@@ -13,14 +12,9 @@ export function setExpenseRefunded(
   const existing = data.expenses.find((expense) => expense.id === id)
   if (!existing || !canRefundExpense(existing) || isRefundedExpense(existing) === refunded) return data
 
-  const current = resolveSelfTax(data.selfTax)
-  const reversedTax = refunded
-    ? Math.min(current.accrued, selfTaxOnAmount(existing.taxedAmount ?? 0, current.rate))
-    : existing.refundedTax ?? 0
   const patched = { ...existing }
   if (refunded) {
     patched.refundedAt = now.toISOString()
-    patched.refundedTax = reversedTax
   } else {
     delete patched.refundedAt
     delete patched.refundedTax
@@ -32,7 +26,6 @@ export function setExpenseRefunded(
   const next: AppData = {
     ...data,
     expenses: data.expenses.map((expense) => expense.id === id ? patched : expense),
-    selfTax: { ...current, accrued: current.accrued + (refunded ? -reversedTax : reversedTax) },
   }
   return !refunded && existing.refundAmount != null ? reconfigureLimitsFromRemaining(next, now) : next
 }

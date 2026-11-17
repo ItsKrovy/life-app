@@ -58,7 +58,6 @@ export function RevenueForm({
         amount: num,
         endDate,
         saveThisMonth: answers.saveThisMonth,
-        paySelfTax: answers.paySelfTax,
         loan: answers.loan,
       })
       setAmount('')
@@ -141,13 +140,12 @@ export function RevenueForm({
         {willArchive ? (
           <p className="form-hint archive-hint">
             Saving a new balance archives this cycle. Next you&apos;ll be asked
-            about any pending loan. Self-tax is confirmed after the cycle starts. No on the last step cancels
+            about any pending loan. No on the last step cancels
             everything.
           </p>
         ) : (
           <p className="form-hint">
-            Next you&apos;ll be asked about any pending loan. Self-tax is confirmed
-            after the cycle starts. No on the
+            Next you&apos;ll be asked about any pending loan. No on the
             last step cancels everything.
           </p>
         )}
