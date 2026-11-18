@@ -299,7 +299,7 @@ private fun MainShell(
                     "activity" -> ActivityScreen(
                         snapshot, highlightedIds, refreshing, vm::refresh, vm::clearHighlights,
                     )
-                    "savings" -> SavingsScreen(snapshot, refreshing, vm::refresh)
+                    "savings" -> SavingsScreen(snapshot, refreshing, vm::refresh, vm.prefs.baseUrl)
                     "korean" -> life.android.korean.KoreanScreen(vm)
                     "fasting" -> life.android.fasting.FastingScreen(vm)
                     "movies" -> life.android.movies.MoviesScreen(vm)

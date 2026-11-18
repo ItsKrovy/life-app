@@ -1,5 +1,5 @@
-"use client";
-
+import { Link } from "@tanstack/react-router";
+import { useState } from "react";
 import { SavingsReminders } from "@/modules/spend/components/SavingsReminders";
 import { BalanceCard } from "@/modules/savings/components/dashboard/balance-card";
 import { ImportantCard } from "@/modules/savings/components/dashboard/important-card";
@@ -13,14 +13,24 @@ import { usePlannerState } from "@/modules/savings/hooks/use-planner-state";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { ModulePageProps } from "@/modules/types";
 import { DataLoading } from "@/components/ui/data-loading";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { GoalAccounts } from "./components/goal-accounts";
+import { MonthlySavingsPlan } from "./components/monthly-plan";
+import { setPlannerSettings } from "./lib/planner-store";
 
-export function SavingsPage({}: ModulePageProps) {
+export function SavingsPage({ segments }: ModulePageProps) {
   const state = usePlannerState();
+  const view =
+    segments[0] === "retirement"
+      ? "retirement"
+      : segments[0] === "plan"
+        ? "plan"
+        : "accounts";
 
   if (!state.hydrated) {
-    return (
-      <DataLoading label="Loading your planner…" layout="dashboard" />
-    );
+    return <DataLoading label="Loading your planner…" layout="dashboard" />;
   }
 
   const cloud = state.storageInfo.status === "synced";
@@ -30,16 +40,89 @@ export function SavingsPage({}: ModulePageProps) {
     <div className="space-y-5">
       <header className="life-page-header">
         <div>
-          <p className="life-eyebrow">Long-term plan</p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight">
             Savings
           </h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            Small contributions. A future with more possibilities.
+            Track what you’re saving for and plan how to split each payday.
           </p>
         </div>
       </header>
-      <div className="spend-module"><SavingsReminders /></div>
+      <nav
+        aria-label="Savings"
+        className="flex flex-wrap gap-1 rounded-xl bg-muted p-1"
+      >
+        <Button
+          asChild
+          size="sm"
+          variant={view === "accounts" ? "secondary" : "ghost"}
+        >
+          <Link
+            to="/$module"
+            params={{ module: "savings" }}
+            aria-current={view === "accounts" ? "page" : undefined}
+          >
+            Accounts
+          </Link>
+        </Button>
+        <Button
+          asChild
+          size="sm"
+          variant={view === "plan" ? "secondary" : "ghost"}
+        >
+          <Link
+            to="/$module/$"
+            params={{ module: "savings", _splat: "plan" }}
+            aria-current={view === "plan" ? "page" : undefined}
+          >
+            Monthly plan
+          </Link>
+        </Button>
+        <Button
+          asChild
+          size="sm"
+          variant={view === "retirement" ? "secondary" : "ghost"}
+        >
+          <Link
+            to="/$module/$"
+            params={{ module: "savings", _splat: "retirement" }}
+            aria-current={view === "retirement" ? "page" : undefined}
+          >
+            Retirement planner
+          </Link>
+        </Button>
+      </nav>
+      <div className="spend-module">
+        <SavingsReminders />
+      </div>
+      {view === "accounts" && <GoalAccounts state={state} />}
+      {view === "plan" && <MonthlySavingsPlan state={state} />}
+      {view === "retirement" && <RetirementPlanner state={state} />}
+      <p
+        role="status"
+        className="pb-6 text-center text-xs text-muted-foreground"
+      >
+        {conflict
+          ? "Waiting for you to choose this device or the cloud"
+          : state.storageInfo.status === "syncing"
+            ? "Saving changes to cloud…"
+            : cloud
+              ? "Saved to your cloud account"
+              : state.storageInfo.status === "cached"
+                ? "Saved on this device · checking cloud for updates"
+                : "Saved on this device · waiting for cloud connection"}
+      </p>
+    </div>
+  );
+}
+
+function RetirementPlanner({
+  state,
+}: {
+  state: ReturnType<typeof usePlannerState>;
+}) {
+  return (
+    <>
       <BalanceCard
         balance={state.settings.balance}
         projection={state.baseProjection}
@@ -93,6 +176,7 @@ export function SavingsPage({}: ModulePageProps) {
           <ForeseePanel state={state} />
         </TabsContent>
         <TabsContent value="controls">
+          <RetirementNameEditor name={state.settings.goals.retirementName} />
           <ControlPanel state={state} />
         </TabsContent>
         <TabsContent value="play">
@@ -109,17 +193,45 @@ export function SavingsPage({}: ModulePageProps) {
           : state.settings.termMonths > 0
             ? `${state.settings.productName} · ${state.settings.termMonths}-month term · interest at maturity`
             : "Daily compound · monthly credit"}{" "}
-        after {state.settings.taxRate}% interest tax ·{" "}
-        {conflict
-          ? "waiting for you to choose this device or the cloud"
-          : state.storageInfo.status === "syncing"
-            ? "saving changes to cloud…"
-          : cloud
-            ? "saved to your cloud account"
-            : state.storageInfo.status === "cached"
-              ? "saved on this device · checking cloud for updates"
-              : "saved on this device · waiting for cloud connection"}
+        after {state.settings.taxRate}% interest tax
       </p>
-    </div>
+    </>
+  );
+}
+
+function RetirementNameEditor({ name }: { name: string }) {
+  const [draft, setDraft] = useState<string>();
+  const nextName = draft?.trim();
+  return (
+    <form
+      className="mb-4 max-w-sm space-y-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!nextName || nextName === name) return;
+        setPlannerSettings((previous) => ({
+          ...previous,
+          goals: { ...previous.goals, retirementName: nextName },
+        }));
+        setDraft(undefined);
+      }}
+    >
+      <Label htmlFor="retirement-account-name">Savings account name</Label>
+      <div className="flex gap-2">
+        <Input
+          id="retirement-account-name"
+          value={draft ?? name}
+          maxLength={80}
+          required
+          onChange={(event) => setDraft(event.target.value)}
+        />
+        <Button
+          type="submit"
+          variant="outline"
+          disabled={!nextName || nextName === name}
+        >
+          Save name
+        </Button>
+      </div>
+    </form>
   );
 }

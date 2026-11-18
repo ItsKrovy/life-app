@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 import { expect, test, type BrowserContext } from "@playwright/test";
 import { fromJSON, toCrossJSON } from "seroval";
 import { createDefaultSettings, type PlannerSettings } from "../src/modules/savings/lib/defaults";
+import { createDefaultAppData, type AppData } from "../src/modules/spend/types";
+import type { SavingsPlanRequest } from "../src/modules/savings/lib/goals";
 
 test.use({ timezoneId: "Asia/Ulaanbaatar" });
 
@@ -18,26 +20,38 @@ async function savingsFixture(context: BrowserContext, taxRate = 10) {
       accrualOpeningBalance: { amount: 1_300_000, effectiveDate: "2026-10-01" },
     },
   };
+  let spend = createDefaultAppData();
   await context.route("**/_serverFn/**", async route => {
     const url = new URL(route.request().url());
     const name = Buffer.from(url.pathname.split("/").pop()!, "base64url").toString();
     const payload = route.request().postData() ?? url.searchParams.get("payload");
-    const request = payload ? fromJSON(JSON.parse(payload)) as {
-      data: PlannerSettings | { settings: PlannerSettings }
-    } : null;
+    const request = payload ? fromJSON(JSON.parse(payload)) : null;
     const service = { configured: true, connected: true };
     let result: unknown;
     if (name.includes("getStorageStatus")) result = { blob: service, supabase: service, coordinator: service };
     else if (name.includes("getBlobStatus")) result = service;
     else if (name.includes("loadPlannerStateFromBlob")) result = { ok: true, envelope: cloud };
     else if (name.includes("savePlannerStateToBlob")) {
-      const data = request!.data;
+      const data = request.data as PlannerSettings | { settings: PlannerSettings };
       cloud = {
         updatedAt: "2026-11-01T04:00:01.000Z",
         settings: structuredClone("settings" in data ? data.settings : data),
       };
       result = { ok: true, updatedAt: cloud.updatedAt };
-    } else if (name.includes("loadJsonBlob")) result = { ok: true, envelope: null };
+    } else if (name.includes("loadJsonBlob")) result = {
+      ok: true, envelope: request?.data.pathname === "spend/data.json" && spend.revenue.entries.length > 0
+        ? { data: spend, updatedAt: spend.updatedAt } : null,
+    };
+    else if (name.includes("saveJsonBlob") && request?.data.pathname === "spend/data.json") {
+      spend = request.data.value as AppData;
+      result = { ok: true, updatedAt: spend.updatedAt, value: spend };
+    } else if (name.includes("requestSavingsRecommendation")) {
+      const data = request.data as SavingsPlanRequest;
+      result = { ok: true, recommendation: { summary: "Make progress on the GPU this cycle.", allocations: data.accounts.map(account => ({
+        accountId: account.id, amount: account.name === "New GPU" ? 200_000 : 0,
+        reason: account.name === "New GPU" ? "Your next purchase goal." : "Leave room in this cycle.",
+      })) } };
+    }
     else if (name.includes("/subscriptions/lib/fx.functions")) result = { version: 1, updatedAt: "", bills: [], payments: [] };
     else { await route.continue(); return; }
     await route.fulfill({
@@ -48,6 +62,60 @@ async function savingsFixture(context: BrowserContext, taxRate = 10) {
   });
   return () => cloud.settings;
 }
+
+test("start a cycle with take-home income and save an editable savings split", async ({ page, context }) => {
+  const cloud = await savingsFixture(context);
+  await page.clock.install({ time: new Date("2026-11-01T04:00:00Z") });
+  await page.goto("/savings");
+  await expect(page.getByRole("heading", { name: "Savings", exact: true })).toBeVisible();
+  await expect(page.getByText("Saved to your cloud account")).toBeVisible();
+  await page.getByRole("button", { name: "Add account" }).click();
+  const account = page.getByRole("dialog");
+  await account.getByLabel("Account name").fill("New GPU");
+  await account.getByLabel("Target amount").fill("900000");
+  await account.getByLabel("Already saved").fill("100000");
+  await account.getByRole("button", { name: "Save account" }).click();
+  await expect(page.getByRole("progressbar", { name: "New GPU progress" })).toHaveAttribute("aria-valuenow", "11");
+  await expect.poll(() => cloud().goals.accounts[0]?.name).toBe("New GPU");
+  await page.getByRole("button", { name: "Add account" }).click();
+  await account.getByLabel("Account name").fill("PlayStation");
+  await account.getByRole("button", { name: "Save account" }).click();
+  await expect.poll(() => cloud().goals.accounts.find(row => row.name === "PlayStation")?.targetAmount).toBeNull();
+
+  await page.goto("/spend/settings");
+  await page.getByLabel("Current balance (MNT)").fill("2000000");
+  await page.getByLabel("Take-home income").fill("1600000");
+  await page.getByRole("button", { name: "Save current balance" }).click();
+  const cycle = page.getByRole("dialog");
+  await cycle.getByRole("button", { name: "No", exact: true }).click();
+  await cycle.getByRole("button", { name: "Yes", exact: true }).click();
+  await page.getByRole("link", { name: "Plan this cycle’s savings" }).click();
+  await expect(page.getByLabel("Take-home income this cycle")).toHaveValue("1600000");
+  await page.getByLabel("Remaining living costs").fill("1100000");
+  await page.getByLabel("Cash buffer to keep").fill("100000");
+  await page.getByRole("button", { name: "Get AI recommendation" }).click();
+  await expect(page.getByLabel("New GPU (MNT)")).toHaveValue("200000");
+  await expect(page.getByLabel("PlayStation (MNT)")).toHaveValue("0");
+  await page.getByLabel("New GPU (MNT)").fill("450000");
+  await page.getByRole("button", { name: "Save plan" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "exceeds your available savings budget" })).toBeVisible();
+  await page.getByLabel("New GPU (MNT)").fill("175000");
+  await page.getByRole("button", { name: "Save plan" }).click();
+  await expect.poll(() => cloud().goals.plans[0]?.allocations.find(row => row.amount > 0)?.amount).toBe(175_000);
+  expect(cloud().goals.transactions).toHaveLength(0);
+  expect(cloud().balance).toBe(1_300_000);
+
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "175,000 ₮ planned" })).toBeVisible();
+  await page.getByRole("link", { name: "Accounts", exact: true }).click();
+  await page.locator('[data-slot="card"]').filter({ has: page.getByText("New GPU", { exact: true }) })
+    .getByRole("button", { name: "Record deposit" }).click();
+  await page.getByRole("dialog").getByLabel("Amount").fill("175000");
+  await page.getByRole("button", { name: "Record transfer" }).click();
+  await expect(page.getByRole("progressbar", { name: "New GPU progress" })).toHaveAttribute("aria-valuenow", "31");
+  await expect.poll(() => cloud().goals.transactions[0]?.amount).toBe(175_000);
+});
 
 for (const scenario of [
   { basis: "gross", amount: "18626.37", taxRate: 10, net: 16763.73 },

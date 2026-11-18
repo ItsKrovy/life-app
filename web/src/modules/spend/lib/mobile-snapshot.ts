@@ -9,12 +9,13 @@ import {
 } from "@/modules/savings/lib/calc";
 import { calculateMonthlyAccrual } from "@/modules/savings/lib/interest-accrual";
 import type { PlannerSettings } from "@/modules/savings/lib/defaults";
+import { latestSavingsPlan, savingsAccountBalance } from "@/modules/savings/lib/goals";
 import { activeLoans, adviseLoan, soonestLoan } from "./loans";
 import { survivalWithBillHold } from "./bill-hold";
 import { buildBalanceComparison } from "./balance-comparison";
 import { lifetimeExpenses } from "./archive";
 import { transactionRows } from "./bank-ledger";
-import { type SurvivalSnapshot } from "./revenue";
+import { latestRevenue, resolveEndDate, type SurvivalSnapshot } from "./revenue";
 import {
   biggestExpense,
   categoryBreakdown,
@@ -386,6 +387,12 @@ export function buildMobileSnapshot(input: {
 }) {
   const now = input.now ?? new Date();
   const view = buildSpendView(input.spend, now, input.subscriptions);
+  const savings = buildSavingsSnapshot(input.savings, now);
+  const cycle = latestRevenue(input.spend.revenue);
+  const endDate = resolveEndDate(input.spend.revenue, now);
+  const goals = input.savings?.goals;
+  const plan = goals && cycle && endDate && format(now, "yyyy-MM-dd") <= format(endDate, "yyyy-MM-dd")
+    ? latestSavingsPlan(goals, cycle.id) : undefined;
   const added =
     input.addedExpenses && input.addedExpenses.length > 0
       ? input.addedExpenses.filter((expense) => !isRecoveryIncome(expense))
@@ -444,7 +451,28 @@ export function buildMobileSnapshot(input: {
         loanCount: archive.loans.length,
       })),
     },
-    savings: buildSavingsSnapshot(input.savings, now),
+    savings: savings && {
+      ...savings,
+      goals: goals ? {
+        retirementName: goals.retirementName,
+        accounts: goals.accounts.filter(account => !account.archived).map(account => ({
+          id: account.id,
+          name: account.name,
+          targetAmount: account.targetAmount,
+          targetDate: account.targetDate,
+          balance: savingsAccountBalance(account, goals.transactions),
+        })),
+        currentPlan: plan ? {
+          id: plan.id,
+          startDate: plan.startDate,
+          endDate: plan.endDate,
+          summary: plan.summary,
+          allocations: plan.allocations.map(row => ({
+            ...row, name: plan.accounts.find(account => account.id === row.accountId)?.name ?? "Savings account",
+          })),
+        } : null,
+      } : undefined,
+    },
     addedExpenses: added,
     actionLog: serializeActionLogForMobile(
       input.actionLog ?? { version: 1, updatedAt: "", entries: [] },

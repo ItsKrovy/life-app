@@ -504,6 +504,7 @@ export function useAddRevenue() {
   return useStoreMutation(
     async (input: {
       amount: number;
+      income?: number;
       endDate: string;
       receivedOn?: string;
       saveThisMonth?: boolean;
@@ -513,6 +514,7 @@ export function useAddRevenue() {
       await updateAppData((d) => {
         const next = applyNewBalance(d, {
           amount: input.amount,
+          income: input.income,
           endDate: input.endDate,
           receivedOn: input.receivedOn,
           saveThisMonth: Boolean(input.saveThisMonth),

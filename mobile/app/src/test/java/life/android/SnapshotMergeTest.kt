@@ -5,9 +5,13 @@ import life.android.data.ActionLogEntry
 import life.android.data.ActionLogSnapshot
 import life.android.data.BadSnapshotVersion
 import life.android.data.Expense
+import life.android.data.GoalSavingsAccount
+import life.android.data.GoalSavingsPlan
+import life.android.data.GoalSavingsSnapshot
 import life.android.data.CategoryInfo
 import life.android.data.MobileSnapshot
 import life.android.data.RealtimeConfig
+import life.android.data.SavingsSnapshot
 import life.android.data.SpendSnapshot
 import life.android.data.SnapshotMerge
 import life.android.data.Survival
@@ -17,6 +21,30 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SnapshotMergeTest {
+    @Test
+    fun compactEventsPreserveSavedGoalsAndAnOverlappingFullGetCanClearTheOldPlan() {
+        val account = GoalSavingsAccount("gpu", "GPU", 100_000.0, 900_000.0)
+        val goals = GoalSavingsSnapshot(
+            accounts = listOf(account),
+            currentPlan = GoalSavingsPlan("november", "2026-11-01", "2026-11-30"),
+        )
+        val previous = snap("2026-11-30T16:00:00Z", emptyList()).copy(
+            savings = SavingsSnapshot(goals = goals),
+        )
+        val newGoals = goals.copy(accounts = listOf(account.copy(balance = 200_000.0)), currentPlan = null)
+        val full = snap("2026-11-30T16:01:00Z", emptyList()).copy(
+            savings = SavingsSnapshot(goals = newGoals),
+        )
+        val event = snap("2026-11-30T16:01:01Z", listOf(expense("new"))).copy(
+            savings = SavingsSnapshot(),
+        )
+        val live = SnapshotMerge.mergeRealtime(previous, event)
+        assertEquals(goals, live.savings?.goals)
+        val merged = SnapshotMerge.mergeFullGet(live, full)
+        assertEquals(newGoals, merged.savings?.goals)
+        assertEquals("new", merged.spend.expenses.single().id)
+    }
+
     @Test
     fun compactExpenseEventsMergeCategoryLabelsAndFullRefreshOwnsDeletions() {
         val food = CategoryInfo("food", "Eating out", "🍜", "#123456")

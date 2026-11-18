@@ -1,4 +1,5 @@
 import clsx from "clsx";
+import { Link } from "@tanstack/react-router";
 import { format } from "date-fns";
 import { CalendarClock, Coins, Hourglass, Wallet } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -378,15 +379,18 @@ function ActiveSurvivalCard({
           </span>
         )}
       </div>
-      {onResetWindow && (
-        <button
-          type="button"
-          className="btn secondary"
-          onClick={onResetWindow}
-        >
-          Reset from remaining
-        </button>
-      )}
+      <div className="flex flex-wrap gap-2">
+        {currency === "MNT" && (
+          <Link to="/$module/$" params={{ module: "savings", _splat: "plan" }} className="btn secondary">
+            Plan this cycle’s savings
+          </Link>
+        )}
+        {onResetWindow && (
+          <button type="button" className="btn secondary" onClick={onResetWindow}>
+            Reset from remaining
+          </button>
+        )}
+      </div>
     </SurvivalShell>
   );
 }

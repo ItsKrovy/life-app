@@ -12,6 +12,7 @@ import { paydayKeep, savingsAmountFor, upsertCycleSavings } from './savings'
 
 export type NewBalanceInput = {
   amount: number
+  income?: number
   endDate: string
   receivedOn?: string
   saveThisMonth: boolean
@@ -127,7 +128,7 @@ export function applyNewBalance(data: AppData, input: NewBalanceInput): AppData 
       savePercent,
       paydayKeep: paydayKeep(data.revenue) || undefined,
     },
-    { amount: input.amount, receivedOn },
+    { amount: input.amount, income: input.income, receivedOn },
   )
 
   const entry = latestRevenue(revenue)

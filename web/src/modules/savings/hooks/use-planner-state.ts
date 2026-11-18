@@ -72,6 +72,7 @@ export function usePlannerState() {
     setPlannerSettings((prev) => ({
       ...createDefaultSettings(),
       accountNumber: prev.accountNumber,
+      goals: prev.goals,
     }));
     setActiveForeseeIds([]);
   }, []);

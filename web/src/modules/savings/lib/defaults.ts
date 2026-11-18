@@ -1,3 +1,5 @@
+import { createSavingsGoals, normalizeSavingsGoals, type SavingsGoals } from "./goals";
+
 /** TDBM — Compound interest term deposit (Хүүгээс хүү боддог нийлмэл хүүт хадгаламж). */
 export type TdbmChannel = "online" | "branch";
 export type TdbmTerm = 12 | 24;
@@ -120,6 +122,7 @@ export type InterestAccrualRules = {
 };
 
 export type PlannerSettings = {
+  goals: SavingsGoals;
   /** First month enrolled in reminders; older pending periods remain visible. */
   reminderStartMonth?: string;
   balance: number;
@@ -155,6 +158,7 @@ export type PlannerSettings = {
 
 export function createDefaultSettings(): PlannerSettings {
   return {
+    goals: createSavingsGoals(),
     balance: REAL_ACCOUNT.balance,
     birthday: REAL_ACCOUNT.birthday,
     annualRate: REAL_ACCOUNT.annualRate,
@@ -211,6 +215,7 @@ export function normalizePlannerSettings(raw: unknown): PlannerSettings {
   const merged: PlannerSettings = {
     ...defaults,
     ...s,
+    goals: normalizeSavingsGoals(s.goals),
     reminderStartMonth:
       typeof s.reminderStartMonth === "string" &&
       /^\d{4}-(0[1-9]|1[0-2])$/.test(s.reminderStartMonth)

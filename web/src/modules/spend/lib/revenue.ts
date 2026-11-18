@@ -451,13 +451,17 @@ export function withEndDate(config: RevenueConfig, endDate: string): RevenueConf
 
 export function withNewRevenueEntry(
   config: RevenueConfig,
-  input: { amount: number; receivedOn: string },
+  input: { amount: number; receivedOn: string; income?: number },
 ): RevenueConfig {
+  const { income } = input
   const entry: RevenueEntry = {
     id: crypto.randomUUID(),
     amount: input.amount,
     receivedOn: input.receivedOn,
     createdAt: new Date().toISOString(),
+    ...(income !== undefined && Number.isFinite(income) && income >= 0
+      ? { income: Math.round(income * 100) / 100 }
+      : {}),
   }
   // Replace any entry on the same received date; keep history otherwise
   const rest = config.entries.filter((e) => e.receivedOn !== input.receivedOn)

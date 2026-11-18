@@ -11,6 +11,7 @@ import {
   type DepositLogEntry,
   type PlannerSettings,
 } from "./defaults";
+import { createSavingsGoals, mergeSavingsGoals } from "./goals";
 
 function depositKey(entry: DepositLogEntry): string {
   if (entry.source === "spend" && entry.sourceId) {
@@ -68,6 +69,10 @@ export function mergePlannerSettings(
   };
 
   return {
+    goals: mergeSavingsGoals({
+      ...args, base: base?.goals ?? null,
+      local: local.goals ?? createSavingsGoals(), remote: remote.goals ?? createSavingsGoals(),
+    }),
     reminderStartMonth: [local.reminderStartMonth, remote.reminderStartMonth]
       .filter((v): v is string => Boolean(v))
       .sort()[0],

@@ -1,4 +1,5 @@
 import { addDays, endOfMonth, format, startOfDay } from 'date-fns'
+import { Link } from '@tanstack/react-router'
 import { Banknote, Coins } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import {
@@ -42,6 +43,7 @@ export function RevenueForm({
   const willArchive = willArchiveOnNewBalance(live)
 
   const [amount, setAmount] = useState('')
+  const [income, setIncome] = useState('')
   const [endDateDraft, setEndDate] = useState('')
   const [error, setError] = useState('')
   const [ok, setOk] = useState('')
@@ -56,11 +58,13 @@ export function RevenueForm({
     try {
       const saved = await addRevenue.mutateAsync({
         amount: num,
+        income: income.trim() ? Number(income) : undefined,
         endDate,
         saveThisMonth: answers.saveThisMonth,
         loan: answers.loan,
       })
       setAmount('')
+      setIncome('')
       setAsking(false)
       setOk(
         willArchive
@@ -80,6 +84,10 @@ export function RevenueForm({
     const num = Number(amount)
     if (!Number.isFinite(num) || num <= 0) {
       setError('Enter your current balance')
+      return
+    }
+    if (income.trim() && (!Number.isFinite(Number(income)) || Number(income) < 0)) {
+      setError('Enter a valid take-home income')
       return
     }
     if (!endDate) {
@@ -126,6 +134,20 @@ export function RevenueForm({
         </div>
 
         <div className="form-row">
+          <label htmlFor="rev-income">Take-home income ({currency}, optional)</label>
+          <input
+            id="rev-income"
+            type="number"
+            inputMode="decimal"
+            min="0"
+            step="0.01"
+            value={income}
+            onChange={(e) => setIncome(e.target.value)}
+          />
+          <p className="form-hint">Used for your monthly savings plan. Include only income for this cycle.</p>
+        </div>
+
+        <div className="form-row">
           <label htmlFor="rev-end">End date</label>
           <input
             id="rev-end"
@@ -151,7 +173,9 @@ export function RevenueForm({
         )}
 
         {error && <p className="form-error">{error}</p>}
-        {ok && <p className="form-success">{ok}</p>}
+        {ok && <p className="form-success">{ok}{" "}
+          <Link to="/$module/$" params={{ module: "savings", _splat: "plan" }} className="text-link">Plan this cycle’s savings</Link>
+        </p>}
 
         <div className="form-actions">
           <button type="submit" className="btn primary" disabled={pending}>

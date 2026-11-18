@@ -55,6 +55,8 @@ object SnapshotMerge {
                 bills = incoming.bills,
                 heater = incoming.heater,
                 fasting = incoming.fasting,
+                // Compact expense events can be newer, but only a full GET carries goal accounts.
+                savings = merged.savings?.copy(goals = incoming.savings?.goals),
                 // A full response owns bill edits/deletions; a later expense event may
                 // own newer spending numbers, so do not claim coverage using older funds.
                 spend = merged.spend.copy(transactions = incoming.spend.transactions,
@@ -145,5 +147,5 @@ private fun mergeSavings(old: SavingsSnapshot?, incoming: SavingsSnapshot?): Sav
     old.depositHistory.forEach { byId[it.id] = it }
     incoming.depositHistory.forEach { byId[it.id] = it }
     val history = byId.values.sortedByDescending { it.date + it.id }
-    return incoming.copy(depositHistory = history)
+    return incoming.copy(depositHistory = history, goals = incoming.goals ?: old.goals)
 }

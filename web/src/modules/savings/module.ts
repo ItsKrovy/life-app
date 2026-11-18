@@ -7,7 +7,7 @@ import { hydratePlannerFromCloud } from "@/modules/savings/lib/planner-store";
 export const savingsModule: LifeModule = {
   id: "savings",
   title: "Savings",
-  description: "TDBM compound interest term deposit and retirement path.",
+  description: "Savings accounts, monthly recommendations, and retirement projections.",
   href: "/savings",
   icon: PiggyBank,
   accent: "sky",

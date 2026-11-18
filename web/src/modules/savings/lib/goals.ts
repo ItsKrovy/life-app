@@ -1,0 +1,424 @@
+import { mergeById, newerSide, pickScalar, type MergeArgs } from "@/lib/merge";
+
+export const RETIREMENT_ACCOUNT_ID = "retirement";
+export const MAX_SAVINGS_AMOUNT = 1_000_000_000_000;
+
+export type SavingsAccount = {
+  id: string;
+  name: string;
+  targetAmount: number | null;
+  openingBalance: number;
+  priority: "high" | "medium" | "low";
+  targetDate: string | null;
+  accountNumber: string;
+  archived: boolean;
+};
+
+export type SavingsTransaction = {
+  id: string;
+  accountId: string;
+  amount: number; // Signed: withdrawals are negative. Immutable money event.
+  date: string;
+  note: string;
+};
+
+export type SavingsPlanAccount = {
+  id: string;
+  name: string;
+  balance: number;
+  remaining: number | null;
+  priority: SavingsAccount["priority"];
+  targetDate: string | null;
+};
+
+export type SavingsPlanRequest = {
+  cycleId: string;
+  startDate: string;
+  endDate: string;
+  income: number;
+  availableCash: number;
+  commitments: number;
+  livingCosts: number;
+  buffer: number;
+  accounts: SavingsPlanAccount[];
+};
+
+export type SavingsAllocation = {
+  accountId: string;
+  amount: number;
+  reason: string;
+};
+export type SavingsPlan = SavingsPlanRequest & {
+  id: string;
+  createdAt: string;
+  summary: string;
+  allocations: SavingsAllocation[];
+  source: "ai" | "manual";
+  extraCommitments?: number;
+};
+
+export type SavingsGoals = {
+  retirementName: string;
+  includeRetirement: boolean;
+  accounts: SavingsAccount[];
+  transactions: SavingsTransaction[];
+  plans: SavingsPlan[];
+};
+
+export function latestSavingsPlan(
+  goals: SavingsGoals,
+  cycleId?: string,
+): SavingsPlan | undefined {
+  return goals.plans
+    .filter((plan) => !cycleId || plan.cycleId === cycleId)
+    .reduce<SavingsPlan | undefined>(
+      (latest, plan) =>
+        !latest || plan.createdAt > latest.createdAt ? plan : latest,
+      undefined,
+    );
+}
+
+export function createSavingsGoals(): SavingsGoals {
+  return {
+    retirementName: "Retirement",
+    includeRetirement: true,
+    accounts: [],
+    transactions: [],
+    plans: [],
+  };
+}
+
+export function isSavingsAmount(value: unknown): value is number {
+  return (
+    typeof value === "number" &&
+    Number.isFinite(value) &&
+    value >= 0 &&
+    value <= MAX_SAVINGS_AMOUNT
+  );
+}
+
+export const savingsMoney = (value: number) => Math.round(value * 100) / 100;
+const validDate = (value: unknown): value is string =>
+  typeof value === "string" &&
+  /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+  Number.isFinite(Date.parse(value)) &&
+  new Date(value).toISOString().slice(0, 10) === value;
+const validId = (value: unknown): value is string =>
+  typeof value === "string" && value.length > 0 && value.length <= 100;
+
+export function normalizeSavingsGoals(raw: unknown): SavingsGoals {
+  const defaults = createSavingsGoals();
+  if (!raw || typeof raw !== "object") return defaults;
+  const data = raw as Partial<SavingsGoals>;
+  return {
+    retirementName:
+      typeof data.retirementName === "string" && data.retirementName.trim()
+        ? data.retirementName.trim().slice(0, 80)
+        : defaults.retirementName,
+    includeRetirement: data.includeRetirement !== false,
+    accounts: Array.isArray(data.accounts)
+      ? data.accounts
+          .filter(
+            (a) =>
+              a &&
+              validId(a.id) &&
+              a.id !== RETIREMENT_ACCOUNT_ID &&
+              typeof a.name === "string" &&
+              a.name.trim() &&
+              (a.targetAmount === null ||
+                (isSavingsAmount(a.targetAmount) && a.targetAmount > 0)) &&
+              isSavingsAmount(a.openingBalance),
+          )
+          .map((a) => ({
+            ...a,
+            name: a.name.trim().slice(0, 80),
+            priority: ["high", "medium", "low"].includes(a.priority)
+              ? a.priority
+              : "medium",
+            targetDate: validDate(a.targetDate) ? a.targetDate : null,
+            accountNumber:
+              typeof a.accountNumber === "string"
+                ? a.accountNumber.slice(0, 100)
+                : "",
+            archived: a.archived === true,
+          }))
+      : [],
+    transactions: Array.isArray(data.transactions)
+      ? [
+          ...new Map(
+            data.transactions
+              .filter(
+                (t) =>
+                  t &&
+                  validId(t.id) &&
+                  validId(t.accountId) &&
+                  Number.isFinite(t.amount) &&
+                  Math.abs(t.amount) <= MAX_SAVINGS_AMOUNT &&
+                  t.amount !== 0 &&
+                  validDate(t.date),
+              )
+              .map((t) => [
+                t.id,
+                {
+                  ...t,
+                  note: typeof t.note === "string" ? t.note.slice(0, 240) : "",
+                },
+              ]),
+          ).values(),
+        ]
+      : [],
+    plans: Array.isArray(data.plans)
+      ? data.plans.filter((p) => {
+          try {
+            validatePlanRequest(p);
+            validateSavingsAllocations(p, p);
+            return (
+              validId(p.id) &&
+              typeof p.createdAt === "string" &&
+              Number.isFinite(Date.parse(p.createdAt))
+            );
+          } catch {
+            return false;
+          }
+        })
+      : [],
+  };
+}
+
+export function savingsAccountBalance(
+  account: SavingsAccount,
+  transactions: SavingsTransaction[],
+): number {
+  return savingsMoney(
+    account.openingBalance +
+      transactions
+        .filter((t) => t.accountId === account.id)
+        .reduce((sum, t) => sum + t.amount, 0),
+  );
+}
+
+export function recordSavingsTransaction(
+  goals: SavingsGoals,
+  transaction: SavingsTransaction,
+): SavingsGoals {
+  if (goals.transactions.some((t) => t.id === transaction.id)) return goals;
+  const amount = savingsMoney(transaction.amount);
+  const account = goals.accounts.find(
+    (a) => a.id === transaction.accountId && !a.archived,
+  );
+  if (
+    !account ||
+    !validId(transaction.id) ||
+    !validDate(transaction.date) ||
+    !Number.isFinite(transaction.amount) ||
+    amount === 0 ||
+    Math.abs(transaction.amount) > MAX_SAVINGS_AMOUNT
+  )
+    throw new Error("Check the account, date, and amount.");
+  if (
+    savingsMoney(savingsAccountBalance(account, goals.transactions) + amount) <
+    0
+  )
+    throw new Error("You cannot withdraw more than this account's balance.");
+  return {
+    ...goals,
+    transactions: [
+      ...goals.transactions,
+      {
+        ...transaction,
+        amount,
+        note: transaction.note.slice(0, 240),
+      },
+    ],
+  };
+}
+
+export function savingsPlanBudget(
+  input: Pick<
+    SavingsPlanRequest,
+    "income" | "availableCash" | "commitments" | "livingCosts" | "buffer"
+  >,
+): number {
+  return Math.max(
+    0,
+    savingsMoney(
+      Math.min(input.income, input.availableCash) -
+        input.commitments -
+        input.livingCosts -
+        input.buffer,
+    ),
+  );
+}
+
+export function validatePlanRequest(raw: unknown): SavingsPlanRequest {
+  if (!raw || typeof raw !== "object")
+    throw new Error("Enter your cycle and budget first.");
+  const data = raw as SavingsPlanRequest;
+  if (
+    !validId(data.cycleId) ||
+    !validDate(data.startDate) ||
+    !validDate(data.endDate) ||
+    data.endDate < data.startDate
+  )
+    throw new Error("Start a current spending cycle first.");
+  for (const key of [
+    "income",
+    "availableCash",
+    "commitments",
+    "livingCosts",
+    "buffer",
+  ] as const) {
+    if (!isSavingsAmount(data[key]))
+      throw new Error("Enter valid, non-negative budget amounts.");
+  }
+  if (data.income === 0)
+    throw new Error("Enter this cycle's take-home income.");
+  if (
+    !Array.isArray(data.accounts) ||
+    data.accounts.length === 0 ||
+    data.accounts.length > 50 ||
+    new Set(data.accounts.map((a) => a?.id)).size !== data.accounts.length
+  )
+    throw new Error("Choose between one and fifty savings accounts.");
+  for (const a of data.accounts) {
+    if (
+      !a ||
+      !validId(a.id) ||
+      typeof a.name !== "string" ||
+      !a.name.trim() ||
+      a.name.length > 80 ||
+      !isSavingsAmount(a.balance) ||
+      (a.remaining !== null && !isSavingsAmount(a.remaining)) ||
+      !["high", "medium", "low"].includes(a.priority) ||
+      (a.targetDate !== null && !validDate(a.targetDate))
+    )
+      throw new Error("Check your savings account details.");
+  }
+  // Only aggregate planning fields reach the AI; account numbers and notes stay out.
+  return {
+    cycleId: data.cycleId,
+    startDate: data.startDate,
+    endDate: data.endDate,
+    income: savingsMoney(data.income),
+    availableCash: savingsMoney(data.availableCash),
+    commitments: savingsMoney(data.commitments),
+    livingCosts: savingsMoney(data.livingCosts),
+    buffer: savingsMoney(data.buffer),
+    accounts: data.accounts.map((a) => ({
+      id: a.id,
+      name: a.name,
+      balance: a.balance,
+      remaining: a.remaining,
+      priority: a.priority,
+      targetDate: a.targetDate,
+    })),
+  };
+}
+
+export function validateSavingsAllocations(
+  raw: unknown,
+  input: SavingsPlanRequest,
+): { summary: string; allocations: SavingsAllocation[] } {
+  if (!raw || typeof raw !== "object")
+    throw new Error("The recommendation was incomplete. Please retry.");
+  const data = raw as { summary: string; allocations: SavingsAllocation[] };
+  if (
+    typeof data.summary !== "string" ||
+    !data.summary.trim() ||
+    data.summary.length > 2400 ||
+    !Array.isArray(data.allocations) ||
+    data.allocations.length !== input.accounts.length
+  )
+    throw new Error("The recommendation was incomplete. Please retry.");
+  const seen = new Set<string>();
+  let totalCents = 0;
+  for (const row of data.allocations) {
+    const account = input.accounts.find((a) => a.id === row?.accountId);
+    if (
+      !account ||
+      seen.has(row.accountId) ||
+      !isSavingsAmount(row.amount) ||
+      Math.abs(row.amount * 100 - Math.round(row.amount * 100)) > 0.001 ||
+      typeof row.reason !== "string" ||
+      !row.reason.trim() ||
+      row.reason.length > 1200 ||
+      (account.remaining !== null &&
+        Math.round(row.amount * 100) > Math.round(account.remaining * 100))
+    )
+      throw new Error(
+        "The recommendation has invalid account amounts. Please retry.",
+      );
+    totalCents += Math.round(row.amount * 100);
+    seen.add(row.accountId);
+  }
+  if (totalCents > Math.round(savingsPlanBudget(input) * 100))
+    throw new Error(
+      "The recommendation exceeds your available savings budget. Reduce the amounts or retry.",
+    );
+  return {
+    summary: data.summary,
+    allocations: data.allocations.map((row) => ({
+      accountId: row.accountId,
+      amount: savingsMoney(row.amount),
+      reason: row.reason,
+    })),
+  };
+}
+
+export function mergeSavingsGoals(args: MergeArgs<SavingsGoals>): SavingsGoals {
+  const { base, local, remote } = args;
+  const newer = newerSide(args.localUpdatedAt, args.remoteUpdatedAt);
+  const localAccounts = new Map(
+    local.accounts.map((account) => [account.id, account]),
+  );
+  const remoteAccounts = new Map(
+    remote.accounts.map((account) => [account.id, account]),
+  );
+  const originalAccounts = new Map(
+    base?.accounts.map((account) => [account.id, account]),
+  );
+  const accounts = mergeById(
+    base?.accounts,
+    local.accounts,
+    remote.accounts,
+    newer,
+  ).map((account) => {
+    const left = localAccounts.get(account.id);
+    const right = remoteAccounts.get(account.id);
+    const original = originalAccounts.get(account.id);
+    if (!left || !right || !original) return account;
+    const field = <K extends keyof SavingsAccount>(key: K) =>
+      pickScalar(original[key], left[key], right[key], newer);
+    return {
+      ...account,
+      name: field("name"),
+      targetAmount: field("targetAmount"),
+      priority: field("priority"),
+      targetDate: field("targetDate"),
+      accountNumber: field("accountNumber"),
+      archived: field("archived"),
+    };
+  });
+  return {
+    retirementName: pickScalar(
+      base?.retirementName,
+      local.retirementName,
+      remote.retirementName,
+      newer,
+    ),
+    includeRetirement: pickScalar(
+      base?.includeRetirement,
+      local.includeRetirement,
+      remote.includeRetirement,
+      newer,
+    ),
+    accounts,
+    transactions: mergeById(
+      base?.transactions,
+      local.transactions,
+      remote.transactions,
+      newer,
+    ),
+    plans: mergeById(base?.plans, local.plans, remote.plans, newer),
+  };
+}

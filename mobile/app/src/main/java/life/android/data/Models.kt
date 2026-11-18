@@ -187,6 +187,7 @@ data class RevenueEntry(
     val amount: Double,
     val receivedOn: String,
     val createdAt: String,
+    val income: Double? = null,
 )
 
 @Serializable
@@ -432,7 +433,41 @@ data class ForeseeScenario(
 )
 
 @Serializable
+data class GoalSavingsAccount(
+    val id: String,
+    val name: String,
+    val balance: Double = 0.0,
+    val targetAmount: Double? = null,
+    val targetDate: String? = null,
+)
+
+@Serializable
+data class GoalSavingsAllocation(
+    val accountId: String,
+    val name: String,
+    val amount: Double,
+    val reason: String = "",
+)
+
+@Serializable
+data class GoalSavingsPlan(
+    val id: String,
+    val startDate: String,
+    val endDate: String,
+    val summary: String = "",
+    val allocations: List<GoalSavingsAllocation> = emptyList(),
+)
+
+@Serializable
+data class GoalSavingsSnapshot(
+    val retirementName: String = "Retirement",
+    val accounts: List<GoalSavingsAccount> = emptyList(),
+    val currentPlan: GoalSavingsPlan? = null,
+)
+
+@Serializable
 data class SavingsSnapshot(
+    val goals: GoalSavingsSnapshot? = null,
     val balance: Double = 0.0,
     val birthday: String = "",
     val annualRate: Double = 0.0,
