@@ -116,7 +116,7 @@ test("pasted lessons generate inputs, retain unchanged answers, and fit a phone 
   await expect(page.getByRole("textbox", { name: /Korean answer 1$/ })).toHaveValue("돈이 필요해요");
 });
 
-test("inline English clauses toggle green, leave skipped conditions orange, and reset when edited", async ({ page, context }) => {
+test("typing a Korean period turns the next English sentence green", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.setViewportSize({ width: 390, height: 844 });
   const prompt = "Tomorrow morning, I have to take the bus. Before taking the bus, I want to buy vegetables at the market. If my friend needs eggs, I'm planning to buy eggs at that store after meeting my friend.";
@@ -124,61 +124,54 @@ test("inline English clauses toggle green, leave skipped conditions orange, and 
   await page.getByRole("button", { name: "Edit lesson" }).click();
   await page.getByLabel("Paste your lesson sentences").fill(`1. ${prompt}\n2. Bring bread.`);
   await page.getByRole("button", { name: "Update sheet" }).click();
-  const parts = page.getByRole("group", { name: "English clauses for answer 1", exact: true });
-  const clauses = parts.getByRole("button");
-  const condition = parts.getByRole("button", { name: "If my friend needs eggs,", exact: true });
-  const mainClause = parts.getByRole("button", { name: "I'm planning to buy eggs at that store after meeting my friend.", exact: true });
+  const list = page.getByRole("list", { name: "English sentences for answer 1", exact: true });
+  const sentences = list.getByRole("listitem");
   const answer = page.getByRole("textbox", { name: /Korean answer 1$/ });
-  const marked = parts.locator(".korean-prompt-completed");
-  const reviewSummary = page.getByRole("complementary", { name: "Your answers" }).getByRole("status").filter({ hasText: "clauses marked" });
-  await expect(clauses).toHaveCount(6);
-  await expect(parts.getByRole("checkbox")).toHaveCount(0);
-  await expect(parts).toHaveText(prompt);
-  await expect(clauses.first()).toBeDisabled();
-  // An answer with full stops, but a missing condition, must never confirm itself.
-  const incomplete = "내일 아침에 버스를 타야 해요. 버스를 타기 전에 시장에서 채소를 사고 싶어요. 친구를 만나고 나서 저 가게에서 계란을 사려고 해요.";
-  await answer.fill(incomplete);
-  await expect(marked).toHaveCount(0);
-  for (const index of [0, 1, 2, 3, 5]) await clauses.nth(index).click();
-  await expect(mainClause).toHaveAttribute("aria-pressed", "true");
-  await expect(condition).toHaveAttribute("aria-pressed", "false");
-  await expect(mainClause).toHaveCSS("color", "rgb(134, 214, 186)");
-  await expect(condition).toHaveCSS("color", "rgb(234, 192, 130)");
-  // Clauses flow across lines as ordinary paragraph text, including long clauses.
-  expect(await mainClause.evaluate(element => element.getClientRects().length)).toBeGreaterThan(1);
-  await expect(marked).toHaveCount(5);
-  await expect(reviewSummary).toContainText("5 of 7 clauses marked. Review orange clauses before copying.");
+  const summary = page.getByRole("status").filter({ hasText: "sentences marked" });
+  const first = "내일 아침에 버스를 타야 해요";
+  const second = "버스를 타기 전에 시장에서 채소를 사고 싶어요";
+  const third = "제 친구가 계란이 필요하면 친구를 만나고 나서 저 가게에서 계란을 사려고 해요";
+  const complete = `${first}. ${second}. ${third}.`;
+  await expect(sentences).toHaveCount(3);
+  await expect(sentences.first()).toContainText("Tomorrow morning, I have to take the bus.");
+  await expect(list.getByRole("button")).toHaveCount(0);
+  await answer.fill(`${first},`);
+  await expect(summary).toHaveText("0 of 4 sentences marked");
+  await answer.press("Backspace");
+  await answer.press(".");
+  await expect(answer).toBeFocused();
+  await expect(sentences.first()).toHaveCSS("color", "rgb(134, 214, 186)");
+  await expect(sentences.nth(1)).toHaveCSS("color", "rgb(234, 192, 130)");
+  await expect(summary).toHaveText("1 of 4 sentences marked");
+  await answer.fill(`${first}. ${second}. ${third}`);
+  await expect(summary).toHaveText("2 of 4 sentences marked");
   await page.getByRole("textbox", { name: /Korean answer 2$/ }).fill("빵을 가져오세요.");
-  await page.getByRole("group", { name: "English clauses for answer 2", exact: true }).getByRole("button").click();
   await page.reload();
-  await expect(answer).toHaveValue(incomplete);
-  await expect(marked).toHaveCount(5);
-  await expect(condition).toHaveAttribute("aria-pressed", "false");
+  await expect(answer).toHaveValue(`${first}. ${second}. ${third}`);
+  await expect(summary).toHaveText("3 of 4 sentences marked");
+  await expect(sentences.nth(2)).toContainText("Remaining.");
+  await expect(sentences.nth(2)).toHaveCSS("color", "rgb(234, 192, 130)");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.screenshot({ path: "test-results/korean-review-mobile.png", fullPage: true });
-  await answer.fill(incomplete.replace("친구를 만나고", "제 친구가 계란이 필요하면 제 친구를 만나고"));
-  await expect(marked).toHaveCount(0);
-  await expect(page.getByRole("group", { name: "English clauses for answer 2", exact: true }).getByRole("button")).toHaveAttribute("aria-pressed", "true");
-  // The corrected Korean has no commas. Each English part can still be confirmed.
-  for (const clause of await clauses.all()) await clause.click();
-  await expect(reviewSummary).toContainText("7 of 7 clauses marked. All clauses marked.");
-  await condition.focus();
-  await condition.press("Enter");
-  await expect(condition).toHaveAttribute("aria-pressed", "false");
-  await expect(marked).toHaveCount(5);
-  await condition.press("Space");
-  await expect(condition).toHaveAttribute("aria-pressed", "true");
+  await answer.press("Control+End");
+  await answer.press(".");
+  await expect(summary).toHaveText("4 of 4 sentences marked");
+  await answer.press("Backspace");
+  await expect(summary).toHaveText("3 of 4 sentences marked");
+  await answer.press(".");
+  await answer.press(".");
+  await expect(summary).toHaveText("4 of 4 sentences marked");
+  await answer.press("Backspace");
   await page.getByRole("button", { name: "Copy all answers" }).click();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`1. ${incomplete.replace("친구를 만나고", "제 친구가 계란이 필요하면 제 친구를 만나고")} 2. 빵을 가져오세요.`);
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`1. ${complete} 2. 빵을 가져오세요.`);
   await page.getByRole("button", { name: "Edit lesson" }).click();
   await page.getByLabel("Paste your lesson sentences").fill(`1. ${prompt}\n2. Bring bread.\n3. Bring milk.`);
   await page.getByRole("button", { name: "Update sheet" }).click();
-  await expect(marked).toHaveCount(6);
+  await expect(summary).toHaveText("4 of 5 sentences marked");
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.screenshot({ path: "test-results/korean-review-desktop.png", fullPage: true });
   await answer.fill("");
-  await expect(marked).toHaveCount(0);
-  await expect(clauses.first()).toBeDisabled();
+  await expect(summary).toHaveText("1 of 5 sentences marked");
 });
 
 test("local spelling underlines typos, pauses for composition, and works offline without changing answers", async ({ page, context }) => {

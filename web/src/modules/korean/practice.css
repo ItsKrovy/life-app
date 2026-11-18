@@ -5,20 +5,6 @@
   font-family: "Noto Sans KR Variable", sans-serif;
 }
 
-.korean-prompt-part {
-  color: var(--v2-amber);
-  cursor: pointer;
-  transition: color 120ms;
-}
-.korean-prompt-part[aria-disabled="true"] { cursor: text; }
-.korean-prompt-part:not([aria-disabled="true"]):hover { text-decoration: underline; }
-.korean-prompt-part:focus-visible {
-  outline: 2px solid var(--accent-foreground);
-  outline-offset: 3px;
-  border-radius: 2px;
-}
-.korean-prompt-completed { color: var(--success); }
-
 .korean-spelling-input { position: relative; }
 
 .korean-spelling-input textarea,

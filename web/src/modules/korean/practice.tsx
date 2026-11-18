@@ -1,6 +1,6 @@
 import { useRef, useState, useSyncExternalStore } from "react";
-import { Check, Copy, PencilLine } from "lucide-react";
-import { formatAnswers, keepPracticeAnswers, parsePrompts, splitPromptParts } from "./lib/practice";
+import { Check, Circle, Copy, PencilLine } from "lucide-react";
+import { countCompletedSentences, formatAnswers, keepPracticeAnswers, parsePrompts, splitPromptSentences } from "./lib/practice";
 import { koreanPracticeStore } from "./lib/practice-store";
 import { useSpelling } from "./lib/use-spelling";
 import { SpellingTextarea } from "./spelling-textarea";
@@ -18,10 +18,13 @@ export function KoreanPractice() {
   const [copiedText, setCopiedText] = useState<string | null>(null);
   const [copyError, setCopyError] = useState("");
   const outputRef = useRef<HTMLTextAreaElement>(null);
-  const exercises = sheet.exercises;
+  const exercises = sheet.exercises.map(exercise => {
+    const sentences = splitPromptSentences(exercise.prompt);
+    return { ...exercise, sentences, marked: Math.min(countCompletedSentences(exercise.answer), sentences.length) };
+  });
   const completed = exercises.filter(exercise => exercise.answer.trim()).length;
-  const totalParts = exercises.reduce((total, exercise) => total + splitPromptParts(exercise.prompt).length, 0);
-  const checkedParts = exercises.reduce((total, exercise) => total + (exercise.checkedParts?.length ?? 0), 0);
+  const totalSentences = exercises.reduce((total, exercise) => total + exercise.sentences.length, 0);
+  const markedSentences = exercises.reduce((total, exercise) => total + exercise.marked, 0);
   const output = formatAnswers(exercises, lines ? "\n" : " ");
   const copied = !!output && copiedText === output;
 
@@ -40,17 +43,6 @@ export function KoreanPractice() {
     } catch (error) {
       setPromptError(error instanceof Error ? error.message : "Unable to create the sheet.");
     }
-  }
-
-  function togglePart(number: number, index: number) {
-    koreanPracticeStore.set(previous => ({
-      exercises: previous.exercises.map(item => item.number === number && item.answer.trim() ? {
-        ...item,
-        checkedParts: item.checkedParts?.includes(index)
-          ? item.checkedParts.filter(part => part !== index)
-          : [...(item.checkedParts ?? []), index],
-      } : item),
-    }));
   }
 
   async function copyAnswers() {
@@ -103,36 +95,37 @@ export function KoreanPractice() {
             <button type="button" className={secondaryButton} onClick={() => setPromptDraft(null)}>Cancel</button>
           </div>
         </form>}
-        <p className="text-xs leading-5 text-[var(--muted-foreground)]">Click a clause to mark it green when translated; orange means remaining. Editing your answer resets its marks.</p>
+        {totalSentences > 0 && <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-xs leading-5 text-[var(--muted-foreground)]">
+          <p>End each Korean sentence with a period to turn the next English sentence green.</p>
+          <p role="status" className="tabular-nums">{markedSentences} of {totalSentences} sentences marked</p>
+        </div>}
         <div className="space-y-4">
-          {exercises.map(exercise => {
-            const parts = splitPromptParts(exercise.prompt);
-            const checked = exercise.checkedParts ?? [];
-            return <div key={`${exercise.number}:${exercise.prompt}`} className="life-surface p-5 sm:p-6">
+          {exercises.map(exercise => (
+            <div key={`${exercise.number}:${exercise.prompt}`} className="life-surface p-5 sm:p-6">
               <div className="flex items-start gap-3">
                 <span className="flex h-8 min-w-8 items-center justify-center rounded-lg bg-[var(--accent-soft)] px-1 text-sm font-semibold text-[var(--accent-foreground)]">{exercise.number}.</span>
-                <p role="group" aria-label={`English clauses for answer ${exercise.number}`} className="min-w-0 flex-1 pt-0.5 text-base font-medium leading-7">
-                  {parts.map((part, index) => <span key={index} role="button" tabIndex={exercise.answer.trim() ? 0 : -1}
-                    aria-pressed={checked.includes(index)} aria-disabled={!exercise.answer.trim()}
-                    className={`korean-prompt-part${checked.includes(index) ? " korean-prompt-completed" : ""}`}
-                    onClick={() => togglePart(exercise.number, index)}
-                    onKeyDown={event => {
-                      if (event.key === "Enter" || event.key === " ") {
-                        event.preventDefault();
-                        togglePart(exercise.number, index);
-                      }
-                    }}>{part}</span>)}
-                </p>
+                <ul aria-label={`English sentences for answer ${exercise.number}`} className="min-w-0 flex-1 space-y-2 pt-0.5 text-base font-medium leading-7">
+                  {exercise.sentences.map((sentence, index) => {
+                    const marked = index < exercise.marked;
+                    const StatusIcon = marked ? Check : Circle;
+                    return <li key={index} className={`flex items-start gap-2 break-words ${marked ? "text-[var(--success)]" : "text-[var(--v2-amber)]"}`}>
+                      <StatusIcon className="mt-1.5 size-4 shrink-0" aria-hidden="true" />
+                      <span className="min-w-0">
+                        <span className="sr-only">{marked ? "Marked. " : "Remaining. "}</span>
+                        {sentence.trim()}
+                      </span>
+                    </li>;
+                  })}
+                </ul>
               </div>
               <label htmlFor={`korean-answer-${exercise.number}`} className="sr-only">{exercise.prompt} — Korean answer {exercise.number}</label>
-              <p role="status" className="sr-only">{checked.length} of {parts.length} clauses marked</p>
               <SpellingTextarea id={`korean-answer-${exercise.number}`} value={exercise.answer} checker={spelling} onChange={answer => {
                 koreanPracticeStore.set(previous => ({
-                  exercises: previous.exercises.map(item => item.number === exercise.number && item.answer !== answer ? { ...item, answer, checkedParts: [] } : item),
+                  exercises: previous.exercises.map(item => item.number === exercise.number && item.answer !== answer ? { ...item, answer } : item),
                 }));
               }} />
-            </div>;
-          })}
+            </div>
+          ))}
         </div>
         {!exercises.length && <p className="life-surface p-6 text-sm text-[var(--muted-foreground)]">Paste your sentences in Edit lesson to start practicing.</p>}
       </section>
@@ -145,7 +138,6 @@ export function KoreanPractice() {
           <span className="rounded-full bg-[var(--accent-soft)] px-3 py-1 text-xs font-medium text-[var(--accent-foreground)]">{completed} / {exercises.length}</span>
         </div>
         <p className="text-sm leading-6 text-[var(--muted-foreground)]">Everything you type appears here, with its original number. Blank answers are skipped.</p>
-        <p role="status" className="text-xs text-[var(--muted-foreground)]">{checkedParts} of {totalParts} clauses marked.{checkedParts < totalParts ? " Review orange clauses before copying." : " All clauses marked."}</p>
         <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm text-[var(--muted-foreground)]"><input type="checkbox" className="h-4 w-4 accent-[var(--accent-foreground)]" checked={lines} onChange={event => setLines(event.target.checked)} />One answer per line</label>
         <textarea ref={outputRef} aria-label="Collected Korean answers" lang="ko" readOnly spellCheck={false} className={`${inputClass} min-h-64 resize-y bg-[var(--card-elevated)] lg:h-[min(48vh,32rem)]`} value={output} placeholder="Your numbered answers will appear here as you type…" onFocus={event => event.target.select()} />
         <button type="button" className="v2-primary-button w-full disabled:cursor-not-allowed disabled:opacity-50" disabled={!output} onClick={() => void copyAnswers()}>
