@@ -27,6 +27,8 @@ export type IncomingSms = {
   timestamp?: string;
 };
 
+export type SmsIngestSource = "relay" | "balance-refresh";
+
 export type ParsedDebit = {
   amount: number;
   date: string;
@@ -502,24 +504,40 @@ export function applySms(
   bill?: BillMatch | null,
   timestamp?: string,
   receivedAt = now,
+  source: SmsIngestSource = "relay",
 ): ApplySmsResult {
   const parsed = parseBankMessage(message);
   if (!parsed) return applySmsToBudget(data, message, now, bill);
   const id = smsKeyFromMessage(message, timestamp);
-  if (smsKeyAlreadySeen(data, id)) return { data, expense: findExpenseBySmsKey(data, id) ?? null, duplicate: true };
   const suppliedTime = timestamp ? new Date(/^\d{13}$/.test(timestamp) ? Number(timestamp) : timestamp) : null;
+  const occurredAt = suppliedTime && Number.isFinite(suppliedTime.getTime()) ? suppliedTime.toISOString() : receivedAt.toISOString();
+  const direction = parsed.credited ? "income" : "expense";
+  const transactions = data.bankTransactions ?? [];
+  const latest = transactions[0];
+  // Older Android builds send the inbox receive time on refresh, while the
+  // automatic relay sends the SMS service-center time. MacroDroid can also
+  // supply a different timestamp. A new latest reading can reuse the current
+  // receipt, but must not be mistaken for an older, identical balance.
+  const existing = transactions.find((row) => row.id === id) ??
+    (source === "balance-refresh" && latest && /^\s*TDB:/i.test(message)
+      ? transactions.find((row) => (row === latest || parsed.date < latest.date || occurredAt <= latest.occurredAt) &&
+        row.date === parsed.date && row.direction === direction && row.amount === parsed.amount &&
+        row.balance === parsed.balance && row.note === parsed.remarks)
+      : undefined);
+  if (existing || smsKeyAlreadySeen(data, id)) {
+    return { data, expense: findExpenseBySmsKey(data, existing?.id ?? id) ?? null,
+      duplicate: true, transaction: existing };
+  }
   const transaction: BankTransaction = {
-    id, direction: parsed.credited ? 'income' : 'expense', amount: parsed.amount,
-    balance: parsed.balance, date: parsed.date, note: parsed.remarks,
-    occurredAt: suppliedTime && Number.isFinite(suppliedTime.getTime()) ? suppliedTime.toISOString() : receivedAt.toISOString(),
+    id, direction, amount: parsed.amount, balance: parsed.balance, date: parsed.date,
+    note: parsed.remarks, occurredAt,
     recordedAt: receivedAt.toISOString(),
-    sequence: (data.bankTransactions ?? []).reduce((max, row) => Math.max(max, row.sequence ?? 0), 0) + 1,
+    sequence: transactions.reduce((max, row) => Math.max(max, row.sequence ?? 0), 0) + 1,
   };
-  const latest = data.bankTransactions?.[0];
   // A delayed relay may fill history, but must not reset the live budget to an old SMS.
   const historical = latest && compareBankTransactions(transaction, latest) < 0;
   const result: ApplySmsResult = historical ? { data, expense: null, duplicate: false } : applySmsToBudget(data, message, now, bill, id);
-  const bankTransactions = [transaction, ...(data.bankTransactions ?? [])].sort((a, b) => compareBankTransactions(b, a));
+  const bankTransactions = [transaction, ...transactions].sort((a, b) => compareBankTransactions(b, a));
   return { ...result, transaction, data: { ...result.data, bankTransactions,
     dailyBalances: refreshDailyBalances(bankTransactions, data.dailyBalances ?? [], receivedAt.toISOString()) } };
 }

@@ -321,6 +321,10 @@ private fun SurvivalBlock(spend: SpendSnapshot, currency: String) {
                 Muted(Copy.survivalSub(s, currency))
             }
         }
+        spend.balanceComparison?.takeIf { it.basis == "bank" }?.currentBalance?.let { balance ->
+            Spacer(Modifier.height(8.dp))
+            Muted("Bank balance ${Money.format(balance, currency, precise = true)}")
+        }
         if (s.status == "active") {
             Spacer(Modifier.height(16.dp))
             TwoCol {

@@ -930,28 +930,6 @@ button {
   transform: translateX(12px);
 }
 
-.expense-delete-confirm {
-  margin-top: 0.75rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.7rem;
-  padding: 0.9rem 1rem;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-  background: var(--bg-card);
-}
-
-.expense-delete-confirm p {
-  margin: 0;
-  font-weight: 600;
-}
-
-.expense-delete-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.5rem;
-}
-
 .empty-state {
   text-align: center;
   padding: 2rem 1rem;
@@ -3448,11 +3426,15 @@ html.dark .v2-balance-hero {
   position: relative;
   z-index: 1;
 }
-.v2-balance-hero > p {
-  font-size: 10px;
+.v2-bank-balance {
+  font-size: 13px;
   color: color-mix(in oklch, var(--balance-hero-foreground) 72%, transparent);
   position: relative;
   z-index: 1;
+}
+.v2-bank-balance strong {
+  color: var(--balance-hero-foreground);
+  font-variant-numeric: tabular-nums;
 }
 .v2-balance-progress {
   margin-top: auto;

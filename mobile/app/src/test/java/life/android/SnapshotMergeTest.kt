@@ -4,6 +4,7 @@ import life.android.data.ActionLog
 import life.android.data.ActionLogEntry
 import life.android.data.ActionLogSnapshot
 import life.android.data.BadSnapshotVersion
+import life.android.data.BalanceComparison
 import life.android.data.Expense
 import life.android.data.GoalSavingsAccount
 import life.android.data.GoalSavingsPlan
@@ -49,18 +50,23 @@ class SnapshotMergeTest {
     fun compactExpenseEventsMergeCategoryLabelsAndFullRefreshOwnsDeletions() {
         val food = CategoryInfo("food", "Eating out", "🍜", "#123456")
         val market = CategoryInfo("groceries", "Groceries", "🥬", "#22c55e")
+        val bankBalance = BalanceComparison(basis = "bank", currentBalance = 66_643.35)
         val first = snap("2026-11-07T04:00:00Z", listOf(expense("a"))).let {
-            it.copy(spend = it.spend.copy(categories = listOf(food)))
+            it.copy(spend = it.spend.copy(categories = listOf(food), balanceComparison = bankBalance))
         }
         val event = snap("2026-11-07T04:01:00Z", listOf(expense("b").copy(category = "groceries"))).let {
             it.copy(spend = it.spend.copy(categories = listOf(market)))
         }
         val merged = SnapshotMerge.mergeRealtime(first, event)
         assertEquals(listOf(food, market), merged.spend.categories)
+        assertEquals(bankBalance, merged.spend.balanceComparison)
         val legacyEvent = event.copy(generatedAt = "2026-11-07T04:02:00Z", spend = event.spend.copy(categories = emptyList()))
         assertEquals(merged.spend.categories, SnapshotMerge.mergeRealtime(merged, legacyEvent).spend.categories)
-        val refreshed = first.copy(generatedAt = "2026-11-07T04:03:00Z")
+        val updatedBalance = bankBalance.copy(currentBalance = 25_843.35)
+        val refreshed = first.copy(generatedAt = "2026-11-07T04:03:00Z",
+            spend = first.spend.copy(balanceComparison = updatedBalance))
         assertEquals(listOf(food), SnapshotMerge.mergeFullGet(merged, refreshed).spend.categories)
+        assertEquals(updatedBalance, SnapshotMerge.mergeFullGet(merged, refreshed).spend.balanceComparison)
         assertEquals(merged.spend.categories, SnapshotMerge.mergeFullGet(merged, first).spend.categories)
     }
 

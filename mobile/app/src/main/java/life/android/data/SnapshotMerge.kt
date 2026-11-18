@@ -25,6 +25,8 @@ object SnapshotMerge {
                 categories = (previous.spend.categories + incoming.spend.categories)
                     .associateBy { it.id }.values.toList(),
                 transactions = previous.spend.transactions,
+                balanceComparison = incoming.spend.balanceComparison
+                    ?: previous.spend.balanceComparison?.takeIf { it.basis == "bank" },
                 betting = previous.spend.betting,
                 billAdvice = incoming.spend.billAdvice ?: previous.spend.billAdvice?.copy(leftover = null, rawLeftover = null, shortfall = null, safeToSpend = null, spendableAfterBills = null),
                 latestExpense = incoming.latestExpense
@@ -60,6 +62,7 @@ object SnapshotMerge {
                 // A full response owns bill edits/deletions; a later expense event may
                 // own newer spending numbers, so do not claim coverage using older funds.
                 spend = merged.spend.copy(transactions = incoming.spend.transactions,
+                    balanceComparison = incoming.spend.balanceComparison,
                     categories = if (newerRealtime) merged.spend.categories else incoming.spend.categories,
                     billAdvice = if (newerRealtime)
                     incoming.spend.billAdvice?.copy(leftover = null, rawLeftover = null, shortfall = null, safeToSpend = null, spendableAfterBills = null)

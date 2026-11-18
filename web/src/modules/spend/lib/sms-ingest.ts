@@ -25,6 +25,7 @@ import {
   smsKeyFromMessage,
   type ApplySmsResult,
   type IncomingSms,
+  type SmsIngestSource,
 } from "./sms";
 
 type SmsIngestWrite = {
@@ -49,6 +50,7 @@ export type IngestSmsJson = {
 export async function ingestBankSms(
   body: IncomingSms,
   now: Date,
+  source: SmsIngestSource = "relay",
 ): Promise<{ status: number; json: IngestSmsJson }> {
   const message = (body.message ?? "").trim();
   if (!message) {
@@ -75,12 +77,14 @@ export async function ingestBankSms(
     const current = row
       ? spendDataFromDocument(row.payload)
       : createDefaultAppData();
-    const result = applySms(current, message, now, bill, body.timestamp, new Date());
+    const receivedAt = new Date();
+    const result = applySms(current, message, now, bill, body.timestamp, receivedAt, source);
     // not_debit / unparsed return the same object and must not be rewritten.
     if (result.duplicate || result.data === current) {
       return { save: null, value: { current, result, saved: false as const } };
     }
-    const updatedAt = new Date();
+    const updatedAt = receivedAt;
+    result.data = { ...result.data, updatedAt: updatedAt.toISOString() };
     return {
       save: {
         payload: { updatedAt: updatedAt.toISOString(), data: result.data },
@@ -200,7 +204,7 @@ async function logSmsIngest(
     entries.push(
       smsActionLog({
         at,
-        smsKey: smsKeyFromMessage(message, timestamp),
+        smsKey: result.transaction?.id ?? smsKeyFromMessage(message, timestamp),
         cycleId: liveCycleId(result.data) ?? liveCycleId(previous),
         outcome,
         skipped: result.skipped ?? null,

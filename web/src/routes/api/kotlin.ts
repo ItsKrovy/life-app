@@ -122,7 +122,7 @@ export const Route = createFileRoute("/api/kotlin")({
         }
         try {
           const now = nowInTimeZone(requestTimeZone(request));
-          const ingested = await ingestIncomingSms(body, now);
+          const ingested = await ingestIncomingSms(body, now, "balance-refresh");
           return json(ingested.json, ingested.status);
         } catch (error) {
           const message =

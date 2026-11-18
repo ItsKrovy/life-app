@@ -17,7 +17,9 @@ class SmsInbox(private val context: Context) {
         if (!hasReadPermission()) return null
         val rows = readInbox(limit = 40)
         val picked = SmsMatch.pickLatest(rows, sender.orEmpty(), allowedSenders) ?: return null
-        return smsPayloadOrNull(picked.address, listOf(picked.body), picked.dateMillis)
+        // DATE_SENT is the service-center timestamp used by SmsReceiver.
+        val timestamp = picked.sentMillis.takeIf { it > 0 } ?: picked.dateMillis
+        return smsPayloadOrNull(picked.address, listOf(picked.body), timestamp)
     }
 
     private fun readInbox(limit: Int): List<InboxSms> {
@@ -29,6 +31,7 @@ class SmsInbox(private val context: Context) {
                 Telephony.Sms.ADDRESS,
                 Telephony.Sms.BODY,
                 Telephony.Sms.DATE,
+                Telephony.Sms.DATE_SENT,
             ),
             null,
             null,
@@ -38,6 +41,7 @@ class SmsInbox(private val context: Context) {
             val addressIdx = rows.getColumnIndex(Telephony.Sms.ADDRESS)
             val bodyIdx = rows.getColumnIndex(Telephony.Sms.BODY)
             val dateIdx = rows.getColumnIndex(Telephony.Sms.DATE)
+            val sentIdx = rows.getColumnIndex(Telephony.Sms.DATE_SENT)
             if (addressIdx < 0 || bodyIdx < 0 || dateIdx < 0) return out
             while (rows.moveToNext() && out.size < limit) {
                 out.add(
@@ -45,6 +49,7 @@ class SmsInbox(private val context: Context) {
                         address = rows.getString(addressIdx).orEmpty(),
                         body = rows.getString(bodyIdx).orEmpty(),
                         dateMillis = rows.getLong(dateIdx),
+                        sentMillis = if (sentIdx >= 0) rows.getLong(sentIdx) else 0,
                     ),
                 )
             }

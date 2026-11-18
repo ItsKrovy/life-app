@@ -2,7 +2,7 @@ import { ingestElectricitySms } from "@/modules/subscriptions/lib/electricity-in
 import { ELECTRICITY_SMS_NUMBER } from "@/modules/subscriptions/lib/electricity";
 import { ingestBankSms } from "./sms-ingest";
 import type { IngestSmsJson } from "./sms-ingest";
-import type { IncomingSms } from "./sms";
+import type { IncomingSms, SmsIngestSource } from "./sms";
 
 function smsText(value: unknown): string | undefined {
   if (typeof value === "string") return value;
@@ -10,7 +10,7 @@ function smsText(value: unknown): string | undefined {
 }
 
 /** Both the MacroDroid endpoint and Android relay use the same dispatch. */
-export async function ingestIncomingSms(body: IncomingSms, now: Date): Promise<{
+export async function ingestIncomingSms(body: IncomingSms, now: Date, source: SmsIngestSource = "relay"): Promise<{
   status: number;
   json: IngestSmsJson & { kind?: string; billId?: string; billFound?: boolean; billMonth?: string; updatedBill?: boolean };
 }> {
@@ -22,5 +22,5 @@ export async function ingestIncomingSms(body: IncomingSms, now: Date): Promise<{
   const sms = { ...body, message: body.message, sender: smsText(body.sender), number: smsText(body.number), timestamp: smsText(body.timestamp) };
   const sender = (sms.number || sms.sender)?.trim();
   if (sender === ELECTRICITY_SMS_NUMBER || /^\s*KOD:/i.test(sms.message)) return ingestElectricitySms(sms);
-  return ingestBankSms(sms, now);
+  return ingestBankSms(sms, now, source);
 }

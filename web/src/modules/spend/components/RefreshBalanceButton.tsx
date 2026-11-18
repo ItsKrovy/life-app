@@ -24,7 +24,7 @@ export function RefreshBalanceButton({
           setNote('')
           void refresh
             .mutateAsync()
-            .then(() => setNote('Pinged the phone — pulled the latest from the cloud'))
+            .then(() => setNote('Requested the latest bank SMS from your phone. The balance updates when the receipt syncs.'))
             .catch((e: unknown) =>
               setError(e instanceof Error ? e.message : 'Refresh failed'),
             )
@@ -33,7 +33,7 @@ export function RefreshBalanceButton({
         <RefreshCw size={16} className={refresh.isPending ? 'spin' : undefined} />
         {refresh.isPending ? 'Refreshing…' : 'Refresh balance'}
       </button>
-      {error ? <p className="form-error">{error}</p> : null}
+      {error ? <p className="form-error" role="alert">{error}</p> : null}
       {!error && refresh.isPending ? (
         <p className="muted form-hint">
           Asking the phone for the latest
@@ -41,7 +41,7 @@ export function RefreshBalanceButton({
         </p>
       ) : null}
       {!error && !refresh.isPending && note ? (
-        <p className="muted form-hint">{note}</p>
+        <p className="muted form-hint" role="status">{note}</p>
       ) : null}
     </div>
   )

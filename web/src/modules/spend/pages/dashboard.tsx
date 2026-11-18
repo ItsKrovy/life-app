@@ -4,6 +4,7 @@ import { SavingsReminders } from "../components/SavingsReminders";
 import { BalanceHero } from "../components/BalanceHero";
 import { BalanceComparisonCard } from "../components/BalanceComparisonCard";
 import { buildBalanceComparison } from "../lib/balance-comparison";
+import { bankBalanceOn } from "../lib/bank-ledger";
 import { SpendingActivity } from "../components/SpendingActivity";
 import { Link } from "@tanstack/react-router";
 import {
@@ -405,6 +406,7 @@ export function DashboardPage() {
         safe={afterBills}
         currency={currency}
         forecast={isForeseeMode}
+        bankBalance={appData ? bankBalanceOn(appData, format(now, "yyyy-MM-dd")) : null}
       />
 
       {!isForeseeMode && appData && (

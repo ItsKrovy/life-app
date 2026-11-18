@@ -4,10 +4,12 @@ import clsx from 'clsx'
 import { format, parseISO } from 'date-fns'
 import { ArrowDownLeft, Pencil, PiggyBank, RotateCcw, Trash2 } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
+import { Button } from '@/components/ui/button'
 import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
@@ -69,6 +71,9 @@ export function ExpenseList({
   const [editing, setEditing] = useState<Expense | null>(null)
   const editReturnFocus = useRef<HTMLElement | null>(null)
   const [pendingDelete, setPendingDelete] = useState<Expense | null>(null)
+  const [deleteError, setDeleteError] = useState('')
+  const deleteReturnFocus = useRef<HTMLElement | null>(null)
+  const listRef = useRef<HTMLDivElement>(null)
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState<string>('all')
   const [betExpenseId, setBetExpenseId] = useState<string | null>(null)
@@ -98,7 +103,7 @@ export function ExpenseList({
   }, [rows, category, query, limit, appData?.settings])
 
   return (
-    <div className="expense-list-wrap">
+    <div className="expense-list-wrap" ref={listRef} tabIndex={-1}>
       {incomeBetError && <p role="alert">{incomeBetError}</p>}
       {showFilters && (
         <div className="list-filters">
@@ -168,6 +173,7 @@ export function ExpenseList({
                   <div className="expense-title">
                     {e.note || cat.label}
                     {e.betIncome && <span className="self-tax-badge">Bet income</span>}
+                    {e.bankOnly && !income && <span className="savings-badge">Bank SMS only</span>}
                     {e.bet && <span className="self-tax-badge">Bet · {e.bet.status} · {e.bet.odds}</span>}
                     {income && <span className="savings-badge">Income</span>}
                     {refunded && <span className="refund-badge">Refunded</span>}
@@ -283,26 +289,7 @@ export function ExpenseList({
                       disabled={Boolean(e.billOccurrenceId)}
                       title={e.billOccurrenceId ? "Undo the payment in Bills before deleting this expense" : "Delete"}
                       onClick={() => {
-                        if (savings) {
-                          if (
-                            confirm(
-                              'Remove this savings reminder? If it is for the current cycle, the savings transfer will be turned off.',
-                            )
-                          ) {
-                            void del.mutateAsync({ id: e.id })
-                          }
-                          return
-                        }
-                        if (selfTax) {
-                          if (
-                            confirm(
-                              'Delete this historical transfer?',
-                            )
-                          ) {
-                            void del.mutateAsync({ id: e.id })
-                          }
-                          return
-                        }
+                        setDeleteError('')
                         setPendingDelete(e)
                       }}
                     >
@@ -344,37 +331,43 @@ export function ExpenseList({
           onUndo={async () => { await setRefunded.mutateAsync({ id: pendingRefund.id, refunded: false }) }} />
       )}
 
-      {pendingDelete ? (
-        <div className="expense-delete-confirm" role="dialog" aria-modal="true">
-          <p>
-            Delete {formatMoney(pendingDelete.amount, listCurrency)}
-            {pendingDelete.note ? ` · ${pendingDelete.note}` : ''}?
-          </p>
-          <div className="expense-delete-actions">
-            <button
-              type="button"
-              className="btn"
-              onClick={() => setPendingDelete(null)}
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              className="btn danger"
-              disabled={del.isPending}
-              onClick={() => {
-                void del
-                  .mutateAsync({
-                    id: pendingDelete.id,
-                  })
+      <Dialog open={pendingDelete !== null} onOpenChange={(open) => {
+        if (!open && !del.isPending) setPendingDelete(null)
+      }}>
+        <DialogContent className="spend-module expense-dialog" showCloseButton={false}
+          onOpenAutoFocus={() => {
+            deleteReturnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+          }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            const previous = deleteReturnFocus.current
+            const target = previous?.isConnected ? previous : listRef.current
+            target?.focus({ preventScroll: true })
+          }}>
+          {pendingDelete && <>
+            <DialogHeader>
+              <DialogTitle>{isSavingsExpense(pendingDelete) ? 'Remove savings reminder?' : isSelfTaxExpense(pendingDelete) ? 'Delete historical transfer?' : 'Delete expense?'}</DialogTitle>
+              <DialogDescription>
+                {formatMoney(pendingDelete.amount, listCurrency)}{pendingDelete.note ? ` · ${pendingDelete.note}` : ''}.
+                {isSavingsExpense(pendingDelete) && ' For the current cycle, this turns off the savings transfer.'}
+                {pendingDelete.smsKey && ' The original bank SMS stays in transaction history.'}
+              </DialogDescription>
+            </DialogHeader>
+            {deleteError && <p className="form-error" role="alert">{deleteError}</p>}
+            <DialogFooter>
+              <Button type="button" variant="outline" disabled={del.isPending} onClick={() => setPendingDelete(null)}>Cancel</Button>
+              <Button type="button" variant="destructive" disabled={del.isPending} onClick={() => {
+                setDeleteError('')
+                void del.mutateAsync({ id: pendingDelete.id })
                   .then(() => setPendingDelete(null))
-              }}
-            >
-              {del.isPending ? 'Deleting…' : 'Delete'}
-            </button>
-          </div>
-        </div>
-      ) : null}
+                  .catch((error: unknown) => setDeleteError(error instanceof Error ? error.message : 'Could not delete expense.'))
+              }}>
+                {del.isPending ? 'Deleting…' : 'Delete'}
+              </Button>
+            </DialogFooter>
+          </>}
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

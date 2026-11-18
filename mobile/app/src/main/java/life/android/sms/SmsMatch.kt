@@ -4,6 +4,7 @@ data class InboxSms(
     val address: String,
     val body: String,
     val dateMillis: Long,
+    val sentMillis: Long = 0,
 )
 
 object SmsMatch {

@@ -1,6 +1,8 @@
 import { ArrowUpRight, ArrowDownRight, Wallet } from "lucide-react";
 import { Link } from "@tanstack/react-router";
+import { format, parseISO } from "date-fns";
 import { formatMoney } from "../lib/format";
+import type { DailyBankBalance } from "../types";
 
 type Props = {
   remaining: number | null;
@@ -12,6 +14,7 @@ type Props = {
   safe: number | null;
   currency: string;
   forecast: boolean;
+  bankBalance: DailyBankBalance | null;
   cashDeficit?: number;
 };
 export function BalanceHero({
@@ -24,6 +27,7 @@ export function BalanceHero({
   safe,
   currency,
   forecast,
+  bankBalance,
   cashDeficit = 0,
 }: Props) {
   const used =
@@ -49,11 +53,12 @@ export function BalanceHero({
             ? "A fresh start."
             : formatMoney(remaining, currency)}
         </div>
-        <p>
-          {remaining === null
-            ? "Give your money a plan. Start with your current balance."
-            : "A little clarity on what’s yours to spend."}
-        </p>
+        {bankBalance && !forecast && (
+          <p className="v2-bank-balance" aria-live="polite">
+            Bank balance <strong>{formatMoney(bankBalance.balance, currency, { precise: true })}</strong>
+            {' · '}{format(parseISO(bankBalance.observedOn), "MMM d")}
+          </p>
+        )}
         <div className="v2-balance-progress">
           <div>
             <span>{formatMoney(spent, currency)} spent this cycle</span>

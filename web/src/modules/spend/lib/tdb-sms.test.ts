@@ -108,6 +108,16 @@ test('TDB late receipts fill history without replacing the current budget', () =
   assert.equal(delayed.data.dailyBalances?.[0]?.balance, 50_950)
 })
 
+test('balance refresh can record a new TDB receipt after an intervening change', () => {
+  const first = applySms(active(), debit, now, undefined, '2026-11-15T04:00:00Z')
+  const deposit = credit.replace('56,000.00 MNT', '5,000.00 MNT').replace('uldegdel 56,000.00', 'uldegdel 55,950.00')
+  const next = applySms(first.data, deposit, now, undefined, '2026-11-15T05:00:00Z')
+  const refreshed = applySms(next.data, debit, now, undefined, '2026-11-15T06:00:00Z', now, 'balance-refresh')
+  assert.equal(refreshed.duplicate, false)
+  assert.equal(refreshed.data.expenses.length, 2)
+  assert.equal(refreshed.data.dailyBalances?.[0]?.balance, 50_950)
+})
+
 test('TDB receipts remain in paused/between-cycle history and snapshots for other devices', () => {
   const closed = active()
   closed.revenue.endDate = '2026-11-14'

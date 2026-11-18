@@ -595,7 +595,6 @@ export function useRefreshBalance() {
     if (!result.ok) {
       throw new Error(result.error);
     }
-    await new Promise((resolve) => window.setTimeout(resolve, 3500));
     await pullFromCloud();
     return result;
   });

@@ -2,11 +2,12 @@ import { createHash } from 'node:crypto'
 import { expect, test } from '@playwright/test'
 import { fromJSON, toCrossJSON } from 'seroval'
 import { normalizeAppData } from '../src/modules/spend/lib/appData'
+import { applySms } from '../src/modules/spend/lib/sms'
 import { createDefaultAppData, type AppData } from '../src/modules/spend/types'
 
 test.use({ timezoneId: 'Asia/Ulaanbaatar' })
 
-test('lookback switches by keyboard, fits mobile, refreshes remotely and never saves', async ({ page, context }) => {
+test('bank balance syncs without a write and deleting spending preserves the receipt', async ({ page, context }) => {
   await context.addCookies([{
     name: 'life_session', value: createHash('sha256').update('mnt-session-v1:fixture-password').digest('hex'),
     url: 'http://127.0.0.1:3102', httpOnly: true,
@@ -43,6 +44,7 @@ test('lookback switches by keyboard, fits mobile, refreshes remotely and never s
       envelope: request?.data.pathname === 'spend/data.json' ? { updatedAt: cloud.updatedAt, data: cloud } : null }
     else if (name.includes('saveJsonBlob')) {
       writes.push(request?.data.pathname ?? '')
+      if (request?.data.pathname === 'spend/data.json') cloud = normalizeAppData(request.data.value)
       result = { ok: true, updatedAt: request?.data.value?.updatedAt, value: request?.data.value }
     } else { await route.continue(); return }
     await route.fulfill({ status: 200,
@@ -84,5 +86,35 @@ test('lookback switches by keyboard, fits mobile, refreshes remotely and never s
   await expect(card).toContainText('2 days of zero spending')
   await page.clock.runFor(1500)
   expect(writes).toEqual([])
+
+  const receivedAt = new Date('2026-11-18T05:00:00Z')
+  await page.clock.setSystemTime(receivedAt)
+  const receipt = 'TDB: Tanii 4000000000 dansnaas -40,800.00 MNT zarlaga hiigdej bolomjit uldegdel 25,843.35 bolloo. 11.18.26'
+  cloud = { ...applySms(cloud, receipt, receivedAt).data, updatedAt: receivedAt.toISOString() }
+  await page.evaluate(async () => {
+    const path = '/src/lib/sync-registry.ts'
+    const { refreshDocuments } = await import(path)
+    await refreshDocuments(['spend/data.json'])
+  })
+  await expect(page.getByText(/Bank balance.*25,843\.35/)).toBeVisible()
+  expect(writes).toEqual([])
+
+  await page.getByRole('navigation', { name: 'Spending' }).getByRole('link', { name: 'Transactions' }).click()
+  const expense = page.locator('.expense-item').filter({ hasText: '25,843.35' })
+  const actions = expense.getByRole('button', { name: 'More actions: Other' })
+  await actions.click()
+  await expense.getByRole('button', { name: 'Delete' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Delete expense?' })
+  await expect(dialog).toBeInViewport()
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(actions).toBeFocused()
+  await actions.click()
+  await expense.getByRole('button', { name: 'Delete' }).click()
+  await dialog.getByRole('button', { name: 'Delete' }).click()
+  await expect(dialog).toBeHidden()
+  await expect(expense).toContainText('Bank SMS only')
+  await page.clock.runFor(1500)
+  await expect.poll(() => cloud.expenses.map(row => row.id)).toEqual(['today'])
+  expect(cloud.bankTransactions?.map(row => row.balance)).toEqual([25_843.35])
   expect(errors).toEqual([])
 })
