@@ -34,6 +34,12 @@ export function BalanceComparisonCard({ comparison, currency }: {
         </div>
       </div>
       <div aria-live="polite">
+        {comparison.basis === 'bank' && current !== null && comparison.currentObservedOn && (
+          <p className="balance-comparison-fact">
+            Last reported bank balance <strong>{formatMoney(current, currency, { precise: true })}</strong>
+            {' · '}{format(parseISO(comparison.currentObservedOn), 'MMM d, yyyy')}
+          </p>
+        )}
         {point.monthEndAdjusted && <p className="balance-comparison-note">Last month had no day {parseISO(comparison.today).getDate()}; using its last day.</p>}
         {mode === 'cycle' && point.cycleStart && point.cycleEnd && (
           <p className="balance-comparison-note">Cycle day {point.cycleDay} · {format(parseISO(point.cycleStart), 'MMM d, yyyy')} – {format(parseISO(point.cycleEnd), 'MMM d, yyyy')}</p>
@@ -51,7 +57,7 @@ export function BalanceComparisonCard({ comparison, currency }: {
         ) : <p>{unavailable}</p>}
       </div>
       <p className="balance-comparison-note">{comparison.basis === 'bank'
-        ? `Bank-reported balances, saved from SMS and by the morning job. Today’s latest report: ${comparison.currentObservedOn ? format(parseISO(comparison.currentObservedOn), 'MMM d, yyyy') : 'unavailable'}. Transactions below your SMS threshold may be missing until the next balance report.`
+        ? 'Bank balances come from SMS. Transactions below your SMS threshold may be missing until the next balance report.'
         : 'Older spending balances are estimates reconstructed from saved cycles and can change with edits. Recorded bank history starts with new SMS; the morning job saves daily records.'}</p>
     </section>
   )

@@ -215,6 +215,8 @@ export interface BankTransaction {
   date: string // bank calendar date, yyyy-MM-dd
   occurredAt: string // phone SMS timestamp, or receipt time for legacy relays
   recordedAt: string
+  /** Inbox refresh reads can differ slightly from automatic relay timestamps. */
+  viaBalanceRefresh?: true
   /** Receipt order breaks ties when a relay supplies only second precision. */
   sequence?: number
   note: string

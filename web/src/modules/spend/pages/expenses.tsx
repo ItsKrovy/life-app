@@ -1,5 +1,6 @@
 import { Archive } from 'lucide-react'
 import { useMemo } from 'react'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { format, parseISO } from 'date-fns'
 import { EmailOverview } from '@/modules/finance/email-overview'
 import { Collapsible } from '../components/Collapsible'
@@ -26,8 +27,8 @@ export function ExpensesPage() {
   const live = appData ?? createDefaultAppData()
   const allExpenses = useMemo(() => lifetimeExpenses(live), [live])
   const bankTransactions = live.bankTransactions ?? []
-  const bankKeys = new Set(bankTransactions.map(row => row.id))
-  const transactionCount = bankTransactions.length + allExpenses.filter(row => !row.smsKey || !bankKeys.has(row.smsKey)).length
+  const expenseKeys = new Set(allExpenses.map(row => row.smsKey))
+  const linkedTransactions = bankTransactions.filter(row => row.direction === 'income' || expenseKeys.has(row.id))
   const incomeTotal = sum(bankTransactions.filter(row => row.direction === 'income').map(row => row.amount))
   const outgoingTotal = sum(bankTransactions.filter(row => row.direction === 'expense').map(row => row.amount))
   const spendTotal = sum(spendingExpenses(expenses).map((e) => e.amount))
@@ -77,12 +78,19 @@ export function ExpensesPage() {
       <SavingsReminders />
 
       <section className="card">
-        <div className="card-header">
-          <h2>Transactions</h2>
-          <span className="muted">{transactionCount} items</span>
-        </div>
-        <p className="muted settings-desc">Bank SMS records income and outgoing payments, including transfers. Bank receipts stay in history across cycles and while spending tracking is paused. Amounts below your SMS threshold may be missing.</p>
-        <ExpenseList expenses={allExpenses} transactions={bankTransactions} editableIds={new Set(expenses.map(row => row.id))} currency={currency} showFilters />
+        <Tabs defaultValue="transactions">
+          <TabsList aria-label="Transaction history">
+            <TabsTrigger value="transactions">Transactions</TabsTrigger>
+            <TabsTrigger value="receipts">Bank receipts</TabsTrigger>
+          </TabsList>
+          <TabsContent value="transactions">
+            <ExpenseList expenses={allExpenses} transactions={linkedTransactions} editableIds={new Set(expenses.map(row => row.id))} currency={currency} showFilters />
+          </TabsContent>
+          <TabsContent value="receipts">
+            <p className="muted settings-desc">Original bank SMS, including payments excluded from your spending totals.</p>
+            <ExpenseList expenses={[]} transactions={bankTransactions} currency={currency} showFilters readOnly />
+          </TabsContent>
+        </Tabs>
       </section>
 
       {archives.length > 0 && (

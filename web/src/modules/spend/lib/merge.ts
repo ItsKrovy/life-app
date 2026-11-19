@@ -176,13 +176,10 @@ export function mergeAppData(args: MergeArgs<AppData>): AppData {
     missingAmounts: Math.max(base?.missingAmounts ?? 0, local.missingAmounts ?? 0, remote.missingAmounts ?? 0),
     expenses,
     incomeBetFlags: mergeById(base?.incomeBetFlags ?? null, local.incomeBetFlags ?? [], remote.incomeBetFlags ?? [], newer),
-    // Bank receipts are immutable server records; an older/offline client cannot delete them.
-    bankTransactions: normalizeBankTransactions([
-      ...(base?.bankTransactions ?? []), ...(local.bankTransactions ?? []), ...(remote.bankTransactions ?? []),
-    ]),
-    dailyBalances: normalizeDailyBalances([
-      ...(base?.dailyBalances ?? []), ...(local.dailyBalances ?? []), ...(remote.dailyBalances ?? []),
-    ]),
+    // The server owns receipt ingestion and corrections. Cached edits must
+    // neither remove a new receipt nor bring back a corrected duplicate.
+    bankTransactions: normalizeBankTransactions(remote.bankTransactions ?? base?.bankTransactions ?? local.bankTransactions),
+    dailyBalances: normalizeDailyBalances(remote.dailyBalances ?? base?.dailyBalances ?? local.dailyBalances),
     budget: mergeBudget(base?.budget, local.budget, remote.budget, newer),
     settings: {
       currency: pickScalar(

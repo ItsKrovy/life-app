@@ -22,6 +22,7 @@ export function normalizeBankTransactions(raw: unknown): BankTransaction[] {
     rows.set(row.id, { id: row.id, direction: row.direction, amount: row.amount,
       balance: row.balance, date: row.date, occurredAt: new Date(row.occurredAt).toISOString(),
       recordedAt: row.recordedAt, sequence: Number.isSafeInteger(row.sequence) && row.sequence >= 0 ? row.sequence : 0,
+      ...(row.viaBalanceRefresh === true ? { viaBalanceRefresh: true } : {}),
       note: typeof row.note === 'string' ? row.note : '' })
   }
   return [...rows.values()].sort((a, b) => compareBankTransactions(b, a))

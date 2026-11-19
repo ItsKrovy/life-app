@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createDefaultAppData } from '../types'
+import { normalizeAppData } from './appData'
 import { applyNewBalance } from './archive'
 import { buildMobileSnapshot, buildRealtimePayload } from './mobile-snapshot'
 import { survivalSnapshot } from './revenue'
@@ -111,11 +112,30 @@ test('TDB late receipts fill history without replacing the current budget', () =
 test('balance refresh can record a new TDB receipt after an intervening change', () => {
   const first = applySms(active(), debit, now, undefined, '2026-11-15T04:00:00Z')
   const deposit = credit.replace('56,000.00 MNT', '5,000.00 MNT').replace('uldegdel 56,000.00', 'uldegdel 55,950.00')
-  const next = applySms(first.data, deposit, now, undefined, '2026-11-15T05:00:00Z')
-  const refreshed = applySms(next.data, debit, now, undefined, '2026-11-15T06:00:00Z', now, 'balance-refresh')
+  const next = applySms(first.data, deposit, now, undefined, '2026-11-15T04:00:01Z')
+  const refreshed = applySms(next.data, debit, now, undefined, '2026-11-15T04:00:02Z', now, 'balance-refresh')
   assert.equal(refreshed.duplicate, false)
   assert.equal(refreshed.data.expenses.length, 2)
   assert.equal(refreshed.data.dailyBalances?.[0]?.balance, 50_950)
+})
+
+test('TDB relay and inbox refresh deduplicate timestamp drift in either order', () => {
+  const relayTime = '2026-11-15T04:00:00.000Z'
+  const inboxTime = '2026-11-15T04:00:01.476Z'
+  const relay = [relayTime, 'relay'] as const
+  const refresh = [inboxTime, 'balance-refresh'] as const
+  for (const [[firstTime, firstSource], [secondTime, secondSource]] of [[relay, refresh], [refresh, relay]]) {
+    const first = applySms(active(), debit, now, undefined, firstTime, now, firstSource)
+    const stored = normalizeAppData(first.data)
+    const second = applySms(stored, debit, now, undefined, secondTime, now, secondSource)
+    assert.equal(second.duplicate, true)
+    assert.equal(second.data, stored)
+    assert.equal(second.expense?.id, first.expense?.id)
+  }
+  const first = applySms(active(), debit, now, undefined, relayTime)
+  assert.equal(applySms(first.data, debit, now, undefined, inboxTime).duplicate, false)
+  const differentAccount = applySms(first.data, debit.replace('4000000000', '4000000001'), now, undefined, inboxTime, now, 'balance-refresh')
+  assert.equal(differentAccount.duplicate, false)
 })
 
 test('TDB receipts remain in paused/between-cycle history and snapshots for other devices', () => {

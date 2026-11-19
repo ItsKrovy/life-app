@@ -3426,16 +3426,6 @@ html.dark .v2-balance-hero {
   position: relative;
   z-index: 1;
 }
-.v2-bank-balance {
-  font-size: 13px;
-  color: color-mix(in oklch, var(--balance-hero-foreground) 72%, transparent);
-  position: relative;
-  z-index: 1;
-}
-.v2-bank-balance strong {
-  color: var(--balance-hero-foreground);
-  font-variant-numeric: tabular-nums;
-}
 .v2-balance-progress {
   margin-top: auto;
   padding-top: 28px;

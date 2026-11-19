@@ -59,6 +59,7 @@ export type ApplySmsResult = {
 export type ApplyDebitSmsResult = ApplySmsResult;
 
 const SEEN_SMS_CAP = 200;
+const SMS_TIMESTAMP_DRIFT_MS = 5_000;
 
 function parseMoney(raw: string): number {
   return Number(raw.replace(/,/g, ""));
@@ -514,16 +515,25 @@ export function applySms(
   const direction = parsed.credited ? "income" : "expense";
   const transactions = data.bankTransactions ?? [];
   const latest = transactions[0];
-  // Older Android builds send the inbox receive time on refresh, while the
-  // automatic relay sends the SMS service-center time. MacroDroid can also
-  // supply a different timestamp. A new latest reading can reuse the current
-  // receipt, but must not be mistaken for an older, identical balance.
-  const existing = transactions.find((row) => row.id === id) ??
-    (source === "balance-refresh" && latest && /^\s*TDB:/i.test(message)
-      ? transactions.find((row) => (row === latest || parsed.date < latest.date || occurredAt <= latest.occurredAt) &&
-        row.date === parsed.date && row.direction === direction && row.amount === parsed.amount &&
-        row.balance === parsed.balance && row.note === parsed.remarks)
-      : undefined);
+  let existing = transactions.find((row) => row.id === id);
+  if (!existing && /^\s*TDB:/i.test(message)) {
+    // The inbox receive time and SMS service-center time can differ slightly.
+    // Compare neighboring receipts only, so a separate movement between two
+    // identical messages keeps both. Rebuild the hash to match the account too.
+    const matches = (row: BankTransaction) =>
+      row.date === parsed.date &&
+      (row.id === smsKeyFromMessage(message, row.occurredAt) || row.id === smsKeyFromMessage(message));
+    if (suppliedTime && Number.isFinite(suppliedTime.getTime())) {
+      const index = transactions.findIndex((row) => row.date < parsed.date ||
+        (row.date === parsed.date && row.occurredAt <= occurredAt));
+      const before = index === -1 ? transactions.length - 1 : index - 1;
+      const after = index === -1 ? undefined : transactions[index];
+      existing = [transactions[before], after].find((row) => row && (source === "balance-refresh") !== Boolean(row.viaBalanceRefresh) &&
+        Math.abs(Date.parse(row.occurredAt) - suppliedTime.getTime()) <= SMS_TIMESTAMP_DRIFT_MS && matches(row));
+    } else if (source === "balance-refresh" && latest && matches(latest)) {
+      existing = latest;
+    }
+  }
   if (existing || smsKeyAlreadySeen(data, id)) {
     return { data, expense: findExpenseBySmsKey(data, existing?.id ?? id) ?? null,
       duplicate: true, transaction: existing };
@@ -532,6 +542,7 @@ export function applySms(
     id, direction, amount: parsed.amount, balance: parsed.balance, date: parsed.date,
     note: parsed.remarks, occurredAt,
     recordedAt: receivedAt.toISOString(),
+    ...(source === "balance-refresh" ? { viaBalanceRefresh: true } : {}),
     sequence: transactions.reduce((max, row) => Math.max(max, row.sequence ?? 0), 0) + 1,
   };
   // A delayed relay may fill history, but must not reset the live budget to an old SMS.

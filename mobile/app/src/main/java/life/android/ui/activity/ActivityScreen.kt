@@ -71,7 +71,11 @@ fun ActivityScreen(
     }
 
     var pane by rememberSaveable { mutableStateOf("expenses") }
-    val transactions = spend.transactions.ifEmpty { spend.expenses }
+    val transactions = when (pane) {
+        "receipts" -> spend.transactions.filter { it.bank != null }
+        else -> spend.transactions.ifEmpty { spend.expenses }
+            .filter { !it.bankOnly || it.bank?.direction == "income" }
+    }
     val grouped = transactions
         .sortedWith(compareByDescending<Expense> { it.date }.thenByDescending { it.createdAt })
         .filter { e ->
@@ -103,8 +107,9 @@ fun ActivityScreen(
                     else "${transactions.size} transactions · newest first",
                 )
                 Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Chip("Transactions", pane == "expenses") { pane = "expenses" }
+                    Chip("Bank receipts", pane == "receipts") { pane = "receipts" }
                     Chip("Logs", pane == "logs") { pane = "logs" }
                 }
                 Spacer(Modifier.height(12.dp))
@@ -171,7 +176,13 @@ private fun ExpenseRow(
 ) {
     val colors = lifeColors
     val income = expense.bank?.direction == "income"
-    val cat = catalog.findCategory(expense.category).let { if (income) it.copy(label = "Income", emoji = "↙") else it }
+    val cat = catalog.findCategory(expense.category).let {
+        when {
+            income -> it.copy(label = "Income", emoji = "↙")
+            expense.bankOnly -> it.copy(label = "Bank payment")
+            else -> it
+        }
+    }
     val bg by animateColorAsState(
         if (highlighted) colors.accent.copy(alpha = 0.16f) else colors.card,
         label = "hl",

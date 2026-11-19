@@ -95,7 +95,8 @@ export function ExpenseList({
       list = list.filter(
         (e) =>
           e.note.toLowerCase().includes(q) ||
-          (e.bank?.direction === 'income' ? `income${e.betIncome ? ' bet betting' : ''}` : getCategory(e.category, appData?.settings).label.toLowerCase()).includes(q),
+          (e.bank?.direction === 'income' ? `income${e.betIncome ? ' bet betting' : ''}`
+            : e.bankOnly ? 'bank payment' : getCategory(e.category, appData?.settings).label.toLowerCase()).includes(q),
       )
     }
     if (limit) list = list.slice(0, limit)
@@ -122,7 +123,7 @@ export function ExpenseList({
             <option value="all">All categories</option>
             {transactions && <option value="income">Income</option>}
             {transactions && <option value="outgoing">Money out</option>}
-            {getCategories(appData?.settings).map((category) => <option key={category.id} value={category.id}>{category.label}</option>)}
+            {!(readOnly && transactions) && getCategories(appData?.settings).map((category) => <option key={category.id} value={category.id}>{category.label}</option>)}
           </select>
         </div>
       )}
@@ -135,13 +136,14 @@ export function ExpenseList({
       {filtered.length === 0 ? (
         <div className="empty-state">
           <p>{transactions ? 'No transactions found.' : 'No expenses yet.'}</p>
-          <span>{transactions ? 'Bank SMS records money in and money out here.' : 'Log what you spent today to start tracking.'}</span>
         </div>
       ) : (
         <ul className="expense-list">
           {filtered.map((e) => {
             const income = e.bank?.direction === 'income' || isRecoveryIncome(e)
-            const cat = income ? { label: 'Income', emoji: '↙', color: '#22c55e' } : getCategory(e.category, appData?.settings)
+            const category = getCategory(e.category, appData?.settings)
+            const cat = income ? { label: 'Income', emoji: '↙', color: '#22c55e' }
+              : e.bankOnly ? { ...category, label: 'Bank payment' } : category
             const rowReadOnly = readOnly || e.bankOnly || (editableIds && !editableIds.has(e.id))
             const reserved = isReservedExpense(e)
             const savings = isSavingsExpense(e)
@@ -173,7 +175,6 @@ export function ExpenseList({
                   <div className="expense-title">
                     {e.note || cat.label}
                     {e.betIncome && <span className="self-tax-badge">Bet income</span>}
-                    {e.bankOnly && !income && <span className="savings-badge">Bank SMS only</span>}
                     {e.bet && <span className="self-tax-badge">Bet · {e.bet.status} · {e.bet.odds}</span>}
                     {income && <span className="savings-badge">Income</span>}
                     {refunded && <span className="refund-badge">Refunded</span>}
@@ -350,7 +351,7 @@ export function ExpenseList({
               <DialogDescription>
                 {formatMoney(pendingDelete.amount, listCurrency)}{pendingDelete.note ? ` · ${pendingDelete.note}` : ''}.
                 {isSavingsExpense(pendingDelete) && ' For the current cycle, this turns off the savings transfer.'}
-                {pendingDelete.smsKey && ' The original bank SMS stays in transaction history.'}
+                {pendingDelete.smsKey && ' The original SMS will remain under Bank receipts.'}
               </DialogDescription>
             </DialogHeader>
             {deleteError && <p className="form-error" role="alert">{deleteError}</p>}

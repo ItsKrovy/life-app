@@ -152,6 +152,12 @@ test('cloud merge and normalization retain bank history when an older client sav
   assert.deepEqual(normalized.bankTransactions, merged.bankTransactions)
   assert.deepEqual(normalized.dailyBalances, merged.dailyBalances)
   assert.equal(normalizeAppData({ bankTransactions: [null, { amount: NaN }], dailyBalances: [null] }).bankTransactions?.length, 0)
+  const corrected = mergeAppData({ base: remote, local: { ...remote, settings: local.settings },
+    remote: { ...remote, bankTransactions: [], dailyBalances: [] },
+    localUpdatedAt: local.updatedAt, remoteUpdatedAt: remote.updatedAt })
+  assert.deepEqual(corrected.bankTransactions, [])
+  assert.deepEqual(corrected.dailyBalances, [])
+  assert.equal(corrected.settings.smsSender, 'GOLOMT')
 })
 
 test('transaction lists join debit receipts once, retain receipts after spend deletion, and include income in full snapshots only', () => {

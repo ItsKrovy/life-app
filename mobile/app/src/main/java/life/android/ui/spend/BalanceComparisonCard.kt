@@ -28,6 +28,14 @@ fun BalanceComparisonCard(comparison: BalanceComparison, currency: String) {
     LifeCard {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
             Eyebrow("Balance lookback")
+            if (comparison.basis == "bank" && comparison.currentBalance != null && comparison.currentObservedOn != null) {
+                Text(
+                    "Last reported bank balance ${Money.format(comparison.currentBalance, currency, precise = true)}" +
+                        " · ${BalanceComparisonCopy.date(comparison.currentObservedOn)}",
+                    color = lifeColors.text,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
             SegmentedTabs(
                 items = listOf("month" to "Last month", "cycle" to "Last cycle"),
                 selected = mode,
