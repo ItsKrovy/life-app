@@ -2,7 +2,7 @@ export const APP_AI_SETTINGS = {
   model: "gpt-6.2-sol",
   reasoning: { effort: "xhigh" },
   service_tier: "default",
-  max_output_tokens: 25_000,
+  max_output_tokens: 32_000,
   store: false,
 } as const;
 
