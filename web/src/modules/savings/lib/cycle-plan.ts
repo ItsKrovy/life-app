@@ -24,6 +24,7 @@ import {
 import { billOriginalAmount } from "@/modules/subscriptions/lib/discount";
 import type { SubscriptionsData } from "@/modules/subscriptions/lib/types";
 import type { PlannerSettings } from "./defaults";
+import { targetDateAtAge } from "./calendar-countdown";
 import {
   RETIREMENT_ACCOUNT_ID,
   isSavingsAmount,
@@ -126,10 +127,12 @@ export function savingsRecommendationInput(
 
   const cycle = savingsCycle(spend, subscriptions, now, futureSalary);
   if (!cycle) throw new Error("Start a current spending cycle first.");
+  const today = format(now, "yyyy-MM-dd");
   const plan = validatePlanRequest({
     cycleId: cycle.id,
     startDate: cycle.startDate,
     endDate: cycle.endDate,
+    asOfDate: today,
     income: cycle.income,
     availableCash: cycle.availableCash,
     commitments: cycle.commitments,
@@ -137,7 +140,6 @@ export function savingsRecommendationInput(
     buffer: cycle.paydayKeep,
     accounts: savingsPlanAccounts(settings, true),
   });
-  const today = format(now, "yyyy-MM-dd");
   const from = format(subDays(now, 29), "yyyy-MM-dd");
   const expenses = limitExpenses(lifetimeExpenses(spend));
   const spending = new Map<string, number>();
@@ -234,7 +236,7 @@ export function savingsPlanAccounts(
           balance: Math.max(0, settings.balance),
           remaining: null,
           priority: "medium",
-          targetDate: null,
+          targetDate: targetDateAtAge(settings.birthday, settings.targetRetirementAge),
         },
         ...accounts,
       ]

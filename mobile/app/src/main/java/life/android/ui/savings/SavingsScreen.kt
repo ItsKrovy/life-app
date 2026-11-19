@@ -27,8 +27,9 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import life.android.data.MobileSnapshot
+import life.android.data.GoalSavingsRetirementDeadline
 import life.android.data.GoalSavingsSnapshot
+import life.android.data.MobileSnapshot
 import life.android.data.Money
 import life.android.data.Tone
 import life.android.data.formatDay
@@ -81,6 +82,7 @@ fun SavingsScreen(
                         Eyebrow(savings.goals?.retirementName ?: "Retirement")
                         MoneyText(Money.format(savings.balance, currency, precise = true), size = 28.sp)
                         Muted(savings.productName.ifBlank { "Compound account" })
+                        RetirementDeadline(savings.goals?.retirementDeadline)
                     }
                 }
                 GoalSavingsDetails(savings.goals, pane == "plan") {
@@ -111,6 +113,9 @@ fun SavingsScreen(
                 )
             }
             if (pane == "overview") {
+                savings.goals?.retirementDeadline?.let { deadline ->
+                    LifeCard { RetirementDeadline(deadline) }
+                }
                 TwoCol {
                     StatTile(
                         "Daily interest",
@@ -188,6 +193,7 @@ private fun GoalSavingsDetails(goals: GoalSavingsSnapshot?, showPlan: Boolean, o
                 Muted("${formatDay(plan.startDate)} through ${formatDay(plan.endDate)}")
                 Spacer(Modifier.height(8.dp))
                 Muted(plan.summary)
+                RetirementDeadline(plan.retirementDeadline)
                 plan.allocations.forEach { allocation ->
                     Row(
                         Modifier.fillMaxWidth().padding(top = 12.dp),
@@ -214,6 +220,15 @@ private fun GoalSavingsDetails(goals: GoalSavingsSnapshot?, showPlan: Boolean, o
         }
         TextButton(onClick = onOpenWeb) { Text("Manage accounts on web") }
     }
+}
+
+@Composable
+private fun RetirementDeadline(deadline: GoalSavingsRetirementDeadline?) {
+    if (deadline == null) return
+    Muted(
+        listOfNotNull("Deadline at age ${deadline.age}", deadline.targetDate, deadline.timeRemaining)
+            .joinToString(" · "),
+    )
 }
 
 private fun sourceLabel(source: String?): String = when (source) {

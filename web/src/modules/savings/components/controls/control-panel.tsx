@@ -5,7 +5,6 @@ import { Settings2, RotateCcw } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Slider } from "@/components/ui/slider";
 import { Button } from "@/components/ui/button";
 import { formatMNT } from "@/lib/format";
 import { calendarDateInTimeZone, DEFAULT_TIME_ZONE } from "@/lib/timezone";
@@ -206,27 +205,6 @@ export function ControlPanel({ state }: Props) {
             onChange={(e) => update("birthday", e.target.value)}
           />
         </Field>
-
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <Label>Target retirement age</Label>
-            <span className="text-sm font-semibold text-emerald-400 tabular-nums">
-              {settings.targetRetirementAge}
-            </span>
-          </div>
-          <Slider
-            min={50}
-            max={60}
-            step={1}
-            value={[settings.targetRetirementAge]}
-            onValueChange={([v]) => update("targetRetirementAge", v)}
-          />
-          <div className="flex justify-between text-[10px] text-muted-foreground">
-            <span>50</span>
-            <span>55</span>
-            <span>60</span>
-          </div>
-        </div>
 
         <Field label="Extra monthly deposit (₮)">
           <CommittedInput

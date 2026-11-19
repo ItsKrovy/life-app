@@ -14,11 +14,12 @@ import {
   recordSavingsTransaction,
   savingsAccountBalance,
   savingsPlanBudget,
+  savingsPlanRetirementDeadline,
   type SavingsAccount,
   type SavingsPlanRequest,
 } from "./goals";
 import { mergePlannerSettings } from "./merge";
-import { recommendSavings } from "./recommendation";
+import { recommendSavings, savingsRecommendationRequest } from "./recommendation";
 
 const account: SavingsAccount = {
   id: "gpu",
@@ -193,8 +194,32 @@ test("fill the plan from saved finance records and use only the entered salary f
   assert.equal(future.plan.income, 3_800_000);
   assert.equal(future.plan.availableCash, 3_800_000);
   assert.equal(future.plan.commitments, 260_000);
+  for (const input of [current, future]) {
+    const prompt = savingsRecommendationRequest(input, "English");
+    const context = JSON.parse(prompt.input[1].content);
+    assert.equal(context.accounts[0].targetDate, "2058-11-23");
+    assert.deepEqual(context.retirementDeadline, {
+      age: 60,
+      targetDate: "2058-11-23",
+      timeRemaining: "32 years and 18 days remaining",
+    });
+    assert.doesNotMatch(prompt.input[1].content, /1998-11-23/);
+  }
   assert.equal(spend.revenue.entries[0].amount, 2_000_000);
   assert.deepEqual(settings.goals.plans, []);
+});
+
+test("age 60 remains the deadline for older settings and handles missing or elapsed birthdays", () => {
+  const settings = normalizePlannerSettings({ birthday: "2040-02-29", targetRetirementAge: 55 });
+  assert.equal(settings.targetRetirementAge, 60);
+  const accounts = savingsPlanAccounts(settings, true);
+  assert.equal(accounts[0].targetDate, "2100-02-28");
+  assert.equal(savingsPlanRetirementDeadline({ accounts, asOfDate: "2100-02-28" })?.timeRemaining, "Due today");
+  assert.equal(savingsPlanRetirementDeadline({ accounts, asOfDate: "2100-03-01" })?.timeRemaining, "Deadline reached");
+  assert.equal(savingsPlanRetirementDeadline({
+    accounts: savingsPlanAccounts({ ...settings, birthday: "" }, true),
+    asOfDate: date,
+  }), null);
 });
 
 test("an older retirement planner loads, and concurrent account edits and transactions survive sync", () => {
@@ -251,20 +276,31 @@ test("Android gets the current plan in full snapshots and compact expense events
   const spend = cycle();
   const savings = normalizePlannerSettings({});
   savings.goals.accounts = [account];
+  const { plan } = savingsRecommendationInput(savings, spend, createDefaultSubscriptionsData(), now);
   savings.goals.plans = [
     {
-      ...planInput(),
-      cycleId: spend.revenue.entries[0].id,
+      ...plan,
+      livingCosts: 1_000_000,
       id: spend.revenue.entries[0].id,
       createdAt: now.toISOString(),
-      source: "manual",
+      source: "ai",
       summary: "Prioritize the GPU.",
       allocations: [
         { accountId: account.id, amount: 100_000, reason: "Next purchase." },
+        { accountId: "retirement", amount: 0, reason: "Long-term savings." },
       ],
     },
   ];
   const snapshot = buildMobileSnapshot({ spend, savings, now });
+  assert.deepEqual(snapshot.savings?.goals?.retirementDeadline, {
+    age: 60,
+    targetDate: "2058-11-23",
+  });
+  assert.deepEqual(snapshot.savings?.goals?.currentPlan?.retirementDeadline, {
+    age: 60,
+    targetDate: "2058-11-23",
+    timeRemaining: "32 years and 18 days remaining",
+  });
   assert.equal(
     snapshot.savings?.goals?.currentPlan?.allocations[0].name,
     "GPU",

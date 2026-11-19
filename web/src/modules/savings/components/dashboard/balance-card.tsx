@@ -155,7 +155,7 @@ function CountdownDetail({
       <div className="mt-3 rounded-xl border border-amber-500/20 bg-amber-500/5 px-4 py-3">
         <p className="font-semibold text-amber-200">Retirement date not available</p>
         <p className="mt-1 text-xs text-muted-foreground">
-          Set a valid birthday and target retirement age to calculate the countdown.
+          Set a valid birthday to calculate the countdown.
         </p>
       </div>
     );

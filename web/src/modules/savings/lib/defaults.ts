@@ -1,4 +1,4 @@
-import { createSavingsGoals, normalizeSavingsGoals, type SavingsGoals } from "./goals";
+import { RETIREMENT_AGE, createSavingsGoals, normalizeSavingsGoals, type SavingsGoals } from "./goals";
 
 /** TDBM — Compound interest term deposit (Хүүгээс хүү боддог нийлмэл хүүт хадгаламж). */
 export type TdbmChannel = "online" | "branch";
@@ -53,7 +53,7 @@ export const REAL_ACCOUNT = {
   openingChannel: TDBM_COMPOUND.openingChannel,
   baseRate: TDBM_COMPOUND.annualRate,
   taxRate: 10,
-  targetRetirementAge: 55,
+  targetRetirementAge: RETIREMENT_AGE,
   inflationRate: 5.5,
   monthlyContribution: 0,
   contributionStartDate: null as string | null,
@@ -215,6 +215,7 @@ export function normalizePlannerSettings(raw: unknown): PlannerSettings {
   const merged: PlannerSettings = {
     ...defaults,
     ...s,
+    targetRetirementAge: RETIREMENT_AGE,
     goals: normalizeSavingsGoals(s.goals),
     reminderStartMonth:
       typeof s.reminderStartMonth === "string" &&

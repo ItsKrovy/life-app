@@ -1,6 +1,8 @@
 import { mergeById, newerSide, pickScalar, type MergeArgs } from "@/lib/merge";
+import { calendarDuration, formatCalendarDuration } from "./calendar-countdown";
 
 export const RETIREMENT_ACCOUNT_ID = "retirement";
+export const RETIREMENT_AGE = 60;
 export const MAX_SAVINGS_AMOUNT = 1_000_000_000_000;
 
 export type SavingsAccount = {
@@ -35,6 +37,8 @@ export type SavingsPlanRequest = {
   cycleId: string;
   startDate: string;
   endDate: string;
+  /** Calendar date used to calculate the countdown when the plan was generated. */
+  asOfDate?: string;
   income: number | null;
   availableCash: number;
   commitments: number;
@@ -105,6 +109,24 @@ const validDate = (value: unknown): value is string =>
   new Date(value).toISOString().slice(0, 10) === value;
 const validId = (value: unknown): value is string =>
   typeof value === "string" && value.length > 0 && value.length <= 100;
+
+export function savingsPlanRetirementDeadline(
+  plan: Pick<SavingsPlanRequest, "accounts" | "asOfDate">,
+) {
+  const targetDate = plan.accounts.find(({ id }) => id === RETIREMENT_ACCOUNT_ID)?.targetDate;
+  if (!targetDate) return null;
+
+  const { asOfDate } = plan;
+  const duration = asOfDate ? calendarDuration(asOfDate, targetDate) : null;
+  const timeRemaining = !asOfDate
+    ? null
+    : asOfDate === targetDate
+      ? "Due today"
+      : duration
+        ? `${formatCalendarDuration(duration)} remaining`
+        : "Deadline reached";
+  return { age: RETIREMENT_AGE, targetDate, timeRemaining };
+}
 
 export function normalizeSavingsGoals(raw: unknown): SavingsGoals {
   const defaults = createSavingsGoals();
@@ -261,6 +283,8 @@ export function validatePlanRequest(raw: unknown): SavingsPlanRequest {
     data.endDate < data.startDate
   )
     throw new Error("Start a current spending cycle first.");
+  if (data.asOfDate !== undefined && !validDate(data.asOfDate))
+    throw new Error("Your recommendation date is invalid.");
   if (data.income !== null && !isSavingsAmount(data.income))
     throw new Error("Your saved income is invalid.");
   for (const key of [
@@ -298,6 +322,7 @@ export function validatePlanRequest(raw: unknown): SavingsPlanRequest {
     cycleId: data.cycleId,
     startDate: data.startDate,
     endDate: data.endDate,
+    ...(data.asOfDate === undefined ? {} : { asOfDate: data.asOfDate }),
     income: data.income === null ? null : savingsMoney(data.income),
     availableCash: savingsMoney(data.availableCash),
     commitments: savingsMoney(data.commitments),

@@ -21,6 +21,7 @@ async function savingsFixture(
     updatedAt: "2026-11-01T04:00:00.000Z",
     settings: {
       ...createDefaultSettings(), reminderStartMonth: "2026-10", taxRate,
+      targetRetirementAge: 55,
       accountNumber: "5000123456",
       accrualOpeningBalance: { amount: 1_300_000, effectiveDate: "2026-10-01" },
     },
@@ -79,6 +80,10 @@ test("save the current cycle to the cloud and a future salary plan in the browse
   await page.goto("/savings");
   await expect(page.getByRole("heading", { name: "Savings", exact: true })).toBeVisible();
   await expect(page.getByText("Saved to your cloud account")).toBeVisible();
+  await expect(page.getByText("Compound savings · Deadline at age 60 · 2058-11-23")).toBeVisible();
+  await page.getByRole("link", { name: "Open retirement planner" }).click();
+  await expect(page.getByText("32 years and 22 days", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Accounts", exact: true }).click();
   await page.getByRole("button", { name: "Add account" }).click();
   const account = page.getByRole("dialog");
   await account.getByLabel("Account name").fill("New GPU");
@@ -108,6 +113,8 @@ test("save the current cycle to the cloud and a future salary plan in the browse
   await expect(current.getByRole("button")).toHaveCount(1);
   await current.getByRole("button", { name: "Get AI recommendation" }).click();
   await expect(page.getByRole("heading", { name: "200,000 ₮ in suggested transfers" })).toBeVisible();
+  const retirementDeadline = "Deadline at age 60 · 2058-11-23 · 32 years and 22 days remaining";
+  await expect(current.getByText(retirementDeadline)).toBeVisible();
   await expect(page.getByRole("listitem").filter({ hasText: "PlayStation" })).toContainText("0 ₮");
   expect(requests[0].plan).toMatchObject({ income: 1_600_000, availableCash: 2_000_000 });
   expect(requests[0].plan.accounts.map((account) => account.name)).toEqual(["Retirement", "New GPU", "PlayStation"]);
@@ -124,6 +131,7 @@ test("save the current cycle to the cloud and a future salary plan in the browse
   await forecast.getByLabel("Expected take-home salary (MNT)").fill("3800000");
   await forecast.getByRole("button", { name: "Get future AI recommendation" }).click();
   await expect(forecast.getByRole("heading", { name: "700,000 ₮ in suggested transfers" })).toBeVisible();
+  await expect(forecast.getByText(retirementDeadline)).toBeVisible();
   expect(requests[1].finances.scenario).toBe("future salary");
   expect(requests[1].plan).toMatchObject({ income: 3_800_000, availableCash: 3_800_000 });
   expect(requests[1].plan.accounts.every(account => !("accountNumber" in account))).toBe(true);
@@ -144,6 +152,7 @@ test("save the current cycle to the cloud and a future salary plan in the browse
 
   await page.reload();
   await expect(saved).toBeVisible();
+  await expect(saved.getByText(retirementDeadline)).toBeVisible();
   await expect(gpu).toContainText("05034123456");
   expect(requests).toHaveLength(2);
   await page.getByRole("button", { name: "Plan with a future salary" }).click();
@@ -154,6 +163,7 @@ test("save the current cycle to the cloud and a future salary plan in the browse
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await expect(page.getByRole("heading", { name: "200,000 ₮ planned" })).toBeVisible();
+  await expect(page.getByText(retirementDeadline)).toBeVisible();
   await expect(saved).toHaveCount(0);
   await page.getByRole("link", { name: "Accounts", exact: true }).click();
   await page.locator('[data-slot="card"]').filter({ has: page.getByText("New GPU", { exact: true }) })

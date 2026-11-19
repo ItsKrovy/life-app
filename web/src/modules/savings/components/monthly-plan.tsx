@@ -27,6 +27,7 @@ import {
   MAX_SAVINGS_AMOUNT,
   RETIREMENT_ACCOUNT_ID,
   savingsMoney,
+  savingsPlanRetirementDeadline,
   validatePlanRequest,
   validateSavingsAllocations,
   type SavingsPlan,
@@ -343,7 +344,7 @@ function PlanError({ error }: { error: string }) {
   return <p role="alert" className="text-sm text-destructive">{error}</p>;
 }
 
-type RecommendedTransfers = Pick<SavingsPlan, "accounts" | "allocations" | "summary">;
+type RecommendedTransfers = Pick<SavingsPlan, "accounts" | "allocations" | "summary" | "asOfDate">;
 
 function transferTotal(plan: RecommendedTransfers) {
   return savingsMoney(plan.allocations.reduce((sum, row) => sum + row.amount, 0));
@@ -369,6 +370,7 @@ function TransferList({ plan, accountNumbers }: {
   plan: RecommendedTransfers;
   accountNumbers?: ReadonlyMap<string, string>;
 }) {
+  const retirementDeadline = savingsPlanRetirementDeadline(plan);
   return (
     <>
       <p className="break-words text-sm text-muted-foreground">{plan.summary}</p>
@@ -392,6 +394,13 @@ function TransferList({ plan, accountNumbers }: {
                 </div>
                 <strong className="shrink-0 tabular-nums">{money(row.amount)}</strong>
               </div>
+              {row.accountId === RETIREMENT_ACCOUNT_ID && retirementDeadline && (
+                <p className="text-muted-foreground">
+                  Deadline at age {retirementDeadline.age} ·{" "}
+                  <time dateTime={retirementDeadline.targetDate}>{retirementDeadline.targetDate}</time>
+                  {retirementDeadline.timeRemaining && ` · ${retirementDeadline.timeRemaining}`}
+                </p>
+              )}
               <p className="break-words text-muted-foreground">{row.reason}</p>
             </li>
           );

@@ -7,9 +7,10 @@ import { endOfMonth, format, startOfMonth } from "date-fns";
 import {
   dailyInterest,
 } from "@/modules/savings/lib/calc";
+import { targetDateAtAge } from "@/modules/savings/lib/calendar-countdown";
 import { calculateMonthlyAccrual } from "@/modules/savings/lib/interest-accrual";
 import type { PlannerSettings } from "@/modules/savings/lib/defaults";
-import { latestSavingsPlan, savingsAccountBalance } from "@/modules/savings/lib/goals";
+import { latestSavingsPlan, savingsAccountBalance, savingsPlanRetirementDeadline } from "@/modules/savings/lib/goals";
 import { activeLoans, adviseLoan, soonestLoan } from "./loans";
 import { survivalWithBillHold } from "./bill-hold";
 import { buildBalanceComparison } from "./balance-comparison";
@@ -391,6 +392,7 @@ export function buildMobileSnapshot(input: {
   const cycle = latestRevenue(input.spend.revenue);
   const endDate = resolveEndDate(input.spend.revenue, now);
   const goals = input.savings?.goals;
+  const retirementTargetDate = savings && targetDateAtAge(savings.birthday, savings.targetRetirementAge);
   const plan = goals && cycle && endDate && format(now, "yyyy-MM-dd") <= format(endDate, "yyyy-MM-dd")
     ? latestSavingsPlan(goals, cycle.id) : undefined;
   const added =
@@ -455,6 +457,9 @@ export function buildMobileSnapshot(input: {
       ...savings,
       goals: goals ? {
         retirementName: goals.retirementName,
+        retirementDeadline: retirementTargetDate
+          ? { age: savings.targetRetirementAge, targetDate: retirementTargetDate }
+          : null,
         accounts: goals.accounts.filter(account => !account.archived).map(account => ({
           id: account.id,
           name: account.name,
@@ -467,6 +472,7 @@ export function buildMobileSnapshot(input: {
           startDate: plan.startDate,
           endDate: plan.endDate,
           summary: plan.summary,
+          retirementDeadline: savingsPlanRetirementDeadline(plan),
           allocations: plan.allocations.map(row => ({
             ...row, name: plan.accounts.find(account => account.id === row.accountId)?.name ?? "Savings account",
           })),

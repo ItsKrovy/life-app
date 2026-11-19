@@ -30,6 +30,7 @@ import {
 import { formatMNT } from "@/lib/format";
 import { calendarDateInTimeZone } from "@/lib/timezone";
 import type { PlannerState } from "../hooks/use-planner-state";
+import { targetDateAtAge } from "../lib/calendar-countdown";
 import { setPlannerSettings } from "../lib/planner-store";
 import {
   isSavingsAmount,
@@ -45,7 +46,8 @@ type AccountDialog =
 
 export function GoalAccounts({ state }: { state: PlannerState }) {
   const [dialog, setDialog] = useState<AccountDialog | null>(null);
-  const goals = state.settings.goals;
+  const { birthday, goals, targetRetirementAge } = state.settings;
+  const retirementDate = targetDateAtAge(birthday, targetRetirementAge);
   const active = goals.accounts.filter((a) => !a.archived);
   const goalTotal = goals.accounts.reduce(
     (sum, a) => sum + savingsAccountBalance(a, goals.transactions),
@@ -86,7 +88,8 @@ export function GoalAccounts({ state }: { state: PlannerState }) {
               {goals.retirementName}
             </CardTitle>
             <p className="text-sm text-muted-foreground">
-              Compound savings · long-term retirement
+              Compound savings · Deadline at age {targetRetirementAge}
+              {retirementDate && <> · <time dateTime={retirementDate}>{retirementDate}</time></>}
             </p>
           </CardHeader>
           <CardContent>

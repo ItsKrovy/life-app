@@ -11,7 +11,7 @@ import {
   type DepositLogEntry,
   type PlannerSettings,
 } from "./defaults";
-import { createSavingsGoals, mergeSavingsGoals } from "./goals";
+import { RETIREMENT_AGE, createSavingsGoals, mergeSavingsGoals } from "./goals";
 
 function depositKey(entry: DepositLogEntry): string {
   if (entry.source === "spend" && entry.sourceId) {
@@ -83,7 +83,7 @@ export function mergePlannerSettings(
     effectiveAnnualRate: pick("effectiveAnnualRate"),
     openingChannel: pick("openingChannel"),
     taxRate: pick("taxRate"),
-    targetRetirementAge: pick("targetRetirementAge"),
+    targetRetirementAge: RETIREMENT_AGE,
     inflationRate: pick("inflationRate"),
     monthlyContribution: pick("monthlyContribution"),
     contributionStartDate: pick("contributionStartDate"),

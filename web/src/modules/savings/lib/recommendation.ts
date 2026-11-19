@@ -4,6 +4,7 @@ import {
   isSavingsAmount,
   savingsMoney,
   savingsPlanBudget,
+  savingsPlanRetirementDeadline,
   validatePlanRequest,
   validateSavingsAllocations,
 } from "./goals";
@@ -21,6 +22,7 @@ export function savingsRecommendationRequest(
     "Commitments already cover priced unpaid bills and loans due through the end date. If an unpaid bill has amountMnt:null, use any recorded last payment as a starting point for a conservative extraCommitments reserve. Never assume an unknown bill is free or invent exchange rates. If available data cannot support a responsible estimate, keep the cash and recommend zero transfers. Use extraCommitments:0 when all bills are priced.",
     "Total transfers must be at most cashAfterFixedCosts minus livingCosts and extraCommitments, floored at zero. Cash after fixed costs already protects known commitments and the payday buffer. Keep more cash unallocated if prudent. An account balance is already saved and cannot fund these transfers.",
     "Give exactly one amount per account, including zero when appropriate. Use each account's balance, priority, remaining target and target date. Do not exceed a remaining target. A null remaining target is uncapped. Favor near-term high-priority goals and resilience, while considering the retirement contribution. Use whole MNT for suggested transfers.",
+    "When a retirement deadline is supplied, use its date and calendar time remaining to weigh the retirement transfer. If the deadline has already passed, treat it as elapsed.",
     "Give a brief reason for each amount and a concise summary explaining the main estimate or tradeoff. Provide one specific split rather than options. Return only the requested JSON.",
   ].join(" ");
   return {
@@ -38,6 +40,7 @@ export function savingsRecommendationRequest(
           commitments: plan.commitments,
           paydayBuffer: plan.buffer,
           accounts: plan.accounts,
+          retirementDeadline: savingsPlanRetirementDeadline(plan),
           cashAfterFixedCosts: savingsPlanBudget(plan),
           finances: request.finances,
         }),
