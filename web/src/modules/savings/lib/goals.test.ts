@@ -88,10 +88,12 @@ test("request only planning aggregates from the existing AI service and reject u
     (amount: number, accountId = account.id, livingCosts = 1_000_000): typeof fetch =>
     async (_url, init) => {
       const request = JSON.parse(init?.body as string);
+      assert.equal(request.model, "gpt-6.2-astra");
       assert.equal(request.store, false);
       assert.equal(request.text.format.strict, true);
-      assert.equal(JSON.parse(request.input).cashAfterFixedCosts, 1_350_000);
-      assert.doesNotMatch(request.input, /private-bank-number|accountNumber/);
+      assert.deepEqual(request.input.map((message: { role: string }) => message.role), ["developer", "user"]);
+      assert.equal(JSON.parse(request.input[1].content).cashAfterFixedCosts, 1_350_000);
+      assert.doesNotMatch(request.input[1].content, /private-bank-number|accountNumber/);
       return Response.json({
         status: "completed",
         output: [
@@ -118,7 +120,6 @@ test("request only planning aggregates from the existing AI service and reject u
       (
         await recommendSavings(
           input,
-          "fixture-model",
           "English",
           response(300_000),
         )
@@ -126,33 +127,31 @@ test("request only planning aggregates from the existing AI service and reject u
       300_000,
     );
     await assert.rejects(
-      recommendSavings(input, "fixture-model", "English", response(350_000.01)),
+      recommendSavings(input, "English", response(350_000.01)),
       /exceeds/,
     );
     await assert.rejects(
       recommendSavings(
         input,
-        "fixture-model",
         "English",
         response(100, "unknown"),
       ),
       /invalid account/,
     );
     await assert.rejects(
-      recommendSavings(input, "fixture-model", "English", response(100.123)),
+      recommendSavings(input, "English", response(100.123)),
       /invalid account/,
     );
     await assert.rejects(
       recommendSavings(
         { ...input, plan: { ...plan, accounts: [{ ...plan.accounts[0], remaining: 50 }] } },
-        "fixture-model",
         "English",
         response(100),
       ),
       /invalid account/,
     );
     await assert.rejects(
-      recommendSavings(input, "fixture-model", "English", response(100, account.id, 0)),
+      recommendSavings(input, "English", response(100, account.id, 0)),
       /remaining costs/,
     );
   } finally {

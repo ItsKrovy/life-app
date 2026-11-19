@@ -13,12 +13,8 @@ export const requestSavingsRecommendation = createServerFn({ method: "POST" })
   }))
   .handler(async ({ data }) => {
     try {
-      const config = reportConfig();
-      const recommendation = await recommendSavings(
-        data,
-        config.model,
-        config.language,
-      );
+      const { language } = reportConfig();
+      const recommendation = await recommendSavings(data, language);
       return { ok: true as const, recommendation };
     } catch (error) {
       const code = error instanceof Error ? error.message : "";
