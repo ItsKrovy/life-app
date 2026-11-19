@@ -81,6 +81,27 @@ export function NoteEditor({
             </button>
           </div>
         )}
+        {adding ? (
+          <ItemForm
+            currency={note.currency}
+            onCancel={() => setAdding(false)}
+            onSave={(value) => {
+              updateNote(note.id, (current) => ({
+                ...current,
+                items: [
+                  ...current.items,
+                  { ...value, id: crypto.randomUUID(), checked: false },
+                ],
+              }));
+              setAdding(false);
+            }}
+          />
+        ) : (
+          <button className={quietButton} onClick={() => setAdding(true)}>
+            <Plus size={15} />
+            Add checklist item
+          </button>
+        )}
         <textarea
           aria-label="Note text"
           placeholder="Write anything…"
@@ -206,27 +227,6 @@ export function NoteEditor({
               </li>
             ))}
           </ul>
-        )}
-        {adding ? (
-          <ItemForm
-            currency={note.currency}
-            onCancel={() => setAdding(false)}
-            onSave={(value) => {
-              updateNote(note.id, (current) => ({
-                ...current,
-                items: [
-                  ...current.items,
-                  { ...value, id: crypto.randomUUID(), checked: false },
-                ],
-              }));
-              setAdding(false);
-            }}
-          />
-        ) : (
-          <button className={quietButton} onClick={() => setAdding(true)}>
-            <Plus size={15} />
-            Add checklist item
-          </button>
         )}
         {note.items.length > 0 && (
           <footer className="flex flex-wrap items-center justify-between gap-3 border-t pt-4 text-xs text-muted-foreground">
