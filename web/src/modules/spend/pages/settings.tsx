@@ -388,9 +388,10 @@ export function SettingsPage() {
         <section className="card">
           <h2>Tracking</h2>
           <p className="muted settings-desc">
-            Switch tracking off to ignore SMS and new expenses. Starting a
-            new cycle turns it back on. Going over the daily limit keeps that
-            cap and warns how many zero-spend days you need. Reset from
+            Automatic SMS cycles start with expense tracking off. Turn on Track
+            expenses to log new spending. Bank debits and credits still appear
+            in Transactions and update your balance. Going over the daily limit
+            keeps that cap and warns how many zero-spend days you need. Reset from
             remaining (on Today) starts a new window from today, clears
             recovery days, and sets a fresh daily limit from cash left.
           </p>

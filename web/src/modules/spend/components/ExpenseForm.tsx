@@ -222,7 +222,7 @@ export function ExpenseForm({ initial, onDone, compact }: ExpenseFormProps) {
 
       {!isEdit && !tracking && (
         <p className="form-hint">
-          Tracking is off. Turn it on (or start a new cycle) to add expenses.
+          Turn on Track expenses to add new expenses.
         </p>
       )}
       {error && <p className="form-error">{error}</p>}

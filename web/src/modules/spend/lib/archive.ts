@@ -96,7 +96,7 @@ export function createCycleArchive(data: AppData, now = new Date()): CycleArchiv
  * - Past expenses move into `archives` (never deleted).
  * - Pending loans are dropped from live data (copied into the archive).
  * - Paid loans and wishlist items stay.
- * - Tracking turns back on so the new cycle records expenses.
+ * - Tracking defaults to on for manual setup. SMS rollover overrides it.
  */
 export function applyNewBalance(data: AppData, input: NewBalanceInput): AppData {
   const now = input.now ?? new Date()

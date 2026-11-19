@@ -140,8 +140,8 @@ export interface AppSettings {
   /** Spend category overrides and custom categories. System transfers stay fixed. */
   categories?: Category[]
   /**
-   * When false, SMS and the add-expense form are ignored.
-   * A new cycle turns this back on.
+   * When false, bank debits and the add-expense form skip creating expenses.
+   * Automatic SMS cycles start paused. The bank ledger still records receipts.
    */
   trackingEnabled?: boolean
   /**

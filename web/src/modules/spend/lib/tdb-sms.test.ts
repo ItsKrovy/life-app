@@ -92,10 +92,13 @@ test('TDB receipts open one cycle per monthly payday window', () => {
   assert.equal(second.data.archives.length, 1)
   assert.equal(latestRevenue(second.data.revenue)?.id, latestRevenue(first.data.revenue)?.id)
   assert.equal(latestRevenue(second.data.revenue)?.amount, 5_100_001)
+  assert.equal(second.data.settings.trackingEnabled, false)
   assert.equal(second.data.bankTransactions?.length, 2)
 
-  const nextMonth = applySms(second.data, paydayReceipt('12.22.26'), new Date(2026, 11, 22, 12))
+  const resumed = { ...second.data, settings: { ...second.data.settings, trackingEnabled: true } }
+  const nextMonth = applySms(resumed, paydayReceipt('12.22.26'), new Date(2026, 11, 22, 12))
   assert.equal(nextMonth.startedCycle, true)
+  assert.equal(nextMonth.data.settings.trackingEnabled, false)
   assert.equal(nextMonth.data.archives.length, 2)
   assert.equal(nextMonth.data.revenue.endDate, '2027-01-22')
 

@@ -36,8 +36,7 @@ export function TrackingPausedBanner() {
   if (isTrackingEnabled(settings)) return null;
   return (
     <div className="tracking-paused-banner" role="status">
-      Tracking is off — new expenses (SMS and this form) are ignored. Turn it on
-      to record again. Starting a new cycle turns it on automatically.
+      Expense tracking is off. Turn on Track expenses to log new spending.
     </div>
   );
 }

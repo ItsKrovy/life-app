@@ -405,6 +405,7 @@ function applyBankCreditSms(
   return {
     data: {
       ...next,
+      settings: { ...next.settings, trackingEnabled: false },
       missingAmounts: reconciled.missingAmounts,
       seenSmsKeys: rememberSeenSmsKey(next, smsKey),
     },
