@@ -7,7 +7,7 @@ import {
   buildMobileSnapshot,
   buildRealtimePayload,
 } from "@/modules/spend/lib/mobile-snapshot";
-import { savingsCycle, savingsPlanAccounts } from "./cycle-plan";
+import { savingsCycle, savingsPlanAccounts, savingsRecommendationInput } from "./cycle-plan";
 import { normalizePlannerSettings } from "./defaults";
 import {
   createSavingsGoals,
@@ -79,14 +79,18 @@ test("use the smaller of current cash and take-home pay, then protect obligation
 test("request only planning aggregates from the existing AI service and reject unsafe allocations", async () => {
   const previousKey = process.env.OPENAI_API_KEY;
   process.env.OPENAI_API_KEY = "fixture";
-  const input = planInput();
+  const plan = { ...planInput(), livingCosts: 0 };
+  const input = {
+    ...savingsRecommendationInput(normalizePlannerSettings({}), cycle(), createDefaultSubscriptionsData(), now),
+    plan,
+  };
   const response =
-    (amount: number, accountId = account.id): typeof fetch =>
+    (amount: number, accountId = account.id, livingCosts = 1_000_000): typeof fetch =>
     async (_url, init) => {
       const request = JSON.parse(init?.body as string);
       assert.equal(request.store, false);
       assert.equal(request.text.format.strict, true);
-      assert.equal(JSON.parse(request.input).savingsBudget, 350_000);
+      assert.equal(JSON.parse(request.input).cashAfterFixedCosts, 1_350_000);
       assert.doesNotMatch(request.input, /private-bank-number|accountNumber/);
       return Response.json({
         status: "completed",
@@ -97,6 +101,8 @@ test("request only planning aggregates from the existing AI service and reject u
                 type: "output_text",
                 text: JSON.stringify({
                   summary: "Focus on your GPU this cycle.",
+                  livingCosts,
+                  extraCommitments: 0,
                   allocations: [
                     { accountId, amount, reason: "Your next purchase." },
                   ],
@@ -138,17 +144,57 @@ test("request only planning aggregates from the existing AI service and reject u
     );
     await assert.rejects(
       recommendSavings(
-        { ...input, accounts: [{ ...input.accounts[0], remaining: 50 }] },
+        { ...input, plan: { ...plan, accounts: [{ ...plan.accounts[0], remaining: 50 }] } },
         "fixture-model",
         "English",
         response(100),
       ),
       /invalid account/,
     );
+    await assert.rejects(
+      recommendSavings(input, "fixture-model", "English", response(100, account.id, 0)),
+      /remaining costs/,
+    );
   } finally {
     if (previousKey === undefined) delete process.env.OPENAI_API_KEY;
     else process.env.OPENAI_API_KEY = previousKey;
   }
+});
+
+test("fill the plan from saved finance records and use only the entered salary for future cash", () => {
+  const spend = cycle();
+  delete spend.revenue.entries[0].income;
+  spend.expenses.push({
+    id: "lunch", amount: 25_000, category: "food", note: "private spending detail",
+    date, createdAt: now.toISOString(),
+  });
+  const bills = createDefaultSubscriptionsData();
+  bills.bills.push({
+    id: "phone", name: "Phone", amount: 30_000, category: "Internet & phone",
+    frequency: "monthly", nextDue: "2026-11-15", anchorDay: 15,
+    paused: false, autopay: false, notes: "private bill detail",
+  });
+  const settings = normalizePlannerSettings({});
+  settings.goals.accounts = [account, { ...account, id: "archived", archived: true }];
+  const current = savingsRecommendationInput(settings, spend, bills, now);
+  assert.equal(current.plan.income, null);
+  assert.equal(current.plan.availableCash, 1_975_000);
+  assert.equal(current.plan.commitments, 230_000);
+  assert.equal(savingsPlanBudget(current.plan), 1_695_000);
+  assert.deepEqual(current.plan.accounts.map(({ id }) => id), ["retirement", "gpu"]);
+  assert.deepEqual(current.finances.recentSpending.byCategory, [{ category: "Food & Drink", amount: 25_000 }]);
+  assert.equal(current.finances.unpaidBills[0].amountMnt, 30_000);
+  assert.doesNotMatch(JSON.stringify(current), /private/);
+
+  const future = savingsRecommendationInput(settings, spend, bills, now, 3_800_000);
+  assert.equal(future.finances.scenario, "future salary");
+  assert.equal(future.plan.startDate, "2026-11-23");
+  assert.equal(future.plan.endDate, "2026-12-21");
+  assert.equal(future.plan.income, 3_800_000);
+  assert.equal(future.plan.availableCash, 3_800_000);
+  assert.equal(future.plan.commitments, 260_000);
+  assert.equal(spend.revenue.entries[0].amount, 2_000_000);
+  assert.deepEqual(settings.goals.plans, []);
 });
 
 test("an older retirement planner loads, and concurrent account edits and transactions survive sync", () => {

@@ -1,61 +1,205 @@
-import { format } from "date-fns";
-import type { AppData } from "@/modules/spend/types";
-import { survivalSnapshot } from "@/modules/spend/lib/revenue";
+import { format, startOfDay, subDays } from "date-fns";
+import {
+  DEFAULT_PAYDAY,
+  getCategories,
+  isTrackingEnabled,
+  type AppData,
+} from "@/modules/spend/types";
+import { lifetimeExpenses } from "@/modules/spend/lib/archive";
+import { bankBalanceOn } from "@/modules/spend/lib/bank-ledger";
+import {
+  daysInclusive,
+  lastPaydayOnOrBefore,
+  nextSalaryCreditAfter,
+  nextWeekdayOnOrAfter,
+  survivalSnapshot,
+} from "@/modules/spend/lib/revenue";
 import { paydayKeep } from "@/modules/spend/lib/savings";
+import { limitExpenses } from "@/modules/spend/lib/stats";
 import { activeLoans } from "@/modules/spend/lib/loans";
 import {
   billAmount,
   unpaidOccurrences,
 } from "@/modules/subscriptions/lib/calc";
+import { billOriginalAmount } from "@/modules/subscriptions/lib/discount";
 import type { SubscriptionsData } from "@/modules/subscriptions/lib/types";
 import type { PlannerSettings } from "./defaults";
 import {
   RETIREMENT_ACCOUNT_ID,
+  isSavingsAmount,
   savingsAccountBalance,
   savingsMoney,
+  validatePlanRequest,
   type SavingsPlanAccount,
 } from "./goals";
 
-export function savingsCycle(
-  spend: AppData,
-  subscriptions: SubscriptionsData,
-  now: Date,
-) {
+function currentWindow(spend: AppData, now: Date) {
   // Apply the payday buffer and upcoming obligations once, in the savings budget.
   const live = survivalSnapshot(
     { ...spend.revenue, paydayKeep: undefined },
     spend.expenses,
     now,
   );
-  if (
-    live.status !== "active" ||
-    !live.entry ||
-    !live.endDate ||
-    spend.settings.currency !== "MNT"
-  )
-    return null;
-
-  const endDate = format(live.endDate, "yyyy-MM-dd");
-  const bills = unpaidOccurrences(subscriptions, endDate).map(billAmount);
-  const pricedBills = bills.filter(Number.isFinite);
-  const loans = activeLoans(spend.loans ?? []).filter(
-    (loan) => loan.dueDate <= endDate,
-  );
-
+  if (live.status !== "active" || !live.entry || !live.endDate) return null;
   return {
     id: live.entry.id,
     startDate: live.entry.receivedOn,
-    endDate,
-    income: live.entry.income,
+    endDate: format(live.endDate, "yyyy-MM-dd"),
+    daysLeft: live.daysLeft,
+    income: live.entry.income ?? null,
+    openingCash: live.balance,
     availableCash: Math.max(0, savingsMoney(live.remaining)),
+    existingSavingsReserve: live.savingsReserved,
+  };
+}
+
+function futureWindow(spend: AppData, now: Date, salary: number) {
+  const payday = spend.revenue.payday || DEFAULT_PAYDAY;
+  const shiftedPayday = nextWeekdayOnOrAfter(lastPaydayOnOrBefore(now, payday));
+  const start = shiftedPayday > startOfDay(now) ? shiftedPayday : nextSalaryCreditAfter(now, payday);
+  const end = subDays(nextSalaryCreditAfter(start, payday), 1);
+  const startDate = format(start, "yyyy-MM-dd");
+  return {
+    id: `future-${startDate}`,
+    startDate,
+    endDate: format(end, "yyyy-MM-dd"),
+    daysLeft: daysInclusive(start, end),
+    income: salary,
+    openingCash: salary,
+    availableCash: salary,
+    existingSavingsReserve: 0,
+  };
+}
+
+export function savingsCycle(
+  spend: AppData,
+  subscriptions: SubscriptionsData,
+  now: Date,
+  futureSalary?: number,
+) {
+  if (spend.settings.currency !== "MNT") return null;
+  const cycle = futureSalary === undefined
+    ? currentWindow(spend, now)
+    : futureWindow(spend, now, futureSalary);
+  if (!cycle) return null;
+
+  const bills = unpaidOccurrences(subscriptions, cycle.endDate).map((bill) => {
+    const amount = billOriginalAmount(bill);
+    const amountMnt = billAmount(bill);
+    const recentPayment = subscriptions.payments
+      .filter((payment) => payment.billId === bill.id)
+      .reduce<(typeof subscriptions.payments)[number] | undefined>(
+        (latest, payment) => !latest || payment.paidOn > latest.paidOn ? payment : latest,
+        undefined,
+      );
+    return {
+      name: bill.name.slice(0, 80),
+      dueDate: bill.nextDue,
+      currency: bill.currency ?? "MNT",
+      amount,
+      amountMnt: amount === 0 ? 0 : Number.isFinite(amountMnt) ? amountMnt : null,
+      lastPaidMnt: recentPayment?.amount ?? null,
+    };
+  });
+  const loans = activeLoans(spend.loans).map(({ amount, dueDate }) => ({ amount, dueDate }));
+  return {
+    ...cycle,
+    bills,
+    loans,
     commitments: savingsMoney(
-      pricedBills.reduce((sum, amount) => sum + amount, 0) +
-        loans.reduce((sum, loan) => sum + loan.amount, 0),
+      bills.reduce((sum, bill) => sum + (bill.amountMnt ?? 0), 0) +
+        loans.reduce((sum, loan) => loan.dueDate <= cycle.endDate ? sum + loan.amount : sum, 0),
     ),
-    unknownBills: bills.length - pricedBills.length,
     paydayKeep: paydayKeep(spend.revenue),
   };
 }
+
+export function savingsRecommendationInput(
+  settings: PlannerSettings,
+  spend: AppData,
+  subscriptions: SubscriptionsData,
+  now: Date,
+  futureSalary?: number,
+) {
+  if (futureSalary !== undefined && (!isSavingsAmount(futureSalary) || futureSalary <= 0))
+    throw new Error("Enter a valid take-home salary greater than zero.");
+
+  const cycle = savingsCycle(spend, subscriptions, now, futureSalary);
+  if (!cycle) throw new Error("Start a current spending cycle first.");
+  const plan = validatePlanRequest({
+    cycleId: cycle.id,
+    startDate: cycle.startDate,
+    endDate: cycle.endDate,
+    income: cycle.income,
+    availableCash: cycle.availableCash,
+    commitments: cycle.commitments,
+    livingCosts: 0,
+    buffer: cycle.paydayKeep,
+    accounts: savingsPlanAccounts(settings, true),
+  });
+  const today = format(now, "yyyy-MM-dd");
+  const from = format(subDays(now, 29), "yyyy-MM-dd");
+  const expenses = limitExpenses(lifetimeExpenses(spend));
+  const spending = new Map<string, number>();
+  const labels = new Map(getCategories(spend.settings).map(({ id, label }) => [id, label]));
+  const spendingDays = new Set<string>();
+  for (const expense of expenses) {
+    if (expense.date < from || expense.date > today || expense.amount <= 0 || expense.bet || expense.billOccurrenceId)
+      continue;
+    const category = (labels.get(expense.category) ?? "Other").slice(0, 80);
+    spending.set(category, (spending.get(category) ?? 0) + expense.amount);
+    spendingDays.add(expense.date);
+  }
+  const bankBalance = bankBalanceOn(spend, today);
+  const future = futureSalary !== undefined;
+  const observedCredits = (spend.bankTransactions ?? []).filter(
+    (entry) => entry.direction === "income" && entry.date >= from && entry.date <= today,
+  );
+  const deposits = settings.goals.transactions.filter(
+    (entry) => entry.date >= cycle.startDate && entry.date <= today,
+  );
+  const retirementDeposits = settings.depositHistory.filter((entry) => {
+    const date = (entry.valueDate ?? entry.date).slice(0, 10);
+    return date >= cycle.startDate && date <= today && entry.source !== "foresee" &&
+      entry.reminderKind !== "interest" && !entry.note?.startsWith("Skipped ·");
+  });
+  return {
+    plan,
+    finances: {
+      scenario: future ? "future salary" : "current cycle",
+      today,
+      daysLeft: cycle.daysLeft,
+      openingCash: cycle.openingCash,
+      existingSavingsReserve: cycle.existingSavingsReserve,
+      recentSpending: {
+        from,
+        through: today,
+        daysWithRecordedSpending: spendingDays.size,
+        byCategory: [...spending].sort(([a], [b]) => a.localeCompare(b))
+          .map(([category, amount]) => ({ category, amount: savingsMoney(amount) })),
+      },
+      trackingEnabled: isTrackingEnabled(spend.settings),
+      currentDailySpendingLimit: spend.budget.dailyLimit,
+      monthlySpendingLimit: spend.budget.monthlyLimit ?? null,
+      lastObservedBankBalance: bankBalance && {
+        amount: bankBalance.balance,
+        date: bankBalance.observedOn,
+      },
+      observedBankCredits: observedCredits.map(({ amount, date }) => ({ amount, date })),
+      unpaidBills: cycle.bills,
+      unpaidLoans: cycle.loans,
+      plannedMonthlyRetirementContribution: settings.monthlyContribution,
+      netContributionsThisCycle: plan.accounts.map(({ id }) => ({
+        accountId: id,
+        amount: savingsMoney(id === RETIREMENT_ACCOUNT_ID
+          ? retirementDeposits.reduce((sum, entry) => sum + entry.amount, 0)
+          : deposits.reduce((sum, entry) => entry.accountId === id ? sum + entry.amount : sum, 0)),
+      })),
+    },
+  };
+}
+
+export type SavingsRecommendationInput = ReturnType<typeof savingsRecommendationInput>;
 
 export function savingsPlanAccounts(
   settings: PlannerSettings,

@@ -3,11 +3,15 @@ import { expect, test, type BrowserContext } from "@playwright/test";
 import { fromJSON, toCrossJSON } from "seroval";
 import { createDefaultSettings, type PlannerSettings } from "../src/modules/savings/lib/defaults";
 import { createDefaultAppData, type AppData } from "../src/modules/spend/types";
-import type { SavingsPlanRequest } from "../src/modules/savings/lib/goals";
+import type { SavingsRecommendationInput } from "../src/modules/savings/lib/cycle-plan";
 
 test.use({ timezoneId: "Asia/Ulaanbaatar" });
 
-async function savingsFixture(context: BrowserContext, taxRate = 10) {
+async function savingsFixture(
+  context: BrowserContext,
+  taxRate = 10,
+  recommendations: SavingsRecommendationInput[] = [],
+) {
   await context.addCookies([{
     name: "life_session",
     value: createHash("sha256").update("mnt-session-v1:fixture-password").digest("hex"),
@@ -46,9 +50,12 @@ async function savingsFixture(context: BrowserContext, taxRate = 10) {
       spend = request.data.value as AppData;
       result = { ok: true, updatedAt: spend.updatedAt, value: spend };
     } else if (name.includes("requestSavingsRecommendation")) {
-      const data = request.data as SavingsPlanRequest;
-      result = { ok: true, recommendation: { summary: "Make progress on the GPU this cycle.", allocations: data.accounts.map(account => ({
-        accountId: account.id, amount: account.name === "New GPU" ? 200_000 : 0,
+      const data = request.data as SavingsRecommendationInput;
+      recommendations.push(data);
+      const future = data.finances.scenario === "future salary";
+      result = { ok: true, recommendation: { ...data.plan, livingCosts: 1_100_000, extraCommitments: 0,
+        summary: "Make progress on the GPU this cycle.", allocations: data.plan.accounts.map(account => ({
+        accountId: account.id, amount: account.name === "New GPU" ? (future ? 700_000 : 200_000) : 0,
         reason: account.name === "New GPU" ? "Your next purchase goal." : "Leave room in this cycle.",
       })) } };
     }
@@ -63,8 +70,9 @@ async function savingsFixture(context: BrowserContext, taxRate = 10) {
   return () => cloud.settings;
 }
 
-test("start a cycle with take-home income and save an editable savings split", async ({ page, context }) => {
-  const cloud = await savingsFixture(context);
+test("get a one-click savings split and preview a future salary separately", async ({ page, context }) => {
+  const requests: SavingsRecommendationInput[] = [];
+  const cloud = await savingsFixture(context, 10, requests);
   await page.clock.install({ time: new Date("2026-11-01T04:00:00Z") });
   await page.goto("/savings");
   await expect(page.getByRole("heading", { name: "Savings", exact: true })).toBeVisible();
@@ -90,24 +98,35 @@ test("start a cycle with take-home income and save an editable savings split", a
   await cycle.getByRole("button", { name: "No", exact: true }).click();
   await cycle.getByRole("button", { name: "Yes", exact: true }).click();
   await page.getByRole("link", { name: "Plan this cycle’s savings" }).click();
-  await expect(page.getByLabel("Take-home income this cycle")).toHaveValue("1600000");
-  await page.getByLabel("Remaining living costs").fill("1100000");
-  await page.getByLabel("Cash buffer to keep").fill("100000");
-  await page.getByRole("button", { name: "Get AI recommendation" }).click();
-  await expect(page.getByLabel("New GPU (MNT)")).toHaveValue("200000");
-  await expect(page.getByLabel("PlayStation (MNT)")).toHaveValue("0");
-  await page.getByLabel("New GPU (MNT)").fill("450000");
+  const current = page.locator('[data-slot="card"]').filter({
+    has: page.getByRole("heading", { name: "Plan this cycle" }),
+  });
+  await expect(current.getByRole("spinbutton")).toHaveCount(0);
+  await expect(current.getByRole("button")).toHaveCount(1);
+  await current.getByRole("button", { name: "Get AI recommendation" }).click();
+  await expect(page.getByRole("heading", { name: "200,000 ₮ in suggested transfers" })).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: "PlayStation" })).toContainText("0 ₮");
+  expect(requests[0].plan).toMatchObject({ income: 1_600_000, availableCash: 2_000_000 });
+  expect(requests[0].plan.accounts.map((account) => account.name)).toEqual(["Retirement", "New GPU", "PlayStation"]);
   await page.getByRole("button", { name: "Save plan" }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "exceeds your available savings budget" })).toBeVisible();
-  await page.getByLabel("New GPU (MNT)").fill("175000");
-  await page.getByRole("button", { name: "Save plan" }).click();
-  await expect.poll(() => cloud().goals.plans[0]?.allocations.find(row => row.amount > 0)?.amount).toBe(175_000);
+  await expect.poll(() => cloud().goals.plans[0]?.allocations.find(row => row.amount > 0)?.amount).toBe(200_000);
   expect(cloud().goals.transactions).toHaveLength(0);
   expect(cloud().balance).toBe(1_300_000);
 
+  await page.getByRole("button", { name: "Plan with a future salary" }).click();
+  const forecast = page.getByRole("dialog", { name: "Plan with a future salary" });
+  await expect(forecast.getByRole("spinbutton")).toHaveCount(1);
+  await forecast.getByLabel("Expected take-home salary (MNT)").fill("3800000");
+  await forecast.getByRole("button", { name: "Get future AI recommendation" }).click();
+  await expect(forecast.getByRole("heading", { name: "700,000 ₮ in suggested transfers" })).toBeVisible();
+  expect(requests[1].finances.scenario).toBe("future salary");
+  expect(requests[1].plan).toMatchObject({ income: 3_800_000, availableCash: 3_800_000 });
+  await expect(forecast.getByRole("button", { name: "Save plan" })).toHaveCount(0);
+  await forecast.getByRole("button", { name: "Close" }).click();
+
   await page.evaluate(() => localStorage.clear());
   await page.reload();
-  await expect(page.getByRole("heading", { name: "175,000 ₮ planned" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "200,000 ₮ planned" })).toBeVisible();
   await page.getByRole("link", { name: "Accounts", exact: true }).click();
   await page.locator('[data-slot="card"]').filter({ has: page.getByText("New GPU", { exact: true }) })
     .getByRole("button", { name: "Record deposit" }).click();

@@ -35,7 +35,7 @@ export type SavingsPlanRequest = {
   cycleId: string;
   startDate: string;
   endDate: string;
-  income: number;
+  income: number | null;
   availableCash: number;
   commitments: number;
   livingCosts: number;
@@ -242,7 +242,7 @@ export function savingsPlanBudget(
   return Math.max(
     0,
     savingsMoney(
-      Math.min(input.income, input.availableCash) -
+      Math.min(input.income ?? input.availableCash, input.availableCash) -
         input.commitments -
         input.livingCosts -
         input.buffer,
@@ -252,7 +252,7 @@ export function savingsPlanBudget(
 
 export function validatePlanRequest(raw: unknown): SavingsPlanRequest {
   if (!raw || typeof raw !== "object")
-    throw new Error("Enter your cycle and budget first.");
+    throw new Error("Your spending cycle is unavailable.");
   const data = raw as SavingsPlanRequest;
   if (
     !validId(data.cycleId) ||
@@ -261,25 +261,24 @@ export function validatePlanRequest(raw: unknown): SavingsPlanRequest {
     data.endDate < data.startDate
   )
     throw new Error("Start a current spending cycle first.");
+  if (data.income !== null && !isSavingsAmount(data.income))
+    throw new Error("Your saved income is invalid.");
   for (const key of [
-    "income",
     "availableCash",
     "commitments",
     "livingCosts",
     "buffer",
   ] as const) {
     if (!isSavingsAmount(data[key]))
-      throw new Error("Enter valid, non-negative budget amounts.");
+      throw new Error("Your saved budget amounts are invalid.");
   }
-  if (data.income === 0)
-    throw new Error("Enter this cycle's take-home income.");
   if (
     !Array.isArray(data.accounts) ||
     data.accounts.length === 0 ||
     data.accounts.length > 50 ||
     new Set(data.accounts.map((a) => a?.id)).size !== data.accounts.length
   )
-    throw new Error("Choose between one and fifty savings accounts.");
+    throw new Error("The savings planner supports up to fifty accounts.");
   for (const a of data.accounts) {
     if (
       !a ||
@@ -299,7 +298,7 @@ export function validatePlanRequest(raw: unknown): SavingsPlanRequest {
     cycleId: data.cycleId,
     startDate: data.startDate,
     endDate: data.endDate,
-    income: savingsMoney(data.income),
+    income: data.income === null ? null : savingsMoney(data.income),
     availableCash: savingsMoney(data.availableCash),
     commitments: savingsMoney(data.commitments),
     livingCosts: savingsMoney(data.livingCosts),
@@ -353,7 +352,7 @@ export function validateSavingsAllocations(
   }
   if (totalCents > Math.round(savingsPlanBudget(input) * 100))
     throw new Error(
-      "The recommendation exceeds your available savings budget. Reduce the amounts or retry.",
+      "The recommendation exceeds your available savings budget. Please retry.",
     );
   return {
     summary: data.summary,
