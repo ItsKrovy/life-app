@@ -21,6 +21,7 @@ async function savingsFixture(
     updatedAt: "2026-11-01T04:00:00.000Z",
     settings: {
       ...createDefaultSettings(), reminderStartMonth: "2026-10", taxRate,
+      accountNumber: "5000123456",
       accrualOpeningBalance: { amount: 1_300_000, effectiveDate: "2026-10-01" },
     },
   };
@@ -70,9 +71,10 @@ async function savingsFixture(
   return () => cloud.settings;
 }
 
-test("get a one-click savings split and preview a future salary separately", async ({ page, context }) => {
+test("save the current cycle to the cloud and a future salary plan in the browser", async ({ page, context }) => {
   const requests: SavingsRecommendationInput[] = [];
   const cloud = await savingsFixture(context, 10, requests);
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.clock.install({ time: new Date("2026-11-01T04:00:00Z") });
   await page.goto("/savings");
   await expect(page.getByRole("heading", { name: "Savings", exact: true })).toBeVisible();
@@ -82,6 +84,7 @@ test("get a one-click savings split and preview a future salary separately", asy
   await account.getByLabel("Account name").fill("New GPU");
   await account.getByLabel("Target amount").fill("900000");
   await account.getByLabel("Already saved").fill("100000");
+  await account.getByLabel("Bank account number (optional)").fill("05034123456");
   await account.getByRole("button", { name: "Save account" }).click();
   await expect(page.getByRole("progressbar", { name: "New GPU progress" })).toHaveAttribute("aria-valuenow", "11");
   await expect.poll(() => cloud().goals.accounts[0]?.name).toBe("New GPU");
@@ -113,6 +116,8 @@ test("get a one-click savings split and preview a future salary separately", asy
   expect(cloud().goals.transactions).toHaveLength(0);
   expect(cloud().balance).toBe(1_300_000);
 
+  const cloudBeforeForecast = structuredClone(cloud());
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "Plan with a future salary" }).click();
   const forecast = page.getByRole("dialog", { name: "Plan with a future salary" });
   await expect(forecast.getByRole("spinbutton")).toHaveCount(1);
@@ -121,12 +126,35 @@ test("get a one-click savings split and preview a future salary separately", asy
   await expect(forecast.getByRole("heading", { name: "700,000 ₮ in suggested transfers" })).toBeVisible();
   expect(requests[1].finances.scenario).toBe("future salary");
   expect(requests[1].plan).toMatchObject({ income: 3_800_000, availableCash: 3_800_000 });
-  await expect(forecast.getByRole("button", { name: "Save plan" })).toHaveCount(0);
+  expect(requests[1].plan.accounts.every(account => !("accountNumber" in account))).toBe(true);
+  await forecast.getByRole("button", { name: "Save in this browser" }).click();
+  await expect(forecast).toBeHidden();
+
+  const saved = page.getByRole("region", { name: "Future salary plan" });
+  await expect(saved).toContainText("Saved in this browser");
+  await expect(saved).toContainText("3,800,000 ₮");
+  const gpu = saved.getByRole("listitem").filter({ hasText: "New GPU" });
+  await expect(gpu).toContainText("700,000 ₮");
+  await expect(gpu).toContainText("05034123456");
+  await expect(saved.getByRole("listitem").filter({ hasText: "Retirement" })).toContainText("5000123456");
+  await expect(saved.getByRole("listitem").filter({ hasText: "PlayStation" }).getByRole("button")).toHaveCount(0);
+  await gpu.getByRole("button", { name: "Copy", exact: true }).click();
+  await expect(gpu.getByRole("button", { name: "Copied", exact: true })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("05034123456");
+
+  await page.reload();
+  await expect(saved).toBeVisible();
+  await expect(gpu).toContainText("05034123456");
+  expect(requests).toHaveLength(2);
+  await page.getByRole("button", { name: "Plan with a future salary" }).click();
+  await expect(forecast.getByLabel("Expected take-home salary (MNT)")).toHaveValue("3800000");
   await forecast.getByRole("button", { name: "Close" }).click();
+  expect(cloud()).toEqual(cloudBeforeForecast);
 
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await expect(page.getByRole("heading", { name: "200,000 ₮ planned" })).toBeVisible();
+  await expect(saved).toHaveCount(0);
   await page.getByRole("link", { name: "Accounts", exact: true }).click();
   await page.locator('[data-slot="card"]').filter({ has: page.getByText("New GPU", { exact: true }) })
     .getByRole("button", { name: "Record deposit" }).click();

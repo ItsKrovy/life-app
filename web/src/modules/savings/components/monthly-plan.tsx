@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Link } from "@tanstack/react-router";
 import { Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -25,15 +25,34 @@ import { savingsCycle, savingsRecommendationInput } from "../lib/cycle-plan";
 import {
   latestSavingsPlan,
   MAX_SAVINGS_AMOUNT,
+  RETIREMENT_ACCOUNT_ID,
   savingsMoney,
+  validatePlanRequest,
   validateSavingsAllocations,
   type SavingsPlan,
+  type SavingsPlanRequest,
 } from "../lib/goals";
 import { getPlannerSnapshot, setPlannerSettings } from "../lib/planner-store";
 import { requestSavingsRecommendation } from "../lib/recommendation.functions";
+import { CopyAccountNumber } from "./account-number";
 
 const money = (amount: number) =>
   formatMNT(amount, { decimals: Number.isInteger(amount) ? 0 : 2 });
+
+const FUTURE_SALARY_PLAN_KEY = "life:savings-future-salary-plan-v1";
+type FutureSalaryPlan = SavingsPlanRequest & Pick<SavingsPlan, "summary" | "allocations">;
+
+function readFutureSalaryPlan(): FutureSalaryPlan | undefined {
+  try {
+    const saved = window.localStorage.getItem(FUTURE_SALARY_PLAN_KEY);
+    if (saved === null) return;
+    const raw: unknown = JSON.parse(saved);
+    const plan = validatePlanRequest(raw);
+    return { ...plan, ...validateSavingsAllocations(raw, plan) };
+  } catch {
+    return undefined;
+  }
+}
 
 export function MonthlySavingsPlan({ state }: { state: PlannerState }) {
   const { data: spend } = useAppData();
@@ -76,7 +95,9 @@ export function MonthlySavingsPlan({ state }: { state: PlannerState }) {
           </CardContent>
         </Card>
       )}
-      {spend.settings.currency === "MNT" && <FutureSalary loading={loading} />}
+      {spend.settings.currency === "MNT" && (
+        <FutureSalary loading={loading} settings={state.settings} />
+      )}
       {previous.length > 0 && (
         <details className="space-y-3 rounded-xl border p-4">
           <summary className="cursor-pointer font-medium">Past cycles</summary>
@@ -206,12 +227,45 @@ function CurrentPlan({
   );
 }
 
-function FutureSalary({ loading }: { loading: boolean }) {
-  const [salary, setSalary] = useState("");
+function FutureSalary({ loading, settings }: { loading: boolean; settings: PlannerState["settings"] }) {
+  const [open, setOpen] = useState(false);
+  const [savedPlan, setSavedPlan] = useState<FutureSalaryPlan>();
+  const [salaryDraft, setSalary] = useState<string>();
+  const salary = salaryDraft ?? String(savedPlan?.income ?? "");
   const { draft, pending, error, generate, setDraft, setError } = useRecommendation();
 
+  useEffect(() => {
+    function onStorage(event: StorageEvent) {
+      if (event.key === FUTURE_SALARY_PLAN_KEY || event.key === null) {
+        setSavedPlan(readFutureSalaryPlan());
+      }
+    }
+    window.addEventListener("storage", onStorage);
+    setSavedPlan(readFutureSalaryPlan());
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
+  function save() {
+    if (!draft) return;
+    const plan = draft.recommendation;
+    try {
+      window.localStorage.setItem(FUTURE_SALARY_PLAN_KEY, JSON.stringify(plan));
+    } catch {
+      setError("Could not save the plan. Browser storage is unavailable or full.");
+      return;
+    }
+    setSavedPlan(plan);
+    setSalary(undefined);
+    setDraft(undefined);
+    setError("");
+    setOpen(false);
+  }
+
+  const accountNumbers = new Map(settings.goals.accounts.map(({ id, accountNumber }) => [id, accountNumber]));
+  accountNumbers.set(RETIREMENT_ACCOUNT_ID, settings.accountNumber);
+
   return (
-    <Dialog>
+    <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button variant="outline">
           <Sparkles className="size-4" />
@@ -227,6 +281,7 @@ function FutureSalary({ loading }: { loading: boolean }) {
           className="space-y-3"
           onSubmit={(event) => {
             event.preventDefault();
+            setSalary(salary);
             void generate(Number(salary));
           }}
         >
@@ -255,16 +310,31 @@ function FutureSalary({ loading }: { loading: boolean }) {
             {pending ? "Preparing plan…" : "Get future AI recommendation"}
           </Button>
         </form>
-        {error && <PlanError error={error} />}
         {draft && (
           <div className="space-y-3 border-t pt-4" aria-live="polite">
             <p className="text-muted-foreground">
               {draft.recommendation.startDate} through {draft.recommendation.endDate}
             </p>
             <Recommendation plan={draft.recommendation} />
+            <Button onClick={save}>Save in this browser</Button>
           </div>
         )}
+        {error && <PlanError error={error} />}
       </DialogContent>
+      {savedPlan && (
+        <Card role="region" aria-labelledby="future-salary-plan-title">
+          <CardHeader>
+            <CardTitle id="future-salary-plan-title">Future salary plan</CardTitle>
+            <p className="text-sm text-muted-foreground">
+              {savedPlan.startDate} through {savedPlan.endDate} · Saved in this browser
+            </p>
+            <p className="text-sm">Expected take-home salary {money(savedPlan.availableCash)}</p>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <Recommendation plan={savedPlan} accountNumbers={accountNumbers} />
+          </CardContent>
+        </Card>
+      )}
     </Dialog>
   );
 }
@@ -279,7 +349,10 @@ function transferTotal(plan: RecommendedTransfers) {
   return savingsMoney(plan.allocations.reduce((sum, row) => sum + row.amount, 0));
 }
 
-function Recommendation({ plan }: { plan: RecommendedTransfers & Pick<SavingsPlan, "availableCash"> }) {
+function Recommendation({ plan, accountNumbers }: {
+  plan: RecommendedTransfers & Pick<SavingsPlan, "availableCash">;
+  accountNumbers?: ReadonlyMap<string, string>;
+}) {
   const total = transferTotal(plan);
   return (
     <>
@@ -287,27 +360,42 @@ function Recommendation({ plan }: { plan: RecommendedTransfers & Pick<SavingsPla
       <p className="text-sm text-muted-foreground">
         {money(plan.availableCash - total)} left from your available cash
       </p>
-      <TransferList plan={plan} />
+      <TransferList plan={plan} accountNumbers={accountNumbers} />
     </>
   );
 }
 
-function TransferList({ plan }: { plan: RecommendedTransfers }) {
+function TransferList({ plan, accountNumbers }: {
+  plan: RecommendedTransfers;
+  accountNumbers?: ReadonlyMap<string, string>;
+}) {
   return (
     <>
       <p className="break-words text-sm text-muted-foreground">{plan.summary}</p>
       <ul className="divide-y text-sm">
-        {plan.allocations.map((row) => (
-          <li key={row.accountId} className="flex items-start justify-between gap-3 py-2">
-            <div className="min-w-0">
-              <p className="break-words font-medium">
-                {plan.accounts.find((account) => account.id === row.accountId)?.name}
-              </p>
+        {plan.allocations.map((row) => {
+          const accountNumber = accountNumbers?.get(row.accountId);
+          return (
+            <li key={row.accountId} className="py-2">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                  <p className="min-w-0 break-words font-medium">
+                    {plan.accounts.find((account) => account.id === row.accountId)?.name}
+                  </p>
+                  {accountNumber && (
+                    <CopyAccountNumber
+                      accountNumber={accountNumber}
+                      compact
+                      className="max-w-full gap-2 [&_p]:break-all [&_p]:whitespace-normal"
+                    />
+                  )}
+                </div>
+                <strong className="shrink-0 tabular-nums">{money(row.amount)}</strong>
+              </div>
               <p className="break-words text-muted-foreground">{row.reason}</p>
-            </div>
-            <strong className="shrink-0 tabular-nums">{money(row.amount)}</strong>
-          </li>
-        ))}
+            </li>
+          );
+        })}
       </ul>
     </>
   );
