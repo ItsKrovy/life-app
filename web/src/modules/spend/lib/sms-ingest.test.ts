@@ -12,6 +12,7 @@ import { nowInTimeZone } from '@/lib/timezone'
 import { readSubscriptionsData } from '@/modules/subscriptions/lib/blob'
 import { createDefaultSubscriptionsData, type Bill } from '@/modules/subscriptions/lib/types'
 import { createDefaultAppData } from '../types'
+import { loadActionLogs } from './action-log-blob'
 import { ingestBankSms } from './sms-ingest'
 import { loadSpendData, saveDailyBankBalance } from './spend-blob'
 import { buildMobileSnapshot } from './mobile-snapshot'
@@ -210,6 +211,29 @@ test('SMS ingestion and the morning snapshot persist atomically through real Pos
     assert.equal(afterDeletion.json.expenseId, null)
     assert.equal(afterDeletion.json.duplicate, true)
     assert.equal((await loadSpendData()).expenses.length, 0)
+
+    const payday = nowInTimeZone('Asia/Ulaanbaatar', new Date('2026-11-26T05:00:00Z'))
+    const salary = { sender: 'TDB', timestamp: '2026-11-26T05:00:00Z',
+      message: 'TDB: Tanii 4000000000 dansand 2,500,000.00 MNT orlogo hiigdej bolomjit uldegdel 2,525,843.35 bolloo. 11.26.26' }
+    const salaryDeliveries = await Promise.all([
+      ingestIncomingSms(salary, payday),
+      ingestIncomingSms({ ...salary, timestamp: '2026-11-26T05:00:01.476Z' }, payday, 'balance-refresh'),
+    ])
+    assert.ok(salaryDeliveries.every(result => result.json.ok))
+    assert.equal(salaryDeliveries.filter(result => result.json.startedCycle).length, 1)
+    assert.equal(salaryDeliveries.filter(result => result.json.duplicate).length, 1)
+    const rolledOver = await loadSpendData()
+    assert.equal(rolledOver.archives.length, 1)
+    assert.equal(rolledOver.archives[0]?.revenue.entries[0]?.id, 'cycle')
+    assert.equal(rolledOver.bankTransactions?.length, 3)
+    const view = buildMobileSnapshot({ spend: rolledOver, now: payday }).spend
+    assert.equal(view.survival.cycleStart, '2026-11-26')
+    assert.equal(view.survival.endDate, '2026-12-22')
+    assert.equal(view.survival.balance, 2_525_843)
+    const cycleLogs = (await loadActionLogs()).entries.filter(entry =>
+      entry.type === 'cycle_started' && entry.cycleId === view.survival.entry?.id)
+    assert.equal(cycleLogs.length, 1)
+    assert.equal(cycleLogs[0]?.source, 'sms')
   } finally {
     if (connected) {
       await getDb().$client.end({ timeout: 1 })

@@ -1,4 +1,4 @@
-import { differenceInCalendarDays, format, parseISO, startOfDay } from "date-fns";
+import { differenceInCalendarDays, endOfMonth, format, parseISO, startOfDay } from "date-fns";
 import {
   addExpense,
   applyBankBalance,
@@ -60,6 +60,9 @@ export type ApplyDebitSmsResult = ApplySmsResult;
 
 const SEEN_SMS_CAP = 200;
 const SMS_TIMESTAMP_DRIFT_MS = 5_000;
+const MIN_CYCLE_CREDIT = 2_500_000;
+const CYCLE_CREDIT_FIRST_DAY = 22;
+const CYCLE_CREDIT_LAST_DAY = 26;
 
 function parseMoney(raw: string): number {
   return Number(raw.replace(/,/g, ""));
@@ -147,11 +150,6 @@ export function parseCredit(text: string): ParsedDebit | null {
   const parsed = parseBankMessage(text);
   if (!parsed || !parsed.credited) return null;
   return asParsedDebit(parsed);
-}
-
-/** Salary-style credit: remarks contain `GOOGLE` exactly (case-sensitive). */
-export function isGoogleCreditRemarks(remarks: string): boolean {
-  return remarks.includes("GOOGLE");
 }
 
 export function cycleEndDateFromPayday(
@@ -366,39 +364,30 @@ export function applyDebitSms(
   };
 }
 
-/**
- * GOOGLE credit → new cycle from the bank balance.
- * Savings and loans are logged in the app afterwards.
- */
-export function applyGoogleCreditSms(
+function applyBankCreditSms(
   data: AppData,
   parsed: ParsedDebit,
   message: string,
-  now = new Date(),
-  smsKey = smsKeyFromMessage(message),
+  now: Date,
+  smsKey: string,
 ): ApplySmsResult {
-  if (smsKeyAlreadySeen(data, smsKey)) {
-    return {
-      data,
-      expense: null,
-      duplicate: true,
-      startedCycle: false,
-    };
-  }
-
   const amount = Math.round(parsed.balance);
-  if (amount <= 0) {
-    return {
-      data: { ...data, seenSmsKeys: rememberSeenSmsKey(data, smsKey) },
-      expense: null,
-      duplicate: false,
-      skipped: "unparsed",
-    };
+  const day = Number(parsed.date.slice(-2));
+  const windowStart = `${parsed.date.slice(0, 8)}${CYCLE_CREDIT_FIRST_DAY}`;
+  // The original balance date survives resets of the live spending window.
+  const currentCycle = latestRevenue(data.revenue);
+  if (
+    parsed.amount < MIN_CYCLE_CREDIT || amount <= 0 ||
+    day < CYCLE_CREDIT_FIRST_DAY || day > CYCLE_CREDIT_LAST_DAY ||
+    (currentCycle && currentCycle.receivedOn >= windowStart)
+  ) {
+    return applyCreditSms(data, parsed, message, now, smsKey);
   }
 
-  const payday = data.revenue.payday || DEFAULT_PAYDAY;
-  const received = parseISO(parsed.date);
-  const from = Number.isNaN(received.getTime()) ? now : received;
+  const endDate = cycleEndDateFromPayday(data.revenue.payday, endOfMonth(parseISO(parsed.date)));
+  if (endDate < format(now, "yyyy-MM-dd")) {
+    return applyCreditSms(data, parsed, message, now, smsKey);
+  }
   // Capture fees revealed by a salary SMS before resetting the cycle. Keep the
   // previous cycle's planning settings; only carry over the lifetime counter.
   const reconciled = retargetStartBalance(data, amount, now, {
@@ -407,7 +396,7 @@ export function applyGoogleCreditSms(
   });
   const next = applyNewBalance(data, {
     amount,
-    endDate: cycleEndDateFromPayday(payday, from),
+    endDate,
     receivedOn: parsed.date,
     saveThisMonth: false,
     now,
@@ -468,35 +457,6 @@ export function applyCreditSms(
   };
 }
 
-function applySmsToBudget(
-  data: AppData,
-  message: string,
-  now = new Date(),
-  bill?: BillMatch | null,
-  smsKey = smsKeyFromMessage(message),
-): ApplySmsResult {
-  if (isCreditMessage(message)) {
-    const parsed = parseCredit(message);
-    if (!parsed) {
-      return { data, expense: null, duplicate: false, skipped: "unparsed" };
-    }
-    if (isGoogleCreditRemarks(parsed.remarks)) {
-      return applyGoogleCreditSms(data, parsed, message, now, smsKey);
-    }
-    return applyCreditSms(data, parsed, message, now, smsKey);
-  }
-
-  if (!isDebitMessage(message)) {
-    return { data, expense: null, duplicate: false, skipped: "not_debit" };
-  }
-
-  const parsed = parseDebit(message);
-  if (!parsed) {
-    return { data, expense: null, duplicate: false, skipped: "unparsed" };
-  }
-  return applyDebitSms(data, parsed, message, now, bill, smsKey);
-}
-
 /** Record all bank money movements independently of spending/cycle tracking. */
 export function applySms(
   data: AppData,
@@ -508,7 +468,10 @@ export function applySms(
   source: SmsIngestSource = "relay",
 ): ApplySmsResult {
   const parsed = parseBankMessage(message);
-  if (!parsed) return applySmsToBudget(data, message, now, bill);
+  if (!parsed) {
+    const skipped = isCreditMessage(message) || isDebitMessage(message) ? "unparsed" : "not_debit";
+    return { data, expense: null, duplicate: false, skipped };
+  }
   const id = smsKeyFromMessage(message, timestamp);
   const suppliedTime = timestamp ? new Date(/^\d{13}$/.test(timestamp) ? Number(timestamp) : timestamp) : null;
   const occurredAt = suppliedTime && Number.isFinite(suppliedTime.getTime()) ? suppliedTime.toISOString() : receivedAt.toISOString();
@@ -547,7 +510,12 @@ export function applySms(
   };
   // A delayed relay may fill history, but must not reset the live budget to an old SMS.
   const historical = latest && compareBankTransactions(transaction, latest) < 0;
-  const result: ApplySmsResult = historical ? { data, expense: null, duplicate: false } : applySmsToBudget(data, message, now, bill, id);
+  let result: ApplySmsResult = { data, expense: null, duplicate: false };
+  if (!historical) {
+    result = parsed.credited
+      ? applyBankCreditSms(data, parsed, message, now, id)
+      : applyDebitSms(data, parsed, message, now, bill, id);
+  }
   const bankTransactions = [transaction, ...transactions].sort((a, b) => compareBankTransactions(b, a));
   return { ...result, transaction, data: { ...result.data, bankTransactions,
     dailyBalances: refreshDailyBalances(bankTransactions, data.dailyBalances ?? [], receivedAt.toISOString()) } };

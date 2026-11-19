@@ -4,7 +4,7 @@ import { createDefaultAppData } from '../types'
 import { normalizeAppData } from './appData'
 import { applyNewBalance } from './archive'
 import { buildMobileSnapshot, buildRealtimePayload } from './mobile-snapshot'
-import { survivalSnapshot } from './revenue'
+import { latestRevenue, survivalSnapshot } from './revenue'
 import { applySms, isCreditMessage, isDebitMessage, parseCredit, parseDebit, smsKeyFromMessage } from './sms'
 
 // Same template and amounts as the supplied receipts; account is synthetic.
@@ -14,6 +14,8 @@ const now = new Date('2026-11-15T04:00:00Z')
 const active = () => applyNewBalance(createDefaultAppData(), {
   amount: 56_000, endDate: '2026-11-23', saveThisMonth: false, now,
 })
+const paydayReceipt = (date: string, amount = '2,500,000.00', balance = '2,550,000.57') =>
+  `TDB: Tanii 4000000000 dansand ${amount} MNT orlogo hiigdej bolomjit uldegdel ${balance} bolloo. ${date}`
 
 test('TDB receipts parse direction, positive movement amounts, reported balance and MM.DD.YY dates', () => {
   assert.deepEqual(parseCredit(credit), { amount: 56_000, balance: 56_000, date: '2026-11-15', remarks: '' })
@@ -47,7 +49,7 @@ test('TDB rejects malformed receipts without changing storage data', () => {
   assert.equal(parseCredit(credit.replace('11.15.26', '02.29.28'))?.date, '2028-02-29')
 })
 
-test('TDB income never becomes spending or automatically starts a salary cycle', () => {
+test('Ordinary TDB income stays out of spending and keeps the current cycle', () => {
   const data = active()
   const result = applySms(data, credit, now)
   assert.equal(result.transaction?.direction, 'income')
@@ -57,6 +59,65 @@ test('TDB income never becomes spending or automatically starts a salary cycle',
   assert.equal(result.data.expenses.length, 0)
   assert.deepEqual(result.data.selfTax, data.selfTax)
   assert.equal(result.data.dailyBalances?.[0]?.balance, 56_000)
+})
+
+test('TDB cycle rollover uses the credited amount and inclusive bank-date window', () => {
+  // The 26th receipt can still start its cycle when delivered on the 27th.
+  const delivery = new Date(2026, 10, 27, 12)
+  for (const day of [21, 22, 26, 27]) {
+    for (const amount of ['2,499,999.99', '2,500,000.00', '2,600,000.00']) {
+      const data = active()
+      const expected = day >= 22 && day <= 26 && amount !== '2,499,999.99'
+      const result = applySms(data, paydayReceipt(`11.${day}.26`, amount, '2,650,000.57'), delivery)
+      assert.equal(Boolean(result.startedCycle), expected, `${day} / ${amount}`)
+      assert.equal(result.transaction?.direction, 'income')
+      assert.equal(result.data.archives.length, expected ? 1 : 0)
+      if (expected) {
+        assert.equal(latestRevenue(result.data.revenue)?.amount, 2_650_001)
+        assert.equal(latestRevenue(result.data.revenue)?.receivedOn, `2026-11-${day}`)
+        assert.equal(result.data.revenue.endDate, '2026-12-22')
+      }
+    }
+  }
+  const largeDebit = debit.replace('5,000.00', '2,500,000.00').replace('11.15.26', '11.22.26')
+  assert.equal(applySms(active(), largeDebit, delivery).startedCycle, undefined)
+})
+
+test('TDB receipts open one cycle per monthly payday window', () => {
+  const first = applySms(active(), paydayReceipt('11.22.26'), new Date(2026, 10, 22, 12))
+  const second = applySms(normalizeAppData(first.data), paydayReceipt('11.26.26', '2,550,000.00', '5,100,000.57'),
+    new Date(2026, 10, 26, 12))
+  assert.equal(first.startedCycle, true)
+  assert.equal(second.startedCycle, undefined)
+  assert.equal(second.data.archives.length, 1)
+  assert.equal(latestRevenue(second.data.revenue)?.id, latestRevenue(first.data.revenue)?.id)
+  assert.equal(latestRevenue(second.data.revenue)?.amount, 5_100_001)
+  assert.equal(second.data.bankTransactions?.length, 2)
+
+  const nextMonth = applySms(second.data, paydayReceipt('12.22.26'), new Date(2026, 11, 22, 12))
+  assert.equal(nextMonth.startedCycle, true)
+  assert.equal(nextMonth.data.archives.length, 2)
+  assert.equal(nextMonth.data.revenue.endDate, '2027-01-22')
+
+  const manual = applyNewBalance(createDefaultAppData(), {
+    amount: 56_000, endDate: '2026-12-22', saveThisMonth: false, now: new Date(2026, 10, 22, 12),
+  })
+  const afterManual = applySms(manual, paydayReceipt('11.26.26'), new Date(2026, 10, 26, 12))
+  assert.equal(afterManual.startedCycle, undefined)
+  assert.equal(latestRevenue(afterManual.data.revenue)?.id, latestRevenue(manual.revenue)?.id)
+})
+
+test('An older qualifying TDB receipt stays in history when the budget has newer activity', () => {
+  const date = new Date(2026, 10, 26, 12)
+  const newer = applySms(active(), credit.replace('11.15.26', '11.26.26'), date)
+  const late = applySms(newer.data, paydayReceipt('11.22.26'), date)
+  assert.equal(late.startedCycle, undefined)
+  assert.equal(late.data.revenue, newer.data.revenue)
+  assert.equal(late.data.bankTransactions?.length, 2)
+
+  const expired = applySms(active(), paydayReceipt('11.22.26'), new Date(2026, 11, 23, 12))
+  assert.equal(expired.startedCycle, undefined)
+  assert.equal(expired.data.bankTransactions?.length, 1)
 })
 
 test('TDB debit stays unclassified and does not consume a reserved bill with the same amount', () => {

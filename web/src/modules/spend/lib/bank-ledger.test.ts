@@ -39,12 +39,12 @@ test('income retains the actual amount and cents without becoming spending or se
 
 test('salary receipts log incoming money separately from the post-salary balance and survive the next cycle', () => {
   const data = receive(active(), 'debited', '2026-10-26', 2_000, 98_000).data
-  const salary = receive(data, 'credited', '2026-10-27', 2_000_000, 2_098_000.57, 'GOOGLE')
+  const salary = receive(data, 'credited', '2026-11-22', 2_500_000.25, 2_598_000.57)
   assert.equal(salary.startedCycle, true)
-  assert.equal(salary.transaction?.amount, 2_000_000)
+  assert.equal(salary.transaction?.amount, 2_500_000.25)
   assert.equal(salary.data.bankTransactions?.length, 2)
   assert.equal(salary.data.archives.length, 1)
-  const reset = applyNewBalance(salary.data, { amount: 500_000, endDate: '2026-12-01', saveThisMonth: false, now: at('2026-11-01') })
+  const reset = applyNewBalance(salary.data, { amount: 500_000, endDate: '2026-12-22', saveThisMonth: false, now: at('2026-12-01') })
   assert.deepEqual(reset.bankTransactions, salary.data.bankTransactions)
   assert.deepEqual(reset.dailyBalances, salary.data.dailyBalances)
 })

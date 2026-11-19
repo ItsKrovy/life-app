@@ -9,7 +9,6 @@ import {
   cycleEndDateFromPayday,
   isCreditMessage,
   isDebitMessage,
-  isGoogleCreditRemarks,
   isLoanPaymentRemarks,
   isOwnAccountTransfer,
   isSavingsTransferRemarks,
@@ -33,11 +32,11 @@ const SELF_TAX_PAY =
 const SALARY_THEN_DEBIT =
   '110*****02 has been debited with 10,000.00. Date: 2026-08-23. Remarks: POS UB PAY Balance: 2,351,878.57,';
 const GOOGLE_CREDIT =
-  '110*****02 has been credited with 2,400,000.00. Date: 2026-08-23. Remarks: GOOGLE Balance: 2,400,000.00,';
+  '110*****02 has been credited with 2,500,000.00. Date: 2026-08-23. Remarks: GOOGLE Balance: 2,500,000.00,';
 const GOOGLE_CREDIT_LEFTOVER =
-  '110*****02 has been credited with 2,400,000.00. Date: 2026-08-23. Remarks: GOOGLE PAYROLL Balance: 2,450,123.45,';
-const GOOGLE_LOWER =
-  '110*****02 has been credited with 2,400,000.00. Date: 2026-08-23. Remarks: Google Balance: 2,400,000.00,';
+  '110*****02 has been credited with 2,500,000.00. Date: 2026-08-23. Remarks: GOOGLE PAYROLL Balance: 2,550,123.45,';
+const SMALL_GOOGLE_CREDIT =
+  '110*****02 has been credited with 2,400,000.00. Date: 2026-08-23. Remarks: GOOGLE Balance: 2,400,000.00,';
 const OTHER_CREDIT =
   '110*****02 has been credited with 50,000.00. Date: 2026-08-23. Remarks: CASH BACK Balance: 1,050,000.00,';
 const GOOGLE_DEBIT =
@@ -167,7 +166,7 @@ const googleSnap = survivalSnapshot(
   now,
 );
 const googleAgain = applySms(googleCycle.data, GOOGLE_CREDIT, now);
-const googleLower = applySms(cycle(1_000_000), GOOGLE_LOWER, now);
+const smallGoogleCredit = applySms(cycle(1_000_000), SMALL_GOOGLE_CREDIT, now);
 const otherCredit = applySms(cycle(1_000_000), OTHER_CREDIT, now);
 const googleDebit = applySms(cycle(1_000_000), GOOGLE_DEBIT, now);
 const googleClosed = applySms(ended, GOOGLE_CREDIT, now);
@@ -305,14 +304,13 @@ const checks: Array<[string, boolean]> = [
     "tracking off rebuilds daily limit",
     trackingOff.data.budget.dailyLimit === hardLimitFromBalance(351879, "2026-08-31", now),
   ],
-  ["GOOGLE credit parses", parsedGoogle?.amount === 2_400_000 && parsedGoogle?.remarks === "GOOGLE"],
-  ["GOOGLE leftover parses balance", parsedGoogleLeft?.balance === 2_450_123.45],
-  ["GOOGLE remarks match capitalized only", isGoogleCreditRemarks("GOOGLE PAYROLL") && !isGoogleCreditRemarks("Google")],
+  ["GOOGLE credit parses", parsedGoogle?.amount === 2_500_000 && parsedGoogle?.remarks === "GOOGLE"],
+  ["GOOGLE leftover parses balance", parsedGoogleLeft?.balance === 2_550_123.45],
   ["GOOGLE credit is a credit", isCreditMessage(GOOGLE_CREDIT) && !isDebitMessage(GOOGLE_CREDIT)],
   ["GOOGLE credit starts a cycle", googleCycle.startedCycle === true && googleCycle.expense === null],
   ["GOOGLE credit archives the old cycle", googleCycle.data.archives.length === 1],
   ["GOOGLE credit live expenses are empty", googleCycle.data.expenses.length === 0],
-  ["GOOGLE credit start amount is bank balance", latestRevenue(googleCycle.data.revenue)?.amount === 2_400_000],
+  ["GOOGLE credit start amount is bank balance", latestRevenue(googleCycle.data.revenue)?.amount === 2_500_000],
   ["GOOGLE credit end date is next payday", googleCycle.data.revenue.endDate === cycleEndDateFromPayday(22, now)],
   ["weekday 22nd stays the 22nd", cycleEndDateFromPayday(22, new Date(2026, 7, 23)) === "2026-09-22"],
   ["Saturday 22nd rolls to Monday 24th", cycleEndDateFromPayday(22, new Date(2026, 6, 22)) === "2026-08-24"],
@@ -322,10 +320,10 @@ const checks: Array<[string, boolean]> = [
   ["GOOGLE credit drops old obligations", googleCycle.data.selfTax.accrued === 0],
   ["GOOGLE credit drops pending loans", googleCycle.data.loans.length === 0],
   ["GOOGLE credit turns tracking on", googleCycle.data.settings.trackingEnabled === true],
-  ["GOOGLE credit remaining is the bank balance", googleSnap.remaining === 2_400_000],
+  ["GOOGLE credit remaining is the bank balance", googleSnap.remaining === 2_500_000],
   ["GOOGLE credit retry is a no-op", googleAgain.duplicate === true && googleAgain.data.archives.length === 1],
-  ["lowercase google credit is not a new cycle", googleLower.startedCycle !== true && googleLower.data.archives.length === 0],
-  ["lowercase google credit adjusts remaining", latestRevenue(googleLower.data.revenue)?.amount === 2_400_000],
+  ["GOOGLE credit below the threshold keeps the cycle", smallGoogleCredit.startedCycle !== true && smallGoogleCredit.data.archives.length === 0],
+  ["GOOGLE credit below the threshold adjusts remaining", latestRevenue(smallGoogleCredit.data.revenue)?.amount === 2_400_000],
   ["other credit is not a new cycle", otherCredit.startedCycle !== true && otherCredit.skipped === "credit"],
   ["other credit remaining matches bank", survivalSnapshot(otherCredit.data.revenue, otherCredit.data.expenses, now).remaining === 1_050_000],
   [
@@ -336,7 +334,7 @@ const checks: Array<[string, boolean]> = [
   ["GOOGLE debit is spend not a new cycle", googleDebit.startedCycle !== true && googleDebit.expense?.note === "GOOGLE PLAY"],
   ["closed cycle GOOGLE credit starts anyway", googleClosed.startedCycle === true && googleClosed.skipped == null],
   ["tracking off GOOGLE credit starts anyway", googlePaused.startedCycle === true && googlePaused.data.settings.trackingEnabled === true],
-  ["GOOGLE credit uses leftover bank balance", latestRevenue(googleLeftover.data.revenue)?.amount === 2_450_123],
+  ["GOOGLE credit uses leftover bank balance", latestRevenue(googleLeftover.data.revenue)?.amount === 2_550_123],
   ["cashback after spend is a credit", cashback.skipped === "credit" && cashback.expense === null],
   ["cashback remaining matches bank", cashbackSnap.remaining === 401879],
   ["cashback keeps the spend row", cashback.data.expenses.length === 1],
@@ -364,7 +362,7 @@ for (const [label, ok] of checks) {
       googleEnd: googleCycle.data.revenue.endDate,
       googleAmount: latestRevenue(googleCycle.data.revenue)?.amount,
       toSavingRemaining: toSavingSnap.remaining,
-      googleSkipped: googleLower.skipped,
+      googleSkipped: smallGoogleCredit.skipped,
     });
   } else {
     console.log("ok  ", label);

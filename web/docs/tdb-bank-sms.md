@@ -37,11 +37,13 @@ change.
 
 These TDB receipts contain no transaction remarks. Debits enter the `other`
 category for manual classification; existing spending rules still apply
-while tracking is on. Income never counts as spending. A TDB credit
-does not automatically start a salary cycle. Start cycles manually, reclassify
-savings/loan transfers, and confirm bill payments manually. Remark-free receipts
-cannot automatically settle a bill or attach to a reserved payment just because
-the amount matches.
+while tracking is on. Income never counts as spending. A bank credit of at least
+₮2,500,000 dated the 22nd through the 26th opens the monthly Spend cycle if it
+hasn't already started. Spend uses the balance reported in the receipt and the
+following month's payday, moved to Monday if it falls on a weekend. You can also
+start cycles manually, reclassify savings and loan transfers, and confirm bill
+payments manually. Remark-free receipts require manual confirmation even when
+the amount matches a bill or a reserved payment.
 
 The original receive timestamp distinguishes otherwise identical TDB receipts
 on the same day, while repeat deliveries with the same timestamp remain
