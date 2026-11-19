@@ -31,12 +31,16 @@ export async function coordinatorRequest<T>(path: string, body?: unknown): Promi
   }
   return response.json() as Promise<T>;
 }
-export async function readCoordinated(pathname: string): Promise<Snapshot> {
+export async function readCoordinatedHead(pathname: string): Promise<Snapshot | null> {
   if (!DOCUMENT_PATHS.has(pathname)) throw new Error("Document path is not registered for replication");
   const result = await coordinatorRequest<{ snapshot: Snapshot | null }>(`/document?pathname=${encodeURIComponent(pathname)}`);
+  return result.snapshot;
+}
+export async function readCoordinated(pathname: string): Promise<Snapshot> {
+  const snapshot = await readCoordinatedHead(pathname);
   // New module namespaces have no legacy documents to migrate. Initialize only
   // an absent head; a concurrent creator wins via the normal revision check.
-  if (!result.snapshot && (pathname === "status/data.json" || pathname === "korean/data.json" || pathname === "movies/data.json" || pathname === "finance/data.json" || pathname === "notes/data.json" || pathname === "fasting/data.json" || pathname === "gaming/data.json")) {
+  if (!snapshot && (pathname === "status/data.json" || pathname === "korean/data.json" || pathname === "movies/data.json" || pathname === "finance/data.json" || pathname === "notes/data.json" || pathname === "fasting/data.json" || pathname === "gaming/data.json")) {
     try {
       return await commitCoordinated({ pathname, operationId: crypto.randomUUID(), expected: null,
         payload: null, deleted: true, updatedAt: new Date().toISOString(), source: "system" });
@@ -45,8 +49,8 @@ export async function readCoordinated(pathname: string): Promise<Snapshot> {
       return readCoordinated(pathname);
     }
   }
-  if (!result.snapshot) throw new Error("Document has not been migrated; refusing an empty replacement");
-  return result.snapshot;
+  if (!snapshot) throw new Error("Document has not been migrated; refusing an empty replacement");
+  return snapshot;
 }
 export async function commitCoordinated(input: Commit): Promise<Snapshot> {
   // A timeout can follow a successful commit. Repeat this exact operation once;

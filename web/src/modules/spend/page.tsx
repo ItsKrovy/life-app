@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router";
 import {
   History,
   Calculator,
+  CircleDollarSign,
   LayoutDashboard,
   List,
   Settings,
@@ -15,6 +16,7 @@ import { AnalyticsPage } from "@/modules/spend/pages/analytics";
 import { DashboardPage } from "@/modules/spend/pages/dashboard";
 import { ExpensesPage } from "@/modules/spend/pages/expenses";
 import { LogsPage } from "@/modules/spend/pages/logs";
+import { SalaryLogsPage } from "@/modules/spend/pages/salary-logs";
 import { SettingsPage } from "@/modules/spend/pages/settings";
 import { SummaryPage } from "@/modules/spend/pages/summary";
 import { SpendPreviewPage } from "@/modules/spend/pages/spend-preview";
@@ -29,6 +31,12 @@ const subnav = [
     label: "Summary",
     icon: Trophy,
     match: "summary",
+  },
+  {
+    href: "/spend/salary-logs",
+    label: "Salary Logs",
+    icon: CircleDollarSign,
+    match: "salary-logs",
   },
   {
     href: "/spend/logs",
@@ -91,6 +99,8 @@ export function SpendPage({ segments }: ModulePageProps) {
         <AnalyticsPage />
       ) : sub === "summary" ? (
         <SummaryPage />
+      ) : sub === "salary-logs" ? (
+        <SalaryLogsPage />
       ) : sub === "logs" ? (
         <LogsPage />
       ) : sub === "settings" ? (

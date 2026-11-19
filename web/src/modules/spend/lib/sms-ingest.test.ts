@@ -19,8 +19,10 @@ import { buildMobileSnapshot } from './mobile-snapshot'
 import { ingestIncomingSms } from './incoming-sms'
 import type { IncomingSms } from './sms'
 import { saveCategory } from './categories'
+import { loadSalaryLogs, salaryLogsSnapshot, saveLegacySalaryLogs } from './salary-log-blob'
+import type { SalaryLog } from './salary-logs'
 
-test('SMS ingestion and the morning snapshot persist atomically through real Postgres, without Pusher', async () => {
+test('SMS ingestion and the morning snapshot persist atomically through real Postgres, without Pusher', async t => {
   const socket = createServer()
   await new Promise<void>(resolve => socket.listen(0, '127.0.0.1', resolve))
   const address = socket.address()
@@ -235,6 +237,30 @@ test('SMS ingestion and the morning snapshot persist atomically through real Pos
       entry.type === 'cycle_started' && entry.cycleId === view.survival.entry?.id)
     assert.equal(cycleLogs.length, 1)
     assert.equal(cycleLogs[0]?.source, 'sms')
+
+    await t.test('salary logs start empty after SMS and protect manual locks in Postgres', async () => {
+      assert.deepEqual(await loadSalaryLogs(), { envelope: null, version: null })
+      const at = '2026-11-26T05:00:00Z'
+      const context = (expected: Awaited<ReturnType<typeof loadSalaryLogs>>['version']) => ({
+        operationId: crypto.randomUUID(), expected, updatedAt: at,
+      })
+      const draft: SalaryLog = { id: crypto.randomUUID(), month: '2026-11', grossUsd: 935,
+        incomeRate: { rate: 3587, date: '2026-11-26' }, receipt: null }
+      const created = await saveLegacySalaryLogs({ entries: [draft] }, context(null))
+      const locked: SalaryLog = { ...draft, receipt: { amountMnt: 2_500_000.25, lockedAt: at } }
+      const lockOperation = context(created.version)
+      const accepted = await saveLegacySalaryLogs({ entries: [locked] }, lockOperation)
+      assert.deepEqual(await saveLegacySalaryLogs({ entries: [locked] }, lockOperation), accepted)
+      await assert.rejects(saveLegacySalaryLogs({ entries: [draft] }, context(created.version)), /Another device changed/)
+      await assert.rejects(saveLegacySalaryLogs({ entries: [draft] }, context(accepted.version)), /cannot be changed/)
+      const next = { ...draft, id: crypto.randomUUID(), grossUsd: 1040 }
+      await saveLegacySalaryLogs({ entries: [locked, next] }, context(accepted.version))
+      const snapshot = await salaryLogsSnapshot()
+      assert.equal(snapshot?.entries[0]?.estimatedMnt, 2_814_898)
+      assert.equal(snapshot?.totals.receivedMnt, 2_500_000.25)
+      assert.equal(snapshot?.totals.averageMnt, 2_500_000.25)
+      assert.equal(snapshot?.totals.pending, 1)
+    })
 
     const nextDebit = (time: string, balance: string) => ({ sender: 'TDB', timestamp: time,
       message: `TDB: Tanii 4000000000 dansnaas -5,000.00 MNT zarlaga hiigdej bolomjit uldegdel ${balance} bolloo. 11.26.26` })

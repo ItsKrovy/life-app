@@ -297,7 +297,7 @@ private fun MainShell(
                             emailHasRequest = vm.emailHasRequest, onEmailOverview = vm::emailOverview)
                     }
                     "activity" -> ActivityScreen(
-                        snapshot, highlightedIds, refreshing, vm::refresh, vm::clearHighlights,
+                        snapshot, highlightedIds, refreshing, vm::refresh, vm::clearHighlights, vm.prefs.baseUrl,
                     )
                     "savings" -> SavingsScreen(snapshot, refreshing, vm::refresh, vm.prefs.baseUrl)
                     "korean" -> life.android.korean.KoreanScreen(vm)

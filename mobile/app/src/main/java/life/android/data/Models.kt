@@ -20,6 +20,31 @@ data class MobileSnapshot(
     val bills: BillsSnapshot? = null,
     val heater: HeaterSchedule? = null,
     val fasting: life.android.fasting.FastingSnapshot? = null,
+    val salaryLogs: SalaryLogsSnapshot? = null,
+)
+
+@Serializable
+data class SalaryLogsSnapshot(
+    val entries: List<SalaryLogEntry>,
+    val totals: SalaryLogTotals,
+)
+
+@Serializable
+data class SalaryLogEntry(
+    val id: String,
+    val month: String,
+    val grossUsd: Double,
+    val estimatedUsd: Double,
+    val estimatedMnt: Double? = null,
+    val receivedMnt: Double? = null,
+)
+
+@Serializable
+data class SalaryLogTotals(
+    val receivedMnt: Double,
+    val averageMnt: Double? = null,
+    val months: Int,
+    val pending: Int,
 )
 
 @Serializable

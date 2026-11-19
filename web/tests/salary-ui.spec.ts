@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 import { test, expect } from "@playwright/test";
 import { fromJSON, toCrossJSON } from "seroval";
 import type { FinanceData } from "../src/modules/finance/lib/store";
+import type { SalaryLogs } from "../src/modules/spend/lib/salary-logs";
+import type { Version } from "../src/lib/storage-protocol";
 
 test("salary upgrades the Bills cache and uses buy instead of sell on desktop and mobile", async ({ page, context }) => {
   await context.addCookies([{ name: "life_session", value: createHash("sha256").update("mnt-session-v1:fixture-password").digest("hex"), url: "http://127.0.0.1:3102", httpOnly: true }]);
@@ -136,4 +138,108 @@ test("salary saves across pages and reloads, syncs to cloud, and preserves faile
   expect(cloud!.youtubeEarningsUsd).toBeNull();
   await page.reload();
   await expect(input).toHaveValue("");
+});
+
+test("Salary Logs manually save estimates and lock actual pay", async ({ page, context }) => {
+  await context.addCookies([{ name: "life_session", value: createHash("sha256").update("mnt-session-v1:fixture-password").digest("hex"), url: "http://127.0.0.1:3102", httpOnly: true }]);
+  let cloud: { data: SalaryLogs; updatedAt: string } | null = null;
+  let version: Version | null = null;
+  let rate = "3587";
+  const date = "2026-11-19";
+  const operations = new Set<string>();
+  await page.route("**/_serverFn/**", async route => {
+    const url = new URL(route.request().url());
+    const name = Buffer.from(url.pathname.split("/").pop()!, "base64url").toString();
+    const payload = route.request().postData() ?? url.searchParams.get("payload");
+    const request = payload ? fromJSON(JSON.parse(payload)) as { data: {
+      pathname?: string; value?: SalaryLogs; context?: { operationId: string; expected: Version | null; updatedAt: string };
+    } } : null;
+    let result: unknown;
+    if (name.includes("/subscriptions/lib/fx.functions")) {
+      result = { ...request?.data, fxStatus: { incomeRate: {
+        baseCurrency: "USD", quoteCurrency: "MNT", rate, rateType: "non_cash_buy",
+        provider: "golomt", rateDate: date, fetchedAt: `${date}T00:00:00Z`,
+      } } };
+    } else if (name.includes("/lib/blob.functions")) {
+      const salary = request?.data.pathname === "spend/salary-logs.json";
+      if (name.includes("getBlobStatus")) result = { configured: true, connected: true };
+      else if (name.includes("loadPlannerStateFromBlob")) result = { ok: true, envelope: null };
+      else if (name.includes("loadJsonBlob")) result = salary
+        ? { ok: true, envelope: cloud, version }
+        : { ok: true, envelope: null };
+      else if (name.includes("saveJsonBlob") && salary) {
+        const operation = request?.data.context;
+        expect(operation?.expected).toEqual(version);
+        expect(operations.has(operation!.operationId)).toBe(false);
+        operations.add(operation!.operationId);
+        cloud = { data: request!.data.value!, updatedAt: operation!.updatedAt };
+        version = { generation: "salary-logs-test", revision: operations.size };
+        result = { ok: true, value: cloud.data, updatedAt: cloud.updatedAt, version };
+      }
+    }
+    if (!result) { await route.continue(); return; }
+    await route.fulfill({ status: 200, headers: { "content-type": "application/json", "x-tss-serialized": "true" },
+      body: JSON.stringify(toCrossJSON({ result, error: undefined, context: {} })) });
+  });
+
+  await page.goto("/spend/logs");
+  const nav = page.getByRole("navigation", { name: "Spending" });
+  const links = await nav.getByRole("link").allTextContents();
+  expect(links[links.indexOf("Logs") - 1]).toBe("Salary Logs");
+  await nav.getByRole("link", { name: "Salary Logs" }).click();
+  await expect(page.getByText("No salary entries yet.")).toBeVisible();
+  expect(operations.size).toBe(0);
+
+  const dialog = page.getByRole("dialog");
+  const add = async (month: string, gross: string) => {
+    await page.getByRole("button", { name: "Add salary", exact: true }).click();
+    await dialog.getByLabel("Salary month").fill(month);
+    await dialog.getByLabel("Gross earnings (USD)").fill(gross);
+  };
+  const lock = async (month: string, received: string) => {
+    const card = page.locator('[data-slot="card"]').filter({ has: page.getByRole("heading", { name: month }) });
+    await card.getByRole("button", { name: "Record pay" }).click();
+    await expect(dialog.getByRole("button", { name: "Lock salary" })).toBeDisabled();
+    await dialog.getByLabel("Amount received (MNT)").fill(received);
+    await dialog.getByRole("button", { name: "Lock salary" }).click();
+    await expect(card.getByText("Locked", { exact: true })).toBeVisible();
+    await expect(card.getByRole("button")).toHaveCount(0);
+  };
+
+  await add("2026-10", "935");
+  await expect(dialog).toContainText("$784.75 · ₮2,814,898");
+  await dialog.getByRole("button", { name: "Add salary" }).click();
+  await expect.poll(() => operations.size).toBe(1);
+  await page.getByRole("button", { name: "Edit estimate" }).click();
+  await dialog.getByLabel("Gross earnings (USD)").fill("936");
+  await dialog.getByRole("button", { name: "Save estimate" }).click();
+  await expect.poll(() => cloud?.data.entries[0]?.grossUsd).toBe(936);
+  await lock("October 2026", "2800000.50");
+  await expect.poll(() => cloud?.data.entries[0]?.receipt?.amountMnt).toBe(2800000.5);
+  await add("2026-11", "1040");
+  await dialog.getByRole("button", { name: "Add salary" }).click();
+  await lock("November 2026", "3000000");
+  await expect.poll(() => cloud?.data.entries[1]?.receipt?.amountMnt).toBe(3000000);
+  await add("2026-12", "1000");
+  await dialog.getByRole("button", { name: "Add salary" }).click();
+  await expect.poll(() => cloud?.data.entries.length).toBe(3);
+  await expect(page.getByText("₮5,800,000.5", { exact: true })).toBeVisible();
+  await expect(page.getByText("₮2,900,000.25", { exact: true })).toBeVisible();
+  await expect(page.getByText("1 awaiting pay")).toBeVisible();
+
+  // A fresh local cache restores the locked cloud rows and the rate captured at entry.
+  await page.evaluate(() => {
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith("life:salary-logs-v1") || key === "life:bill-estimates-v1") localStorage.removeItem(key);
+    }
+  });
+  rate = "4000";
+  const savedOperations = operations.size;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await expect(page.getByText("Locked", { exact: true })).toHaveCount(2);
+  await expect(page.getByText("$785.60 · ₮2,817,947")).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Logs", exact: true })).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  expect(operations.size).toBe(savedOperations);
 });

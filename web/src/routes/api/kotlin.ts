@@ -15,6 +15,7 @@ import {
 import { loadPlannerSettings } from "@/modules/savings/lib/planner-blob";
 import { loadActionLogs } from "@/modules/spend/lib/action-log-blob";
 import { buildMobileSnapshot } from "@/modules/spend/lib/mobile-snapshot";
+import { salaryLogsSnapshot } from "@/modules/spend/lib/salary-log-blob";
 import { realtimePublicConfig } from "@/modules/spend/lib/realtime";
 import { ingestIncomingSms } from "@/modules/spend/lib/incoming-sms";
 import type { IncomingSms } from "@/modules/spend/lib/sms";
@@ -62,7 +63,7 @@ async function snapshotResponse(request: Request) {
     const timeZone = requestTimeZone(request);
     const instant = new Date();
     const now = nowInTimeZone(timeZone, instant);
-    const [spend, savings, actionLog, subscriptions, heater, fasting] =
+    const [spend, savings, actionLog, subscriptions, heater, fasting, salaryLogs] =
       await Promise.all([
         loadSpendData(),
         loadPlannerSettings(),
@@ -70,6 +71,7 @@ async function snapshotResponse(request: Request) {
         loadSubscriptionsData(),
         loadHeaterSchedule(),
         fastingSnapshot(),
+        salaryLogsSnapshot(),
       ]);
     const snapshot = buildMobileSnapshot({
       spend,
@@ -83,6 +85,7 @@ async function snapshotResponse(request: Request) {
       ...snapshot,
       heater,
       fasting,
+      salaryLogs,
       timeZone,
       calendarDate: calendarDateInTimeZone(timeZone, instant),
       realtime: realtimePublicConfig(),

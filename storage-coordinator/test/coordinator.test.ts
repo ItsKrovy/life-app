@@ -192,6 +192,45 @@ it("live mode rejects bootstrap and retries durable spend effects without repeat
   expect((await s.read()).snapshot?.revision).toBe(1);
 });
 
+it("accepts one salary lock, protects it from later changes, and retries its notification", async () => {
+  const s = stub();
+  await runInDurableObject(s, instance => {
+    Object.assign(instance, { env: { ...env, STORAGE_MODE: "live" } });
+  });
+  expect((await s.read()).snapshot).toBeNull();
+  expect(Providers.prototype.write).not.toHaveBeenCalled();
+  const effect = vi.spyOn(Providers.prototype, "effect").mockResolvedValue(undefined);
+  const draft = { id: crypto.randomUUID(), month: "2026-11", grossUsd: 935, incomeRate: null, receipt: null };
+  const salary = (expected: Snapshot | null, entries: unknown[]) => ({
+    ...request(expected, { data: { entries } }),
+    pathname: "spend/salary-logs.json",
+    source: "ui" as const,
+  });
+  const initial = (await s.commit(salary(null, [draft]))).snapshot;
+  await due(s);
+  const receipt = { amountMnt: 2_800_000.5, lockedAt: initial.updatedAt };
+  const locked = { ...draft, receipt };
+  const first = salary(initial, [locked]);
+  const competing = salary(initial, [{ ...draft, receipt: { ...receipt, amountMnt: 999 } }]);
+  const attempts = await Promise.allSettled([s.commit(first), s.commit(competing)]);
+  expect(attempts.filter(attempt => attempt.status === "fulfilled")).toHaveLength(1);
+  const winner = attempts[0].status === "fulfilled" ? first : competing;
+  const accepted = (await s.read()).snapshot!;
+  expect(accepted.payload).toEqual(winner.payload);
+  expect((await s.commit(winner)).snapshot).toEqual(accepted);
+  for (const entries of [[draft], [], [{ ...(winner.payload as { data: { entries: typeof locked[] } }).data.entries[0], month: "2026-12" }]]) {
+    await expect(Promise.resolve(s.commit(salary(accepted, entries)))).rejects.toThrow("Locked salary entries cannot be changed");
+  }
+  await expect(Promise.resolve(s.commit({ ...salary(accepted, []), deleted: true, payload: null }))).rejects.toThrow("Salary logs cannot be deleted");
+
+  effect.mockRejectedValueOnce(new Error("Temporary Pusher outage"));
+  await due(s);
+  expect((await s.status()).pending.map(job => job.provider)).toContain("effects");
+  await due(s);
+  expect((await s.status()).pending).toEqual([]);
+  expect(effect.mock.calls.filter(([snapshot]) => snapshot.operationId === winner.operationId)).toHaveLength(2);
+});
+
 it("live reads and repairs Blob first even when Supabase bootstrap settings remain", async () => {
   const s = stub();
   await runInDurableObject(s, instance => {

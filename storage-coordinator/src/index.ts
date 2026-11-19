@@ -1,4 +1,7 @@
 import { emptyFasting, validateFasting, validateFastingTransition } from "../../web/src/modules/fasting/lib/types";
+import {
+  SALARY_LOGS_PATH, emptySalaryLogs, validateSalaryLogs, validateSalaryTransition,
+} from "../../web/src/modules/spend/lib/salary-logs";
 import { DurableObject } from "cloudflare:workers";
 import { timingSafeEqual } from "node:crypto";
 import { Providers, providerFailure } from "./providers";
@@ -103,6 +106,18 @@ export class DocumentCoordinator extends DurableObject<Env> {
           validateFastingTransition(head?.deleted || !head ? emptyFasting() : validateFasting((head.payload as { data?: unknown }).data), next);
         }
       } catch (error) { throw new ProtocolError(400, error instanceof Error ? error.message : "invalid_fasting"); }
+    }
+    if (c.pathname === SALARY_LOGS_PATH && c.source !== "bootstrap") {
+      const head = this.state<Snapshot>("head");
+      try {
+        if (c.deleted) throw new Error("Salary logs cannot be deleted.");
+        const previous = !head || head.deleted
+          ? emptySalaryLogs()
+          : validateSalaryLogs((head.payload as { data?: unknown }).data);
+        validateSalaryTransition(previous, validateSalaryLogs((c.payload as { data?: unknown })?.data));
+      } catch (error) {
+        throw new ProtocolError(400, error instanceof Error ? error.message : "invalid_salary_logs");
+      }
     }
     const payload = c.pathname === "spend/logs.json" && !c.deleted && c.source !== "bootstrap"
       ? unionLogPayload(this.state<Snapshot>("head")?.payload, c.payload) : c.payload;

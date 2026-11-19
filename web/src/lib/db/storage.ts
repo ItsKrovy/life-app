@@ -4,12 +4,14 @@ import { files, documents, documentStorageControl } from "./schema";
 import { ensureSchema, getDb, isDatabaseConfigured } from "./client";
 import { coordinatorEnabled, readCoordinated, commitCoordinated, RevisionConflict, type SaveContext } from "../coordinator-client";
 import type { Version } from "../storage-protocol";
+import { SALARY_LOGS_PATH } from "@/modules/spend/lib/salary-logs";
 
 export { isDatabaseConfigured };
 
 export function isDocumentPath(pathname: string): boolean {
   return (
     pathname === "state/planner.json" ||
+    pathname === SALARY_LOGS_PATH ||
     pathname.startsWith("state/") ||
     pathname.endsWith("/data.json") ||
     pathname.endsWith("/summary.json") ||
@@ -120,6 +122,7 @@ export async function modifyDocument<T>(
   pathname: string,
   modify: (current: StoredDocument | null) => DocumentUpdate<T> | Promise<DocumentUpdate<T>>,
   source: "sms" | "system" = "system",
+  operationId?: string,
 ): Promise<T> {
   if (coordinatorEnabled()) {
     for (let attempt = 0; attempt < 5; attempt++) {
@@ -131,7 +134,7 @@ export async function modifyDocument<T>(
       try {
         await commitCoordinated({ pathname, payload: outcome.save.payload, deleted: false,
           expected: { generation: row.generation, revision: row.revision },
-          operationId: crypto.randomUUID(), updatedAt: updatedAt.toISOString(), source });
+          operationId: operationId ?? crypto.randomUUID(), updatedAt: updatedAt.toISOString(), source });
         return outcome.value;
       } catch (error) { if (!(error instanceof RevisionConflict)) throw error; }
     }
@@ -165,7 +168,7 @@ export async function modifyDocument<T>(
     }
     return outcome.value;
   });
-  if (changed) await publishDocumentChanged(pathname, crypto.randomUUID());
+  if (changed) await publishDocumentChanged(pathname, operationId ?? crypto.randomUUID());
   return result;
 }
 

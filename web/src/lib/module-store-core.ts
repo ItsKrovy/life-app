@@ -47,7 +47,7 @@ export type StorageInfo = {
 export type StoreTransport<T> = {
   status: () => Promise<BlobStatus>;
   load: () => Promise<
-    | { ok: true; envelope: { data: T; updatedAt: string } | null; version?: Version }
+    | { ok: true; envelope: { data: T; updatedAt: string } | null; version?: Version | null }
     | { ok: false; error: string; conflict?: boolean }
   >;
   save: (value: T, context?: SaveContext) => Promise<
@@ -132,7 +132,8 @@ export function createStore<T>(
   const baseKey = config.baseKey ?? `${config.localKey}:base`;
   const pendingKey = `${config.localKey}:pending`;
   const operationKey = `${config.localKey}:operation`;
-  let remoteVersion: Version | undefined;
+  // Null means a conditional store verified that the document has no head.
+  let remoteVersion: Version | null | undefined;
   async function loadRemote() {
     const result = await transport.load();
     if (result.ok) remoteVersion = result.version;
@@ -424,13 +425,14 @@ export function createStore<T>(
       const pending = pendingRaw ? JSON.parse(pendingRaw) as { value: T; context: SaveContext } : null;
       if (!pending && !opts?.skipRemoteMerge) await mergeIfRemoteChanged();
       if (pendingRemote) return;
+      if (!pending && storageInfo.status === "synced" && samePayload(readBase(), get())) return;
       // A new keystroke during the pre-save read starts another full idle wait.
       if (!opts?.immediate && generation !== saveGeneration) {
         setStorageInfo({ status: "local-only", source: "local", error: null });
         return;
       }
       const toSave = pending ? pending.value : snapshot(get());
-      const context = pending?.context ?? (remoteVersion ? {
+      const context = pending?.context ?? (remoteVersion !== undefined ? {
         operationId: crypto.randomUUID(), expected: remoteVersion, updatedAt: new Date().toISOString(),
       } : undefined);
       const revision = localRevision;

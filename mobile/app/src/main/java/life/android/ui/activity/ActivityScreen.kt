@@ -33,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -56,8 +57,10 @@ fun ActivityScreen(
     refreshing: Boolean,
     onRefresh: () -> Unit,
     onHighlightsSeen: () -> Unit,
+    hubUrl: String,
 ) {
     val colors = lifeColors
+    val uri = LocalUriHandler.current
     var query by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf("all") }
     val spend = snapshot.spend
@@ -72,6 +75,7 @@ fun ActivityScreen(
 
     var pane by rememberSaveable { mutableStateOf("expenses") }
     val transactions = when (pane) {
+        "logs", "salary" -> emptyList()
         "receipts" -> spend.transactions.filter { it.bank != null }
         else -> spend.transactions.ifEmpty { spend.expenses }
             .filter { !it.bankOnly || it.bank?.direction == "income" }
@@ -96,26 +100,38 @@ fun ActivityScreen(
         ) {
             item {
                 Text(
-                    if (pane == "logs") "Logs" else "Activity",
+                    when (pane) {
+                        "logs" -> "Logs"
+                        "salary" -> "Salary Logs"
+                        else -> "Activity"
+                    },
                     color = colors.text,
                     fontSize = 28.sp,
                     fontWeight = FontWeight.Bold,
                 )
                 Spacer(Modifier.height(4.dp))
-                Muted(
-                    if (pane == "logs") "Permanent action history"
-                    else "${transactions.size} transactions · newest first",
-                )
+                if (pane != "salary") {
+                    Muted(
+                        if (pane == "logs") "Permanent action history"
+                        else "${transactions.size} transactions · newest first",
+                    )
+                }
                 Spacer(Modifier.height(12.dp))
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Chip("Transactions", pane == "expenses") { pane = "expenses" }
                     Chip("Bank receipts", pane == "receipts") { pane = "receipts" }
+                    Chip("Salary Logs", pane == "salary") { pane = "salary" }
                     Chip("Logs", pane == "logs") { pane = "logs" }
                 }
                 Spacer(Modifier.height(12.dp))
             }
             if (pane == "logs") {
                 logsItems(snapshot)
+                item { Spacer(Modifier.height(28.dp)) }
+                return@LazyColumn
+            }
+            if (pane == "salary") {
+                salaryLogItems(snapshot.salaryLogs) { uri.openUri(hubUrl.trimEnd('/') + "/spend/salary-logs") }
                 item { Spacer(Modifier.height(28.dp)) }
                 return@LazyColumn
             }

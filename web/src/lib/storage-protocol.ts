@@ -1,5 +1,8 @@
+import { SALARY_LOGS_PATH } from "../modules/spend/lib/salary-logs";
+
 export const DOCUMENT_PATHS = new Set([
   "spend/data.json", "spend/summary.json", "spend/logs.json",
+  SALARY_LOGS_PATH,
   "gaming/data.json",
   "state/planner.json", "subscriptions/data.json", "status/data.json", "korean/data.json", "movies/data.json", "finance/data.json", "notes/data.json", "fasting/data.json", "desktop/data.json",
 ]);

@@ -7,6 +7,7 @@ import { fastingStore } from "@/modules/fasting/lib/store";
 import { gamingStore } from "@/modules/gaming/lib/store";
 import { summaryStore } from "@/modules/spend/lib/summary-store";
 import { actionLogStore } from "@/modules/spend/lib/action-log-store";
+import { salaryLogStore } from "@/modules/spend/lib/salary-log-store";
 import { subscriptionsStore } from "@/modules/subscriptions/lib/store";
 import { subscribeStorageInfo, getStorageInfo, getServerStorageInfo, refreshCloudSync } from "@/modules/savings/lib/planner-store";
 
@@ -23,6 +24,9 @@ export function ModuleDataBoundary({ module, segment, compact, children }: {
   compact?: boolean;
   children: ReactNode;
 }) {
+  if (module === "spend" && segment === "salary-logs") {
+    return <DataBoundary source={salaryLogStore} label="Loading salary logs…" layout="list">{children}</DataBoundary>;
+  }
   const source = module === "spend" ? spendStore : module === "savings" ? savingsSource : module === "subscriptions" ? subscriptionsStore : module === "notes" ? notesStore : module === "movies" ? movieStore : module === "fasting" ? fastingStore : module === "gaming" ? gamingStore : null;
   if (!source) return children;
   const secondary = module === "spend" && segment === "summary" ? summaryStore : module === "spend" && segment === "logs" ? actionLogStore : null;

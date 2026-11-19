@@ -10,6 +10,8 @@ on:
       - "web/src/lib/storage-protocol.ts"
       # Bundled by storage-coordinator/src/index.ts; deploy validation changes too.
       - "web/src/modules/fasting/lib/types.ts"
+      - "web/src/modules/spend/lib/salary-logs.ts"
+      - "web/src/modules/finance/lib/salary.ts"
       - ".github/workflows/storage-coordinator-deploy.yml"
 
 permissions:

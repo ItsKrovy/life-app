@@ -19,6 +19,7 @@ import {
   type PlannerSettings,
 } from "@/modules/savings/lib/defaults";
 import { SPEND_BLOB_PATH, SPEND_LOGS_PATH } from "@/modules/spend/lib/paths";
+import { SALARY_LOGS_PATH } from "@/modules/spend/lib/salary-logs";
 
 export type BlobFileMeta = {
   url: string;
@@ -326,13 +327,17 @@ export const loadJsonBlob = createServerFn({
     async ({
       data,
     }): Promise<
-      | { ok: true; envelope: JsonEnvelope | null; source: "blob"; version?: Version }
+      | { ok: true; envelope: JsonEnvelope | null; source: "blob"; version?: Version | null }
       | { ok: false; error: string; configured: boolean }
     > => {
       if (!documentsConfigured()) {
         return { ok: false, error: "Database not configured", configured: false };
       }
       try {
+        if (data.pathname === SALARY_LOGS_PATH) {
+          const { loadSalaryLogs } = await import("@/modules/spend/lib/salary-log-blob");
+          return { ok: true, source: "blob", ...await loadSalaryLogs() };
+        }
         const row = await loadDocumentState(data.pathname);
         if (!row) {
           return { ok: true, envelope: null, source: "blob" };
@@ -374,6 +379,10 @@ export const saveJsonBlob = createServerFn({
             payload: { updatedAt: data.context.updatedAt, data: data.value }, deleted: false, source: "ui" });
           return { ok: true, updatedAt: accepted.updatedAt, value: parseEnvelope(accepted.payload)?.data,
             version: { generation: accepted.generation, revision: accepted.revision } };
+        }
+        if (data.pathname === SALARY_LOGS_PATH) {
+          const { saveLegacySalaryLogs } = await import("@/modules/spend/lib/salary-log-blob");
+          return { ok: true, ...await saveLegacySalaryLogs(data.value, data.context) };
         }
         const updatedAt = new Date();
         let valueToSave = data.value;

@@ -3,6 +3,7 @@ import type { LifeModule } from "@/modules/types";
 import { SpendPage } from "@/modules/spend/page";
 import { SpendWidget } from "@/modules/spend/widget";
 import { actionLogStore } from "@/modules/spend/lib/action-log-store";
+import { salaryLogStore } from "@/modules/spend/lib/salary-log-store";
 import { spendStore } from "@/modules/spend/lib/store";
 import { summaryStore } from "@/modules/spend/lib/summary-store";
 
@@ -21,5 +22,6 @@ export const spendModule: LifeModule = {
       spendStore.hydrate(),
       summaryStore.hydrate(),
       actionLogStore.hydrate(),
+      salaryLogStore.hydrate(),
     ]).then(() => undefined),
 };

@@ -3999,7 +3999,7 @@ html.dark .v2-balance-hero {
     flex-wrap: wrap;
   }
   .spend-module .v2-subnav {
-    gap: 21px;
+    gap: clamp(12px, 3vw, 21px);
     margin-bottom: 24px;
   }
   .spend-module .v2-subnav-link {
