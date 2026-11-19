@@ -1,4 +1,4 @@
-import { generateJsonResponse } from "@/lib/ai-response";
+import { APP_AI_SETTINGS, generateJsonResponse } from "@/lib/ai-response";
 import type { SavingsRecommendationInput } from "./cycle-plan";
 import {
   isSavingsAmount,
@@ -24,10 +24,7 @@ export function savingsRecommendationRequest(
     "Give a brief reason for each amount and a concise summary explaining the main estimate or tradeoff. Provide one specific split rather than options. Return only the requested JSON.",
   ].join(" ");
   return {
-    model: "gpt-6.2-astra",
-    store: false,
-    service_tier: "default",
-    max_output_tokens: 6000,
+    ...APP_AI_SETTINGS,
     input: [
       { role: "developer", content: instructions },
       {

@@ -1,3 +1,4 @@
+import { APP_AI_SETTINGS } from "@/lib/ai-response";
 import { calculateReport } from "./calculate";
 import { generateOverview } from "./ai";
 import { generateBudgetedOverview } from "./budget";
@@ -34,7 +35,8 @@ export async function processReport(repository: Pick<ReportRepository, "claim" |
     if (!run.rendered) {
       if (!run.overview) {
         try {
-          const result = await deps.generate(run.facts!, run.model, run.language);
+          run.model = APP_AI_SETTINGS.model;
+          const result = await deps.generate(run.facts!, run.language);
           run.overview = result.overview; run.usage = result.usage;
         } catch (error) {
           if (deps.now().getTime() - Date.parse(run.createdAt) < AI_FALLBACK_MS) throw error instanceof Error && /^ai_[a-z_0-9]+$/.test(error.message) ? error : new Error("ai_generation_failed");

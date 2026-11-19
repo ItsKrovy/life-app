@@ -14,7 +14,7 @@ const period = reportPeriod(process.argv.includes("--manual") ? "manual" : "sche
 const output = resolve(".finance-report-preview");
 try {
   const facts = calculateReport(await readReportSources(), period, now);
-  const ai = process.argv.includes("--ai") ? await generateBudgetedOverview(facts, config.model, config.language) : null;
+  const ai = process.argv.includes("--ai") ? await generateBudgetedOverview(facts, config.language) : null;
   const report = renderReport(facts, ai?.overview ?? null);
   await mkdir(output, { recursive: true, mode: 0o700 });
   for (const [name, contents] of [["report.html", report.html], ["report.txt", report.text], ["facts.json", JSON.stringify(facts, null, 2)], ["usage.json", JSON.stringify(ai?.usage ?? {}, null, 2)]]) {

@@ -1,3 +1,11 @@
+export const APP_AI_SETTINGS = {
+  model: "gpt-6.2-sol",
+  reasoning: { effort: "xhigh" },
+  service_tier: "default",
+  max_output_tokens: 25_000,
+  store: false,
+} as const;
+
 /** Shared Responses transport for finance reports and savings recommendations. */
 export async function generateJsonResponse(
   request: { model: string; [key: string]: unknown },

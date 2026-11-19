@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type postgres from "postgres";
+import { APP_AI_SETTINGS } from "@/lib/ai-response";
 import { ensureSchema, getSql } from "../db/client";
 import { latestCompletedWeek, reportPeriod, shiftDate } from "./periods";
 import { claimable, LEASE_MS, terminal } from "./policy";
@@ -15,7 +16,7 @@ export function newReport(config: ReportConfig, kind: ReportRun["kind"], now: Da
   return {
     id: randomUUID(), kind, recipient: config.recipient, sender: config.sender, revision: 1,
     dedupeKey: kind === "manual" ? `manual/${requestId}` : `scheduled/${period.start}`,
-    period, model: config.model, language: config.language, promptVersion: PROMPT_VERSION,
+    period, model: APP_AI_SETTINGS.model, language: config.language, promptVersion: PROMPT_VERSION,
     facts: null, factsHash: null, overview: null, usage: null, rendered: null,
     generationStatus: "pending", deliveryStatus: "pending", attempts: 0,
     leaseToken: null, leaseUntil: null, nextAttemptAt: null, providerEmailId: null,

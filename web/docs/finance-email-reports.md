@@ -21,7 +21,6 @@ FINANCE_REPORT_TIMEZONE=Asia/Ulaanbaatar
 FINANCE_REPORT_LANGUAGE=English
 FINANCE_REPORT_COMPARE_POLICY=ordinal-weekday
 FINANCE_REPORT_RETENTION_DAYS=90
-FINANCE_REPORT_MODEL=gpt-6-astra
 FINANCE_REPORT_MONTHLY_BUDGET_USD=5
 OPENAI_API_KEY=<existing production secret>
 RESEND_API_KEY=<existing-account secret>
@@ -29,9 +28,9 @@ RESEND_WEBHOOK_SECRET=<signing secret>
 CRON_SECRET=<same value as X_CRON_SECRET when that legacy variable exists>
 ```
 
-The user selected GPT-6 Astra with high reasoning effort and a $5 monthly AI budget. Requests use Standard processing and a 6,000-token total output allowance, including reasoning. The model supports Responses and structured output ([OpenAI model documentation](https://developers.openai.com/api/docs/models/gpt-6-astra)). The schema permits only known scalar metric tokens and evidence IDs, and application code inserts authoritative amounts. Requests use `store: false` and a compact allowlist of aggregate evidence; no account numbers, raw SMS or merchant notes are sent to AI. `store: false` does not override provider abuse-monitoring retention.
+Finance reports use GPT-6.2 Sol with `xhigh` reasoning effort, Standard processing, and a 25,000-token allowance for reasoning and output combined. Model selection is shared with savings recommendations. The schema permits only known scalar metric tokens and evidence IDs, and application code inserts authoritative amounts. Requests use `store: false` and send an allowlist of aggregate evidence. Provider abuse-monitoring retention still applies. [OpenAI model documentation](https://developers.openai.com/api/docs/models/gpt-6.2-sol)
 
-Every production AI call, including previews, manual requests and retries, first reserves a conservative upper estimate in `finance_report_ai_usage` under a monthly database lock. Completed calls release unused reservation and record token usage. The guard uses an input ceiling of $25/M (covering listed Astra input/cache-write classes) and $50/M output, verified 2026-11-07, deliberately overestimating ordinary Standard input costs. The configured limit defaults to $5 per UTC calendar month. Failed requests with confirmed API rejection release their reservation; uncertain calls retain it. This is a feature-specific guard based on recorded usage and these pricing assumptions, not a cap on other OpenAI projects or account charges. If the budget is reached, no cheaper model is substituted; normal factual-only fallback/recovery applies. Review the pricing assumptions if provider rates change. Protected status includes spending/reservation totals. Operational storage failures retain reservations conservatively.
+Every production finance-report AI call, including previews, manual requests and retries, first reserves a conservative upper estimate in `finance_report_ai_usage` under a monthly database lock. Completed calls release the unused reservation and record token usage. The guard uses the long-context Standard ceilings of $10 per million input tokens (including cache writes) and $15 per million output tokens. The configured limit defaults to $5 per UTC calendar month. Confirmed API rejections release the reservation, and uncertain calls and storage failures retain it. The normal factual-only fallback applies when the budget is reached. Review the pricing assumptions if provider rates change. Protected status includes spending and reservation totals. [OpenAI pricing](https://developers.openai.com/api/docs/pricing)
 
 Keep `FINANCE_REPORTS_SCHEDULED_ENABLED=false` during the first manual inbox test. `FINANCE_REPORTS_ENABLED` defaults to false, and non-production Vercel deployments always disable delivery. Ordinary local previews do not call AI or send email. Domain verification is required in Resend. The webhook URL is `https://glpzghoo.space/api/reports/webhook`, subscribed to `email.sent`, `email.delivered`, `email.bounced`, and `email.failed`.
 

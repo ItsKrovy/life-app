@@ -139,7 +139,7 @@ export async function previewReport(request: Request): Promise<Response> {
     const period = reportPeriod(body.kind === "manual" ? "manual" : "scheduled", now, config.timezone);
     const facts = calculateReport(await readReportSources(), period, now);
     // Deterministic preview costs no API calls and writes no job or finance document.
-    const ai = body.withAi === true ? await generateBudgetedOverview(facts, config.model, config.language) : null;
+    const ai = body.withAi === true ? await generateBudgetedOverview(facts, config.language) : null;
     const rendered = renderReport(facts, ai?.overview ?? null);
     return reportJson({ facts, usage: ai?.usage ?? null, ...rendered });
   } catch (error) { return failure(error); }

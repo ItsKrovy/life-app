@@ -1,12 +1,13 @@
 import { randomUUID } from "node:crypto";
 import type postgres from "postgres";
+import { APP_AI_SETTINGS } from "@/lib/ai-response";
 import { ensureSchema, getSql } from "../db/client";
-import { generateOverview, MAX_AI_OUTPUT_TOKENS, overviewRequest } from "./ai";
+import { generateOverview, overviewRequest } from "./ai";
 import type { ReportFacts } from "./types";
 
-// Microdollars avoid rounding away small requests. Use an input ceiling of
-// $25/M, covering Astra's listed input/cache-write classes, and $50/M output.
-const INPUT_MICROS = 25, OUTPUT_MICROS = 50;
+// Sol's long-context Standard rates cap input (including 12-hour cache writes)
+// at $10/M and output at $15/M. One microdollar per token equals $1/M.
+const INPUT_MICROS = 10, OUTPUT_MICROS = 15;
 export const aiBudgetLimit = () => {
   const dollars = Number(process.env.FINANCE_REPORT_MONTHLY_BUDGET_USD ?? 5);
   if (!Number.isFinite(dollars) || dollars < 0 || dollars > 1000) throw new Error("ai_invalid_budget");
@@ -20,7 +21,7 @@ export const usageEstimate = (usage: Record<string, number>) => {
 export class AiBudgetLedger {
   constructor(private sql: ReturnType<typeof postgres>, private ready: () => Promise<void> = async () => {}) {}
   async reserve(model: string, amount: number, limit = aiBudgetLimit(), now = new Date()): Promise<string> {
-    if (model !== "gpt-6-astra") throw new Error("ai_budget_model_unpriced");
+    if (model !== APP_AI_SETTINGS.model) throw new Error("ai_budget_model_unpriced");
     if (!Number.isSafeInteger(amount) || amount < 0) throw new Error("ai_invalid_budget_reservation");
     await this.ready();
     const month = now.toISOString().slice(0, 7), id = randomUUID();
@@ -46,16 +47,16 @@ export class AiBudgetLedger {
 
 export const aiBudgetLedger = () => new AiBudgetLedger(getSql(), ensureSchema);
 
-export async function generateBudgetedOverview(facts: ReportFacts, model: string, language: string) {
+export async function generateBudgetedOverview(facts: ReportFacts, language: string) {
   if (!process.env.OPENAI_API_KEY?.trim()) throw new Error("ai_not_configured");
-  const request = overviewRequest(facts, model, language);
+  const request = overviewRequest(facts, language);
   // UTF-8 bytes bound possible input tokens conservatively. Additional fixed
   // overhead covers message framing. The output limit includes reasoning tokens.
-  const reserve = (Buffer.byteLength(JSON.stringify(request), "utf8") + 2048) * INPUT_MICROS + MAX_AI_OUTPUT_TOKENS * OUTPUT_MICROS;
-  const ledger = aiBudgetLedger(), id = await ledger.reserve(model, reserve);
+  const reserve = (Buffer.byteLength(JSON.stringify(request), "utf8") + 2048) * INPUT_MICROS + request.max_output_tokens * OUTPUT_MICROS;
+  const ledger = aiBudgetLedger(), id = await ledger.reserve(request.model, reserve);
   let usage: Record<string, number> | null = null;
   try {
-    const result = await generateOverview(facts, model, language, fetch, value => { usage = value; });
+    const result = await generateOverview(facts, language, fetch, value => { usage = value; });
     const estimate = usageEstimate(result.usage);
     await ledger.settle(id, estimate, result.usage);
     return { ...result, usage: { ...result.usage, conservative_cost_micros: estimate } };

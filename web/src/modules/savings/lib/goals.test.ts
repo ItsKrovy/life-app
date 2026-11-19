@@ -88,7 +88,8 @@ test("request only planning aggregates from the existing AI service and reject u
     (amount: number, accountId = account.id, livingCosts = 1_000_000): typeof fetch =>
     async (_url, init) => {
       const request = JSON.parse(init?.body as string);
-      assert.equal(request.model, "gpt-6.2-astra");
+      assert.equal(request.model, "gpt-6.2-sol");
+      assert.equal(request.reasoning.effort, "xhigh");
       assert.equal(request.store, false);
       assert.equal(request.text.format.strict, true);
       assert.deepEqual(request.input.map((message: { role: string }) => message.role), ["developer", "user"]);
