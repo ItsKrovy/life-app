@@ -82,8 +82,8 @@ Deploy the matching web backend before the coordinator so the generalized effect
 handler is ready. Old clients may continue their existing refresh schedules until
 rebuilt/reloaded. See [client-sync.md](../web/docs/client-sync.md).
 
-See [architecture](../web/docs/storage-architecture.md) for the original design
-and [todo.md](../todo.md) for rollout gates still requiring production evidence..
+See [storage architecture](../web/docs/storage-architecture.md) for the original
+design and rollout gates still requiring production evidence.
 
 ## Blob alone reports offline
 

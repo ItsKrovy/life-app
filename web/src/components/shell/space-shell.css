@@ -49,13 +49,16 @@
 .sidebar-collapsed .v2-nav-label { height: 1px; margin-inline: 8px; background: var(--border); font-size: 0; }
 .sidebar-collapsed .space-sidebar-bottom { justify-content: center; padding-inline: 0; }
 .space-command { max-width: min(540px, calc(100% - 2rem)); }
+.space-search-command { display: flex; flex-direction: column; gap: 12px; }
 .space-search-input { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--input); border-radius: var(--radius-md); background: var(--background); color: var(--muted-foreground); }
 .space-search-input input { min-width: 0; width: 100%; border: 0; outline: none; background: transparent; color: var(--foreground); font-size: 14px; }
 .space-search-input:focus-within { outline: 2px solid var(--ring); outline-offset: 2px; }
 .space-search-input input:focus-visible { outline: none; }
-.space-search-results { display: flex; flex-direction: column; gap: 2px; max-height: 45dvh; overflow-y: auto; }
+.space-search-results { max-height: 45dvh; }
+.space-search-results [cmdk-list-sizer] { display: flex; flex-direction: column; gap: 2px; }
 .space-search-result { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 10px 12px; border-radius: var(--radius-md); color: var(--muted-foreground); }
 .space-search-result:hover, .space-search-result:focus-visible { background: var(--accent); color: var(--accent-foreground); }
+.space-search-result > svg { flex-shrink: 0; }
 .space-search-result > span { flex: 1; }
 .space-search-result strong { display: block; color: var(--foreground); font-size: 13px; font-weight: 500; }
 .space-search-result small { display: block; margin-top: 3px; font-size: 11px; }
@@ -117,6 +120,8 @@
   .v2-breadcrumb > span, .v2-breadcrumb > svg { display: none; }
   .v2-breadcrumb { font-size: 13px; }
   .space-topbar-divider { margin-inline: 2px; }
+  .space-search-trigger { justify-content: center; width: 44px; min-height: 44px; }
+  .space-search-input input { font-size: 16px; }
   .v2-main { padding: 20px 16px calc(100px + env(safe-area-inset-bottom)); }
   .v2-mobile-nav { position: fixed; inset: auto 0 0; z-index: 40; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 8px 12px max(8px, env(safe-area-inset-bottom)); border-top: 1px solid var(--border); background: var(--background); }
   .v2-mobile-nav .v2-nav-link { flex-direction: column; justify-content: center; gap: 4px; min-height: 48px; padding: 6px; font-size: 10px; }

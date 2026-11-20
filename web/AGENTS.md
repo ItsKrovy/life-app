@@ -60,10 +60,28 @@ Do not import `setPlannerSettings` from other modules.
 ## UI
 
 - Hub chrome (nav, theme, login) lives in `src/components/shell/`.
-- Use shadcn/ui for new UI and when implementing or replacing existing components.
-  Reuse the shared primitives in `src/components/ui/`; add missing shadcn components
-  using the project's `components.json` configuration. Prefer their accessible
-  dialog, menu, form, and focus-management patterns over custom implementations.
+- Use shadcn/ui for new and replacement UI. Reuse `src/components/ui/` and use
+  the `radix-nova` preset in `components.json` for new shadcn components. Keep
+  Radix for established primitives and use Base UI for new interactions where
+  it fills a gap. Use one primitive implementation per interaction.
+  [shadcn/ui](https://ui.shadcn.com) · [Radix](https://www.radix-ui.com) · [Base UI](https://base-ui.com)
+- Consult pick-ui-library when selecting a library for a new UI interaction.
+  Use cmdk for command palettes, Sonner for transient action feedback, and
+  NumberFlow for display-only number transitions. Keep validation, errors
+  requiring action, and sync status visible in context. Preserve number
+  formatting and reduced-motion behavior.
+  [pick-ui-library](https://github.com/emilkowalski/skills/tree/main/skills/pick-ui-library) · [cmdk](https://cmdk.paco.me) · [Sonner](https://sonner.emilkowal.ski) · [NumberFlow](https://number-flow.barvian.me)
+- Use a shadcn/Radix sheet for a simple panel and consider Base UI Drawer for
+  gesture-driven sheets. Vaul's maintainer describes it as unmaintained.
+  Use it as a drawer reference and check its status before adopting it.
+  [Base UI Drawer](https://base-ui.com/react/components/drawer) · [Vaul](https://vaul.emilkowal.ski) · [Vaul maintenance status](https://github.com/emilkowalski/vaul)
+- Consult component catalogs when an interaction or visual pattern needs a
+  reference. Review the selected component's source, license, and dependencies.
+  Adapt it to Life's tokens, keyboard behavior, and reduced-motion settings.
+  Add dependencies with the feature that uses them.
+  [Beautiful UI](https://beautiful-ui.dev) · [RareUI](https://rareui.in) · [Magic UI](https://magicui.design) · [Aceternity UI](https://ui.aceternity.com) · [21st.dev](https://21st.dev)
+- Check light and dark themes, narrow layouts, keyboard and touch, and SSR
+  hydration for changed interactions. [UI backlog](../todo.md)
 - Spend still uses its own CSS under `.spend-module`. New modules should use Tailwind like savings.
 - Home cards come from `module.Widget`. Keep widgets small and read-only.
 - Use `<Link>` from `@tanstack/react-router`. Never interpolate params into `to`.
