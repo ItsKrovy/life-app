@@ -14,22 +14,22 @@ export const spaceDestinations: { id: string; title: string; description: string
   { id: "gaming", title: "Gaming", description: "Rise of Kingdoms commanders, gear, and speedups", group: "Utilities", icon: Gamepad2 },
 ];
 
-export function SpaceNavigation({ collapsed = false, onNavigate }: { collapsed?: boolean; onNavigate?: () => void }) {
+export function SpaceNavigation({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const current = pathname.split("/")[1];
   return <nav aria-label="Your spaces" className="space-navigation">
-    <Link to="/" className={cn("v2-nav-link", pathname === "/" && "active")} aria-current={pathname === "/" ? "page" : undefined} title={collapsed ? "Overview" : undefined} onClick={onNavigate}>
-      <Home size={18} /><span className="space-nav-label">Overview</span>
+    <Link to="/" className={cn("v2-nav-link", pathname === "/" && "active")} aria-current={pathname === "/" ? "page" : undefined} onClick={onNavigate}>
+      <Home size={18} aria-hidden="true" /><span>Today</span>
     </Link>
-    {["Finance", "Utilities"].map(group => <div className="space-nav-group" key={group}>
+    {["Finance", "Personal", "Utilities"].map(group => <div className="space-nav-group" key={group}>
       <p className="v2-nav-label">{group}</p>
       {spaceDestinations.filter(item => item.group === group).map(item => {
         const active = current === item.id || (item.id === "finance" && current === "spend");
-        return <Link key={item.id} to="/$module" params={{ module: item.id }} onClick={onNavigate} title={collapsed ? item.title : undefined} className={cn("v2-nav-link", active && "active")} aria-current={active ? "page" : undefined}>
-          <item.icon size={18} /><span className="space-nav-label">{item.title}</span>{active && <span className="nav-active-dot" />}
+        return <Link key={item.id} to="/$module" params={{ module: item.id }} onClick={onNavigate} className={cn("v2-nav-link", active && "active")} aria-current={active ? "page" : undefined}>
+          <item.icon size={18} aria-hidden="true" /><span>{item.title}</span>{active && <span className="nav-active-dot" />}
         </Link>;
       })}
     </div>)}
-    <Link to="/$module/$" params={{ module: "spend", _splat: "settings" }} onClick={onNavigate} className="v2-nav-link space-settings" title={collapsed ? "Settings" : undefined}><Settings size={18} /><span className="space-nav-label">Settings</span></Link>
+    <Link to="/$module/$" params={{ module: "spend", _splat: "settings" }} onClick={onNavigate} className="v2-nav-link space-settings"><Settings size={18} aria-hidden="true" /><span>Settings</span></Link>
   </nav>;
 }

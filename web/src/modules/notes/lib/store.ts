@@ -11,6 +11,21 @@ export const notesStore = createModuleStore({
   getUpdatedAt: (data) => data.updatedAt,
 });
 
+export function canCreateNote(status: ReturnType<typeof notesStore.getStorage>["status"]) {
+  return status !== "conflict" && status !== "boot" && status !== "loading";
+}
+
+export function createNote(): string | null {
+  if (!canCreateNote(notesStore.getStorage().status)) return null;
+  const id = crypto.randomUUID();
+  notesStore.set(current => ({
+    ...current,
+    updatedAt: new Date().toISOString(),
+    notes: [{ id, title: "", body: "", currency: "MNT", items: [] }, ...current.notes],
+  }));
+  return id;
+}
+
 export function updateNote(id: string, update: (note: Note) => Note) {
   notesStore.set((data) => ({
     ...data,

@@ -1,16 +1,14 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useState, useSyncExternalStore } from "react";
+import { canCreateNote, createNote, notesStore } from "@/modules/notes/lib/store";
 import { format } from "date-fns";
-import { Plus, ArrowUpRight, NotebookPen, Clapperboard } from "lucide-react";
+import { ArrowRight, ArrowUpRight, NotebookPen, Plus } from "lucide-react";
 import { AddExpenseDialog } from "@/modules/spend/components/AddExpenseDialog";
-import { ModuleDataBoundary } from "./module-data-boundary";
-import { FastingWidget } from "@/modules/fasting/widget";
-import { NotesWidget } from "@/modules/notes/widget";
-import { MoviesWidget } from "@/modules/movies/widget";
-import { KoreanWidget } from "@/modules/korean/widget";
-import { FinanceCard } from "@/modules/finance/widget";
 import { SavingsReminders } from "@/modules/spend/components/SavingsReminders";
-import { Button } from "@/components/ui/button";
+import { WeatherIndicator } from "@/modules/status/weather";
+import { WEATHER_LOCATION } from "@/modules/status/lib/weather";
+import { ModuleDataBoundary } from "./module-data-boundary";
+import { BillsAttention, CinemaRow, FastingRow, LiveDayline, SpendingRoom } from "./daybook-overview";
 
 // The server cannot know the browser's clock or timezone. Use the same neutral
 // text for SSR and hydration, then subscribe to the browser's local minute.
@@ -27,59 +25,50 @@ const subscribeLocalMinute = (listener: () => void) => {
   };
 };
 
-function HomeGreeting() {
-  const minute = useSyncExternalStore(
-    subscribeLocalMinute,
-    getLocalMinute,
-    getServerMinute,
-  );
-  const now = minute === null ? null : new Date(minute * 60_000);
-  const hello =
-    now === null
-      ? "Welcome back."
-      : now.getHours() < 12
-        ? "Good morning."
-        : now.getHours() < 18
-          ? "Good afternoon."
-          : "Good evening.";
-  return (
-    <div>
-      <p className="v2-eyebrow">
-        {now ? `${format(now, "EEEE, MMMM d")} · ` : ""}YOUR DAILY RESET
-      </p>
-      <h1>{hello}</h1>
-      <p className="home-subtitle">A little clarity for your day. Here&apos;s where things stand.</p>
-    </div>
-  );
-}
-
 export function HomeHub() {
+  const minute = useSyncExternalStore(subscribeLocalMinute, getLocalMinute, getServerMinute);
+  const now = minute === null ? null : new Date(minute * 60_000);
   const [expenseOpen, setExpenseOpen] = useState(false);
+  const notesStorage = useSyncExternalStore(notesStore.subscribeStorage, notesStore.getStorage, notesStore.getServerStorage);
+  const navigate = useNavigate();
+  function writeNote() {
+    const id = createNote();
+    if (id) void navigate({ to: "/$module/$", params: { module: "notes", _splat: id } });
+  }
+
   return (
-    <div className="v2-home">
-      <header className="life-page-header">
-        <HomeGreeting />
-        <Button type="button" size="lg" onClick={() => setExpenseOpen(true)}><Plus size={17} />Add expense</Button>
-      </header>
-      <SavingsReminders />
-      <div className="v2-section-title">
+    <div className="daybook-home">
+      <header className="today-title">
         <div>
-          <p className="v2-eyebrow">YOUR DAILY OVERVIEW</p>
-          <h2>Everything in its place.</h2>
+          <p className="daybook-eyebrow"><span>01</span><i /> The Daybook</p>
+          <h1>Today<em>.</em></h1>
+          <p className="daybook-date">{now ? <time dateTime={format(now, "yyyy-MM-dd")}>{format(now, "EEEE, d MMMM yyyy")}</time> : "Your daily briefing"}</p>
         </div>
-        <span>Your money. Your time. Your space.</span>
+        <div className="weather-stamp"><b>{WEATHER_LOCATION}</b><WeatherIndicator /></div>
+      </header>
+      <LiveDayline now={now} />
+      <div className="brief-grid">
+        <section aria-labelledby="spending-room">
+          <div className="section-top"><h2 id="spending-room">Spending room</h2><Link to="/$module" params={{ module: "finance" }} className="daybook-text-link">Open Money<ArrowRight size={15} aria-hidden="true" /></Link></div>
+          <ModuleDataBoundary module="spend" compact><ModuleDataBoundary module="subscriptions" compact><SpendingRoom now={now} /></ModuleDataBoundary></ModuleDataBoundary>
+        </section>
+        <section aria-label="Needs attention"><ModuleDataBoundary module="subscriptions" compact><BillsAttention now={now} /></ModuleDataBoundary></section>
+        <section aria-labelledby="tracking">
+          <div className="section-top"><h2 id="tracking">In progress</h2><span className="daybook-eyebrow">Tracking</span></div>
+          <div className="attention-list">
+            <ModuleDataBoundary module="fasting" compact><FastingRow now={now} /></ModuleDataBoundary>
+            <ModuleDataBoundary module="movies" compact><CinemaRow /></ModuleDataBoundary>
+          </div>
+        </section>
+        <section aria-labelledby="quick-capture">
+          <div className="section-top"><h2 id="quick-capture">Quick capture</h2></div>
+          <div className="attention-list">
+            <button className="capture-row" type="button" onClick={() => setExpenseOpen(true)}><Plus size={17} aria-hidden="true" /><span>Add expense</span><ArrowUpRight size={15} aria-hidden="true" /></button>
+            <button className="capture-row" type="button" disabled={!canCreateNote(notesStorage.status)} onClick={writeNote}><NotebookPen size={17} aria-hidden="true" /><span>Write a note</span><ArrowUpRight size={15} aria-hidden="true" /></button>
+          </div>
+        </section>
       </div>
-      <section className="home-dashboard" aria-label="Your daily overview">
-        <FinanceCard />
-        <article className="home-personal-card"><ModuleDataBoundary module="fasting" compact><FastingWidget /></ModuleDataBoundary><Link to="/$module" params={{ module: "fasting" }} className="home-card-footer">Your daily rhythm<ArrowUpRight size={15} /></Link></article>
-        <article className="home-personal-card"><ModuleDataBoundary module="korean" compact><KoreanWidget /></ModuleDataBoundary></article>
-        {([{ id: "movies", title: "Watchlist", description: "A little time to unwind", icon: Clapperboard, Widget: MoviesWidget }, { id: "notes", title: "Notes & thoughts", description: "Make room for what matters", icon: NotebookPen, Widget: NotesWidget }]).map(({ id, title, description, icon: Icon, Widget }) => <article className="home-personal-card" key={id}>
-          <header><span><Icon size={19} /></span><Link to="/$module" params={{ module: id }} aria-label={`Open ${title}`}><ArrowUpRight size={17} /></Link></header>
-          <div><h3>{title}</h3><p className="home-card-description">{description}</p></div>
-          <div className="home-widget-content"><ModuleDataBoundary module={id} compact><Widget /></ModuleDataBoundary></div>
-          <Link to="/$module" params={{ module: id }} className="home-card-footer">{id === "movies" ? "Explore your watchlist" : "Open your notebook"}<ArrowUpRight size={15} /></Link>
-        </article>)}
-      </section>
+      <SavingsReminders />
       {expenseOpen && <ModuleDataBoundary module="spend"><AddExpenseDialog open={expenseOpen} onOpenChange={setExpenseOpen} /></ModuleDataBoundary>}
     </div>
   );

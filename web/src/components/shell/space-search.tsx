@@ -21,7 +21,7 @@ export function SpaceSearch() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
   return <Dialog open={open} onOpenChange={changeOpen}>
-    <DialogTrigger asChild><button className="space-search-trigger" aria-label="Search your spaces"><Search size={16} /><span>Jump to a space…</span><kbd>⌘ K</kbd></button></DialogTrigger>
+    <DialogTrigger asChild><button type="button" className="space-search-trigger" aria-label="Search your spaces" aria-keyshortcuts="Meta+K Control+K"><Search size={16} aria-hidden="true" /><span>Find</span><kbd>⌘ K</kbd></button></DialogTrigger>
     <DialogContent className="space-command" onOpenAutoFocus={event => { event.preventDefault(); inputRef.current?.focus(); }}>
       <DialogTitle>Where would you like to go?</DialogTitle>
       <DialogDescription>Search your spaces. Use arrow keys to move and Enter to open.</DialogDescription>

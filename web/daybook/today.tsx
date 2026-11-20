@@ -1,28 +1,9 @@
-import { useState, type CSSProperties } from 'react'
-import { ArrowRight, ArrowUpRight, Clock3, CloudSun, Dot, NotebookPen, Plus, ReceiptText, Smartphone, Wallet, Zap } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, Clock3, CloudSun, NotebookPen, Plus, ReceiptText, Smartphone, Wallet, Zap } from 'lucide-react'
+import { Dayline } from './dayline'
 import { allowance, balance, bills, clockMinute, duration, fastEnd, films, mnt, time, todaySpent, type Fast, type FilmStates, type Transaction } from './model'
 import { ProgressStrip, TextLink } from './primitives'
 import { filmPosters } from './film-art'
 
-function Dayline({ minute, events }: { minute: number; events: { minute: number; label: string; title: string }[] }) {
-  const [selected, setSelected] = useState<number | null>(null)
-  const point = selected ?? minute
-  const event = events.find(event => event.minute === point)
-  const pointTime = point === 1440 ? '24:00' : time(point)
-  return <section className="dayline" aria-labelledby="dayline-heading">
-    <div className="dayline-meta"><h2 id="dayline-heading"><span className="status-dot" /> Dayline</h2><span>{selected === null ? 'Ulaanbaatar · UTC+8' : event?.title ?? `Exploring ${pointTime}`}</span></div>
-    <div className="dayline-inside">
-      <div className="dayline-track" style={{ '--day-now': `${minute / 1440 * 100}%`, '--day-point': `${point / 1440 * 100}%` } as CSSProperties}>
-        <div className="day-ticks" aria-hidden="true">{Array.from({ length: 97 }, (_, index) => <span key={index} data-major={index % 24 === 0} data-past={index * 15 <= minute} />)}</div>
-        <input type="range" min={0} max={1440} value={point} onChange={event => { setSelected(Number(event.target.value)) }} aria-label="Explore time of day" aria-valuetext={pointTime} />
-        <span className="dayline-cursor" aria-hidden="true"><span>{pointTime}</span></span>
-        {events.map(event => <button key={event.label} type="button" className="dayline-pin" style={{ left: `${event.minute / 1440 * 100}%` }} aria-label={`${event.title}, ${time(event.minute)}`} title={`${time(event.minute)} · ${event.title}`} onClick={() => setSelected(event.minute)} />)}
-      </div>
-      <div className="dayline-hours" aria-hidden="true"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>
-    </div>
-    <button type="button" className="dayline-now" onClick={() => setSelected(null)} aria-pressed={selected === null}><Dot size={16} /> Now</button>
-  </section>
-}
 
 export function Today({ transactions, paid, elapsed, fast, watchlist, onExpense, onNote }: { transactions: Transaction[]; paid: string[]; elapsed: number; fast: Fast | null; watchlist: FilmStates; onExpense: () => void; onNote: () => void }) {
   const minute = Math.min(clockMinute(elapsed), 1439)
@@ -38,7 +19,7 @@ export function Today({ transactions, paid, elapsed, fast, watchlist, onExpense,
       <div><p className="eyebrow"><span>01</span><i /> The Daybook</p><h1>Today<em>.</em></h1><p>Wednesday, 21 October 2026</p></div>
       <div className="weather-stamp"><div><CloudSun size={30} strokeWidth={1.35} aria-hidden="true" /><strong>−3°</strong></div><p>Ulaanbaatar<span>Partly cloudy</span></p></div>
     </header>
-    <Dayline minute={minute} events={events} />
+    <Dayline minute={minute} events={events} timezone="Ulaanbaatar · UTC+8" />
     <div className="brief-grid">
       <section className="brief-money" aria-labelledby="spending-room">
         <div className="section-top"><h2 id="spending-room">Spending room</h2><TextLink to="money">Open Money</TextLink></div>

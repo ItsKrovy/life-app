@@ -1,5 +1,132 @@
 /* Workspace chrome uses the same neutral tokens as the Nova primitives. */
 .v2-app { min-height: 100dvh; background: var(--background); color: var(--foreground); }
+.daybook-app {
+  --db-paper: #f7f5ee;
+  --db-ink: #242623;
+  --db-muted: #615e55;
+  --db-rule: #dcd8cd;
+  --db-surface: #efede3;
+  --db-accent: #aa3825;
+  --db-alert: #f2e1d9;
+  --db-instrument: #283831;
+  --db-display: Georgia, 'Times New Roman', serif;
+}
+.dark .daybook-app {
+  --db-paper: #1a1c18;
+  --db-ink: #f1eee3;
+  --db-muted: #b9b6a9;
+  --db-rule: #383d32;
+  --db-surface: #242821;
+  --db-accent: #f49a80;
+  --db-alert: #3d2d27;
+  --db-instrument: #323f33;
+}
+.daybook-app:has(.daybook-main-today) { background: var(--db-paper); }
+.daybook-app .daybook-topbar { position: sticky; top: 0; z-index: 30; border-bottom: 1px solid var(--db-rule); background: var(--db-paper); color: var(--db-ink); }
+.daybook-topbar-inner { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 18px; width: min(1192px, calc(100% - 64px)); min-height: 69px; margin-inline: auto; }
+.daybook-brand { display: inline-flex; width: fit-content; align-items: center; gap: 9px; font: 700 35px/.85 var(--db-display); letter-spacing: -.075em; }
+.daybook-brand img { border-radius: 8px; }
+.daybook-brand em, .daybook-home .today-title em { color: var(--db-accent); font-style: normal; }
+.daybook-nav { display: flex; align-items: stretch; gap: clamp(16px, 2.2vw, 36px); }
+.daybook-nav > :is(a, button) { position: relative; display: flex; align-items: center; gap: 7px; min-height: 69px; color: var(--db-muted); font-size: .825rem; font-weight: 550; }
+.daybook-nav > :is(a, button):hover, .daybook-nav > [aria-current='page'], .daybook-nav > [aria-expanded='true'] { color: var(--db-accent); }
+.daybook-nav > [aria-current='page']::after { content: ''; position: absolute; inset: auto 0 -1px; height: 2px; background: var(--db-accent); }
+.daybook-topbar .v2-tools { justify-self: end; }
+.daybook-topbar .space-search-trigger { width: auto; color: var(--db-muted); background: transparent; border-color: var(--db-rule); white-space: nowrap; }
+.daybook-topbar .space-search-trigger:hover { background: var(--db-surface); }
+.daybook-index { width: min(620px, calc(100% - 32px)); max-width: none; max-height: calc(100dvh - 40px); overflow: auto; }
+.daybook-index .space-navigation { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 8px; }
+.daybook-index .space-navigation > a:first-child { grid-column: 1 / -1; }
+.daybook-index .space-nav-group { margin-top: 0; }
+.daybook-index .space-settings { margin-top: 0; }
+.daybook-main.daybook-main-today { width: min(1192px, calc(100% - 64px)); padding-inline: 0; color: var(--db-ink); }
+.daybook-home :focus-visible, .daybook-topbar :focus-visible { outline: 2px solid var(--db-accent); outline-offset: 3px; }
+.daybook-home .today-title { display: flex; align-items: end; justify-content: space-between; gap: 24px; padding: 16px 0 31px; }
+.daybook-home .today-title h1 { font: 400 clamp(4rem, 7.7vw, 7.2rem)/.95 var(--db-display); letter-spacing: -.07em; margin-block: 8px 13px; }
+.daybook-eyebrow { display: flex; align-items: center; gap: 9px; text-transform: uppercase; color: var(--db-muted); font-size: .66rem; letter-spacing: .15em; font-weight: 650; }
+.daybook-eyebrow span { color: var(--db-accent); }
+.daybook-eyebrow i { height: 1px; width: 25px; background: var(--db-rule); }
+.daybook-date { color: var(--db-muted); font-size: .94rem; }
+.daybook-home .weather-stamp { display: grid; justify-items: end; gap: 5px; padding-bottom: 3px; text-align: right; }
+.daybook-home .weather-stamp b { font-size: .86rem; font-weight: 620; }
+.daybook-home .weather-stamp .weather-indicator { color: var(--db-muted); }
+.daybook-home .dayline { display: grid; grid-template-columns: 140px minmax(0, 1fr) auto; align-items: center; gap: 24px; min-height: 83px; padding: 14px 19px; border-block: 1px solid var(--db-rule); background: var(--db-surface); }
+.daybook-home .dayline-meta { display: grid; gap: 5px; }
+.daybook-home .dayline-meta h2 { display: flex; align-items: center; gap: 7px; font-size: .78rem; font-weight: 650; }
+.daybook-home .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--db-accent); }
+.daybook-home .dayline-meta > span { color: var(--db-muted); font-size: .7rem; }
+.daybook-home .dayline-inside { min-width: 0; padding: 13px 10px 0; }
+.daybook-home .dayline-track { position: relative; display: grid; align-items: center; height: 21px; }
+.daybook-home .day-ticks { display: flex; align-items: end; justify-content: space-between; border-bottom: 1px solid var(--db-rule); height: 17px; }
+.daybook-home .day-ticks span { width: 1px; height: 6px; background: color-mix(in srgb, var(--db-muted) 44%, transparent); }
+.daybook-home .day-ticks [data-major='true'] { height: 12px; }
+.daybook-home .day-ticks [data-past='true'] { background: color-mix(in srgb, var(--db-accent) 65%, transparent); }
+.daybook-home .dayline-track::after { position: absolute; bottom: 2px; width: var(--day-now); height: 1px; background: var(--db-accent); opacity: .62; pointer-events: none; content: ''; }
+.daybook-home .dayline-track input { appearance: none; position: absolute; z-index: 1; inset: 0 -9px; width: calc(100% + 18px); height: 100%; margin: 0; background: transparent; cursor: ew-resize; }
+.daybook-home .dayline-track input::-webkit-slider-thumb { appearance: none; width: 18px; height: 21px; background: transparent; }
+.daybook-home .dayline-track input::-moz-range-thumb { width: 18px; height: 21px; background: transparent; border: 0; }
+.daybook-home .dayline-cursor { position: absolute; z-index: 2; bottom: 2px; left: clamp(0px, var(--day-point), calc(100% - 2px)); width: 2px; height: 21px; background: var(--db-accent); color: var(--db-accent); pointer-events: none; }
+.daybook-home .dayline-cursor > span { position: absolute; bottom: calc(100% + 2px); left: 1px; transform: translateX(-50%); font-size: .66rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.daybook-home .dayline-pin { position: absolute; z-index: 3; top: -2px; transform: translateX(-50%); width: 24px; height: 24px; display: grid; place-items: center; }
+.daybook-home .dayline-pin::after { content: ''; width: 8px; height: 8px; border: 1px solid var(--db-accent); border-radius: 50%; background: var(--db-paper); }
+.daybook-home .dayline-pin:is(:hover,:focus-visible)::after { background: var(--db-accent); }
+.daybook-home .dayline-hours { display: flex; justify-content: space-between; margin-top: 3px; color: var(--db-muted); font-size: .62rem; font-variant-numeric: tabular-nums; }
+.daybook-home .dayline-now { display: flex; align-items: center; justify-content: center; min-height: 36px; gap: 2px; padding-inline: 5px 9px; border: 1px solid var(--db-rule); border-radius: 5px; font-size: .7rem; font-weight: 650; }
+.daybook-home .dayline-now:hover { background: var(--db-paper); }
+.daybook-home .dayline-now[aria-pressed='true'] { color: var(--db-accent); }
+.daybook-home .brief-grid { display: grid; grid-template-columns: minmax(0, 1.52fr) minmax(0, 1fr); column-gap: 42px; row-gap: 30px; margin-block: 30px; }
+.daybook-home .section-top { min-height: 31px; margin-bottom: 13px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.daybook-home .section-top h2 { font: 400 clamp(1.55rem, 2.3vw, 2.07rem)/1.12 var(--db-display); letter-spacing: -.055em; }
+.daybook-home .section-count { color: var(--db-accent); font-size: .74rem; font-weight: 670; letter-spacing: .13em; }
+.daybook-text-link { display: inline-flex; flex: none; align-items: center; gap: 6px; padding-block: 6px; color: var(--db-muted); font-size: .76rem; font-weight: 630; }
+.daybook-text-link:hover { color: var(--db-accent); }
+.daybook-home .spending-instrument { display: flex; flex-direction: column; background: var(--db-instrument); color: #f5f2dd; border-radius: 11px; padding: 22px 25px 18px; min-height: 208px; }
+.daybook-home :is(.instrument-top, .instrument-bottom) { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; color: #d5d7c8; font-size: .76rem; }
+.daybook-home .instrument-top > span { display: flex; align-items: center; gap: 8px; color: #f5f2dd; }
+.daybook-home .instrument-top time { font-size: .67rem; letter-spacing: .12em; text-transform: uppercase; }
+.daybook-home .spending-amount { font: 400 clamp(2.35rem, 5vw, 4.3rem)/1 var(--db-display); letter-spacing: -.065em; font-variant-numeric: lining-nums tabular-nums; margin: 10px 0 5px; overflow-wrap: anywhere; }
+.daybook-home .instrument-caption { color: #d5d7c8; font-size: .77rem; }
+.daybook-home .progress-strip { display: flex; gap: 3px; height: 13px; margin: 17px 0 13px; }
+.daybook-home .progress-strip span { flex: 1; border-radius: 2px; background: #556457; }
+.daybook-home .progress-strip span[data-on='true'] { background: #dae4b5; }
+.daybook-home .instrument-bottom b { color: #f5f2dd; font-weight: 650; }
+.daybook-home .attention-list { border-top: 1px solid var(--db-rule); }
+.daybook-home :is(.attention-row, .tracking-row, .capture-row) { display: flex; width: 100%; align-items: center; min-height: 64px; gap: 12px; padding: 6px 2px; border-bottom: 1px solid var(--db-rule); text-align: left; }
+.daybook-home :is(.attention-row, .tracking-row, .capture-row):hover:not(:disabled) { color: var(--db-accent); }
+.daybook-home .capture-row:disabled { opacity: .58; cursor: not-allowed; }
+.daybook-home :is(.attention-row, .tracking-row, .capture-row) svg { flex: none; }
+.daybook-home .attention-icon { display: grid; place-items: center; flex: none; width: 37px; height: 37px; border-radius: 7px; background: var(--db-surface); color: var(--db-muted); }
+.daybook-home .attention-icon[data-urgent='true'] { background: var(--db-alert); color: var(--db-accent); }
+.daybook-home .attention-title { display: grid; flex: 1; min-width: 0; gap: 3px; overflow-wrap: anywhere; }
+.daybook-home .attention-title b, .daybook-home .capture-row span { font-weight: 620; font-size: .88rem; }
+.daybook-home .capture-row span { flex: 1; }
+.daybook-home :is(.attention-title small, .attention-empty) { color: var(--db-muted); font-size: .76rem; }
+.daybook-home .attention-empty { padding-block: 21px; }
+.daybook-home :is(.attention-amount, .tracking-time) { font-size: .79rem; font-variant-numeric: tabular-nums; font-weight: 620; text-align: right; }
+.daybook-home .attention-footer { display: flex; justify-content: flex-end; margin-top: 8px; }
+.daybook-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-top: 38px; padding-top: 17px; border-top: 1px solid var(--border); color: var(--muted-foreground); font-size: .71rem; }
+.daybook-main-today .daybook-footer { border-color: var(--db-rule); color: var(--db-muted); }
+.daybook-footer > span:first-child { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.daybook-footer .v2-statusbar { flex-wrap: wrap; gap: 8px 16px; }
+
+@media (max-width: 900px) {
+  .daybook-topbar-inner { display: flex; justify-content: space-between; width: auto; margin-inline: 16px; min-height: 60px; }
+  .daybook-nav { position: fixed; inset: auto 0 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; padding: 3px 8px max(3px, env(safe-area-inset-bottom)); border-top: 1px solid var(--db-rule); background: var(--db-paper); }
+  .daybook-nav > :is(a, button) { flex-direction: column; justify-content: center; gap: 4px; min-height: 52px; font-size: .68rem; }
+  .daybook-nav > [aria-current='page']::after { inset: -4px 22% auto; }
+  .daybook-app .daybook-main { padding-bottom: calc(82px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 640px) {
+  .daybook-main.daybook-main-today { width: calc(100% - 32px); }
+  .daybook-home .today-title { align-items: start; flex-direction: column; gap: 12px; padding-bottom: 23px; }
+  .daybook-home .weather-stamp { justify-items: start; text-align: left; }
+  .daybook-home .dayline { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; padding-inline: 12px; }
+  .daybook-home .dayline-inside { grid-column: 1 / -1; grid-row: 2; }
+  .daybook-home .dayline-now { grid-column: 2; grid-row: 1; }
+  .daybook-home .brief-grid { grid-template-columns: minmax(0, 1fr); gap: 23px; margin-block: 22px; }
+  .daybook-home .spending-instrument { min-height: 175px; padding-inline: 18px; }
+  .daybook-index .space-navigation { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .skip-link { position: fixed; top: -100px; left: 16px; z-index: 100; padding: 12px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--popover); }
 .skip-link:focus { top: 12px; }
 .v2-sidebar { position: fixed; inset: 0 auto 0 0; z-index: 40; display: flex; flex-direction: column; width: 232px; padding: 24px 12px 12px; border-right: 1px solid var(--sidebar-border); background: var(--sidebar); color: var(--sidebar-foreground); overflow-y: auto; }

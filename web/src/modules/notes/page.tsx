@@ -5,7 +5,7 @@ import { DataBoundary } from "@/components/ui/data-loading";
 import type { ModulePageProps } from "@/modules/types";
 import { NoteEditor } from "./components/note-editor";
 import { NoteList } from "./components/note-list";
-import { notesStore } from "./lib/store";
+import { canCreateNote, createNote, notesStore } from "./lib/store";
 
 export function NotesPage({ segments }: ModulePageProps) {
   const data = useSyncExternalStore(
@@ -22,19 +22,11 @@ export function NotesPage({ segments }: ModulePageProps) {
   const noteId = segments[0];
   const selected = data.notes.find((note) => note.id === noteId);
   const locked = storage.status === "conflict";
-  const canCreate = !locked && storage.status !== "boot" && storage.status !== "loading";
+  const canCreate = canCreateNote(storage.status);
 
   function addNote() {
-    const id = crypto.randomUUID();
-    notesStore.set((current) => ({
-      ...current,
-      updatedAt: new Date().toISOString(),
-      notes: [
-        { id, title: "", body: "", currency: "MNT", items: [] },
-        ...current.notes,
-      ],
-    }));
-    void navigate({ to: "/$module/$", params: { module: "notes", _splat: id } });
+    const id = createNote();
+    if (id) void navigate({ to: "/$module/$", params: { module: "notes", _splat: id } });
   }
 
   return (
