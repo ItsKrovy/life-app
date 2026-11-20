@@ -10,6 +10,7 @@ const QUARTERS = [0, 15, 30, 45];
 const HEAT_COLORS = ["#578af2", "#6bbce9", "#ffda70", "#6bbce9", "#578af2"];
 const SLOT_CLASS = [
   "relative h-7 w-full min-w-0 rounded-sm border-0 bg-muted px-0 text-[10px] tabular-nums text-muted-foreground transition-none sm:h-8",
+  "@[864px]:h-11 @[864px]:text-xs",
   "hover:bg-muted hover:text-foreground hover:brightness-110 disabled:opacity-100",
   "aria-[current=time]:ring-1 aria-[current=time]:ring-inset aria-[current=time]:ring-foreground/75 aria-[current=time]:focus-visible:ring-2",
   "aria-[pressed=true]:bg-(--slot-color) aria-[pressed=true]:font-bold aria-[pressed=true]:text-slate-950",
@@ -91,9 +92,9 @@ export const DailyToggleGrid = memo(function DailyToggleGrid({ periods, enabled,
       <p id={instructions} className="sr-only">Use the arrow keys to move between times. Press Space or Enter to toggle heating.</p>
       <div role="group" aria-label="15-minute heating slots" aria-describedby={onChange ? instructions : undefined}
         onKeyDown={moveFocus} onPointerLeave={() => setHoveredSlot(null)}
-        className="grid grid-cols-2 gap-x-1.5 gap-y-1.5 @[304px]:grid-cols-3 @[408px]:grid-cols-4 @[612px]:grid-cols-6 @[612px]:gap-y-2.5">
+        className="grid grid-cols-2 gap-x-1.5 gap-y-1.5 @[304px]:grid-cols-3 @[408px]:grid-cols-4 @[612px]:grid-cols-6 @[612px]:gap-y-2.5 @[864px]:grid-cols-8 @[864px]:gap-3">
         {HOURS.map(hour => <div key={hour} className="min-w-0 space-y-1" style={{ "--slot-color": hourColor(hour) } as CSSProperties}>
-          <p className="text-center text-[11px] leading-none font-medium tabular-nums">{time(hour * 60)}</p>
+          <p className="text-center text-[11px] leading-none font-medium tabular-nums @[864px]:text-xs/none">{time(hour * 60)}</p>
           <div className="grid grid-cols-4 gap-0.5">
             {QUARTERS.map(quarter => {
               const start = hour * 60 + quarter;

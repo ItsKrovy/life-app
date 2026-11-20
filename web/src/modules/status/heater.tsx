@@ -8,7 +8,7 @@ import { ScheduleForm } from "./schedule-form";
 import { HeaterPlayground } from "./playground";
 
 export function HeaterStatus({ playground = false }: { playground?: boolean }) {
-  return <div className="max-w-[760px] space-y-3">
+  return <div className="space-y-3">
     <nav aria-label="Heater schedule views" className="flex flex-wrap gap-2">
       <Link to="/$module/$" params={{ module: "status", _splat: "electric-heater-schedule" }} aria-current={!playground ? "page" : undefined} className={`rounded-lg border px-3 py-1.5 text-sm ${!playground ? "bg-muted font-semibold" : ""}`}>Saved schedule</Link>
       <Link to="/$module/$" params={{ module: "status", _splat: "electric-heater-schedule/playground" }} aria-current={playground ? "page" : undefined} className={`rounded-lg border px-3 py-1.5 text-sm ${playground ? "bg-muted font-semibold" : ""}`}>Playground</Link>

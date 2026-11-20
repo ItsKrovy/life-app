@@ -51,12 +51,23 @@ test("daily grid toggles with touch and keyboard, preserves exact times, and sav
   await expect(page.getByLabel("Schedule type")).toBeHidden();
   await expect(save).toBeDisabled();
 
-  for (const width of [320, 390, 1440]) {
+  for (const [width, columns] of [[320, 2], [390, 3], [1024, 6], [1440, 8]]) {
     await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    expect(await slots.evaluate(grid => getComputedStyle(grid).gridTemplateColumns.split(" ").length)).toBe(width === 320 ? 2 : width === 390 ? 3 : 6);
+    expect(await slots.evaluate(grid => getComputedStyle(grid).gridTemplateColumns.split(" ").length)).toBe(columns);
     await page.screenshot({ path: testInfo.outputPath(`heater-grid-${width}.png`), fullPage: true });
   }
+  const card = page.getByRole("heading", { name: "Electric heater schedule" }).locator("xpath=ancestor::section[1]");
+  const cardWidth = await card.evaluate(section => section.getBoundingClientRect().width);
+  const contentWidth = await page.getByRole("main").evaluate(main => {
+    const style = getComputedStyle(main);
+    return main.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  });
+  expect(cardWidth).toBeCloseTo(contentWidth, 0);
+  expect((await slot("00:00").boundingBox())?.height).toBe(44);
+  await slot("00:00").focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(slot("08:00")).toBeFocused();
   await page.getByRole("button", { name: "Use light theme", exact: true }).click();
   await page.screenshot({ path: testInfo.outputPath("heater-grid-light.png"), fullPage: true, animations: "disabled" });
   await page.setViewportSize({ width: 390, height: 900 });
