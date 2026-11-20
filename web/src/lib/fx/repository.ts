@@ -2,12 +2,11 @@ import { and, desc, eq, inArray, lt, lte } from "drizzle-orm";
 import { ensureSchema, getDb } from "../db/client";
 import { exchangeRates } from "../db/schema";
 import { ExchangeRateService, type RateRepository } from "./service";
-import type { ExchangeRate } from "./types";
+import { FX_PROVIDER, type ExchangeRate, type FxDailyChange } from "./types";
 import {
   calculateDailyRateChanges,
   exchangeRateRetentionCutoff,
 } from "./maintenance";
-import type { FxDailyChange } from "./types";
 
 export async function deleteExpiredExchangeRates(calendarDate: string): Promise<{
   cutoff: string;
@@ -37,7 +36,7 @@ export async function loadDailyExchangeRateChanges(
         inArray(exchangeRates.baseCurrency, currencies),
         inArray(exchangeRates.rateDate, [previousDate, calendarDate]),
         eq(exchangeRates.quoteCurrency, "MNT"),
-        eq(exchangeRates.provider, "golomt"),
+        eq(exchangeRates.provider, FX_PROVIDER),
         eq(exchangeRates.rateType, "non_cash_sell"),
       ),
     );
@@ -58,7 +57,7 @@ function repositoryFor(rateType: ExchangeRate["rateType"]): RateRepository { ret
         and(
           lte(exchangeRates.rateDate, date),
           eq(exchangeRates.quoteCurrency, "MNT"),
-          eq(exchangeRates.provider, "golomt"),
+          eq(exchangeRates.provider, FX_PROVIDER),
           eq(exchangeRates.rateType, rateType),
         ),
       )
@@ -81,6 +80,7 @@ function repositoryFor(rateType: ExchangeRate["rateType"]): RateRepository { ret
               exchangeRates.rateDate,
             ],
             set: { rate: rate.rate, fetchedAt: rate.fetchedAt },
+            setWhere: lte(exchangeRates.fetchedAt, rate.fetchedAt),
           });
     });
   },

@@ -17,14 +17,18 @@ export const currencies = [
   "SEK",
   "NZD",
   "TRY",
-  "AED",
+  "THB",
+  "INR",
 ] as const;
+export const FX_PROVIDER = "tdb";
+type ExchangeRateProvider = typeof FX_PROVIDER | "golomt";
+
 export type ExchangeRate = {
   baseCurrency: string;
   quoteCurrency: "MNT";
   rate: string;
   rateType: "non_cash_sell" | "non_cash_buy";
-  provider: "golomt";
+  provider: ExchangeRateProvider;
   rateDate: string;
   fetchedAt: string;
 };
@@ -35,7 +39,7 @@ export type Conversion = {
   convertedCurrency: "MNT";
   exchangeRate: string;
   exchangeRateDate: string;
-  exchangeRateProvider: "golomt";
+  exchangeRateProvider: ExchangeRateProvider;
   exchangeRateType: "non_cash_sell" | "non_cash_buy";
 };
 export type FxStatus = {

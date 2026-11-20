@@ -72,7 +72,7 @@ export function FxWarning({ status }: { status?: FxStatus }) {
           <DialogContent>
             <DialogTitle>Current exchange rates</DialogTitle>
             <DialogDescription>
-              Saved Golomt Bank non-cash sell rates used to estimate your foreign
+              Saved TDB non-cash sell rates used to estimate your foreign
               bills in Mongolian tögrög (MNT). Actual card charges may differ.
             </DialogDescription>
             <p className={`text-sm ${healthy ? "text-emerald-300" : "text-amber-300"}`}>

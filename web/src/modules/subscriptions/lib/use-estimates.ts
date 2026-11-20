@@ -13,13 +13,14 @@ type Entry = {
 // Share estimates across the home card, bills page, and spending dashboard.
 // Weak keys release obsolete versions after bill edits.
 const entries = new WeakMap<SubscriptionsData, Entry>();
+const cacheKey = "life:bill-estimates-v2";
 function entryFor(data: SubscriptionsData): Entry {
   let entry = entries.get(data);
   if (!entry) {
     let value: SubscriptionsData | null = null;
     if (typeof window !== "undefined") {
       try {
-        const saved = JSON.parse(localStorage.getItem("life:bill-estimates-v1") ?? "null");
+        const saved = JSON.parse(localStorage.getItem(cacheKey) ?? "null");
         if (saved?.input === JSON.stringify(data)) value = saved.value;
       } catch { /* Cache unavailable. */ }
     }
@@ -34,7 +35,7 @@ function refresh(data: SubscriptionsData, entry: Entry) {
   entry.pending = estimateBills({ data })
     .then((value) => {
       entry.value = value;
-      try { localStorage.setItem("life:bill-estimates-v1", JSON.stringify({ input: JSON.stringify(data), value })); }
+      try { localStorage.setItem(cacheKey, JSON.stringify({ input: JSON.stringify(data), value })); }
       catch { /* Storage may be full. */ }
     })
     .catch(() => {

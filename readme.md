@@ -65,7 +65,7 @@ Full notes: [`mobile/README.md`](mobile/README.md).
 
 - Web: TanStack Start, Vite, Nitro, Tailwind, Drizzle + `postgres`, Pusher
 - Android: Kotlin, Jetpack Compose, OkHttp, kotlinx.serialization, Pusher
-- Base currency: MNT (`₮`); Bills support foreign currencies using stored Golomt non-cash sell estimates.
+- The base currency is MNT (`₮`). Bills use saved TDB non-cash sell rates for foreign-currency estimates.
 
 ## Korean grades
 

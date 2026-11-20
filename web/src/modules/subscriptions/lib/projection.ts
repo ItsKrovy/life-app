@@ -3,7 +3,7 @@ import {
   incomeExchangeRateService,
   loadDailyExchangeRateChanges,
 } from "@/lib/fx/repository";
-import { convert, fxStatus } from "@/lib/fx/service";
+import { convert, fxStatus } from "@/lib/fx/calculations";
 import { calendarDateInTimeZone, DEFAULT_TIME_ZONE } from "@/lib/timezone";
 import type { SubscriptionsData } from "./types";
 export async function projectSubscriptions(

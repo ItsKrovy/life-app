@@ -31,7 +31,7 @@ export const refreshExchangeRates = createServerFn({ method: "POST" })
           at: now.toISOString(),
           calendarDate,
           outcome: "ok",
-          detail: `${rates.length} Golomt non-cash sell rates saved for ${calendarDate}.`,
+          detail: `${rates.length} TDB non-cash rates refreshed for ${calendarDate}.`,
         }),
       );
       return { ok: true as const };

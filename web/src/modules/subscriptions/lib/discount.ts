@@ -1,5 +1,5 @@
 import { validDate, type Bill } from "./types";
-import { convert } from "@/lib/fx/service";
+import { convert } from "@/lib/fx/calculations";
 
 /** Calendar months, clamped to the last day of a shorter month. */
 export function discountEndDate(startsOn: string, months: number): string {

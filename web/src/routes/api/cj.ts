@@ -74,7 +74,7 @@ async function runCron(instant = new Date()) {
     const reason = error instanceof Error ? error.message : String(error);
     fxError = `FX refresh for ${rateDate} failed: ${reason}. The failed refresh did not overwrite saved rates.`;
     console.error(
-      "Daily Golomt refresh failed; retaining last valid rates",
+      "Daily TDB refresh failed; retaining last valid rates",
       error,
     );
   }

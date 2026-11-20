@@ -9,18 +9,21 @@ test("salary upgrades the Bills cache and uses buy instead of sell on desktop an
   await context.addCookies([{ name: "life_session", value: createHash("sha256").update("mnt-session-v1:fixture-password").digest("hex"), url: "http://127.0.0.1:3102", httpOnly: true }]);
   const data = { version: 1, updatedAt: "2026-10-11T00:00:00.000Z", bills: [], payments: [] };
   const rate = { baseCurrency: "USD", quoteCurrency: "MNT", rate: "3597", rateType: "non_cash_sell", provider: "golomt", rateDate: "2026-10-11", fetchedAt: "2026-10-11T00:00:00.000Z" };
-  const old = { ...data, fxStatus: { rates: [rate], lastSuccessfulRefreshAt: rate.fetchedAt, isStale: false, staleDays: 0 } };
+  const old = { ...data, fxStatus: { rates: [rate], lastSuccessfulRefreshAt: rate.fetchedAt, isStale: false, staleDays: 0,
+    incomeRate: { ...rate, rateType: "non_cash_buy", rate: "3500" },
+  } };
   await context.addInitScript(({ data, old }) => {
     localStorage.setItem("life:subscriptions-v1", JSON.stringify(data));
     localStorage.setItem("life:bill-estimates-v1", JSON.stringify({ input: JSON.stringify(data), value: old }));
   }, { data, old });
   let requests = 0;
-  let incomeRate: unknown = { ...rate, rateType: "non_cash_buy", rate: "3587" };
+  const tdbRate = { ...rate, provider: "tdb" };
+  let incomeRate: unknown = { ...tdbRate, rateType: "non_cash_buy", rate: "3587" };
   await page.route("**/_serverFn/**", async route => {
     const name = Buffer.from(new URL(route.request().url()).pathname.split("/").pop()!, "base64url").toString();
     if (!name.includes("/subscriptions/lib/fx.functions")) { await route.continue(); return; }
     requests++;
-    await route.fulfill({ status: 200, headers: { "content-type": "application/json", "x-tss-serialized": "true" }, body: JSON.stringify(toCrossJSON({ result: { ...old, fxStatus: { ...old.fxStatus, incomeRate } }, error: undefined, context: {} })) });
+    await route.fulfill({ status: 200, headers: { "content-type": "application/json", "x-tss-serialized": "true" }, body: JSON.stringify(toCrossJSON({ result: { ...old, fxStatus: { ...old.fxStatus, rates: [tdbRate], incomeRate } }, error: undefined, context: {} })) });
   });
   await page.goto("/");
   const card = page.getByRole("region", { name: "Salary estimate" });
@@ -33,7 +36,7 @@ test("salary upgrades the Bills cache and uses buy instead of sell on desktop an
   await expect(card).toContainText("Income exchange rate");
   await card.getByLabel("YouTube earnings (USD)").fill("935");
   await expect(card).toContainText("$784.75 · ₮2,814,898");
-  await expect(card).toContainText("non-cash buy");
+  await expect(card).toContainText("TDB non-cash buy");
   expect(requests).toBeGreaterThan(0);
   await card.getByLabel("YouTube earnings (USD)").fill("0");
   await expect(card).toContainText("$0.00 · ₮0");
@@ -158,7 +161,7 @@ test("Salary Logs manually save estimates and lock actual pay", async ({ page, c
     if (name.includes("/subscriptions/lib/fx.functions")) {
       result = { ...request?.data, fxStatus: { incomeRate: {
         baseCurrency: "USD", quoteCurrency: "MNT", rate, rateType: "non_cash_buy",
-        provider: "golomt", rateDate: date, fetchedAt: `${date}T00:00:00Z`,
+        provider: "tdb", rateDate: date, fetchedAt: `${date}T00:00:00Z`,
       } } };
     } else if (name.includes("/lib/blob.functions")) {
       const salary = request?.data.pathname === "spend/salary-logs.json";
@@ -230,7 +233,7 @@ test("Salary Logs manually save estimates and lock actual pay", async ({ page, c
   // A fresh local cache restores the locked cloud rows and the rate captured at entry.
   await page.evaluate(() => {
     for (const key of Object.keys(localStorage)) {
-      if (key.startsWith("life:salary-logs-v1") || key === "life:bill-estimates-v1") localStorage.removeItem(key);
+      if (key.startsWith("life:salary-logs-v1") || key === "life:bill-estimates-v2") localStorage.removeItem(key);
     }
   });
   rate = "4000";

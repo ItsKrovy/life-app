@@ -113,6 +113,9 @@ export function BillEditor({
       <label className="block space-y-1 text-sm">
         <span>Currency · estimates in MNT</span>
         <select name="currency" className={field} defaultValue={bill.currency ?? "MNT"}>
+          {bill.currency && !currencies.some((currency) => currency === bill.currency) && (
+            <option value={bill.currency}>{bill.currency} (rate unavailable)</option>
+          )}
           {currencies.map((currency) => <option key={currency}>{currency}</option>)}
         </select>
       </label>

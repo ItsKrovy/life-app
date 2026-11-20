@@ -2,36 +2,30 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   ExchangeRateService,
-  convert,
-  fxStatus,
   parseRates,
   type RateRepository,
 } from "./service";
+import { convert, fxStatus } from "./calculations";
 import { warningText, type ExchangeRate } from "./types";
 import { normalizeSubscriptionsData } from "../../modules/subscriptions/lib/types";
 import { recordPayment } from "../../modules/subscriptions/lib/calc";
 const day = "2026-09-19";
 const at = `${day}T16:00:00.000Z`;
-const payload = (value: unknown = 3597) => ({
-  result: {
-    USD: {
-      fixcurcode: "USD",
-      varcurcode: "MNT",
-      non_cash_sell: { cvalue: value },
-      cash_sell: { cvalue: 9999 },
-    },
-    EUR: {
-      fixcurcode: "EUR",
-      varcurcode: "MNT",
-      non_cash_sell: { cvalue: 4000.1234 },
-    },
-    XAU: {
-      fixcurcode: "XAU",
-      varcurcode: "MNT",
-      non_cash_sell: { cvalue: 8000 },
-    },
-  },
-});
+function row(currency: string, buy: unknown, sell: unknown) {
+  return `<tr><td><img alt=""></td><td>${currency}</td><td>Валют</td><td>3999</td>
+    <td>${buy}</td><td>${sell}</td><td>3000</td><td>9999</td></tr>`;
+}
+function page(date = day, sell: unknown = "3,597", buy: unknown = "") {
+  return `<input type="date" id="edit-date" value="${date}">
+    <div id="currency-table"><table><tbody>
+      <tr><td colspan="3" rowspan="2">Валют</td><td rowspan="2">Монгол банк</td>
+        <td colspan="2">Бэлэн бус</td><td colspan="2">Бэлэн</td></tr>
+      <tr><td>Авах</td><td>Зарах</td><td>Авах</td><td>Зарах</td></tr>
+      ${row("USD", buy, sell)}
+      ${row("EUR", "", "4000.1234")}
+      ${row("AUG", 7900, 8000)}
+    </tbody></table></div>`;
+}
 function fixture(fetcher: typeof fetch) {
   const saved = new Map<string, ExchangeRate>();
   const repo: RateRepository = {
@@ -56,43 +50,52 @@ function fixture(fetcher: typeof fetch) {
   };
   return { service: new ExchangeRateService(repo, fetcher), repo, saved };
 }
-const ok: typeof fetch = async () => Response.json(payload());
-test("parses only non-cash sell, all supported currencies, excluding metals", () => {
-  const rates = parseRates(payload(), day, at);
+const ok: typeof fetch = async () => new Response(page());
+test("parses supported non-cash rates from the TDB table and excludes metals", () => {
+  const rates = parseRates(page(), day, at);
   assert.equal(rates.length, 2);
   assert.equal(rates[0].rate, "3597");
   assert.equal(rates[1].rate, "4000.1234");
+  assert.equal(rates[0].provider, "tdb");
   assert.equal(convert(7.99, rates[0]).convertedAmount, 28740.03);
   assert.equal(convert(0.29, { ...rates[0], rate: "1" }).convertedAmount, 0.29);
 });
-test("malformed, missing USD and missing sell rate fail safely", () => {
+test("malformed tables, changed columns and missing USD fail safely", () => {
   for (const body of [
-    null,
-    {},
-    { result: {} },
-    { result: { USD: {} } },
-    { result: [] },
+    "",
+    "<html><h1>Service unavailable</h1></html>",
+    page().replace("currency-table", "some-other-table"),
+    page().replace("Бэлэн бус", "Бэлэн"),
+    page().replace("Авах</td><td>Зарах", "Зарах</td><td>Авах"),
+    page().replace(">USD<", ">CAD<"),
   ])
     assert.throws(() => parseRates(body, day, at));
 });
 test("rejects null, nonnumeric, nonpositive and nonfinite rates", () => {
   for (const value of [null, false, "", "oops", 0, -1, Infinity, NaN])
-    assert.throws(() => parseRates(payload(value), day, at));
+    assert.throws(() => parseRates(page(day, value), day, at), /TDB USD non_cash_sell/);
 });
 test("refresh is date-aware and upserts; successful timestamp advances only on success", async () => {
   let url = "";
   const f = fixture(async (input) => {
     url = String(input);
-    return Response.json(payload());
+    return new Response(page());
   });
   await f.service.refresh(day, new Date(at));
   await f.service.refresh(day, new Date("2026-09-20T00:00:00Z"));
   assert.equal(f.saved.size, 2);
-  assert.match(url, /date=20260919$/);
+  assert.equal(url, "https://www.tdbm.mn/mn/exchange-rates");
   assert.equal(
     (await f.repo.latest(day))[0].fetchedAt,
     "2026-09-20T00:00:00.000Z",
   );
+});
+test("an outdated TDB page cannot be stored as today's rates", async () => {
+  const f = fixture(ok);
+  await f.service.refresh(day, new Date(at));
+  await assert.rejects(f.service.refresh("2026-09-21"), /TDB rate table date 2026-09-19; expected 2026-09-21/);
+  assert.equal(f.saved.size, 2);
+  assert.equal((await f.repo.latest("2026-09-21"))[0].fetchedAt, at);
 });
 test("refresh errors identify the failing stage and retain nested network causes", async () => {
   const nested = Object.assign(new Error("socket disconnected"), {
@@ -103,14 +106,14 @@ test("refresh errors identify the failing stage and retain nested network causes
   });
   await assert.rejects(
     f.service.refresh(day),
-    /Golomt request failed: TypeError: fetch failed; caused by Error ECONNRESET: socket disconnected/,
+    /TDB request failed: TypeError: fetch failed; caused by Error ECONNRESET: socket disconnected/,
   );
   const http = fixture(async () =>
     new Response("", { status: 503, statusText: "Service Unavailable" }),
   );
   await assert.rejects(
     http.service.refresh(day),
-    /Golomt request returned HTTP 503 Service Unavailable/,
+    /TDB request returned HTTP 503 Service Unavailable/,
   );
 });
 for (const [name, fetcher] of Object.entries({
@@ -118,15 +121,15 @@ for (const [name, fetcher] of Object.entries({
     throw new Error("offline");
   },
   http: async () => new Response("", { status: 503 }),
-  json: async () => new Response("not json"),
+  body: async () => new Response(new ReadableStream({ start: (controller) => controller.error(new Error("stream failed")) })),
   timeout: async () => {
     throw new DOMException("Timed out", "TimeoutError");
   },
-  schema: async () => Response.json({ changed: true }),
+  table: async () => new Response("<div>Unexpected HTML</div>"),
 }))
   test(`${name} failure preserves last rate and successful timestamp`, async () => {
     const f = fixture(fetcher);
-    await f.repo.save(parseRates(payload(), day, at));
+    await f.repo.save(parseRates(page(), day, at));
     await assert.rejects(f.service.refresh("2026-09-21"));
     const rates = await f.service.rates(
       ["USD"],
@@ -141,18 +144,20 @@ test("initial use fetches immediately; cached use avoids requests", async () => 
     calls++;
     return ok(...args);
   });
-  await f.service.rates(["USD"]);
-  await f.service.rates(["USD"]);
+  const now = new Date(`${day}T00:00:00Z`);
+  await f.service.rates(["USD"], now);
+  await f.service.rates(["USD"], now);
+  await f.service.rates(["AED"], now);
   assert.equal(calls, 1);
 });
 test("staleness uses rate date and successful refresh; successful refresh clears it", async () => {
   const now = new Date("2026-09-21T00:00:00Z");
-  const rates = parseRates(payload(), day, "2026-09-18T16:00:00Z");
+  const rates = parseRates(page(), day, "2026-09-18T16:00:00Z");
   assert.equal(
     warningText(fxStatus(rates, ["USD"], now)),
     "Exchange rates · Last Updated: 2 days ago",
   );
-  const f = fixture(ok);
+  const f = fixture(async () => new Response(page("2026-09-21")));
   await f.repo.save(rates);
   await f.service.refresh("2026-09-21", now);
   assert.equal(
@@ -194,7 +199,7 @@ test("bill originals and payment history remain stable when FX changes", () => {
     ],
     payments: [],
   });
-  const rate = parseRates(payload(), day, at)[0];
+  const rate = { ...parseRates(page(), day, at)[0], provider: "golomt" as const };
   const conversion = convert(7.99, rate);
   const paid = recordPayment(data, "netflix", 28750, day, day, conversion);
   assert.equal(paid.bills[0].amount, 7.99);
@@ -203,7 +208,7 @@ test("bill originals and payment history remain stable when FX changes", () => {
     ...paid,
     bills: paid.bills.map((b) => ({
       ...b,
-      conversion: convert(b.amount, { ...rate, rate: "4000" }),
+      conversion: convert(b.amount, { ...rate, provider: "tdb", rate: "4000" }),
     })),
   };
   assert.equal(updated.payments[0].amount, 28750);
@@ -211,11 +216,7 @@ test("bill originals and payment history remain stable when FX changes", () => {
 });
 
 test("income selects non-cash buy while bills select non-cash sell", () => {
-  const body = payload();
-  Object.assign(body.result.USD, {
-    non_cash_buy: { cvalue: 3587 },
-    cash_buy: { cvalue: 3000 },
-  });
+  const body = page(day, "3597", "3587");
   const sell = parseRates(body, day, at);
   const buy = parseRates(body, day, at, "non_cash_buy");
   assert.equal(sell[0].rateType, "non_cash_sell");
@@ -223,7 +224,7 @@ test("income selects non-cash buy while bills select non-cash sell", () => {
   assert.equal(buy[0].rateType, "non_cash_buy");
   assert.equal(buy[0].rate, "3587");
   assert.equal(convert(784.75, buy[0]).convertedAmount, 2814898.25);
-  assert.throws(() => parseRates(payload(), day, at, "non_cash_buy"));
+  assert.throws(() => parseRates(page(), day, at, "non_cash_buy"));
 });
 
 test("bill refresh persists both rate types without mixing reads", async () => {
@@ -232,11 +233,7 @@ test("bill refresh persists both rate types without mixing reads", async () => {
     latest: async () => saved.filter((rate) => rate.rateType === type),
     save: async (rates) => { saved.push(...rates); },
   });
-  const fetcher: typeof fetch = async () => {
-    const body = payload();
-    Object.assign(body.result.USD, { non_cash_buy: { cvalue: 3587 } });
-    return Response.json(body);
-  };
+  const fetcher: typeof fetch = async () => new Response(page(day, "3597", "3587"));
   const bills = new ExchangeRateService(repository("non_cash_sell"), fetcher);
   const income = new ExchangeRateService(repository("non_cash_buy"), fetcher, "non_cash_buy");
   await bills.refresh(day, new Date(at));

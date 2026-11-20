@@ -4,7 +4,7 @@ import { normalizeAppData } from "../../modules/spend/lib/appData";
 import { normalizePlannerSettings } from "../../modules/savings/lib/defaults";
 import { normalizeSubscriptionsData } from "../../modules/subscriptions/lib/types";
 import { exchangeRateService } from "../fx/repository";
-import { convert } from "../fx/service";
+import { convert } from "../fx/calculations";
 import type { ReportSources, SourceInfo } from "./types";
 
 const paths = ["spend/data.json", "state/planner.json", "subscriptions/data.json"];
