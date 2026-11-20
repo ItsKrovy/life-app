@@ -194,6 +194,8 @@ private fun GoalSavingsDetails(goals: GoalSavingsSnapshot?, showPlan: Boolean, o
                 Spacer(Modifier.height(8.dp))
                 Muted(plan.summary)
                 RetirementDeadline(plan.retirementDeadline)
+                val retirementImpact = plan.retirementImpact
+                val retirementDeadline = plan.retirementDeadline
                 plan.allocations.forEach { allocation ->
                     Row(
                         Modifier.fillMaxWidth().padding(top = 12.dp),
@@ -202,6 +204,14 @@ private fun GoalSavingsDetails(goals: GoalSavingsSnapshot?, showPlan: Boolean, o
                         Column(Modifier.weight(1f)) {
                             Text(allocation.name, color = colors.text, fontWeight = FontWeight.Medium)
                             if (allocation.reason.isNotBlank()) Muted(allocation.reason)
+                            if (allocation.accountId == "retirement" && retirementImpact != null && retirementDeadline != null) {
+                                val projected = Money.format(retirementImpact.balanceWithTransfer, precise = true)
+                                val increase = Money.format(
+                                    retirementImpact.balanceWithTransfer - retirementImpact.balanceWithoutTransfer,
+                                    precise = true,
+                                )
+                                Muted("Projected at age ${retirementDeadline.age} with this transfer $projected ($increase more).")
+                            }
                         }
                         MoneyText(Money.format(allocation.amount, precise = true), size = 15.sp)
                     }

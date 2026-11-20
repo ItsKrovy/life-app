@@ -24,14 +24,17 @@ import {
 import { billOriginalAmount } from "@/modules/subscriptions/lib/discount";
 import type { SubscriptionsData } from "@/modules/subscriptions/lib/types";
 import type { PlannerSettings } from "./defaults";
+import { projectSavings, retirementProjectionInput, type ProjectionInput } from "./calc";
 import { targetDateAtAge } from "./calendar-countdown";
 import {
   RETIREMENT_ACCOUNT_ID,
   isSavingsAmount,
   savingsAccountBalance,
   savingsMoney,
+  savingsPlanBudget,
   validatePlanRequest,
   type SavingsPlanAccount,
+  type SavingsPlanRequest,
 } from "./goals";
 
 function currentWindow(spend: AppData, now: Date) {
@@ -167,6 +170,11 @@ export function savingsRecommendationInput(
   });
   return {
     plan,
+    retirementProjection: savingsRecommendationProjection(
+      retirementProjectionInput(settings, today),
+      plan,
+      future ? cycle.startDate : today,
+    ),
     finances: {
       scenario: future ? "future salary" : "current cycle",
       today,
@@ -202,6 +210,28 @@ export function savingsRecommendationInput(
 }
 
 export type SavingsRecommendationInput = ReturnType<typeof savingsRecommendationInput>;
+
+function savingsRecommendationProjection(input: ProjectionInput, plan: SavingsPlanRequest, transferDate: string) {
+  const targetDate = plan.accounts.find(({ id }) => id === RETIREMENT_ACCOUNT_ID)?.targetDate;
+  if (!targetDate || transferDate > targetDate) return null;
+
+  const balanceWithoutTransfer = projectSavings(input).finalBalance;
+  const referenceAmount = Math.floor(savingsPlanBudget(plan));
+  const balanceWithReferenceTransfer = referenceAmount > 0
+    ? projectSavings({ ...input, oneTimeDeposits: [{ date: transferDate, amount: referenceAmount }] }).finalBalance
+    : balanceWithoutTransfer;
+  if (!Number.isFinite(balanceWithoutTransfer) || !Number.isFinite(balanceWithReferenceTransfer)) return null;
+
+  return {
+    transferDate,
+    balanceWithoutTransfer,
+    referenceAmount,
+    balanceWithReferenceTransfer,
+    extraBalancePerMntTransferred: referenceAmount > 0
+      ? (balanceWithReferenceTransfer - balanceWithoutTransfer) / referenceAmount
+      : null,
+  };
+}
 
 export function savingsPlanAccounts(
   settings: PlannerSettings,

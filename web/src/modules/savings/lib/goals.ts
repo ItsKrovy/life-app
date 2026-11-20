@@ -52,6 +52,11 @@ export type SavingsAllocation = {
   amount: number;
   reason: string;
 };
+export type RetirementTransferImpact = {
+  balanceWithoutTransfer: number;
+  balanceWithTransfer: number;
+};
+
 export type SavingsPlan = SavingsPlanRequest & {
   id: string;
   createdAt: string;
@@ -59,6 +64,7 @@ export type SavingsPlan = SavingsPlanRequest & {
   allocations: SavingsAllocation[];
   source: "ai" | "manual";
   extraCommitments?: number;
+  retirementImpact?: RetirementTransferImpact;
 };
 
 export type SavingsGoals = {
@@ -126,6 +132,15 @@ export function savingsPlanRetirementDeadline(
         ? `${formatCalendarDuration(duration)} remaining`
         : "Deadline reached";
   return { age: RETIREMENT_AGE, targetDate, timeRemaining };
+}
+
+export function savingsPlanRetirementImpact(raw: unknown): RetirementTransferImpact | undefined {
+  const impact = (raw as Partial<SavingsPlan> | null)?.retirementImpact;
+  if (!impact || !Number.isFinite(impact.balanceWithoutTransfer) || !Number.isFinite(impact.balanceWithTransfer))
+    return undefined;
+  if (impact.balanceWithoutTransfer < 0 || impact.balanceWithTransfer < impact.balanceWithoutTransfer)
+    return undefined;
+  return impact;
 }
 
 export function normalizeSavingsGoals(raw: unknown): SavingsGoals {

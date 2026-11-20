@@ -482,6 +482,12 @@ data class GoalSavingsRetirementDeadline(
 )
 
 @Serializable
+data class GoalSavingsRetirementImpact(
+    val balanceWithoutTransfer: Double,
+    val balanceWithTransfer: Double,
+)
+
+@Serializable
 data class GoalSavingsPlan(
     val id: String,
     val startDate: String,
@@ -489,6 +495,7 @@ data class GoalSavingsPlan(
     val summary: String = "",
     val allocations: List<GoalSavingsAllocation> = emptyList(),
     val retirementDeadline: GoalSavingsRetirementDeadline? = null,
+    val retirementImpact: GoalSavingsRetirementImpact? = null,
 )
 
 @Serializable

@@ -7,6 +7,7 @@ import {
   buildMobileSnapshot,
   buildRealtimePayload,
 } from "@/modules/spend/lib/mobile-snapshot";
+import { projectSavings, retirementProjectionInput } from "./calc";
 import { savingsCycle, savingsPlanAccounts, savingsRecommendationInput } from "./cycle-plan";
 import { normalizePlannerSettings } from "./defaults";
 import {
@@ -177,6 +178,7 @@ test("fill the plan from saved finance records and use only the entered salary f
   });
   const settings = normalizePlannerSettings({});
   settings.goals.accounts = [account, { ...account, id: "archived", archived: true }];
+  settings.monthlyContribution = 100_000;
   const current = savingsRecommendationInput(settings, spend, bills, now);
   assert.equal(current.plan.income, null);
   assert.equal(current.plan.availableCash, 1_975_000);
@@ -203,10 +205,34 @@ test("fill the plan from saved finance records and use only the entered salary f
       targetDate: "2058-11-23",
       timeRemaining: "32 years and 18 days remaining",
     });
-    assert.doesNotMatch(prompt.input[1].content, /1998-11-23/);
+    const transferDate: string = input === current ? date : future.plan.startDate;
+    const projectionInput = retirementProjectionInput(settings, date);
+    const baseline = projectSavings(projectionInput).finalBalance;
+    const referenceAmount = savingsPlanBudget(input.plan);
+    const withTransfer = projectSavings({
+      ...projectionInput,
+      oneTimeDeposits: [{ date: transferDate, amount: referenceAmount }],
+    }).finalBalance;
+    assert.deepEqual(context.retirementProjection, {
+      transferDate,
+      balanceWithoutTransfer: baseline,
+      referenceAmount,
+      balanceWithReferenceTransfer: withTransfer,
+      extraBalancePerMntTransferred: (withTransfer - baseline) / referenceAmount,
+    });
+    assert.ok(withTransfer - baseline > referenceAmount);
+    assert.doesNotMatch(prompt.input[1].content, /1998-11-23|annualRate|monthlyRate|taxRate/);
   }
   assert.equal(spend.revenue.entries[0].amount, 2_000_000);
   assert.deepEqual(settings.goals.plans, []);
+});
+
+test("omit the future projection when the planned transfer falls after retirement", () => {
+  const settings = normalizePlannerSettings({ birthday: "1966-11-10" });
+  const spend = cycle();
+  const bills = createDefaultSubscriptionsData();
+  assert.ok(savingsRecommendationInput(settings, spend, bills, now).retirementProjection);
+  assert.equal(savingsRecommendationInput(settings, spend, bills, now, 3_800_000).retirementProjection, null);
 });
 
 test("age 60 remains the deadline for older settings and handles missing or elapsed birthdays", () => {
@@ -285,9 +311,10 @@ test("Android gets the current plan in full snapshots and compact expense events
       createdAt: now.toISOString(),
       source: "ai",
       summary: "Prioritize the GPU.",
+      retirementImpact: { balanceWithoutTransfer: 82_000_000, balanceWithTransfer: 89_000_000 },
       allocations: [
         { accountId: account.id, amount: 100_000, reason: "Next purchase." },
-        { accountId: "retirement", amount: 0, reason: "Long-term savings." },
+        { accountId: "retirement", amount: 200_000, reason: "Long-term savings." },
       ],
     },
   ];
@@ -301,6 +328,7 @@ test("Android gets the current plan in full snapshots and compact expense events
     targetDate: "2058-11-23",
     timeRemaining: "32 years and 18 days remaining",
   });
+  assert.deepEqual(snapshot.savings?.goals?.currentPlan?.retirementImpact, savings.goals.plans[0].retirementImpact);
   assert.equal(
     snapshot.savings?.goals?.currentPlan?.allocations[0].name,
     "GPU",

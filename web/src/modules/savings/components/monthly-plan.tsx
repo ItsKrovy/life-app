@@ -21,6 +21,7 @@ import { spendStore } from "@/modules/spend/lib/store";
 import { estimateBills } from "@/modules/subscriptions/lib/fx.functions";
 import { subscriptionsStore } from "@/modules/subscriptions/lib/store";
 import type { PlannerState } from "../hooks/use-planner-state";
+import { projectSavings, retirementProjectionInput } from "../lib/calc";
 import { savingsCycle, savingsRecommendationInput } from "../lib/cycle-plan";
 import {
   latestSavingsPlan,
@@ -28,6 +29,7 @@ import {
   RETIREMENT_ACCOUNT_ID,
   savingsMoney,
   savingsPlanRetirementDeadline,
+  savingsPlanRetirementImpact,
   validatePlanRequest,
   validateSavingsAllocations,
   type SavingsPlan,
@@ -41,7 +43,7 @@ const money = (amount: number) =>
   formatMNT(amount, { decimals: Number.isInteger(amount) ? 0 : 2 });
 
 const FUTURE_SALARY_PLAN_KEY = "life:savings-future-salary-plan-v1";
-type FutureSalaryPlan = SavingsPlanRequest & Pick<SavingsPlan, "summary" | "allocations">;
+type FutureSalaryPlan = SavingsPlanRequest & Pick<SavingsPlan, "summary" | "allocations" | "retirementImpact">;
 
 function readFutureSalaryPlan(): FutureSalaryPlan | undefined {
   try {
@@ -49,7 +51,7 @@ function readFutureSalaryPlan(): FutureSalaryPlan | undefined {
     if (saved === null) return;
     const raw: unknown = JSON.parse(saved);
     const plan = validatePlanRequest(raw);
-    return { ...plan, ...validateSavingsAllocations(raw, plan) };
+    return { ...plan, ...validateSavingsAllocations(raw, plan), retirementImpact: savingsPlanRetirementImpact(raw) };
   } catch {
     return undefined;
   }
@@ -128,7 +130,7 @@ async function prepareRecommendation(futureSalary?: number, cycleId?: string) {
     const savedPlan = futureSalary === undefined
       ? latestSavingsPlan(settings.goals, input.plan.cycleId)
       : undefined;
-    return { input, savedPlan };
+    return { input, savedPlan, projectionInput: retirementProjectionInput(settings, input.finances.today) };
   }
 
   const basis = readBasis();
@@ -139,7 +141,16 @@ async function prepareRecommendation(futureSalary?: number, cycleId?: string) {
   if (!sameJson(basis, readBasis()))
     throw new Error("Your finances changed. Get a fresh recommendation.");
 
-  return { recommendation: result.recommendation, basis, readBasis };
+  const { retirementProjection } = basis.input;
+  const amount = result.recommendation.allocations.find(({ accountId }) => accountId === RETIREMENT_ACCOUNT_ID)?.amount ?? 0;
+  const retirementImpact = retirementProjection && amount > 0 ? {
+    balanceWithoutTransfer: retirementProjection.balanceWithoutTransfer,
+    balanceWithTransfer: projectSavings({
+      ...basis.projectionInput,
+      oneTimeDeposits: [{ date: retirementProjection.transferDate, amount }],
+    }).finalBalance,
+  } : undefined;
+  return { recommendation: { ...result.recommendation, retirementImpact }, basis, readBasis };
 }
 
 function useRecommendation() {
@@ -250,9 +261,13 @@ function FutureSalary({ loading, settings }: { loading: boolean; settings: Plann
     if (!draft) return;
     const plan = draft.recommendation;
     try {
+      if (!sameJson(draft.basis, draft.readBasis()))
+        throw new Error("Your finances changed. Get a fresh recommendation before saving.");
       window.localStorage.setItem(FUTURE_SALARY_PLAN_KEY, JSON.stringify(plan));
-    } catch {
-      setError("Could not save the plan. Browser storage is unavailable or full.");
+    } catch (cause) {
+      setError(cause instanceof DOMException || !(cause instanceof Error)
+        ? "Could not save the plan. Browser storage is unavailable or full."
+        : cause.message);
       return;
     }
     setSavedPlan(plan);
@@ -344,7 +359,7 @@ function PlanError({ error }: { error: string }) {
   return <p role="alert" className="text-sm text-destructive">{error}</p>;
 }
 
-type RecommendedTransfers = Pick<SavingsPlan, "accounts" | "allocations" | "summary" | "asOfDate">;
+type RecommendedTransfers = Pick<SavingsPlan, "accounts" | "allocations" | "summary" | "asOfDate" | "retirementImpact">;
 
 function transferTotal(plan: RecommendedTransfers) {
   return savingsMoney(plan.allocations.reduce((sum, row) => sum + row.amount, 0));
@@ -371,6 +386,7 @@ function TransferList({ plan, accountNumbers }: {
   accountNumbers?: ReadonlyMap<string, string>;
 }) {
   const retirementDeadline = savingsPlanRetirementDeadline(plan);
+  const retirementImpact = savingsPlanRetirementImpact(plan);
   return (
     <>
       <p className="break-words text-sm text-muted-foreground">{plan.summary}</p>
@@ -402,6 +418,13 @@ function TransferList({ plan, accountNumbers }: {
                 </p>
               )}
               <p className="break-words text-muted-foreground">{row.reason}</p>
+              {row.accountId === RETIREMENT_ACCOUNT_ID && retirementDeadline && retirementImpact && (
+                <p className="mt-1 text-muted-foreground">
+                  Projected at age {retirementDeadline.age} with this transfer{" "}
+                  <strong className="text-foreground">{money(retirementImpact.balanceWithTransfer)}</strong>
+                  {" "}({money(savingsMoney(retirementImpact.balanceWithTransfer - retirementImpact.balanceWithoutTransfer))} more).
+                </p>
+              )}
             </li>
           );
         })}

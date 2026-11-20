@@ -57,8 +57,9 @@ async function savingsFixture(
       const future = data.finances.scenario === "future salary";
       result = { ok: true, recommendation: { ...data.plan, livingCosts: 1_100_000, extraCommitments: 0,
         summary: "Make progress on the GPU this cycle.", allocations: data.plan.accounts.map(account => ({
-        accountId: account.id, amount: account.name === "New GPU" ? (future ? 700_000 : 200_000) : 0,
-        reason: account.name === "New GPU" ? "Your next purchase goal." : "Leave room in this cycle.",
+        accountId: account.id,
+        amount: account.id === "retirement" ? (future ? 400_000 : 200_000) : account.name === "New GPU" && future ? 700_000 : 0,
+        reason: account.id === "retirement" ? "Give this deposit time to compound while leaving room for expenses." : "Your next purchase goal.",
       })) } };
     }
     else if (name.includes("/subscriptions/lib/fx.functions")) result = { version: 1, updatedAt: "", bills: [], payments: [] };
@@ -115,11 +116,16 @@ test("save the current cycle to the cloud and a future salary plan in the browse
   await expect(page.getByRole("heading", { name: "200,000 ₮ in suggested transfers" })).toBeVisible();
   const retirementDeadline = "Deadline at age 60 · 2058-11-23 · 32 years and 22 days remaining";
   await expect(current.getByText(retirementDeadline)).toBeVisible();
+  await expect(current.getByText("Projected at age 60 with this transfer", { exact: false })).toBeVisible();
   await expect(page.getByRole("listitem").filter({ hasText: "PlayStation" })).toContainText("0 ₮");
   expect(requests[0].plan).toMatchObject({ income: 1_600_000, availableCash: 2_000_000 });
   expect(requests[0].plan.accounts.map((account) => account.name)).toEqual(["Retirement", "New GPU", "PlayStation"]);
+  expect(requests[0].retirementProjection?.transferDate).toBe("2026-11-01");
   await page.getByRole("button", { name: "Save plan" }).click();
   await expect.poll(() => cloud().goals.plans[0]?.allocations.find(row => row.amount > 0)?.amount).toBe(200_000);
+  const retirementImpact = cloud().goals.plans[0].retirementImpact!;
+  expect(retirementImpact.balanceWithoutTransfer).toBe(requests[0].retirementProjection?.balanceWithoutTransfer);
+  expect(retirementImpact.balanceWithTransfer - retirementImpact.balanceWithoutTransfer).toBeGreaterThan(200_000);
   expect(cloud().goals.transactions).toHaveLength(0);
   expect(cloud().balance).toBe(1_300_000);
 
@@ -130,9 +136,11 @@ test("save the current cycle to the cloud and a future salary plan in the browse
   await expect(forecast.getByRole("spinbutton")).toHaveCount(1);
   await forecast.getByLabel("Expected take-home salary (MNT)").fill("3800000");
   await forecast.getByRole("button", { name: "Get future AI recommendation" }).click();
-  await expect(forecast.getByRole("heading", { name: "700,000 ₮ in suggested transfers" })).toBeVisible();
+  await expect(forecast.getByRole("heading", { name: "1,100,000 ₮ in suggested transfers" })).toBeVisible();
   await expect(forecast.getByText(retirementDeadline)).toBeVisible();
+  await expect(forecast.getByText("Projected at age 60 with this transfer", { exact: false })).toBeVisible();
   expect(requests[1].finances.scenario).toBe("future salary");
+  expect(requests[1].retirementProjection?.transferDate).toBe(requests[1].plan.startDate);
   expect(requests[1].plan).toMatchObject({ income: 3_800_000, availableCash: 3_800_000 });
   expect(requests[1].plan.accounts.every(account => !("accountNumber" in account))).toBe(true);
   await forecast.getByRole("button", { name: "Save in this browser" }).click();
@@ -153,6 +161,7 @@ test("save the current cycle to the cloud and a future salary plan in the browse
   await page.reload();
   await expect(saved).toBeVisible();
   await expect(saved.getByText(retirementDeadline)).toBeVisible();
+  await expect(saved.getByText("Projected at age 60 with this transfer", { exact: false })).toBeVisible();
   await expect(gpu).toContainText("05034123456");
   expect(requests).toHaveLength(2);
   await page.getByRole("button", { name: "Plan with a future salary" }).click();

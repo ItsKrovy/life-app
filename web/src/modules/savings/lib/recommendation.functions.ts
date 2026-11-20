@@ -7,8 +7,9 @@ import { recommendSavings } from "./recommendation";
 
 export const requestSavingsRecommendation = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator(({ plan, finances }: SavingsRecommendationInput) => ({
+  .validator(({ plan, retirementProjection, finances }: SavingsRecommendationInput) => ({
     plan: validatePlanRequest(plan),
+    retirementProjection,
     finances,
   }))
   .handler(async ({ data }) => {

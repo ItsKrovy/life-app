@@ -14,6 +14,7 @@ import {
   startOfMonth,
 } from "date-fns";
 import { targetDateAtAge } from "./calendar-countdown";
+import type { PlannerSettings } from "./defaults";
 
 export function round2(n: number): number {
   return Math.round((n + Number.EPSILON) * 100) / 100;
@@ -151,6 +152,26 @@ export type ProjectionResult = {
   termPayout?: number | null;
   termRate?: number;
 };
+
+export function retirementProjectionInput(settings: PlannerSettings, asOfDate: string): ProjectionInput {
+  return {
+    balance: settings.balance,
+    birthday: settings.birthday,
+    annualRate: settings.annualRate,
+    monthlyRate: settings.monthlyRate,
+    taxRate: settings.taxRate,
+    targetRetirementAge: settings.targetRetirementAge,
+    inflationRate: settings.inflationRate,
+    monthlyContribution: settings.monthlyContribution,
+    contributionStartDate: settings.contributionStartDate,
+    contributionEndDate: settings.contributionEndDate,
+    termMonths: settings.termMonths,
+    termStartDate: settings.termStartDate,
+    baseRate: settings.baseRate,
+    assumeBonus: settings.assumeBonus,
+    fromDate: parseISO(asOfDate),
+  };
+}
 
 /**
  * Golomt national-savings interest: each monthly deposit earns

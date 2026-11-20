@@ -10,7 +10,7 @@ import {
 import { targetDateAtAge } from "@/modules/savings/lib/calendar-countdown";
 import { calculateMonthlyAccrual } from "@/modules/savings/lib/interest-accrual";
 import type { PlannerSettings } from "@/modules/savings/lib/defaults";
-import { latestSavingsPlan, savingsAccountBalance, savingsPlanRetirementDeadline } from "@/modules/savings/lib/goals";
+import { latestSavingsPlan, savingsAccountBalance, savingsPlanRetirementDeadline, savingsPlanRetirementImpact } from "@/modules/savings/lib/goals";
 import { activeLoans, adviseLoan, soonestLoan } from "./loans";
 import { survivalWithBillHold } from "./bill-hold";
 import { buildBalanceComparison } from "./balance-comparison";
@@ -473,6 +473,7 @@ export function buildMobileSnapshot(input: {
           endDate: plan.endDate,
           summary: plan.summary,
           retirementDeadline: savingsPlanRetirementDeadline(plan),
+          retirementImpact: savingsPlanRetirementImpact(plan),
           allocations: plan.allocations.map(row => ({
             ...row, name: plan.accounts.find(account => account.id === row.accountId)?.name ?? "Savings account",
           })),

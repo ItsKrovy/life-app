@@ -23,6 +23,8 @@ export function savingsRecommendationRequest(
     "Total transfers must be at most cashAfterFixedCosts minus livingCosts and extraCommitments, floored at zero. Cash after fixed costs already protects known commitments and the payday buffer. Keep more cash unallocated if prudent. An account balance is already saved and cannot fund these transfers.",
     "Give exactly one amount per account, including zero when appropriate. Use each account's balance, priority, remaining target and target date. Do not exceed a remaining target. A null remaining target is uncapped. Favor near-term high-priority goals and resilience, while considering the retirement contribution. Use whole MNT for suggested transfers.",
     "When a retirement deadline is supplied, use its date and calendar time remaining to weigh the retirement transfer. If the deadline has already passed, treat it as elapsed.",
+    "When retirementProjection is supplied, it estimates the balance at the retirement deadline using the saved compound-interest and tax assumptions. The baseline already includes planned monthly contributions. Treat any suggested retirement transfer as one extra deposit on transferDate. To compare feasible amounts, multiply each amount by extraBalancePerMntTransferred to estimate the increase above balanceWithoutTransfer. That increase includes the deposit itself. The referenceAmount illustrates growth and is calculated before the living costs and extra commitments you must reserve.",
+    "Choose the retirement transfer amount yourself, including zero when warranted. Weigh the compound-growth benefit of sending more against keeping enough cash for expenses, uncertainty, and competing savings goals. Explain why the chosen retirement amount fits this cycle and what limits a larger transfer when relevant. Leave projected retirement balances and growth amounts to the app.",
     "Give a brief reason for each amount and a concise summary explaining the main estimate or tradeoff. Provide one specific split rather than options. Return only the requested JSON.",
   ].join(" ");
   return {
@@ -41,6 +43,7 @@ export function savingsRecommendationRequest(
           paydayBuffer: plan.buffer,
           accounts: plan.accounts,
           retirementDeadline: savingsPlanRetirementDeadline(plan),
+          retirementProjection: request.retirementProjection,
           cashAfterFixedCosts: savingsPlanBudget(plan),
           finances: request.finances,
         }),

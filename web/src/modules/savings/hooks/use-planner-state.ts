@@ -21,6 +21,7 @@ import {
   compareForesee,
   monthlyForGoal,
   projectSavings,
+  retirementProjectionInput,
   type ProjectionInput,
   type ProjectionResult,
 } from "@/modules/savings/lib/calc";
@@ -77,31 +78,6 @@ export function usePlannerState() {
     setActiveForeseeIds([]);
   }, []);
 
-  const baseInput: ProjectionInput = useMemo(
-    () => ({
-      balance: settings.balance,
-      birthday: settings.birthday,
-      annualRate: settings.annualRate,
-      monthlyRate: settings.monthlyRate,
-      taxRate: settings.taxRate,
-      targetRetirementAge: settings.targetRetirementAge,
-      inflationRate: settings.inflationRate,
-      monthlyContribution: settings.monthlyContribution,
-      contributionStartDate: settings.contributionStartDate,
-      contributionEndDate: settings.contributionEndDate,
-      termMonths: settings.termMonths,
-      termStartDate: settings.termStartDate,
-      baseRate: settings.baseRate,
-      assumeBonus: settings.assumeBonus,
-    }),
-    [settings]
-  );
-
-  const baseProjection: ProjectionResult = useMemo(
-    () => projectSavings(baseInput),
-    [baseInput]
-  );
-
   const [today, setToday] = useState(() => calendarDateInTimeZone(settings.interestAccrualRules.timezone));
   useEffect(() => {
     const refresh = () => setToday(calendarDateInTimeZone(settings.interestAccrualRules.timezone));
@@ -110,6 +86,10 @@ export function usePlannerState() {
     window.addEventListener("focus", refresh);
     return () => { window.clearInterval(timer); window.removeEventListener("focus", refresh); };
   }, [settings.interestAccrualRules.timezone]);
+
+  const baseInput = useMemo(() => retirementProjectionInput(settings, today), [settings, today]);
+  const baseProjection: ProjectionResult = useMemo(() => projectSavings(baseInput), [baseInput]);
+
   const interestAccrual = useMemo(() => {
     return calculateMonthlyAccrual(settings, today.slice(0, 7), today);
   }, [settings, today]);
