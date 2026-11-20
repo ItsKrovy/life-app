@@ -6,6 +6,8 @@
   "scripts": {
     "predev": "node scripts/prepare-korean-dictionary.mjs && node scripts/prepare-speedup-ocr.mjs",
     "dev": "vite dev",
+    "dev:daybook": "vite --config vite.daybook.config.mjs",
+    "typecheck:daybook": "tsc -p daybook/tsconfig.json",
     "prebuild": "node scripts/prepare-korean-dictionary.mjs && node scripts/prepare-speedup-ocr.mjs",
     "build": "vite build",
     "start": "node .output/server/index.mjs",
