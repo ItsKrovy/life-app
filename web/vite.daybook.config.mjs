@@ -6,6 +6,7 @@ const root = fileURLToPath(new URL('./daybook', import.meta.url))
 
 export default defineConfig({
   root,
+  cacheDir: fileURLToPath(new URL('./node_modules/.vite-daybook', import.meta.url)),
   envDir: false,
   publicDir: false,
   plugins: [react()],
