@@ -11,7 +11,7 @@ small changes, using the library guidance in [web/AGENTS.md](web/AGENTS.md).
 
 - [x] Use cmdk for workspace search. Keep shortcuts to Transactions, Salary Logs,
   the monthly savings plan, Korean grades, the heater schedule, and weather.
-- [ ] Standardize feedback for one-off actions, starting with copy and export.
+- [x] Standardize feedback for one-off actions, starting with copy and export.
   Use Sonner for feedback that can disappear. Keep save and sync status, field
   errors, and actions that require a response beside the relevant controls.
 - [ ] Review mobile navigation and finance editors at narrow widths. Keep a

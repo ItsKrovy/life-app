@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { toPng } from "html-to-image";
 import { jsPDF } from "jspdf";
+import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
@@ -23,6 +24,7 @@ import {
   uploadJsonSnapshot,
   type BlobFileMeta,
 } from "@/lib/blob.functions";
+import { downloadBlob } from "@/lib/download";
 import { formatMNT } from "@/lib/format";
 import type { PlannerState } from "@/modules/savings/hooks/use-planner-state";
 
@@ -40,7 +42,8 @@ function blobDownloadHref(url: string, inline = false) {
 export function MyFiles({ state, chartElementId = "projection-chart" }: Props) {
   const [files, setFiles] = useState<BlobFileMeta[]>([]);
   const [listError, setListError] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const [statementResult, setStatementResult] = useState<{ ok: boolean; message: string } | null>(null);
   const [pending, startTransition] = useTransition();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { settings, baseProjection, foreseeProjection, interestAccrual, storageInfo } = state;
@@ -84,24 +87,33 @@ export function MyFiles({ state, chartElementId = "projection-chart" }: Props) {
     return subscribeSyncComplete(refresh);
   }, [refresh]);
 
-  const showMsg = (m: string) => {
-    setMessage(m);
-    setTimeout(() => setMessage(null), 5000);
-  };
+  async function saveExportFile(blob: Blob, filename: string, format: "PNG" | "PDF") {
+    if (blobReady) {
+      const data = new FormData();
+      data.set("file", blob, filename);
+      data.set("folder", "exports");
+      data.set("filename", filename);
+      const result = await uploadBlobFile({ data }).catch(() => null);
+      if (result?.ok) {
+        toast.success(`${format} saved to cloud`);
+        refresh();
+        return;
+      }
+    }
 
-  const downloadLocal = (blob: Blob, filename: string) => {
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = filename;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
+    downloadBlob(blob, filename);
+    if (blobReady) {
+      toast.warning(`Cloud save failed. ${format} download started.`);
+    } else {
+      toast.success(`${format} download started`);
+    }
+  }
 
-  const exportPng = async () => {
+  const exportPng = () => {
+    setExportError(null);
     const el = document.getElementById(chartElementId);
     if (!el) {
-      showMsg("Chart element not found");
+      setExportError("The projection chart is unavailable. Open Overview and try again.");
       return;
     }
     startTransition(async () => {
@@ -117,31 +129,15 @@ export function MyFiles({ state, chartElementId = "projection-chart" }: Props) {
         const res = await fetch(dataUrl);
         const blob = await res.blob();
 
-        if (blobReady) {
-          const fd = new FormData();
-          fd.set("file", blob, filename);
-          fd.set("folder", "exports");
-          fd.set("filename", filename);
-          const up = await uploadBlobFile({ data: fd });
-          if (up.ok) {
-            showMsg(`PNG saved to cloud: ${up.blob.pathname}`);
-            refresh();
-            return;
-          }
-          // Cloud failed — fall back to local download
-          downloadLocal(blob, filename);
-          showMsg(`Cloud upload failed (${up.error}). Downloaded locally.`);
-        } else {
-          downloadLocal(blob, filename);
-          showMsg("PNG downloaded locally (cloud not connected).");
-        }
-      } catch (e) {
-        showMsg(e instanceof Error ? e.message : "PNG export failed");
+        await saveExportFile(blob, filename, "PNG");
+      } catch {
+        setExportError("Couldn’t export the PNG. Try again.");
       }
     });
   };
 
-  const exportPdf = async () => {
+  const exportPdf = () => {
+    setExportError(null);
     startTransition(async () => {
       try {
         const age = settings.targetRetirementAge;
@@ -210,30 +206,15 @@ export function MyFiles({ state, chartElementId = "projection-chart" }: Props) {
 
         const pdfBlob = doc.output("blob");
 
-        if (blobReady) {
-          const fd = new FormData();
-          fd.set("file", pdfBlob, filename);
-          fd.set("folder", "exports");
-          fd.set("filename", filename);
-          const up = await uploadBlobFile({ data: fd });
-          if (up.ok) {
-            showMsg(`PDF saved to cloud: ${up.blob.pathname}`);
-            refresh();
-            return;
-          }
-          downloadLocal(pdfBlob, filename);
-          showMsg(`Cloud upload failed (${up.error}). Downloaded locally.`);
-        } else {
-          downloadLocal(pdfBlob, filename);
-          showMsg("PDF downloaded locally (cloud not connected).");
-        }
-      } catch (e) {
-        showMsg(e instanceof Error ? e.message : "PDF export failed");
+        await saveExportFile(pdfBlob, filename, "PDF");
+      } catch {
+        setExportError("Couldn’t export the PDF. Try again.");
       }
     });
   };
 
   const saveSnapshot = () => {
+    setExportError(null);
     startTransition(async () => {
       const date = new Date().toISOString().slice(0, 7);
       const name = `snapshot-real-balance-${date}.json`;
@@ -247,32 +228,34 @@ export function MyFiles({ state, chartElementId = "projection-chart" }: Props) {
         },
       };
 
-      if (blobReady) {
-        const up = await uploadJsonSnapshot({ data: { name, payload } });
-        if (up.ok) {
-          showMsg(`Snapshot uploaded: ${up.blob.pathname}`);
-          refresh();
-          return;
+      try {
+        if (blobReady) {
+          const result = await uploadJsonSnapshot({ data: { name, payload } }).catch(() => null);
+          if (result?.ok) {
+            toast.success("Snapshot saved to cloud");
+            refresh();
+            return;
+          }
         }
-        const local = new Blob([JSON.stringify(payload, null, 2)], {
-          type: "application/json",
-        });
-        downloadLocal(local, name);
-        showMsg(`Cloud upload failed (${up.error}). Downloaded locally.`);
-      } else {
-        const local = new Blob([JSON.stringify(payload, null, 2)], {
-          type: "application/json",
-        });
-        downloadLocal(local, name);
-        showMsg("Snapshot downloaded locally (cloud not connected).");
+
+        const local = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+        downloadBlob(local, name);
+        if (blobReady) {
+          toast.warning("Cloud save failed. Snapshot download started.");
+        } else {
+          toast.success("Snapshot download started");
+        }
+      } catch {
+        setExportError("Couldn’t save the snapshot. Try again.");
       }
     });
   };
 
   const onUploadStatement = (file: File) => {
+    setStatementResult(null);
     startTransition(async () => {
       if (!blobReady) {
-        showMsg("Cloud is not connected. Check DATABASE_URL and restart the server.");
+        setStatementResult({ ok: false, message: "Cloud storage is unavailable. Reconnect and try the upload again." });
         return;
       }
       const fd = new FormData();
@@ -280,12 +263,12 @@ export function MyFiles({ state, chartElementId = "projection-chart" }: Props) {
       fd.set("file", file, safe);
       fd.set("folder", "statements");
       fd.set("filename", safe);
-      const up = await uploadBlobFile({ data: fd });
-      if (up.ok) {
-        showMsg(`Uploaded: ${up.blob.pathname}`);
+      const up = await uploadBlobFile({ data: fd }).catch(() => null);
+      if (up?.ok) {
+        setStatementResult({ ok: true, message: `Uploaded ${up.blob.pathname}` });
         refresh();
       } else {
-        showMsg(up.error);
+        setStatementResult({ ok: false, message: up?.error ?? "Couldn’t upload the statement. Try again." });
       }
     });
   };
@@ -350,9 +333,10 @@ export function MyFiles({ state, chartElementId = "projection-chart" }: Props) {
           />
         </div>
 
-        {message && (
-          <p className="text-xs text-emerald-400/90 bg-emerald-500/10 border border-emerald-500/20 rounded-lg px-3 py-2">
-            {message}
+        {exportError && <p role="alert" className="text-sm text-destructive">{exportError}</p>}
+        {statementResult && (
+          <p role={statementResult.ok ? "status" : "alert"} className={`text-xs ${statementResult.ok ? "text-[var(--success)]" : "text-destructive"}`}>
+            {statementResult.message}
           </p>
         )}
 

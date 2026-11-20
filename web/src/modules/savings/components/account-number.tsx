@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, type MouseEvent } from "react";
-import { Check, Copy } from "lucide-react";
+import { Copy } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -39,7 +40,7 @@ export function CopyAccountNumber({
   className,
   stopLinkNavigation,
 }: CopyAccountNumberProps) {
-  const [copied, setCopied] = useState(false);
+  const [failedCopy, setFailedCopy] = useState<string | null>(null);
   const value = normalizeAccountNumber(accountNumber);
 
   function stopNav(e: MouseEvent) {
@@ -50,10 +51,13 @@ export function CopyAccountNumber({
 
   async function onCopy(e: MouseEvent) {
     stopNav(e);
+    setFailedCopy(null);
     const ok = await copyAccountNumber(value);
-    if (!ok) return;
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1600);
+    if (ok) {
+      toast.success("Account number copied to clipboard", { id: "copy-savings-account" });
+    } else {
+      setFailedCopy(value);
+    }
   }
 
   if (!value) {
@@ -64,7 +68,7 @@ export function CopyAccountNumber({
   return (
     <div
       className={cn(
-        "flex items-center justify-between gap-3",
+        "flex flex-wrap items-center justify-between gap-3",
         compact
           ? ""
           : "rounded-xl border border-border/80 bg-muted/50 px-3 py-2.5",
@@ -72,13 +76,13 @@ export function CopyAccountNumber({
       )}
     >
       {!hideValue && (
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           {!compact && (
             <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
               Account number
             </p>
           )}
-          <p className="truncate font-mono text-sm font-medium tabular-nums tracking-wide text-foreground">
+          <p className="truncate font-mono text-sm font-medium tabular-nums tracking-wide text-foreground select-text">
             {value}
           </p>
         </div>
@@ -91,13 +95,14 @@ export function CopyAccountNumber({
         onClick={onCopy}
         onMouseDown={stopNav}
       >
-        {copied ? (
-          <Check className="h-3.5 w-3.5 text-emerald-400" />
-        ) : (
-          <Copy className="h-3.5 w-3.5" />
-        )}
-        {copied ? "Copied" : "Copy"}
+        <Copy className="h-3.5 w-3.5" />
+        Copy
       </Button>
+      {failedCopy === value && (
+        <p role="alert" className="basis-full text-xs text-destructive">
+          Clipboard access failed. Select the account number to copy it manually.
+        </p>
+      )}
     </div>
   );
 }

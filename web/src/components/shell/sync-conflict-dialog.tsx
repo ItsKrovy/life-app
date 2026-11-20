@@ -1,6 +1,7 @@
 import { FastingConflictDetails } from "@/modules/fasting/conflict";
 import { Cloud, Download, HardDrive, Loader2, TriangleAlert } from "lucide-react";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
@@ -181,6 +182,18 @@ function CopyCard({
   actionLabel: string;
   onKeep: () => void;
 }) {
+  const [downloadFailed, setDownloadFailed] = useState(false);
+
+  function onDownload() {
+    setDownloadFailed(false);
+    try {
+      downloadConflictCopy(filename, side.payload);
+      toast.success("Backup copy download started");
+    } catch {
+      setDownloadFailed(true);
+    }
+  }
+
   return (
     <div
       className={cn(
@@ -237,11 +250,12 @@ function CopyCard({
           variant="ghost"
           size="sm"
           disabled={disabled}
-          onClick={() => downloadConflictCopy(filename, side.payload)}
+          onClick={onDownload}
         >
           <Download className="h-3.5 w-3.5" />
           Download this copy
         </Button>
+        {downloadFailed && <p role="alert" className="text-xs text-destructive">Couldn’t download this copy. Try again.</p>}
       </div>
     </div>
   );

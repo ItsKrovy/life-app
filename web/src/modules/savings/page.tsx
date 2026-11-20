@@ -121,6 +121,8 @@ function RetirementPlanner({
 }: {
   state: ReturnType<typeof usePlannerState>;
 }) {
+  const [tab, setTab] = useState("overview");
+
   return (
     <>
       <BalanceCard
@@ -139,7 +141,7 @@ function RetirementPlanner({
 
       <ImportantCard accountNumber={state.settings.accountNumber} />
 
-      <Tabs defaultValue="overview" className="w-full">
+      <Tabs value={tab} onValueChange={setTab} className="relative w-full">
         <TabsList className="flex w-full justify-start overflow-x-auto sm:w-auto">
           <TabsTrigger value="overview" className="flex-1 sm:flex-none">
             Overview
@@ -153,7 +155,14 @@ function RetirementPlanner({
           <TabsTrigger value="play">Playground</TabsTrigger>
           <TabsTrigger value="files">Files</TabsTrigger>
         </TabsList>
-        <TabsContent value="overview" className="space-y-4">
+        {/* Keep the chart measurable for image and PDF exports in Files. */}
+        <TabsContent
+          value="overview"
+          forceMount={tab === "files" ? true : undefined}
+          inert={tab !== "overview"}
+          aria-hidden={tab !== "overview"}
+          className="space-y-4 data-[state=inactive]:pointer-events-none data-[state=inactive]:absolute data-[state=inactive]:inset-x-0 data-[state=inactive]:top-0 data-[state=inactive]:opacity-0"
+        >
           <InterestCards
             projection={state.baseProjection}
             annualRate={state.settings.annualRate}
@@ -170,6 +179,7 @@ function RetirementPlanner({
             withInflation={state.settings.withInflation}
             onInflationChange={(v) => state.update("withInflation", v)}
             birthday={state.settings.birthday}
+            forExport={tab === "files"}
           />
         </TabsContent>
         <TabsContent value="foresee">

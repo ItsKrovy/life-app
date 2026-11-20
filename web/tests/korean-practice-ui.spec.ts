@@ -41,7 +41,7 @@ test("practice collects Korean answers, copies them, and retains them through re
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: "test-results/korean-practice-desktop.png", fullPage: true });
   await page.getByRole("button", { name: "Copy all answers" }).click();
-  await expect(page.getByRole("button", { name: "Copied!" })).toBeVisible();
+  await expect(page.getByText("Answers copied to clipboard", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(expected);
   await page.getByLabel("One answer per line").check();
   await expect(collected).toHaveValue(expected.replace(" 7.", "\n7."));
@@ -60,6 +60,37 @@ test("practice collects Korean answers, copies them, and retains them through re
   await page.getByRole("button", { name: "Delete", exact: true }).click();
   await page.getByRole("link", { name: "Practice sheet", exact: true }).click();
   await expect(collected).toHaveValue(expected);
+});
+
+test("copy failure selects the answers for manual copy and keeps guidance visible", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/korean");
+  await page.getByRole("textbox", { name: /Korean answer 5$/ }).fill("빵이 필요해요");
+  await page.evaluate(() => Object.defineProperty(navigator.clipboard, "writeText", {
+    configurable: true,
+    value: () => Promise.reject(new DOMException("Clipboard blocked", "NotAllowedError")),
+  }));
+  const copy = page.getByRole("button", { name: "Copy all answers" });
+  await copy.press("Enter");
+  const output = page.getByRole("textbox", { name: "Collected Korean answers" });
+  await expect(output).toBeFocused();
+  expect(await output.evaluate((field: HTMLTextAreaElement) => field.value.slice(field.selectionStart, field.selectionEnd))).toBe("5. 빵이 필요해요");
+  await expect(page.getByRole("alert").filter({ hasText: "Clipboard access failed" })).toBeVisible();
+  await expect(page.getByText("Answers copied to clipboard", { exact: true })).toHaveCount(0);
+
+  await page.evaluate(() => Reflect.deleteProperty(navigator.clipboard, "writeText"));
+  await copy.press("Enter");
+  await expect(page.getByRole("alert").filter({ hasText: "Clipboard access failed" })).toHaveCount(0);
+  await expect(page.getByText("Answers copied to clipboard", { exact: true })).toBeVisible();
+  await expect(copy).toBeFocused();
+  await page.keyboard.press("Alt+t");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  const dismiss = page.getByRole("button", { name: "Dismiss notification" });
+  await expect(dismiss).toBeFocused();
+  await dismiss.press("Enter");
+  await expect(page.getByText("Answers copied to clipboard", { exact: true })).toHaveCount(0);
+  await expect(copy).toBeFocused();
 });
 
 test("legacy cached answers migrate to browser storage", async ({ page, context }) => {

@@ -7,6 +7,8 @@ import {
   Upload,
 } from 'lucide-react'
 import { useRef, useState, useSyncExternalStore, type FormEvent } from 'react'
+import { toast } from 'sonner'
+import { downloadBlob } from '@/lib/download'
 import { useEstimates } from '@/modules/subscriptions/lib/use-estimates'
 import { subscriptionsStore } from '@/modules/subscriptions/lib/store'
 import { LoanManager } from '../components/LoanManager'
@@ -59,6 +61,7 @@ export function SettingsPage() {
   const [smsSenderDraft, setSmsSenderDraft] = useState<string | null>(null)
   const [currencyDraft, setCurrency] = useState<string | null>(null)
   const [message, setMessage] = useState('')
+  const [exportError, setExportError] = useState(false)
   const currency = currencyDraft ?? settings?.currency ?? DEFAULT_CURRENCY
   const smsSender = smsSenderDraft ?? settings?.smsSender ?? ''
 
@@ -126,14 +129,14 @@ export function SettingsPage() {
   }
 
   function handleExport() {
-    const blob = new Blob([exportData()], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `spendly-backup-${new Date().toISOString().slice(0, 10)}.json`
-    a.click()
-    URL.revokeObjectURL(url)
-    setMessage('Export downloaded')
+    setExportError(false)
+    try {
+      const blob = new Blob([exportData()], { type: 'application/json' })
+      downloadBlob(blob, `spendly-backup-${new Date().toISOString().slice(0, 10)}.json`)
+      toast.success('Spending backup download started')
+    } catch {
+      setExportError(true)
+    }
   }
 
   function handleImport(file: File) {
@@ -499,6 +502,7 @@ export function SettingsPage() {
               }}
             />
           </div>
+          {exportError && <p role="alert" className="text-sm text-destructive">Couldn’t export the spending backup. Try again.</p>}
         </section>
 
         <section className="card danger-zone">

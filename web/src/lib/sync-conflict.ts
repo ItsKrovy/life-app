@@ -3,6 +3,7 @@
  * overwriting the older copy; the shell dialog asks which side to keep.
  */
 import { sameJson } from "./merge";
+import { downloadBlob } from "./download";
 
 export type SyncConflictChoice = "local" | "blob";
 
@@ -126,10 +127,5 @@ export function downloadConflictCopy(
   const blob = new Blob([JSON.stringify(payload, null, 2)], {
     type: "application/json",
   });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.click();
-  URL.revokeObjectURL(url);
+  downloadBlob(blob, filename);
 }

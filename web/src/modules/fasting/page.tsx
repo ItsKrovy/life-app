@@ -8,6 +8,7 @@ import {
 } from "react";
 import { Link } from "@tanstack/react-router";
 import { motion, useReducedMotion } from "framer-motion";
+import { toast } from "sonner";
 import {
   Timer,
   ArrowRight,
@@ -27,6 +28,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
+import { downloadBlob } from "@/lib/download";
 import type { ModulePageProps } from "@/modules/types";
 import {
   fastingStore,
@@ -889,6 +891,19 @@ function FastingHistory({
 }) {
   const [view, setView] = useState("list"),
     [undo, setUndo] = useState<string | null>(null);
+  const [exportError, setExportError] = useState(false);
+
+  function exportHistory() {
+    setExportError(false);
+    try {
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      downloadBlob(blob, "fasting-history.json");
+      toast.success("Fasting history download started");
+    } catch {
+      setExportError(true);
+    }
+  }
+
   const sessions = data.sessions
     .filter((s) => !s.deletedAt && s.endedAt)
     .sort((a, b) => b.startedAt.localeCompare(a.startedAt));
@@ -933,24 +948,12 @@ function FastingHistory({
               {v}
             </button>
           ))}
-          <button
-            className={button}
-            onClick={() => {
-              const a = document.createElement("a");
-              a.href = URL.createObjectURL(
-                new Blob([JSON.stringify(data, null, 2)], {
-                  type: "application/json",
-                }),
-              );
-              a.download = "fasting-history.json";
-              a.click();
-              URL.revokeObjectURL(a.href);
-            }}
-          >
+          <button type="button" className={button} onClick={exportHistory}>
             Export
           </button>
         </div>
       </div>
+      {exportError && <p role="alert" className="text-sm text-destructive">Couldn’t export fasting history. Try again.</p>}
       {undo && (
         <div
           className="flex items-center justify-between rounded-xl bg-[var(--accent-soft)] p-4"

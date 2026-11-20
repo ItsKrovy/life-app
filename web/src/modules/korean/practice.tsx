@@ -1,5 +1,6 @@
 import { useRef, useState, useSyncExternalStore } from "react";
 import { Check, Circle, Copy, PencilLine } from "lucide-react";
+import { toast } from "sonner";
 import { countCompletedSentences, formatAnswers, keepPracticeAnswers, parsePrompts, splitPromptSentences } from "./lib/practice";
 import { koreanPracticeStore } from "./lib/practice-store";
 import { useSpelling } from "./lib/use-spelling";
@@ -15,8 +16,7 @@ export function KoreanPractice() {
   const [promptDraft, setPromptDraft] = useState<string | null>(null);
   const [promptError, setPromptError] = useState("");
   const [lines, setLines] = useState(false);
-  const [copiedText, setCopiedText] = useState<string | null>(null);
-  const [copyError, setCopyError] = useState("");
+  const [failedCopy, setFailedCopy] = useState<string | null>(null);
   const outputRef = useRef<HTMLTextAreaElement>(null);
   const exercises = sheet.exercises.map(exercise => {
     const sentences = splitPromptSentences(exercise.prompt);
@@ -26,7 +26,7 @@ export function KoreanPractice() {
   const totalSentences = exercises.reduce((total, exercise) => total + exercise.sentences.length, 0);
   const markedSentences = exercises.reduce((total, exercise) => total + exercise.marked, 0);
   const output = formatAnswers(exercises, lines ? "\n" : " ");
-  const copied = !!output && copiedText === output;
+  const copyFailed = failedCopy === output;
 
   function updatePrompts() {
     if (promptDraft === null) return;
@@ -46,14 +46,14 @@ export function KoreanPractice() {
   }
 
   async function copyAnswers() {
-    setCopyError("");
+    setFailedCopy(null);
     try {
       await navigator.clipboard.writeText(output);
-      setCopiedText(output);
+      toast.success("Answers copied to clipboard", { id: "copy-korean-answers" });
     } catch {
       outputRef.current?.focus();
       outputRef.current?.select();
-      setCopyError("Your answers are selected. Press Ctrl+C or ⌘C to copy.");
+      setFailedCopy(output);
     }
   }
 
@@ -141,9 +141,11 @@ export function KoreanPractice() {
         <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm text-[var(--muted-foreground)]"><input type="checkbox" className="h-4 w-4 accent-[var(--accent-foreground)]" checked={lines} onChange={event => setLines(event.target.checked)} />One answer per line</label>
         <textarea ref={outputRef} aria-label="Collected Korean answers" lang="ko" readOnly spellCheck={false} className={`${inputClass} min-h-64 resize-y bg-[var(--card-elevated)] lg:h-[min(48vh,32rem)]`} value={output} placeholder="Your numbered answers will appear here as you type…" onFocus={event => event.target.select()} />
         <button type="button" className="v2-primary-button w-full disabled:cursor-not-allowed disabled:opacity-50" disabled={!output} onClick={() => void copyAnswers()}>
-          {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}{copied ? "Copied!" : "Copy all answers"}
+          <Copy size={16} aria-hidden="true" />Copy all answers
         </button>
-        <p role="status" className="min-h-5 text-xs leading-5 text-[var(--muted-foreground)]">{copyError || (copied ? "Your answers are on your clipboard." : "Click the answer field to select everything, or use the copy button.")}</p>
+        <p role={copyFailed ? "alert" : undefined} className="min-h-5 text-xs leading-5 text-[var(--muted-foreground)]">
+          {copyFailed ? "Clipboard access failed. Copy the selected answers from the selection menu, or press Ctrl+C or ⌘C." : "Select the answer field to highlight all answers."}
+        </p>
       </aside>
     </div>
   </div>;

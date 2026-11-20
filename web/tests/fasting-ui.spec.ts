@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { test, expect, type Page, type BrowserContext } from "@playwright/test";
 import { fromJSON, toCrossJSON } from "seroval";
 import { defaultSchedule, type HeaterSchedule } from "../src/modules/status/lib/schedule";
@@ -137,7 +138,8 @@ test("start, preview, local-only ticks, second client refresh, offline end and h
   const at = new Date(Date.now() - 3600000);
   const local = new Date(at.getTime() - at.getTimezoneOffset() * 60000)
     .toISOString()
-    .slice(0, 19);
+    .slice(0, 19)
+    .replace(/:00$/, "");
   await page.getByLabel(/Last calories/).fill(local);
   await page.getByRole("button", { name: "Review your plan" }).click();
   await page.getByRole("checkbox", { name: /I have read/ }).check();
@@ -205,6 +207,15 @@ test("start, preview, local-only ticks, second client refresh, offline end and h
   await expect(
     page.getByText("A quiet morning", { exact: true }),
   ).toBeVisible();
+  const writesBeforeExport = state.writes;
+  const [history] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Export", exact: true }).click(),
+  ]);
+  expect(history.suggestedFilename()).toBe("fasting-history.json");
+  expect(JSON.parse(await readFile((await history.path())!, "utf8")).sessions[0].endedAt).toBe(savedEnd);
+  await expect(page.getByText("Fasting history download started", { exact: true })).toBeVisible();
+  expect(state.writes).toBe(writesBeforeExport);
   await page.getByRole("button", { name: "Delete", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Undo", exact: true }),
@@ -460,6 +471,12 @@ test("offline ending survives a conflicting remote goal correction", async ({
     page.getByText("Compare the affected values", { exact: true }),
   ).toBeVisible();
   await expect(page.getByRole("dialog")).toContainText("14h 00m");
+  const [backup] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Download this copy" }).first().click(),
+  ]);
+  expect(backup.suggestedFilename()).toBe("my-personal-space-fasting-this-device.json");
+  await expect(page.getByText("Backup copy download started", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Keep cloud", exact: true }).click();
   await page
     .getByRole("button", {

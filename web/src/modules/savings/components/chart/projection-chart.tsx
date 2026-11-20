@@ -27,6 +27,7 @@ type Props = {
   onInflationChange: (v: boolean) => void;
   birthday: string;
   chartId?: string;
+  forExport?: boolean;
 };
 
 export function ProjectionChart({
@@ -36,6 +37,7 @@ export function ProjectionChart({
   withInflation,
   onInflationChange,
   chartId = "projection-chart",
+  forExport = false,
 }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
 
@@ -179,6 +181,7 @@ export function ProjectionChart({
                 fill="url(#baseFill)"
                 dot={false}
                 name="base"
+                isAnimationActive={forExport ? false : "auto"}
               />
               {hasForesee && (
                 <Line
@@ -189,6 +192,7 @@ export function ProjectionChart({
                   strokeDasharray="6 4"
                   dot={false}
                   name="foresee"
+                  isAnimationActive={forExport ? false : "auto"}
                 />
               )}
             </ComposedChart>

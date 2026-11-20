@@ -8,6 +8,7 @@ import {
 import { TanStackRouterDevtools } from "@tanstack/react-router-devtools";
 import { DefaultCatchBoundary } from "@/components/shell/default-catch-boundary";
 import { NotFound } from "@/components/shell/not-found";
+import { Toaster } from "@/components/ui/sonner";
 import { APP_NAME } from "@/lib/brand";
 import { startOfflineRuntime } from "@/lib/offline";
 import appCss from "@/styles.css?url";
@@ -72,6 +73,7 @@ function RootDocument({ children }: { children: ReactNode }) {
       </head>
       <body className="flex min-h-full flex-col bg-background font-sans text-foreground">
         {children}
+        <Toaster />
         {import.meta.env.DEV &&
         import.meta.env.VITE_ROUTER_DEVTOOLS === "true" ? (
           <TanStackRouterDevtools position="bottom-right" />
