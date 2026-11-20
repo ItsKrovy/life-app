@@ -49,11 +49,10 @@ export function HeaterPlayground() {
     return next;
   }
 
-  return <section aria-label="Heater schedule playground" className="space-y-5 rounded-2xl border bg-card p-5 sm:p-7">
+  return <section aria-label="Heater schedule playground" className="space-y-3 rounded-2xl border bg-card p-3 sm:p-5">
     <div className="space-y-2">
-      <h2 className="text-xl font-semibold">Heater schedule playground</h2>
-      <p className="text-sm text-muted-foreground">Try a sample schedule, edit the times, or build your own with durations. The preview updates as you edit.</p>
-      <p className="text-sm text-muted-foreground">Saved only in this browser on this device. Playground changes stay separate from your shared schedule and heater indicator.</p>
+      <h1 className="text-lg font-semibold">Heater schedule playground</h1>
+      <p className="text-sm text-muted-foreground">Try the sample or load a preset. Playground schedules are saved only in this browser.</p>
     </div>
     {schedule === null ? <p role="status">Loading local playground…</p> : <>
       <HeaterPresetPicker presetId={presetId} onSelect={preset => {

@@ -42,10 +42,15 @@ async function fixture(context: BrowserContext, page: Page) {
   return state;
 }
 
+function openAdvanced(page: Page) {
+  return page.getByText("Advanced settings", { exact: true }).click();
+}
+
 test("start time and alternating durations save shared ranges and preserve the draft on refresh", async ({ context, page }) => {
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
   const state = await fixture(context, page);
+  await openAdvanced(page);
   const save = page.getByRole("button", { name: "Save schedule", exact: true });
   await page.getByRole("button", { name: "Build with durations", exact: true }).click();
   await expect(save).toBeDisabled();
@@ -89,6 +94,7 @@ test("start time and alternating durations save shared ranges and preserve the d
   expect(state.cloud.mode).toBe("daily");
   expect(state.cloud.periods).toEqual([{ start: "01:00", end: "01:45" }, { start: "03:00", end: "03:45" }]);
   await page.reload();
+  await openAdvanced(page);
   await expect(page.getByLabel("Range 1 ON time")).toHaveValue("01:00");
   await expect(page.getByLabel("Range 2 ON time")).toHaveValue("03:00");
   await expect(page.getByRole("region", { name: "Daily heater summary" }).locator("dd").first()).toHaveText("1h 30min");
@@ -98,6 +104,7 @@ test("start time and alternating durations save shared ranges and preserve the d
 
 test("builder cancels safely and validates overnight durations and the daily boundary", async ({ context, page }) => {
   const state = await fixture(context, page);
+  await openAdvanced(page);
   await page.getByLabel("Range 1 OFF time").fill("08:30");
   await page.getByRole("button", { name: "Build with durations", exact: true }).click();
   await page.getByRole("button", { name: "Cancel builder", exact: true }).click();
@@ -140,6 +147,7 @@ test("builder cancels safely and validates overnight durations and the daily bou
 
 test("cancel adopts an idle refresh and an in-flight save cannot erase the next draft", async ({ context, page }) => {
   const state = await fixture(context, page);
+  await openAdvanced(page);
   const refresh = page.getByRole("button", { name: /Blob:.*Supabase:.*Coordinator:/ });
   const summary = page.getByRole("region", { name: "Daily heater summary" }).locator("dd").first();
   await page.getByRole("button", { name: "Build with durations", exact: true }).click();
@@ -180,11 +188,12 @@ test("playground previews and saves locally across reloads without changing the 
   const indicatorText = await indicator.textContent();
   await page.getByRole("link", { name: "Playground", exact: true }).click();
   const playground = page.getByRole("region", { name: "Heater schedule playground", exact: true });
-  const summary = playground.getByRole("region", { name: "Daily heater summary" }).locator("dd").first();
-  await expect(summary).toHaveText("2h 15min");
+  const summary = playground.getByRole("region", { name: "Daily heating plan" });
+  await expect(summary).toContainText("2h 15min");
   await expect(page.getByRole("button", { name: "Save schedule", exact: true })).toHaveCount(0);
+  await openAdvanced(page);
   await page.getByLabel("Range 1 OFF time").fill("02:00");
-  await expect(summary).toHaveText("2h 30min");
+  await expect(summary).toContainText("2h 30min");
   expect(await page.evaluate(() => localStorage.getItem("life:heater-playground-v1"))).toBeNull();
   await page.getByRole("button", { name: "Save on this device", exact: true }).click();
   await expect(page.getByText("Saved on this device only.", { exact: true })).toBeVisible();
@@ -194,23 +203,23 @@ test("playground previews and saves locally across reloads without changing the 
   await expect(indicator).toHaveText(indicatorText!);
 
   await page.reload();
-  await expect(page.getByLabel("Range 1 OFF time")).toHaveValue("02:00");
-  await expect(summary).toHaveText("2h 30min");
+  await expect(summary).toContainText("01:00–02:00");
+  await expect(summary).toContainText("2h 30min");
   // Reset is a draft change until explicitly saved.
   await page.getByRole("button", { name: "Reset to sample", exact: true }).click();
-  await expect(page.getByLabel("Range 1 OFF time")).toHaveValue("01:45");
+  await expect(summary).toContainText("01:00–01:45");
   await page.reload();
-  await expect(page.getByLabel("Range 1 OFF time")).toHaveValue("02:00");
+  await expect(summary).toContainText("01:00–02:00");
 
   // The existing builder works here and updates the preview before saving.
+  await openAdvanced(page);
   await page.getByRole("button", { name: "Build with durations", exact: true }).click();
   await page.getByRole("button", { name: "Add ON period", exact: true }).click();
-  await expect(summary).toHaveText("30min");
+  await expect(summary.getByText("30min", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Save on this device", exact: true }).click();
   await page.reload();
-  await expect(summary).toHaveText("30min");
-  await expect(page.getByLabel("Range 1 ON time")).toHaveValue("01:00");
-  await expect(page.getByLabel("Range 2 ON time")).toHaveCount(0);
+  await expect(summary).toContainText("30min");
+  await expect(summary.getByRole("listitem")).toHaveText(["01:00–01:30"]);
 
   for (const width of [320, 390, 1440]) {
     await page.setViewportSize({ width, height: 1000 });
@@ -218,8 +227,7 @@ test("playground previews and saves locally across reloads without changing the 
     await page.screenshot({ path: test.info().outputPath(`heater-playground-${width}.png`), fullPage: true });
   }
   await page.getByRole("link", { name: "Saved schedule", exact: true }).click();
-  await expect(page.getByLabel("Range 1 ON time")).toHaveValue("07:00");
-  await expect(page.getByLabel("Range 1 OFF time")).toHaveValue("08:00");
+  await expect(page.getByRole("region", { name: "Daily heating plan" }).getByRole("listitem")).toHaveText(["07:00–08:00"]);
   expect(state.writes).toBe(0);
   expect(state.cloud).toEqual(shared);
   expect(errors).toEqual([]);
@@ -228,6 +236,7 @@ test("playground previews and saves locally across reloads without changing the 
 test("playground keeps failed local saves editable and persists repeating cycles after retry", async ({ context, page }) => {
   const state = await fixture(context, page);
   await page.getByRole("link", { name: "Playground", exact: true }).click();
+  await openAdvanced(page);
   await expect(page.getByLabel("Range 1 ON time")).toHaveValue("01:00");
   await page.evaluate(() => {
     const setItem = Storage.prototype.setItem;
@@ -269,7 +278,7 @@ test("all ten presets preview locally and the chosen preset survives a reload", 
   const state = await fixture(context, page);
   const shared = structuredClone(state.cloud);
   await page.getByRole("link", { name: "Playground", exact: true }).click();
-  const summary = page.getByRole("region", { name: "Daily heater summary" }).locator("dd").first();
+  const summary = page.getByRole("region", { name: "Daily heating plan" });
   const presets = [
     ["Gentle baseline", "6h"],
     ["Spring level 1", "1h"], ["Spring level 2", "2h"], ["Spring level 3", "3h"],
@@ -281,7 +290,7 @@ test("all ten presets preview locally and the chosen preset survives a reload", 
     const load = page.getByRole("button", { name: `Load ${name}`, exact: true });
     await load.click();
     await expect(load).toHaveAttribute("aria-pressed", "true");
-    await expect(summary).toHaveText(total);
+    await expect(summary.getByText(total, { exact: true })).toBeVisible();
     expect(await page.evaluate(() => localStorage.getItem("life:heater-playground-v1"))).toBeNull();
   }
   await page.getByRole("button", { name: "Save on this device", exact: true }).click();
@@ -289,7 +298,8 @@ test("all ten presets preview locally and the chosen preset survives a reload", 
   expect(state.writes).toBe(0);
   await page.reload();
   await expect(page.getByRole("button", { name: "Load Winter level 3", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await expect(summary).toHaveText("18h");
+  await expect(summary.getByText("18h", { exact: true })).toBeVisible();
+  await openAdvanced(page);
   const periods = page.getByText("View or edit 24 ON periods", { exact: true });
   await expect(periods).toBeVisible();
   await expect(page.getByLabel("Range 1 ON time")).not.toBeVisible();
@@ -302,11 +312,11 @@ test("all ten presets preview locally and the chosen preset survives a reload", 
     await page.screenshot({ path: test.info().outputPath(`heater-presets-${width}.png`), fullPage: true });
   }
   await page.getByRole("button", { name: "Load Spring level 1", exact: true }).click();
-  await expect(summary).toHaveText("1h");
+  await expect(summary.getByText("1h", { exact: true })).toBeVisible();
   await page.reload();
-  await expect(summary).toHaveText("18h");
+  await expect(summary.getByText("18h", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Saved schedule", exact: true }).click();
-  await expect(page.getByLabel("Range 1 OFF time")).toHaveValue("08:00");
+  await expect(summary.getByRole("listitem")).toHaveText(["07:00–08:00"]);
   expect(state.writes).toBe(0);
   expect(state.cloud).toEqual(shared);
 });
@@ -326,6 +336,6 @@ test("playground remains usable when cloud loading fails and its local data is c
   await expect(page.getByText("Saved on this device only.", { exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByRole("button", { name: "Load Gentle baseline", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("region", { name: "Daily heater summary" }).locator("dd").first()).toHaveText("6h");
+  await expect(page.getByRole("region", { name: "Daily heating plan" }).getByText("6h", { exact: true })).toBeVisible();
   expect(state.writes).toBe(0);
 });

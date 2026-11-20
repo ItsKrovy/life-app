@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { dailyGrid, toggleHeatingSlot } from "./daily-grid";
 import { defaultSchedule, heaterDayStart, heaterDaySummary, heaterStatus, normalizeSchedule } from "./schedule";
 const start = Date.parse("2026-09-28T15:45:00Z");
 const schedule = { ...defaultSchedule(), mode: "repeat" as const, startsAt: new Date(start).toISOString() };
@@ -61,6 +62,15 @@ test("touching ranges merge, including full-day coverage and midnight endpoints"
   assert.deepEqual(heaterDaySummary({ ...daily, periods: [{ start: "23:00", end: "00:00" }] }, today)?.periods, [
     { start: 0, end: 1380, on: false }, { start: 1380, end: 1440, on: true },
   ]);
+});
+
+test("the last grid toggle can complete an all-day schedule using valid midnight ranges", () => {
+  const { minutes } = dailyGrid([{ start: "00:00", end: "23:45" }]);
+  const periods = toggleHeatingSlot(minutes, 23 * 60 + 45);
+  const schedule = normalizeSchedule({ ...defaultSchedule(), periods });
+  assert.equal(heaterDaySummary(schedule, today)?.onMinutes, 1440);
+  assert.equal(heaterStatus(schedule, midnight).nextAt, null);
+  assert.deepEqual(toggleHeatingSlot(dailyGrid(periods).minutes, 0), [{ start: "00:15", end: "00:00" }]);
 });
 
 test("paused and unconfigured schedules do not report scheduled heating", () => {
