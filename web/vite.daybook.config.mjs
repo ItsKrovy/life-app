@@ -14,7 +14,10 @@ export default defineConfig({
     host: '0.0.0.0',
     port: 4173,
     strictPort: true,
-    allowedHosts: ['life-application-redesign-life-daybook.v0.build'],
+    allowedHosts: [
+      'life-application-redesign-life-daybook.v0.build',
+      'sb-zb80aqqkp4uw.vercel.run',
+    ],
     fs: { allow: [root, fileURLToPath(new URL('./node_modules', import.meta.url))] },
   },
 })
