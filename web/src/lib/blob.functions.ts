@@ -20,6 +20,8 @@ import {
 } from "@/modules/savings/lib/defaults";
 import { SPEND_BLOB_PATH, SPEND_LOGS_PATH } from "@/modules/spend/lib/paths";
 import { SALARY_LOGS_PATH } from "@/modules/spend/lib/salary-logs";
+import { AI_DATA_PATH } from "@/modules/ai/lib/types";
+import { isAuthEnabled } from "./auth";
 
 export type BlobFileMeta = {
   url: string;
@@ -338,7 +340,17 @@ export const loadJsonBlob = createServerFn({
           const { loadSalaryLogs } = await import("@/modules/spend/lib/salary-log-blob");
           return { ok: true, source: "blob", ...await loadSalaryLogs() };
         }
+        if (data.pathname === AI_DATA_PATH && !isAuthEnabled()) {
+          return { ok: false, error: "Finance overview access requires APP_PASSWORD", configured: true };
+        }
         const row = await loadDocumentState(data.pathname);
+        if (data.pathname === AI_DATA_PATH && (!row || row.deleted)) {
+          const { overviewEnvelope } = await import("./finance-reports/latest-overview");
+          const { reportConfig } = await import("./finance-reports/config");
+          const { reportRepository } = await import("./finance-reports/repository");
+          const latest = isDatabaseConfigured() ? await reportRepository().latestManual(reportConfig().recipient) : null;
+          return { ok: true, envelope: overviewEnvelope(latest), source: "blob", version: row?.version };
+        }
         if (!row) {
           return { ok: true, envelope: null, source: "blob" };
         }
@@ -371,6 +383,7 @@ export const saveJsonBlob = createServerFn({
         return { ok: false, error: "Database not configured" };
       }
       try {
+        if (data.pathname === AI_DATA_PATH) throw new Error("Finance overviews are saved by the report service");
         if (data.pathname === "fasting/data.json" && !coordinatorEnabled()) throw new Error("Fasting requires the updated storage coordinator. Update the backend before starting.");
         if (!DOCUMENT_PATHS.has(data.pathname)) throw new Error("Unregistered document path");
         if (coordinatorEnabled()) {

@@ -6,9 +6,12 @@ import { join } from "node:path";
 import { test } from "node:test";
 import EmbeddedPostgres from "embedded-postgres";
 import postgres from "postgres";
+import type { Commit, Snapshot } from "../storage-protocol";
+import { AI_DATA_PATH, normalizeAiData } from "../../modules/ai/lib/types";
 import { reportConfig } from "./config";
 import { DeliveryError } from "./delivery";
 import { fixtureOverview, fixtureSources } from "./fixtures.test-helpers";
+import { saveLatestOverview } from "./latest-overview";
 import { processReport, type PipelineDependencies } from "./pipeline";
 import { newReport, ReportRateLimit, ReportRepository } from "./repository";
 import { FINANCE_REPORT_SCHEMA_SQL } from "./schema";
@@ -33,6 +36,7 @@ test("finance jobs use real Postgres leases, checkpoints, frozen payloads and we
       now: () => instant,
       read: async () => { reads++; return fixtureSources(); },
       generate: async facts => { generates++; return { overview: fixtureOverview(facts), usage: { input_tokens: 10 } }; },
+      saveOverview: async () => {},
       send: async () => { sends++; return "email-success"; },
     };
     await t.test("concurrent manual requests share one row and one execution", async () => {
@@ -99,6 +103,49 @@ test("finance jobs use real Postgres leases, checkpoints, frozen payloads and we
       const before = sends;
       const result = await processReport(repo, job.id, true, deps);
       assert.equal(result!.lastError, "provider_reconciliation_required"); assert.equal(sends, before);
+    });
+    await t.test("the latest overview is saved before delivery and older retries cannot replace it", async t => {
+      const overviewConfig = { ...config, recipient: "latest-overview@example.test" };
+      const older = await repo.manual(overviewConfig, "older-overview-request", new Date(instant.getTime() - 60_000));
+      const newer = await repo.manual(overviewConfig, "newer-overview-request", instant);
+      const env = { DOCUMENT_STORAGE: "coordinator", COORDINATOR_URL: "https://coordinator.example", COORDINATOR_SECRET: "test" };
+      const previous = Object.keys(env).map(key => [key, process.env[key]] as const);
+      Object.assign(process.env, env);
+      let head: Snapshot = { pathname: AI_DATA_PATH, payload: null, updatedAt: older.createdAt, deleted: true,
+        operationId: "initial-ai-document", generation: "test-generation", revision: 1, hash: "" };
+      const commits: Commit[] = [];
+      t.mock.method(globalThis, "fetch", async (url: URL, init: RequestInit) => {
+        if (init.method === "GET") {
+          assert.equal(url.searchParams.get("pathname"), AI_DATA_PATH);
+        } else {
+          const commit = JSON.parse(String(init.body)) as Commit;
+          assert.deepEqual(commit.expected, { generation: head.generation, revision: head.revision });
+          commits.push(commit);
+          head = { ...head, ...commit, payload: commit.payload as Snapshot["payload"], revision: head.revision + 1 };
+        }
+        return Response.json({ snapshot: head });
+      });
+      const savedOverview = () => normalizeAiData((head.payload as { data: unknown }).data).overview;
+      try {
+        const reportDeps = { ...deps, saveOverview: saveLatestOverview };
+        const result = await processReport(repo, newer.id, true, { ...reportDeps, send: async () => {
+          assert.equal(savedOverview()?.id, newer.id);
+          throw new DeliveryError("email_http_429", false, true);
+        } });
+        assert.equal(result?.deliveryStatus, "pending");
+        assert.equal(commits[0]?.operationId, `finance-overview-${newer.id}`);
+        assert.match(savedOverview()?.reportText ?? "", /Finance overview/);
+        await processReport(repo, newer.id, true, reportDeps);
+        await processReport(repo, older.id, true, reportDeps);
+        assert.equal(commits.length, 1);
+        assert.equal(savedOverview()?.id, newer.id);
+        assert.equal((await repo.latestManual(overviewConfig.recipient))?.id, newer.id);
+      } finally {
+        for (const [key, value] of previous) {
+          if (value === undefined) delete process.env[key];
+          else process.env[key] = value;
+        }
+      }
     });
     await t.test("AI failures retain facts and send a factual report after the deadline", async () => {
       const job = await repo.manual(config, "ai-failure-request-0001", instant);

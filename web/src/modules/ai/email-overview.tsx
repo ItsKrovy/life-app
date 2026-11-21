@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Mail } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { aiStore } from "./lib/store";
 
 const requestKey = "life:finance-email-request-v1";
 type RequestState = { requestId: string; reportId?: string };
@@ -41,6 +43,7 @@ export function EmailOverview() {
       });
       const body = await response.json();
       if (!response.ok) throw new Error(body.error ?? "Could not request the overview.");
+      void aiStore.refresh();
       const report = body.report;
       current.reportId = report.id;
       if (["accepted", "delivered"].includes(report.deliveryStatus)) {
@@ -52,16 +55,16 @@ export function EmailOverview() {
         setMessage("The saved report needs a delivery check. See report status before trying another send.");
       } else {
         try { sessionStorage.setItem(requestKey, JSON.stringify(current)); } catch { /* optional */ }
-        setMessage("Request saved. Use Retry email request to resume it; daily recovery will also retry.");
+        setMessage("Request saved. Use Retry email request to resume it now, or wait for the automatic daily retry.");
       }
     } catch (error) { setMessage(error instanceof Error ? error.message : "Request interrupted. Retry safely with the same request."); }
     finally { busy.current = false; setPending(false); }
   }
 
-  return <div className="ml-auto min-w-0 max-w-xs text-right text-sm">
-    <button type="button" onClick={send} disabled={pending || enabled !== true} className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 font-medium disabled:opacity-50">
+  return <div className="space-y-2 text-sm">
+    <Button type="button" onClick={send} disabled={pending || enabled !== true}>
       <Mail size={16} aria-hidden="true" />{pending ? "Preparing email…" : retrying ? "Retry email request" : "Email overview now"}
-    </button>
-    <p role="status" aria-live="polite" className="mt-2 text-xs opacity-75">{message || (enabled === false ? "Finance email setup is pending." : "Last week's same weekday through now, sent to your configured inbox.")}</p>
+    </Button>
+    <p role="status" className="text-muted-foreground">{message || (enabled === false ? "Finance email setup is pending." : "Last week’s same weekday through now, saved here and sent to your inbox.")}</p>
   </div>;
 }

@@ -1,5 +1,5 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Home, Wallet, PiggyBank, ReceiptText, NotebookPen, Languages, Clapperboard, Timer, CloudSun, Gamepad2, Settings, type LucideIcon } from "lucide-react";
+import { Home, Wallet, PiggyBank, ReceiptText, NotebookPen, Languages, Clapperboard, Timer, CloudSun, Gamepad2, Settings, Sparkles, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export const spaceDestinations: { id: string; title: string; description: string; group: string; icon: LucideIcon }[] = [
@@ -10,6 +10,7 @@ export const spaceDestinations: { id: string; title: string; description: string
   { id: "korean", title: "Korean", description: "Practice & weekly progress", group: "Personal", icon: Languages },
   { id: "movies", title: "Watchlist", description: "Movies & shows worth your time", group: "Personal", icon: Clapperboard },
   { id: "fasting", title: "Fasting", description: "Find your daily rhythm", group: "Personal", icon: Timer },
+  { id: "ai", title: "AI", description: "Savings recommendations and finance overviews", group: "Utilities", icon: Sparkles },
   { id: "status", title: "Utilities", description: "Weather & heater schedules", group: "Utilities", icon: CloudSun },
   { id: "gaming", title: "Gaming", description: "Rise of Kingdoms commanders, gear, and speedups", group: "Utilities", icon: Gamepad2 },
 ];

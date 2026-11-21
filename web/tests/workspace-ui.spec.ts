@@ -32,6 +32,8 @@ test("workspace navigation, keyboard search, direct expense entry and mobile men
   await expect(page.locator("aside").getByText("Personal", { exact: true })).toHaveCount(0);
   await expect(page.locator("aside").getByRole("link", { name: /^(Notes|Korean|Watchlist|Fasting)$/ })).toHaveCount(0);
   await expect(page.locator("aside").getByRole("link", { name: "Gaming" })).toBeVisible();
+  await page.locator("aside").getByRole("link", { name: "AI", exact: true }).click();
+  await expect(page.getByRole("navigation", { name: "AI", exact: true }).getByRole("link", { name: "Savings", exact: true })).toHaveAttribute("aria-current", "page");
   await page.keyboard.press("Control+k");
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.getByRole("combobox", { name: "Search destinations" }).fill("notes");
@@ -77,7 +79,7 @@ test("page search ranks direct destinations and opens them from keyboard and tou
   await expect(results.first()).toHaveAttribute("href", "/spend/salary-logs");
   await expect(results.first()).toHaveAttribute("aria-selected", "true");
   await query.press("ArrowDown");
-  await expect(results.nth(1)).toHaveAttribute("href", "/savings/plan");
+  await expect(results.nth(1)).toHaveAttribute("href", "/ai/savings");
   await expect(results.nth(1)).toHaveAttribute("aria-selected", "true");
   await expect(query).toBeFocused();
   await page.keyboard.press("ArrowUp");

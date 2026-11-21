@@ -138,6 +138,13 @@ export class ReportRepository {
     return rows.map(row => row.payload as ReportRun);
   }
 
+  async latestManual(recipient: string): Promise<ReportRun | null> {
+    await this.ready();
+    const [row] = await this.sql`select payload from finance_report_runs where recipient=${recipient}
+      and kind='manual' and payload->'rendered' <> 'null'::jsonb order by created_at desc, id desc limit 1`;
+    return row?.payload as ReportRun ?? null;
+  }
+
   async event(event: DeliveryEvent): Promise<void> {
     await this.ready();
     await this.sql.begin(async tx => {

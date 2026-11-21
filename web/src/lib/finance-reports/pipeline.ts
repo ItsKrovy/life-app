@@ -3,6 +3,7 @@ import { calculateReport } from "./calculate";
 import { generateOverview } from "./ai";
 import { generateBudgetedOverview } from "./budget";
 import { DeliveryError, sendReport } from "./delivery";
+import { saveLatestOverview } from "./latest-overview";
 import { AI_FALLBACK_MS, MAX_ATTEMPTS, retryAt, sendRequiresReconciliation, terminal } from "./policy";
 import { renderReport } from "./render";
 import { factsHash, readReportSources } from "./sources";
@@ -13,9 +14,10 @@ export type PipelineDependencies = {
   read: typeof readReportSources;
   generate: typeof generateOverview;
   send: typeof sendReport;
+  saveOverview: typeof saveLatestOverview;
   now: () => Date;
 };
-const defaults: PipelineDependencies = { read: readReportSources, generate: generateBudgetedOverview, send: sendReport, now: () => new Date() };
+const defaults: PipelineDependencies = { read: readReportSources, generate: generateBudgetedOverview, send: sendReport, saveOverview: saveLatestOverview, now: () => new Date() };
 export async function processReport(repository: Pick<ReportRepository, "claim" | "save" | "get">, id: string, force = false, deps: PipelineDependencies = defaults): Promise<ReportRun | null> {
   let run = await repository.claim(id, deps.now(), force);
   if (!run) return repository.get(id);
@@ -48,6 +50,7 @@ export async function processReport(repository: Pick<ReportRepository, "claim" |
       if (run.overview) run.generationStatus = "ready";
       run = await repository.save(run);
     }
+    if (run.kind === "manual") await deps.saveOverview(run);
     // Persist exact payload and possible-send checkpoint before touching the provider.
     if (terminal(run.deliveryStatus)) return await release(repository, run, deps.now());
     run.firstSendAttemptAt ??= deps.now().toISOString(); run.deliveryStatus = "sending"; run.lastError = null;

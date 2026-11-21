@@ -381,7 +381,7 @@ function ActiveSurvivalCard({
       </div>
       <div className="flex flex-wrap gap-2">
         {currency === "MNT" && (
-          <Link to="/$module/$" params={{ module: "savings", _splat: "plan" }} className="btn secondary">
+          <Link to="/$module/$" params={{ module: "ai", _splat: "savings" }} className="btn secondary">
             Plan this cycle’s savings
           </Link>
         )}

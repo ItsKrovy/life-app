@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowUpRight, CircleDollarSign, CloudSun, Flame, GraduationCap, PiggyBank, ReceiptText, Search } from "lucide-react";
+import { ArrowUpRight, CircleDollarSign, CloudSun, Flame, GraduationCap, PiggyBank, ReceiptText, Search, Wallet } from "lucide-react";
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { spaceDestinations } from "./space-navigation";
@@ -23,9 +23,14 @@ const destinations: SearchDestination[] = [
     keywords: "payday paychecks income wages", icon: CircleDollarSign,
   },
   {
-    id: "savings", segment: "plan", title: "Monthly savings plan",
-    description: "Savings · Plan how to split each payday", group: "Finance",
+    id: "ai", segment: "savings", title: "Monthly savings plan",
+    description: "AI · Plan how to split each payday", group: "Utilities",
     keywords: "contributions allocations", icon: PiggyBank,
+  },
+  {
+    id: "ai", segment: "finance-overview", title: "Finance Overview",
+    description: "AI · Saved overview and email reports", group: "Utilities",
+    keywords: "email analysis spending", icon: Wallet,
   },
   {
     id: "korean", segment: "grades", title: "Korean grades",

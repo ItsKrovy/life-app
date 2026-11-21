@@ -174,7 +174,7 @@ export function RevenueForm({
 
         {error && <p className="form-error">{error}</p>}
         {ok && <p className="form-success">{ok}{" "}
-          <Link to="/$module/$" params={{ module: "savings", _splat: "plan" }} className="text-link">Plan this cycle’s savings</Link>
+          <Link to="/$module/$" params={{ module: "ai", _splat: "savings" }} className="text-link">Plan this cycle’s savings</Link>
         </p>}
 
         <div className="form-actions">

@@ -1,4 +1,5 @@
-import { Link } from "@tanstack/react-router";
+import { Link, Navigate } from "@tanstack/react-router";
+import { ArrowLeft, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { SavingsReminders } from "@/modules/spend/components/SavingsReminders";
 import { BalanceCard } from "@/modules/savings/components/dashboard/balance-card";
@@ -17,101 +18,49 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { GoalAccounts } from "./components/goal-accounts";
-import { MonthlySavingsPlan } from "./components/monthly-plan";
+import { PlannerSyncStatus } from "./components/planner-sync-status";
 import { setPlannerSettings } from "./lib/planner-store";
 
 export function SavingsPage({ segments }: ModulePageProps) {
   const state = usePlannerState();
-  const view =
-    segments[0] === "retirement"
-      ? "retirement"
-      : segments[0] === "plan"
-        ? "plan"
-        : "accounts";
+  const retirement = segments[0] === "retirement";
+
+  if (segments[0] === "plan") {
+    return <Navigate to="/$module/$" params={{ module: "ai", _splat: "savings" }} replace />;
+  }
 
   if (!state.hydrated) {
     return <DataLoading label="Loading your planner…" layout="dashboard" />;
   }
-
-  const cloud = state.storageInfo.status === "synced";
-  const conflict = state.storageInfo.status === "conflict";
 
   return (
     <div className="space-y-5">
       <header className="life-page-header">
         <div>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight">
-            Savings
+            {retirement ? "Retirement planner" : "Savings"}
           </h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Track what you’re saving for and plan how to split each payday.
-          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {retirement && (
+            <Button asChild variant="outline">
+              <Link to="/$module" params={{ module: "savings" }}>
+                <ArrowLeft aria-hidden="true" />Back to savings accounts
+              </Link>
+            </Button>
+          )}
+          <Button asChild variant="outline">
+            <Link to="/$module/$" params={{ module: "ai", _splat: "savings" }}>
+              <Sparkles aria-hidden="true" />AI Savings
+            </Link>
+          </Button>
         </div>
       </header>
-      <nav
-        aria-label="Savings"
-        className="flex flex-wrap gap-1 rounded-xl bg-muted p-1"
-      >
-        <Button
-          asChild
-          size="sm"
-          variant={view === "accounts" ? "secondary" : "ghost"}
-        >
-          <Link
-            to="/$module"
-            params={{ module: "savings" }}
-            aria-current={view === "accounts" ? "page" : undefined}
-          >
-            Accounts
-          </Link>
-        </Button>
-        <Button
-          asChild
-          size="sm"
-          variant={view === "plan" ? "secondary" : "ghost"}
-        >
-          <Link
-            to="/$module/$"
-            params={{ module: "savings", _splat: "plan" }}
-            aria-current={view === "plan" ? "page" : undefined}
-          >
-            Monthly plan
-          </Link>
-        </Button>
-        <Button
-          asChild
-          size="sm"
-          variant={view === "retirement" ? "secondary" : "ghost"}
-        >
-          <Link
-            to="/$module/$"
-            params={{ module: "savings", _splat: "retirement" }}
-            aria-current={view === "retirement" ? "page" : undefined}
-          >
-            Retirement planner
-          </Link>
-        </Button>
-      </nav>
       <div className="spend-module">
         <SavingsReminders />
       </div>
-      {view === "accounts" && <GoalAccounts state={state} />}
-      {view === "plan" && <MonthlySavingsPlan state={state} />}
-      {view === "retirement" && <RetirementPlanner state={state} />}
-      <p
-        role="status"
-        className="pb-6 text-center text-xs text-muted-foreground"
-      >
-        {conflict
-          ? "Waiting for you to choose this device or the cloud"
-          : state.storageInfo.status === "syncing"
-            ? "Saving changes to cloud…"
-            : cloud
-              ? "Saved to your cloud account"
-              : state.storageInfo.status === "cached"
-                ? "Saved on this device · checking cloud for updates"
-                : "Saved on this device · waiting for cloud connection"}
-      </p>
+      {retirement ? <RetirementPlanner state={state} /> : <GoalAccounts state={state} />}
+      <PlannerSyncStatus status={state.storageInfo.status} />
     </div>
   );
 }

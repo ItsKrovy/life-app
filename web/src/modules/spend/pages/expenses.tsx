@@ -2,7 +2,7 @@ import { Archive } from 'lucide-react'
 import { useMemo } from 'react'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { format, parseISO } from 'date-fns'
-import { EmailOverview } from '@/modules/finance/email-overview'
+import { FinanceOverviewLink } from '@/modules/ai/finance-overview-link'
 import { Collapsible } from '../components/Collapsible'
 import { ExpenseList } from '../components/ExpenseList'
 import { SavingsReminders } from '../components/SavingsReminders'
@@ -47,7 +47,7 @@ export function ExpensesPage() {
             <p className="eyebrow">History</p>
             <h1>Transactions</h1>
           </div>
-          <EmailOverview />
+          <FinanceOverviewLink />
         </div>
         <div className="header-stats">
           <div className="header-stat"><span className="muted">Money in · bank SMS</span><strong>{formatMoney(incomeTotal, currency, { precise: true })}</strong></div>

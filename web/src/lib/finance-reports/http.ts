@@ -5,6 +5,7 @@ import { reportConfig, reportSetup } from "./config";
 import { calculateReport } from "./calculate";
 import { aiBudgetLedger, generateBudgetedOverview } from "./budget";
 import { reconcileReport, verifyDeliveryEvent } from "./delivery";
+import { saveLatestOverview } from "./latest-overview";
 import { reportPeriod } from "./periods";
 import { processReport } from "./pipeline";
 import { ReportRateLimit, reportRepository } from "./repository";
@@ -117,7 +118,12 @@ export async function dispatchReports(request: Request): Promise<Response> {
       const run = await processReport(repository, id);
       if (run) results.push(publicRun(run));
     }
-    await repository.purgeContents(new Date(now.getTime() - config.retentionDays * 86400000));
+    const retentionCutoff = new Date(now.getTime() - config.retentionDays * 86400000);
+    const latestManual = await repository.latestManual(config.recipient);
+    if (latestManual && Date.parse(latestManual.createdAt) < retentionCutoff.getTime()) {
+      await saveLatestOverview(latestManual);
+    }
+    await repository.purgeContents(retentionCutoff);
     return reportJson({ ok: true, reports: results });
   } catch (error) { return failure(error); }
 }

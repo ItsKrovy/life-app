@@ -80,11 +80,16 @@ test("save the current cycle to the cloud and a future salary plan in the browse
   await page.clock.install({ time: new Date("2026-11-01T04:00:00Z") });
   await page.goto("/savings");
   await expect(page.getByRole("heading", { name: "Savings", exact: true })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Savings", exact: true })).toHaveCount(0);
+  await page.getByRole("link", { name: "AI Savings", exact: true }).click();
+  await expect(page).toHaveURL(/\/ai\/savings$/);
+  await page.getByRole("link", { name: "Open Savings", exact: true }).click();
+  await expect(page).toHaveURL(/\/savings$/);
   await expect(page.getByText("Saved to your cloud account")).toBeVisible();
   await expect(page.getByText("Compound savings · Deadline at age 60 · 2058-11-23")).toBeVisible();
   await page.getByRole("link", { name: "Open retirement planner" }).click();
   await expect(page.getByText("32 years and 22 days", { exact: true })).toBeVisible();
-  await page.getByRole("link", { name: "Accounts", exact: true }).click();
+  await page.getByRole("link", { name: "Back to savings accounts", exact: true }).click();
   await page.getByRole("button", { name: "Add account" }).click();
   const account = page.getByRole("dialog");
   await account.getByLabel("Account name").fill("New GPU");
@@ -107,6 +112,7 @@ test("save the current cycle to the cloud and a future salary plan in the browse
   await cycle.getByRole("button", { name: "No", exact: true }).click();
   await cycle.getByRole("button", { name: "Yes", exact: true }).click();
   await page.getByRole("link", { name: "Plan this cycle’s savings" }).click();
+  await expect(page).toHaveURL(/\/ai\/savings$/);
   const current = page.locator('[data-slot="card"]').filter({
     has: page.getByRole("heading", { name: "Plan this cycle" }),
   });
@@ -155,7 +161,7 @@ test("save the current cycle to the cloud and a future salary plan in the browse
   await expect(saved.getByRole("listitem").filter({ hasText: "Retirement" })).toContainText("5000123456");
   await expect(saved.getByRole("listitem").filter({ hasText: "PlayStation" }).getByRole("button")).toHaveCount(0);
   await gpu.getByRole("button", { name: "Copy", exact: true }).click();
-  await expect(gpu.getByRole("button", { name: "Copied", exact: true })).toBeVisible();
+  await expect(page.getByText("Account number copied to clipboard", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("05034123456");
 
   await page.reload();
@@ -174,13 +180,15 @@ test("save the current cycle to the cloud and a future salary plan in the browse
   await expect(page.getByRole("heading", { name: "200,000 ₮ planned" })).toBeVisible();
   await expect(page.getByText(retirementDeadline)).toBeVisible();
   await expect(saved).toHaveCount(0);
-  await page.getByRole("link", { name: "Accounts", exact: true }).click();
+  await page.getByRole("link", { name: "Open Savings", exact: true }).click();
   await page.locator('[data-slot="card"]').filter({ has: page.getByText("New GPU", { exact: true }) })
     .getByRole("button", { name: "Record deposit" }).click();
   await page.getByRole("dialog").getByLabel("Amount").fill("175000");
   await page.getByRole("button", { name: "Record transfer" }).click();
   await expect(page.getByRole("progressbar", { name: "New GPU progress" })).toHaveAttribute("aria-valuenow", "31");
   await expect.poll(() => cloud().goals.transactions[0]?.amount).toBe(175_000);
+  await page.goto("/savings/plan");
+  await expect(page).toHaveURL(/\/ai\/savings$/);
 });
 
 for (const scenario of [
