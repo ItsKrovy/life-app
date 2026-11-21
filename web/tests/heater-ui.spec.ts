@@ -37,6 +37,49 @@ async function fixture(context: BrowserContext, page: Page) {
   return { get cloud() { return cloud; }, get writes() { return writes; } };
 }
 
+test.describe("heater grid with a mouse", () => {
+  test.use({ hasTouch: false });
+
+  test("hover preserves slot colors and the green marker follows scheduled heating", async ({ context, page }) => {
+    const state = await fixture(context, page);
+    const slots = page.getByRole("group", { name: "15-minute heating slots" });
+    const partial = slots.getByRole("button", { name: /^07:00–/ });
+    const on = slots.getByRole("button", { name: "07:15–07:30" });
+    const off = slots.getByRole("button", { name: "06:45–07:00" });
+    const colors = (slot: typeof on) => slot.evaluate(button => {
+      const { backgroundColor, color } = getComputedStyle(button);
+      return { backgroundColor, color };
+    });
+
+    for (const theme of ["dark", "light"]) {
+      if (theme === "light") await page.getByRole("button", { name: "Use light theme", exact: true }).click();
+      for (const slot of [partial, on, off]) {
+        await page.mouse.move(0, 0);
+        const resting = await colors(slot);
+        await slot.hover();
+        expect(await colors(slot)).toEqual(resting);
+      }
+    }
+
+    const marker = partial.locator("span");
+    const green = "oklch(0.765 0.177 163.223)";
+    await page.clock.setSystemTime(new Date("2026-09-29T07:09:00+08:00"));
+    await page.clock.runFor(1000);
+    await expect(partial).toHaveAttribute("aria-current", "time");
+    await expect(marker).toHaveCSS("background-color", (await colors(partial)).color);
+
+    await page.clock.setSystemTime(new Date("2026-09-29T07:10:00+08:00"));
+    await page.clock.runFor(1000);
+    await expect(marker).toHaveCSS("background-color", green);
+
+    await page.clock.setSystemTime(new Date("2026-09-29T07:15:00+08:00"));
+    await page.clock.runFor(1000);
+    await expect(marker).toHaveCSS("background-color", (await colors(partial)).color);
+    await expect(on.locator("span")).toHaveCSS("background-color", green);
+    expect(state.writes).toBe(0);
+  });
+});
+
 test("daily grid toggles with touch and keyboard, preserves exact times, and saves shared periods", async ({ context, page }, testInfo) => {
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));

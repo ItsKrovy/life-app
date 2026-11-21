@@ -11,7 +11,7 @@ const HEAT_COLORS = ["#578af2", "#6bbce9", "#ffda70", "#6bbce9", "#578af2"];
 const SLOT_CLASS = [
   "relative h-7 w-full min-w-0 rounded-sm border-0 bg-muted px-0 text-[10px] tabular-nums text-muted-foreground transition-none sm:h-8",
   "@[864px]:h-11 @[864px]:text-xs",
-  "hover:bg-muted hover:text-foreground hover:brightness-110 disabled:opacity-100",
+  "hover:brightness-95 dark:hover:brightness-110 disabled:opacity-100",
   "aria-[current=time]:ring-1 aria-[current=time]:ring-inset aria-[current=time]:ring-foreground/75 aria-[current=time]:focus-visible:ring-2",
   "aria-[pressed=true]:bg-(--slot-color) aria-[pressed=true]:font-bold aria-[pressed=true]:text-slate-950",
   "aria-[pressed=mixed]:bg-[color-mix(in_srgb,var(--slot-color)_35%,var(--muted))] aria-[pressed=mixed]:font-semibold aria-[pressed=mixed]:text-foreground",
@@ -41,6 +41,7 @@ export const DailyToggleGrid = memo(function DailyToggleGrid({ periods, enabled,
   const [showAll, setShowAll] = useState(false);
   const instructions = useId();
   const currentSlot = currentMinute === null ? null : Math.floor(currentMinute / SLOT_MINUTES);
+  const heatingNow = currentMinute !== null && minutes[currentMinute] === 1;
   const inspectedSlot = hoveredSlot ?? focusedSlot ?? currentSlot;
   const inspectedStart = inspectedSlot === null ? null : inspectedSlot * SLOT_MINUTES;
   const onRanges = ranges.filter(range => range.on);
@@ -102,18 +103,20 @@ export const DailyToggleGrid = memo(function DailyToggleGrid({ periods, enabled,
               const heating = heatingInSlot(minutes, start);
               const pressed = heating === SLOT_MINUTES ? true : heating === 0 ? false : "mixed";
               const label = timeRange(start, start + SLOT_MINUTES);
-              return <Button key={quarter} type="button" variant="ghost" className={SLOT_CLASS}
+              const isCurrent = currentSlot === index;
+              const markerColor = isCurrent && heatingNow ? "bg-emerald-400 ring-1 ring-emerald-950" : "bg-current";
+              return <Button key={quarter} type="button" variant={null} className={SLOT_CLASS}
                 tabIndex={tabSlot === index ? 0 : -1} data-heater-slot={index}
                 aria-label={pressed === "mixed" ? `${label}, ${slotStatus(heating)}` : label}
                 title={`${label} · ${slotStatus(heating)}`}
-                aria-pressed={pressed} aria-current={currentSlot === index ? "time" : undefined}
+                aria-pressed={pressed} aria-current={isCurrent ? "time" : undefined}
                 disabled={!onChange}
                 onFocus={() => { setTabSlot(index); setFocusedSlot(index); }}
                 onBlur={() => setFocusedSlot(null)}
                 onPointerEnter={event => { if (event.pointerType !== "touch") setHoveredSlot(index); }}
                 onClick={() => onChange?.(toggleHeatingSlot(minutes, start))}>
                 {String(quarter).padStart(2, "0")}
-                {pressed !== false && <span aria-hidden="true" className={`absolute bottom-0.5 h-0.5 rounded-full bg-current ${pressed === "mixed" ? "w-1.5" : "w-0.5"}`} />}
+                {pressed !== false && <span aria-hidden="true" className={`absolute bottom-0.5 h-0.5 rounded-full ${pressed === "mixed" ? "w-1.5" : "w-0.5"} ${markerColor}`} />}
               </Button>;
             })}
           </div>
