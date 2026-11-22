@@ -15,15 +15,15 @@ spending flags are saved. Missing values remain blank, and manual entry is avail
 snapshots record absolute stock, rather than adding stock to previous totals.
 Deleting the newest snapshot restores the preceding current inventory.
 
-Recognition uses Tesseract.js 7 with `OEM.TESSERACT_ONLY`: the classic engine,
-without the LSTM/neural engine or an AI service. Image processing in canvas
-isolates light text, and spatial rows associate category labels with totals. An
-unreadable total is retried as a cropped numeric line. **Speedup** on its own is
-the Universal category. The review step is required because OCR can make mistakes.
+Recognition runs in the browser with Tesseract.js 7 and its English LSTM model.
+Canvas processing isolates light text. Word positions separate game icons from
+category labels and associate each label with its total. An unreadable total is
+retried as a cropped numeric line. **Speedup** on its own is the Universal
+category. The review step is required because OCR can make mistakes.
 
 `scripts/prepare-speedup-ocr.mjs` runs before development and production builds.
-It copies the pinned worker, classic cores and English language data into
-`public/ocr/speedups-v1/`, so runtime recognition makes no CDN requests. These
+It copies the pinned worker, LSTM cores and English language data into
+`public/ocr/speedups-v2/`, so runtime recognition makes no CDN requests. These
 generated files are ignored by Git. Update the script's version guard and asset
 URL together when upgrading OCR dependencies.
 
@@ -60,6 +60,5 @@ gained and an average of 10 days per day. With no elapsed calendar day, the
 average is unavailable. Deleting the starting snapshot moves the baseline to
 the earliest remaining snapshot.
 
-The fixture in `tests/fixtures/rok-speedups.png` is the supplied screenshot.
-Browser coverage exercises actual classic OCR through upload and Ctrl+V,
+Browser coverage exercises OCR on supplied screenshots through upload and Ctrl+V,
 reviewed persistence, reloads, remote refresh, table controls and narrow layouts.

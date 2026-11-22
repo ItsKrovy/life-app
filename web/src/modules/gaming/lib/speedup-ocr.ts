@@ -1,7 +1,7 @@
 import type { Block, Worker } from "tesseract.js";
 import { parseSpeedupText, type SpeedupAmounts, type SpeedupType } from "./speedups";
 
-const ASSET_PATH = "/ocr/speedups-v1";
+const ASSET_PATH = "/ocr/speedups-v2";
 export const MAX_SCREENSHOT_BYTES = 15 * 1024 * 1024;
 
 export function validateSpeedupImage(file: File): string | undefined {
@@ -75,9 +75,9 @@ export async function recognizeSpeedups(file: File, signal: AbortSignal, onProgr
       const { createWorker, OEM, PSM } = await import("tesseract.js");
       if (signal.aborted || stopped) throw new DOMException("Recognition cancelled.", "AbortError");
       onProgress("Loading text recognition…");
-      worker = await createWorker("eng", OEM.TESSERACT_ONLY, {
+      worker = await createWorker("eng", OEM.LSTM_ONLY, {
         workerPath: `${ASSET_PATH}/worker.min.js`, corePath: ASSET_PATH, langPath: ASSET_PATH,
-        legacyCore: true, legacyLang: true, workerBlobURL: false, cachePath: "life-speedups-classic-eng-v1",
+        workerBlobURL: false, cachePath: "life-speedups-lstm-eng-v2",
         logger: message => {
           if (!stopped && !signal.aborted && message.status === "recognizing text") {
             onProgress(`Reading speedups… ${Math.round(message.progress * 100)}%`);
@@ -92,18 +92,29 @@ export async function recognizeSpeedups(file: File, signal: AbortSignal, onProgr
       await worker.setParameters({ tessedit_pageseg_mode: PSM.SPARSE_TEXT, preserve_interword_spaces: "1", user_defined_dpi: "150" });
       const { data } = await worker.recognize(image, {}, { text: true, blocks: true });
       const rows = wordsByRows(data.blocks);
-      const text = rows.map(row => row.words.map(word => word.text).join(" ")).join("\n");
-      const amounts = parseSpeedupText(text || data.text);
-      // Re-read an unreadable total in isolation with a numeric alphabet. This
-      // avoids replacing confused letters with guessed digits in the parser.
-      const candidates = rows.flatMap(row => {
+      const candidates = rows.flatMap(({ words }) => {
         let labelEnd = -1;
-        row.words.forEach((word, index) => { if (/\b(?:speedups?|up)\b/i.test(word.text)) labelEnd = index; });
+        words.forEach((word, index) => { if (/\b(?:speedups?|up)\b/i.test(word.text)) labelEnd = index; });
         if (labelEnd < 0) return [];
-        const label = row.words.slice(0, labelEnd + 1).map(word => word.text).join(" ");
+
+        // The game icon is separated from the label by more than a line height.
+        // Ignore text OCR finds there while retaining words within the label.
+        let labelStart = labelEnd;
+        while (labelStart > 0) {
+          const { bbox } = words[labelStart];
+          const gap = bbox.x0 - words[labelStart - 1].bbox.x1;
+          if (gap > bbox.y1 - bbox.y0) break;
+          labelStart--;
+        }
+        const label = words.slice(labelStart, labelEnd + 1).map(word => word.text).join(" ");
         const category = Object.keys(parseSpeedupText(`${label}\n0m`))[0] as SpeedupType | undefined;
-        return category ? [{ label, category, number: row.words.slice(labelEnd + 1) }] : [];
+        return category ? [{ label, category, number: words.slice(labelEnd + 1) }] : [];
       });
+      const text = candidates.filter(({ number }) => number.length > 0)
+        .map(({ label, number }) => `${label} ${number.map(word => word.text).join(" ")}`).join("\n");
+      const amounts = parseSpeedupText(rows.length ? text : data.text);
+
+      // Re-read an unreadable total in isolation with a numeric alphabet.
       for (const { label, category, number } of candidates) {
         if (signal.aborted || stopped) throw new DOMException("Recognition cancelled.", "AbortError");
         // Two conflicting rows must remain unresolved, including on retry.

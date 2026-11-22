@@ -120,17 +120,21 @@ test("speedup screenshots are read locally through upload and Ctrl+V, reviewed a
   expect(state.cloud?.speedups?.[0].spending).toBe(true);
   expect(state.cloud?.commanders[0].note).toBe("Keep this");
   expect(JSON.stringify(state.cloud)).not.toMatch(/data:image|\.png|base64/);
+  const croppedScreenshot = new URL("./fixtures/rok-speedups-with-unit-selector.png", import.meta.url);
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.evaluate(async base64 => {
     const bytes = Uint8Array.from(atob(base64), character => character.charCodeAt(0));
     await navigator.clipboard.write([new ClipboardItem({ "image/png": new Blob([bytes], { type: "image/png" }) })]);
-  }, readFileSync(screenshot).toString("base64"));
+  }, readFileSync(croppedScreenshot).toString("base64"));
   await page.keyboard.press("Control+V");
-  await expect(page.getByLabel("Building minutes", { exact: true })).toHaveValue("33107", { timeout: 60_000 });
+  await expect(page.getByText("Read all five amounts. Review them before saving.")).toBeVisible({ timeout: 60_000 });
+  for (const [label, value] of [["Building", "11553"], ["Research", "45401"], ["Training", "644616"], ["Healing", "71480"], ["Universal", "611822"]]) {
+    await expect(page.getByLabel(`${label} minutes`, { exact: true })).toHaveValue(value);
+  }
   await expect(page.getByRole("switch", { name: "Flag as spending", exact: true })).not.toBeChecked();
   await page.getByRole("tab", { name: "Commanders", exact: true }).click();
   await page.getByRole("tab", { name: "Speedups", exact: true }).click();
-  await expect(page.getByLabel("Building minutes", { exact: true })).toHaveValue("33107");
+  await expect(page.getByLabel("Building minutes", { exact: true })).toHaveValue("11553");
   await page.getByRole("button", { name: "Discard", exact: true }).click();
   const beforeReload = state.saves;
   await page.reload();
