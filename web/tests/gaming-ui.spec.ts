@@ -38,6 +38,65 @@ async function mockPlanner(page: Page, context: BrowserContext, initial?: Gaming
 
 test.use({ timezoneId: "Asia/Ulaanbaatar" });
 
+test("fort rally rewards estimate resources and survive reloads and remote refreshes", async ({ page, context }) => {
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  const commander = { id: "sun", name: "Sun Tzu", note: "Keep this", startedAt: null, maxedAt: null };
+  const state = await mockPlanner(page, context, { version: 1, updatedAt: "2026-11-22T09:00:00Z", commanders: [commander] });
+  await page.goto("/gaming");
+  await page.getByRole("tab", { name: "Speedups", exact: true }).click();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("tab", { name: "Rewards", exact: true })).toHaveAttribute("aria-selected", "true");
+
+  const input = page.getByLabel("Chests earned");
+  const totals = page.locator('dl[aria-label="Farming totals"] dd');
+  const resources = page.locator('dl[aria-label="Estimated resources"] dd');
+  const history = page.getByRole("list", { name: "Fort rally history" });
+  await expect(totals).toHaveText(["0", "0", "—"]);
+  await input.fill("1.5");
+  await input.press("Enter");
+  await expect(page.getByRole("alert")).toHaveText("Enter a positive whole number of chests.");
+  for (const count of ["60", "70", "128"]) {
+    await input.fill(count);
+    await input.press("Enter");
+    await expect(input).toHaveValue("");
+  }
+  await expect(totals).toHaveText(["3", "258", "86"]);
+  await expect(resources).toHaveText(["1,161,000", "580,500", "387,000", "129,000"]);
+  await expect.poll(() => state.cloud?.fortRallies?.map(rally => rally.chests)).toEqual([128, 70, 60]);
+  expect(state.cloud?.commanders[0]).toMatchObject(commander);
+
+  await page.reload();
+  await page.getByRole("tab", { name: "Rewards", exact: true }).click();
+  await expect(history.getByRole("listitem")).toHaveCount(3);
+  await input.fill("99");
+  const saves = state.saves;
+  const cloud = state.cloud!;
+  const recordedAt = Date.now() + 1000;
+  state.cloud = { ...cloud, updatedAt: new Date(recordedAt).toISOString(),
+    fortRallies: [{ id: "remote", recordedAt, chests: 42 }, ...cloud.fortRallies!] };
+  await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+  await expect(totals).toHaveText(["4", "300", "75"]);
+  await expect(input).toHaveValue("99");
+  expect(state.saves).toBe(saves);
+
+  await history.getByRole("listitem").filter({ hasText: "128 chests" }).getByRole("button", { name: /Remove rally/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Remove rally", exact: true }).click();
+  await expect(totals).toHaveText(["3", "172", "57.3"]);
+  await expect.poll(() => state.cloud?.fortRallies?.map(rally => rally.chests)).toEqual([42, 70, 60]);
+
+  await page.setViewportSize({ width: 320, height: 780 });
+  await expect(input).toBeVisible();
+  const [speedupsTab, rewardsTab] = await Promise.all([
+    page.getByRole("tab", { name: "Speedups", exact: true }).boundingBox(),
+    page.getByRole("tab", { name: "Rewards", exact: true }).boundingBox(),
+  ]);
+  expect(rewardsTab!.y).toBe(speedupsTab!.y);
+  expect(rewardsTab!.x).toBeGreaterThanOrEqual(speedupsTab!.x + speedupsTab!.width);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  expect(errors).toEqual([]);
+});
+
 test("speedup screenshots are read locally through upload and Ctrl+V, reviewed and saved", async ({ page, context }) => {
   test.setTimeout(120_000);
   const errors: string[] = [];

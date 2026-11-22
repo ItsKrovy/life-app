@@ -1,3 +1,4 @@
+import { normalizeFortRallies, type FortRally } from "./fort-rewards";
 import { normalizeSpeedupSnapshots, type SpeedupSnapshot } from "./speedups";
 
 export type InvestmentPause = { pausedAt: number; resumedAt: number | null };
@@ -40,10 +41,11 @@ export type GamingData = {
   gear?: GearItem[];
   gearNotes?: GearNote[];
   speedups?: SpeedupSnapshot[];
+  fortRallies?: FortRally[];
 };
 
 export function emptyPlanner(): GamingData {
-  return { version: 1, updatedAt: "", commanders: [], queueNotes: [], gear: [], gearNotes: [], speedups: [] };
+  return { version: 1, updatedAt: "", commanders: [], queueNotes: [], gear: [], gearNotes: [], speedups: [], fortRallies: [] };
 }
 
 function validTime(value: unknown): value is number {
@@ -163,7 +165,7 @@ export function normalizePlanner(raw: unknown): GamingData {
   }
   return { version: 1, updatedAt: typeof data.updatedAt === "string" ? data.updatedAt : "", commanders, queueNotes,
     gear: normalizeGear(data.gear), gearNotes: normalizeGearNotes(data.gearNotes, data.gearQueueNotes),
-    speedups: normalizeSpeedupSnapshots(data.speedups) };
+    speedups: normalizeSpeedupSnapshots(data.speedups), fortRallies: normalizeFortRallies(data.fortRallies) };
 }
 
 export function durationLabel(milliseconds: number) {

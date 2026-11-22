@@ -1,11 +1,12 @@
 import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
-import { ArrowDown, ArrowRightLeft, ArrowUp, CalendarDays, Check, ChevronDown, Clock3, Crown, Flag, ListOrdered, NotebookPen, Pause, Play, Plus, Shield, Swords, Trash2, Trophy } from "lucide-react";
+import { ArrowDown, ArrowRightLeft, ArrowUp, CalendarDays, Check, ChevronDown, Clock3, Crown, Flag, Gift, ListOrdered, NotebookPen, Pause, Play, Plus, Shield, Swords, Trash2, Trophy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { FortRewardsPage } from "./fort-rewards";
 import { GearingPage } from "./gearing";
 import { SpeedupsPage } from "./speedups";
 import { Textarea } from "@/components/ui/textarea";
@@ -328,6 +329,7 @@ function CommanderPlanner() {
 
 export function GamingPage() {
   const [tab, setTab] = useState("commanders");
+  const tabClassName = "h-10 min-w-0 px-1 text-xs sm:px-4 sm:text-sm [&_svg]:hidden sm:[&_svg]:block";
   return <div className="space-y-5">
     <datalist id="rok-commander-names">{suggestedNames.map(name => <option key={name} value={name} />)}</datalist>
     <header className="relative isolate flex min-h-48 items-end overflow-hidden rounded-2xl bg-teal-950 px-6 py-7 text-white sm:min-h-56 sm:px-9 sm:py-8">
@@ -339,14 +341,17 @@ export function GamingPage() {
       </div>
     </header>
     <Tabs value={tab} onValueChange={setTab} className="gap-5">
-      <TabsList aria-label="Rise of Kingdoms planners" className="h-auto flex-wrap">
-        <TabsTrigger value="commanders" className="px-4"><Swords />Commanders</TabsTrigger>
-        <TabsTrigger value="gearing" className="px-4"><Shield />Gearing</TabsTrigger>
-        <TabsTrigger value="speedups" className="px-4"><Clock3 />Speedups</TabsTrigger>
+      <TabsList aria-label="Rise of Kingdoms planners"
+        className="grid w-full grid-cols-[1.2fr_repeat(3,minmax(0,1fr))] gap-0.5 group-data-horizontal/tabs:h-auto sm:inline-flex sm:w-fit">
+        <TabsTrigger value="commanders" className={tabClassName}><Swords />Commanders</TabsTrigger>
+        <TabsTrigger value="gearing" className={tabClassName}><Shield />Gearing</TabsTrigger>
+        <TabsTrigger value="speedups" className={tabClassName}><Clock3 />Speedups</TabsTrigger>
+        <TabsTrigger value="rewards" className={tabClassName}><Gift />Rewards</TabsTrigger>
       </TabsList>
       <TabsContent value="commanders" forceMount className="data-[state=inactive]:hidden"><CommanderPlanner /></TabsContent>
       <TabsContent value="gearing" forceMount className="data-[state=inactive]:hidden"><GearingPage /></TabsContent>
       <TabsContent value="speedups" forceMount className="data-[state=inactive]:hidden"><SpeedupsPage active={tab === "speedups"} /></TabsContent>
+      <TabsContent value="rewards" forceMount className="data-[state=inactive]:hidden"><FortRewardsPage /></TabsContent>
     </Tabs>
   </div>;
 }

@@ -1,4 +1,5 @@
 import { createModuleStore } from "@/lib/module-store";
+import { isFortChestCount, type FortRally } from "./fort-rewards";
 import { emptyPlanner, isActiveCommander, isCommanderPaused, normalizePlanner, type Commander, type QueueNote } from "./types";
 
 export const gamingStore = createModuleStore({
@@ -11,6 +12,27 @@ export const gamingStore = createModuleStore({
   getUpdatedAt: data => data.updatedAt,
   saveDebounceMs: 5_000,
 });
+
+export function addFortRally(input: string): string | undefined {
+  const text = input.trim();
+  const chests = Number(text);
+  if (!/^\d+$/.test(text) || !isFortChestCount(chests)) return "Enter a positive whole number of chests.";
+
+  const rally: FortRally = { id: crypto.randomUUID(), recordedAt: Date.now(), chests };
+  gamingStore.set(data => ({
+    ...data,
+    updatedAt: new Date(rally.recordedAt).toISOString(),
+    fortRallies: [rally, ...(data.fortRallies ?? [])].sort((a, b) => b.recordedAt - a.recordedAt),
+  }));
+}
+
+export function removeFortRally(id: string) {
+  gamingStore.set(data => {
+    const rallies = data.fortRallies ?? [];
+    if (!rallies.some(rally => rally.id === id)) return data;
+    return { ...data, updatedAt: new Date().toISOString(), fortRallies: rallies.filter(rally => rally.id !== id) };
+  });
+}
 
 function update(change: (commanders: Commander[]) => Commander[], changeNotes?: (notes: QueueNote[]) => QueueNote[]) {
   gamingStore.set(data => {
