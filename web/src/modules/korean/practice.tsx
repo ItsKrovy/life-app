@@ -1,6 +1,7 @@
-import { useRef, useState, useSyncExternalStore } from "react";
-import { Check, Circle, Copy, PencilLine } from "lucide-react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Check, Circle, ClipboardPaste, Copy, PencilLine } from "lucide-react";
 import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
 import { countCompletedSentences, formatAnswers, keepPracticeAnswers, parsePrompts, splitPromptSentences } from "./lib/practice";
 import { koreanPracticeStore } from "./lib/practice-store";
 import { useSpelling } from "./lib/use-spelling";
@@ -13,11 +14,13 @@ const secondaryButton = "inline-flex min-h-11 items-center justify-center gap-2 
 export function KoreanPractice() {
   const { sheet, error: storageError, ready } = useSyncExternalStore(koreanPracticeStore.subscribe, koreanPracticeStore.get, koreanPracticeStore.getServer);
   const spelling = useSpelling(ready);
-  const [promptDraft, setPromptDraft] = useState<string | null>(null);
-  const [promptError, setPromptError] = useState("");
+  const [editor, setEditor] = useState<{ draft: string | null; error: string }>({ draft: null, error: "" });
+  const [pasting, setPasting] = useState(false);
   const [lines, setLines] = useState(false);
   const [failedCopy, setFailedCopy] = useState<string | null>(null);
+  const promptRef = useRef<HTMLTextAreaElement>(null);
   const outputRef = useRef<HTMLTextAreaElement>(null);
+  const editorOpen = editor.draft !== null;
   const exercises = sheet.exercises.map(exercise => {
     const sentences = splitPromptSentences(exercise.prompt);
     return { ...exercise, sentences, marked: Math.min(countCompletedSentences(exercise.answer), sentences.length) };
@@ -28,20 +31,43 @@ export function KoreanPractice() {
   const output = formatAnswers(exercises, lines ? "\n" : " ");
   const copyFailed = failedCopy === output;
 
-  function updatePrompts() {
-    if (promptDraft === null) return;
+  useEffect(() => {
+    if (editorOpen) promptRef.current?.focus();
+  }, [editorOpen]);
+
+  function lessonText() {
+    return sheet.exercises.map(exercise => `${exercise.number}. ${exercise.prompt}`).join("\n");
+  }
+
+  async function pasteLesson() {
+    setPasting(true);
+    let draft = editor.draft ?? lessonText();
+    let error = "";
     try {
-      const parsed = parsePrompts(promptDraft);
+      const text = await navigator.clipboard.readText();
+      if (text.trim()) draft = text;
+      else error = "Clipboard is empty. Copy your lesson sentences and try again.";
+    } catch {
+      error = "Clipboard access failed. Use your device’s paste command in the lesson field.";
+    } finally {
+      setPasting(false);
+    }
+    setEditor(current => current === editor ? { draft, error } : current);
+  }
+
+  function updatePrompts() {
+    if (editor.draft === null) return;
+    try {
+      const parsed = parsePrompts(editor.draft);
       const current = koreanPracticeStore.get().sheet.exercises;
       const removedAnswers = current.some(old => old.answer.trim() && !parsed.some(exercise => exercise.number === old.number && exercise.prompt === old.prompt));
       if (removedAnswers && !window.confirm("Some answered sentences were removed or rewritten. Updating the sheet will clear those answers. Continue?")) return;
       koreanPracticeStore.set(previous => ({
         exercises: keepPracticeAnswers(parsed, previous.exercises),
       }));
-      setPromptDraft(null);
-      setPromptError("");
+      setEditor({ draft: null, error: "" });
     } catch (error) {
-      setPromptError(error instanceof Error ? error.message : "Unable to create the sheet.");
+      setEditor({ ...editor, error: error instanceof Error ? error.message : "Unable to create the sheet." });
     }
   }
 
@@ -80,19 +106,23 @@ export function KoreanPractice() {
             <h2 id="lesson-heading" className="text-lg font-semibold">Practice sheet</h2>
             <p className="mt-1 text-xs text-[var(--muted-foreground)]">{completed} of {exercises.length} answered</p>
           </div>
-          <button type="button" className={secondaryButton} aria-expanded={promptDraft !== null} aria-controls="lesson-editor" onClick={() => {
-            setPromptDraft(promptDraft === null ? exercises.map(exercise => `${exercise.number}. ${exercise.prompt}`).join("\n") : null);
-            setPromptError("");
-          }}><PencilLine size={15} aria-hidden="true" />{promptDraft === null ? "Edit lesson" : "Close editor"}</button>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={secondaryButton} aria-expanded={editorOpen} aria-controls="lesson-editor" onClick={() => {
+              setEditor({ draft: editorOpen ? null : lessonText(), error: "" });
+            }}><PencilLine size={15} aria-hidden="true" />{editorOpen ? "Close editor" : "Edit lesson"}</button>
+            <Button type="button" variant="outline" className="min-h-11 gap-2 px-4" disabled={pasting} aria-controls="lesson-editor" onClick={() => void pasteLesson()}>
+              <ClipboardPaste aria-hidden="true" />Paste lesson
+            </Button>
+          </div>
         </div>
-        {promptDraft !== null && <form id="lesson-editor" className="life-surface space-y-3 p-5" onSubmit={event => { event.preventDefault(); updatePrompts(); }}>
+        {editorOpen && <form id="lesson-editor" className="life-surface space-y-3 p-5" onSubmit={event => { event.preventDefault(); updatePrompts(); }}>
           <label htmlFor="lesson-prompts" className="block text-sm font-medium">Paste your lesson sentences</label>
           <p id="lesson-prompts-help" className="text-xs leading-5 text-[var(--muted-foreground)]">Use a numbered list or one sentence per line. Each sentence becomes an answer input. Answers for unchanged sentences stay in place.</p>
-          <textarea id="lesson-prompts" rows={8} className={inputClass} value={promptDraft} aria-describedby="lesson-prompts-help" onChange={event => setPromptDraft(event.target.value)} placeholder={"1. I need money.\n2. This bread is cheap."} />
-          {promptError && <p role="alert" className="text-sm text-red-500">{promptError}</p>}
+          <textarea ref={promptRef} id="lesson-prompts" rows={8} className={inputClass} value={editor.draft ?? ""} aria-describedby="lesson-prompts-help" onChange={event => setEditor({ draft: event.target.value, error: "" })} placeholder={"1. I need money.\n2. This bread is cheap."} />
+          {editor.error && <p role="alert" className="text-sm text-red-500">{editor.error}</p>}
           <div className="flex gap-3">
             <button type="submit" className="v2-primary-button">Update sheet</button>
-            <button type="button" className={secondaryButton} onClick={() => setPromptDraft(null)}>Cancel</button>
+            <button type="button" className={secondaryButton} onClick={() => setEditor({ draft: null, error: "" })}>Cancel</button>
           </div>
         </form>}
         {totalSentences > 0 && <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-xs leading-5 text-[var(--muted-foreground)]">
