@@ -283,6 +283,12 @@ test("local spelling underlines typos, pauses for composition, and works offline
   await answer.fill("먹어요 밥을 나는");
   await page.waitForTimeout(400);
   await expect(underlines).toHaveCount(0);
+  const shortHeight = await answer.evaluate(element => element.clientHeight);
+  await answer.press("End");
+  await page.keyboard.insertText(" 안녕하세요 학교에 가요".repeat(12));
+  await expect(answer).toBeFocused();
+  await expect.poll(() => answer.evaluate(element => element.clientHeight)).toBeGreaterThan(shortHeight);
+  await expect.poll(() => answer.evaluate(element => element.scrollHeight - element.clientHeight)).toBe(0);
   const longAnswer = "안녕하세요 학교에 가요 사괗\n".repeat(12);
   await answer.fill(longAnswer);
   await expect(underlines).toHaveCount(12);
@@ -302,6 +308,9 @@ test("local spelling underlines typos, pauses for composition, and works offline
   await page.reload();
   await expect(answer).toHaveValue(longAnswer);
   await expect(underlines).toHaveCount(12);
+  await expect.poll(() => answer.evaluate(element => element.clientHeight)).toBeGreaterThan(shortHeight);
+  await answer.fill("");
+  await expect.poll(() => answer.evaluate(element => element.clientHeight)).toBe(shortHeight);
 });
 
 test("a failed dictionary load leaves editing available and can be retried", async ({ page }) => {

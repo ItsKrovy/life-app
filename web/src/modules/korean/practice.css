@@ -24,7 +24,9 @@
 .korean-spelling-input textarea {
   display: block;
   width: 100%;
-  resize: vertical;
+  min-height: calc(3lh + 1.5rem + 2px);
+  field-sizing: content;
+  resize: none;
   border: 1px solid var(--border);
   border-radius: 0.75rem;
   background: var(--background);
@@ -43,6 +45,25 @@
   overflow: hidden;
   border-radius: 0.75rem;
   pointer-events: none;
+}
+
+@supports not (field-sizing: content) {
+  /* The existing spelling mirror sizes the grid row on older browsers. */
+  .korean-spelling-input {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .korean-spelling-input textarea,
+  .korean-spelling-overlay { grid-area: 1 / 1; }
+
+  .korean-spelling-input textarea { align-self: stretch; }
+
+  .korean-spelling-overlay {
+    position: relative;
+    inset: auto;
+    margin: 1px;
+  }
 }
 
 .korean-spelling-mirror { color: transparent; }
