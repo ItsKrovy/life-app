@@ -121,39 +121,56 @@ test("practice stays editable when browser storage cannot save", async ({ page, 
   await expect(page.getByRole("textbox", { name: "Collected Korean answers" })).toHaveValue("5. 빵이 필요해요");
 });
 
-test("pasted lessons generate inputs, retain unchanged answers, and fit a phone screen", async ({ page, context }) => {
+test("one-click paste prepares the sheet, retains unchanged answers, and fits a phone screen", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/korean");
   const lesson = "**1.** I need money.\n**2.** This bread is cheap.\n**3.** My friend needs milk.";
+  const paste = page.getByRole("button", { name: "Paste lesson", exact: true });
   await page.evaluate(text => navigator.clipboard.writeText(text), lesson);
-  await page.getByRole("button", { name: "Paste lesson", exact: true }).click();
+  await paste.click();
   const editor = page.getByLabel("Paste your lesson sentences");
-  await expect(editor).toHaveValue(lesson);
-  await expect(editor).toBeFocused();
-  await expect(page.getByRole("textbox", { name: /Korean answer 5$/ })).toBeVisible();
-  await page.getByRole("button", { name: "Update sheet" }).click();
   await expect(page.getByRole("textbox", { name: /Korean answer \d+$/ })).toHaveCount(3);
+  await expect(editor).toHaveCount(0);
   await page.getByRole("textbox", { name: /Korean answer 1$/ }).fill("돈이 필요해요");
   await page.getByRole("textbox", { name: /Korean answer 2$/ }).fill("이 빵이 싸요");
   await expect(page.getByRole("textbox", { name: "Collected Korean answers" })).toHaveValue("1. 돈이 필요해요 2. 이 빵이 싸요");
-  await page.getByRole("button", { name: "Edit lesson" }).click();
-  await page.getByLabel("Paste your lesson sentences").fill("1. I need money.\n2. This bread is cheap.\n3. My friend needs milk.\n4. I like fruit.");
-  await page.getByRole("button", { name: "Update sheet" }).click();
-  await expect(page.getByRole("textbox", { name: /Korean answer 1$/ })).toHaveValue("돈이 필요해요");
+  await page.evaluate(text => navigator.clipboard.writeText(text), `${lesson}\n4. I like fruit.`);
+  await paste.click();
   await expect(page.getByRole("textbox", { name: /Korean answer \d+$/ })).toHaveCount(4);
+  await expect(page.getByRole("textbox", { name: /Korean answer 1$/ })).toHaveValue("돈이 필요해요");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: "test-results/korean-practice-mobile.png", fullPage: true });
-  await page.getByRole("button", { name: "Edit lesson" }).click();
-  await page.getByLabel("Paste your lesson sentences").fill("1. Duplicate\n1. Duplicate");
-  await page.getByRole("button", { name: "Update sheet" }).click();
+  const invalidLesson = "1. Duplicate\n1. Duplicate";
+  await page.evaluate(text => navigator.clipboard.writeText(text), invalidLesson);
+  await paste.click();
   await expect(page.getByRole("alert")).toContainText("appears twice");
+  await expect(editor).toHaveValue(invalidLesson);
+  await expect(editor).toBeFocused();
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(page.getByRole("textbox", { name: /Korean answer 1$/ })).toHaveValue("돈이 필요해요");
   await page.reload();
   await expect(page.getByRole("textbox", { name: /Korean answer \d+$/ })).toHaveCount(4);
   await expect(page.getByRole("textbox", { name: /Korean answer 1$/ })).toHaveValue("돈이 필요해요");
+});
+
+test("pasting a lesson asks before removing saved answers", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/korean");
+  const answer = page.getByRole("textbox", { name: /Korean answer 5$/ });
+  await answer.fill("빵이 필요해요");
+  await page.evaluate(() => navigator.clipboard.writeText("1. Bring bread."));
+  const paste = page.getByRole("button", { name: "Paste lesson", exact: true });
+  await paste.press("Enter");
+  await expect(paste).toBeEnabled();
+  await expect(answer).toHaveValue("빵이 필요해요");
+
+  page.once("dialog", dialog => dialog.accept());
+  await paste.press("Enter");
+  await expect(page.getByRole("textbox", { name: /Korean answer 1$/ })).toHaveValue("");
+  await expect(answer).toHaveCount(0);
+  await expect(page.getByLabel("Paste your lesson sentences")).toHaveCount(0);
 });
 
 test("empty or blocked lesson clipboard keeps the draft available for manual paste", async ({ page, context }) => {

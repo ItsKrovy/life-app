@@ -18,6 +18,7 @@ export function KoreanPractice() {
   const [pasting, setPasting] = useState(false);
   const [lines, setLines] = useState(false);
   const [failedCopy, setFailedCopy] = useState<string | null>(null);
+  const editorRevision = useRef(0);
   const promptRef = useRef<HTMLTextAreaElement>(null);
   const outputRef = useRef<HTMLTextAreaElement>(null);
   const editorOpen = editor.draft !== null;
@@ -35,39 +36,54 @@ export function KoreanPractice() {
     if (editorOpen) promptRef.current?.focus();
   }, [editorOpen]);
 
+  useEffect(() => () => { editorRevision.current += 1; }, []);
+
   function lessonText() {
     return sheet.exercises.map(exercise => `${exercise.number}. ${exercise.prompt}`).join("\n");
   }
 
+  function updateEditor(draft: string | null, error = "") {
+    editorRevision.current += 1;
+    setEditor({ draft, error });
+  }
+
   async function pasteLesson() {
+    const revision = editorRevision.current;
+    const fallbackDraft = editor.draft ?? lessonText();
     setPasting(true);
-    let draft = editor.draft ?? lessonText();
-    let error = "";
+    let text: string;
     try {
-      const text = await navigator.clipboard.readText();
-      if (text.trim()) draft = text;
-      else error = "Clipboard is empty. Copy your lesson sentences and try again.";
+      text = await navigator.clipboard.readText();
     } catch {
-      error = "Clipboard access failed. Use your device’s paste command in the lesson field.";
+      if (revision === editorRevision.current) {
+        updateEditor(fallbackDraft, "Clipboard access failed. Use your device’s paste command in the lesson field.");
+      }
+      return;
     } finally {
       setPasting(false);
     }
-    setEditor(current => current === editor ? { draft, error } : current);
+
+    if (revision !== editorRevision.current) return;
+    if (!text.trim()) {
+      updateEditor(fallbackDraft, "Clipboard is empty. Copy your lesson sentences and try again.");
+      return;
+    }
+    updatePrompts(text);
   }
 
-  function updatePrompts() {
-    if (editor.draft === null) return;
+  function updatePrompts(draft: string | null) {
+    if (draft === null) return;
     try {
-      const parsed = parsePrompts(editor.draft);
+      const parsed = parsePrompts(draft);
       const current = koreanPracticeStore.get().sheet.exercises;
       const removedAnswers = current.some(old => old.answer.trim() && !parsed.some(exercise => exercise.number === old.number && exercise.prompt === old.prompt));
       if (removedAnswers && !window.confirm("Some answered sentences were removed or rewritten. Updating the sheet will clear those answers. Continue?")) return;
       koreanPracticeStore.set(previous => ({
         exercises: keepPracticeAnswers(parsed, previous.exercises),
       }));
-      setEditor({ draft: null, error: "" });
+      updateEditor(null);
     } catch (error) {
-      setEditor({ ...editor, error: error instanceof Error ? error.message : "Unable to create the sheet." });
+      updateEditor(draft, error instanceof Error ? error.message : "Unable to create the sheet.");
     }
   }
 
@@ -107,22 +123,20 @@ export function KoreanPractice() {
             <p className="mt-1 text-xs text-[var(--muted-foreground)]">{completed} of {exercises.length} answered</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <button type="button" className={secondaryButton} aria-expanded={editorOpen} aria-controls="lesson-editor" onClick={() => {
-              setEditor({ draft: editorOpen ? null : lessonText(), error: "" });
-            }}><PencilLine size={15} aria-hidden="true" />{editorOpen ? "Close editor" : "Edit lesson"}</button>
-            <Button type="button" variant="outline" className="min-h-11 gap-2 px-4" disabled={pasting} aria-controls="lesson-editor" onClick={() => void pasteLesson()}>
+            <button type="button" className={secondaryButton} aria-expanded={editorOpen} aria-controls="lesson-editor" onClick={() => updateEditor(editorOpen ? null : lessonText())}><PencilLine size={15} aria-hidden="true" />{editorOpen ? "Close editor" : "Edit lesson"}</button>
+            <Button type="button" variant="outline" className="min-h-11 gap-2 px-4" disabled={pasting} onClick={() => void pasteLesson()}>
               <ClipboardPaste aria-hidden="true" />Paste lesson
             </Button>
           </div>
         </div>
-        {editorOpen && <form id="lesson-editor" className="life-surface space-y-3 p-5" onSubmit={event => { event.preventDefault(); updatePrompts(); }}>
+        {editorOpen && <form id="lesson-editor" className="life-surface space-y-3 p-5" onSubmit={event => { event.preventDefault(); updatePrompts(editor.draft); }}>
           <label htmlFor="lesson-prompts" className="block text-sm font-medium">Paste your lesson sentences</label>
           <p id="lesson-prompts-help" className="text-xs leading-5 text-[var(--muted-foreground)]">Use a numbered list or one sentence per line. Each sentence becomes an answer input. Answers for unchanged sentences stay in place.</p>
-          <textarea ref={promptRef} id="lesson-prompts" rows={8} className={inputClass} value={editor.draft ?? ""} aria-describedby="lesson-prompts-help" onChange={event => setEditor({ draft: event.target.value, error: "" })} placeholder={"1. I need money.\n2. This bread is cheap."} />
+          <textarea ref={promptRef} id="lesson-prompts" rows={8} className={inputClass} value={editor.draft ?? ""} aria-describedby="lesson-prompts-help" onChange={event => updateEditor(event.target.value)} placeholder={"1. I need money.\n2. This bread is cheap."} />
           {editor.error && <p role="alert" className="text-sm text-red-500">{editor.error}</p>}
           <div className="flex gap-3">
             <button type="submit" className="v2-primary-button">Update sheet</button>
-            <button type="button" className={secondaryButton} onClick={() => setEditor({ draft: null, error: "" })}>Cancel</button>
+            <button type="button" className={secondaryButton} onClick={() => updateEditor(null)}>Cancel</button>
           </div>
         </form>}
         {totalSentences > 0 && <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-xs leading-5 text-[var(--muted-foreground)]">
