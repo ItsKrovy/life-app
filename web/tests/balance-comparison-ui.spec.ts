@@ -56,6 +56,9 @@ test('bank balance syncs without a write and deleting spending preserves the rec
   page.on('pageerror', error => errors.push(error.message))
   await page.clock.install({ time: new Date('2026-10-26T04:00:00Z') })
   await page.goto('/spend')
+  const budget = page.getByRole('region', { name: 'Cycle budget remaining', exact: true })
+  await expect(budget).toContainText('No bank balance reported yet.')
+  await expect(budget.locator('.v2-balance-value')).toHaveText('₮1,525,000')
   const card = page.getByRole('region', { name: 'Balance lookback' })
   await expect(card).toContainText('1,725,000')
   await expect(card).toContainText('September 26th, 2026')
@@ -88,17 +91,34 @@ test('bank balance syncs without a write and deleting spending preserves the rec
   expect(writes).toEqual([])
 
   const receivedAt = new Date('2026-11-18T05:00:00Z')
-  await page.clock.setSystemTime(receivedAt)
+  await page.clock.setSystemTime(new Date('2026-11-19T04:00:00Z'))
   const receipt = 'TDB: Tanii 4000000000 dansnaas -40,800.00 MNT zarlaga hiigdej bolomjit uldegdel 25,843.35 bolloo. 11.18.26'
-  cloud = { ...applySms(cloud, receipt, receivedAt).data, updatedAt: receivedAt.toISOString() }
+  const synced = applySms(cloud, receipt, receivedAt).data
+  cloud = { ...synced, revenue: { ...synced.revenue, paydayKeep: 51_431 }, updatedAt: receivedAt.toISOString() }
   await page.evaluate(async () => {
     const path = '/src/lib/sync-registry.ts'
     const { refreshDocuments } = await import(path)
     await refreshDocuments(['spend/data.json'])
   })
-  await expect(card.getByText(/Last reported bank balance.*25,843\.35/)).toBeVisible()
-  await expect(page.locator('.v2-balance-hero')).toContainText('BUDGET REMAINING')
-  await expect(page.locator('.v2-balance-hero')).not.toContainText('25,843.35')
+  const hero = page.getByRole('region', { name: 'Last reported bank balance' })
+  await expect(hero.locator('.v2-balance-value')).toHaveText('₮25,843.35')
+  await expect(hero.locator('time')).toHaveText('Nov 18, 2026')
+  await expect(hero).toContainText('100% of cycle budget used')
+  await expect(card).not.toContainText('25,843.35')
+  const slider = page.locator('.foresee-slider').getByRole('slider')
+  await slider.press('ArrowRight')
+  const forecast = page.getByRole('region', { name: 'Projected cycle budget remaining' })
+  await expect(forecast.locator('.v2-balance-value')).toHaveText('-₮25,588')
+  await slider.press('Home')
+  await expect(hero.locator('.v2-balance-value')).toHaveText('₮25,843.35')
+  for (const theme of ['light', 'dark']) {
+    await page.getByRole('button', { name: `Use ${theme} theme` }).click()
+    await expect(page.locator('html')).toHaveClass(new RegExp(`\\b${theme}\\b`))
+    await page.setViewportSize({ width: 320, height: 844 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+    await hero.screenshot({ path: `/tmp/life-reported-bank-balance-${theme}.png` })
+  }
+  await page.setViewportSize({ width: 390, height: 844 })
   expect(writes).toEqual([])
 
   await page.getByRole('navigation', { name: 'Spending' }).getByRole('link', { name: 'Transactions' }).click()

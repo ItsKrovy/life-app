@@ -1,8 +1,10 @@
 import { ArrowUpRight, ArrowDownRight, Wallet } from "lucide-react";
 import { Link } from "@tanstack/react-router";
-import { formatMoney } from "../lib/format";
+import { format, parseISO } from "date-fns";
+import { formatMoney, pluralDays } from "../lib/format";
 
 type Props = {
+  bankBalance?: { amount: number; observedOn: string };
   remaining: number | null;
   spent: number;
   total: number;
@@ -15,6 +17,7 @@ type Props = {
   cashDeficit?: number;
 };
 export function BalanceHero({
+  bankBalance,
   remaining,
   spent,
   total,
@@ -30,50 +33,59 @@ export function BalanceHero({
     total > 0 ? Math.min(100, Math.max(0, (spent / total) * 100)) : 0;
   const cashShort = forecast && cashDeficit > 0;
   const over = cashShort || (dailyLimit > 0 && today > dailyLimit);
+  const title = forecast
+    ? "Projected cycle budget remaining"
+    : bankBalance
+      ? "Last reported bank balance"
+      : "Cycle budget remaining";
   return (
     <div className="v2-balance-grid">
-      <section className="v2-balance-hero">
+      <section className="v2-balance-hero" aria-label={title}>
         <div className="v2-hero-top">
           <span>
-            <Wallet size={17} />
-            {forecast ? "PROJECTED BUDGET REMAINING" : "BUDGET REMAINING"}
+            <Wallet size={17} aria-hidden="true" />
+            {title}
           </span>
-          <span className="v2-window-pill">
-            {remaining === null
-              ? "Let’s get started"
-              : `${daysLeft} days to go`}
-          </span>
+          {remaining !== null && (
+            <span className="v2-window-pill">{pluralDays(daysLeft)} left in cycle</span>
+          )}
         </div>
         <div className="v2-balance-value">
-          {remaining === null
-            ? "A fresh start."
-            : formatMoney(remaining, currency)}
+          {bankBalance
+            ? formatMoney(bankBalance.amount, currency, { precise: true })
+            : remaining === null ? "—" : formatMoney(remaining, currency)}
         </div>
-        <div className="v2-balance-progress">
-          <div>
-            <span>{formatMoney(spent, currency)} spent this cycle</span>
-            <span>{Math.round(used)}% used</span>
+        {!forecast && (
+          <p className="v2-balance-source">
+            {bankBalance ? (
+              <>
+                Bank SMS · <time dateTime={bankBalance.observedOn}>{format(parseISO(bankBalance.observedOn), "MMM d, yyyy")}</time>
+              </>
+            ) : "No bank balance reported yet."}
+          </p>
+        )}
+        {remaining !== null && (
+          <div className="v2-balance-progress">
+            <div>
+              <span>{formatMoney(spent, currency)} spent this cycle</span>
+              {total > 0 && <span>{Math.round(used)}% of cycle budget used</span>}
+            </div>
+            {total > 0 && (
+              <div className="v2-progress-track" aria-hidden="true">
+                <div style={{ width: `${used}%` }} />
+              </div>
+            )}
           </div>
-          <div className="v2-progress-track">
-            <div style={{ width: `${used}%` }} />
-          </div>
-        </div>
+        )}
         <div className="v2-hero-bottom">
-          <span>
-            <span className="v2-live-dot" />
-            {remaining === null
-              ? "Your next chapter starts here"
-              : "One day at a time"}
-          </span>
           <Link
             to="/$module/$"
             params={{ module: "spend", _splat: "settings" }}
           >
-            {remaining === null ? "Set up balance" : "Manage balance"}
-            <ArrowUpRight size={16} />
+            {remaining === null ? "Set up budget" : "Budget settings"}
+            <ArrowUpRight size={16} aria-hidden="true" />
           </Link>
         </div>
-        <span className="v2-hero-orbit" aria-hidden="true" />
       </section>
       <div className="v2-daily-cards">
         <section className={`v2-daily-card ${over ? "is-over" : ""}`}>

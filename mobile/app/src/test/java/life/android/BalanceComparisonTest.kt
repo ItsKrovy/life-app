@@ -26,7 +26,7 @@ class BalanceComparisonTest {
         assertTrue(fact.contains("estimated spending balance"))
         assertTrue(fact.contains("₮1,725,000"))
         assertTrue(fact.contains("September 26, 2026"))
-        assertTrue(fact.contains("higher than today’s ₮1,525,000"))
+        assertTrue(fact.contains("higher than today’s estimate of ₮1,525,000"))
         val potential = BalanceComparisonCopy.potential(comparison, point, "MNT")!!
         assertTrue(potential.contains("3 days of zero spending"))
         assertTrue(potential.contains("don’t increase your current balance"))
@@ -61,14 +61,14 @@ class BalanceComparisonTest {
     }
 
     @Test
-    fun recordedBankHistoryShowsReportedBalancesAndObservationDate() {
+    fun recordedBankHistoryShowsTheHistoricalAmountWithoutRepeatingTheLatestBalance() {
         val saved = point.copy(source = "bank", observedOn = "2026-09-25", balance = 1_725_000.57)
         val bank = comparison.copy(basis = "bank", currentObservedOn = "2026-10-26")
         val fact = BalanceComparisonCopy.fact(bank, saved, "MNT", false)
         assertTrue(fact.contains("last reported bank balance"))
         assertFalse(fact.contains("estimated"))
         assertTrue(fact.contains("1,725,000.57"))
-        assertTrue(BalanceComparisonCopy.note(bank).contains("October 26, 2026"))
+        assertFalse(fact.contains("1,525,000"))
         assertTrue(BalanceComparisonCopy.note(bank).contains("SMS threshold"))
     }
 

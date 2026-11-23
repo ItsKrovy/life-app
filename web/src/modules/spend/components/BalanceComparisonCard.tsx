@@ -14,6 +14,7 @@ export function BalanceComparisonCard({ comparison, currency }: {
   const current = comparison.currentBalance
   const balance = point.balance
   const gap = point.gap
+  const reported = point.source === 'bank'
   const unavailable = point.status === 'no_active_cycle'
     ? 'Start a balance cycle to compare today with your history.'
     : point.status === 'shorter_cycle'
@@ -34,21 +35,19 @@ export function BalanceComparisonCard({ comparison, currency }: {
         </div>
       </div>
       <div aria-live="polite">
-        {comparison.basis === 'bank' && current !== null && comparison.currentObservedOn && (
-          <p className="balance-comparison-fact">
-            Last reported bank balance <strong>{formatMoney(current, currency, { precise: true })}</strong>
-            {' · '}{format(parseISO(comparison.currentObservedOn), 'MMM d, yyyy')}
-          </p>
-        )}
         {point.monthEndAdjusted && <p className="balance-comparison-note">Last month had no day {parseISO(comparison.today).getDate()}; using its last day.</p>}
         {mode === 'cycle' && point.cycleStart && point.cycleEnd && (
           <p className="balance-comparison-note">Cycle day {point.cycleDay} · {format(parseISO(point.cycleStart), 'MMM d, yyyy')} – {format(parseISO(point.cycleEnd), 'MMM d, yyyy')}</p>
         )}
         {point.status === 'available' && balance !== null && gap !== null && current !== null ? (
           <>
-            <p className="balance-comparison-fact">{point.source === 'bank' ? 'Your last reported bank balance' : 'Your estimated spending balance'} on {date} was <strong>{formatMoney(balance, currency, { precise: point.source === 'bank' })}</strong>, which is {gap > 0 ? 'higher than' : gap < 0 ? 'lower than' : 'the same as'} today’s <strong>{formatMoney(current, currency, { precise: comparison.basis === 'bank' })}</strong>.</p>
+            <p className="balance-comparison-fact">
+              {reported ? 'Your last reported bank balance' : 'Your estimated spending balance'} on {date} was <strong>{formatMoney(balance, currency, { precise: reported })}</strong>
+              {reported ? '.' : <>, which is {gap > 0 ? 'higher than' : gap < 0 ? 'lower than' : 'the same as'} today’s estimate of <strong>{formatMoney(current, currency)}</strong>.</>}
+            </p>
             {point.observedOn && point.observedOn !== point.date && <p className="balance-comparison-note">Last bank SMS before that date: {format(parseISO(point.observedOn), 'MMM d, yyyy')}.</p>}
-            {gap !== 0 && <p className="balance-comparison-difference">{formatMoney(Math.abs(gap), currency, { precise: point.source === 'bank' })} {gap > 0 ? 'less' : 'more'} today.</p>}
+            {gap !== 0 && <p className="balance-comparison-difference">{formatMoney(Math.abs(gap), currency, { precise: reported })} {gap > 0 ? 'less' : 'more'} {reported ? 'in the latest report' : 'today'}.</p>}
+            {reported && gap === 0 && <p className="balance-comparison-difference">The latest report matches this balance.</p>}
             {gap > 0 && point.zeroSpendDays !== null && (
               <p>That gap equals about <strong>{pluralDays(point.zeroSpendDays)} of zero spending</strong> at your current {formatMoney(comparison.dailyPlan, currency)}/day plan.{point.exceedsCycle ? ` That exceeds the ${pluralDays(comparison.fullDaysLeft)} fully remaining in this cycle.` : ''} Zero-spend days preserve cash; they don’t increase your current balance.</p>
             )}

@@ -24,13 +24,15 @@ object BalanceComparisonCopy {
                     else "No recorded bank balance for ${date(point.date)} yet."
             }
         }
+        if (point.source == "bank") {
+            return "Your last reported bank balance on ${date(point.date)} was ${Money.format(balance, currency, precise = true)}."
+        }
         val relation = when {
             gap > 0 -> "higher than"
             gap < 0 -> "lower than"
             else -> "the same as"
         }
-        val description = if (point.source == "bank") "Your last reported bank balance" else "Your estimated spending balance"
-        return "$description on ${date(point.date)} was ${Money.format(balance, currency, point.source == "bank")}, which is $relation today’s ${Money.format(current, currency, comparison.basis == "bank")}."
+        return "Your estimated spending balance on ${date(point.date)} was ${Money.format(balance, currency)}, which is $relation today’s estimate of ${Money.format(current, currency)}."
     }
 
     fun potential(comparison: BalanceComparison, point: BalanceComparisonPoint, currency: String): String? {
@@ -41,6 +43,6 @@ object BalanceComparisonCopy {
     }
 
     fun note(comparison: BalanceComparison): String = if (comparison.basis == "bank")
-        "Bank-reported balances, saved from SMS and by the morning job. Today’s latest report: ${date(comparison.currentObservedOn)}. Transactions below your SMS threshold may be missing until the next balance report."
+        "Bank balances come from SMS. Transactions below your SMS threshold may be missing until the next balance report."
         else "Older spending balances are estimates reconstructed from saved cycles and can change with edits. Recorded bank history starts with new SMS; the morning job saves daily records."
 }

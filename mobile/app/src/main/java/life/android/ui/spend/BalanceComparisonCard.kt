@@ -25,17 +25,10 @@ import life.android.ui.theme.lifeColors
 fun BalanceComparisonCard(comparison: BalanceComparison, currency: String) {
     var mode by rememberSaveable { mutableStateOf("month") }
     val point = if (mode == "month") comparison.sameDateLastMonth else comparison.previousCycleDay
+    val reported = point.source == "bank"
     LifeCard {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
             Eyebrow("Balance lookback")
-            if (comparison.basis == "bank" && comparison.currentBalance != null && comparison.currentObservedOn != null) {
-                Text(
-                    "Last reported bank balance ${Money.format(comparison.currentBalance, currency, precise = true)}" +
-                        " · ${BalanceComparisonCopy.date(comparison.currentObservedOn)}",
-                    color = lifeColors.text,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
             SegmentedTabs(
                 items = listOf("month" to "Last month", "cycle" to "Last cycle"),
                 selected = mode,
@@ -53,9 +46,11 @@ fun BalanceComparisonCard(comparison: BalanceComparison, currency: String) {
                 Muted("Last bank SMS before that date: ${BalanceComparisonCopy.date(point.observedOn)}.")
             }
             point.gap?.takeIf { point.status == "available" && it != 0.0 }?.let { gap ->
-                Text("${Money.format(kotlin.math.abs(gap), currency, point.source == "bank")} ${if (gap > 0) "less" else "more"} today.",
+                val comparisonTime = if (reported) "in the latest report" else "today"
+                Text("${Money.format(kotlin.math.abs(gap), currency, reported)} ${if (gap > 0) "less" else "more"} $comparisonTime.",
                     color = lifeColors.text, fontWeight = FontWeight.SemiBold)
             }
+            if (reported && point.status == "available" && point.gap == 0.0) Muted("The latest report matches this balance.")
             BalanceComparisonCopy.potential(comparison, point, currency)?.let { Muted(it) }
             Muted(BalanceComparisonCopy.note(comparison))
         }

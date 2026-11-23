@@ -42,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import life.android.data.BalanceComparisonCopy
 import life.android.data.Copy
 import life.android.data.ForeseeDay
 import life.android.data.MobileSnapshot
@@ -116,6 +117,15 @@ fun SpendScreen(
 
             when (pane) {
                 "overview" -> {
+                    val comparison = spend.balanceComparison
+                    if (comparison?.basis == "bank" && comparison.currentBalance != null && comparison.currentObservedOn != null) {
+                        LifeCard {
+                            Eyebrow("Last reported bank balance")
+                            Spacer(Modifier.height(4.dp))
+                            MoneyText(Money.format(comparison.currentBalance, currency, precise = true))
+                            Muted("Bank SMS · ${BalanceComparisonCopy.date(comparison.currentObservedOn)}")
+                        }
+                    }
                     life.android.ui.components.BillsCard(spend.billAdvice, snapshot.bills?.fxStatus)
                     spend.betting?.takeIf { it.bets.isNotEmpty() }?.let { bets ->
                         LifeCard {
@@ -129,7 +139,7 @@ fun SpendScreen(
                         }
                     }
                     SurvivalBlock(spend, currency)
-                    spend.balanceComparison?.let { BalanceComparisonCard(it, currency) }
+                    comparison?.let { BalanceComparisonCard(it, currency) }
 
                     StatTile(
                         label = "Missing amounts",
@@ -314,7 +324,7 @@ private fun SurvivalBlock(spend: SpendSnapshot, currency: String) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             IconBadge(toneColor(tone)) { Icon(icon, null, tint = toneColor(tone)) }
             Column(Modifier.weight(1f)) {
-                Eyebrow("Survival")
+                Eyebrow("Cycle budget")
                 Spacer(Modifier.height(4.dp))
                 Text(Copy.survivalTitle(s, currency), color = colors.text, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
                 Spacer(Modifier.height(4.dp))
@@ -338,7 +348,7 @@ private fun SurvivalBlock(spend: SpendSnapshot, currency: String) {
             ProgressTrack(frac, tone = tone, height = 10.dp)
             Spacer(Modifier.height(6.dp))
             Muted(
-                if (pot > 0) "${(frac * 100).toInt()}% of ${if (s.saveThisMonth) "spendable " else ""}balance used"
+                if (pot > 0) "${(frac * 100).toInt()}% of cycle budget used"
                 else "—",
             )
             if (s.saveThisMonth) {

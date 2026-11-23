@@ -92,7 +92,7 @@ test("default daily budgets retain fixed-allowance recovery without a recorded b
   const html = renderToStaticMarkup(createElement(PaceBanner, {
     todaySpend: 0, dailyLimit: 0, pace: view.pace, buffer: view.leftover,
   }));
-  assert.match(html, /No spendable balance left/);
+  assert.match(html, /Spending budget depleted/);
 });
 
 function cashLimitedFixture() {

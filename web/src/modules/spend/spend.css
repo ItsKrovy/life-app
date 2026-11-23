@@ -3406,6 +3406,7 @@ html.dark .v2-balance-hero {
   gap: 9px;
   font-size: 9px;
   letter-spacing: 1.4px;
+  text-transform: uppercase;
   color: color-mix(in oklch, var(--balance-hero-foreground) 72%, transparent);
 }
 .v2-window-pill {
@@ -3425,6 +3426,10 @@ html.dark .v2-balance-hero {
   margin: 26px 0 8px;
   position: relative;
   z-index: 1;
+}
+.v2-balance-source {
+  font-size: 12px;
+  color: color-mix(in oklch, var(--balance-hero-foreground) 78%, transparent);
 }
 .v2-balance-progress {
   margin-top: auto;
@@ -3453,7 +3458,7 @@ html.dark .v2-balance-hero {
 }
 .v2-hero-bottom {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   border-top: 1px solid color-mix(in oklch, var(--balance-hero-foreground) 15%, transparent);
   padding-top: 16px;
   margin-top: 23px;
@@ -3462,25 +3467,12 @@ html.dark .v2-balance-hero {
   position: relative;
   z-index: 1;
 }
-.v2-hero-bottom > span {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: color-mix(in oklch, var(--balance-hero-foreground) 72%, transparent);
-}
 .v2-hero-bottom > a {
   display: flex;
   align-items: center;
   gap: 7px;
   color: var(--balance-hero-foreground);
 }
-.v2-live-dot {
-  width: 5px;
-  height: 5px;
-  background: var(--balance-hero-foreground);
-  border-radius: 50%;
-}
-.v2-hero-orbit { display: none; }
 .v2-daily-cards {
   display: grid;
   gap: 15px;

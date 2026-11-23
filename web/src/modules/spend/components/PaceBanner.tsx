@@ -76,8 +76,8 @@ function resolvePace(props: {
     return {
       tone: "bad",
       icon: <AlertTriangle size={22} />,
-      title: "No spendable balance left",
-      sub: "Your survive-on budget is depleted. Update your balance when more money arrives.",
+      title: "Spending budget depleted",
+      sub: "Update your budget in Settings when more money arrives.",
     };
   }
 

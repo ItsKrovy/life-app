@@ -142,6 +142,13 @@ export function DashboardPage() {
   const foreseePoint =
     foreseePoints.find((point) => point.day === selectedForeseeDay) ?? null;
   const isForeseeMode = Boolean(foreseePoint && selectedForeseeDay > 1);
+  const balanceComparison = !isForeseeMode && appData
+    ? buildBalanceComparison(appData, now)
+    : null;
+  const bankBalance = balanceComparison?.basis === "bank" &&
+    balanceComparison.currentBalance !== null && balanceComparison.currentObservedOn
+      ? { amount: balanceComparison.currentBalance, observedOn: balanceComparison.currentObservedOn }
+      : undefined;
   const viewDate =
     isForeseeMode && foreseePoint
       ? new Date(`${foreseePoint.date}T12:00:00`)
@@ -245,7 +252,7 @@ export function DashboardPage() {
           : formatMoney(displayAverage, currency),
       detail:
         survival.status === "active"
-          ? `${formatMoney(displayRemaining, currency)} divided across ${pluralDays(displayDaysLeft)}.`
+          ? `${formatMoney(displayRemaining, currency)} in the cycle budget across ${pluralDays(displayDaysLeft)}.`
           : pace.days > 0
             ? `Average across ${pluralDays(pace.days)}.`
             : "No spending pace is available yet.",
@@ -397,6 +404,7 @@ export function DashboardPage() {
       <SavingsReminders />
       <TrackingPausedBanner />
       <BalanceHero
+        bankBalance={bankBalance}
         remaining={survival.status === "active" ? displayRemaining : null}
         spent={survival.spentThisCycle}
         total={survival.spendable}
@@ -409,8 +417,8 @@ export function DashboardPage() {
         forecast={isForeseeMode}
       />
 
-      {!isForeseeMode && appData && (
-        <BalanceComparisonCard comparison={buildBalanceComparison(appData, now)} currency={currency} />
+      {balanceComparison && (
+        <BalanceComparisonCard comparison={balanceComparison} currency={currency} />
       )}
 
       {isForeseeMode && foreseePoint && (

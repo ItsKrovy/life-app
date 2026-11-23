@@ -84,7 +84,7 @@ object Copy {
         "no_setup" -> "How do you want to budget?"
         "daily_only" -> "Default daily amount"
         else -> if (s.remaining <= 0) {
-            "Balance depleted"
+            "Cycle budget depleted"
         } else {
             "At least ${Money.format(kotlin.math.max(0.0, s.dailySurvival), currency)}/day to survive"
         }
