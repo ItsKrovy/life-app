@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { Sparkles } from "lucide-react";
+import { LoaderCircle, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -43,6 +43,7 @@ const money = (amount: number) =>
   formatMNT(amount, { decimals: Number.isInteger(amount) ? 0 : 2 });
 
 const FUTURE_SALARY_PLAN_KEY = "life:savings-future-salary-plan-v1";
+const planActionClassName = "text-muted-foreground hover:bg-transparent aria-expanded:bg-transparent dark:hover:bg-transparent";
 type FutureSalaryPlan = SavingsPlanRequest & Pick<SavingsPlan, "summary" | "allocations" | "retirementImpact">;
 
 function readFutureSalaryPlan(): FutureSalaryPlan | undefined {
@@ -227,9 +228,16 @@ function CurrentPlan({
       plan={plan}
       accountNumbers={accountNumbers}
       action={
-        <Button onClick={() => void generate(undefined, cycle.id)} disabled={loading || pending}>
-          <Sparkles className="size-4" />
-          {pending ? "Preparing plan…" : "Get AI recommendation"}
+        <Button
+          variant="ghost"
+          size="icon"
+          className={planActionClassName}
+          aria-label={pending ? "Preparing plan…" : "Get AI recommendation"}
+          title={pending ? "Preparing plan…" : "Get AI recommendation"}
+          onClick={() => void generate(undefined, cycle.id)}
+          disabled={loading || pending}
+        >
+          {pending ? <LoaderCircle aria-hidden="true" className="motion-safe:animate-spin" /> : <Sparkles aria-hidden="true" />}
         </Button>
       }
     >
@@ -290,12 +298,17 @@ function FutureSalary({ loading, accountNumbers }: { loading: boolean; accountNu
     <Dialog open={open} onOpenChange={setOpen}>
       <Card role="region" aria-labelledby="future-salary-plan-title">
         <CardHeader>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <div className="flex items-center justify-between gap-3">
             <CardTitle id="future-salary-plan-title">Future salary plan</CardTitle>
             <DialogTrigger asChild>
-              <Button variant="outline">
-                <Sparkles className="size-4" />
-                Plan with a future salary
+              <Button
+                variant="ghost"
+                size="icon"
+                className={planActionClassName}
+                aria-label="Plan with a future salary"
+                title="Plan with a future salary"
+              >
+                <Sparkles aria-hidden="true" />
               </Button>
             </DialogTrigger>
           </div>
@@ -455,7 +468,7 @@ function CyclePlanCard({ period, plan, accountNumbers, action, children }: {
   return (
     <Card>
       <CardHeader>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <div className="flex items-center justify-between gap-3">
           <CardTitle>{plan ? `${money(transferTotal(plan))} planned` : "Plan this cycle"}</CardTitle>
           {action}
         </div>

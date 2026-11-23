@@ -196,7 +196,15 @@ test("save the current cycle to the cloud and a future salary plan in the browse
   await expect(future.getByText("Saved in this browser", { exact: false })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Plan this cycle", exact: true })).toHaveCount(0);
   await page.setViewportSize({ width: 320, height: 844 });
-  await savedCycle.locator('[data-slot="card-header"]').getByRole("button", { name: "Get AI recommendation" }).tap();
+  const cycleAction = savedCycle.locator('[data-slot="card-header"]').getByRole("button", { name: "Get AI recommendation" });
+  for (const action of [cycleAction, futureAction]) {
+    await expect(action).toHaveText("");
+    await expect(action).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    expect(await action.evaluate((button) => (
+      button.getBoundingClientRect().right === button.parentElement?.getBoundingClientRect().right
+    ))).toBe(true);
+  }
+  await cycleAction.tap();
   await expect(savedCycle.getByRole("heading", { name: "200,000 ₮ in suggested transfers" })).toBeVisible();
   await page.getByRole("link", { name: "Open Savings", exact: true }).click();
   await page.locator('[data-slot="card"]').filter({ has: page.getByText("New GPU", { exact: true }) })
