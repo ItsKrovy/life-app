@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -68,7 +68,9 @@ export function MonthlySavingsPlan({ state }: { state: PlannerState }) {
   const billStorage = useSyncExternalStore(subscriptionsStore.subscribeStorage, subscriptionsStore.getStorage, subscriptionsStore.getServerStorage);
   const loading = [spendStorage, billStorage].some(({ status }) => status === "boot" || status === "loading");
   const cycle = savingsCycle(spend, bills, nowInTimeZone(state.settings.interestAccrualRules.timezone));
-  const { goals } = state.settings;
+  const { goals, accountNumber } = state.settings;
+  const accountNumbers = new Map(goals.accounts.map((account) => [account.id, account.accountNumber]));
+  accountNumbers.set(RETIREMENT_ACCOUNT_ID, accountNumber);
   const current = cycle ? latestSavingsPlan(goals, cycle.id) : undefined;
   const previous = goals.plans
     .filter((plan) => plan.cycleId !== cycle?.id)
@@ -76,9 +78,8 @@ export function MonthlySavingsPlan({ state }: { state: PlannerState }) {
 
   return (
     <div className="space-y-4">
-      {current && <SavedPlan plan={current} />}
       {cycle ? (
-        <CurrentPlan key={cycle.id} cycle={cycle} loading={loading} />
+        <CurrentPlan key={cycle.id} cycle={cycle} plan={current} loading={loading} accountNumbers={accountNumbers} />
       ) : (
         <Card>
           <CardHeader>
@@ -99,12 +100,14 @@ export function MonthlySavingsPlan({ state }: { state: PlannerState }) {
         </Card>
       )}
       {spend.settings.currency === "MNT" && (
-        <FutureSalary loading={loading} settings={state.settings} />
+        <FutureSalary loading={loading} accountNumbers={accountNumbers} />
       )}
       {previous.length > 0 && (
         <details className="space-y-3 rounded-xl border p-4">
           <summary className="cursor-pointer font-medium">Past cycles</summary>
-          {previous.map((plan) => <SavedPlan key={plan.id} plan={plan} />)}
+          {previous.map((plan) => (
+            <CyclePlanCard key={plan.id} period={plan} plan={plan} accountNumbers={accountNumbers} />
+          ))}
         </details>
       )}
     </div>
@@ -176,10 +179,14 @@ function useRecommendation() {
 
 function CurrentPlan({
   cycle,
+  plan,
   loading,
+  accountNumbers,
 }: {
   cycle: NonNullable<ReturnType<typeof savingsCycle>>;
+  plan?: SavingsPlan;
   loading: boolean;
+  accountNumbers: ReadonlyMap<string, string>;
 }) {
   const { draft, pending, error, generate, setDraft, setError } = useRecommendation();
 
@@ -215,31 +222,33 @@ function CurrentPlan({
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Plan this cycle</CardTitle>
-        <p className="text-sm text-muted-foreground">
-          {cycle.startDate} through {cycle.endDate}
-        </p>
-      </CardHeader>
-      <CardContent className="space-y-4">
+    <CyclePlanCard
+      period={plan ?? cycle}
+      plan={plan}
+      accountNumbers={accountNumbers}
+      action={
         <Button onClick={() => void generate(undefined, cycle.id)} disabled={loading || pending}>
           <Sparkles className="size-4" />
           {pending ? "Preparing plan…" : "Get AI recommendation"}
         </Button>
-        {error && <PlanError error={error} />}
-        {draft && (
-          <div className="space-y-3 border-t pt-4" aria-live="polite">
-            <Recommendation plan={draft.recommendation} />
-            <Button onClick={save}>Save plan</Button>
-          </div>
-        )}
-      </CardContent>
-    </Card>
+      }
+    >
+      {(error || draft) && (
+        <CardContent className="space-y-4">
+          {error && <PlanError error={error} />}
+          {draft && (
+            <div className="space-y-3 border-y py-4" aria-live="polite">
+              <Recommendation plan={draft.recommendation} accountNumbers={accountNumbers} />
+              <Button onClick={save}>Save plan</Button>
+            </div>
+          )}
+        </CardContent>
+      )}
+    </CyclePlanCard>
   );
 }
 
-function FutureSalary({ loading, settings }: { loading: boolean; settings: PlannerState["settings"] }) {
+function FutureSalary({ loading, accountNumbers }: { loading: boolean; accountNumbers: ReadonlyMap<string, string> }) {
   const [open, setOpen] = useState(false);
   const [savedPlan, setSavedPlan] = useState<FutureSalaryPlan>();
   const [salaryDraft, setSalary] = useState<string>();
@@ -277,17 +286,34 @@ function FutureSalary({ loading, settings }: { loading: boolean; settings: Plann
     setOpen(false);
   }
 
-  const accountNumbers = new Map(settings.goals.accounts.map(({ id, accountNumber }) => [id, accountNumber]));
-  accountNumbers.set(RETIREMENT_ACCOUNT_ID, settings.accountNumber);
-
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button variant="outline">
-          <Sparkles className="size-4" />
-          Plan with a future salary
-        </Button>
-      </DialogTrigger>
+      <Card role="region" aria-labelledby="future-salary-plan-title">
+        <CardHeader>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <CardTitle id="future-salary-plan-title">Future salary plan</CardTitle>
+            <DialogTrigger asChild>
+              <Button variant="outline">
+                <Sparkles className="size-4" />
+                Plan with a future salary
+              </Button>
+            </DialogTrigger>
+          </div>
+          {savedPlan && (
+            <>
+              <p className="text-sm text-muted-foreground">
+                {savedPlan.startDate} through {savedPlan.endDate} · Saved in this browser
+              </p>
+              <p className="text-sm">Expected take-home salary {money(savedPlan.availableCash)}</p>
+            </>
+          )}
+        </CardHeader>
+        {savedPlan && (
+          <CardContent className="space-y-3">
+            <Recommendation plan={savedPlan} accountNumbers={accountNumbers} />
+          </CardContent>
+        )}
+      </Card>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Plan with a future salary</DialogTitle>
@@ -331,26 +357,12 @@ function FutureSalary({ loading, settings }: { loading: boolean; settings: Plann
             <p className="text-muted-foreground">
               {draft.recommendation.startDate} through {draft.recommendation.endDate}
             </p>
-            <Recommendation plan={draft.recommendation} />
+            <Recommendation plan={draft.recommendation} accountNumbers={accountNumbers} />
             <Button onClick={save}>Save in this browser</Button>
           </div>
         )}
         {error && <PlanError error={error} />}
       </DialogContent>
-      {savedPlan && (
-        <Card role="region" aria-labelledby="future-salary-plan-title">
-          <CardHeader>
-            <CardTitle id="future-salary-plan-title">Future salary plan</CardTitle>
-            <p className="text-sm text-muted-foreground">
-              {savedPlan.startDate} through {savedPlan.endDate} · Saved in this browser
-            </p>
-            <p className="text-sm">Expected take-home salary {money(savedPlan.availableCash)}</p>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <Recommendation plan={savedPlan} accountNumbers={accountNumbers} />
-          </CardContent>
-        </Card>
-      )}
     </Dialog>
   );
 }
@@ -367,7 +379,7 @@ function transferTotal(plan: RecommendedTransfers) {
 
 function Recommendation({ plan, accountNumbers }: {
   plan: RecommendedTransfers & Pick<SavingsPlan, "availableCash">;
-  accountNumbers?: ReadonlyMap<string, string>;
+  accountNumbers: ReadonlyMap<string, string>;
 }) {
   const total = transferTotal(plan);
   return (
@@ -383,7 +395,7 @@ function Recommendation({ plan, accountNumbers }: {
 
 function TransferList({ plan, accountNumbers }: {
   plan: RecommendedTransfers;
-  accountNumbers?: ReadonlyMap<string, string>;
+  accountNumbers: ReadonlyMap<string, string>;
 }) {
   const retirementDeadline = savingsPlanRetirementDeadline(plan);
   const retirementImpact = savingsPlanRetirementImpact(plan);
@@ -392,7 +404,7 @@ function TransferList({ plan, accountNumbers }: {
       <p className="break-words text-sm text-muted-foreground">{plan.summary}</p>
       <ul className="divide-y text-sm">
         {plan.allocations.map((row) => {
-          const accountNumber = accountNumbers?.get(row.accountId);
+          const accountNumber = accountNumbers.get(row.accountId);
           return (
             <li key={row.accountId} className="py-2">
               <div className="flex items-start justify-between gap-3">
@@ -433,22 +445,34 @@ function TransferList({ plan, accountNumbers }: {
   );
 }
 
-function SavedPlan({ plan }: { plan: SavingsPlan }) {
+function CyclePlanCard({ period, plan, accountNumbers, action, children }: {
+  period: Pick<SavingsPlan, "startDate" | "endDate">;
+  plan?: SavingsPlan;
+  accountNumbers: ReadonlyMap<string, string>;
+  action?: ReactNode;
+  children?: ReactNode;
+}) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{money(transferTotal(plan))} planned</CardTitle>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <CardTitle>{plan ? `${money(transferTotal(plan))} planned` : "Plan this cycle"}</CardTitle>
+          {action}
+        </div>
         <p className="text-sm text-muted-foreground">
-          {plan.startDate} through {plan.endDate} ·{" "}
-          {plan.source === "ai" ? "AI recommendation" : "Manual plan"}
+          {period.startDate} through {period.endDate}
+          {plan && (plan.source === "ai" ? " · AI recommendation" : " · Manual plan")}
         </p>
       </CardHeader>
-      <CardContent className="space-y-3 text-sm">
-        <TransferList plan={plan} />
-        <p className="text-muted-foreground">
-          Transfer at your bank, then record deposits in Savings to update your balances.
-        </p>
-      </CardContent>
+      {children}
+      {plan && (
+        <CardContent className="space-y-3 text-sm">
+          <TransferList plan={plan} accountNumbers={accountNumbers} />
+          <p className="text-muted-foreground">
+            Transfer at your bank, then record deposits in Savings to update your balances.
+          </p>
+        </CardContent>
+      )}
     </Card>
   );
 }
