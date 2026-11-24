@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { expect, test, type BrowserContext } from '@playwright/test'
 import { fromJSON, toCrossJSON } from 'seroval'
 import { normalizeAppData } from '../src/modules/spend/lib/appData'
-import { emptySteamWishlist, type SteamWish, type SteamWishChange } from '../src/modules/spend/lib/steam-wishlist'
+import { emptySteamWishlist, needsSteamPriceCheck, type SteamWish, type SteamWishChange } from '../src/modules/spend/lib/steam-wishlist'
 import { createDefaultAppData, type AppData } from '../src/modules/spend/types'
 
 test.use({ timezoneId: 'Asia/Ulaanbaatar' })
@@ -25,6 +25,7 @@ async function wishlistFixture(context: BrowserContext) {
   const writes: AppData[] = []
   let steam = emptySteamWishlist()
   let steamActions = 0
+  let priceChecks = 0
   await context.route('**/_serverFn/**', async route => {
     const url = new URL(route.request().url())
     const name = Buffer.from(url.pathname.split('/').pop()!, 'base64url').toString()
@@ -45,6 +46,17 @@ async function wishlistFixture(context: BrowserContext) {
           : steam.items.filter(item => item.id !== change.id),
       }
       result = { ok: true }
+    } else if (name.includes('checkMissingSteamPrices')) {
+      priceChecks++
+      const pending = steam.items.filter(needsSteamPriceCheck)
+      const checked = pending.filter(item => item.appId === 1145360)
+      if (checked.length > 0) {
+        const at = '2026-10-24T04:00:01.000Z'
+        steam = { updatedAt: at, items: steam.items.map(item => checked.includes(item)
+          ? { ...item, regularPriceUsdCents: 2499, regularPriceChecked: true, checkedAt: at }
+          : item) }
+      }
+      result = { checked: checked.length, unavailable: pending.length - checked.length }
     } else if (name.includes('getBillRates')) {
       result = { retrievedAt: '2026-10-24T04:00:00.000Z', rates: [{
         baseCurrency: 'USD', quoteCurrency: 'MNT', provider: 'tdb', rate: '3600',
@@ -76,7 +88,7 @@ async function wishlistFixture(context: BrowserContext) {
     })
   })
   return {
-    cloud: () => cloud, writes,
+    cloud: () => cloud, writes, priceChecks: () => priceChecks,
     seedSteamBudget: (items: SteamWish[]) => {
       steam = { updatedAt: '2026-10-24T04:00:00.000Z', items }
       cloud.revenue = {
@@ -230,4 +242,19 @@ test('Steam wishlist shows regular prices and allocates leftover in price order 
   await page.clock.runFor(60_100)
   await expect(list.getByRole('heading')).toHaveText(['Second Game', 'Third Game', 'First Game', 'Unknown Price'])
   await expect(list.getByRole('listitem').nth(2)).toContainText('$59.99 USD ≈ 215,964₮')
+})
+
+test('opening an existing Steam wishlist fills in missing prices once', async ({ page, context }) => {
+  const fixture = await wishlistFixture(context)
+  fixture.seedSteamBudget([{
+    id: 'legacy', appId: 1145360, name: 'Hades', manualSale: null, steamSale: null,
+    regularPriceUsdCents: null, checkedAt: '2026-10-24T00:00:00Z',
+  }])
+  await page.clock.install({ time: new Date('2026-10-24T04:00:00.000Z') })
+  await page.goto('/spend/wishlist')
+  await expect(page.getByText('$24.99 USD ≈ 89,964₮')).toBeVisible()
+  expect(fixture.priceChecks()).toBe(1)
+  await page.reload()
+  await expect(page.getByText('$24.99 USD ≈ 89,964₮')).toBeVisible()
+  expect(fixture.priceChecks()).toBe(1)
 })

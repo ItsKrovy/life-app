@@ -13,6 +13,8 @@ export type SteamWish = {
   manualSale: SteamSale | null;
   steamSale: SteamSale | null;
   regularPriceUsdCents: number | null;
+  // Distinguishes an older missing price from a confirmed unavailable price.
+  regularPriceChecked?: true;
   checkedAt: string | null;
 };
 
@@ -71,6 +73,7 @@ export function normalizeSteamWishlist(raw: unknown): SteamWishlist {
       manualSale: normalizeSteamSale(item.manualSale),
       steamSale: normalizeSteamSale(item.steamSale),
       regularPriceUsdCents: normalizeSteamPrice(item.regularPriceUsdCents),
+      ...(item.regularPriceChecked === true && { regularPriceChecked: true as const }),
       checkedAt: typeof item.checkedAt === "string" ? item.checkedAt : null,
     })) : [],
   };
@@ -89,6 +92,10 @@ export function parseSteamWishChange(change: SteamWishChange): SteamWishChange {
     throw new Error("Enter a valid discount, price and future deadline.");
   }
   throw new Error("Enter a game name or Steam store link.");
+}
+
+export function needsSteamPriceCheck(item: SteamWish) {
+  return item.appId !== null && item.regularPriceUsdCents === null && !item.regularPriceChecked;
 }
 
 export function activeSteamSale(item: SteamWish, now: Date) {

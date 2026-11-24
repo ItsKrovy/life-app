@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { authMiddleware } from "@/lib/auth-middleware";
-import { changeSteamWishlist } from "./steam-wishlist.server";
+import { changeSteamWishlist, checkSteamWishlist } from "./steam-wishlist.server";
 import { parseSteamWishChange } from "./steam-wishlist";
 
 export const updateSteamWish = createServerFn({ method: "POST" })
@@ -14,3 +14,7 @@ export const updateSteamWish = createServerFn({ method: "POST" })
       return { ok: false as const, error: error instanceof Error ? error.message : "Couldn’t save the wishlist." };
     }
   });
+
+export const checkMissingSteamPrices = createServerFn({ method: "POST" })
+  .middleware([authMiddleware])
+  .handler(() => checkSteamWishlist(new Date(), true));

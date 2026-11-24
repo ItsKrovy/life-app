@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { parseSteamStoreGame } from "./steam-store.server";
-import { manualSteamDeadline, parseSteamAppId, steamSaleDaysLeft } from "./steam-wishlist";
+import { manualSteamDeadline, needsSteamPriceCheck, normalizeSteamWishlist, parseSteamAppId, steamSaleDaysLeft } from "./steam-wishlist";
 
 const now = new Date("2026-11-24T01:00:00Z");
 const end = new Date("2026-11-30T18:00:00Z");
@@ -56,4 +56,15 @@ test("accepts Steam links or app IDs and keeps a manual sale through its last lo
   const manual = manualSteamDeadline("2026-11-30");
   assert.equal(manual, "2026-11-30T16:00:00.000Z");
   assert.equal(steamSaleDaysLeft(manual!, now), 6);
+});
+
+test("checks legacy missing prices once and keeps confirmed prices or unavailable results", () => {
+  const { items } = normalizeSteamWishlist({ items: [
+    { id: "legacy", name: "Legacy game", appId: 1 },
+    { id: "placeholder", name: "Missing price", appId: 2, regularPriceUsdCents: null },
+    { id: "free", name: "Free game", appId: 3, regularPriceUsdCents: 0 },
+    { id: "unavailable", name: "Unavailable game", appId: 4, regularPriceUsdCents: null, regularPriceChecked: true },
+    { id: "unlinked", name: "Unlinked game" },
+  ] });
+  assert.deepEqual(items.filter(needsSteamPriceCheck).map((item) => item.id), ["legacy", "placeholder"]);
 });

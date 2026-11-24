@@ -1,5 +1,6 @@
 import { createModuleStore } from "@/lib/module-store";
 import { SPEND_STEAM_WISHLIST_PATH } from "./paths";
+import { checkMissingSteamPrices } from "./steam-wishlist.functions";
 import { emptySteamWishlist, normalizeSteamWishlist } from "./steam-wishlist";
 
 export const steamWishlistStore = createModuleStore({
@@ -11,3 +12,10 @@ export const steamWishlistStore = createModuleStore({
   normalize: normalizeSteamWishlist,
   getUpdatedAt: (wishlist) => wishlist.updatedAt,
 });
+
+let pendingPriceCheck: Promise<void> | undefined;
+export function syncMissingSteamPrices() {
+  return pendingPriceCheck ??= checkMissingSteamPrices()
+    .then(() => steamWishlistStore.refresh())
+    .finally(() => { pendingPriceCheck = undefined; });
+}

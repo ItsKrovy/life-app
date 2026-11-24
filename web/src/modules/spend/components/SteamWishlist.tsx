@@ -1,5 +1,5 @@
 import { ExternalLink, Plus, Trash2 } from "lucide-react";
-import { useId, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { DataBoundary } from "@/components/ui/data-loading";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -9,10 +9,10 @@ import { convert } from "@/lib/fx/calculations";
 import type { ExchangeRate } from "@/lib/fx/types";
 import { calendarDateInTimeZone, DEFAULT_TIME_ZONE } from "@/lib/timezone";
 import {
-  activeSteamSale, manualSteamDeadline, parseSteamAppId, steamSaleDaysLeft, steamSaleLastDay,
+  activeSteamSale, manualSteamDeadline, needsSteamPriceCheck, parseSteamAppId, steamSaleDaysLeft, steamSaleLastDay,
   type SteamWish, type SteamWishChange,
 } from "../lib/steam-wishlist";
-import { steamWishlistStore } from "../lib/steam-wishlist-store";
+import { steamWishlistStore, syncMissingSteamPrices } from "../lib/steam-wishlist-store";
 import { updateSteamWish } from "../lib/steam-wishlist.functions";
 
 const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
@@ -142,6 +142,18 @@ type SteamBudget = { leftoverMnt: number | null; usdRate?: ExchangeRate; now: Da
 
 function SteamGames({ leftoverMnt, usdRate, now }: SteamBudget) {
   const wishlist = useSyncExternalStore(steamWishlistStore.subscribe, steamWishlistStore.get, steamWishlistStore.getServer);
+  const missingPrices = wishlist.items.some(needsSteamPriceCheck);
+  const [checkingPrices, setCheckingPrices] = useState(missingPrices);
+  useEffect(() => {
+    if (!missingPrices) return;
+    let mounted = true;
+    setCheckingPrices(true);
+    void syncMissingSteamPrices()
+      .catch(() => { /* Reopening or the scheduled Steam check can retry. */ })
+      .finally(() => { if (mounted) setCheckingPrices(false); });
+    return () => { mounted = false; };
+  }, [missingPrices]);
+
   const rows = wishlist.items.map((item) => {
     const offer = activeSteamSale(item, now);
     return { item, offer, priceUsdCents: offer?.sale.priceUsdCents ?? item.regularPriceUsdCents };
@@ -189,7 +201,8 @@ function SteamGames({ leftoverMnt, usdRate, now }: SteamBudget) {
                     >{item.name} <ExternalLink aria-hidden className="inline size-3" /></a> : item.name}
                   </h2>
                   {amount === null ? <p className="text-sm text-muted-foreground">
-                    {item.appId && !item.checkedAt ? "Waiting for Steam check" : "Price unavailable"}
+                    {checkingPrices && needsSteamPriceCheck(item) ? "Checking Steam price…"
+                      : item.appId && !item.checkedAt ? "Waiting for Steam check" : "Price unavailable"}
                   </p> : (
                     <p className="text-sm text-muted-foreground">
                       {sale && <><span className="font-medium text-foreground">{sale.percent}% off</span>{" · "}</>}

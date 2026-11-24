@@ -2,7 +2,7 @@ import { loadDocument, modifyDocument } from "@/lib/db/storage";
 import { sameJson } from "@/lib/merge";
 import { SPEND_STEAM_WISHLIST_PATH } from "./paths";
 import { fetchSteamGames, type SteamStoreGame } from "./steam-store.server";
-import { normalizeSteamWishlist, type SteamWish, type SteamWishChange } from "./steam-wishlist";
+import { needsSteamPriceCheck, normalizeSteamWishlist, type SteamWish, type SteamWishChange } from "./steam-wishlist";
 
 function fromDocument(payload: unknown) {
   return normalizeSteamWishlist(
@@ -57,14 +57,16 @@ export async function changeSteamWishlist(change: SteamWishChange) {
       manualSale: null,
       steamSale: game?.sale ?? null,
       regularPriceUsdCents: game?.regularPriceUsdCents ?? null,
+      ...(game && { regularPriceChecked: true as const }),
       checkedAt: game ? now.toISOString() : null,
     }];
   }, now);
 }
 
-export async function checkSteamWishlist(now: Date) {
+export async function checkSteamWishlist(now: Date, missingPricesOnly = false) {
   const current = await loadSteamWishlist();
-  const appIds = [...new Set(current.items.flatMap((item) => item.appId === null ? [] : [item.appId]))];
+  const candidates = missingPricesOnly ? current.items.filter(needsSteamPriceCheck) : current.items;
+  const appIds = [...new Set(candidates.flatMap((item) => item.appId === null ? [] : [item.appId]))];
   const batches: number[][] = [];
   for (let i = 0; i < appIds.length; i += 40) batches.push(appIds.slice(i, i + 40));
   const responses = await Promise.allSettled(batches.map((batch) => fetchSteamGames(batch, now)));
@@ -73,21 +75,23 @@ export async function checkSteamWishlist(now: Date) {
     if (result.status === "fulfilled") {
       for (const [id, game] of result.value) games.set(id, game);
     } else {
-      console.error("Scheduled Steam wishlist lookup failed", result.reason);
+      console.error("Steam wishlist lookup failed", result.reason);
     }
   }
   if (games.size) {
     const checkedAt = now.toISOString();
-    const checkedItems = new Map(current.items.map((item) => [item.id, item]));
+    const checkedItems = new Map(candidates.map((item) => [item.id, item]));
     await updateWishlist((items) => items.map((item) => {
       const previous = checkedItems.get(item.id);
       const game = item.appId === null ? undefined : games.get(item.appId);
       if (!game || !previous || previous.appId !== item.appId ||
+        (missingPricesOnly && !needsSteamPriceCheck(item)) ||
         (item.checkedAt && item.checkedAt > checkedAt)) return item;
       return {
         ...item,
         steamSale: game.sale,
         regularPriceUsdCents: game.regularPriceUsdCents,
+        regularPriceChecked: true,
         checkedAt,
       };
     }), now);
