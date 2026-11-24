@@ -23,6 +23,20 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  explain-skip:
+    name: Explain skipped release
+    if: github.ref != 'refs/heads/master' || vars.DESKTOP_RELEASE_ENABLED != 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Write the reason to the run summary
+        run: |
+          if [[ "$GITHUB_REF" != 'refs/heads/master' ]]; then
+            message='Production desktop releases run on `master`. Start a new run from that branch.'
+          else
+            message='Production desktop publishing is disabled. After release setup, set the repository Actions variable `DESKTOP_RELEASE_ENABLED` to `true` and start a new run on `master`.'
+          fi
+          printf '%s\n' "$message" | tee -a "$GITHUB_STEP_SUMMARY"
+
   release:
     if: github.ref == 'refs/heads/master' && vars.DESKTOP_RELEASE_ENABLED == 'true'
     runs-on: windows-latest
