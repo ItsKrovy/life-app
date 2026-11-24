@@ -12,6 +12,7 @@ export type SteamWish = {
   appId: number | null;
   manualSale: SteamSale | null;
   steamSale: SteamSale | null;
+  regularPriceUsdCents: number | null;
   checkedAt: string | null;
 };
 
@@ -39,11 +40,15 @@ function validSteamAppId(value: unknown): value is number {
   return typeof value === "number" && Number.isInteger(value) && value > 0 && value <= 0xffffffff;
 }
 
+export function normalizeSteamPrice(value: unknown): number | null {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null;
+}
+
 export function normalizeSteamSale(raw: unknown): SteamSale | null {
   if (!raw || typeof raw !== "object") return null;
   const { percent, priceUsdCents, endsAt } = raw as SteamSale;
   if (!Number.isInteger(percent) || percent <= 0 || percent > 100 ||
-    !Number.isSafeInteger(priceUsdCents) || priceUsdCents < 0 ||
+    normalizeSteamPrice(priceUsdCents) === null ||
     (endsAt !== null && (typeof endsAt !== "string" || !Number.isFinite(Date.parse(endsAt))))) return null;
   return { percent, priceUsdCents, endsAt: endsAt === null ? null : new Date(endsAt).toISOString() };
 }
@@ -65,6 +70,7 @@ export function normalizeSteamWishlist(raw: unknown): SteamWishlist {
       appId: validSteamAppId(item.appId) ? item.appId : null,
       manualSale: normalizeSteamSale(item.manualSale),
       steamSale: normalizeSteamSale(item.steamSale),
+      regularPriceUsdCents: normalizeSteamPrice(item.regularPriceUsdCents),
       checkedAt: typeof item.checkedAt === "string" ? item.checkedAt : null,
     })) : [],
   };

@@ -1,13 +1,13 @@
 import { ExternalLink, Plus, Trash2 } from "lucide-react";
-import { useEffect, useId, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
+import { useId, useState, useSyncExternalStore, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { DataBoundary } from "@/components/ui/data-loading";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { convert } from "@/lib/fx/calculations";
+import type { ExchangeRate } from "@/lib/fx/types";
 import { calendarDateInTimeZone, DEFAULT_TIME_ZONE } from "@/lib/timezone";
-import { useBillRates } from "@/modules/subscriptions/lib/use-estimates";
 import {
   activeSteamSale, manualSteamDeadline, parseSteamAppId, steamSaleDaysLeft, steamSaleLastDay,
   type SteamWish, type SteamWishChange,
@@ -138,15 +138,33 @@ function SteamWishForm({ action, item, onSaved }: {
   );
 }
 
-function SteamGames() {
+type SteamBudget = { leftoverMnt: number | null; usdRate?: ExchangeRate; now: Date };
+
+function SteamGames({ leftoverMnt, usdRate, now }: SteamBudget) {
   const wishlist = useSyncExternalStore(steamWishlistStore.subscribe, steamWishlistStore.get, steamWishlistStore.getServer);
-  const [now, setNow] = useState(() => new Date());
-  const { rates } = useBillRates(wishlist.items.some((item) => activeSteamSale(item, now)));
-  const rate = rates?.rates.find((entry) => entry.baseCurrency === "USD");
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(new Date()), 60_000);
-    return () => window.clearInterval(timer);
-  }, []);
+  const rows = wishlist.items.map((item) => {
+    const offer = activeSteamSale(item, now);
+    return { item, offer, priceUsdCents: offer?.sale.priceUsdCents ?? item.regularPriceUsdCents };
+  }).sort((a, b) =>
+    (a.priceUsdCents ?? Number.MAX_VALUE) - (b.priceUsdCents ?? Number.MAX_VALUE),
+  );
+
+  let remaining = leftoverMnt;
+  const estimates = rows.map((row) => {
+    const amount = row.priceUsdCents === null ? null : row.priceUsdCents / 100;
+    let converted: number | null = amount === 0 ? 0 : null;
+    if (amount !== null && usdRate) {
+      try { converted = Math.round(convert(amount, usdRate).convertedAmount); }
+      catch { /* Keep the USD price available if conversion fails. */ }
+    }
+    let coverage: number | null = null;
+    if (converted !== null && remaining !== null) {
+      const covered = Math.min(converted, remaining);
+      coverage = converted === 0 ? 100 : 100 * covered / converted;
+      remaining -= covered;
+    }
+    return { ...row, amount, converted, coverage };
+  });
 
   return (
     <section aria-label="Steam wishlist" className="grid gap-4 px-0.5 py-2">
@@ -158,18 +176,11 @@ function SteamGames() {
         Your Steam wishlist is empty.
       </p> : (
         <ul className="grid gap-3">
-          {wishlist.items.map((item) => {
-            const offer = activeSteamSale(item, now);
+          {estimates.map(({ item, offer, amount, converted, coverage }) => {
             const sale = offer?.sale;
             const days = sale?.endsAt ? steamSaleDaysLeft(sale.endsAt, now) : null;
-            const amount = sale ? sale.priceUsdCents / 100 : null;
-            let converted: number | null = null;
-            if (amount !== null && rate) {
-              try { converted = convert(amount, rate).convertedAmount; }
-              catch { /* Keep the USD price available if conversion fails. */ }
-            }
             return (
-              <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4">
+              <li key={item.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-xl border bg-card p-4">
                 <div className="min-w-0 space-y-1">
                   <h2 className="font-semibold break-words">
                     {item.appId ? <a
@@ -177,23 +188,23 @@ function SteamGames() {
                       target="_blank" rel="noreferrer" className="hover:underline"
                     >{item.name} <ExternalLink aria-hidden className="inline size-3" /></a> : item.name}
                   </h2>
-                  {sale && amount !== null ? <>
+                  {amount === null ? <p className="text-sm text-muted-foreground">
+                    {item.appId && !item.checkedAt ? "Waiting for Steam check" : "Price unavailable"}
+                  </p> : (
                     <p className="text-sm text-muted-foreground">
-                      <span className="font-medium text-foreground">{sale.percent}% off</span>
-                      {" · "}{usd.format(amount)} USD
+                      {sale && <><span className="font-medium text-foreground">{sale.percent}% off</span>{" · "}</>}
+                      {usd.format(amount)} USD
                       {converted !== null && <> <strong className="text-foreground">≈ {mnt.format(converted)}₮</strong></>}
                     </p>
-                    <p className="text-sm text-muted-foreground">
-                      {days === null ? "Steam hasn’t provided an end date" : <strong className="text-foreground">
-                        {days === 0 ? "Ends today" : `${days} ${days === 1 ? "day" : "days"} left`}
-                      </strong>}
-                      {sale.endsAt && <time dateTime={sale.endsAt}>
-                        {" · "}{offer.source === "manual" ? `Through ${steamSaleLastDay(sale.endsAt)}` : deadline.format(new Date(sale.endsAt))}
-                      </time>}
-                      {offer.source === "manual" && " · Manual"}
-                    </p>
-                  </> : <p className="text-sm text-muted-foreground">
-                    {item.appId && !item.checkedAt ? "Waiting for Steam check" : "No active discount"}
+                  )}
+                  {offer && <p className="text-sm text-muted-foreground">
+                    {days === null ? "Steam hasn’t provided an end date" : <strong className="text-foreground">
+                      {days === 0 ? "Ends today" : `${days} ${days === 1 ? "day" : "days"} left`}
+                    </strong>}
+                    {offer.sale.endsAt && <time dateTime={offer.sale.endsAt}>
+                      {" · "}{offer.source === "manual" ? `Through ${steamSaleLastDay(offer.sale.endsAt)}` : deadline.format(new Date(offer.sale.endsAt))}
+                    </time>}
+                    {offer.source === "manual" && " · Manual"}
                   </p>}
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -204,6 +215,16 @@ function SteamGames() {
                     <Trash2 />
                   </Button>} />
                 </div>
+                {coverage !== null && (
+                  <div
+                    className="h-2 w-full overflow-hidden rounded-full bg-muted/40"
+                    role="progressbar"
+                    aria-label={`Leftover coverage for ${item.name}`}
+                    aria-valuenow={Math.floor(coverage)}
+                  >
+                    <div className="h-full rounded-full bg-green-600 dark:bg-green-500" style={{ width: `${coverage}%` }} />
+                  </div>
+                )}
               </li>
             );
           })}
@@ -213,6 +234,8 @@ function SteamGames() {
   );
 }
 
-export function SteamWishlist() {
-  return <DataBoundary source={steamWishlistStore} label="Loading Steam wishlist…" layout="list"><SteamGames /></DataBoundary>;
+export function SteamWishlist(budget: SteamBudget) {
+  return <DataBoundary source={steamWishlistStore} label="Loading Steam wishlist…" layout="list">
+    <SteamGames {...budget} />
+  </DataBoundary>;
 }

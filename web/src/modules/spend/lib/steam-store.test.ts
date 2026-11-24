@@ -7,7 +7,7 @@ const now = new Date("2026-11-24T01:00:00Z");
 const end = new Date("2026-11-30T18:00:00Z");
 const purchase = {
   packageid: 402134, purchase_option_name: "Red Dead Redemption 2",
-  final_price_in_cents: "1499", formatted_final_price: "$14.99", discount_pct: 75,
+  original_price_in_cents: "5999", final_price_in_cents: "1499", formatted_final_price: "$14.99", discount_pct: 75,
   active_discounts: [{ discount_amount: "4500", discount_end_date: end.getTime() / 1000 }],
 };
 const item = {
@@ -23,6 +23,7 @@ const item = {
 test("uses the base game's USD price and exact sale deadline", () => {
   assert.deepEqual(parseSteamStoreGame(item, now), {
     name: "Red Dead Redemption 2",
+    regularPriceUsdCents: 5999,
     sale: { priceUsdCents: 1499, percent: 75, endsAt: end.toISOString() },
   });
   assert.equal(steamSaleDaysLeft(end.toISOString(), now), 7);
@@ -32,8 +33,14 @@ test("clears ended Steam discounts and leaves undated offers available for manua
   const withPurchase = (option: typeof purchase) => parseSteamStoreGame({
     ...item, purchase_options: [option],
   }, now);
-  assert.equal(withPurchase({ ...purchase, discount_pct: 0 })?.sale, null);
-  assert.equal(parseSteamStoreGame(item, end)?.sale, null);
+  assert.deepEqual(withPurchase({ ...purchase, final_price_in_cents: "5999", discount_pct: 0 }), {
+    name: item.name, sale: null, regularPriceUsdCents: 5999,
+  });
+  assert.deepEqual(parseSteamStoreGame(item, end), {
+    name: item.name, sale: null, regularPriceUsdCents: 5999,
+  });
+  assert.equal(parseSteamStoreGame({ ...item, is_free: true }, now)?.regularPriceUsdCents, 0);
+  assert.equal(withPurchase({ ...purchase, formatted_final_price: "19,99€" })?.regularPriceUsdCents, null);
   assert.equal(withPurchase({ ...purchase, formatted_final_price: "19,99€" })?.sale, null);
   assert.deepEqual(withPurchase({ ...purchase, active_discounts: [] })?.sale, {
     priceUsdCents: 1499, percent: 75, endsAt: null,

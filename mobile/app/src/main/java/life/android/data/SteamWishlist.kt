@@ -1,6 +1,7 @@
 package life.android.data
 
 import kotlinx.serialization.Serializable
+import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.Instant
 import java.time.ZoneId
@@ -21,6 +22,7 @@ data class SteamWish(
     val appId: Long? = null,
     val manualSale: SteamSale? = null,
     val steamSale: SteamSale? = null,
+    val regularPriceUsdCents: Long? = null,
 ) {
     fun activeSale(now: Instant): SteamSale? =
         listOfNotNull(manualSale, steamSale).firstOrNull { it.endsAt == null || it.deadline()?.isAfter(now) == true }
@@ -47,15 +49,23 @@ data class SteamSale(
         else -> "$days days left"
     }
 
-    fun usdPrice(): String = String.format(Locale.US, "$%.2f USD", priceUsdCents / 100.0)
+    fun usdPrice(): String = steamPriceUsd(priceUsdCents)
 
-    fun mntPrice(rate: String?): String? {
-        val usdToMnt = rate?.toBigDecimalOrNull()?.takeIf { it.signum() > 0 } ?: return null
-        val whole = priceUsdCents.toBigDecimal().movePointLeft(2)
-            .multiply(usdToMnt).setScale(0, RoundingMode.HALF_UP)
-        return String.format(Locale.US, "%,d₮", whole.toBigIntegerExact())
-    }
+    fun mntPrice(rate: String?): String? = steamPriceInMnt(priceUsdCents, rate)?.let(::steamPriceMnt)
 }
+
+fun steamPriceUsd(usdCents: Long): String =
+    String.format(Locale.US, "$%.2f USD", usdCents.toBigDecimal().movePointLeft(2))
+
+fun steamPriceInMnt(usdCents: Long, rate: String?): BigDecimal? {
+    if (usdCents == 0L) return BigDecimal.ZERO
+    val usdToMnt = rate?.toBigDecimalOrNull()?.takeIf { it.signum() > 0 } ?: return null
+    return usdCents.toBigDecimal().movePointLeft(2).multiply(usdToMnt)
+        .setScale(2, RoundingMode.HALF_UP).setScale(0, RoundingMode.HALF_UP)
+}
+
+fun steamPriceMnt(amount: BigDecimal): String =
+    String.format(Locale.US, "%,d₮", amount.toBigIntegerExact())
 
 object SteamReminderPlan {
     val zone: ZoneId = ZoneId.of("Asia/Ulaanbaatar")

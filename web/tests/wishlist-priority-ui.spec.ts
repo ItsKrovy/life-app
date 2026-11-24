@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { expect, test, type BrowserContext } from '@playwright/test'
 import { fromJSON, toCrossJSON } from 'seroval'
 import { normalizeAppData } from '../src/modules/spend/lib/appData'
-import { emptySteamWishlist, type SteamWishChange } from '../src/modules/spend/lib/steam-wishlist'
+import { emptySteamWishlist, type SteamWish, type SteamWishChange } from '../src/modules/spend/lib/steam-wishlist'
 import { createDefaultAppData, type AppData } from '../src/modules/spend/types'
 
 test.use({ timezoneId: 'Asia/Ulaanbaatar' })
@@ -39,7 +39,7 @@ async function wishlistFixture(context: BrowserContext) {
       steam = { updatedAt: `2026-10-24T04:00:0${steamActions}.000Z`, items:
         change.action === 'add' ? [...steam.items, {
           id: change.id, name: change.name || 'Red Dead Redemption', appId: change.appId,
-          manualSale: null, steamSale: null, checkedAt: null,
+          manualSale: null, steamSale: null, checkedAt: null, regularPriceUsdCents: null,
         }] : change.action === 'discount' ? steam.items.map(item =>
           item.id === change.id ? { ...item, manualSale: change.sale } : item)
           : steam.items.filter(item => item.id !== change.id),
@@ -77,6 +77,13 @@ async function wishlistFixture(context: BrowserContext) {
   })
   return {
     cloud: () => cloud, writes,
+    seedSteamBudget: (items: SteamWish[]) => {
+      steam = { updatedAt: '2026-10-24T04:00:00.000Z', items }
+      cloud.revenue = {
+        payday: 22, setupMode: 'balance', spendFrom: '2026-10-24', endDate: '2026-10-31',
+        entries: [{ id: 'cycle', amount: 800_000, receivedOn: '2026-10-24', createdAt: '2026-10-24T00:00:00.000Z' }],
+      }
+    },
     remotePriority: (priority: boolean) => {
       cloud = { ...cloud, updatedAt: '2026-10-24T12:00:00.000Z',
         wishes: cloud.wishes.map(w => w.id === 'newer' ? { ...w, priority } : w) }
@@ -189,4 +196,38 @@ test('Steam wishlist saves a game without a deadline, then edits and clears a ma
   await dialog.getByRole('button', { name: 'Remove game' }).click()
   await expect(page.getByText('Your Steam wishlist is empty.')).toBeVisible()
   expect(errors).toEqual([])
+})
+
+test('Steam wishlist shows regular prices and allocates leftover in price order in both themes', async ({ page, context }) => {
+  const fixture = await wishlistFixture(context)
+  const game = { appId: null, manualSale: null, steamSale: null, checkedAt: '2026-10-24T00:00:00Z' }
+  fixture.seedSteamBudget([
+    { ...game, id: 'expensive', name: 'Third Game', regularPriceUsdCents: 2999 },
+    { ...game, id: 'missing', name: 'Unknown Price', regularPriceUsdCents: null },
+    { ...game, id: 'middle', name: 'Second Game', regularPriceUsdCents: 1999 },
+    { ...game, id: 'sale', name: 'First Game', regularPriceUsdCents: 5999,
+      steamSale: { percent: 75, priceUsdCents: 1499, endsAt: '2026-10-30T16:00:00.000Z' } },
+  ])
+  await page.clock.install({ time: new Date('2026-10-24T04:00:00.000Z') })
+  await page.setViewportSize({ width: 320, height: 844 })
+  await page.goto('/spend/wishlist')
+  const list = page.getByRole('region', { name: 'Steam wishlist' }).getByRole('list')
+  await expect(list.getByRole('heading')).toHaveText(['First Game', 'Second Game', 'Third Game', 'Unknown Price'])
+  await expect(list.getByRole('listitem').nth(1)).toContainText('$19.99 USD ≈ 71,964₮')
+  await expect(list.getByRole('progressbar', { name: 'Leftover coverage for First Game' })).toHaveAttribute('aria-valuenow', '100')
+  await expect(list.getByRole('progressbar', { name: 'Leftover coverage for Second Game' })).toHaveAttribute('aria-valuenow', '63')
+  await expect(list.getByRole('progressbar', { name: 'Leftover coverage for Third Game' })).toHaveAttribute('aria-valuenow', '0')
+  await expect(list.getByRole('progressbar', { name: 'Leftover coverage for Unknown Price' })).toHaveCount(0)
+  const add = page.getByRole('button', { name: 'Add game' })
+  await expect(add).toHaveCSS('color', 'oklch(0.205 0 0)')
+  await expect(add).toHaveCSS('background-color', 'oklch(0.922 0 0)')
+  await page.getByRole('button', { name: 'Use light theme' }).click()
+  await expect(add).toHaveCSS('color', 'oklch(0.985 0 0)')
+  await expect(add).toHaveCSS('background-color', 'oklch(0.205 0 0)')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+
+  await page.clock.setSystemTime(new Date('2026-10-31T01:00:00.000Z'))
+  await page.clock.runFor(60_100)
+  await expect(list.getByRole('heading')).toHaveText(['Second Game', 'Third Game', 'First Game', 'Unknown Price'])
+  await expect(list.getByRole('listitem').nth(2)).toContainText('$59.99 USD ≈ 215,964₮')
 })

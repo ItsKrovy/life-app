@@ -39,7 +39,7 @@ html.light .spend-module {
   box-sizing: border-box;
 }
 
-.spend-module button,
+.spend-module button:not([data-variant]),
 .spend-module input,
 .spend-module textarea,
 .spend-module select {

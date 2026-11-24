@@ -1,5 +1,5 @@
 import type { SteamSale } from "./steam-wishlist";
-import { normalizeSteamSale } from "./steam-wishlist";
+import { normalizeSteamPrice, normalizeSteamSale } from "./steam-wishlist";
 
 type PurchaseOption = {
   packageid?: number;
@@ -8,41 +8,54 @@ type PurchaseOption = {
   purchase_option_name?: string;
   formatted_final_price?: string;
   final_price_in_cents?: string;
+  original_price_in_cents?: string;
   discount_pct?: number;
   active_discounts?: { discount_amount?: string; discount_end_date?: number }[];
 };
 
-export type SteamStoreGame = { name: string; sale: SteamSale | null };
+export type SteamStoreGame = {
+  name: string;
+  sale: SteamSale | null;
+  regularPriceUsdCents: number | null;
+};
 
 type SteamStoreItem = {
   appid?: number;
   success?: number;
   name?: string;
+  is_free?: boolean;
   purchase_options?: PurchaseOption[];
 };
 
 export function parseSteamStoreGame(item: SteamStoreItem, now: Date): SteamStoreGame | null {
   if (item.success !== 1 || typeof item.name !== "string" || !item.name.trim()) return null;
+  if (item.is_free === true) return { name: item.name, sale: null, regularPriceUsdCents: 0 };
   const packages = (item.purchase_options ?? []).filter(
     (option) => option.packageid && !option.bundleid && !option.recurrence_info,
   );
   // The base game can appear after bundles, subscriptions or other editions.
   const option = packages.find((entry) => entry.purchase_option_name?.toLowerCase() === item.name?.toLowerCase()) ?? packages[0];
-  if (!option?.discount_pct || !/^\$[\d,.]+(?: USD)?$/.test(option.formatted_final_price ?? "") ||
-    !/^\d+$/.test(option.final_price_in_cents ?? "")) return { name: item.name, sale: null };
+  const game: SteamStoreGame = { name: item.name, sale: null, regularPriceUsdCents: null };
+  if (!option || !/^\$[\d,.]+(?: USD)?$/.test(option.formatted_final_price ?? "")) return game;
+  const priceInCents = (value?: string) => /^\d+$/.test(value ?? "") ? normalizeSteamPrice(Number(value)) : null;
+  const priceUsdCents = priceInCents(option.final_price_in_cents);
+  game.regularPriceUsdCents = option.discount_pct
+    ? priceInCents(option.original_price_in_cents)
+    : priceUsdCents;
+  if (!option.discount_pct || priceUsdCents === null) return game;
 
   const discountEnds = (option.active_discounts ?? [])
     .filter((discount) => Number(discount.discount_amount) > 0)
     .map((discount) => Number(discount.discount_end_date) * 1000);
   const end = Math.min(...discountEnds);
-  if (Number.isFinite(end) && end > 0 && end <= now.getTime()) return { name: item.name, sale: null };
+  if (Number.isFinite(end) && end > 0 && end <= now.getTime()) return game;
   const deadline = new Date(end);
   const endsAt = end > 0 && Number.isFinite(deadline.getTime()) ? deadline.toISOString() : null;
   return {
-    name: item.name,
+    ...game,
     sale: normalizeSteamSale({
       percent: option.discount_pct,
-      priceUsdCents: Number(option.final_price_in_cents),
+      priceUsdCents,
       endsAt,
     }),
   };

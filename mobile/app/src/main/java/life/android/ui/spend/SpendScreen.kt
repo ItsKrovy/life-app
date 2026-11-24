@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.progressSemantics
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -51,6 +52,9 @@ import life.android.data.MobileSnapshot
 import life.android.data.Money
 import life.android.data.SpendSnapshot
 import life.android.data.SteamWishlist
+import life.android.data.steamPriceInMnt
+import life.android.data.steamPriceMnt
+import life.android.data.steamPriceUsd
 import java.time.Instant
 import life.android.data.Tone
 import life.android.data.findCategory
@@ -267,7 +271,7 @@ fun SpendScreen(
                     }
                 }
 
-                "wishlist" -> SteamWishlistPane(snapshot.steamWishlist, baseUrl)
+                "wishlist" -> SteamWishlistPane(snapshot.steamWishlist, spend.billAdvice?.spendableAfterBills, baseUrl)
 
                 else -> {
                     LifeCard {
@@ -319,7 +323,7 @@ fun SpendScreen(
 }
 
 @Composable
-private fun SteamWishlistPane(wishlist: SteamWishlist?, baseUrl: String) {
+private fun SteamWishlistPane(wishlist: SteamWishlist?, leftoverMnt: Double?, baseUrl: String) {
     val uri = LocalUriHandler.current
     val colors = lifeColors
     val now = Instant.now()
@@ -330,22 +334,35 @@ private fun SteamWishlistPane(wishlist: SteamWishlist?, baseUrl: String) {
             Text("Manage wishlist on web", color = colors.accent)
         }
     }
-    wishlist?.items.orEmpty().forEach { item ->
+    val rows = wishlist?.items.orEmpty().map { item ->
+        val sale = item.activeSale(now)
+        Triple(item, sale, sale?.priceUsdCents ?: item.regularPriceUsdCents)
+    }.sortedBy { (_, _, cents) -> cents ?: Long.MAX_VALUE }
+    var remaining = leftoverMnt
+    for ((item, sale, cents) in rows) {
+        val amountMnt = cents?.let { steamPriceInMnt(it, wishlist?.usdToMntRate) }
+        val cost = amountMnt?.toDouble()
+        val budget = remaining
+        val progress = if (cost != null && budget != null) {
+            val covered = minOf(cost, budget.coerceAtLeast(0.0))
+            remaining = budget - covered
+            if (cost == 0.0) 1f else (covered / cost).toFloat()
+        } else null
         LifeCard {
             SectionLabel(item.name)
-            val sale = item.activeSale(now)
-            if (sale == null) {
-                Muted("No active discount")
+            if (cents == null) {
+                Muted("Price unavailable")
             } else {
-                val price = listOfNotNull(sale.usdPrice(), sale.mntPrice(wishlist?.usdToMntRate)).joinToString(" ≈ ")
-                Muted("${sale.percent}% off · $price")
-                Text(sale.countdown(now), color = colors.text, fontWeight = FontWeight.SemiBold)
+                val price = listOfNotNull(steamPriceUsd(cents), amountMnt?.let(::steamPriceMnt)).joinToString(" ≈ ")
+                Muted(if (sale == null) price else "${sale.percent}% off · $price")
+                if (sale != null) Text(sale.countdown(now), color = colors.text, fontWeight = FontWeight.SemiBold)
             }
             item.appId?.let { appId ->
                 TextButton(onClick = { uri.openUri("https://store.steampowered.com/app/$appId/") }) {
                     Text("Open Steam", color = colors.accent)
                 }
             }
+            if (progress != null) ProgressTrack(progress, modifier = Modifier.progressSemantics(progress), tone = Tone.Good)
         }
     }
 }

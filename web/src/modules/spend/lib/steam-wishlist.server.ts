@@ -56,6 +56,7 @@ export async function changeSteamWishlist(change: SteamWishChange) {
       appId: change.appId,
       manualSale: null,
       steamSale: game?.sale ?? null,
+      regularPriceUsdCents: game?.regularPriceUsdCents ?? null,
       checkedAt: game ? now.toISOString() : null,
     }];
   }, now);
@@ -83,7 +84,12 @@ export async function checkSteamWishlist(now: Date) {
       const game = item.appId === null ? undefined : games.get(item.appId);
       if (!game || !previous || previous.appId !== item.appId ||
         (item.checkedAt && item.checkedAt > checkedAt)) return item;
-      return { ...item, steamSale: game.sale, checkedAt };
+      return {
+        ...item,
+        steamSale: game.sale,
+        regularPriceUsdCents: game.regularPriceUsdCents,
+        checkedAt,
+      };
     }), now);
   }
   return { checked: games.size, unavailable: appIds.length - games.size };
