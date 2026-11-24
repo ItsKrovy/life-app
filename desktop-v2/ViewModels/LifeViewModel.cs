@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Runtime.CompilerServices;
 using System.Security;
+using System.Security.Cryptography;
 using System.Text.Json;
 using Life.Core;
 using desktop_v2.Windows;
@@ -466,13 +467,17 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
             foreach (var transaction in spend.Transactions ?? [])
             {
                 if (transaction is null) continue;
-                var bankOnly = transaction.BankOnly || transaction.Bank?.Direction == "income";
-                var canEdit = !bankOnly && editable.Contains(transaction.Id);
-                var expense = new Expense(transaction.Id, transaction.Amount, transaction.Note, transaction.Category, null, canEdit);
+                var bankOnly = transaction.BankOnly;
+                var isCredit = transaction.Bank?.Direction == "income";
+                var canEdit = !isCredit && (transaction.CategoryEditable ?? (!bankOnly && editable.Contains(transaction.Id)));
+                var expense = new Expense(transaction.Id, transaction.Amount, transaction.Note, transaction.Category, transaction.CreatedAt, canEdit);
                 var row = previous[(expense.Id, bankOnly)].FirstOrDefault() ??
                     new TransactionRow(expense, active, (change, token) => api.SaveExpenseCategoryAsync(saved, change, token), bankOnly);
-                var bankDetail = transaction.Bank is { } bank ? bank.Direction == "income" ? "Bank credit" : "Bank debit" : "";
-                row.Apply(expense, categories, transaction.Date ?? "", Money(transaction.Amount), bankDetail);
+                var bankDetail = transaction.Bank is null ? "" : isCredit ? "Bank credit" : "Bank debit";
+                var date = DateOnly.TryParseExact(transaction.Date, "yyyy-MM-dd", null, System.Globalization.DateTimeStyles.None, out var day)
+                    ? day.ToString("MMM d, yyyy") : transaction.Date ?? "";
+                var direction = isCredit ? "+" : "−";
+                row.Apply(expense, categories, date, $"{direction}{Money(Math.Abs(transaction.Amount))}", bankDetail);
                 next.Add(row);
             }
             var visible = next.ToHashSet();
@@ -483,19 +488,40 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
         OnChanged(nameof(Transactions));
     }
 
-    public async Task<SavingsDraft> SuggestSavingsAsync(CancellationToken token)
+    public async Task<SavingsDraft> SuggestSavingsAsync(CancellationToken token, decimal? futureSalary)
     {
         var (saved, active) = SavingsConnection();
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(active.Cancellation, token);
-        return await api.SuggestSavingsAsync(saved, cancellation.Token);
+        return await api.SuggestSavingsAsync(saved, cancellation.Token, futureSalary);
     }
 
-    public async Task SaveSavingsPlanAsync(string operationId, SavingsDraft draft, CancellationToken token)
+    public FutureSalaryPlan? ReadFutureSalaryPlan()
+    {
+        if (connection is not { } saved) return null;
+        try { return settings.ReadFutureSalaryPlan(saved.Scope); }
+        catch (Exception error) when (IsStorageError(error) || error is CryptographicException or FormatException)
+        {
+            throw new LifeApiException("Could not read the future salary plan saved on this PC.");
+        }
+    }
+
+    public async Task SaveSavingsPlanAsync(string operationId, SavingsDraft draft, SavingsPlan plan, CancellationToken token)
     {
         var (saved, active) = SavingsConnection();
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(active.Cancellation, token);
-        await api.SaveSavingsPlanAsync(saved, operationId, draft, cancellation.Token);
-        active.Refresh();
+        if (draft.FutureSalary is not { } salary)
+        {
+            await api.SaveSavingsPlanAsync(saved, operationId, draft, cancellation.Token);
+            active.Refresh();
+            return;
+        }
+        await api.ValidateFutureSalaryPlanAsync(saved, draft, cancellation.Token);
+        cancellation.Token.ThrowIfCancellationRequested();
+        try { settings.SaveFutureSalaryPlan(saved.Scope, new(salary, plan)); }
+        catch (Exception error) when (IsStorageError(error) || error is CryptographicException)
+        {
+            throw new LifeApiException("Could not save the future salary plan on this PC.");
+        }
     }
 
     public async Task TransferSavingsAsync(SavingsTransfer transfer, CancellationToken token)

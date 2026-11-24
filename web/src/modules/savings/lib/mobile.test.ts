@@ -99,8 +99,8 @@ test("desktop savings writes and reviewed AI plans share the synced planner", as
   assert.equal(planner().goals.transactions[0]!.amount, deposit.amount);
   assert.deepEqual(writes.map(({ operationId }) => operationId), [deposit.operationId, withdrawal.operationId]);
 
-  const suggest = async () => {
-    const response = await send({ action: "suggest" });
+  const suggest = async (futureSalary?: number) => {
+    const response = await send({ action: "suggest", futureSalary });
     const body = await response.json();
     assert.equal(response.status, 200, JSON.stringify(body));
     return body.draft;
@@ -130,4 +130,18 @@ test("desktop savings writes and reviewed AI plans share the synced planner", as
   assert.equal(snapshot.savings?.goals?.accounts[0]?.balance, 112_845.67);
   assert.equal(snapshot.savings?.goals?.archivedAccounts[0]?.id, "older");
   assert.equal("goals" in buildRealtimePayload(snapshot).savings!, false);
+
+  assert.equal((await send({ action: "suggest", futureSalary: 0 })).status, 400);
+  const future = await suggest(3_650_000.75);
+  assert.equal(future.futureSalary, 3_650_000.75);
+  assert.equal(future.recommendation.availableCash, 3_650_000.75);
+  assert.match(future.recommendation.cycleId, /^future-/);
+  assert.notEqual(future.recommendation.startDate, fresh.draft.recommendation.startDate);
+  assert.equal((await send({ action: "validate-future-plan", draft: future })).status, 200);
+  assert.equal((await send({ action: "validate-future-plan", draft: { ...future, futureSalary: 3_900_000 } })).status, 400);
+  assert.equal((await send({ action: "save-plan", operationId: crypto.randomUUID(), draft: future })).status, 400);
+  assert.equal(writes.length, 4);
+  assert.equal((await send(transfer(goal.id, 750))).status, 200);
+  assert.equal((await send({ action: "validate-future-plan", draft: future })).status, 409);
+  assert.equal(writes.length, 5);
 });

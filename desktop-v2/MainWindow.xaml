@@ -34,6 +34,21 @@
         <Style x:Key="EmptyTable" TargetType="TextBlock">
             <Setter Property="Margin" Value="0,6,0,12"/>
         </Style>
+        <SolidColorBrush x:Key="FinanceOutline" Color="{DynamicResource {x:Static SystemColors.WindowTextColorKey}}" Opacity="0.16"/>
+        <SolidColorBrush x:Key="FinanceSurface" Color="{DynamicResource {x:Static SystemColors.WindowTextColorKey}}" Opacity="0.045"/>
+        <SolidColorBrush x:Key="FinanceAccentSurface" Color="{DynamicResource {x:Static SystemColors.AccentColorKey}}" Opacity="0.14"/>
+        <Style x:Key="FinancePanel" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource FinanceSurface}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource FinanceOutline}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="14"/>
+        </Style>
+        <Style x:Key="BalanceFigure" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="34"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Margin" Value="0,3,0,0"/>
+        </Style>
         <DataTemplate x:Key="LineItem">
             <Border Padding="10,8" BorderThickness="0,0,0,1"
                     BorderBrush="{DynamicResource {x:Static SystemColors.InactiveBorderBrushKey}}">
@@ -52,36 +67,50 @@
             </Border>
         </DataTemplate>
         <DataTemplate x:Key="TransactionItem">
-            <Border Padding="10,6" BorderThickness="0,0,0,1"
-                    BorderBrush="{DynamicResource {x:Static SystemColors.InactiveBorderBrushKey}}">
+            <Border Padding="16,10" MinHeight="67" BorderThickness="0,0,0,1">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="BorderBrush" Value="{StaticResource FinanceOutline}"/>
+                        <Style.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="{StaticResource FinanceSurface}"/>
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
                 <Grid>
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="1.5*"/>
-                        <ColumnDefinition Width="1.5*"/>
-                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="48"/>
+                        <ColumnDefinition Width="2*"/>
+                        <ColumnDefinition Width="1.2*" MinWidth="155"/>
+                        <ColumnDefinition Width="150"/>
                     </Grid.ColumnDefinitions>
-                    <TextBlock Text="{Binding Date}" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0">
-                        <TextBlock Text="{Binding Description}" TextTrimming="CharacterEllipsis"/>
-                        <TextBlock Text="{Binding BankDetail}" TextTrimming="CharacterEllipsis">
-                            <TextBlock.Style>
-                                <Style TargetType="TextBlock">
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding BankDetail}" Value="">
-                                            <Setter Property="Visibility" Value="Collapsed"/>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </TextBlock.Style>
-                        </TextBlock>
+                    <Border Width="34" Height="34" CornerRadius="11" HorizontalAlignment="Left" VerticalAlignment="Center">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Background" Value="{StaticResource FinanceSurface}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsCredit}" Value="True">
+                                        <Setter Property="Background" Value="{StaticResource FinanceAccentSurface}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <TextBlock Text="{Binding DirectionIcon}" FontSize="18" FontWeight="SemiBold"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,18,0">
+                        <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold"
+                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}"/>
+                        <TextBlock Text="{Binding Context}" Opacity="0.76" Margin="0,4,0,0" TextWrapping="Wrap"/>
                     </StackPanel>
-                    <StackPanel Grid.Column="2" Margin="0,0,10,0" VerticalAlignment="Center">
+                    <StackPanel Grid.Column="2" VerticalAlignment="Center">
                         <ComboBox ItemsSource="{Binding Options}" DisplayMemberPath="Label" SelectedValuePath="Id"
                                   SelectedValue="{Binding SelectedCategory, Mode=TwoWay}" IsEnabled="{Binding CanPick}"
                                   Visibility="{Binding HasPicker, Converter={StaticResource VisibleWhenTrue}}"
-                                  AutomationProperties.Name="Expense category"/>
-                        <TextBlock Text="{Binding CategoryLabel}">
+                                  AutomationProperties.Name="{Binding Title, StringFormat='Category for {0}'}"
+                                  MinHeight="36" Padding="10,5"/>
+                        <TextBlock Text="{Binding CategoryLabel}" TextWrapping="Wrap" Margin="10,0,0,0">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock">
                                     <Style.Triggers>
@@ -107,8 +136,8 @@
                         <Button Content="Retry category save" Click="RetryCategory" Margin="0,4,0,0"
                                 Visibility="{Binding CanRetry, Converter={StaticResource VisibleWhenTrue}}"/>
                     </StackPanel>
-                    <TextBlock Grid.Column="3" Text="{Binding Amount}" TextAlignment="Right"
-                               VerticalAlignment="Center" FontWeight="SemiBold"/>
+                    <TextBlock Grid.Column="3" Text="{Binding Amount}" TextAlignment="Right" Margin="8,0,0,0"
+                               TextWrapping="Wrap" VerticalAlignment="Center" FontSize="15" FontWeight="SemiBold"/>
                 </Grid>
             </Border>
         </DataTemplate>
@@ -177,14 +206,18 @@
                 </ScrollViewer>
             </TabItem>
             <TabItem Header="_Transactions">
-                <DockPanel Margin="20,14">
+                <DockPanel Margin="22,18">
                     <StackPanel DockPanel.Dock="Top">
                         <TextBlock Text="Transactions" Style="{StaticResource PageTitle}"/>
-                        <Border Style="{StaticResource Card}">
-                            <StackPanel>
-                                <TextBlock Text="{Binding BalanceTitle}"/>
-                                <TextBlock Text="{Binding Balance}" Style="{StaticResource Summary}"/>
-                            </StackPanel>
+                        <Border Style="{StaticResource FinancePanel}" Background="{StaticResource FinanceAccentSurface}" Margin="0,2,0,16">
+                            <DockPanel Margin="16,16,20,16">
+                                <Border DockPanel.Dock="Left" Width="4" CornerRadius="2" Margin="0,1,16,1"
+                                        Background="{DynamicResource {x:Static SystemColors.AccentColorBrushKey}}"/>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding BalanceTitle}" FontSize="14" FontWeight="Medium"/>
+                                    <TextBlock Text="{Binding Balance}" Style="{StaticResource BalanceFigure}"/>
+                                </StackPanel>
+                            </DockPanel>
                         </Border>
                         <TextBlock Text="{Binding TransactionEmpty}">
                             <TextBlock.Style>
@@ -194,44 +227,79 @@
                             </TextBlock.Style>
                         </TextBlock>
                     </StackPanel>
-                    <ItemsControl x:Name="BankRows" ItemsSource="{Binding Transactions}" ItemTemplate="{StaticResource TransactionItem}"
-                                  VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
-                        <ItemsControl.Template>
-                            <ControlTemplate TargetType="ItemsControl">
-                                <ScrollViewer CanContentScroll="True"><ItemsPresenter/></ScrollViewer>
-                            </ControlTemplate>
-                        </ItemsControl.Template>
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                    </ItemsControl>
+                    <Border Style="{StaticResource FinancePanel}"
+                            Visibility="{Binding HasItems, ElementName=BankRows, Converter={StaticResource VisibleWhenTrue}}">
+                        <DockPanel>
+                            <Border DockPanel.Dock="Top" BorderBrush="{StaticResource FinanceOutline}"
+                                    BorderThickness="0,0,0,1" Padding="16,12,32,12">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="48"/>
+                                        <ColumnDefinition Width="2*"/>
+                                        <ColumnDefinition Width="1.2*" MinWidth="155"/>
+                                        <ColumnDefinition Width="150"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="1" Text="Transaction" FontWeight="SemiBold"/>
+                                    <TextBlock Grid.Column="2" Text="Category" FontWeight="SemiBold"/>
+                                    <TextBlock Grid.Column="3" Text="Amount" FontWeight="SemiBold" TextAlignment="Right"/>
+                                </Grid>
+                            </Border>
+                            <ItemsControl x:Name="BankRows" ItemsSource="{Binding Transactions}" ItemTemplate="{StaticResource TransactionItem}"
+                                          VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                                          VirtualizingPanel.ScrollUnit="Pixel">
+                                <ItemsControl.Template>
+                                    <ControlTemplate TargetType="ItemsControl">
+                                        <ScrollViewer CanContentScroll="True"><ItemsPresenter/></ScrollViewer>
+                                    </ControlTemplate>
+                                </ItemsControl.Template>
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                        </DockPanel>
+                    </Border>
                 </DockPanel>
             </TabItem>
             <TabItem Header="_Savings">
                 <ScrollViewer>
-                    <StackPanel Margin="20,14">
+                    <StackPanel Margin="22,18">
                         <DockPanel>
                             <Button DockPanel.Dock="Right" Content="_AI suggestions" Click="OpenSavingsSuggestions"
-                                    IsEnabled="{Binding HasSavings}" VerticalAlignment="Center" Padding="12,5"/>
+                                    IsEnabled="{Binding HasSavings}" VerticalAlignment="Center" Padding="17,8" MinHeight="40"
+                                    FontWeight="SemiBold" BorderBrush="{DynamicResource {x:Static SystemColors.AccentColorBrushKey}}"/>
                             <TextBlock Text="Savings" Style="{StaticResource PageTitle}"/>
                         </DockPanel>
-                        <UniformGrid Columns="3">
-                            <Border Style="{StaticResource Card}" Margin="0,0,8,10"><StackPanel>
-                                <TextBlock Text="All savings"/><TextBlock Text="{Binding SavingsBalance}" Style="{StaticResource Summary}"/>
-                            </StackPanel></Border>
-                            <Border Style="{StaticResource Card}" Margin="0,0,8,10"><StackPanel>
-                                <TextBlock Text="Retirement daily interest"/><TextBlock Text="{Binding SavingsDailyInterest}" Style="{StaticResource Summary}"/>
-                            </StackPanel></Border>
-                            <Border Style="{StaticResource Card}"><StackPanel>
-                                <TextBlock Text="Retirement monthly net interest" TextWrapping="Wrap"/>
-                                <TextBlock Text="{Binding SavingsMonthlyInterest}" Style="{StaticResource Summary}"/>
-                            </StackPanel></Border>
-                        </UniformGrid>
+                        <Grid Margin="0,3,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1.55*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Style="{StaticResource FinancePanel}" Background="{StaticResource FinanceAccentSurface}"
+                                    Padding="20,18" Margin="0,0,12,0">
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="All savings" FontSize="14" FontWeight="Medium"/>
+                                    <TextBlock Text="{Binding SavingsBalance}" Style="{StaticResource BalanceFigure}"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Grid.Column="1" Style="{StaticResource FinancePanel}" Padding="16,14">
+                                <StackPanel>
+                                    <TextBlock Text="Retirement interest" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                                    <DockPanel Margin="0,0,0,5">
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding SavingsDailyInterest}" FontWeight="SemiBold" Margin="8,0,0,0"/>
+                                        <TextBlock Text="Daily" TextWrapping="Wrap"/>
+                                    </DockPanel>
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding SavingsMonthlyInterest}" FontWeight="SemiBold" Margin="8,0,0,0"/>
+                                        <TextBlock Text="Monthly net" TextWrapping="Wrap"/>
+                                    </DockPanel>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
                         <TextBlock Text="Savings accounts" Style="{StaticResource SectionTitle}"/>
                         <ItemsControl x:Name="AccountRows" ItemsSource="{Binding SavingsAccounts}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Border Style="{StaticResource Card}">
+                                    <Border Style="{StaticResource FinancePanel}" Padding="18,14" Margin="0,0,0,10">
                                         <DockPanel>
                                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"
                                                         Visibility="{Binding CanTransfer, Converter={StaticResource VisibleWhenTrue}}">
@@ -241,7 +309,7 @@
                                                         AutomationProperties.Name="{Binding Account.Name, StringFormat='Withdraw from {0}'}"/>
                                             </StackPanel>
                                             <StackPanel>
-                                                <TextBlock Text="{Binding Account.Name}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                                <TextBlock Text="{Binding Account.Name}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
                                                 <TextBlock Text="{Binding Balance}" Style="{StaticResource Summary}"/>
                                                 <TextBlock Text="{Binding Detail}" TextWrapping="Wrap"/>
                                             </StackPanel>

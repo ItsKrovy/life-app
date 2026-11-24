@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Globalization;
 using System.IO;
 using System.Net.Http;
 using System.Text.Json;
@@ -12,20 +13,29 @@ public partial class SavingsSuggestionsWindow : Window
 {
     private readonly LifeViewModel viewModel;
     private readonly CancellationTokenSource lifetime = new();
-    private SavingsPlan? savedPlan;
-    private SavingsPlan? preview;
-    private SavingsDraft? draft;
-    private string? operationId;
+    private readonly PlanState current = new();
+    private readonly PlanState future = new();
+    private bool generating;
     private bool saving;
     private bool closed;
+    private bool IsFuture => FutureMode.IsChecked == true;
+    private PlanState Selected => IsFuture ? future : current;
 
     internal SavingsSuggestionsWindow(LifeViewModel viewModel)
     {
         this.viewModel = viewModel;
-        savedPlan = viewModel.CurrentSavingsPlan;
+        current.Saved = viewModel.CurrentSavingsPlan;
         InitializeComponent();
-        ShowPlan(savedPlan, "Saved plan");
-        Status.Text = savedPlan is null ? "Get a savings suggestion for your current spending cycle." : "";
+        try
+        {
+            if (viewModel.ReadFutureSalaryPlan() is { } saved)
+            {
+                future.Saved = saved.Plan;
+                Salary.Text = saved.Salary.ToString("0.##", CultureInfo.CurrentCulture);
+            }
+        }
+        catch (LifeApiException error) { future.Status = error.Message; }
+        CurrentMode.IsChecked = true;
     }
 
     protected override void OnClosing(CancelEventArgs e)
@@ -42,69 +52,103 @@ public partial class SavingsSuggestionsWindow : Window
         base.OnClosed(e);
     }
 
+    private void SwitchMode(object sender, RoutedEventArgs e) => UpdateView();
+
+    private void SalaryEdited(object sender, System.Windows.Controls.TextChangedEventArgs e)
+    {
+        if (!IsFuture || (future.Preview is null && future.Status.Length == 0)) return;
+        future.Preview = null;
+        future.Status = "";
+        UpdateView();
+    }
+
     private async void GenerateSuggestion(object sender, RoutedEventArgs e)
     {
-        draft = null;
-        operationId = null;
-        Save.IsEnabled = Generate.IsEnabled = false;
-        Save.Content = "_Save plan";
-        ShowPlan(savedPlan, "Saved plan");
-        Status.Text = "Preparing your suggestion…";
+        if (generating || saving) return;
+        var state = Selected;
+        decimal? futureSalary = null;
+        if (IsFuture)
+        {
+            if (!decimal.TryParse(Salary.Text, NumberStyles.Number, CultureInfo.CurrentCulture, out var amount)
+                || amount is <= 0 or > 1_000_000_000_000m || Math.Round(amount, 2) != amount)
+            {
+                state.Status = "Enter a take-home salary greater than zero, with up to two decimal places.";
+                UpdateView();
+                Salary.Focus();
+                return;
+            }
+            futureSalary = amount;
+        }
+        state.Preview = null;
+        state.RetrySave = false;
+        generating = true;
+        state.Status = "Preparing your suggestion…";
+        UpdateView();
         try
         {
-            var result = await viewModel.SuggestSavingsAsync(lifetime.Token);
+            var result = await viewModel.SuggestSavingsAsync(lifetime.Token, futureSalary);
             if (closed) return;
-            preview = result.Recommendation.Deserialize<SavingsPlan>(LifeJson.Options);
+            var preview = result.Recommendation.Deserialize<SavingsPlan>(LifeJson.Options);
             if (preview?.Allocations is not { Length: > 0 })
                 throw new LifeApiException("The server did not return a complete savings recommendation.");
-            draft = result;
-            operationId = Guid.NewGuid().ToString("N");
-            ShowPlan(preview, "Suggested plan");
-            Save.IsEnabled = true;
-            Status.Text = "";
+            state.Preview = new(result, preview, Guid.NewGuid().ToString("N"));
+            state.Status = "";
         }
         catch (Exception error) when (error is LifeApiException or HttpRequestException or IOException or OperationCanceledException or JsonException)
         {
             if (!closed)
-                Status.Text = error is LifeApiException ? error.Message : "Could not get a savings suggestion. Try again.";
+                state.Status = error is LifeApiException ? error.Message : "Could not get a savings suggestion. Try again.";
         }
         finally
         {
-            if (!closed) Generate.IsEnabled = true;
+            generating = false;
+            if (!closed) UpdateView();
         }
     }
 
     private async void SaveSuggestion(object sender, RoutedEventArgs e)
     {
-        if (saving || draft is null || operationId is null) return;
+        var state = Selected;
+        if (saving || generating || state.Preview is not { } pending) return;
         saving = true;
-        Save.IsEnabled = Generate.IsEnabled = Cancel.IsEnabled = false;
-        Status.Text = "Saving your plan…";
+        state.Status = "Saving your plan…";
+        UpdateView();
         try
         {
-            await viewModel.SaveSavingsPlanAsync(operationId, draft, lifetime.Token);
-            savedPlan = preview;
-            draft = null;
-            ShowPlan(savedPlan, "Saved plan");
-            Status.Text = "Plan saved.";
+            await viewModel.SaveSavingsPlanAsync(pending.OperationId, pending.Draft, pending.Plan, lifetime.Token);
+            state.Saved = pending.Plan;
+            state.Preview = null;
+            state.Status = IsFuture ? "Future salary plan saved on this PC." : "Current-cycle plan saved.";
         }
         catch (LifeApiException error) when (error.Rejected)
         {
-            draft = null;
-            ShowPlan(savedPlan, "Saved plan");
-            Status.Text = error.Message;
+            state.Preview = null;
+            state.Status = error.Message;
         }
         catch (Exception error) when (error is LifeApiException or HttpRequestException or IOException or OperationCanceledException)
         {
-            Status.Text = error is LifeApiException ? error.Message : "Could not confirm the plan save. Retry when connected.";
-            Save.Content = "_Retry save";
+            state.Status = error is LifeApiException ? error.Message : "Could not confirm the plan save. Retry when connected.";
+            state.RetrySave = true;
         }
         finally
         {
             saving = false;
-            Generate.IsEnabled = Cancel.IsEnabled = true;
-            Save.IsEnabled = draft is not null;
+            UpdateView();
         }
+    }
+
+    private void UpdateView()
+    {
+        var state = Selected;
+        var busy = saving || generating;
+        ModeSelector.IsEnabled = Salary.IsEnabled = Generate.IsEnabled = !busy;
+        Save.IsEnabled = !busy && state.Preview is not null;
+        Cancel.IsEnabled = !saving;
+        SalaryField.Visibility = IsFuture ? Visibility.Visible : Visibility.Collapsed;
+        ModeHelp.Text = IsFuture ? "Estimate a split for your next paycheck." : "Plan transfers from the cash available in your current cycle.";
+        Save.Content = state.RetrySave && state.Preview is not null ? "_Retry save" : IsFuture ? "_Save on this PC" : "_Save plan";
+        Status.Text = state.Status;
+        ShowPlan(state.Preview?.Plan ?? state.Saved, state.Preview is not null ? "Suggested plan" : "Saved plan");
     }
 
     private void ShowPlan(SavingsPlan? plan, string heading)
@@ -119,6 +163,7 @@ public partial class SavingsSuggestionsWindow : Window
         Budget.Text = string.Join(" · ", new[]
         {
             $"{LifeViewModel.SavingsMoney(total)} to transfer",
+            IsFuture ? BudgetAmount("Take-home salary", plan.AvailableCash) : null,
             BudgetAmount("Cash left after transfers", plan.AvailableCash - total),
             BudgetAmount("Commitments", plan.Commitments),
             BudgetAmount("Living costs", plan.LivingCosts),
@@ -138,5 +183,14 @@ public partial class SavingsSuggestionsWindow : Window
     private static string? BudgetAmount(string label, decimal? amount) =>
         amount is { } value ? $"{label} {LifeViewModel.SavingsMoney(value)}" : null;
 
+    private sealed class PlanState
+    {
+        public SavingsPlan? Saved { get; set; }
+        public PlanPreview? Preview { get; set; }
+        public bool RetrySave { get; set; }
+        public string Status { get; set; } = "";
+    }
+
+    private sealed record PlanPreview(SavingsDraft Draft, SavingsPlan Plan, string OperationId);
     private sealed record AllocationRow(string Name, string Amount, string Reason);
 }

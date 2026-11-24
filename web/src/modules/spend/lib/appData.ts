@@ -99,6 +99,9 @@ export function normalizeAppData(raw: unknown): AppData {
         : 0,
     expenses,
     bankTransactions,
+    bankCategoryLabels: Array.isArray(data.bankCategoryLabels) ? data.bankCategoryLabels.filter((label) =>
+      label && typeof label.id === 'string' && label.id && typeof label.category === 'string' && label.category,
+    ).map(({ id, category }) => ({ id, category })) : [],
     incomeBetFlags: Array.isArray(data.incomeBetFlags) ? data.incomeBetFlags.filter((flag) =>
       flag && typeof flag.id === 'string' && flag.id && typeof flag.flagged === 'boolean' &&
       typeof flag.updatedAt === 'string' && Number.isFinite(Date.parse(flag.updatedAt)),

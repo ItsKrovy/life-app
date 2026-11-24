@@ -68,6 +68,8 @@ export function saveCategory(data: AppData, input: Category): AppData {
 
 export function deleteCategory(data: AppData, id: string): AppData {
   if (CATEGORIES.some((category) => category.id === id)) throw new Error('Default categories can be renamed but cannot be removed.')
+  if (data.bankCategoryLabels?.some((label) => label.category === id))
+    throw new Error('This category labels bank transactions. Rename it or change those labels first.')
   if ([...data.expenses, ...data.archives.flatMap((archive) => archive.expenses)].some((expense) => expense.category === id)) {
     throw new Error('This category has expenses in the current or past cycles. Rename it or clear its SMS remarks instead.')
   }

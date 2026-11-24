@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { hash, matches, type Commit, type Snapshot } from "@/lib/storage-protocol";
-import { handleExpenseCategory } from "./expense-category.server";
+import { canEditTransactionCategory, handleExpenseCategory } from "./expense-category.server";
+import { buildSpendView } from "./mobile-snapshot";
 import { SPEND_BLOB_PATH } from "./paths";
-import { createDefaultAppData, type Expense } from "../types";
+import { createDefaultAppData, type BankTransaction, type Expense } from "../types";
 
 test("category edits retry safely, preserve concurrent spending data, and reject stale edits", async (t) => {
   const oldFetch = globalThis.fetch;
@@ -30,7 +31,14 @@ test("category edits retry safely, preserve concurrent spending data, and reject
     date: "2026-11-24", createdAt: at, smsKey: "sms-1",
   };
   const held: Expense = { ...row, id: "reserve", smsKey: undefined, category: "bills", kind: "reserved" };
-  const initial = { ...createDefaultAppData(), expenses: [row, held], updatedAt: at };
+  const older: Expense = { ...row, id: "older", smsKey: undefined, date: "2026-11-22", createdAt: "2026-11-22T07:00:00.000Z" };
+  const defaults = createDefaultAppData();
+  const archive = { id: "old-cycle", archivedAt: at, revenue: defaults.revenue, budget: defaults.budget,
+    selfTax: defaults.selfTax, expenses: [older], loans: [] };
+  const debit: BankTransaction = { id: "unmatched-debit", direction: "expense", amount: 400_000, balance: 1_500_000,
+    date: "2026-11-23", occurredAt: at, recordedAt: at, note: "" };
+  const credit: BankTransaction = { ...debit, id: "unmatched-credit", direction: "income" };
+  const initial = { ...defaults, expenses: [row, held], archives: [archive], bankTransactions: [debit, credit], updatedAt: at };
   const concurrent = { ...row, id: "expense-2", smsKey: "sms-2", amount: 22 };
   const payload = (data: object) => JSON.parse(JSON.stringify({ updatedAt: at, data })) as Snapshot["payload"];
   let head: Snapshot = {
@@ -107,5 +115,28 @@ test("category edits retry safely, preserve concurrent spending data, and reject
   assert.equal((await save({ ...change, category: "shopping" })).status, 409);
   assert.equal((lastWrite!.payload as { data: typeof initial }).data.expenses[0]?.category, "transport");
   assert.equal(receipts.size, 2);
+
+  const financialView = (data: typeof initial) => buildSpendView(data, new Date("2026-11-24T12:00:00Z"));
+  const priorView = financialView(initial);
+  assert.equal(priorView.transactions.filter(canEditTransactionCategory).some(tx => tx.id === older.id), true);
+  assert.equal(priorView.transactions.filter(canEditTransactionCategory).some(tx => tx.id === debit.id), true);
+  assert.equal(priorView.transactions.filter(canEditTransactionCategory).some(tx => tx.id === credit.id), false);
+
+  const archivedEdit = { ...change, operationId: crypto.randomUUID(), expenseId: older.id, category: "shopping" };
+  assert.equal((await save(archivedEdit)).status, 200);
+  const labelEdit = { ...change, operationId: crypto.randomUUID(), expenseId: debit.id, bankOnly: true };
+  assert.equal((await save(labelEdit)).status, 200);
+  assert.equal((await save(labelEdit)).status, 200);
+  assert.equal((await save({ ...labelEdit, operationId: crypto.randomUUID(), expenseId: credit.id })).status, 409);
+  assert.equal((await save({ ...labelEdit, operationId: crypto.randomUUID(), category: "shopping" })).status, 409);
+  const labeled = (lastWrite!.payload as { data: typeof initial }).data;
+  assert.equal(labeled.archives[0]?.expenses[0]?.category, "shopping");
+  assert.deepEqual(labeled.bankTransactions, [debit, credit]);
+  const labeledView = financialView(labeled);
+  const receiptRow = labeledView.transactions.find(tx => tx.id === debit.id);
+  assert.equal(receiptRow?.category, "food");
+  assert.equal(receiptRow?.bankCategorized, true);
+  assert.equal(labeled.expenses.some(tx => tx.id === debit.id), false);
+  assert.equal(receipts.size, 4);
   assert.deepEqual(unexpected, []);
 });

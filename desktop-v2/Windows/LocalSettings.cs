@@ -52,6 +52,27 @@ internal sealed class LocalSettings
 
     public void ClearCache() => File.Delete(CachePath);
 
+    private static string FutureSalaryFile(Guid scope) => Path.Combine(DirectoryPath, $"future-salary-{scope:N}.json");
+
+    public FutureSalaryPlan? ReadFutureSalaryPlan(Guid scope)
+    {
+        if (Read<string>(FutureSalaryFile(scope)) is not { } encoded) return null;
+        var data = ProtectedData.Unprotect(Convert.FromBase64String(encoded), scope.ToByteArray(), DataProtectionScope.CurrentUser);
+        try { return JsonSerializer.Deserialize<FutureSalaryPlan>(data, LifeJson.Options); }
+        finally { CryptographicOperations.ZeroMemory(data); }
+    }
+
+    public void SaveFutureSalaryPlan(Guid scope, FutureSalaryPlan plan)
+    {
+        var data = JsonSerializer.SerializeToUtf8Bytes(plan, LifeJson.Options);
+        try
+        {
+            var encrypted = ProtectedData.Protect(data, scope.ToByteArray(), DataProtectionScope.CurrentUser);
+            Write(FutureSalaryFile(scope), Convert.ToBase64String(encrypted));
+        }
+        finally { CryptographicOperations.ZeroMemory(data); }
+    }
+
     private static string PcCredential(Guid scope) => $"Life.Wpf.Pc.{scope:N}";
     private static string PcFile(Guid scope) => Path.Combine(DirectoryPath, $"pc-{scope:N}.json");
 

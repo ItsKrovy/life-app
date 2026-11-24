@@ -138,6 +138,7 @@ data class Expense(
     val refundUpdatedAt: String? = null,
     val bank: BankTransaction? = null,
     val bankOnly: Boolean = false,
+    val bankCategorized: Boolean = false,
     val betIncome: Boolean = false,
 )
 

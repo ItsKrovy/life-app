@@ -195,7 +195,7 @@ private fun ExpenseRow(
     val cat = catalog.findCategory(expense.category).let {
         when {
             income -> it.copy(label = "Income", emoji = "↙")
-            expense.bankOnly -> it.copy(label = "Bank payment")
+            expense.bankOnly && !expense.bankCategorized -> it.copy(label = "Bank payment")
             else -> it
         }
     }

@@ -24,9 +24,10 @@ internal sealed class TransactionRow
     public event PropertyChangedEventHandler? PropertyChanged;
     public string Id => current.Id;
     public bool BankOnly { get; } = bankOnly;
-    public string BankDetail => BankOnly ? "" : bankDetail;
     public string Date { get; private set; } = "";
     public string Amount { get; private set; } = "";
+    public bool IsCredit => bankDetail == "Bank credit";
+    public string DirectionIcon => IsCredit ? "↙" : "↗";
     public string Description
     {
         get
@@ -36,7 +37,9 @@ internal sealed class TransactionRow
                 string.Equals(note, Label(current.Category), StringComparison.OrdinalIgnoreCase) ? "" : note;
         }
     }
-    public string CategoryLabel => BankOnly && bankDetail.Length != 0 ? bankDetail : Label(SelectedCategory);
+    public string Title => Description.Length > 0 ? Description : bankDetail.Length > 0 ? bankDetail : "Expense";
+    public string Context => Description.Length > 0 && bankDetail.Length > 0 ? $"{Date}  ·  {bankDetail}" : Date;
+    public string CategoryLabel => IsCredit ? "Income" : Label(SelectedCategory);
     public Category[] Options => options;
     public bool HasPicker => current.CategoryEditable && confirmedCategory is not null && options.Length > 0;
     public bool CanPick => HasPicker && pending is null && (status.Length == 0 || session.ReadsApplied >= refreshAfter);
@@ -51,7 +54,7 @@ internal sealed class TransactionRow
         {
             if (publishing || !CanPick || value is null || value == confirmedCategory || !options.Any(option => option.Id == value))
                 return;
-            pending = new(Guid.NewGuid().ToString("N"), Id, confirmedCategory!, value);
+            pending = new(Guid.NewGuid().ToString("N"), Id, confirmedCategory!, value, BankOnly);
             _ = SaveAsync();
         }
     }
@@ -63,7 +66,8 @@ internal sealed class TransactionRow
         if (this.bankDetail != bankDetail)
         {
             this.bankDetail = bankDetail;
-            Changed(nameof(BankDetail));
+            Changed(nameof(IsCredit));
+            Changed(nameof(DirectionIcon));
         }
         if (pending is null && session.ReadsApplied >= refreshAfter)
             confirmedCategory = data.Category;
@@ -147,7 +151,8 @@ internal sealed class TransactionRow
                 Changed(nameof(Options));
             Changed(nameof(SelectedCategory));
             Changed(nameof(CategoryLabel));
-            Changed(nameof(Description));
+            Changed(nameof(Title));
+            Changed(nameof(Context));
             Changed(nameof(Status));
             Changed(nameof(HasPicker));
             Changed(nameof(CanPick));

@@ -61,6 +61,7 @@ export function ExpenseList({
 }: ExpenseListProps) {
   const { data: appData } = useAppData()
   const incomeBetFlags = appData?.incomeBetFlags
+  const bankCategoryLabels = appData?.bankCategoryLabels
   const setIncomeBetFlag = useSetIncomeBetFlag()
   const [incomeBetError, setIncomeBetError] = useState('')
   const del = useDeleteExpense()
@@ -82,7 +83,8 @@ export function ExpenseList({
   const [openActionsId, setOpenActionsId] = useState<string | null>(null)
   const pendingRefund = expenses.find((expense) => expense.id === refundExpenseId)
 
-  const rows = useMemo(() => transactionRows(expenses, transactions ?? [], incomeBetFlags), [expenses, transactions, incomeBetFlags])
+  const rows = useMemo(() => transactionRows(expenses, transactions ?? [], incomeBetFlags, bankCategoryLabels),
+    [expenses, transactions, incomeBetFlags, bankCategoryLabels])
   const filtered = useMemo(() => {
     let list = rows
     if (category !== 'all') {
@@ -96,7 +98,7 @@ export function ExpenseList({
         (e) =>
           e.note.toLowerCase().includes(q) ||
           (e.bank?.direction === 'income' ? `income${e.betIncome ? ' bet betting' : ''}`
-            : e.bankOnly ? 'bank payment' : getCategory(e.category, appData?.settings).label.toLowerCase()).includes(q),
+            : e.bankOnly && !e.bankCategorized ? 'bank payment' : getCategory(e.category, appData?.settings).label.toLowerCase()).includes(q),
       )
     }
     if (limit) list = list.slice(0, limit)
@@ -143,7 +145,7 @@ export function ExpenseList({
             const income = e.bank?.direction === 'income' || isRecoveryIncome(e)
             const category = getCategory(e.category, appData?.settings)
             const cat = income ? { label: 'Income', emoji: '↙', color: '#22c55e' }
-              : e.bankOnly ? { ...category, label: 'Bank payment' } : category
+              : e.bankOnly && !e.bankCategorized ? { ...category, label: 'Bank payment' } : category
             const rowReadOnly = readOnly || e.bankOnly || (editableIds && !editableIds.has(e.id))
             const reserved = isReservedExpense(e)
             const savings = isSavingsExpense(e)

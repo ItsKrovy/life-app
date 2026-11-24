@@ -240,6 +240,7 @@ export interface AppData {
   expenses: Expense[]
   /** User labels are separate from immutable bank receipts. False retains an unflag revision for sync. */
   incomeBetFlags?: { id: string; flagged: boolean; updatedAt: string }[]
+  bankCategoryLabels?: { id: string; category: CategoryId }[]
   bankTransactions?: BankTransaction[]
   dailyBalances?: DailyBankBalance[]
   budget: Budget

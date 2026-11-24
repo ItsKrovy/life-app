@@ -82,20 +82,26 @@ export function bankBalanceOn(data: AppData, date: string): DailyBankBalance | n
   return (data.dailyBalances ?? []).find(row => row.id <= date) ?? null
 }
 
-export type TransactionRow = Expense & { bank?: BankTransaction; bankOnly?: boolean; betIncome?: boolean }
+export type TransactionRow = Expense & { bank?: BankTransaction; bankOnly?: boolean; bankCategorized?: boolean; betIncome?: boolean }
 
 /** Join bank receipts to editable spending rows without showing a debit twice. */
-export function transactionRows(expenses: Expense[], transactions: BankTransaction[], flags: AppData['incomeBetFlags'] = []): TransactionRow[] {
+export function transactionRows(
+  expenses: Expense[], transactions: BankTransaction[], flags: AppData['incomeBetFlags'] = [],
+  categoryLabels: AppData['bankCategoryLabels'] = [],
+): TransactionRow[] {
   const flaggedIncome = new Set(flags.filter((flag) => flag.flagged).map((flag) => flag.id))
   const bySms = new Map(expenses.filter(row => row.smsKey).map(row => [row.smsKey!, row]))
   const bankKeys = new Set(transactions.map(row => row.id))
+  const categories = new Map(categoryLabels.map(row => [row.id, row.category]))
   return [
     ...transactions.map(bank => {
       const match = bySms.get(bank.id)
       const expense = bank.direction === 'expense' || (match && isRecoveryIncome(match)) ? match : undefined
-      return { ...(expense ?? { id: bank.id, amount: bank.amount, category: 'other' as const,
+      const bankCategory = bank.direction === 'expense' ? categories.get(bank.id) : undefined
+      return { ...(expense ?? { id: bank.id, amount: bank.amount, category: bankCategory ?? 'other',
         note: bank.note, date: bank.date, createdAt: bank.occurredAt }),
-        bank, bankOnly: !expense, betIncome: bank.direction === 'income' && flaggedIncome.has(bank.id) }
+        bank, bankOnly: !expense, ...(!expense && bankCategory ? { bankCategorized: true } : {}),
+        betIncome: bank.direction === 'income' && flaggedIncome.has(bank.id) }
     }),
     ...expenses.filter(row => !row.smsKey || !bankKeys.has(row.smsKey)),
   ].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))

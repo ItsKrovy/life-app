@@ -141,6 +141,27 @@ static async Task TestAuthenticatedHttp()
     await Reply("""{"ok":true}""");
     await save;
 
+    var futureSuggestion = api.SuggestSavingsAsync(connection, timeout.Token, 3_650_000.75m);
+    request = await server.GetContextAsync().WaitAsync(timeout.Token);
+    using (var bodyJson = await JsonDocument.ParseAsync(request.Request.InputStream, cancellationToken: timeout.Token))
+    {
+        Check(bodyJson.RootElement.GetProperty("futureSalary").GetDecimal() == 3_650_000.75m,
+            "Send the expected take-home salary without rounding away cents.");
+    }
+    await Reply("""{"ok":true,"draft":{"proof":"future-proof","futureSalary":3650000.75,"recommendation":{"summary":"Future plan"}}}""");
+    var futureDraft = await futureSuggestion;
+    var validate = api.ValidateFutureSalaryPlanAsync(connection, futureDraft, timeout.Token);
+    request = await server.GetContextAsync().WaitAsync(timeout.Token);
+    using (var bodyJson = await JsonDocument.ParseAsync(request.Request.InputStream, cancellationToken: timeout.Token))
+    {
+        var command = bodyJson.RootElement;
+        Check(command.GetProperty("action").GetString() == "validate-future-plan"
+            && command.GetProperty("draft").GetProperty("futureSalary").GetDecimal() == 3_650_000.75m,
+            "Revalidate the future forecast before the Windows-only save.");
+    }
+    await Reply("""{"ok":true}""");
+    await validate;
+
     var transfer = api.TransferSavingsAsync(connection, new("fixture-transfer-operation", "retirement",
         -17.42m, new(2026, 10, 12), "Bank withdrawal"), timeout.Token);
     request = await server.GetContextAsync().WaitAsync(timeout.Token);

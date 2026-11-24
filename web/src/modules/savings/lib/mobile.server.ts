@@ -69,9 +69,9 @@ async function loadFinances() {
   return [spend, needsRates ? await projectSubscriptions(bills) : bills] as const;
 }
 
-function planningBasis(settings: PlannerSettings, [spend, bills]: Awaited<ReturnType<typeof loadFinances>>) {
+function planningBasis(settings: PlannerSettings, [spend, bills]: Awaited<ReturnType<typeof loadFinances>>, futureSalary?: number) {
   try {
-    return savingsRecommendationBasis(settings, spend, bills, nowInTimeZone(settings.interestAccrualRules.timezone));
+    return savingsRecommendationBasis(settings, spend, bills, nowInTimeZone(settings.interestAccrualRules.timezone), futureSalary);
   } catch (error) {
     throw new ProtocolError(400, error instanceof Error ? error.message : "Could not prepare your savings plan.");
   }
@@ -81,9 +81,10 @@ function basisHash(basis: Basis) {
   return hash(JSON.parse(JSON.stringify(basis)));
 }
 
-function signDraft(secret: string, basis: string, recommendation: unknown) {
+function signDraft(secret: string, basis: string, recommendation: unknown, futureSalary?: number) {
   const signature = createHmac("sha256", secret)
-    .update(canonical({ purpose: "desktop-savings-plan", basis, recommendation })).digest("hex");
+    .update(canonical({ purpose: "desktop-savings-plan", basis, recommendation,
+      ...(futureSalary === undefined ? {} : { futureSalary }) })).digest("hex");
   return `${basis}.${signature}`;
 }
 
@@ -93,13 +94,13 @@ function draftSigningKey() {
   return key;
 }
 
-async function readBasis() {
+async function readBasis(futureSalary?: number) {
   const [row, finances] = await Promise.all([loadDocument(PLANNER_BLOB_PATH), loadFinances()]);
-  return planningBasis(requirePlanner(row?.payload), finances);
+  return planningBasis(requirePlanner(row?.payload), finances, futureSalary);
 }
 
-async function suggest(secret: string) {
-  const basis = await readBasis();
+async function suggest(secret: string, futureSalary?: number) {
+  const basis = await readBasis(futureSalary);
   const fingerprint = await basisHash(basis);
   let result;
   try {
@@ -107,22 +108,30 @@ async function suggest(secret: string) {
   } catch (error) {
     throw new ProtocolError(502, savingsRecommendationError(error));
   }
-  if (fingerprint !== await basisHash(await readBasis()))
+  if (fingerprint !== await basisHash(await readBasis(futureSalary)))
     throw new ProtocolError(409, stalePlan);
   const recommendation: SavingsPlanDraft = JSON.parse(JSON.stringify(withRetirementImpact(result, basis)));
-  return { recommendation, proof: signDraft(secret, fingerprint, recommendation) };
+  return { recommendation, futureSalary, proof: signDraft(secret, fingerprint, recommendation, futureSalary) };
+}
+
+function verifiedDraft(draft: unknown, secret: string, futureSalary?: number) {
+  const { recommendation, proof, futureSalary: draftSalary } = (draft ?? {}) as {
+    recommendation?: SavingsPlanDraft; proof?: string; futureSalary?: number | null;
+  };
+  if (!recommendation || typeof proof !== "string" || !proofPattern.test(proof)
+      || (draftSalary ?? undefined) !== futureSalary
+      || !secretsMatch(proof, signDraft(secret, proof.slice(0, 64), recommendation, futureSalary)))
+    throw new ProtocolError(400, "Get a fresh recommendation before saving.");
+  return { recommendation, fingerprint: proof.slice(0, 64) };
 }
 
 async function saveSuggestion(operationId: string, draft: unknown, secret: string) {
-  const { recommendation, proof } = (draft ?? {}) as { recommendation?: SavingsPlanDraft; proof?: string };
-  if (!recommendation || typeof proof !== "string" || !proofPattern.test(proof)
-      || !secretsMatch(proof, signDraft(secret, proof.slice(0, 64), recommendation)))
-    throw new ProtocolError(400, "Get a fresh recommendation before saving.");
+  const { recommendation, fingerprint } = verifiedDraft(draft, secret);
   const finances = await loadFinances();
   await updatePlanner(operationId, async (settings) => {
     const saved = latestSavingsPlan(settings.goals, recommendation.cycleId);
     if (saved?.desktopOperationId === operationId) return settings;
-    if (await basisHash(planningBasis(settings, finances)) !== proof.slice(0, 64))
+    if (await basisHash(planningBasis(settings, finances)) !== fingerprint)
       throw new ProtocolError(409, stalePlan);
     return {
       ...settings,
@@ -132,6 +141,12 @@ async function saveSuggestion(operationId: string, draft: unknown, secret: strin
       }),
     };
   });
+}
+
+function checkedSalary(value: unknown) {
+  if (!isSavingsAmount(value) || value < 0.01 || savingsMoney(value) !== value)
+    throw new ProtocolError(400, "Enter a take-home salary greater than zero, with up to two decimal places.");
+  return value;
 }
 
 export async function handleSavingsMobile(request: Request) {
@@ -148,7 +163,17 @@ export async function handleSavingsMobile(request: Request) {
     try { body = JSON.parse(raw); }
     catch { throw new ProtocolError(400, "Invalid savings request."); }
 
-    if (body?.action === "suggest") return reply({ ok: true, draft: await suggest(draftSigningKey()) });
+    if (body?.action === "suggest") {
+      const futureSalary = body.futureSalary === undefined ? undefined : checkedSalary(body.futureSalary);
+      return reply({ ok: true, draft: await suggest(draftSigningKey(), futureSalary) });
+    }
+    if (body?.action === "validate-future-plan") {
+      const salary = checkedSalary(body.draft?.futureSalary);
+      const { fingerprint } = verifiedDraft(body.draft, draftSigningKey(), salary);
+      if (await basisHash(await readBasis(salary)) !== fingerprint)
+        throw new ProtocolError(409, stalePlan);
+      return reply({ ok: true });
+    }
     const operationId = body?.operationId;
     if (typeof operationId !== "string" || !idPattern.test(operationId))
       throw new ProtocolError(400, "Invalid savings operation.");

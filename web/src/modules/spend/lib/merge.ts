@@ -143,6 +143,8 @@ export function mergeAppData(args: MergeArgs<AppData>): AppData {
     mergeById(base?.expenses ?? null, local.expenses, remote.expenses, newer),
   ));
   const archives = mergeById(base?.archives ?? null, local.archives, remote.archives, newer);
+  const bankCategoryLabels = mergeById(base?.bankCategoryLabels ?? null,
+    local.bankCategoryLabels ?? [], remote.bankCategoryLabels ?? [], newer);
   const baseCategories = base ? getSpendCategories(base.settings) : null;
   const localCategories = getSpendCategories(local.settings);
   const remoteCategories = getSpendCategories(remote.settings);
@@ -165,6 +167,7 @@ export function mergeAppData(args: MergeArgs<AppData>): AppData {
   // Retain the label whenever the merged history still references that category.
   if (categories) {
     const used = new Set([...expenses, ...archives.flatMap((archive) => archive.expenses)].map((expense) => expense.category));
+    for (const label of bankCategoryLabels) used.add(label.category);
     for (const category of [...localCategories, ...remoteCategories, ...(baseCategories ?? [])]) {
       if (used.has(category.id) && !categories.some((item) => item.id === category.id)) categories.push(category);
     }
@@ -176,6 +179,7 @@ export function mergeAppData(args: MergeArgs<AppData>): AppData {
     missingAmounts: Math.max(base?.missingAmounts ?? 0, local.missingAmounts ?? 0, remote.missingAmounts ?? 0),
     expenses,
     incomeBetFlags: mergeById(base?.incomeBetFlags ?? null, local.incomeBetFlags ?? [], remote.incomeBetFlags ?? [], newer),
+    bankCategoryLabels,
     // The server owns receipt ingestion and corrections. Cached edits must
     // neither remove a new receipt nor bring back a corrected duplicate.
     bankTransactions: normalizeBankTransactions(remote.bankTransactions ?? base?.bankTransactions ?? local.bankTransactions),

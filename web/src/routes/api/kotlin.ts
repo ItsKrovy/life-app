@@ -21,7 +21,7 @@ import { realtimePublicConfig } from "@/modules/spend/lib/realtime";
 import { ingestIncomingSms } from "@/modules/spend/lib/incoming-sms";
 import type { IncomingSms } from "@/modules/spend/lib/sms";
 import { loadSteamWishlist } from "@/modules/spend/lib/steam-wishlist.server";
-import { canEditExpenseCategory, handleExpenseCategory } from "@/modules/spend/lib/expense-category.server";
+import { canEditExpenseCategory, canEditTransactionCategory, handleExpenseCategory } from "@/modules/spend/lib/expense-category.server";
 import { loadSpendData } from "@/modules/spend/lib/spend-blob";
 
 import { loadHeaterSchedule } from "@/modules/status/lib/blob";
@@ -89,12 +89,16 @@ async function snapshotResponse(request: Request) {
       actionLog,
       subscriptions,
     });
+    const categoryEditing = coordinatorEnabled();
     return json({
       ...snapshot,
       spend: {
         ...snapshot.spend,
         expenses: snapshot.spend.expenses.map(expense => ({
-          ...expense, categoryEditable: coordinatorEnabled() && canEditExpenseCategory(expense),
+          ...expense, categoryEditable: categoryEditing && canEditExpenseCategory(expense),
+        })),
+        transactions: snapshot.spend.transactions.map(row => ({
+          ...row, categoryEditable: categoryEditing && canEditTransactionCategory(row),
         })),
       },
       heater,

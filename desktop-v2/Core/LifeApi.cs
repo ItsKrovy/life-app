@@ -70,10 +70,14 @@ public sealed class LifeApi : ILifeApi, IDisposable
 
     private sealed record ExpenseCategoryReply(bool Ok, string? Category, string? Error);
 
-    public async Task<SavingsDraft> SuggestSavingsAsync(LifeConnection connection, CancellationToken token)
+    public async Task<SavingsDraft> SuggestSavingsAsync(LifeConnection connection, CancellationToken token, decimal? futureSalary = null)
     {
-        var reply = await SavingsRequestAsync(connection, new { action = "suggest" }, token, TimeSpan.FromMinutes(3));
+        object command = futureSalary is { } salary
+            ? new { action = "suggest", futureSalary = salary }
+            : new { action = "suggest" };
+        var reply = await SavingsRequestAsync(connection, command, token, TimeSpan.FromMinutes(3));
         return reply.Draft is { Recommendation.ValueKind: JsonValueKind.Object, Proof.Length: > 0 } draft
+            && draft.FutureSalary == futureSalary
             ? draft : throw new LifeApiException("The server did not return a savings recommendation.");
     }
 
@@ -82,6 +86,9 @@ public sealed class LifeApi : ILifeApi, IDisposable
 
     public Task SaveSavingsPlanAsync(LifeConnection connection, string operationId, SavingsDraft draft, CancellationToken token) =>
         SavingsRequestAsync(connection, new { action = "save-plan", operationId, draft }, token);
+
+    public Task ValidateFutureSalaryPlanAsync(LifeConnection connection, SavingsDraft draft, CancellationToken token) =>
+        SavingsRequestAsync(connection, new { action = "validate-future-plan", draft }, token);
 
     private async Task<SavingsReply> SavingsRequestAsync(LifeConnection connection, object command, CancellationToken token,
         TimeSpan? timeout = null)

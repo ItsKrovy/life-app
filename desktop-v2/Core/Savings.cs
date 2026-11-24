@@ -22,4 +22,5 @@ public sealed record SavingsPlan(string StartDate, string EndDate, string Summar
 public sealed record SavingsPlanAccount(string Id, string Name);
 public sealed record SavingsAllocation(string AccountId, decimal Amount, string Reason, string? Name = null);
 public sealed record RetirementImpact(decimal BalanceWithoutTransfer, decimal BalanceWithTransfer);
-public sealed record SavingsDraft(JsonElement Recommendation, string Proof);
+public sealed record SavingsDraft(JsonElement Recommendation, string Proof, decimal? FutureSalary = null);
+public sealed record FutureSalaryPlan(decimal Salary, SavingsPlan Plan);

@@ -252,7 +252,7 @@ export function buildSpendView(
     pace: serializePace(pace),
     survival: serializeSurvival(survival),
     balanceComparison: buildBalanceComparison(data, now),
-    transactions: transactionRows(lifetimeExpenses(data), data.bankTransactions ?? [], data.incomeBetFlags),
+    transactions: transactionRows(lifetimeExpenses(data), data.bankTransactions ?? [], data.incomeBetFlags, data.bankCategoryLabels),
     missingAmounts: data.missingAmounts ?? 0,
     categoryBreakdown: breakdown,
     dailySeries: series,

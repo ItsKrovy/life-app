@@ -25,7 +25,7 @@ public sealed record LifeConnection(Uri Server, string Secret, Guid Scope)
 
 public sealed record Expense(string Id, decimal Amount, string? Note, string? Category, DateTimeOffset? CreatedAt,
     bool CategoryEditable = false);
-public sealed record ExpenseCategoryChange(string OperationId, string ExpenseId, string ExpectedCategory, string Category);
+public sealed record ExpenseCategoryChange(string OperationId, string ExpenseId, string ExpectedCategory, string Category, bool BankOnly = false);
 public sealed record Category(string Id, string Label);
 public sealed record Spend(
     decimal? TodayTotal, decimal? WeekTotal, decimal? MonthTotal,
@@ -33,7 +33,7 @@ public sealed record Spend(
     BalanceComparison? BalanceComparison, Survival? Survival = null);
 public sealed record Survival(string? Status, decimal? Remaining);
 public sealed record Transaction(string Id, string? Note, string? Category, string? Date,
-    decimal Amount, BankReceipt? Bank, bool BankOnly = false);
+    decimal Amount, BankReceipt? Bank, bool BankOnly = false, bool? CategoryEditable = null, DateTimeOffset? CreatedAt = null);
 public sealed record BankReceipt(string? Direction);
 public sealed record BalanceComparison(decimal? CurrentBalance, string? Basis, string? CurrentObservedOn);
 public sealed record Bill(string Id, string Name, decimal Amount, string NextDue, string? Frequency);
