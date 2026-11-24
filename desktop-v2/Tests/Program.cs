@@ -12,6 +12,7 @@ using (var context = new TestContext())
     context.Run(async () =>
     {
         await TestSync();
+        await TestRecentExpenseCategory();
         await TestHeaterEditor();
         await TestRemoteShutdown();
     });
@@ -164,6 +165,54 @@ static async Task TestSync()
     await WaitFor(() => !session.IsRefreshing);
     Check(session.Expenses.Single().Id == "bank", "A late response must not be applied after session disposal.");
     Check(api.Reads == 4, "Exactly one trailing read follows the burst; reconnect and manual refresh each trigger one read.");
+}
+
+static async Task TestRecentExpenseCategory()
+{
+    var now = DateTimeOffset.UtcNow;
+    var expense = new Expense("restaurant", 65.42m, "Бусад", "other", now, CategoryEditable: true);
+    Category[] categories = [new("other", "Бусад"), new("food", "Хоол, хүнс"), new("savings", "Savings")];
+    Snapshot WithCategory(string category) => new(true, 1, now, null, "MNT",
+        new(null, null, null, [expense with { Category = category }], categories, null, null),
+        null, null, null, null, null);
+    var api = new FixtureApi();
+    using var session = new SyncSession(LifeConnection.Create("https://example.invalid", "fixture"), api,
+        new FixtureRealtime(), null, _ => { });
+    var writes = Channel.CreateUnbounded<(ExpenseCategoryChange Change, TaskCompletionSource Reply)>();
+    var row = new RecentExpenseRow(expense, session, (change, _) =>
+    {
+        var reply = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        writes.Writer.TryWrite((change, reply));
+        return reply.Task;
+    });
+    session.Changed += () => row.Apply(session.Current!.Spend!.Expenses![0], categories, "Nov 24", "65.42 MNT");
+    session.Start(WithCategory("other"));
+    Check(row.Description == "" && row.CategoryLabel == "Бусад" && row.Options.Length == 2,
+        "Display the repeated label once and supply the configured purchase categories.");
+    row.SelectedCategory = "other";
+    Check(!writes.Reader.TryRead(out _), "Binding the accepted category must not send a write.");
+
+    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+    session.Refresh();
+    var oldRead = await api.Next();
+    row.SelectedCategory = "food";
+    var sent = await writes.Reader.ReadAsync(timeout.Token);
+    Check(sent.Change.ExpectedCategory == "other" && sent.Change.Category == "food", "Write only the selected category.");
+    sent.Reply.SetException(new HttpRequestException());
+    await WaitFor(() => row.CanRetry);
+    Check(row.SelectedCategory == "food", "Keep an unconfirmed selection available to retry.");
+    var retryTask = row.SaveAsync();
+    var retry = await writes.Reader.ReadAsync(timeout.Token);
+    Check(retry.Change == sent.Change, "Retry the same operation ID and category.");
+    retry.Reply.SetResult();
+    await retryTask;
+
+    oldRead.SetResult(WithCategory("other"));
+    var following = await api.Next();
+    Check(row.SelectedCategory == "food", "An older in-flight snapshot cannot overwrite a confirmed edit.");
+    following.SetResult(WithCategory("food"));
+    await WaitFor(() => !session.IsRefreshing);
+    Check(row.SelectedCategory == "food" && row.CanPick, "The row accepts the new category and can be edited again.");
 }
 
 static async Task TestHeaterEditor()

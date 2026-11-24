@@ -56,6 +56,20 @@ public sealed class LifeApi : ILifeApi, IDisposable
         }
     }
 
+    public async Task SaveExpenseCategoryAsync(LifeConnection connection, ExpenseCategoryChange change, CancellationToken token)
+    {
+        using var response = await SendAsync(connection, "/api/kotlin?module=expense-category", change, token);
+        var conflict = response.StatusCode == HttpStatusCode.Conflict;
+        var rejected = (int)response.StatusCode is >= 400 and < 500;
+        ExpenseCategoryReply? reply;
+        try { reply = await response.Content.ReadFromJsonAsync<ExpenseCategoryReply>(LifeJson.Options, token); }
+        catch (JsonException) { reply = null; }
+        if (!response.IsSuccessStatusCode || reply is not { Ok: true } || reply.Category != change.Category)
+            throw new LifeApiException(reply?.Error ?? "Could not confirm the category change.", conflict: conflict, rejected: rejected);
+    }
+
+    private sealed record ExpenseCategoryReply(bool Ok, string? Category, string? Error);
+
     public async Task<PcReply> DesktopAsync(LifeConnection connection, PcRequest command, string credential, CancellationToken token)
     {
         using var response = await SendAsync(connection, "/api/kotlin?module=desktop", command, token, credential);

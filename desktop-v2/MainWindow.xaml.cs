@@ -29,6 +29,12 @@ public partial class MainWindow : Window
             viewModel.OpenHeaterEditor();
     }
 
+    private async void RetryCategory(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: RecentExpenseRow row })
+            await row.SaveAsync();
+    }
+
     private async void Connect(object sender, RoutedEventArgs e)
     {
         if (await viewModel.ConnectAsync(Secret.Password))

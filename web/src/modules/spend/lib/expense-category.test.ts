@@ -1,0 +1,111 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { hash, matches, type Commit, type Snapshot } from "@/lib/storage-protocol";
+import { handleExpenseCategory } from "./expense-category.server";
+import { SPEND_BLOB_PATH } from "./paths";
+import { createDefaultAppData, type Expense } from "../types";
+
+test("category edits retry safely, preserve concurrent spending data, and reject stale edits", async (t) => {
+  const oldFetch = globalThis.fetch;
+  const config = {
+    DOCUMENT_STORAGE: "coordinator", COORDINATOR_URL: "https://coordinator.test",
+    COORDINATOR_SECRET: "fixture",
+  };
+  const previous = Object.entries(config).map(([key, value]) => {
+    const old = process.env[key];
+    process.env[key] = value;
+    return [key, old] as const;
+  });
+  t.after(() => {
+    globalThis.fetch = oldFetch;
+    for (const [key, value] of previous) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+
+  const at = "2026-11-24T08:00:00.000Z";
+  const row: Expense = {
+    id: "expense-1", category: "other", note: "Original merchant", amount: 65.42,
+    date: "2026-11-24", createdAt: at, smsKey: "sms-1",
+  };
+  const held: Expense = { ...row, id: "reserve", smsKey: undefined, category: "bills", kind: "reserved" };
+  const initial = { ...createDefaultAppData(), expenses: [row, held], updatedAt: at };
+  const concurrent = { ...row, id: "expense-2", smsKey: "sms-2", amount: 22 };
+  const payload = (data: object) => JSON.parse(JSON.stringify({ updatedAt: at, data })) as Snapshot["payload"];
+  let head: Snapshot = {
+    pathname: SPEND_BLOB_PATH, generation: "fixture", revision: 1, operationId: "original-operation", updatedAt: at,
+    deleted: false, hash: "fixture", payload: payload(initial),
+  };
+  let concurrentWrite = true;
+  let loseAcknowledgement = true;
+  let lastWrite: Commit | undefined;
+  const receipts = new Map<string, { requestHash: string; snapshot: Snapshot }>();
+  const unexpected: unknown[] = [];
+  globalThis.fetch = async (target, request) => {
+    const url = new URL(String(target));
+    try {
+      assert.equal(url.origin, config.COORDINATOR_URL);
+      if (url.pathname === "/receipt") {
+        assert.equal(url.searchParams.get("pathname"), SPEND_BLOB_PATH);
+        return Response.json({ receipt: receipts.get(url.searchParams.get("operationId")!) ?? null });
+      }
+      if (url.pathname === "/document") return Response.json({ snapshot: head });
+      assert.equal(url.pathname, "/commit");
+      const commit: Commit = JSON.parse(request!.body as string);
+      assert.equal(commit.pathname, SPEND_BLOB_PATH);
+      assert.equal(commit.source, "ui");
+      const requestHash = await hash(commit);
+      const receipt = receipts.get(commit.operationId);
+      if (receipt) {
+        assert.equal(receipt.requestHash, requestHash);
+        return Response.json({ snapshot: receipt.snapshot });
+      }
+      if (concurrentWrite) {
+        concurrentWrite = false;
+        head = { ...head, revision: 2, payload: payload({
+          ...initial, expenses: [row, held, concurrent], optionalLegacyField: true,
+        }) };
+      }
+      if (!matches(head, commit.expected))
+        return Response.json({ error: "revision_conflict" }, { status: 409 });
+      lastWrite = commit;
+      head = { ...head, revision: head.revision + 1, payload: commit.payload as Snapshot["payload"],
+        operationId: commit.operationId, updatedAt: commit.updatedAt, hash: requestHash };
+      receipts.set(commit.operationId, { requestHash, snapshot: head });
+      if (loseAcknowledgement) {
+        loseAcknowledgement = false;
+        throw new TypeError("Lost acknowledgement");
+      }
+      return Response.json({ snapshot: head });
+    } catch (error) {
+      if (!(error instanceof TypeError)) unexpected.push(error);
+      throw error;
+    }
+  };
+
+  const save = (body: object, headers?: HeadersInit) => handleExpenseCategory(new Request(
+    "https://life.test/api/kotlin?module=expense-category",
+    { method: "POST", headers, body: JSON.stringify(body) },
+  ));
+  const change = { operationId: crypto.randomUUID(), expenseId: row.id, expectedCategory: "other", category: "food" };
+  assert.equal((await save(change, { origin: "https://browser.test" })).status, 401);
+  assert.equal((await save({ ...change, expenseId: held.id, expectedCategory: "bills" })).status, 409);
+  assert.equal((await save({ ...change, category: "savings" })).status, 409);
+  assert.equal(receipts.size, 0);
+
+  assert.deepEqual(await (await save(change)).json(), { ok: true, category: "food" });
+  const written = (lastWrite!.payload as { data: typeof initial & { optionalLegacyField: boolean } }).data;
+  assert.deepEqual(written.expenses, [{ ...row, category: "food" }, JSON.parse(JSON.stringify(held)), concurrent]);
+  assert.deepEqual(written.budget, initial.budget);
+  assert.equal(written.optionalLegacyField, true);
+  assert.equal(receipts.size, 1);
+
+  assert.equal((await save({ ...change, operationId: crypto.randomUUID(), category: "transport" })).status, 409);
+  assert.equal((await save({ ...change, operationId: crypto.randomUUID(), expectedCategory: "food", category: "transport" })).status, 200);
+  assert.equal((await save(change)).status, 200);
+  assert.equal((await save({ ...change, category: "shopping" })).status, 409);
+  assert.equal((lastWrite!.payload as { data: typeof initial }).data.expenses[0]?.category, "transport");
+  assert.equal(receipts.size, 2);
+  assert.deepEqual(unexpected, []);
+});

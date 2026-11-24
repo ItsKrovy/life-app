@@ -5,7 +5,7 @@ import {
 import { handleMoviesMobile } from "@/modules/movies/lib/service.server";
 import { handleDesktopMobile } from "@/modules/desktop/lib/service.server";
 import { createFileRoute } from "@tanstack/react-router";
-import { documentsConfigured } from "@/lib/coordinator-client";
+import { coordinatorEnabled, documentsConfigured } from "@/lib/coordinator-client";
 import { secretsMatch } from "@/lib/secrets";
 import {
   calendarDateInTimeZone,
@@ -20,6 +20,7 @@ import { realtimePublicConfig } from "@/modules/spend/lib/realtime";
 import { ingestIncomingSms } from "@/modules/spend/lib/incoming-sms";
 import type { IncomingSms } from "@/modules/spend/lib/sms";
 import { loadSteamWishlist } from "@/modules/spend/lib/steam-wishlist.server";
+import { canEditExpenseCategory, handleExpenseCategory } from "@/modules/spend/lib/expense-category.server";
 import { loadSpendData } from "@/modules/spend/lib/spend-blob";
 
 import { loadHeaterSchedule } from "@/modules/status/lib/blob";
@@ -89,6 +90,12 @@ async function snapshotResponse(request: Request) {
     });
     return json({
       ...snapshot,
+      spend: {
+        ...snapshot.spend,
+        expenses: snapshot.spend.expenses.map(expense => ({
+          ...expense, categoryEditable: coordinatorEnabled() && canEditExpenseCategory(expense),
+        })),
+      },
       heater,
       fasting,
       salaryLogs,
@@ -122,6 +129,8 @@ export const Route = createFileRoute("/api/kotlin")({
         if (denied) return denied;
         if (new URL(request.url).searchParams.get("module") === "status")
           return handleHeaterMobile(request);
+        if (new URL(request.url).searchParams.get("module") === "expense-category")
+          return handleExpenseCategory(request);
         if (new URL(request.url).searchParams.get("module") === "desktop")
           return handleDesktopMobile(request);
         if (new URL(request.url).searchParams.get("module") === "fasting")

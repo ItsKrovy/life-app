@@ -77,6 +77,9 @@ public sealed class SyncSession : IDisposable
     private bool disposed;
 
     public Snapshot? Current { get; private set; }
+    public long ReadsStarted { get; private set; }
+    public long ReadsApplied { get; private set; }
+    public CancellationToken Cancellation => lifetime.Token;
     public HeaterSchedule? Heater { get; private set; }
     public SyncState State { get; private set; } = SyncState.Loading;
     public RealtimeState Live { get; private set; }
@@ -168,11 +171,13 @@ public sealed class SyncSession : IDisposable
                 PublishDocumentAlerts();
                 try
                 {
+                    ReadsStarted++;
                     var snapshot = await api.SnapshotAsync(connection, token);
                     if (disposed)
                         return;
                     foreach (var id in previousProvisional)
                         provisional.Remove(id);
+                    ReadsApplied = ReadsStarted;
                     Apply(snapshot);
                 }
                 catch (OperationCanceledException) when (disposed) { return; }

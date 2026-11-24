@@ -1,5 +1,6 @@
 using System.Net.Http;
 using System.ComponentModel;
+using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.CompilerServices;
@@ -141,9 +142,8 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
     public string BillsNotice => session?.Current?.Bills?.UnavailableBillIds is { Length: > 0 } items
         ? $"{items.Length} bill(s) are missing exchange rates." : "";
 
-    public TableRow[] Recent => (session?.Expenses ?? []).OrderByDescending(row => row.CreatedAt).Take(10)
-        .Select(row => new TableRow(Description(row.Note, row.Category), CategoryName(row.Category), Money(row.Amount),
-            row.CreatedAt is { } date ? TimeZoneDate(date) : "")).ToArray();
+    public ObservableCollection<RecentExpenseRow> Recent { get; } = [];
+
     public TableRow[] Transactions => (session?.Current?.Spend?.Transactions ?? []).Where(row => row is not null)
         .Select(row => new TableRow(Description(row.Note, row.Category), row.Bank?.Direction == "income" ? "Bank credit"
             : row.Bank is not null ? "Bank debit" : CategoryName(row.Category), Money(row.Amount), row.Date ?? "")).ToArray();
@@ -271,6 +271,7 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
     private void OpenSession(LifeConnection saved, Snapshot? validated = null)
     {
         session?.Dispose();
+        Recent.Clear();
         Editor?.Dispose();
         remote?.Dispose();
         remote = null;
@@ -338,6 +339,7 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
         }
         session?.Dispose();
         session = null;
+        Recent.Clear();
         remote?.Dispose();
         remote = null;
         remoteError = "";
@@ -414,8 +416,9 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
     private void UpdateSnapshot()
     {
         RefreshClock(DateTimeOffset.UtcNow);
+        UpdateRecent();
         foreach (var name in new[] { nameof(IsConnected), nameof(SyncStatus), nameof(SyncError), nameof(CacheError), nameof(CalendarDate),
-                     nameof(LastSync), nameof(LiveStatus), nameof(Spending), nameof(Recent), nameof(Transactions), nameof(Deposits),
+                     nameof(LastSync), nameof(LiveStatus), nameof(Spending), nameof(Transactions), nameof(Deposits),
                      nameof(Bills), nameof(Balance), nameof(BalanceTitle), nameof(SavingsBalance), nameof(SavingsDailyInterest),
                      nameof(SavingsMonthlyInterest), nameof(BillsNotice), nameof(ExpenseEmpty), nameof(TransactionEmpty),
                      nameof(SavingsEmpty), nameof(BillsEmpty), nameof(Activity), nameof(Salary), nameof(SteamGames),
@@ -424,6 +427,33 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
         RefreshCommand.Update();
         DisconnectCommand.Update();
         StatusChanged?.Invoke();
+    }
+
+    private void UpdateRecent()
+    {
+        if (session is not { } active || connection is not { } saved)
+            return;
+
+        var categories = (active.Current?.Spend?.Categories ?? []).Where(category => category is not null).ToArray();
+        var rows = active.Expenses.OrderByDescending(expense => expense.CreatedAt).Take(10).ToArray();
+        var visibleIds = rows.Select(expense => expense.Id).ToHashSet(StringComparer.Ordinal);
+        for (var index = Recent.Count - 1; index >= 0; index--)
+        {
+            if (!visibleIds.Contains(Recent[index].Id) && !Recent[index].HasPending)
+                Recent.RemoveAt(index);
+        }
+        for (var index = 0; index < rows.Length; index++)
+        {
+            var expense = rows[index];
+            var row = Recent.FirstOrDefault(item => item.Id == expense.Id)
+                ?? new RecentExpenseRow(expense, active, (change, token) => api.SaveExpenseCategoryAsync(saved, change, token));
+            row.Apply(expense, categories, expense.CreatedAt is { } date ? TimeZoneDate(date) : "", Money(expense.Amount));
+            var oldIndex = Recent.IndexOf(row);
+            if (oldIndex < 0)
+                Recent.Insert(index, row);
+            else if (oldIndex != index)
+                Recent.Move(oldIndex, index);
+        }
     }
 
     private void AttachPc(LifeConnection saved, (PcRegistration State, string Token) registration)

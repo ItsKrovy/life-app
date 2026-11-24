@@ -51,6 +51,55 @@
                 </Grid>
             </Border>
         </DataTemplate>
+        <DataTemplate x:Key="RecentExpenseItem">
+            <Border Padding="10,6" BorderThickness="0,0,0,1"
+                    BorderBrush="{DynamicResource {x:Static SystemColors.InactiveBorderBrushKey}}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="1.5*"/>
+                        <ColumnDefinition Width="1.5*"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{Binding Date}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                    <TextBlock Grid.Column="1" Text="{Binding Description}" VerticalAlignment="Center"
+                               Margin="0,0,10,0" TextTrimming="CharacterEllipsis"/>
+                    <StackPanel Grid.Column="2" Margin="0,0,10,0" VerticalAlignment="Center">
+                        <ComboBox ItemsSource="{Binding Options}" DisplayMemberPath="Label" SelectedValuePath="Id"
+                                  SelectedValue="{Binding SelectedCategory, Mode=TwoWay}" IsEnabled="{Binding CanPick}"
+                                  Visibility="{Binding HasPicker, Converter={StaticResource VisibleWhenTrue}}"
+                                  AutomationProperties.Name="Expense category"/>
+                        <TextBlock Text="{Binding CategoryLabel}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasPicker}" Value="True">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <TextBlock Text="{Binding Status}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Margin" Value="0,4,0,0"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Status}" Value="">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <Button Content="Retry category save" Click="RetryCategory" Margin="0,4,0,0"
+                                Visibility="{Binding CanRetry, Converter={StaticResource VisibleWhenTrue}}"/>
+                    </StackPanel>
+                    <TextBlock Grid.Column="3" Text="{Binding Amount}" TextAlignment="Right"
+                               VerticalAlignment="Center" FontWeight="SemiBold"/>
+                </Grid>
+            </Border>
+        </DataTemplate>
     </Window.Resources>
 
     <DockPanel Margin="24,18">
@@ -104,7 +153,7 @@
                         </Border>
                         <TextBlock Text="{Binding Fasting}"/>
                         <TextBlock Text="Recent expenses" Style="{StaticResource SectionTitle}"/>
-                        <ItemsControl x:Name="Recent" ItemsSource="{Binding Recent}" ItemTemplate="{StaticResource LineItem}"/>
+                        <ItemsControl x:Name="Recent" ItemsSource="{Binding Recent}" ItemTemplate="{StaticResource RecentExpenseItem}"/>
                         <TextBlock Text="{Binding ExpenseEmpty}">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource EmptyTable}">

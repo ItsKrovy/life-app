@@ -23,7 +23,9 @@ public sealed record LifeConnection(Uri Server, string Secret, Guid Scope)
     public override string ToString() => Server.GetLeftPart(UriPartial.Authority);
 }
 
-public sealed record Expense(string Id, decimal Amount, string? Note, string? Category, DateTimeOffset? CreatedAt);
+public sealed record Expense(string Id, decimal Amount, string? Note, string? Category, DateTimeOffset? CreatedAt,
+    bool CategoryEditable = false);
+public sealed record ExpenseCategoryChange(string OperationId, string ExpenseId, string ExpectedCategory, string Category);
 public sealed record Category(string Id, string Label);
 public sealed record Spend(
     decimal? TodayTotal, decimal? WeekTotal, decimal? MonthTotal,
