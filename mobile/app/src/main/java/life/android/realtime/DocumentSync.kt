@@ -50,11 +50,11 @@ class DocumentSync(private val scope: CoroutineScope, private val refresh: suspe
 
     companion object {
         val SNAPSHOT_DOCUMENTS = setOf("spend/data.json", "spend/logs.json", "state/planner.json",
-            "subscriptions/data.json", "status/data.json", "spend/salary-logs.json")
+            "subscriptions/data.json", "status/data.json", "spend/salary-logs.json", "spend/steam-wishlist.json")
         // Fasting invalidations load its full document directly, including the
         // active session used by the notification. Do not also fetch finance data.
         val DOCUMENTS = setOf("spend/data.json", "spend/summary.json", "spend/logs.json",
-            "spend/salary-logs.json",
+            "spend/salary-logs.json", "spend/steam-wishlist.json",
             "state/planner.json", "subscriptions/data.json", "status/data.json", "korean/data.json",
             "movies/data.json", "finance/data.json", "fasting/data.json", "desktop/data.json")
     }

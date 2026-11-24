@@ -3,6 +3,7 @@ import { ModuleDataBoundary } from "@/components/shell/module-data-boundary";
 import { Link } from "@tanstack/react-router";
 import {
   History,
+  Gift,
   Calculator,
   CircleDollarSign,
   LayoutDashboard,
@@ -20,11 +21,13 @@ import { SalaryLogsPage } from "@/modules/spend/pages/salary-logs";
 import { SettingsPage } from "@/modules/spend/pages/settings";
 import { SummaryPage } from "@/modules/spend/pages/summary";
 import { SpendPreviewPage } from "@/modules/spend/pages/spend-preview";
+import { WishlistPage } from "@/modules/spend/pages/wishlist";
 import "@/modules/spend/spend.css";
 
 const subnav = [
   { href: "/spend", label: "Today", icon: LayoutDashboard, match: "" },
   { href: "/spend/transactions", label: "Transactions", icon: List, match: "transactions" },
+  { href: "/spend/wishlist", label: "Wishlist", icon: Gift, match: "wishlist" },
   { href: "/spend/what-if", label: "Playground", icon: Calculator, match: "what-if" },
   {
     href: "/spend/summary",
@@ -90,9 +93,11 @@ export function SpendPage({ segments }: ModulePageProps) {
         })}
       </nav>
       <ModuleDataBoundary module="spend" segment={sub}>
-      <BetTracker />
+      {sub !== "wishlist" && <BetTracker />}
       {sub === "transactions" || sub === "expenses" ? (
         <ExpensesPage />
+      ) : sub === "wishlist" ? (
+        <WishlistPage />
       ) : sub === "what-if" ? (
         <SpendPreviewPage />
       ) : sub === "analytics" ? (

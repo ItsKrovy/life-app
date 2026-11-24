@@ -62,7 +62,7 @@ async function savingsFixture(
         reason: account.id === "retirement" ? "Give this deposit time to compound while leaving room for expenses." : "Your next purchase goal.",
       })) } };
     }
-    else if (name.includes("/subscriptions/lib/fx.functions")) result = { version: 1, updatedAt: "", bills: [], payments: [] };
+    else if (name.includes("/subscriptions/lib/fx.functions")) result = { retrievedAt: new Date().toISOString(), rates: [], dailyChanges: [], incomeRate: null };
     else { await route.continue(); return; }
     await route.fulfill({
       status: 200,

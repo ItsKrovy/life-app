@@ -14,7 +14,9 @@ class BootReceiver : BroadcastReceiver() {
         val app = context.applicationContext as? LifeApp ?: return
         val container = app.container
         if (container.secrets.hasSecret()) {
-            container.billReminders.reconcile(container.cache.load())
+            val snapshot = container.cache.load()
+            container.billReminders.reconcile(snapshot)
+            container.steamReminders.reconcile(snapshot?.steamWishlist)
             container.fastingReminders.cancel()
             life.android.fasting.FastingRefreshWorker.enqueue(context)
         }

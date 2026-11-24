@@ -5,7 +5,7 @@ import type { FinanceData } from "../src/modules/finance/lib/store";
 import type { SalaryLogs } from "../src/modules/spend/lib/salary-logs";
 import type { Version } from "../src/lib/storage-protocol";
 
-test("salary upgrades the Bills cache and uses buy instead of sell on desktop and mobile", async ({ page, context }) => {
+test("salary uses the daily cached buy rate on desktop and mobile", async ({ page, context }) => {
   await context.addCookies([{ name: "life_session", value: createHash("sha256").update("mnt-session-v1:fixture-password").digest("hex"), url: "http://127.0.0.1:3102", httpOnly: true }]);
   const data = { version: 1, updatedAt: "2026-10-11T00:00:00.000Z", bills: [], payments: [] };
   const rate = { baseCurrency: "USD", quoteCurrency: "MNT", rate: "3597", rateType: "non_cash_sell", provider: "golomt", rateDate: "2026-10-11", fetchedAt: "2026-10-11T00:00:00.000Z" };
@@ -19,11 +19,13 @@ test("salary upgrades the Bills cache and uses buy instead of sell on desktop an
   let requests = 0;
   const tdbRate = { ...rate, provider: "tdb" };
   let incomeRate: unknown = { ...tdbRate, rateType: "non_cash_buy", rate: "3587" };
+  let today = "2026-10-11";
+  await page.clock.setFixedTime(new Date(`${today}T04:00:00Z`));
   await page.route("**/_serverFn/**", async route => {
     const name = Buffer.from(new URL(route.request().url()).pathname.split("/").pop()!, "base64url").toString();
     if (!name.includes("/subscriptions/lib/fx.functions")) { await route.continue(); return; }
     requests++;
-    await route.fulfill({ status: 200, headers: { "content-type": "application/json", "x-tss-serialized": "true" }, body: JSON.stringify(toCrossJSON({ result: { ...old, fxStatus: { ...old.fxStatus, rates: [tdbRate], incomeRate } }, error: undefined, context: {} })) });
+    await route.fulfill({ status: 200, headers: { "content-type": "application/json", "x-tss-serialized": "true" }, body: JSON.stringify(toCrossJSON({ result: { retrievedAt: `${today}T04:00:00Z`, rates: [tdbRate], dailyChanges: [], incomeRate }, error: undefined, context: {} })) });
   });
   await page.goto("/");
   const card = page.getByRole("region", { name: "Salary estimate" });
@@ -49,6 +51,12 @@ test("salary upgrades the Bills cache and uses buy instead of sell on desktop an
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.screenshot({ path: "/tmp/life-salary-mobile.png", fullPage: true });
   incomeRate = null;
+  const firstDayRequests = requests;
+  await page.reload();
+  await expect(card).toContainText("TDB non-cash buy");
+  expect(requests).toBe(firstDayRequests);
+  today = "2026-10-12";
+  await page.clock.setFixedTime(new Date(`${today}T04:00:00Z`));
   await page.reload();
   await expect(card).toContainText("USD non-cash buy rate unavailable.");
   await card.getByLabel("YouTube earnings (USD)").fill("935");
@@ -159,10 +167,16 @@ test("Salary Logs manually save estimates and lock actual pay", async ({ page, c
     } } : null;
     let result: unknown;
     if (name.includes("/subscriptions/lib/fx.functions")) {
-      result = { ...request?.data, fxStatus: { incomeRate: {
+      const incomeRate = {
         baseCurrency: "USD", quoteCurrency: "MNT", rate, rateType: "non_cash_buy",
         provider: "tdb", rateDate: date, fetchedAt: `${date}T00:00:00Z`,
-      } } };
+      };
+      result = {
+        retrievedAt: new Date().toISOString(),
+        rates: [{ ...incomeRate, rateType: "non_cash_sell" }],
+        dailyChanges: [],
+        incomeRate,
+      };
     } else if (name.includes("/lib/blob.functions")) {
       const salary = request?.data.pathname === "spend/salary-logs.json";
       if (name.includes("getBlobStatus")) result = { configured: true, connected: true };
@@ -233,7 +247,7 @@ test("Salary Logs manually save estimates and lock actual pay", async ({ page, c
   // A fresh local cache restores the locked cloud rows and the rate captured at entry.
   await page.evaluate(() => {
     for (const key of Object.keys(localStorage)) {
-      if (key.startsWith("life:salary-logs-v1") || key === "life:bill-estimates-v2") localStorage.removeItem(key);
+      if (key.startsWith("life:salary-logs-v1") || key === "life:bill-rates-v1") localStorage.removeItem(key);
     }
   });
   rate = "4000";

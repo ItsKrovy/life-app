@@ -1,4 +1,5 @@
 import { DOCUMENT_PATHS, type Commit, type Snapshot, type Version } from "./storage-protocol";
+import { SPEND_STEAM_WISHLIST_PATH } from "@/modules/spend/lib/paths";
 import { AI_DATA_PATH } from "@/modules/ai/lib/types";
 
 export type SaveContext = { operationId: string; expected: Version | null; updatedAt: string };
@@ -41,7 +42,7 @@ export async function readCoordinated(pathname: string): Promise<Snapshot> {
   const snapshot = await readCoordinatedHead(pathname);
   // New module namespaces have no legacy documents to migrate. Initialize only
   // an absent head; a concurrent creator wins via the normal revision check.
-  if (!snapshot && (pathname === "status/data.json" || pathname === "korean/data.json" || pathname === "movies/data.json" || pathname === "finance/data.json" || pathname === "notes/data.json" || pathname === "fasting/data.json" || pathname === "gaming/data.json" || pathname === AI_DATA_PATH)) {
+  if (!snapshot && (pathname === "status/data.json" || pathname === "korean/data.json" || pathname === "movies/data.json" || pathname === "finance/data.json" || pathname === "notes/data.json" || pathname === "fasting/data.json" || pathname === "gaming/data.json" || pathname === AI_DATA_PATH || pathname === SPEND_STEAM_WISHLIST_PATH)) {
     try {
       return await commitCoordinated({ pathname, operationId: crypto.randomUUID(), expected: null,
         payload: null, deleted: true, updatedAt: new Date().toISOString(), source: "system" });

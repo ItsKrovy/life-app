@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowUpRight, CircleDollarSign, CloudSun, Flame, GraduationCap, PiggyBank, ReceiptText, Search, Wallet } from "lucide-react";
+import { ArrowUpRight, CircleDollarSign, CloudSun, Flame, Gift, GraduationCap, PiggyBank, ReceiptText, Search, Wallet } from "lucide-react";
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { spaceDestinations } from "./space-navigation";
@@ -16,6 +16,11 @@ const destinations: SearchDestination[] = [
     id: "spend", segment: "transactions", title: "Transactions",
     description: "Spending · Bank activity and expenses", group: "Finance",
     keywords: "receipts payments history", icon: ReceiptText,
+  },
+  {
+    id: "spend", segment: "wishlist", title: "Wishlist",
+    description: "Spending · Steam sales and savings goals", group: "Finance",
+    keywords: "games discounts reminders", icon: Gift,
   },
   {
     id: "spend", segment: "salary-logs", title: "Salary Logs",

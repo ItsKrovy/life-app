@@ -27,14 +27,14 @@ export function convert(amount: number, rate: ExchangeRate): Conversion {
 export function fxStatus(
   rates: ExchangeRate[],
   requested: string[],
-  now = new Date(),
+  now: Date | string = new Date(),
 ): FxStatus {
   const used = requested.map((c) => rates.find((r) => r.baseCurrency === c));
   const last =
     used.length && used.every(Boolean)
       ? used.map((r) => r!.fetchedAt).sort()[0]
       : null;
-  const today = calendarDateInTimeZone(DEFAULT_TIME_ZONE, now);
+  const today = typeof now === "string" ? now : calendarDateInTimeZone(DEFAULT_TIME_ZONE, now);
   const oldestDate = used
     .filter(Boolean)
     .map((r) => r!.rateDate)

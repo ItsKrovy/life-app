@@ -5,6 +5,7 @@ import { SpendWidget } from "@/modules/spend/widget";
 import { actionLogStore } from "@/modules/spend/lib/action-log-store";
 import { salaryLogStore } from "@/modules/spend/lib/salary-log-store";
 import { spendStore } from "@/modules/spend/lib/store";
+import { steamWishlistStore } from "@/modules/spend/lib/steam-wishlist-store";
 import { summaryStore } from "@/modules/spend/lib/summary-store";
 
 export const spendModule: LifeModule = {
@@ -23,5 +24,6 @@ export const spendModule: LifeModule = {
       summaryStore.hydrate(),
       actionLogStore.hydrate(),
       salaryLogStore.hydrate(),
+      steamWishlistStore.hydrate(),
     ]).then(() => undefined),
 };

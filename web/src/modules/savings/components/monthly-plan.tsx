@@ -18,7 +18,8 @@ import { sameJson } from "@/lib/merge";
 import { nowInTimeZone } from "@/lib/timezone";
 import { useAppData } from "@/modules/spend/hooks/useFinance";
 import { spendStore } from "@/modules/spend/lib/store";
-import { estimateBills } from "@/modules/subscriptions/lib/fx.functions";
+import { getCachedBillRates } from "@/modules/subscriptions/lib/use-estimates";
+import { applyBillRates } from "@/modules/subscriptions/lib/rates";
 import { subscriptionsStore } from "@/modules/subscriptions/lib/store";
 import type { PlannerState } from "../hooks/use-planner-state";
 import { projectSavings, retirementProjectionInput } from "../lib/calc";
@@ -117,9 +118,8 @@ export function MonthlySavingsPlan({ state }: { state: PlannerState }) {
 
 async function prepareRecommendation(futureSalary?: number, cycleId?: string) {
   const originalBills = subscriptionsStore.get();
-  const estimatedBills = originalBills.bills.some((bill) => !bill.paused && bill.currency && bill.currency !== "MNT")
-    ? await estimateBills({ data: originalBills }).catch(() => originalBills)
-    : originalBills;
+  const rates = originalBills.bills.some((bill) => !bill.paused && bill.currency && bill.currency !== "MNT")
+    ? await getCachedBillRates() : null;
 
   function readBasis() {
     const settings = getPlannerSnapshot();
@@ -127,7 +127,7 @@ async function prepareRecommendation(futureSalary?: number, cycleId?: string) {
     const input = savingsRecommendationInput(
       settings,
       spendStore.get(),
-      sameJson(bills, originalBills) ? estimatedBills : bills,
+      rates ? applyBillRates(bills, rates) : bills,
       nowInTimeZone(settings.interestAccrualRules.timezone),
       futureSalary,
     );

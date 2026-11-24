@@ -1,15 +1,13 @@
-import { projectSubscriptions } from "./projection";
+import { loadBillRates } from "./projection";
 import { createServerFn } from "@tanstack/react-start";
 import { authMiddleware } from "@/lib/auth-middleware";
-import { normalizeSubscriptionsData, type SubscriptionsData } from "./types";
 import { exchangeRateService } from "@/lib/fx/repository";
 import { calendarDateInTimeZone, DEFAULT_TIME_ZONE } from "@/lib/timezone";
 import { appendActionLogs } from "@/modules/spend/lib/action-log-blob";
 import { fxRefreshActionLog } from "@/modules/spend/lib/action-log";
-export const estimateBills = createServerFn({ method: "POST" })
+export const getBillRates = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
-  .validator((data: SubscriptionsData) => normalizeSubscriptionsData(data))
-  .handler(async ({ data }) => projectSubscriptions(data));
+  .handler(() => loadBillRates());
 
 async function logFxRefresh(entry: ReturnType<typeof fxRefreshActionLog>) {
   try {
@@ -34,7 +32,7 @@ export const refreshExchangeRates = createServerFn({ method: "POST" })
           detail: `${rates.length} TDB non-cash rates refreshed for ${calendarDate}.`,
         }),
       );
-      return { ok: true as const };
+      return { ok: true as const, rates: await loadBillRates(now) };
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
       const detail = `Manual FX refresh for ${calendarDate} failed: ${reason}. Last valid rates were retained.`;

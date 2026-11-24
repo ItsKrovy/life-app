@@ -33,6 +33,7 @@ class LifeRepository(
     private val cache: SnapshotCache,
     private val notifier: ExpenseNotifier,
     private val billReminders: life.android.notify.BillReminders,
+    private val steamReminders: life.android.notify.SteamReminders,
     private val smsSubmitter: SmsSubmitter,
     private val smsInbox: SmsInbox = SmsInbox(appContext),
     private val io: CoroutineDispatcher = Dispatchers.IO,
@@ -113,6 +114,7 @@ class LifeRepository(
             val cached = cache.load()
             if (cached != null) {
                 billReminders.reconcile(cached)
+                steamReminders.reconcile(cached.steamWishlist)
                 knownIds = cached.allExpenseIds()
                 knownSmsKeys = cached.smsKeys()
                 _state.value = LifeState.Ready(snapshot = cached, fromCache = true, live = liveStatus(cached))
@@ -193,7 +195,9 @@ class LifeRepository(
             if (!secrets.hasSecret()) return@launch
             // A first launch without a cache already fetched during boot.
             if (startupInProgress && (_state.value as? LifeState.Ready)?.fromCache == false) return@launch
-            billReminders.reconcile(_state.value.snapshotOrNull() ?: cache.load())
+            val snapshot = _state.value.snapshotOrNull() ?: cache.load()
+            billReminders.reconcile(snapshot)
+            steamReminders.reconcile(snapshot?.steamWishlist)
             // Share one recovery pass with a simultaneous Pusher re-subscription.
             documentSync.reconnect()
         }
@@ -207,6 +211,7 @@ class LifeRepository(
     fun clearSecret() {
         onCredentialsCleared()
         billReminders.clear()
+        steamReminders.clear()
         RefreshWorker.cancel(appContext)
         secrets.clear()
         cache.clear()
@@ -265,6 +270,7 @@ class LifeRepository(
                 if (result.unauthorized) {
                     onCredentialsCleared()
                     billReminders.cancel()
+                    steamReminders.cancel()
                     _state.value = LifeState.UnlockFailed("Wrong secret", wrongSecret = true)
                     false
                 } else {
@@ -344,6 +350,7 @@ class LifeRepository(
         }
         val merged = applied.snapshot
         billReminders.reconcile(merged)
+        if (!fromPusher) steamReminders.reconcile(merged.steamWishlist)
         if (!fromPusher && !fromCache) onFastingSnapshot(merged.fasting)
         connectPusher(merged.realtime)
         runCatching { notifier.updateListen(merged, applied.live) }

@@ -73,6 +73,8 @@ class LifeViewModel(private val container: AppContainer) : ViewModel() {
 
     private val _tab = MutableStateFlow("home")
     val tab: StateFlow<String> = _tab.asStateFlow()
+    private val _openSteamWishlist = MutableStateFlow(false)
+    val openSteamWishlist = _openSteamWishlist.asStateFlow()
     private var lastUtilityTab = "korean"
 
     private val _dark = MutableStateFlow(container.prefs.darkTheme)
@@ -104,6 +106,13 @@ class LifeViewModel(private val container: AppContainer) : ViewModel() {
         if (id in listOf("korean", "fasting", "movies")) lastUtilityTab = id
         _tab.value = if (id == "utility") lastUtilityTab else id
     }
+
+    fun showSteamWishlist() {
+        _openSteamWishlist.value = true
+        openTab("spend")
+    }
+
+    fun steamWishlistOpened() { _openSteamWishlist.value = false }
 
     fun setDark(enabled: Boolean) {
         container.prefs.darkTheme = enabled

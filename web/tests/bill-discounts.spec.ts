@@ -9,6 +9,7 @@ test("a temporary bill discount saves, reloads, expires on the next cycle, and s
   await context.addCookies([{ name: "life_session",
     value: createHash("sha256").update("mnt-session-v1:fixture-password").digest("hex"),
     url: "http://127.0.0.1:3102", httpOnly: true }]);
+  let rateReads = 0;
   let cloud = normalizeSubscriptionsData({ updatedAt: "2026-11-09T00:00:00Z", bills: [{
     id: "internet", name: "Internet", amount: 50000, currency: "MNT", category: "Internet & phone",
     frequency: "monthly", nextDue: "2026-11-09", anchorDay: 9, paused: false, autopay: false, notes: "",
@@ -19,7 +20,13 @@ test("a temporary bill discount saves, reloads, expires on the next cycle, and s
     const payload = route.request().postData() ?? url.searchParams.get("payload");
     const request = payload ? fromJSON(JSON.parse(payload)) as { data: { pathname?: string; value?: SubscriptionsData } } : null;
     let result: unknown;
-    if (name.includes("estimateBills")) result = { ...cloud, fxStatus: { lastSuccessfulRefreshAt: "2026-11-09T00:00:00Z", isStale: false, staleDays: 0, incomeRate: null } };
+    if (name.includes("getBillRates")) {
+      rateReads++;
+      result = { retrievedAt: `2026-11-${rateReads === 1 ? "09" : "10"}T04:00:00Z`, rates: [{
+        baseCurrency: "USD", quoteCurrency: "MNT", provider: "tdb", rate: "3600",
+        rateType: "non_cash_sell", rateDate: "2026-11-09", fetchedAt: "2026-11-09T00:00:00Z",
+      }], dailyChanges: [], incomeRate: null };
+    }
     else if (!name.includes("/lib/blob.functions")) { await route.continue(); return; }
     else if (name.includes("getStorageStatus")) {
       const service = { configured: true, connected: true };
@@ -79,5 +86,17 @@ test("a temporary bill discount saves, reloads, expires on the next cycle, and s
   await dialog.getByRole("button", { name: "Save bill", exact: true }).click();
   await page.clock.runFor(1500);
   await expect.poll(() => cloud.bills[0].discount).toBeUndefined();
+  await page.getByRole("button", { name: "Edit Internet", exact: true }).click();
+  dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Currency · estimates in MNT").selectOption("USD");
+  await dialog.getByLabel("Original amount").fill("14.99");
+  await dialog.getByRole("button", { name: "Save bill", exact: true }).click();
+  await expect(page.locator("article").filter({ hasText: "Internet" })).toContainText("53,964");
+  await page.reload();
+  await expect(page.locator("article").filter({ hasText: "Internet" })).toContainText("53,964");
+  expect(rateReads).toBe(1);
+  await page.clock.setSystemTime(new Date("2026-11-10T04:00:00Z"));
+  await page.reload();
+  await expect.poll(() => rateReads).toBe(2);
   expect(errors).toEqual([]);
 });

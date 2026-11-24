@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { expect, test, type BrowserContext } from '@playwright/test'
 import { fromJSON, toCrossJSON } from 'seroval'
 import { normalizeAppData } from '../src/modules/spend/lib/appData'
+import { emptySteamWishlist, type SteamWishChange } from '../src/modules/spend/lib/steam-wishlist'
 import { createDefaultAppData, type AppData } from '../src/modules/spend/types'
 
 test.use({ timezoneId: 'Asia/Ulaanbaatar' })
@@ -22,23 +23,43 @@ async function wishlistFixture(context: BrowserContext) {
     ],
   })
   const writes: AppData[] = []
+  let steam = emptySteamWishlist()
+  let steamActions = 0
   await context.route('**/_serverFn/**', async route => {
     const url = new URL(route.request().url())
     const name = Buffer.from(url.pathname.split('/').pop()!, 'base64url').toString()
-    if (!name.includes('/lib/blob.functions')) { await route.continue(); return }
     const payload = route.request().postData() ?? url.searchParams.get('payload')
     const request = payload ? fromJSON(JSON.parse(payload)) as {
       data: { pathname?: string; value?: AppData }
     } : null
     let result: unknown
-    if (name.includes('getStorageStatus')) {
+    if (name.includes('updateSteamWish')) {
+      const change = request!.data as unknown as SteamWishChange
+      steamActions++
+      steam = { updatedAt: `2026-10-24T04:00:0${steamActions}.000Z`, items:
+        change.action === 'add' ? [...steam.items, {
+          id: change.id, name: change.name || 'Red Dead Redemption', appId: change.appId,
+          manualSale: null, steamSale: null, checkedAt: null,
+        }] : change.action === 'discount' ? steam.items.map(item =>
+          item.id === change.id ? { ...item, manualSale: change.sale } : item)
+          : steam.items.filter(item => item.id !== change.id),
+      }
+      result = { ok: true }
+    } else if (name.includes('getBillRates')) {
+      result = { retrievedAt: '2026-10-24T04:00:00.000Z', rates: [{
+        baseCurrency: 'USD', quoteCurrency: 'MNT', provider: 'tdb', rate: '3600',
+        rateType: 'non_cash_sell', rateDate: '2026-10-24', fetchedAt: '2026-10-24T00:00:00Z',
+      }], dailyChanges: [], incomeRate: null }
+    } else if (!name.includes('/lib/blob.functions')) { await route.continue(); return }
+    else if (name.includes('getStorageStatus')) {
       const service = { configured: true, connected: true }
       result = { blob: service, supabase: service, coordinator: service }
     } else if (name.includes('getBlobStatus')) result = { configured: true, connected: true }
     else if (name.includes('loadPlannerStateFromBlob')) result = { ok: true, envelope: null }
     else if (name.includes('loadJsonBlob')) result = {
       ok: true,
-      envelope: request?.data.pathname === 'spend/data.json' ? { updatedAt: cloud.updatedAt, data: cloud } : null,
+      envelope: request?.data.pathname === 'spend/data.json' ? { updatedAt: cloud.updatedAt, data: cloud }
+        : request?.data.pathname === 'spend/steam-wishlist.json' && steam.updatedAt ? { updatedAt: steam.updatedAt, data: steam } : null,
     }
     else if (name.includes('saveJsonBlob')) {
       const value = structuredClone(request!.data.value!)
@@ -77,7 +98,8 @@ test('priority changes tracking, persists, clears with keyboard, and refreshes f
   await expect.poll(() => fixture.cloud().wishes.find(w => w.id === 'newer')?.priority).toBe(true)
   await page.reload()
   await expect(tracked).toHaveText('Important monitor')
-  await page.goto('/spend/settings')
+  await page.goto('/spend/wishlist')
+  await page.getByRole('tab', { name: 'Savings goals', exact: true }).click()
   const goals = page.getByRole('list', { name: 'Wishlist goals' }).getByRole('listitem')
   await expect(goals.first()).toContainText('Important monitor')
   const toggle = page.getByRole('checkbox', { name: 'Prioritize Important monitor', exact: true })
@@ -104,7 +126,8 @@ test('priority creation and completion work on small screens', async ({ page, co
   const fixture = await wishlistFixture(context)
   await page.clock.install({ time: new Date('2026-10-24T04:00:00.000Z') })
   await page.setViewportSize({ width: 320, height: 844 })
-  await page.goto('/spend/settings')
+  await page.goto('/spend/wishlist')
+  await page.getByRole('tab', { name: 'Savings goals', exact: true }).click()
   await page.getByLabel('What are you saving for?').fill('Urgent keyboard')
   await page.getByLabel('Amount (MNT)', { exact: true }).fill('800000')
   await page.getByRole('checkbox', { name: 'Make this a priority', exact: true }).check()
@@ -116,7 +139,7 @@ test('priority creation and completion work on small screens', async ({ page, co
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   }
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.screenshot({ path: '/tmp/life-wishlist-priority-settings.png', fullPage: true })
+  await page.screenshot({ path: '/tmp/life-wishlist-priority-goals.png', fullPage: true })
   await page.goto('/spend')
   await expect(page.locator('.wish-card h2')).toHaveText('Urgent keyboard')
   await page.screenshot({ path: '/tmp/life-wishlist-priority-dashboard.png', fullPage: true })
@@ -126,4 +149,44 @@ test('priority creation and completion work on small screens', async ({ page, co
   await expect.poll(() => fixture.cloud().wishes.find(w => w.name === 'Urgent keyboard')?.boughtAt).toBeTruthy()
   await page.reload()
   await expect(page.locator('.wish-card h2')).toHaveText('Cable')
+})
+
+
+test('Steam wishlist saves a game without a deadline, then edits and clears a manual sale', async ({ page, context }) => {
+  await wishlistFixture(context)
+  await page.clock.install({ time: new Date('2026-10-24T04:00:00.000Z') })
+  await page.setViewportSize({ width: 320, height: 844 })
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  await page.goto('/spend')
+  await page.getByRole('navigation', { name: 'Spending' }).getByRole('link', { name: 'Wishlist' }).click()
+  await expect(page.getByRole('tab', { name: 'Steam', selected: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Add game' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Steam store link or app ID').fill('https://store.steampowered.com/app/2668510/')
+  await dialog.getByRole('button', { name: 'Add game' }).click()
+  const game = page.getByRole('listitem').filter({ hasText: 'Red Dead Redemption' })
+  await expect(game.getByText('Waiting for Steam check')).toBeVisible()
+  await page.reload()
+  await game.getByRole('button', { name: 'Add discount' }).click()
+  await dialog.getByLabel('Discount (%)').fill('75')
+  await dialog.getByLabel('Sale price (USD)').fill('14.99')
+  await dialog.getByLabel('Last day of sale (Ulaanbaatar)').fill('2026-10-30')
+  await dialog.getByRole('button', { name: 'Save discount' }).click()
+  await expect(game).toContainText('$14.99 USD')
+  await expect(game).toContainText('53,964₮')
+  await expect(game).toContainText('6 days left')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await page.getByRole('button', { name: 'Use light theme' }).click()
+  await expect(game).toContainText('53,964₮')
+  await page.clock.setSystemTime(new Date('2026-10-31T01:00:00.000Z'))
+  await page.clock.runFor(60_100)
+  await expect(game.getByText('Waiting for Steam check')).toBeVisible()
+  await game.getByRole('button', { name: 'Edit discount' }).click()
+  await dialog.getByRole('button', { name: 'Clear manual discount' }).click()
+  await expect(game.getByRole('button', { name: 'Add discount' })).toBeVisible()
+  await game.getByRole('button', { name: 'Remove Red Dead Redemption' }).click()
+  await dialog.getByRole('button', { name: 'Remove game' }).click()
+  await expect(page.getByText('Your Steam wishlist is empty.')).toBeVisible()
+  expect(errors).toEqual([])
 })

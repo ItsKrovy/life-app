@@ -10,6 +10,7 @@ import {
 import { ArrowDown, ArrowUp, Info, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { refreshExchangeRates } from "./lib/fx.functions";
+import { cacheBillRates } from "./lib/use-estimates";
 
 const changeNumber = new Intl.NumberFormat("en-US", {
   maximumFractionDigits: 4,
@@ -44,7 +45,7 @@ export function FxWarning({ status }: { status?: FxStatus }) {
         setError(result.error);
         return;
       }
-      window.location.reload();
+      cacheBillRates(result.rates);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Refresh failed");
     } finally {

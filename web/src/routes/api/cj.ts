@@ -10,6 +10,7 @@ import { cronActionLog, liveCycleId } from "@/modules/spend/lib/action-log";
 import { appendActionLogs } from "@/modules/spend/lib/action-log-blob";
 import { buildLifetimeCache } from "@/modules/spend/lib/lifetime-cache";
 import { loadSpendData, saveDailyBankBalance } from "@/modules/spend/lib/spend-blob";
+import { checkSteamWishlist } from "@/modules/spend/lib/steam-wishlist.server";
 import { saveLifetimeCache } from "@/modules/spend/lib/summary-blob";
 import { accrueSavedPlannerInterest } from "@/modules/savings/lib/planner-blob";
 import { completedBankDate } from "@/modules/savings/lib/nightly-interest";
@@ -62,6 +63,7 @@ async function runCron(instant = new Date()) {
   let cleanupError: string | null = null;
   let savingsError: string | null = null;
   let balanceError: string | null = null;
+  let steamError: string | null = null;
   let balanceStatus: string | null = null;
   let deletedRateCount = 0;
   let retentionCutoff: string | null = null;
@@ -78,6 +80,12 @@ async function runCron(instant = new Date()) {
       error,
     );
   }
+  // Publish wishlist updates after the morning rates are saved for Android.
+  const steamCheck = checkSteamWishlist(instant).catch((error: unknown) => {
+    steamError = `Steam wishlist check failed: ${error instanceof Error ? error.message : String(error)}.`;
+    console.error("Steam wishlist check failed", error);
+    return null;
+  });
   try {
     const cleanup = await deleteExpiredExchangeRates(rateDate);
     deletedRateCount = cleanup.deletedCount;
@@ -100,6 +108,8 @@ async function runCron(instant = new Date()) {
     balanceError = `Daily bank balance for ${interestDate} failed: ${error instanceof Error ? error.message : String(error)}.`;
     console.error("Saving daily bank balance failed", error);
   }
+  const steam = await steamCheck;
+  if (steam?.unavailable) steamError = `Steam did not return ${steam.unavailable} wishlist game(s). Previous offers were retained.`;
   try {
     const spend = await loadSpendData();
     const cache = buildLifetimeCache(spend, instant, DEFAULT_TIME_ZONE);
@@ -107,7 +117,7 @@ async function runCron(instant = new Date()) {
     const earnedCount = cache.summary.achievements.filter(
       (a) => a.earned,
     ).length;
-    const maintenanceErrors = [fxError, cleanupError, savingsError, balanceError].filter(Boolean);
+    const maintenanceErrors = [fxError, cleanupError, savingsError, balanceError, steamError].filter(Boolean);
     const cleanupDetail = cleanupError
       ? null
       : `${deletedRateCount} exchange-rate row${deletedRateCount === 1 ? "" : "s"} older than ${retentionCutoff} deleted`;
@@ -120,7 +130,7 @@ async function runCron(instant = new Date()) {
         outcome: failed ? "failed" : "ok",
         detail: failed
           ? `${maintenanceErrors.join(" ")} Morning summary was still updated${cleanupDetail ? `; ${cleanupDetail}` : ""}.`
-          : `${earnedCount} achievements earned; FX refreshed; ${cleanupDetail}; savings interest ${savingsInterest?.status ?? "unavailable"}; bank balance ${balanceStatus}`,
+          : `${earnedCount} achievements earned; FX refreshed; ${cleanupDetail}; savings interest ${savingsInterest?.status ?? "unavailable"}; bank balance ${balanceStatus}; Steam wishlist checked ${steam?.checked ?? 0}`,
         title:
           fxError && cleanupError
             ? "Morning exchange-rate maintenance failed"
@@ -145,6 +155,8 @@ async function runCron(instant = new Date()) {
         balanceError,
         balanceStatus,
         balanceDate: interestDate,
+        steam,
+        steamError,
         deletedRateCount,
         retentionCutoff,
         updatedAt,

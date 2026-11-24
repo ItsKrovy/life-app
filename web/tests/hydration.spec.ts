@@ -21,7 +21,7 @@ test("home hydrates with a different browser clock and updates at local midnight
     } else if (name.includes("getBlobStatus")) {
       result = { configured: false, connected: false };
     } else if (name.includes("/subscriptions/lib/fx.functions")) {
-      result = { version: 1, updatedAt: "", bills: [], payments: [] };
+      result = { retrievedAt: new Date().toISOString(), rates: [], dailyChanges: [], incomeRate: null };
     } else {
       await route.continue();
       return;

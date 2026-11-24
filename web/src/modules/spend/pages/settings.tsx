@@ -16,7 +16,6 @@ import { CategorySettings } from '../components/CategorySettings'
 import { RefreshBalanceButton } from '../components/RefreshBalanceButton'
 import { DailyDefaultForm, RevenueForm } from '../components/RevenueForm'
 import { SpendToggles } from '../components/SpendToggles'
-import { WishManager } from '../components/WishManager'
 import {
   useBudget,
   useClearAllData,
@@ -24,7 +23,6 @@ import {
   useExpenses,
   useLoans,
   useRevenue,
-  useWishes,
   useSetBudget,
   useSetPaydayKeep,
   useSettings,
@@ -36,7 +34,6 @@ import { exportData, importData } from '../lib/storage'
 import { formatMoney } from '../lib/format'
 import { survivalWithBillHold } from '../lib/bill-hold'
 import { latestRevenue } from '../lib/revenue'
-import { confidentSpendBuffer, spendingPlanDaily } from '../lib/stats'
 import { DEFAULT_CURRENCY, DEFAULT_PAYDAY } from '../types'
 
 const CURRENCIES = ['MNT', 'USD', 'EUR', 'GBP', 'CAD', 'AUD', 'JPY', 'INR', 'CHF']
@@ -47,7 +44,6 @@ export function SettingsPage() {
   const { data: revenueConfig } = useRevenue()
   const { data: expenses = [] } = useExpenses()
   const { data: loans = [] } = useLoans()
-  const { data: wishes = [] } = useWishes()
   const setBudget = useSetBudget()
   const setPaydayKeep = useSetPaydayKeep()
   const updateSettings = useUpdateSettings()
@@ -170,19 +166,6 @@ export function SettingsPage() {
     new Date(),
     subscriptions,
   )
-  const resolvedDaily = survival.status === 'active'
-    ? Math.max(0, survival.dailySurvival)
-    : Math.max(0, budget?.dailyLimit ?? 0)
-  const leftoverBuffer = survival.awaitingBalance
-    ? null
-    : confidentSpendBuffer(survival, expenses, spendingPlanDaily(survival, resolvedDaily))
-  const leftover = leftoverBuffer?.amount
-  const leftoverDailyPlan =
-    leftoverBuffer && leftoverBuffer.dailyPlan > 0
-      ? leftoverBuffer.dailyPlan
-      : resolvedDaily > 0
-        ? resolvedDaily
-        : undefined
 
   return (
     <div className="page">
@@ -412,18 +395,6 @@ export function SettingsPage() {
             loans={loans}
             currency={currentCurrency}
             dailyPace={currentDaily > 0 ? currentDaily : undefined}
-            onMessage={setMessage}
-          />
-        </section>
-
-        <section className="card">
-          <h2>Saving for</h2>
-          <WishManager
-            wishes={wishes}
-            currency={currentCurrency}
-            paused={pendingLoans.length > 0}
-            leftover={leftover}
-            dailyPlan={leftoverDailyPlan}
             onMessage={setMessage}
           />
         </section>

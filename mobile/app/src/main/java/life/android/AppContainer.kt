@@ -25,6 +25,7 @@ class AppContainer(context: Context) {
     val smsSubmitter = SmsSubmitter()
     val notifier = ExpenseNotifier(app, prefs, fastingSnapshot = { fastingReminders.currentStatus })
     val billReminders = life.android.notify.BillReminders(app, prefs)
+    val steamReminders = life.android.notify.SteamReminders(app)
     val repository = LifeRepository(
         onFastingSnapshot = { snapshot ->
             if (!fasting.state.value.pending) fastingReminders.reconcile(snapshot)
@@ -36,6 +37,7 @@ class AppContainer(context: Context) {
         cache = cache,
         notifier = notifier,
         billReminders = billReminders,
+        steamReminders = steamReminders,
         smsSubmitter = smsSubmitter,
         onCredentialsCleared = { korean.clear(); movies.clear(); fasting.clear(); desktop.clear() },
         onDocumentRefresh = { paths ->

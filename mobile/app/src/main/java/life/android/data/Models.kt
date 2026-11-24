@@ -21,6 +21,7 @@ data class MobileSnapshot(
     val heater: HeaterSchedule? = null,
     val fasting: life.android.fasting.FastingSnapshot? = null,
     val salaryLogs: SalaryLogsSnapshot? = null,
+    val steamWishlist: SteamWishlist? = null,
 )
 
 @Serializable

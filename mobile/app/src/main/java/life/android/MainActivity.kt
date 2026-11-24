@@ -54,6 +54,7 @@ class MainActivity : ComponentActivity() {
         when (intent?.getStringExtra("open")) {
             "activity" -> vm.openTab("activity")
             "spend" -> vm.openTab("spend")
+            "wishlist" -> vm.showSteamWishlist()
             "korean" -> vm.openKorean()
             "fasting" -> vm.openTab("fasting")
         }

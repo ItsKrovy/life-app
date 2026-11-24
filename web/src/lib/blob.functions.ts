@@ -18,7 +18,7 @@ import {
   normalizePlannerSettings,
   type PlannerSettings,
 } from "@/modules/savings/lib/defaults";
-import { SPEND_BLOB_PATH, SPEND_LOGS_PATH } from "@/modules/spend/lib/paths";
+import { SPEND_BLOB_PATH, SPEND_LOGS_PATH, SPEND_STEAM_WISHLIST_PATH } from "@/modules/spend/lib/paths";
 import { SALARY_LOGS_PATH } from "@/modules/spend/lib/salary-logs";
 import { AI_DATA_PATH } from "@/modules/ai/lib/types";
 import { isAuthEnabled } from "./auth";
@@ -384,6 +384,7 @@ export const saveJsonBlob = createServerFn({
       }
       try {
         if (data.pathname === AI_DATA_PATH) throw new Error("Finance overviews are saved by the report service");
+        if (data.pathname === SPEND_STEAM_WISHLIST_PATH) throw new Error("Use wishlist actions to update Steam games");
         if (data.pathname === "fasting/data.json" && !coordinatorEnabled()) throw new Error("Fasting requires the updated storage coordinator. Update the backend before starting.");
         if (!DOCUMENT_PATHS.has(data.pathname)) throw new Error("Unregistered document path");
         if (coordinatorEnabled()) {

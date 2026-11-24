@@ -1,80 +1,96 @@
 import { subscribeSyncComplete } from "@/lib/sync-registry";
-import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
-import { estimateBills } from "./fx.functions";
+import { calendarDateInTimeZone, DEFAULT_TIME_ZONE, nowInTimeZone } from "@/lib/timezone";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
+import { getBillRates } from "./fx.functions";
+import { applyBillRates, billRatesAreFresh, type BillRates } from "./rates";
 import { subscriptionsStore } from "./store";
 import type { SubscriptionsData } from "./types";
 
-type Entry = {
-  value: SubscriptionsData | null;
-  updatedAt: number;
-  pending: Promise<void> | null;
-  listeners: Set<() => void>;
+const cacheKey = "life:bill-rates-v1";
+const listeners = new Set<() => void>();
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
 };
-// Share estimates across the home card, bills page, and spending dashboard.
-// Weak keys release obsolete versions after bill edits.
-const entries = new WeakMap<SubscriptionsData, Entry>();
-const cacheKey = "life:bill-estimates-v2";
-function entryFor(data: SubscriptionsData): Entry {
-  let entry = entries.get(data);
-  if (!entry) {
-    let value: SubscriptionsData | null = null;
-    if (typeof window !== "undefined") {
-      try {
-        const saved = JSON.parse(localStorage.getItem(cacheKey) ?? "null");
-        if (saved?.input === JSON.stringify(data)) value = saved.value;
-      } catch { /* Cache unavailable. */ }
-    }
-    entry = { value, updatedAt: 0, pending: null, listeners: new Set() };
-    entries.set(data, entry);
-  }
-  return entry;
+const serverSnapshot = () => null;
+let snapshot: { rates: BillRates | null } | null = null;
+const getSnapshot = () => snapshot;
+let pending: Promise<void> | null = null;
+let failedAt = 0;
+
+function publish(rates: BillRates | null) {
+  snapshot = { rates };
+  listeners.forEach((listener) => listener());
 }
 
-function refresh(data: SubscriptionsData, entry: Entry) {
-  if (entry.pending || Date.now() - entry.updatedAt < 60_000) return;
-  entry.pending = estimateBills({ data })
-    .then((value) => {
-      entry.value = value;
-      try { localStorage.setItem(cacheKey, JSON.stringify({ input: JSON.stringify(data), value })); }
-      catch { /* Storage may be full. */ }
+function readCache(): BillRates | null {
+  try {
+    const saved = JSON.parse(localStorage.getItem(cacheKey) ?? "null") as BillRates | null;
+    return saved && Number.isFinite(Date.parse(saved.retrievedAt)) &&
+      Array.isArray(saved.rates) && saved.rates.every((rate) => rate && typeof rate.baseCurrency === "string") &&
+      Array.isArray(saved.dailyChanges) && saved.dailyChanges.every((change) => change && typeof change.currency === "string") &&
+      "incomeRate" in saved
+      ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
+export function cacheBillRates(rates: BillRates) {
+  if (snapshot?.rates && Date.parse(snapshot.rates.retrievedAt) > Date.parse(rates.retrievedAt)) return;
+  failedAt = 0;
+  try { localStorage.setItem(cacheKey, JSON.stringify(rates)); }
+  catch { /* Keep the rate in memory if browser storage is unavailable. */ }
+  publish(rates);
+}
+
+function refreshRates() {
+  if (pending) return pending;
+  const saved = readCache();
+  if (saved && (!snapshot?.rates || saved.retrievedAt > snapshot.rates.retrievedAt)) publish(saved);
+  const now = new Date();
+  if ((snapshot?.rates && billRatesAreFresh(snapshot.rates, now)) ||
+    (failedAt && now.getTime() - failedAt < 60_000)) return;
+  pending = getBillRates()
+    .then((rates) => {
+      // An unavailable provider can return an empty table. Hold onto a previous rate.
+      if (!rates.rates.length) throw new Error("No saved exchange rates");
+      cacheBillRates(rates);
     })
     .catch(() => {
-      entry.value = {
-        ...(entry.value ?? data),
-        fxStatus: {
-          ...entry.value?.fxStatus,
-          lastSuccessfulRefreshAt: entry.value?.fxStatus?.lastSuccessfulRefreshAt ?? null,
-          isStale: true,
-          staleDays: entry.value?.fxStatus?.staleDays ?? 0,
-        },
-      };
+      failedAt = Date.now();
+      if (!snapshot) publish(null);
     })
-    .finally(() => {
-      entry.updatedAt = Date.now();
-      entry.pending = null;
-      entry.listeners.forEach((listener) => listener());
-    });
+    .finally(() => { pending = null; });
+  return pending;
 }
-const serverEstimate = () => null;
+
+export async function getCachedBillRates() {
+  await refreshRates();
+  return snapshot?.rates ?? null;
+}
+
+export function useBillRates(enabled = true) {
+  const value = useSyncExternalStore(subscribe, getSnapshot, serverSnapshot);
+  const now = new Date();
+  const day = calendarDateInTimeZone(DEFAULT_TIME_ZONE, now);
+  const afterCron = nowInTimeZone(DEFAULT_TIME_ZONE, now).getHours() >= 9;
+  useEffect(() => {
+    if (!enabled) return;
+    void refreshRates();
+    return subscribeSyncComplete(() => { void refreshRates(); });
+  }, [enabled, day, afterCron]);
+  return { rates: value?.rates ?? null, isLoading: !value };
+}
 
 export function useEstimates(data: SubscriptionsData) {
   const storage = useSyncExternalStore(subscriptionsStore.subscribeStorage, subscriptionsStore.getStorage, subscriptionsStore.getServerStorage);
-  const ready = storage.status !== "boot" && storage.status !== "loading";
-  const opened = useRef(false);
-  const entry = entryFor(data);
-  const subscribe = useCallback((listener: () => void) => {
-    entry.listeners.add(listener);
-    return () => { entry.listeners.delete(listener); };
-  }, [entry]);
-  const getSnapshot = useCallback(() => entry.value, [entry]);
-  const value = useSyncExternalStore(subscribe, getSnapshot, serverEstimate);
-  useEffect(() => {
-    if (!ready) return;
-    if (!opened.current) {
-      opened.current = true;
-      if (!entry.value || !entry.value.fxStatus || !("incomeRate" in entry.value.fxStatus)) refresh(data, entry);
-    }
-    return subscribeSyncComplete(() => refresh(data, entry));
-  }, [data, entry, ready]);
-  return { data: value ?? data, isLoading: !value };
+  const { rates, isLoading } = useBillRates(storage.status !== "boot" && storage.status !== "loading");
+  const day = calendarDateInTimeZone();
+  const projected = useMemo(() => {
+    if (rates) return applyBillRates(data, rates, day);
+    if (isLoading) return data;
+    return { ...data, fxStatus: { lastSuccessfulRefreshAt: null, isStale: true, staleDays: 0 } };
+  }, [data, rates, isLoading, day]);
+  return { data: projected, isLoading };
 }

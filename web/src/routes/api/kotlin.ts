@@ -19,6 +19,7 @@ import { salaryLogsSnapshot } from "@/modules/spend/lib/salary-log-blob";
 import { realtimePublicConfig } from "@/modules/spend/lib/realtime";
 import { ingestIncomingSms } from "@/modules/spend/lib/incoming-sms";
 import type { IncomingSms } from "@/modules/spend/lib/sms";
+import { loadSteamWishlist } from "@/modules/spend/lib/steam-wishlist.server";
 import { loadSpendData } from "@/modules/spend/lib/spend-blob";
 
 import { loadHeaterSchedule } from "@/modules/status/lib/blob";
@@ -63,7 +64,7 @@ async function snapshotResponse(request: Request) {
     const timeZone = requestTimeZone(request);
     const instant = new Date();
     const now = nowInTimeZone(timeZone, instant);
-    const [spend, savings, actionLog, subscriptions, heater, fasting, salaryLogs] =
+    const [spend, savings, actionLog, subscriptions, heater, fasting, salaryLogs, steamWishlist] =
       await Promise.all([
         loadSpendData(),
         loadPlannerSettings(),
@@ -72,6 +73,10 @@ async function snapshotResponse(request: Request) {
         loadHeaterSchedule(),
         fastingSnapshot(),
         salaryLogsSnapshot(),
+        loadSteamWishlist().catch((error: unknown) => {
+          console.error("Unable to load the Steam wishlist for mobile", error);
+          return null;
+        }),
       ]);
     const snapshot = buildMobileSnapshot({
       spend,
@@ -86,6 +91,10 @@ async function snapshotResponse(request: Request) {
       heater,
       fasting,
       salaryLogs,
+      steamWishlist: steamWishlist ? {
+        items: steamWishlist.items,
+        usdToMntRate: subscriptions.fxStatus?.rates?.find((rate) => rate.baseCurrency === "USD")?.rate ?? null,
+      } : undefined,
       timeZone,
       calendarDate: calendarDateInTimeZone(timeZone, instant),
       realtime: realtimePublicConfig(),

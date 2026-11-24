@@ -13,7 +13,7 @@ async function openHub(page: Page, context: BrowserContext) {
     const name = Buffer.from(new URL(route.request().url()).pathname.split("/").pop()!, "base64url").toString();
     const service = { configured: false, connected: false };
     let result: unknown;
-    if (name.includes("/subscriptions/lib/fx.functions")) result = { version: 1, updatedAt: "", bills: [], payments: [] };
+    if (name.includes("/subscriptions/lib/fx.functions")) result = { retrievedAt: new Date().toISOString(), rates: [], dailyChanges: [], incomeRate: null };
     else if (!name.includes("/lib/blob.functions")) return route.continue();
     else if (name.includes("getStorageStatus")) result = { blob: service, supabase: service, coordinator: service };
     else if (name.includes("getBlobStatus")) result = service;

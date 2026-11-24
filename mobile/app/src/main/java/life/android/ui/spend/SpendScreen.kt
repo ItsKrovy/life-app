@@ -31,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -48,6 +50,8 @@ import life.android.data.ForeseeDay
 import life.android.data.MobileSnapshot
 import life.android.data.Money
 import life.android.data.SpendSnapshot
+import life.android.data.SteamWishlist
+import java.time.Instant
 import life.android.data.Tone
 import life.android.data.findCategory
 import life.android.data.formatDay
@@ -81,11 +85,20 @@ fun SpendScreen(
     emailMessage: String = "",
     emailHasRequest: Boolean = false,
     onEmailOverview: () -> Unit = {},
+    baseUrl: String,
+    openSteamWishlist: Boolean = false,
+    onWishlistOpened: () -> Unit = {},
 ) {
     val spend = snapshot.spend
     val currency = snapshot.currency
     val colors = lifeColors
     var pane by rememberSaveable { mutableStateOf("overview") }
+    LaunchedEffect(openSteamWishlist) {
+        if (openSteamWishlist) {
+            pane = "wishlist"
+            onWishlistOpened()
+        }
+    }
     PullToRefreshBox(isRefreshing = refreshing, onRefresh = onRefresh) {
         Column(
             Modifier
@@ -110,7 +123,7 @@ fun SpendScreen(
             }
 
             SegmentedTabs(
-                items = listOf("overview" to "Overview", "plan" to "Plan", "insights" to "Insights"),
+                items = listOf("overview" to "Overview", "plan" to "Plan", "insights" to "Insights", "wishlist" to "Wishlist"),
                 selected = pane,
                 onSelect = { pane = it },
             )
@@ -254,6 +267,8 @@ fun SpendScreen(
                     }
                 }
 
+                "wishlist" -> SteamWishlistPane(snapshot.steamWishlist, baseUrl)
+
                 else -> {
                     LifeCard {
                         SectionLabel("Trend", "Last 14 days")
@@ -299,6 +314,38 @@ fun SpendScreen(
                 }
             }
             Spacer(Modifier.height(28.dp))
+        }
+    }
+}
+
+@Composable
+private fun SteamWishlistPane(wishlist: SteamWishlist?, baseUrl: String) {
+    val uri = LocalUriHandler.current
+    val colors = lifeColors
+    val now = Instant.now()
+    LifeCard {
+        SectionLabel("Steam")
+        if (wishlist?.items.isNullOrEmpty()) Muted("Your Steam wishlist is empty.")
+        TextButton(onClick = { uri.openUri(baseUrl.trimEnd('/') + "/spend/wishlist") }) {
+            Text("Manage wishlist on web", color = colors.accent)
+        }
+    }
+    wishlist?.items.orEmpty().forEach { item ->
+        LifeCard {
+            SectionLabel(item.name)
+            val sale = item.activeSale(now)
+            if (sale == null) {
+                Muted("No active discount")
+            } else {
+                val price = listOfNotNull(sale.usdPrice(), sale.mntPrice(wishlist?.usdToMntRate)).joinToString(" ≈ ")
+                Muted("${sale.percent}% off · $price")
+                Text(sale.countdown(now), color = colors.text, fontWeight = FontWeight.SemiBold)
+            }
+            item.appId?.let { appId ->
+                TextButton(onClick = { uri.openUri("https://store.steampowered.com/app/$appId/") }) {
+                    Text("Open Steam", color = colors.accent)
+                }
+            }
         }
     }
 }

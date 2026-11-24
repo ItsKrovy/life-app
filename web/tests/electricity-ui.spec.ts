@@ -19,7 +19,7 @@ test("link electricity SMS and preserve an arriving balance when saving an open 
     const input = payload ? fromJSON(JSON.parse(payload)) as { data: { pathname?: string; value?: SubscriptionsData } } : null;
     let result: unknown;
     if (name.includes("getRealtimeConfig")) result = null;
-    else if (name.includes("estimateBills")) result = input?.data;
+    else if (name.includes("getBillRates")) result = { retrievedAt: new Date().toISOString(), rates: [], dailyChanges: [], incomeRate: null };
     else if (name.includes("getStorageStatus")) {
       const service = { configured: true, connected: true };
       result = { blob: service, supabase: service, coordinator: service };

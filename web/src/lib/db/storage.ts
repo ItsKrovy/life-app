@@ -4,6 +4,7 @@ import { files, documents, documentStorageControl } from "./schema";
 import { ensureSchema, getDb, isDatabaseConfigured } from "./client";
 import { coordinatorEnabled, readCoordinated, commitCoordinated, RevisionConflict, type SaveContext } from "../coordinator-client";
 import type { Version } from "../storage-protocol";
+import { SPEND_STEAM_WISHLIST_PATH } from "@/modules/spend/lib/paths";
 import { SALARY_LOGS_PATH } from "@/modules/spend/lib/salary-logs";
 
 export { isDatabaseConfigured };
@@ -12,6 +13,7 @@ export function isDocumentPath(pathname: string): boolean {
   return (
     pathname === "state/planner.json" ||
     pathname === SALARY_LOGS_PATH ||
+    pathname === SPEND_STEAM_WISHLIST_PATH ||
     pathname.startsWith("state/") ||
     pathname.endsWith("/data.json") ||
     pathname.endsWith("/summary.json") ||

@@ -29,7 +29,7 @@ test('old pots and transfer receipts cannot restore self-tax prompts or accrue t
     let result: unknown
     if (name.includes('getStorageStatus')) result = { blob: service, supabase: service, coordinator: service }
     else if (name.includes('getBlobStatus')) result = service
-    else if (name.includes('/subscriptions/lib/fx.functions')) result = { version: 1, updatedAt: '', bills: [], payments: [] }
+    else if (name.includes('/subscriptions/lib/fx.functions')) result = { retrievedAt: new Date().toISOString(), rates: [], dailyChanges: [], incomeRate: null }
     else { await route.continue(); return }
     await route.fulfill({ status: 200, headers: { 'content-type': 'application/json', 'x-tss-serialized': 'true' },
       body: JSON.stringify(toCrossJSON({ result, error: undefined, context: {} })) })

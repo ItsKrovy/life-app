@@ -3,48 +3,41 @@ import {
   incomeExchangeRateService,
   loadDailyExchangeRateChanges,
 } from "@/lib/fx/repository";
-import { convert, fxStatus } from "@/lib/fx/calculations";
+import { currencies } from "@/lib/fx/types";
 import { calendarDateInTimeZone, DEFAULT_TIME_ZONE } from "@/lib/timezone";
+import { applyBillRates, billCurrencies, type BillRates } from "./rates";
 import type { SubscriptionsData } from "./types";
-export async function projectSubscriptions(
-  data: SubscriptionsData,
-): Promise<SubscriptionsData> {
-  const requested = [
-    ...new Set(
-      data.bills.map((b) => b.currency ?? "MNT").filter((c) => c !== "MNT"),
-    ),
-  ];
-  // USD also powers the salary estimate, regardless of bill currencies.
-  const statusCurrencies = [...new Set(["USD", ...requested])];
-  let rates: Awaited<ReturnType<typeof exchangeRateService.rates>> = [];
-  let dailyChanges: Awaited<
-    ReturnType<typeof loadDailyExchangeRateChanges>
-  > = [];
+
+export async function loadBillRates(now = new Date(), requested = ["USD"]): Promise<BillRates> {
+  const today = calendarDateInTimeZone(DEFAULT_TIME_ZONE, now);
+  const rates = await exchangeRateService.rates(requested, now);
+  const [dailyChanges, incomeRates] = await Promise.all([
+    loadDailyExchangeRateChanges(today, currencies.filter((currency) => currency !== "MNT")).catch((error: unknown) => {
+      console.error("Unable to read daily exchange-rate changes", error);
+      return [];
+    }),
+    incomeExchangeRateService.rates(["USD"], now).catch((error: unknown) => {
+      console.error("Unable to read income exchange rate", error);
+      return [];
+    }),
+  ]);
+  return {
+    retrievedAt: now.toISOString(),
+    rates,
+    dailyChanges,
+    incomeRate: incomeRates.find((rate) => rate.baseCurrency === "USD") ?? null,
+  };
+}
+
+export async function projectSubscriptions(data: SubscriptionsData): Promise<SubscriptionsData> {
+  const now = new Date();
+  const today = calendarDateInTimeZone(DEFAULT_TIME_ZONE, now);
   try {
-    rates = await exchangeRateService.rates(statusCurrencies);
-    dailyChanges = await loadDailyExchangeRateChanges(
-      calendarDateInTimeZone(DEFAULT_TIME_ZONE),
-      statusCurrencies,
-    );
+    return applyBillRates(data, await loadBillRates(now, billCurrencies(data)), today);
   } catch (error) {
     console.error("Unable to read saved exchange rates", error);
+    return applyBillRates(data, {
+      retrievedAt: now.toISOString(), rates: [], dailyChanges: [], incomeRate: null,
+    }, today);
   }
-  let incomeRate;
-  try {
-    incomeRate = (await incomeExchangeRateService.rates(["USD"])).find((r) => r.baseCurrency === "USD");
-  } catch (error) {
-    console.error("Unable to read income exchange rate", error);
-  }
-  return {
-    ...data,
-    fxStatus: { ...fxStatus(rates, statusCurrencies), dailyChanges, rates, incomeRate: incomeRate ?? null },
-    bills: data.bills.map((b) => {
-      const rate = rates.find((r) => r.baseCurrency === b.currency);
-      try {
-        return { ...b, conversion: rate ? convert(b.amount, rate) : undefined };
-      } catch {
-        return { ...b, conversion: undefined };
-      }
-    }),
-  };
 }
