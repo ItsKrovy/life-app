@@ -25,7 +25,7 @@ internal sealed class TransactionRow
     public bool BankOnly { get; } = bankOnly;
     public string Date { get; private set; } = "";
     public string Amount { get; private set; } = "";
-    public bool IsCredit => bankDetail == "Bank credit";
+    public bool IsCredit => bankDetail == "Банкны орлого";
     public string DirectionIcon => IsCredit ? "↙" : "↗";
     public string Description
     {
@@ -36,9 +36,9 @@ internal sealed class TransactionRow
                 string.Equals(note, Label(current.Category), StringComparison.OrdinalIgnoreCase) ? "" : note;
         }
     }
-    public string Title => Description.Length > 0 ? Description : bankDetail.Length > 0 ? bankDetail : "Expense";
+    public string Title => Description.Length > 0 ? Description : bankDetail.Length > 0 ? bankDetail : "Зарлага";
     public string Context => Description.Length > 0 && bankDetail.Length > 0 ? $"{Date}  ·  {bankDetail}" : Date;
-    public string CategoryLabel => IsCredit ? "Income" : Label(SelectedCategory);
+    public string CategoryLabel => IsCredit ? "Орлого" : Label(SelectedCategory);
     public Category[] Options => options;
     public bool HasPicker => current.CategoryEditable && confirmedCategory is not null && options.Length > 0;
     public bool CanPick => HasPicker && pending is null && (status.Length == 0 || session.ReadsApplied >= refreshAfter);
@@ -92,7 +92,7 @@ internal sealed class TransactionRow
             return;
 
         saving = true;
-        status = "Saving…";
+        status = "Хадгалж байна…";
         UpdateCategoryDisplay();
         var refresh = false;
         try
@@ -118,7 +118,7 @@ internal sealed class TransactionRow
         {
             if (!cancellation.IsCancellationRequested)
                 status = error is LifeApiException { Unauthorized: true }
-                    ? "Connection unauthorized." : "Category save could not be confirmed.";
+                    ? "Холбох эрхгүй байна." : "Ангилал хадгалагдсан эсэхийг баталгаажуулж чадсангүй.";
         }
         finally
         {
@@ -134,7 +134,7 @@ internal sealed class TransactionRow
         }
     }
 
-    private string Label(string? id) => categories.FirstOrDefault(option => option.Id == id)?.Label ?? id ?? "Uncategorized";
+    private string Label(string? id) => categories.FirstOrDefault(option => option.Id == id)?.Label ?? id ?? "Ангилалгүй";
 
     private void UpdateCategoryDisplay()
     {

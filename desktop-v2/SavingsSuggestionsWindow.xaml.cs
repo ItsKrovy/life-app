@@ -72,7 +72,7 @@ public partial class SavingsSuggestionsWindow : Window
             if (!decimal.TryParse(Salary.Text, NumberStyles.Number, CultureInfo.CurrentCulture, out var amount)
                 || amount is <= 0 or > 1_000_000_000_000m || Math.Round(amount, 2) != amount)
             {
-                state.Status = "Enter a take-home salary greater than zero, with up to two decimal places.";
+                state.Status = "Тэгээс их, бутархайн 2 хүртэл оронтой цэвэр цалин оруулна уу.";
                 UpdateView();
                 Salary.Focus();
                 return;
@@ -82,7 +82,7 @@ public partial class SavingsSuggestionsWindow : Window
         state.Preview = null;
         state.RetrySave = false;
         generating = true;
-        state.Status = "Preparing your suggestion…";
+        state.Status = "Зөвлөмж боловсруулж байна…";
         UpdateView();
         try
         {
@@ -90,14 +90,14 @@ public partial class SavingsSuggestionsWindow : Window
             if (closed) return;
             var preview = result.Recommendation.Deserialize<SavingsPlan>(LifeJson.Options);
             if (preview?.Allocations is not { Length: > 0 })
-                throw new LifeApiException("The server did not return a complete savings recommendation.");
+                throw new LifeApiException("Серверээс хадгаламжийн бүрэн зөвлөмж ирсэнгүй.");
             state.Preview = new(result, preview, Guid.NewGuid().ToString("N"));
             state.Status = "";
         }
         catch (Exception error) when (error is LifeApiException or HttpRequestException or IOException or OperationCanceledException or JsonException)
         {
             if (!closed)
-                state.Status = error is LifeApiException ? error.Message : "Could not get a savings suggestion. Try again.";
+                state.Status = error is LifeApiException ? error.Message : "Хадгаламжийн зөвлөмж авч чадсангүй. Дахин оролдоно уу.";
         }
         finally
         {
@@ -111,14 +111,14 @@ public partial class SavingsSuggestionsWindow : Window
         var state = Selected;
         if (saving || generating || state.Preview is not { } pending) return;
         saving = true;
-        state.Status = "Saving your plan…";
+        state.Status = "Төлөвлөгөөг хадгалж байна…";
         UpdateView();
         try
         {
             await viewModel.SaveSavingsPlanAsync(pending.OperationId, pending.Draft, pending.Plan, lifetime.Token);
             state.Saved = pending.Plan;
             state.Preview = null;
-            state.Status = IsFuture ? "Future salary plan saved on this PC." : "Current-cycle plan saved.";
+            state.Status = IsFuture ? "Ирэх цалингийн төлөвлөгөөг энэ компьютерт хадгаллаа." : "Одоогийн мөчлөгийн төлөвлөгөөг хадгаллаа.";
         }
         catch (LifeApiException error) when (error.Rejected)
         {
@@ -127,7 +127,7 @@ public partial class SavingsSuggestionsWindow : Window
         }
         catch (Exception error) when (error is LifeApiException or HttpRequestException or IOException or OperationCanceledException)
         {
-            state.Status = error is LifeApiException ? error.Message : "Could not confirm the plan save. Retry when connected.";
+            state.Status = error is LifeApiException ? error.Message : "Төлөвлөгөө хадгалагдсан эсэхийг баталгаажуулж чадсангүй. Холбогдоод дахин оролдоно уу.";
             state.RetrySave = true;
         }
         finally
@@ -145,10 +145,10 @@ public partial class SavingsSuggestionsWindow : Window
         Save.IsEnabled = !busy && state.Preview is not null;
         Cancel.IsEnabled = !saving;
         SalaryField.Visibility = IsFuture ? Visibility.Visible : Visibility.Collapsed;
-        ModeHelp.Text = IsFuture ? "Estimate a split for your next paycheck." : "Plan transfers from the cash available in your current cycle.";
-        Save.Content = state.RetrySave && state.Preview is not null ? "_Retry save" : IsFuture ? "_Save on this PC" : "_Save plan";
+        ModeHelp.Text = IsFuture ? "Ирэх цалингаа хэрхэн хуваарилахаа тооцоолно уу." : "Одоогийн мөчлөгт зарцуулж болох мөнгөнөөс шилжүүлэх дүнгээ төлөвлөнө үү.";
+        Save.Content = state.RetrySave && state.Preview is not null ? "_Дахин хадгалах" : IsFuture ? "Энэ компьютерт _хадгалах" : "Төлөвлөгөө _хадгалах";
         Status.Text = state.Status;
-        ShowPlan(state.Preview?.Plan ?? state.Saved, state.Preview is not null ? "Suggested plan" : "Saved plan");
+        ShowPlan(state.Preview?.Plan ?? state.Saved, state.Preview is not null ? "Санал болгосон төлөвлөгөө" : "Хадгалсан төлөвлөгөө");
     }
 
     private void ShowPlan(SavingsPlan? plan, string heading)
@@ -156,26 +156,26 @@ public partial class SavingsSuggestionsWindow : Window
         PlanPanel.Visibility = plan is null ? Visibility.Collapsed : Visibility.Visible;
         if (plan is null) return;
         PlanHeading.Text = heading;
-        Period.Text = $"{plan.StartDate} through {plan.EndDate}";
+        Period.Text = $"{plan.StartDate} – {plan.EndDate}";
         Summary.Text = plan.Summary;
         var rows = plan.Allocations ?? [];
         var total = rows.Sum(row => row.Amount);
         Budget.Text = string.Join(" · ", new[]
         {
-            $"{LifeViewModel.SavingsMoney(total)} to transfer",
-            IsFuture ? BudgetAmount("Take-home salary", plan.AvailableCash) : null,
-            BudgetAmount("Cash left after transfers", plan.AvailableCash - total),
+            $"Шилжүүлэх дүн {LifeViewModel.SavingsMoney(total)}",
+            IsFuture ? BudgetAmount("Цэвэр цалин", plan.AvailableCash) : null,
+            BudgetAmount("Шилжүүлгийн дараах үлдэгдэл", plan.AvailableCash - total),
             BudgetAmount("Commitments", plan.Commitments),
-            BudgetAmount("Living costs", plan.LivingCosts),
-            BudgetAmount("Payday buffer", plan.Buffer),
+            BudgetAmount("Амьжиргааны зардал", plan.LivingCosts),
+            BudgetAmount("Цалин хүртэлх нөөц", plan.Buffer),
         }.OfType<string>());
         Allocations.ItemsSource = rows.Select(row =>
         {
             var name = row.Name ?? plan.Accounts?.FirstOrDefault(account => account.Id == row.AccountId)?.Name ?? row.AccountId;
             var reason = row.Reason;
             if (row.AccountId == SavingsAccount.RetirementId && plan.RetirementImpact is { } impact)
-                reason += $"\nProjected retirement balance {LifeViewModel.SavingsMoney(impact.BalanceWithTransfer)} " +
-                    $"({LifeViewModel.SavingsMoney(impact.BalanceWithTransfer - impact.BalanceWithoutTransfer)} more).";
+                reason += $"\nТэтгэврийн хадгаламжийн тооцоолсон үлдэгдэл {LifeViewModel.SavingsMoney(impact.BalanceWithTransfer)} " +
+                    $"({LifeViewModel.SavingsMoney(impact.BalanceWithTransfer - impact.BalanceWithoutTransfer)}-өөр нэмэгдэнэ).";
             return new AllocationRow(name, LifeViewModel.SavingsMoney(row.Amount), reason);
         }).ToArray();
     }

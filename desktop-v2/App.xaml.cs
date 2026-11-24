@@ -62,7 +62,7 @@ public partial class App : Application
             () => viewModel.CancelPcCommand.Execute(null), () => RequestExit(restartToUpdate: false));
         viewModel.Notify += tray.Show;
         viewModel.ReleaseAvailable += version => updates.Check(version);
-        updates.UpdateReady += version => tray.Show("Life update ready", $"Life will restart automatically to install version {version}.");
+        updates.UpdateReady += version => tray.Show("Life-ийн шинэчлэлт бэлэн", $"{version} хувилбарыг суулгахаар Life автоматаар дахин эхэлнэ.");
         viewModel.PcCountdownStarted += () =>
         {
             Open(settings: true);
@@ -142,8 +142,8 @@ public partial class App : Application
         {
             if (!CanInstallUpdate())
             {
-                MessageBox.Show("Save your changes and close any open dialogs before installing the update.",
-                    "Life update", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show("Шинэчлэлт суулгахын өмнө өөрчлөлтөө хадгалаад нээлттэй цонхнуудаа хаана уу.",
+                    "Life-ийн шинэчлэлт", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
             preparingExit = true;

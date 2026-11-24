@@ -19,7 +19,7 @@ public partial class BillEditorWindow : Window
         original = bill;
         this.save = save;
         InitializeComponent();
-        Title = bill is null ? "Add bill" : "Edit bill";
+        Title = bill is null ? "Төлбөр нэмэх" : "Төлбөр засах";
         var fields = bill?.Fields;
         BillName.Text = fields?.Name ?? "";
         Amount.Text = fields?.Amount.ToString(CultureInfo.CurrentCulture) ?? "";
@@ -49,7 +49,7 @@ public partial class BillEditorWindow : Window
         if (!decimal.TryParse(Amount.Text, NumberStyles.Number, CultureInfo.CurrentCulture, out var amount) ||
             amount < 0 || (Math.Round(amount, 2) != amount && amount != expected?.Amount))
         {
-            Status.Text = "Enter a non-negative amount with up to two decimal places.";
+            Status.Text = "Тэгээс багагүй, бутархайн 2 хүртэл оронтой дүн оруулна уу.";
             Amount.Focus();
             return null;
         }
@@ -57,7 +57,7 @@ public partial class BillEditorWindow : Window
             Currency.SelectedItem is not string currency || Category.SelectedItem is not string category ||
             Frequency.SelectedValue is not string frequency)
         {
-            Status.Text = "Enter a name and choose a due date, currency, category and frequency.";
+            Status.Text = "Нэр оруулаад төлөх огноо, валют, ангилал, давтамжийг сонгоно уу.";
             return null;
         }
 
@@ -74,7 +74,7 @@ public partial class BillEditorWindow : Window
         if (change is null) return;
         saving = true;
         Fields.IsEnabled = Save.IsEnabled = Cancel.IsEnabled = false;
-        Status.Text = "Saving…";
+        Status.Text = "Хадгалж байна…";
         var saved = false;
         try
         {
@@ -88,14 +88,14 @@ public partial class BillEditorWindow : Window
         }
         catch (Exception error) when (error is LifeApiException or IOException or HttpRequestException or OperationCanceledException)
         {
-            Status.Text = "The save could not be confirmed. Retry this save or refresh the bills before entering it again.";
+            Status.Text = "Хадгалалтыг баталгаажуулж чадсангүй. Дахин оролдох эсвэл төлбөрийн жагсаалтыг шинэчилнэ үү.";
         }
         finally
         {
             saving = false;
             Save.IsEnabled = Cancel.IsEnabled = true;
             Fields.IsEnabled = pending is null;
-            Save.Content = pending is null ? "_Save bill" : "_Retry save";
+            Save.Content = pending is null ? "Төлбөр _хадгалах" : "_Дахин хадгалах";
         }
         if (saved) DialogResult = true;
     }

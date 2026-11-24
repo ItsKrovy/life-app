@@ -18,15 +18,14 @@ internal sealed record BillRow(string Description, string Detail, string Amount,
     public bool CanEdit => Editable is not null;
 }
 internal sealed record SpendingCard(string Label, string Value);
-internal sealed record SteamRow(string Title, string Price, string Sale, ActionCommand OpenStore);
 internal sealed record SavingsAccountRow(SavingsAccount Account)
 {
     public string Balance => LifeViewModel.SavingsMoney(Account.Balance);
     public bool CanTransfer => !Account.Archived;
-    public string Detail => Account.Archived ? "Archived"
-        : Account.Id == SavingsAccount.RetirementId ? "Compound savings"
+    public string Detail => Account.Archived ? "Архивласан"
+        : Account.Id == SavingsAccount.RetirementId ? "Нийлмэл хүүтэй хадгаламж"
         : Account.TargetAmount is { } target
-            ? $"Target {LifeViewModel.SavingsMoney(target)}" + (Account.TargetDate is { } date ? $" by {date}" : "")
+            ? $"Зорилт {LifeViewModel.SavingsMoney(target)}" + (Account.TargetDate is { } date ? $" · {date}" : "")
             : Account.TargetDate ?? "";
 }
 
@@ -52,10 +51,11 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
     private string savedPcName = Environment.MachineName;
     private string connectionMessage = "";
     private string preferencesMessage = "";
-    private string heater = "No schedule available";
+    private string heater = "Хуваарь байхгүй";
     private string fasting = "";
     private string shortcutText = "";
     private string server = LifeConnection.DefaultServer;
+    private DateTimeOffset? nextSteamPriceChange;
 
     public LifeViewModel(LocalSettings settings, GlobalShortcut shortcut)
     {
@@ -69,9 +69,9 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
         ImportSettingsCommand = new ActionCommand(ImportSettings);
         EnablePcCommand = new ActionCommand(() => _ = ConfigurePcAsync(true), () => IsConnected && remote?.SettingUp != true);
         DisablePcCommand = new ActionCommand(() => _ = ConfigurePcAsync(false), () => remote is { SettingUp: false });
-        CancelPcCommand = new ActionCommand(() => remote?.CancelLocal("Shutdown canceled on this PC."), () => remote?.HasCountdown == true);
+        CancelPcCommand = new ActionCommand(() => remote?.CancelLocal("Энэ компьютерийг унтраахыг цуцаллаа."), () => remote?.HasCountdown == true);
         TestNotificationCommand = new ActionCommand(() => Notify?.Invoke(new(AlertKind.Document,
-            "Life test notification", "Windows notifications are working.")));
+            "Life-ийн туршилтын мэдэгдэл", "Windows-ийн мэдэгдэл ажиллаж байна.")));
     }
 
     public ActionCommand RefreshCommand { get; }
@@ -83,7 +83,7 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
     public ActionCommand DisablePcCommand { get; }
     public ActionCommand CancelPcCommand { get; }
     public string PcName { get => pcName; set => Set(ref pcName, value); }
-    public string RemoteStatus => remoteError.Length != 0 ? remoteError : remote?.Status ?? "Remote shutdown is off.";
+    public string RemoteStatus => remoteError.Length != 0 ? remoteError : remote?.Status ?? "Алсаас унтраах тохиргоо идэвхгүй.";
     public bool PcCountdown => remote?.HasCountdown == true;
 
     public ActionCommand ImportSettingsCommand { get; }
@@ -132,37 +132,37 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
 
     public string SyncStatus => session switch
     {
-        null => "Disconnected",
-        { IsRefreshing: true, Current: null } => "Loading dashboard…",
-        { IsRefreshing: true } => "Refreshing dashboard…",
-        { State: SyncState.Ready } => "Up to date",
-        { State: SyncState.Stale } => "Showing last synced data",
-        { State: SyncState.Unauthorized } => "Connection unauthorized",
-        { State: SyncState.Failed } => "Could not load dashboard",
-        _ => "Loading dashboard…",
+        null => "Холболтгүй",
+        { IsRefreshing: true, Current: null } => "Тоймыг ачаалж байна…",
+        { IsRefreshing: true } => "Тоймыг шинэчилж байна…",
+        { State: SyncState.Ready } => "Шинэчлэгдсэн",
+        { State: SyncState.Stale } => "Хамгийн сүүлд синк хийсэн мэдээлэл",
+        { State: SyncState.Unauthorized } => "Холбох эрхгүй байна",
+        { State: SyncState.Failed } => "Тойм ачаалж чадсангүй",
+        _ => "Тоймыг ачаалж байна…",
     };
 
     public string SyncError => session?.Error ?? "";
     public string CacheError => session?.CacheError ?? "";
-    public string CalendarDate => session?.Current?.CalendarDate?.ToString("dddd, MMMM d, yyyy") ?? "";
-    public string LastSync => session?.LastSync is { } time ? $"Last synced {time.ToLocalTime():g}" : "Waiting for first sync";
+    public string CalendarDate => session?.Current?.CalendarDate?.ToString("yyyy.MM.dd, dddd") ?? "";
+    public string LastSync => session?.LastSync is { } time ? $"Сүүлд синк хийсэн {time.ToLocalTime():g}" : "Эхний синкийг хүлээж байна";
     public string LiveStatus => session?.Live switch
     {
-        RealtimeState.Subscribed => "Live updates on",
-        RealtimeState.Connecting => "Connecting live updates…",
-        RealtimeState.Reconnecting => "Reconnecting live updates…",
-        _ => "Live updates unavailable",
+        RealtimeState.Subscribed => "Шууд шинэчлэлт идэвхтэй",
+        RealtimeState.Connecting => "Шууд шинэчлэлтэд холбогдож байна…",
+        RealtimeState.Reconnecting => "Шууд шинэчлэлтэд дахин холбогдож байна…",
+        _ => "Шууд шинэчлэлт боломжгүй",
     };
 
     public SpendingCard[] Spending =>
     [
-        new("Spendable balance", Money(session?.Current?.Spend?.Survival is { Status: "active" } survival
+        new("Зарцуулах боломжтой үлдэгдэл", Money(session?.Current?.Spend?.Survival is { Status: "active" } survival
             ? survival.Remaining : null)),
-        new("Today", Money(session?.Current?.Spend?.TodayTotal)),
-        new("This week", Money(session?.Current?.Spend?.WeekTotal)),
+        new("Өнөөдөр", Money(session?.Current?.Spend?.TodayTotal)),
+        new("Энэ долоо хоног", Money(session?.Current?.Spend?.WeekTotal)),
     ];
 
-    public string BalanceTitle => session?.Current?.Spend?.BalanceComparison?.Basis == "bank" ? "Reported bank balance" : "Estimated balance";
+    public string BalanceTitle => session?.Current?.Spend?.BalanceComparison?.Basis == "bank" ? "Банкны мэдээлсэн үлдэгдэл" : "Тооцоолсон үлдэгдэл";
     public string Balance => Money(session?.Current?.Spend?.BalanceComparison?.CurrentBalance);
     private Savings? CurrentSavings => session?.Current?.Savings;
     public bool HasSavings => CurrentSavings?.Balance is not null;
@@ -175,11 +175,11 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
         .Concat(CurrentSavings?.Goals?.ArchivedAccounts ?? []).Where(account => account is not null);
     public SavingsAccountRow[] SavingsAccounts => CurrentSavings is { Balance: { } balance } savings
         ? [
-            new(new(SavingsAccount.RetirementId, savings.Goals?.RetirementName ?? "Retirement", balance, null, null)),
+            new(new(SavingsAccount.RetirementId, savings.Goals?.RetirementName ?? "Тэтгэврийн хадгаламж", balance, null, null)),
             ..AllGoalAccounts.Select(account => new SavingsAccountRow(account)),
         ] : [];
     public string BillsNotice => session?.Current?.Bills?.UnavailableBillIds is { Length: > 0 } items
-        ? $"{items.Length} bill(s) are missing exchange rates." : "";
+        ? $"{items.Length} төлбөрийн валютын ханш алга." : "";
 
     public TableRow[] Recent => (session?.Expenses ?? []).OrderByDescending(expense => expense.CreatedAt).Take(10)
         .Select(expense =>
@@ -199,25 +199,32 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
             var upcoming = (session?.Current?.Bills?.Items ?? []).Where(row => row is not null).ToArray();
             if (BillEditor is not { } editor)
                 return upcoming.OrderBy(row => row.NextDue)
-                    .Select(row => new BillRow(row.Name, row.Frequency ?? "", Money(row.Amount), row.NextDue)).ToArray();
+                    .Select(row => new BillRow(row.Name, BillFrequency(row.Frequency), Money(row.Amount), row.NextDue)).ToArray();
 
             var byId = upcoming.ToLookup(row => row.Id);
             return editor.Items.Select(bill =>
             {
                 var fields = bill.Fields;
                 var scheduled = byId[bill.Id].FirstOrDefault();
-                var amount = scheduled is not null ? SavingsMoney(scheduled.Amount) : $"{fields.Amount:#,##0.##} {fields.Currency}";
-                var frequency = fields.Frequency + (bill.Paused ? " · paused" : "");
+                var amount = scheduled is not null ? SavingsMoney(scheduled.Amount) : FormatMoney(fields.Amount, fields.Currency);
+                var frequency = BillFrequency(fields.Frequency) + (bill.Paused ? " · Түр зогссон" : "");
                 return new BillRow(fields.Name, frequency, amount,
                     scheduled?.NextDue ?? fields.NextDue.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), bill);
             }).OrderBy(row => row.Editable!.Paused).ThenBy(row => row.Date, StringComparer.Ordinal).ToArray();
         }
     }
 
+    private static string BillFrequency(string? frequency) => frequency switch
+    {
+        "monthly" => "Сар бүр",
+        "yearly" => "Жил бүр",
+        _ => frequency ?? "",
+    };
+
     public async Task SaveBillAsync(BillChange change)
     {
         if (connection is not { } saved || session is not { } active || BillEditor is null)
-            throw new LifeApiException("Bill editing is unavailable. Refresh your Life connection.", rejected: true);
+            throw new LifeApiException("Төлбөрийг одоогоор засах боломжгүй. Холболтоо шинэчилнэ үү.", rejected: true);
         await api.SaveBillAsync(saved, change, active.Cancellation);
         active.Refresh();
     }
@@ -226,50 +233,82 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
         .Select(row => new TableRow(row.Title, row.Detail ?? row.Source ?? "", "", row.At is { } at ? TimeZoneDate(at) : "")).ToArray();
     public TableRow[] Salary => (session?.Current?.SalaryLogs?.Entries ?? []).Where(row => row is not null)
         .OrderByDescending(row => row.Month)
-        .Select(row => new TableRow($"Gross {row.GrossUsd:#,##0.00} USD",
-            row.ReceivedMnt is null ? "Estimate" : "Received",
+        .Select(row => new TableRow($"Нийт {row.GrossUsd:#,##0.00} USD",
+            row.ReceivedMnt is null ? "Тооцоолол" : "Хүлээн авсан",
             Money(row.ReceivedMnt ?? row.EstimatedMnt), row.Month)).ToArray();
 
-    public SteamRow[] SteamGames => (session?.Current?.SteamWishlist?.Items ?? []).Where(row => row is not null)
-        .Select(row =>
+    public SteamRow[] SteamGames { get; private set; } = [];
+    public bool CanEditSteam => session?.Current?.SteamWishlist?.CanEdit == true;
+    public bool CanManageSteamOnWeb => !CanEditSteam && connection is not null && SteamGames.Length > 0;
+
+    private void UpdateSteamGames(DateTimeOffset now)
+    {
+        var wishlist = session?.Current?.SteamWishlist;
+        var games = (wishlist?.Items ?? []).Where(game => game is not null)
+            .Select(game => SteamRow.From(game, wishlist?.UsdToMntRate, now)).ToArray();
+        nextSteamPriceChange = games.Min(row => row.Sale?.EndsAt);
+        if (SteamGames.SequenceEqual(games))
+            return;
+        SteamGames = games;
+        OnChanged(nameof(SteamGames));
+    }
+
+    public async Task SaveSteamWishAsync(SteamWishChange change)
+    {
+        if (connection is not { } saved || session is not { } active || !CanEditSteam)
+            throw new LifeApiException("Хүсэлтийн жагсаалтыг түр засах боломжгүй байна.", rejected: true);
+        try { await api.SaveSteamWishAsync(saved, change, active.Cancellation); }
+        catch (LifeApiException error) when (error.Conflict)
         {
-            var now = DateTimeOffset.UtcNow;
-            static bool Active(SteamSale? sale, DateTimeOffset at) => sale is not null && (sale.EndsAt is null || sale.EndsAt > at);
-            var sale = Active(row.ManualSale, now) ? row.ManualSale : Active(row.SteamSale, now) ? row.SteamSale : null;
-            var price = sale?.PriceUsdCents ?? row.RegularPriceUsdCents;
-            return new SteamRow(row.Name, price is { } cents ? $"{cents / 100m:0.00} USD" : "Price unavailable",
-                sale is null ? "" : $"{sale.Percent}% off", new ActionCommand(() => OpenSteam(row.AppId),
-                    () => row.AppId is > 0));
-        }).ToArray();
+            active.Refresh();
+            throw;
+        }
+        active.Refresh();
+    }
 
     private string browserError = "";
     public string BrowserError { get => browserError; private set => Set(ref browserError, value); }
 
-    private void OpenSteam(uint? appId)
+    public void OpenSteam(uint? appId)
     {
-        if (appId is not > 0)
-            return;
-        try
-        {
-            Process.Start(new ProcessStartInfo($"https://store.steampowered.com/app/{appId}/") { UseShellExecute = true });
-            BrowserError = "";
-        }
-        catch (Win32Exception) { BrowserError = "Could not open the Steam store in Windows."; }
+        if (appId is > 0)
+            OpenBrowser(new Uri($"https://store.steampowered.com/app/{appId}/"));
     }
 
-    public string ExpenseEmpty => session?.Current?.Spend is not null ? "No recent expenses." : EmptyMessage;
-    public string TransactionEmpty => session?.Current?.Spend is not null ? "No transactions available." : EmptyMessage;
-    public string SavingsEmpty => session?.Current is not null ? "Set up Savings on the web." : EmptyMessage;
-    public string ActivityEmpty => session?.Current is not null ? "No activity available." : EmptyMessage;
-    public string SalaryEmpty => session?.Current is not null ? "No salary entries available." : EmptyMessage;
-    public string SteamEmpty => session?.Current is not null ? "No Steam games available." : EmptyMessage;
-    public string BillsEmpty => session?.Current is not null ? "No bills available." : EmptyMessage;
-    private string EmptyMessage => IsConnected ? "Waiting for Life data." : "Connect to your Life server in Settings.";
+    public void ManageSteamOnWeb()
+    {
+        if (connection is { } saved)
+            OpenBrowser(new Uri(saved.Server, "/spend/wishlist"));
+    }
+
+    private void OpenBrowser(Uri address)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(address.AbsoluteUri) { UseShellExecute = true });
+            BrowserError = "";
+        }
+        catch (Win32Exception) { BrowserError = "Хөтөч нээж чадсангүй."; }
+    }
+
+    public string ExpenseEmpty => session?.Current?.Spend is not null ? "Сүүлийн зарлага алга." : EmptyMessage;
+    public string TransactionEmpty => session?.Current?.Spend is not null ? "Гүйлгээ алга." : EmptyMessage;
+    public string SavingsEmpty => session?.Current is not null ? "Хадгаламжаа вэбээр тохируулна уу." : EmptyMessage;
+    public string ActivityEmpty => session?.Current is not null ? "Үйлдэл бүртгэгдээгүй байна." : EmptyMessage;
+    public string SalaryEmpty => session?.Current is not null ? "Цалингийн бүртгэл алга." : EmptyMessage;
+    public string SteamEmpty => session?.Current switch
+    {
+        { SteamWishlist: not null } => "Хүсэлтийн жагсаалт хоосон байна.",
+        not null => "Хүсэлтийн жагсаалтыг ачаалж чадсангүй.",
+        _ => EmptyMessage,
+    };
+    public string BillsEmpty => session?.Current is not null ? "Бүртгэсэн төлбөр алга." : EmptyMessage;
+    private string EmptyMessage => IsConnected ? "Мэдээлэл хүлээж байна." : "Тохиргооноос Life серверт холбогдоно уу.";
 
     public void Initialize()
     {
         try { preferences = settings.ReadPreferences(); }
-        catch (Exception error) when (IsStorageError(error)) { PreferencesMessage = "Could not read saved Windows preferences."; }
+        catch (Exception error) when (IsStorageError(error)) { PreferencesMessage = "Windows-ийн хадгалсан тохиргоог уншиж чадсангүй."; }
         ExpenseAlerts = preferences.ExpenseAlerts;
         HeaterAlerts = preferences.HeaterAlerts;
         FastingAlerts = preferences.FastingAlerts;
@@ -296,7 +335,7 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
         }
         catch (Exception error) when (IsStorageError(error))
         {
-            ConnectionMessage = "Could not open the saved connection. Enter the Life server and secret again.";
+            ConnectionMessage = "Хадгалсан холболтыг нээж чадсангүй. Серверийн хаяг болон нууц түлхүүрээ дахин оруулна уу.";
         }
     }
 
@@ -305,14 +344,14 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
         if (Connecting || disposed)
             return false;
         Connecting = true;
-        ConnectionMessage = "Validating connection…";
+        ConnectionMessage = "Холболтыг шалгаж байна…";
         try
         {
             var serverInput = Server;
             var reusable = connection is not null && string.IsNullOrWhiteSpace(enteredSecret);
             var next = LifeConnection.Create(serverInput, reusable ? connection!.Secret : enteredSecret);
             if (reusable && next.Server != connection!.Server)
-                throw new ArgumentException("Enter a mobile secret to connect to a different server.");
+                throw new ArgumentException("Өөр серверт холбогдохын тулд гар утасны нууц түлхүүрийг оруулна уу.");
             if (connection is { } previous && previous.Server == next.Server && previous.Secret == next.Secret)
                 next = next with { Scope = previous.Scope };
 
@@ -324,7 +363,7 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
                 TryClearCache();
             Server = savedServer = next.ToString();
             OpenSession(next, snapshot);
-            ConnectionMessage = "Connection saved.";
+            ConnectionMessage = "Холболтыг хадгаллаа.";
             return true;
         }
         catch (OperationCanceledException) when (disposed) { return false; }
@@ -332,7 +371,7 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
             || error is LifeApiException or HttpRequestException or OperationCanceledException)
         {
             ConnectionMessage = error is HttpRequestException or OperationCanceledException
-                ? "Could not reach the Life server." : error.Message;
+                ? "Life серверт холбогдож чадсангүй." : error.Message;
             return false;
         }
         finally { Connecting = false; }
@@ -356,7 +395,7 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
         }
         catch (Exception error) when (IsStorageError(error))
         {
-            remoteError = "Could not read this PC's remote shutdown registration.";
+            remoteError = "Компьютерийг алсаас унтраах бүртгэлийг уншиж чадсангүй.";
         }
         BackgroundCache? cache = null;
         try { cache = settings.ReadCache(); }
@@ -379,7 +418,7 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
             remote?.Refresh();
         };
         session.ReleaseAvailable += version => ReleaseAvailable?.Invoke(version);
-        session.RealtimeInterrupted += () => remote?.CancelLocal("Shutdown canceled when live updates disconnected.");
+        session.RealtimeInterrupted += () => remote?.CancelLocal("Шууд холболт тасарсан тул унтраахыг цуцаллаа.");
         if (editorRequested)
             Editor.Refresh();
         session.Notify += alert =>
@@ -406,7 +445,7 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
         try { settings.ClearConnection(); }
         catch (Exception error) when (IsStorageError(error))
         {
-            ConnectionMessage = "Could not remove the connection from Windows Credential Manager.";
+            ConnectionMessage = "Windows Credential Manager-ээс холболтыг устгаж чадсангүй.";
             return;
         }
         session?.Dispose();
@@ -421,7 +460,7 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
         Editor = null;
         OnChanged(nameof(Editor));
         connection = null;
-        ConnectionMessage = TryClearCache() ? "Disconnected." : "Disconnected. Could not remove the offline cache.";
+        ConnectionMessage = TryClearCache() ? "Холболтыг салгалаа." : "Холболтыг салгалаа. Түр хадгалсан өгөгдлийг устгаж чадсангүй.";
         ConnectionChanged?.Invoke();
         UpdateSnapshot();
         UpdateRemote();
@@ -471,11 +510,13 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
         remote?.Tick(resumed);
         session?.Tick(now, resumed, preferences.FastingAlerts);
         RefreshClock(now);
+        if (nextSteamPriceChange is { } expires && expires <= now)
+            UpdateSteamGames(now);
     }
 
     private void RefreshClock(DateTimeOffset now)
     {
-        var label = session?.Heater?.At(now).Label ?? "No schedule available";
+        var label = session?.Heater?.At(now).Label ?? "Хуваарь байхгүй";
         if (Heater != label)
         {
             Heater = label;
@@ -483,19 +524,20 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
         }
         var active = session?.Current?.Fasting?.Active;
         var elapsed = active is null || session is null ? (TimeSpan?)null : TimeSpan.FromSeconds(active.ElapsedSeconds(session.FastingNow));
-        Fasting = elapsed is { } duration ? $"Fasting for {duration.Days}d {duration.Hours}h {duration.Minutes}m" : "";
+        Fasting = elapsed is { } duration ? $"Мацаг барьсан хугацаа · {duration.Days} өдөр {duration.Hours} цаг {duration.Minutes} минут" : "";
     }
 
     private void UpdateSnapshot()
     {
         RefreshClock(DateTimeOffset.UtcNow);
         UpdateTransactions();
+        UpdateSteamGames(DateTimeOffset.UtcNow);
         foreach (var name in new[] { nameof(IsConnected), nameof(SyncStatus), nameof(SyncError), nameof(CacheError), nameof(CalendarDate),
                      nameof(LastSync), nameof(LiveStatus), nameof(Spending), nameof(Recent), nameof(SavingsAccounts), nameof(HasSavings),
                      nameof(Bills), nameof(CanAddBill), nameof(Balance), nameof(BalanceTitle), nameof(SavingsBalance), nameof(SavingsDailyInterest),
                      nameof(SavingsMonthlyInterest), nameof(BillsNotice), nameof(ExpenseEmpty), nameof(TransactionEmpty),
-                     nameof(SavingsEmpty), nameof(BillsEmpty), nameof(Activity), nameof(Salary), nameof(SteamGames),
-                     nameof(ActivityEmpty), nameof(SalaryEmpty), nameof(SteamEmpty) })
+                     nameof(SavingsEmpty), nameof(BillsEmpty), nameof(Activity), nameof(Salary), nameof(CanEditSteam),
+                     nameof(ActivityEmpty), nameof(SalaryEmpty), nameof(SteamEmpty), nameof(CanManageSteamOnWeb) })
             OnChanged(name);
         RefreshCommand.Update();
         DisconnectCommand.Update();
@@ -520,9 +562,9 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
                 var expense = new Expense(transaction.Id, transaction.Amount, transaction.Note, transaction.Category, transaction.CreatedAt, canEdit);
                 var row = previous[(expense.Id, bankOnly)].FirstOrDefault() ??
                     new TransactionRow(expense, active, (change, token) => api.SaveExpenseCategoryAsync(saved, change, token), bankOnly);
-                var bankDetail = transaction.Bank is null ? "" : isCredit ? "Bank credit" : "Bank debit";
+                var bankDetail = transaction.Bank is null ? "" : isCredit ? "Банкны орлого" : "Банкны зарлага";
                 var date = DateOnly.TryParseExact(transaction.Date, "yyyy-MM-dd", null, System.Globalization.DateTimeStyles.None, out var day)
-                    ? day.ToString("MMM d, yyyy") : transaction.Date ?? "";
+                    ? day.ToString("yyyy.MM.dd") : transaction.Date ?? "";
                 var direction = isCredit ? "+" : "−";
                 row.Apply(expense, categories, date, $"{direction}{Money(Math.Abs(transaction.Amount))}", bankDetail);
                 next.Add(row);
@@ -548,7 +590,7 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
         try { return settings.ReadFutureSalaryPlan(saved.Scope); }
         catch (Exception error) when (IsStorageError(error) || error is CryptographicException or FormatException)
         {
-            throw new LifeApiException("Could not read the future salary plan saved on this PC.");
+            throw new LifeApiException("Энэ компьютерт хадгалсан ирэх цалингийн төлөвлөгөөг уншиж чадсангүй.");
         }
     }
 
@@ -567,7 +609,7 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
         try { settings.SaveFutureSalaryPlan(saved.Scope, new(salary, plan)); }
         catch (Exception error) when (IsStorageError(error) || error is CryptographicException)
         {
-            throw new LifeApiException("Could not save the future salary plan on this PC.");
+            throw new LifeApiException("Ирэх цалингийн төлөвлөгөөг энэ компьютерт хадгалж чадсангүй.");
         }
     }
 
@@ -581,7 +623,7 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
 
     private (LifeConnection, SyncSession) SavingsConnection() =>
         connection is { } saved && session is { } active ? (saved, active)
-            : throw new LifeApiException("Connect to your Life server in Settings.");
+            : throw new LifeApiException("Тохиргооноос Life серверт холбогдоно уу.");
 
     private void AttachPc(LifeConnection saved, (PcRegistration State, string Token) registration)
     {
@@ -592,8 +634,8 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
         remote.CountdownStarted += () =>
         {
             PcCountdownStarted?.Invoke();
-            Notify?.Invoke(new(AlertKind.Document, "Shutdown requested from Android",
-                "Open Life Settings or use the tray to cancel the 30-second countdown."));
+            Notify?.Invoke(new(AlertKind.Document, "Android-оос унтраах хүсэлт ирлээ",
+                "30 секундын тооллыг Life-ийн тохиргоо эсвэл мэдэгдлийн хэсгээс цуцална уу."));
         };
         PcName = savedPcName = state.Name;
     }
@@ -605,7 +647,7 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
         var name = PcName.Trim();
         if (enable && (name.Length == 0 || name.Length > 80))
         {
-            remoteError = "Enter a PC name with up to 80 characters.";
+            remoteError = "Компьютерийн нэрийг 80 хүртэлх тэмдэгтээр оруулна уу.";
             UpdateRemote();
             return;
         }
@@ -622,7 +664,7 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
         }
         catch (Exception error) when (IsStorageError(error))
         {
-            remoteError = "Could not save this PC's remote shutdown settings.";
+            remoteError = "Алсаас унтраах тохиргоог хадгалж чадсангүй.";
         }
         if (!disposed)
             UpdateRemote();
@@ -656,8 +698,8 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
             foreach (var item in new[] { nameof(ExpenseAlerts), nameof(HeaterAlerts), nameof(FastingAlerts),
                          nameof(DocumentAlerts), nameof(StartWithWindows) })
                 OnChanged(item);
-            ConnectionMessage = "Enter your mobile secret and validate the connection.";
-            PreferencesMessage = "Imported Windows settings are ready to review. Turn off startup and quit the previous Life app before saving.";
+            ConnectionMessage = "Гар утасны нууц түлхүүрээ оруулаад холболтыг шалгана уу.";
+            PreferencesMessage = "Импортолсон тохиргоог шалгана уу. Хадгалахын өмнө Life-ийн өмнөх хувилбарын автоматаар эхлэх тохиргоог унтраагаад аппыг хаана уу.";
         }
         catch (Exception error) when (IsStorageError(error)) { PreferencesMessage = error.Message; }
     }
@@ -675,7 +717,7 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
             settings.SavePreferences(next);
             preferences = next;
             savedStartup = StartWithWindows;
-            PreferencesMessage = "Windows preferences saved.";
+            PreferencesMessage = "Windows-ийн тохиргоог хадгаллаа.";
         }
         catch (Exception error) when (IsStorageError(error)) { PreferencesMessage = error.Message; }
     }
@@ -696,7 +738,7 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
                 throw;
             }
             preferences = preferences with { Shortcut = next };
-            PreferencesMessage = $"Shortcut saved · {next}";
+            PreferencesMessage = $"Товчны хослолыг хадгаллаа · {next}";
         }
         catch (Exception error) when (IsStorageError(error)) { PreferencesMessage = error.Message; }
     }
@@ -710,21 +752,23 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
             shortcut.Disable();
             preferences = next;
             ShortcutText = "";
-            PreferencesMessage = "Shortcut disabled.";
+            PreferencesMessage = "Товчны хослолыг идэвхгүй болголоо.";
         }
         catch (Exception error) when (IsStorageError(error)) { PreferencesMessage = error.Message; }
     }
 
-    private string Money(decimal? value) => value is { } amount
-        ? $"{amount:#,##0.##} {session?.Current?.Currency ?? "MNT"}" : "—";
+    private string Money(decimal? value) => FormatMoney(value, session?.Current?.Currency ?? "MNT");
 
-    internal static string SavingsMoney(decimal? value) => value is { } amount ? $"{amount:#,##0.##} MNT" : "—";
+    internal static string SavingsMoney(decimal? value) => FormatMoney(value, "MNT");
+
+    private static string FormatMoney(decimal? value, string currency) => value is { } amount
+        ? $"{amount:#,##0.##} {(currency == "MNT" ? "₮" : currency)}" : "—";
 
     private string CategoryName(string? category) =>
         session?.Current?.Spend?.Categories?.FirstOrDefault(item => item is not null && item.Id == category)?.Label ?? category ?? "";
 
     private static string TimeZoneDate(DateTimeOffset date) =>
-        TimeZoneInfo.ConvertTimeBySystemTimeZoneId(date, LifeConnection.TimeZone).ToString("MMM d, HH:mm");
+        TimeZoneInfo.ConvertTimeBySystemTimeZoneId(date, LifeConnection.TimeZone).ToString("yyyy.MM.dd HH:mm");
 
     private static bool IsStorageError(Exception error) =>
         error is IOException or UnauthorizedAccessException or Win32Exception or ArgumentException or JsonException or SecurityException;

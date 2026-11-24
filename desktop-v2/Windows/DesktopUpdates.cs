@@ -38,7 +38,7 @@ internal sealed class DesktopUpdates : INotifyPropertyChanged, IDisposable
     {
         this.publicKey = publicKey;
         manager = new(new SignedReleaseSource(http, origin, publicKey, lifetime.Token));
-        message = Available ? $"Installed version {manager.CurrentVersion}." : "Updates require a release installer.";
+        message = Available ? $"Суулгасан хувилбар {manager.CurrentVersion}." : "Шинэчлэлт авахын тулд албан ёсны суулгагч ашиглана уу.";
         CheckCommand = new(() => Check(manual: true), () => Available && !checking && !installing);
         RestartCommand = new(restart, () => ready is not null && !checking && !installing);
     }
@@ -85,7 +85,7 @@ internal sealed class DesktopUpdates : INotifyPropertyChanged, IDisposable
         var progress = new Progress<int>(percent =>
         {
             if (checking && !disposed)
-                Message = $"Downloading update… {percent}%";
+                Message = $"Шинэчлэлт татаж байна… {percent}%";
         });
 
         try
@@ -94,7 +94,7 @@ internal sealed class DesktopUpdates : INotifyPropertyChanged, IDisposable
             {
                 checkQueued = false;
                 if (manual)
-                    Message = "Checking for updates…";
+                    Message = "Шинэчлэлт шалгаж байна…";
                 var update = await manager.CheckForUpdatesAsync();
                 if (disposed || installing)
                     return;
@@ -102,7 +102,7 @@ internal sealed class DesktopUpdates : INotifyPropertyChanged, IDisposable
                 {
                     ready = null;
                     automaticRestartPending = false;
-                    Message = $"You’re up to date. Installed version {manager.CurrentVersion}.";
+                    Message = $"Та хамгийн сүүлийн {manager.CurrentVersion} хувилбарыг ашиглаж байна.";
                     continue;
                 }
                 var asset = update.TargetFullRelease;
@@ -110,7 +110,7 @@ internal sealed class DesktopUpdates : INotifyPropertyChanged, IDisposable
                 ready = null;
                 automaticRestartPending = false;
                 RestartCommand.Update();
-                Message = $"Downloading version {asset.Version}…";
+                Message = $"{asset.Version} хувилбарыг татаж байна…";
                 await manager.PrepareAsync(update, percent => ((IProgress<int>)progress).Report(percent), token);
                 if (disposed)
                     return;
@@ -126,7 +126,7 @@ internal sealed class DesktopUpdates : INotifyPropertyChanged, IDisposable
         {
             Trace.TraceWarning("Desktop update check failed: {0}", error.Message);
             Message = ready is { } prior && automaticRestartPending ? ReadyMessage(prior)
-                : "Could not prepare an update. Check your connection and try again.";
+                : "Шинэчлэлтийг бэлтгэж чадсангүй. Холболтоо шалгаад дахин оролдоно уу.";
         }
         finally
         {
@@ -139,7 +139,7 @@ internal sealed class DesktopUpdates : INotifyPropertyChanged, IDisposable
     }
 
     private static string ReadyMessage(VelopackAsset asset) =>
-        $"Version {asset.Version} is ready. Life will restart automatically when it’s safe.";
+        $"{asset.Version} хувилбар бэлэн. Life боломжтой үед автоматаар дахин эхэлнэ.";
 
     public async Task<bool> ApplyAsync(bool restartAfter, Func<bool> canExit, Func<string[]?>? restartArgs = null)
     {
@@ -159,7 +159,7 @@ internal sealed class DesktopUpdates : INotifyPropertyChanged, IDisposable
             {
                 ready = null;
                 checkQueued |= current is not null;
-                Message = $"The prepared update is no longer current. Installed version {manager.CurrentVersion}.";
+                Message = $"Бэлдсэн шинэчлэлт хуучирсан байна. Суулгасан хувилбар {manager.CurrentVersion}.";
                 return false;
             }
             using var verified = await manager.OpenVerifiedAsync(asset, lifetime.Token);
@@ -178,7 +178,7 @@ internal sealed class DesktopUpdates : INotifyPropertyChanged, IDisposable
         catch (Exception error)
         {
             Trace.TraceWarning("Desktop update installation could not start: {0}", error.Message);
-            Message = "Could not start the update. Check for updates and try again.";
+            Message = "Шинэчлэлтийг эхлүүлж чадсангүй. Шинэчлэлт шалгаад дахин оролдоно уу.";
             return false;
         }
         finally

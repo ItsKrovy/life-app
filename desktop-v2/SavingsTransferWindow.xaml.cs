@@ -22,9 +22,9 @@ public partial class SavingsTransferWindow : Window
         this.account = account;
         this.withdraw = withdraw;
         InitializeComponent();
-        Title = withdraw ? "Withdraw savings" : "Deposit savings";
-        Heading.Text = withdraw ? $"Withdraw from {account.Name}" : $"Deposit into {account.Name}";
-        BalanceText.Text = $"Balance {LifeViewModel.SavingsMoney(account.Balance)}";
+        Title = withdraw ? "Хадгаламжаас зарлага гаргах" : "Хадгаламжид орлого нэмэх";
+        Heading.Text = withdraw ? $"Зарлага гаргах · {account.Name}" : $"Орлого нэмэх · {account.Name}";
+        BalanceText.Text = $"Үлдэгдэл {LifeViewModel.SavingsMoney(account.Balance)}";
         ValueDate.SelectedDate = TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTimeOffset.UtcNow, LifeConnection.TimeZone).Date;
     }
 
@@ -43,7 +43,7 @@ public partial class SavingsTransferWindow : Window
                 || amount is <= 0 or > 1_000_000_000_000m || Math.Round(amount, 2) != amount
                 || ValueDate.SelectedDate is not { } date)
             {
-                Status.Text = "Enter a positive amount with up to two decimal places and choose a date.";
+                Status.Text = "Тэгээс их, бутархайн 2 хүртэл оронтой дүн оруулаад огноогоо сонгоно уу.";
                 return;
             }
             pending = new(Guid.NewGuid().ToString("N"), account.Id, withdraw ? -amount : amount,
@@ -52,7 +52,7 @@ public partial class SavingsTransferWindow : Window
 
         saving = true;
         Fields.IsEnabled = Save.IsEnabled = Cancel.IsEnabled = false;
-        Status.Text = "Saving…";
+        Status.Text = "Хадгалж байна…";
         var saved = false;
         try
         {
@@ -66,14 +66,14 @@ public partial class SavingsTransferWindow : Window
         }
         catch (Exception error) when (error is LifeApiException or HttpRequestException or IOException or OperationCanceledException)
         {
-            Status.Text = "The transfer could not be confirmed. Retry this save or check the account balance before recording it again.";
+            Status.Text = "Гүйлгээг баталгаажуулж чадсангүй. Дахин хадгалах эсвэл дансны үлдэгдлээ шалгана уу.";
         }
         finally
         {
             saving = false;
             Save.IsEnabled = Cancel.IsEnabled = true;
             Fields.IsEnabled = pending is null;
-            Save.Content = pending is null ? "_Save" : "_Retry save";
+            Save.Content = pending is null ? "_Хадгалах" : "_Дахин хадгалах";
         }
         if (saved) DialogResult = true;
     }

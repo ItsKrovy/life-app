@@ -35,14 +35,14 @@ internal static class UpdateSmoke
         updates.Check();
         await RespondAsync(server, "/desktop-v2/latest.json", invalidManifest);
         await WaitForCheckAsync(updates);
-        Check(!updates.HasUpdate && updates.Message.StartsWith("Could not"), "An invalid signature was accepted.");
+        Check(!updates.HasUpdate && updates.Message.StartsWith("Шинэчлэлтийг бэлтгэж чадсангүй"), "An invalid signature was accepted.");
 
         // A release signal finds the manifest, but the first transfer is truncated.
         updates.Check(version);
         await RespondAsync(server, "/desktop-v2/latest.json", manifest);
         await RespondAsync(server, "/" + directory + Path.GetFileName(package), [1, 2, 3]);
         await WaitForCheckAsync(updates);
-        Check(!updates.HasUpdate && updates.Message.StartsWith("Could not"), "A partial package was accepted.");
+        Check(!updates.HasUpdate && updates.Message.StartsWith("Шинэчлэлтийг бэлтгэж чадсангүй"), "A partial package was accepted.");
 
         // A reconnect checks the manifest with no release event and prepares a valid download.
         updates.Check();

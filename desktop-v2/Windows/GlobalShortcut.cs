@@ -35,7 +35,7 @@ internal sealed class GlobalShortcut : IDisposable
 
         var newId = nextId == 1 ? 2 : 1;
         if (!RegisterHotKey(source.Handle, newId, candidate.Modifiers | NoRepeat, candidate.Key))
-            throw new Win32Exception(Marshal.GetLastWin32Error(), "Windows could not register this shortcut. It may already be in use.");
+            throw new Win32Exception(Marshal.GetLastWin32Error(), "Windows энэ товчны хослолыг бүртгэж чадсангүй. Өөр апп ашиглаж байж магадгүй.");
         Disable();
         nextId = newId;
         activeId = newId;
@@ -64,7 +64,7 @@ internal sealed class GlobalShortcut : IDisposable
                 _ => 0u,
             };
             if (flag == 0 || (modifiers & flag) != 0)
-                throw new ArgumentException("Use a key such as F16 or Ctrl+Shift+L.");
+                throw new ArgumentException("F16 эсвэл Ctrl+Shift+L зэрэг товч буюу товчны хослол оруулна уу.");
             modifiers |= flag;
         }
 
@@ -91,10 +91,10 @@ internal sealed class GlobalShortcut : IDisposable
             || char.IsAsciiDigit(name[0]) || !Enum.IsDefined(key)
             || key is Key.None or Key.LeftAlt or Key.RightAlt or Key.LeftCtrl or Key.RightCtrl
                 or Key.LeftShift or Key.RightShift or Key.LWin or Key.RWin or Key.System)
-            throw new ArgumentException("Use a key such as F16 or Ctrl+Shift+L.");
+            throw new ArgumentException("F16 эсвэл Ctrl+Shift+L зэрэг товч буюу товчны хослол оруулна уу.");
         var virtualKey = KeyInterop.VirtualKeyFromKey(key);
         if (virtualKey == 0)
-            throw new ArgumentException("Windows cannot use this key as a global shortcut.");
+            throw new ArgumentException("Windows энэ товчийг системийн товчны хослол болгон ашиглах боломжгүй.");
         return (modifiers, (uint)virtualKey);
     }
 

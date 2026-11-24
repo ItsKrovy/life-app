@@ -13,10 +13,10 @@ public sealed record LifeConnection(Uri Server, string Secret, Guid Scope)
             || !(uri.Scheme == "https" || (uri.Scheme == "http" && uri.IsLoopback))
             || uri.UserInfo.Length != 0 || uri.AbsolutePath != "/"
             || uri.Query.Length != 0 || uri.Fragment.Length != 0)
-            throw new ArgumentException("Enter an HTTPS server origin. HTTP is available for localhost.");
+            throw new ArgumentException("Серверийн үндсэн HTTPS хаягийг оруулна уу. HTTP нь зөвхөн localhost-д боломжтой.");
         secret = secret.Trim();
         if (secret.Length == 0 || secret.Any(c => c < '!' || c > '~'))
-            throw new ArgumentException("Enter the mobile secret used by your Life server.");
+            throw new ArgumentException("Life серверийн гар утасны нууц түлхүүрийг оруулна уу.");
         return new LifeConnection(uri, secret, Guid.NewGuid());
     }
 
@@ -54,10 +54,19 @@ public sealed record ActionLog(ActionLogEntry[]? Entries);
 public sealed record ActionLogEntry(string Id, DateTimeOffset? At, string Title, string? Detail, string? Source);
 public sealed record SalaryLog(SalaryEntry[]? Entries);
 public sealed record SalaryEntry(string Id, string Month, decimal GrossUsd, decimal EstimatedMnt, decimal? ReceivedMnt);
-public sealed record SteamWishlist(SteamWish[]? Items, decimal? UsdToMntRate);
+public sealed record SteamWishlist(SteamWish[]? Items, decimal? UsdToMntRate, bool CanEdit = false);
 public sealed record SteamWish(string Id, string Name, uint? AppId, decimal? RegularPriceUsdCents,
-    SteamSale? ManualSale, SteamSale? SteamSale);
+    SteamSale? ManualSale, SteamSale? SteamSale)
+{
+    public SteamSale? ActiveSale(DateTimeOffset now)
+    {
+        static bool IsActive(SteamSale? sale, DateTimeOffset at) => sale is not null && (sale.EndsAt is null || sale.EndsAt > at);
+        return IsActive(ManualSale, now) ? ManualSale : IsActive(SteamSale, now) ? SteamSale : null;
+    }
+}
 public sealed record SteamSale(int Percent, decimal PriceUsdCents, DateTimeOffset? EndsAt);
+public sealed record SteamWishFields(string Name, SteamSale? ManualSale);
+public sealed record SteamWishChange(string OperationId, string Id, SteamWishFields Expected, SteamWishFields? Game);
 
 public sealed record ExpenseEvent(string? Currency, Expense[]? AddedExpenses, Spend? Spend);
 public sealed record DocumentChange(string Pathname, string OperationId);

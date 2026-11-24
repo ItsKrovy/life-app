@@ -69,23 +69,23 @@ public sealed class FastingTracker
             var elapsed = active.ElapsedSeconds(now);
             if (settings.GoalReminder && active.PlannedDurationSeconds is > 0 and <= 86400000)
                 prompts.Add(($"{signature}:goal", active.StartedAt.AddSeconds(active.PlannedDurationSeconds.Value),
-                    "Your planned time is here", true));
+                    "Төлөвлөсөн хугацаа боллоо", true));
             if (settings.MilestoneReminders)
             {
                 var checkpoint = Timeline.LastOrDefault(card => elapsed >= card.Minute * 60L).Minute;
                 if (checkpoint > 0)
                     prompts.Add(($"{signature}:reading-{checkpoint}", active.StartedAt.AddMinutes(checkpoint),
-                        "A reading checkpoint is available", false));
+                        "Унших материал бэлэн байна", false));
             }
             if (settings.CheckInReminders && elapsed >= 14400)
             {
                 var count = elapsed / 14400;
                 prompts.Add(($"{signature}:check-{count}", active.StartedAt.AddSeconds(count * 14400),
-                    "A moment to check in", false));
+                    "Мацгийн явцаа шалгаарай", false));
             }
         }
         if (snapshot.FutureReminder is { } plan)
-            prompts.Add(($"planned:{plan.Id}", plan.At, "Your planned reminder is here", false));
+            prompts.Add(($"planned:{plan.Id}", plan.At, "Төлөвлөсөн сануулгын цаг боллоо", false));
 
         var quiet = TimeOnly.TryParseExact(settings.QuietStart, "HH:mm", out var start)
             && TimeOnly.TryParseExact(settings.QuietEnd, "HH:mm", out var end) && localTime.IsBetween(start, end);
@@ -99,7 +99,7 @@ public sealed class FastingTracker
             if (prompt.At >= observedAt && !quiet && alert is null
                 && (prompt.IsGoal || now - prompt.At < TimeSpan.FromMinutes(2)))
                 alert = new(AlertKind.Fasting, prompt.Title,
-                    settings.LockScreenDetails ? "Open your fasting companion when you are ready." : "Open Life when you are ready.");
+                    settings.LockScreenDetails ? "Бэлэн болсон үедээ мацгийн хэсгээ нээнэ үү." : "Бэлэн болсон үедээ Life-ийг нээнэ үү.");
         }
         return alert;
     }

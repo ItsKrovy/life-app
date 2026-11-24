@@ -42,14 +42,14 @@ public sealed class RemoteShutdown : IDisposable
         this.execute = execute;
         this.time = time ?? TimeProvider.System;
         lastTick = this.time.GetUtcNow();
-        message = state.Enabled ? "Ready for Android requests." : "Remote shutdown is off.";
+        message = state.Enabled ? "Android-оос хүсэлт хүлээн авахад бэлэн." : "Алсаас унтраах тохиргоо идэвхгүй.";
     }
 
     public bool HasCountdown => countdown is not null;
     public string Name => state.Name;
     public bool SettingUp { get; private set; }
     public string Status => countdown is { } active && !active.Authorizing
-        ? $"Shutdown in {Math.Max(0, Math.Ceiling(30 - time.GetElapsedTime(active.Claimed).TotalSeconds))} seconds."
+        ? $"{Math.Max(0, Math.Ceiling(30 - time.GetElapsedTime(active.Claimed).TotalSeconds))} секундын дараа унтарна."
         : message;
 
     public event Action? Changed;
@@ -62,14 +62,14 @@ public sealed class RemoteShutdown : IDisposable
         name = name.Trim();
         if (enable && (name.Length == 0 || name.Length > 80))
         {
-            Update("Enter a PC name with up to 80 characters.");
+            Update("Компьютерийн нэрийг 80 хүртэлх тэмдэгтээр оруулна уу.");
             return;
         }
         if (name.Length == 0)
             name = state.Name;
 
         SettingUp = true;
-        CancelLocal("Remote shutdown settings changed.");
+        CancelLocal("Алсаас унтраах тохиргоо өөрчлөгдлөө.");
         try
         {
             // Persist the device ID before contacting Android's backend. A lost
@@ -81,16 +81,16 @@ public sealed class RemoteShutdown : IDisposable
                 return;
             var device = result.Devices?.SingleOrDefault(d => d.Id == state.DeviceId);
             if (device?.Enabled != enable)
-                throw new LifeApiException("Could not confirm the PC registration.");
+                throw new LifeApiException("Компьютерийн бүртгэлийг баталгаажуулж чадсангүй.");
             SetState(state with { Enabled = enable, DisablePending = false });
-            Update(enable ? "Ready for Android requests." : "Remote shutdown is off.");
+            Update(enable ? "Android-оос хүсэлт хүлээн авахад бэлэн." : "Алсаас унтраах тохиргоо идэвхгүй.");
             Refresh();
         }
         catch (Exception error) when (IsExpected(error))
         {
             if (!disposed)
-                Update(enable ? "Could not register this PC. Try enabling remote shutdown again."
-                    : "Remote shutdown is off here. The server update will retry on sync.");
+                Update(enable ? "Компьютерийг бүртгэж чадсангүй. Алсаас унтраах тохиргоог дахин идэвхжүүлнэ үү."
+                    : "Энэ компьютерт алсаас унтраах тохиргоо идэвхгүй. Дараагийн синкээр серверийн тохиргоог шинэчилнэ.");
         }
         finally
         {
@@ -151,7 +151,7 @@ public sealed class RemoteShutdown : IDisposable
                     if (!disposed && ticket == epoch)
                     {
                         SetState(state with { DisablePending = false });
-                        Update("Remote shutdown is off.");
+                        Update("Алсаас унтраах тохиргоо идэвхгүй.");
                     }
                 }
                 if (!state.Enabled || disposed || ticket != epoch)
@@ -164,14 +164,14 @@ public sealed class RemoteShutdown : IDisposable
                 var device = result.Devices?.SingleOrDefault(d => d.Id == state.DeviceId);
                 if (device is not { Enabled: true })
                 {
-                    CancelLocal("Remote shutdown is disabled on the server.");
+                    CancelLocal("Серверт алсаас унтраах тохиргоо идэвхгүй байна.");
                     SetState(state with { Enabled = false });
                     continue;
                 }
                 if (countdown is { } current)
                 {
                     if (!current.Authorizing && device.Commands?.Any(c => c.Id == current.Id && c.Status == "countdown") != true)
-                        CancelLocal("Shutdown canceled or expired.");
+                        CancelLocal("Унтраах хүсэлтийг цуцалсан эсвэл хугацаа нь дууссан байна.");
                     continue;
                 }
                 var command = device.Commands?.FirstOrDefault(c => c.Status == "pending" && c.ExpiresAt > result.ServerTime + 30_000
@@ -184,13 +184,13 @@ public sealed class RemoteShutdown : IDisposable
                     continue;
                 if (ticket != epoch || SettingUp || suspended)
                 {
-                    Queue(command.Id, "cancel", "Shutdown canceled during the claim.");
+                    Queue(command.Id, "cancel", "Хүсэлтийг хүлээн авах үед унтраах үйлдлийг цуцаллаа.");
                     continue;
                 }
                 var available = TimeSpan.FromMilliseconds(Math.Clamp(command.ExpiresAt - result.ServerTime, 0, 60_000));
                 if (available - time.GetElapsedTime(started) <= TimeSpan.FromSeconds(30))
                 {
-                    Queue(command.Id, "cancel", "The full countdown could not complete before expiry.");
+                    Queue(command.Id, "cancel", "Тоолол дуусахаас өмнө хүсэлтийн хугацаа дууслаа.");
                     continue;
                 }
 
@@ -205,9 +205,9 @@ public sealed class RemoteShutdown : IDisposable
             if (!disposed)
             {
                 if (HasCountdown)
-                    CancelLocal("Shutdown canceled after a connection error.");
+                    CancelLocal("Холболтын алдааны улмаас унтраахыг цуцаллаа.");
                 else
-                    Update("Remote control could not sync. Use Refresh to retry.");
+                    Update("Алсын удирдлагыг синк хийж чадсангүй. Шинэчлээд дахин оролдоно уу.");
             }
         }
         finally
@@ -222,12 +222,12 @@ public sealed class RemoteShutdown : IDisposable
     {
         var now = time.GetUtcNow();
         if (resumed || now < lastTick || now - lastTick > TimeSpan.FromSeconds(5))
-            CancelLocal("Shutdown canceled after sleep or a clock interruption.");
+            CancelLocal("Компьютер унтах горимд орсон эсвэл цаг өөрчлөгдсөн тул унтраахыг цуцаллаа.");
         lastTick = now;
         if (countdown is not { } current)
             return;
         if (time.GetElapsedTime(current.Started) >= current.Available)
-            CancelLocal("Shutdown request expired.");
+            CancelLocal("Унтраах хүсэлтийн хугацаа дууслаа.");
         else if (!current.Authorizing && time.GetElapsedTime(current.Claimed) >= TimeSpan.FromSeconds(30))
             _ = BeginAsync(current);
         else
@@ -237,7 +237,7 @@ public sealed class RemoteShutdown : IDisposable
     public void Suspend()
     {
         suspended = true;
-        CancelLocal("Shutdown canceled before sleep.");
+        CancelLocal("Компьютер унтах горимд орохын өмнө унтраахыг цуцаллаа.");
     }
 
     public void Resume()
@@ -259,10 +259,10 @@ public sealed class RemoteShutdown : IDisposable
     private async Task BeginAsync(Countdown current)
     {
         current.Authorizing = true;
-        Update("Checking final shutdown authorization…");
+        Update("Унтраах зөвшөөрлийг шалгаж байна…");
         var started = time.GetTimestamp();
         var wallStarted = time.GetUtcNow();
-        var outcome = "Shutdown canceled. Authorization was unavailable.";
+        var outcome = "Зөвшөөрөл авах боломжгүй тул унтраахыг цуцаллаа.";
         var accepted = false;
         try
         {
@@ -276,13 +276,13 @@ public sealed class RemoteShutdown : IDisposable
             {
                 execute();
                 accepted = true;
-                outcome = "Windows accepted shutdown. Unsaved work may prevent it.";
+                outcome = "Windows унтраах хүсэлтийг хүлээн авлаа. Хадгалаагүй ажил байвал унтрахгүй байж магадгүй.";
             }
         }
         catch (Exception error) when (IsExpected(error))
         {
             if (error is System.ComponentModel.Win32Exception)
-                outcome = "Windows did not accept shutdown.";
+                outcome = "Windows унтраах хүсэлтийг хүлээж авсангүй.";
         }
         if (disposed || countdown != current)
             return;
@@ -302,7 +302,7 @@ public sealed class RemoteShutdown : IDisposable
         {
             // The process can still retry pending results until storage is writable.
             state = state with { Reports = state.Reports.Append(new(id, action, reason)).ToArray() };
-            Update(reason + " Could not persist the result report.");
+            Update(reason + " Үр дүнгийн тайланг хадгалж чадсангүй.");
         }
         Refresh();
     }
@@ -327,7 +327,7 @@ public sealed class RemoteShutdown : IDisposable
         if (disposed)
             return;
         suspended = true;
-        CancelLocal("Shutdown canceled when Life disconnected.");
+        CancelLocal("Life-ийн холболт тасарсан тул унтраахыг цуцаллаа.");
         disposed = true;
         lifetime.Cancel();
         lifetime.Dispose();

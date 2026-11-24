@@ -20,7 +20,7 @@ import { salaryLogsSnapshot } from "@/modules/spend/lib/salary-log-blob";
 import { realtimePublicConfig } from "@/modules/spend/lib/realtime";
 import { ingestIncomingSms } from "@/modules/spend/lib/incoming-sms";
 import type { IncomingSms } from "@/modules/spend/lib/sms";
-import { loadSteamWishlist } from "@/modules/spend/lib/steam-wishlist.server";
+import { handleSteamWishlistMobile, loadSteamWishlist } from "@/modules/spend/lib/steam-wishlist.server";
 import { canEditExpenseCategory, canEditTransactionCategory, handleExpenseCategory } from "@/modules/spend/lib/expense-category.server";
 import { loadSpendData } from "@/modules/spend/lib/spend-blob";
 
@@ -110,6 +110,7 @@ async function snapshotResponse(request: Request) {
       steamWishlist: steamWishlist ? {
         items: steamWishlist.items,
         usdToMntRate: subscriptions.fxStatus?.rates?.find((rate) => rate.baseCurrency === "USD")?.rate ?? null,
+        canEdit: true,
       } : undefined,
       timeZone,
       calendarDate: calendarDateInTimeZone(timeZone, instant),
@@ -141,6 +142,8 @@ export const Route = createFileRoute("/api/kotlin")({
           return handleExpenseCategory(request);
         if (new URL(request.url).searchParams.get("module") === "bills")
           return handleBillsMobile(request);
+        if (new URL(request.url).searchParams.get("module") === "steam-wishlist")
+          return handleSteamWishlistMobile(request);
         if (new URL(request.url).searchParams.get("module") === "savings")
           return handleSavingsMobile(request);
         if (new URL(request.url).searchParams.get("module") === "desktop")

@@ -14,6 +14,9 @@ public partial class MainWindow : Window
     {
         this.viewModel = viewModel;
         InitializeComponent();
+        var workArea = SystemParameters.WorkArea;
+        Width = Math.Clamp(workArea.Width, MinWidth, Width);
+        Height = Math.Clamp(workArea.Height, MinHeight, Height);
         DataContext = viewModel;
         viewModel.ConnectionChanged += Secret.Clear;
     }
@@ -106,6 +109,24 @@ public partial class MainWindow : Window
     {
         if (viewModel.BillEditor is { } editor)
             new BillEditorWindow(editor, bill, viewModel.SaveBillAsync) { Owner = this }.ShowDialog();
+    }
+
+    private void OpenSteam(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: SteamRow row })
+            viewModel.OpenSteam(row.Game.AppId);
+    }
+
+    private void ManageSteamOnWeb(object sender, RoutedEventArgs e) => viewModel.ManageSteamOnWeb();
+
+    private void EditSteamWish(object sender, RoutedEventArgs e) => OpenSteamWish(sender, deleting: false);
+
+    private void DeleteSteamWish(object sender, RoutedEventArgs e) => OpenSteamWish(sender, deleting: true);
+
+    private void OpenSteamWish(object sender, bool deleting)
+    {
+        if (sender is FrameworkElement { DataContext: SteamRow row } && viewModel.CanEditSteam)
+            new SteamWishWindow(row.Game, deleting, viewModel.SaveSteamWishAsync) { Owner = this }.ShowDialog();
     }
 
     private async void Connect(object sender, RoutedEventArgs e)

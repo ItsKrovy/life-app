@@ -22,17 +22,17 @@ public sealed class LifeApi : ILifeApi, IDisposable
     {
         using var response = await SendAsync(connection, "/api/kotlin", null, cancellationToken);
         if (!response.IsSuccessStatusCode)
-            throw new LifeApiException($"The Life server returned HTTP {(int)response.StatusCode}.");
+            throw new LifeApiException($"Life серверээс HTTP {(int)response.StatusCode} алдаа ирлээ.");
         try
         {
             var snapshot = await response.Content.ReadFromJsonAsync<Snapshot>(LifeJson.Options, cancellationToken);
             return snapshot is { Ok: true, Version: 1 } && snapshot.GeneratedAt != default
                 ? snapshot
-                : throw new LifeApiException("The server returned an unsupported Life snapshot.");
+                : throw new LifeApiException("Серверээс дэмжигдээгүй хувилбарын өгөгдөл ирлээ.");
         }
         catch (JsonException)
         {
-            throw new LifeApiException("The server returned an invalid Life snapshot.");
+            throw new LifeApiException("Серверээс буруу өгөгдөл ирлээ.");
         }
     }
 
@@ -40,19 +40,19 @@ public sealed class LifeApi : ILifeApi, IDisposable
     {
         using var response = await SendAsync(connection, "/api/kotlin?module=status", write, token);
         if (response.StatusCode == HttpStatusCode.Conflict)
-            throw new LifeApiException("The heater schedule changed on another device.", conflict: true);
+            throw new LifeApiException("Халаагуурын хуваарийг өөр төхөөрөмжөөс өөрчилсөн байна.", conflict: true);
         if (!response.IsSuccessStatusCode)
-            throw new LifeApiException($"The server could not load or save the heater schedule (HTTP {(int)response.StatusCode}).",
+            throw new LifeApiException($"Сервер халаагуурын хуваарийг ачаалж эсвэл хадгалж чадсангүй (HTTP {(int)response.StatusCode}).",
                 rejected: response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.RequestEntityTooLarge);
         try
         {
             var result = await response.Content.ReadFromJsonAsync<HeaterDocument>(LifeJson.Options, token);
             return result is { Ok: true, Schedule: not null } ? result
-                : throw new LifeApiException("The server did not return the heater document.");
+                : throw new LifeApiException("Серверээс халаагуурын хуваарь ирсэнгүй.");
         }
         catch (JsonException)
         {
-            throw new LifeApiException("The server returned an invalid heater document.");
+            throw new LifeApiException("Серверээс буруу хуваарь ирлээ.");
         }
     }
 
@@ -65,7 +65,7 @@ public sealed class LifeApi : ILifeApi, IDisposable
         try { reply = await response.Content.ReadFromJsonAsync<ExpenseCategoryReply>(LifeJson.Options, token); }
         catch (JsonException) { reply = null; }
         if (!response.IsSuccessStatusCode || reply is not { Ok: true } || reply.Category != change.Category)
-            throw new LifeApiException(reply?.Error ?? "Could not confirm the category change.", conflict: conflict, rejected: rejected);
+            throw new LifeApiException(reply?.Error ?? "Ангиллын өөрчлөлтийг баталгаажуулж чадсангүй.", conflict: conflict, rejected: rejected);
     }
 
     private sealed record ExpenseCategoryReply(bool Ok, string? Category, string? Error);
@@ -77,11 +77,24 @@ public sealed class LifeApi : ILifeApi, IDisposable
         try { reply = await response.Content.ReadFromJsonAsync<BillReply>(LifeJson.Options, token); }
         catch (JsonException) { reply = null; }
         if (!response.IsSuccessStatusCode || reply is not { Ok: true } || reply.Id != (change.Id ?? change.OperationId))
-            throw new LifeApiException(reply?.Error ?? "Could not confirm the bill save.",
+            throw new LifeApiException(reply?.Error ?? "Төлбөр хадгалагдсан эсэхийг баталгаажуулж чадсангүй.",
                 conflict: response.StatusCode == HttpStatusCode.Conflict, rejected: (int)response.StatusCode is >= 400 and < 500);
     }
 
     private sealed record BillReply(bool Ok, string? Id, string? Error);
+
+    public async Task SaveSteamWishAsync(LifeConnection connection, SteamWishChange change, CancellationToken token)
+    {
+        using var response = await SendAsync(connection, "/api/kotlin?module=steam-wishlist", change, token);
+        SteamWishReply? reply;
+        try { reply = await response.Content.ReadFromJsonAsync<SteamWishReply>(LifeJson.Options, token); }
+        catch (JsonException) { reply = null; }
+        if (!response.IsSuccessStatusCode || reply is not { Ok: true } || reply.Id != change.Id)
+            throw new LifeApiException(reply?.Error ?? "Өөрчлөлт хадгалагдсан эсэхийг баталгаажуулж чадсангүй.",
+                conflict: response.StatusCode == HttpStatusCode.Conflict, rejected: (int)response.StatusCode is >= 400 and < 500);
+    }
+
+    private sealed record SteamWishReply(bool Ok, string? Id, string? Error);
 
     public async Task<SavingsDraft> SuggestSavingsAsync(LifeConnection connection, CancellationToken token, decimal? futureSalary = null)
     {
@@ -91,7 +104,7 @@ public sealed class LifeApi : ILifeApi, IDisposable
         var reply = await SavingsRequestAsync(connection, command, token, TimeSpan.FromMinutes(3));
         return reply.Draft is { Recommendation.ValueKind: JsonValueKind.Object, Proof.Length: > 0 } draft
             && draft.FutureSalary == futureSalary
-            ? draft : throw new LifeApiException("The server did not return a savings recommendation.");
+            ? draft : throw new LifeApiException("Серверээс хадгаламжийн зөвлөмж ирсэнгүй.");
     }
 
     public Task TransferSavingsAsync(LifeConnection connection, SavingsTransfer transfer, CancellationToken token) =>
@@ -111,7 +124,7 @@ public sealed class LifeApi : ILifeApi, IDisposable
         try { reply = await response.Content.ReadFromJsonAsync<SavingsReply>(LifeJson.Options, token); }
         catch (JsonException) { reply = null; }
         if (!response.IsSuccessStatusCode || reply is not { Ok: true })
-            throw new LifeApiException(reply?.Error ?? "Could not confirm the savings request.",
+            throw new LifeApiException(reply?.Error ?? "Хадгаламжийн хүсэлтийг баталгаажуулж чадсангүй.",
                 conflict: response.StatusCode == HttpStatusCode.Conflict, rejected: (int)response.StatusCode is >= 400 and < 500);
         return reply;
     }
@@ -122,16 +135,16 @@ public sealed class LifeApi : ILifeApi, IDisposable
     {
         using var response = await SendAsync(connection, "/api/kotlin?module=desktop", command, token, credential);
         if (!response.IsSuccessStatusCode)
-            throw new LifeApiException("Remote shutdown request was rejected.", rejected: response.StatusCode == HttpStatusCode.NotFound);
+            throw new LifeApiException("Алсаас унтраах хүсэлтийг хүлээж авсангүй.", rejected: response.StatusCode == HttpStatusCode.NotFound);
         try
         {
             var reply = await response.Content.ReadFromJsonAsync<PcReply>(LifeJson.Options, token);
             return reply is { Ok: true } && reply.ServerTime > 0
-                ? reply : throw new LifeApiException("Remote shutdown returned an invalid response.");
+                ? reply : throw new LifeApiException("Алсаас унтраах үйлчилгээнээс буруу хариу ирлээ.");
         }
         catch (JsonException)
         {
-            throw new LifeApiException("Remote shutdown returned an invalid response.");
+            throw new LifeApiException("Алсаас унтраах үйлчилгээнээс буруу хариу ирлээ.");
         }
     }
 
@@ -151,12 +164,12 @@ public sealed class LifeApi : ILifeApi, IDisposable
         if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
         {
             response.Dispose();
-            throw new LifeApiException("The server rejected the mobile secret.", unauthorized: true);
+            throw new LifeApiException("Сервер гар утасны нууц түлхүүрийг хүлээн авсангүй.", unauthorized: true);
         }
         if ((int)response.StatusCode is >= 300 and < 400)
         {
             response.Dispose();
-            throw new LifeApiException("The server redirected the request. Enter its direct origin.");
+            throw new LifeApiException("Сервер хүсэлтийг өөр хаяг руу чиглүүллээ. Серверийн шууд хаягийг оруулна уу.");
         }
         return response;
     }

@@ -27,7 +27,7 @@ internal sealed class HeaterEditor : INotifyPropertyChanged, IDisposable
     private string start = "";
     private string interval = "";
     private string onTime = "";
-    private string message = "Load the shared schedule to edit it.";
+    private string message = "Засахын тулд хуваарийг ачаална уу.";
 
     public HeaterEditor(Func<HeaterWrite?, CancellationToken, Task<HeaterDocument>> request, Action refreshDashboard)
     {
@@ -48,7 +48,7 @@ internal sealed class HeaterEditor : INotifyPropertyChanged, IDisposable
     public bool HasSchedule => baseline is not null;
     public bool HasOpenEdits => dirty || saving || pendingWrite is not null || conflicting is not null;
     public bool Conflict => conflicting is not null;
-    public string SaveLabel => pendingWrite is not null && !saving ? "Retry save" : "Save schedule";
+    public string SaveLabel => pendingWrite is not null && !saving ? "Дахин хадгалах" : "Хуваарь хадгалах";
     public bool Enabled { get => enabled; set => Edit(ref enabled, value); }
     public bool Repeating
     {
@@ -94,7 +94,7 @@ internal sealed class HeaterEditor : INotifyPropertyChanged, IDisposable
             {
                 readPending = false;
                 if (baseline is null)
-                    Message = "Loading the heater schedule…";
+                    Message = "Халаагуурын хуваарийг ачаалж байна…";
                 try
                 {
                     var latest = await request(null, token);
@@ -105,12 +105,12 @@ internal sealed class HeaterEditor : INotifyPropertyChanged, IDisposable
                     if (dirty && latest.Version != baseline?.Version)
                     {
                         conflicting = latest;
-                        Message = "The schedule changed elsewhere. Choose which schedule to keep.";
+                        Message = "Хуваарийг өөр төхөөрөмжөөс зассан байна. Аль хуваарийг хадгалахаа сонгоно уу.";
                     }
                     else if (!dirty)
                     {
                         Load(latest);
-                        Message = "Schedule loaded.";
+                        Message = "Хуваарийг ачааллаа.";
                     }
                 }
                 catch (Exception error) when (IsRequestError(error))
@@ -144,13 +144,13 @@ internal sealed class HeaterEditor : INotifyPropertyChanged, IDisposable
                     if ((schedule with { UpdatedAt = original.UpdatedAt }).SameAs(original))
                     {
                         Load(baseline);
-                        Message = "Schedule is already up to date.";
+                        Message = "Хуваарь шинэчлэгдсэн байна.";
                         break;
                     }
                     pendingWrite = new(Guid.NewGuid().ToString("N"), now, baseline.Version, schedule);
                     sentEditVersion = editVersion;
                 }
-                Message = "Saving schedule…";
+                Message = "Хуваарийг хадгалж байна…";
                 var saved = await request(pendingWrite, token);
                 if (disposed)
                     return;
@@ -159,7 +159,7 @@ internal sealed class HeaterEditor : INotifyPropertyChanged, IDisposable
                 dirty = sentEditVersion != editVersion;
                 if (!dirty)
                     Load(saved);
-                Message = "Schedule saved.";
+                Message = "Хуваарийг хадгаллаа.";
                 refreshDashboard();
                 // Read before sending a trailing edit if an invalidation arrived during the write.
                 if (readPending && dirty)
@@ -184,7 +184,7 @@ internal sealed class HeaterEditor : INotifyPropertyChanged, IDisposable
         catch (Exception error) when (IsRequestError(error))
         {
             if (!disposed)
-                Message = "Could not confirm the save. Retry to check the same operation.";
+                Message = "Хадгалагдсан эсэхийг баталгаажуулж чадсангүй. Дахин оролдоно уу.";
         }
         finally
         {
@@ -204,7 +204,7 @@ internal sealed class HeaterEditor : INotifyPropertyChanged, IDisposable
                     DateTimeStyles.None, out var date)
                 || !int.TryParse(Interval, out var cycle) || !int.TryParse(OnTime, out var on)
                 || cycle is < 2 or > 10080 || on < 1 || on >= cycle)
-                throw new ArgumentException("Enter a start time and a cycle of 2–10080 minutes. On time must be shorter than the cycle.");
+                throw new ArgumentException("Эхлэх цаг болон 2–10080 минутын мөчлөг оруулна уу. Ажиллах хугацаа мөчлөгөөс богино байна.");
             var zone = TimeZoneInfo.FindSystemTimeZoneById(LifeConnection.TimeZone);
             var timestamp = TimeZoneInfo.ConvertTimeToUtc(date, zone);
             if (previous.StartsAt is { } previousStart && FormatStart(previousStart) == Start.Trim())
@@ -219,7 +219,7 @@ internal sealed class HeaterEditor : INotifyPropertyChanged, IDisposable
             if (pair.Length != 2 || !TimeOnly.TryParseExact(pair[0], "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var from)
                 || !TimeOnly.TryParseExact(pair[1], "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var to)
                 || from == to)
-                throw new ArgumentException("Enter one range per line as HH:mm-HH:mm. Start and end must differ.");
+                throw new ArgumentException("Мөр бүрд HH:mm-HH:mm хэлбэрээр хугацаа оруулна уу. Эхлэх, дуусах цаг ялгаатай байна.");
             periods.Add(new(pair[0], pair[1]));
         }
         return previous with { Mode = "daily", Enabled = Enabled, Periods = periods.ToArray(), UpdatedAt = updatedAt };
@@ -233,12 +233,12 @@ internal sealed class HeaterEditor : INotifyPropertyChanged, IDisposable
         if (keepEdits)
         {
             baseline = latest;
-            Message = "Your edits are ready to save against the latest schedule.";
+            Message = "Шинэ хуваарь дээр таны засварыг хадгалахад бэлэн байна.";
         }
         else
         {
             Load(latest);
-            Message = "Schedule loaded.";
+            Message = "Хуваарийг ачааллаа.";
         }
         UpdateCommands();
     }
@@ -271,7 +271,7 @@ internal sealed class HeaterEditor : INotifyPropertyChanged, IDisposable
         dirty = true;
         editVersion++;
         if (!saving && !Conflict && pendingWrite is null)
-            Message = "Unsaved schedule changes.";
+            Message = "Хуваарьт хадгалаагүй өөрчлөлт байна.";
         Changed(property);
         UpdateCommands();
     }
@@ -280,7 +280,7 @@ internal sealed class HeaterEditor : INotifyPropertyChanged, IDisposable
         error is LifeApiException or System.Net.Http.HttpRequestException or OperationCanceledException or IOException;
 
     private static string ErrorMessage(Exception error) => error is LifeApiException
-        ? error.Message : "Could not reach the Life server. Refresh to retry.";
+        ? error.Message : "Life серверт холбогдож чадсангүй. Шинэчлээд дахин оролдоно уу.";
 
     private void UpdateCommands()
     {

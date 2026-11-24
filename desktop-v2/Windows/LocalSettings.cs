@@ -37,7 +37,7 @@ internal sealed class LocalSettings
             return null;
         var record = JsonSerializer.Deserialize<LifeConnection>(raw, LifeJson.Options);
         if (record is null || record.Scope == Guid.Empty)
-            throw new InvalidDataException("Windows returned an invalid Life connection.");
+            throw new InvalidDataException("Windows-оос буруу холболтын мэдээлэл ирлээ.");
         return LifeConnection.Create(record.Server.AbsoluteUri, record.Secret) with { Scope = record.Scope };
     }
 
@@ -99,7 +99,7 @@ internal sealed class LocalSettings
     public static (LegacyPreferences Preferences, string? Shortcut) ReadLegacySettings()
     {
         var preferences = Read<LegacyPreferences>(Path.Combine(LegacyDirectory, "preferences.json"))
-            ?? throw new FileNotFoundException("The previous Life settings were not found.");
+            ?? throw new FileNotFoundException("Life-ийн өмнөх хувилбарын тохиргоо олдсонгүй.");
         return (preferences, Read<string>(Path.Combine(LegacyDirectory, "shortcut.json")));
     }
 

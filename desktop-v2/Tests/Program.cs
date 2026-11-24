@@ -121,7 +121,7 @@ static async Task TestAuthenticatedHttp()
         await fetch;
         throw new InvalidOperationException("An authenticated redirect was accepted.");
     }
-    catch (LifeApiException error) { Check(error.Message.Contains("redirected"), "The redirect must be surfaced."); }
+    catch (LifeApiException error) { Check(error.Message.Contains("чиглүүллээ"), "The redirect must be surfaced."); }
 
     fetch = api.SnapshotAsync(connection, timeout.Token);
     request = await server.GetContextAsync().WaitAsync(timeout.Token);
@@ -335,7 +335,7 @@ static async Task TestHeaterEditor()
     Check(send.Write?.Expected?.Revision == 2, "Keep edits must use the reviewed version.");
     editor.Ranges = "23:00-00:45";
     send.Response.SetException(new HttpRequestException());
-    await WaitFor(() => editor.SaveLabel == "Retry save" && editor.SaveCommand.CanExecute(null));
+    await WaitFor(() => editor.SaveLabel == "Дахин хадгалах" && editor.SaveCommand.CanExecute(null));
     editor.SaveCommand.Execute(null);
     var retry = await operations.Reader.ReadAsync(timeout.Token);
     Check(retry.Write == send.Write, "An ambiguous response must retry the exact payload and operation ID.");

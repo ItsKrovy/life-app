@@ -24,19 +24,19 @@ public sealed record HeaterSchedule
     public HeaterStatus At(DateTimeOffset now)
     {
         if (!Enabled)
-            return new(false, false, "Schedule paused");
+            return new(false, false, "Хуваарь түр зогссон");
         if (Mode == "repeat")
         {
             if (StartsAt is not { } start)
-                return new(false, false, "No start time scheduled");
+                return new(false, false, "Эхлэх цаг тохируулаагүй");
             if (IntervalMinutes is < 2 or > 10080 || OnMinutes < 1 || OnMinutes >= IntervalMinutes)
-                return new(false, false, "Schedule unavailable");
+                return new(false, false, "Хуваарь боломжгүй");
             return now < start
                 ? Scheduled(false)
                 : Scheduled((now - start).Ticks % TimeSpan.FromMinutes(IntervalMinutes).Ticks < TimeSpan.FromMinutes(OnMinutes).Ticks);
         }
         if (Mode != "daily")
-            return new(false, false, "Schedule unavailable");
+            return new(false, false, "Хуваарь боломжгүй");
 
         var local = TimeOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, CalendarZone).DateTime);
         bool valid = false;
@@ -50,10 +50,10 @@ public sealed record HeaterSchedule
             if (local.IsBetween(from, to))
                 return Scheduled(true);
         }
-        return valid ? Scheduled(false) : new(false, false, "No heater times scheduled");
+        return valid ? Scheduled(false) : new(false, false, "Халаагуурын ажиллах цаг тохируулаагүй");
     }
 
-    private static HeaterStatus Scheduled(bool on) => new(true, on, on ? "Scheduled ON" : "Scheduled OFF");
+    private static HeaterStatus Scheduled(bool on) => new(true, on, on ? "Халаагуур асаалттай" : "Халаагуур унтраалттай");
 }
 
 public sealed record HeaterStatus(bool Active, bool On, string Label);

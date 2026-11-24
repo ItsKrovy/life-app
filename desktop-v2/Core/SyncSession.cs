@@ -46,12 +46,12 @@ public sealed class SyncSession : IDisposable
 
     private static readonly Dictionary<string, string> DocumentLabels = new(StringComparer.Ordinal)
     {
-        ["status/data.json"] = "Heater schedule",
-        ["state/planner.json"] = "Savings",
-        ["subscriptions/data.json"] = "Bills",
-        ["movies/data.json"] = "Movies",
-        ["notes/data.json"] = "Notes",
-        ["korean/data.json"] = "Korean learning",
+        ["status/data.json"] = "Халаагуурын хуваарь",
+        ["state/planner.json"] = "Хадгаламж",
+        ["subscriptions/data.json"] = "Төлбөр",
+        ["movies/data.json"] = "Кино",
+        ["notes/data.json"] = "Тэмдэглэл",
+        ["korean/data.json"] = "Солонгос хэл",
     };
 
     private readonly LifeConnection connection;
@@ -141,8 +141,8 @@ public sealed class SyncSession : IDisposable
     {
         var status = Heater?.At(now);
         if (previousHeater is { Active: true } previous && status is { Active: true } current && previous.On != current.On)
-            Notify?.Invoke(new(AlertKind.Heater, resumed ? "Heater schedule resumed" : $"Heater {current.Label.ToLowerInvariant()}",
-                current.Label + " according to your saved schedule."));
+            Notify?.Invoke(new(AlertKind.Heater, resumed ? "Халаагуурын хуваарь үргэлжиллээ" : current.Label,
+                "Хадгалсан хуваарийн дагуу төлөв өөрчлөгдлөө."));
         previousHeater = status;
 
         if (fastingEnabled && fastingReconciled && usableFasting is { } data)
@@ -188,7 +188,7 @@ public sealed class SyncSession : IDisposable
                         return;
                     State = error is LifeApiException { Unauthorized: true } ? SyncState.Unauthorized
                         : Current is not null || Heater is not null ? SyncState.Stale : SyncState.Failed;
-                    Error = error is LifeApiException ? error.Message : "Could not reach the Life server.";
+                    Error = error is LifeApiException ? error.Message : "Life серверт холбогдож чадсангүй.";
                     fastingReconciled = false;
                     Changed?.Invoke();
                 }
@@ -219,7 +219,8 @@ public sealed class SyncSession : IDisposable
             previousHeater = Heater?.At(DateTimeOffset.UtcNow);
         }
 
-        Current = snapshot;
+        Current = snapshot.SteamWishlist is null && Current?.SteamWishlist is { } previousWishlist
+            ? snapshot with { SteamWishlist = previousWishlist } : snapshot;
         usableFasting = snapshot.Fasting;
         fastingServerTime = snapshot.Fasting?.ServerTime is { } serverTime && serverTime != default ? serverTime : snapshot.GeneratedAt;
         fastingAnchor = Stopwatch.GetTimestamp();
@@ -323,10 +324,11 @@ public sealed class SyncSession : IDisposable
             var label = string.IsNullOrWhiteSpace(row.Note)
                 ? categories?.FirstOrDefault(c => c is not null && c.Id == row.Category)?.Label ?? row.Category : row.Note;
             label = new string((label ?? "").Where(c => !char.IsControl(c)).Take(100).ToArray());
-            Notify?.Invoke(new(AlertKind.Expense, "New expense", $"{row.Amount:#,##0.##} {currency} {label}".Trim()));
+            Notify?.Invoke(new(AlertKind.Expense, "Шинэ зарлага",
+                $"{row.Amount:#,##0.##} {(currency == "MNT" ? "₮" : currency)} {label}".Trim()));
         }
         else if (added.Count > 1)
-            Notify?.Invoke(new(AlertKind.Expense, "New expenses", $"{added.Count} new entries"));
+            Notify?.Invoke(new(AlertKind.Expense, "Шинэ зарлагууд", $"{added.Count} шинэ бүртгэл"));
         return added;
     }
 
@@ -334,7 +336,7 @@ public sealed class SyncSession : IDisposable
     {
         if (changeLabels.Count == 0)
             return;
-        Notify?.Invoke(new(AlertKind.Document, "Life updated", string.Join(", ", changeLabels.Order())));
+        Notify?.Invoke(new(AlertKind.Document, "Life шинэчлэгдлээ", string.Join(", ", changeLabels.Order())));
         changeLabels.Clear();
     }
 
@@ -345,8 +347,8 @@ public sealed class SyncSession : IDisposable
             saveCache(new(connection.Scope, Heater, expenses.Values, expenseBaseline, fasting.Delivered));
             CacheError = null;
         }
-        catch (IOException) { CacheError = "Could not save background data."; }
-        catch (UnauthorizedAccessException) { CacheError = "Could not save background data."; }
+        catch (IOException) { CacheError = "Өгөгдлийг түр хадгалж чадсангүй."; }
+        catch (UnauthorizedAccessException) { CacheError = "Өгөгдлийг түр хадгалж чадсангүй."; }
     }
 
     public void Dispose()
