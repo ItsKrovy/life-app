@@ -70,6 +70,19 @@ public sealed class LifeApi : ILifeApi, IDisposable
 
     private sealed record ExpenseCategoryReply(bool Ok, string? Category, string? Error);
 
+    public async Task SaveBillAsync(LifeConnection connection, BillChange change, CancellationToken token)
+    {
+        using var response = await SendAsync(connection, "/api/kotlin?module=bills", change, token);
+        BillReply? reply;
+        try { reply = await response.Content.ReadFromJsonAsync<BillReply>(LifeJson.Options, token); }
+        catch (JsonException) { reply = null; }
+        if (!response.IsSuccessStatusCode || reply is not { Ok: true } || reply.Id != (change.Id ?? change.OperationId))
+            throw new LifeApiException(reply?.Error ?? "Could not confirm the bill save.",
+                conflict: response.StatusCode == HttpStatusCode.Conflict, rejected: (int)response.StatusCode is >= 400 and < 500);
+    }
+
+    private sealed record BillReply(bool Ok, string? Id, string? Error);
+
     public async Task<SavingsDraft> SuggestSavingsAsync(LifeConnection connection, CancellationToken token, decimal? futureSalary = null)
     {
         object command = futureSalary is { } salary

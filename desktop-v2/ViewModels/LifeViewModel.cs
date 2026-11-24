@@ -1,6 +1,7 @@
 using System.Net.Http;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Runtime.CompilerServices;
 using System.Security;
@@ -12,6 +13,10 @@ using desktop_v2.Windows;
 namespace desktop_v2.ViewModels;
 
 internal sealed record TableRow(string Description, string Detail, string Amount, string Date);
+internal sealed record BillRow(string Description, string Detail, string Amount, string Date, EditableBill? Editable = null)
+{
+    public bool CanEdit => Editable is not null;
+}
 internal sealed record SpendingCard(string Label, string Value);
 internal sealed record SteamRow(string Title, string Price, string Sale, ActionCommand OpenStore);
 internal sealed record SavingsAccountRow(SavingsAccount Account)
@@ -185,8 +190,37 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
                 category, Money(expense.Amount), expense.CreatedAt is { } date ? TimeZoneDate(date) : "");
         }).ToArray();
     public TransactionRow[] Transactions { get; private set; } = [];
-    public TableRow[] Bills => (session?.Current?.Bills?.Items ?? []).Where(row => row is not null)
-        .OrderBy(row => row.NextDue).Select(row => new TableRow(row.Name, row.Frequency ?? "", Money(row.Amount), row.NextDue)).ToArray();
+    public BillEditing? BillEditor => session?.Current?.Bills?.Editing;
+    public bool CanAddBill => BillEditor is not null;
+    public BillRow[] Bills
+    {
+        get
+        {
+            var upcoming = (session?.Current?.Bills?.Items ?? []).Where(row => row is not null).ToArray();
+            if (BillEditor is not { } editor)
+                return upcoming.OrderBy(row => row.NextDue)
+                    .Select(row => new BillRow(row.Name, row.Frequency ?? "", Money(row.Amount), row.NextDue)).ToArray();
+
+            var byId = upcoming.ToLookup(row => row.Id);
+            return editor.Items.Select(bill =>
+            {
+                var fields = bill.Fields;
+                var scheduled = byId[bill.Id].FirstOrDefault();
+                var amount = scheduled is not null ? SavingsMoney(scheduled.Amount) : $"{fields.Amount:#,##0.##} {fields.Currency}";
+                var frequency = fields.Frequency + (bill.Paused ? " · paused" : "");
+                return new BillRow(fields.Name, frequency, amount,
+                    scheduled?.NextDue ?? fields.NextDue.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), bill);
+            }).OrderBy(row => row.Editable!.Paused).ThenBy(row => row.Date, StringComparer.Ordinal).ToArray();
+        }
+    }
+
+    public async Task SaveBillAsync(BillChange change)
+    {
+        if (connection is not { } saved || session is not { } active || BillEditor is null)
+            throw new LifeApiException("Bill editing is unavailable. Refresh your Life connection.", rejected: true);
+        await api.SaveBillAsync(saved, change, active.Cancellation);
+        active.Refresh();
+    }
 
     public TableRow[] Activity => (session?.Current?.ActionLog?.Entries ?? []).Where(row => row is not null)
         .Select(row => new TableRow(row.Title, row.Detail ?? row.Source ?? "", "", row.At is { } at ? TimeZoneDate(at) : "")).ToArray();
@@ -229,7 +263,7 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
     public string ActivityEmpty => session?.Current is not null ? "No activity available." : EmptyMessage;
     public string SalaryEmpty => session?.Current is not null ? "No salary entries available." : EmptyMessage;
     public string SteamEmpty => session?.Current is not null ? "No Steam games available." : EmptyMessage;
-    public string BillsEmpty => session?.Current is not null ? "No upcoming bills available." : EmptyMessage;
+    public string BillsEmpty => session?.Current is not null ? "No bills available." : EmptyMessage;
     private string EmptyMessage => IsConnected ? "Waiting for Life data." : "Connect to your Life server in Settings.";
 
     public void Initialize()
@@ -458,7 +492,7 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
         UpdateTransactions();
         foreach (var name in new[] { nameof(IsConnected), nameof(SyncStatus), nameof(SyncError), nameof(CacheError), nameof(CalendarDate),
                      nameof(LastSync), nameof(LiveStatus), nameof(Spending), nameof(Recent), nameof(SavingsAccounts), nameof(HasSavings),
-                     nameof(Bills), nameof(Balance), nameof(BalanceTitle), nameof(SavingsBalance), nameof(SavingsDailyInterest),
+                     nameof(Bills), nameof(CanAddBill), nameof(Balance), nameof(BalanceTitle), nameof(SavingsBalance), nameof(SavingsDailyInterest),
                      nameof(SavingsMonthlyInterest), nameof(BillsNotice), nameof(ExpenseEmpty), nameof(TransactionEmpty),
                      nameof(SavingsEmpty), nameof(BillsEmpty), nameof(Activity), nameof(Salary), nameof(SteamGames),
                      nameof(ActivityEmpty), nameof(SalaryEmpty), nameof(SteamEmpty) })

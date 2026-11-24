@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using desktop_v2.ViewModels;
+using Life.Core;
 
 namespace desktop_v2;
 
@@ -92,6 +93,20 @@ public partial class MainWindow : Window
 
     private void OpenSavingsSuggestions(object sender, RoutedEventArgs e) =>
         new SavingsSuggestionsWindow(viewModel) { Owner = this }.ShowDialog();
+
+    private void AddBill(object sender, RoutedEventArgs e) => OpenBill(null);
+
+    private void EditBill(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: BillRow { Editable: { } bill } })
+            OpenBill(bill);
+    }
+
+    private void OpenBill(EditableBill? bill)
+    {
+        if (viewModel.BillEditor is { } editor)
+            new BillEditorWindow(editor, bill, viewModel.SaveBillAsync) { Owner = this }.ShowDialog();
+    }
 
     private async void Connect(object sender, RoutedEventArgs e)
     {

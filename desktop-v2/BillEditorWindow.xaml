@@ -1,0 +1,66 @@
+<Window x:Class="desktop_v2.BillEditorWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Width="460" SizeToContent="Height" MaxHeight="{Binding Source={x:Static SystemParameters.WorkArea}, Path=Height}"
+        ResizeMode="NoResize" WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        FocusManager.FocusedElement="{Binding ElementName=BillName}">
+    <DockPanel Margin="20">
+        <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+            <TextBlock x:Name="Status" TextWrapping="Wrap" Margin="0,0,0,8" AutomationProperties.LiveSetting="Polite"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button x:Name="Cancel" Content="Cancel" IsCancel="True" Padding="12,5" Margin="0,0,8,0"/>
+                <Button x:Name="Save" Content="_Save bill" IsDefault="True" Click="SaveBill" Padding="12,5"/>
+            </StackPanel>
+        </StackPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel x:Name="Fields">
+                <Label Content="_Name" Target="{Binding ElementName=BillName}"/>
+                <TextBox x:Name="BillName" MaxLength="100" Padding="6,4"/>
+                <Grid Margin="0,8,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="2*"/>
+                        <ColumnDefinition Width="12"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <Label Content="_Amount" Target="{Binding ElementName=Amount}"/>
+                        <TextBox x:Name="Amount" MaxLength="29" Padding="6,4"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <Label Content="_Currency" Target="{Binding ElementName=Currency}"/>
+                        <ComboBox x:Name="Currency" Padding="5,4"/>
+                    </StackPanel>
+                </Grid>
+                <Grid Margin="0,8,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="12"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <Label Content="Due _date" Target="{Binding ElementName=DueDate}"/>
+                        <DatePicker x:Name="DueDate"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <Label Content="_Frequency" Target="{Binding ElementName=Frequency}"/>
+                        <ComboBox x:Name="Frequency" SelectedValuePath="Tag">
+                            <ComboBoxItem Content="Monthly" Tag="monthly"/>
+                            <ComboBoxItem Content="Yearly" Tag="yearly"/>
+                        </ComboBox>
+                    </StackPanel>
+                </Grid>
+                <Label Content="Cate_gory" Target="{Binding ElementName=Category}" Margin="0,8,0,0"/>
+                <ComboBox x:Name="Category"/>
+                <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                    <CheckBox x:Name="Autopay" Content="Autopay" Margin="0,0,16,0"/>
+                    <CheckBox x:Name="Essential" Content="Essential bill"/>
+                </StackPanel>
+                <Label Content="Bank SMS _remarks (optional)" Target="{Binding ElementName=Remarks}" Margin="0,8,0,0"/>
+                <TextBox x:Name="Remarks" MaxLength="1000" Padding="6,4"/>
+                <Label Content="N_otes (optional)" Target="{Binding ElementName=Notes}" Margin="0,8,0,0"/>
+                <TextBox x:Name="Notes" MaxLength="1000" MinHeight="60" MaxHeight="100" Padding="6,4"
+                         AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

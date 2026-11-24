@@ -27,6 +27,7 @@ import { loadSpendData } from "@/modules/spend/lib/spend-blob";
 import { loadHeaterSchedule } from "@/modules/status/lib/blob";
 import { handleHeaterMobile } from "@/modules/status/lib/service.server";
 import { loadSubscriptionsData } from "@/modules/subscriptions/lib/blob";
+import { billEditing, handleBillsMobile } from "@/modules/subscriptions/lib/mobile.server";
 
 function mobileSecret(): string {
   return process.env.MOBILE_SECRET?.trim() ?? "";
@@ -89,16 +90,18 @@ async function snapshotResponse(request: Request) {
       actionLog,
       subscriptions,
     });
-    const categoryEditing = coordinatorEnabled();
+    const coordinatedEditing = coordinatorEnabled();
     return json({
       ...snapshot,
+      bills: snapshot.bills && { ...snapshot.bills,
+        editing: coordinatedEditing ? billEditing(subscriptions) : undefined },
       spend: {
         ...snapshot.spend,
         expenses: snapshot.spend.expenses.map(expense => ({
-          ...expense, categoryEditable: categoryEditing && canEditExpenseCategory(expense),
+          ...expense, categoryEditable: coordinatedEditing && canEditExpenseCategory(expense),
         })),
         transactions: snapshot.spend.transactions.map(row => ({
-          ...row, categoryEditable: categoryEditing && canEditTransactionCategory(row),
+          ...row, categoryEditable: coordinatedEditing && canEditTransactionCategory(row),
         })),
       },
       heater,
@@ -136,6 +139,8 @@ export const Route = createFileRoute("/api/kotlin")({
           return handleHeaterMobile(request);
         if (new URL(request.url).searchParams.get("module") === "expense-category")
           return handleExpenseCategory(request);
+        if (new URL(request.url).searchParams.get("module") === "bills")
+          return handleBillsMobile(request);
         if (new URL(request.url).searchParams.get("module") === "savings")
           return handleSavingsMobile(request);
         if (new URL(request.url).searchParams.get("module") === "desktop")

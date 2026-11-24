@@ -335,9 +335,25 @@
             <TabItem Header="_Bills">
                 <ScrollViewer>
                     <StackPanel Margin="20,14">
-                        <TextBlock Text="Upcoming bills" Style="{StaticResource PageTitle}"/>
+                        <DockPanel Margin="0,0,0,6">
+                            <Button DockPanel.Dock="Right" Content="_Add bill" Click="AddBill" IsEnabled="{Binding CanAddBill}"
+                                    VerticalAlignment="Center" Padding="12,6"/>
+                            <TextBlock Text="Bills" Style="{StaticResource PageTitle}"/>
+                        </DockPanel>
                         <TextBlock Text="{Binding BillsNotice}"/>
-                        <ItemsControl x:Name="BillRows" ItemsSource="{Binding Bills}" ItemTemplate="{StaticResource LineItem}"/>
+                        <ItemsControl x:Name="BillRows" ItemsSource="{Binding Bills}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Content="_Edit bill" Click="EditBill"
+                                                AutomationProperties.HelpText="{Binding Description}"
+                                                Visibility="{Binding CanEdit, Converter={StaticResource VisibleWhenTrue}}"
+                                                VerticalAlignment="Center" Padding="10,4" Margin="10,0,0,0"/>
+                                        <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource LineItem}"/>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
                         <TextBlock Text="{Binding BillsEmpty}">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource EmptyTable}">
