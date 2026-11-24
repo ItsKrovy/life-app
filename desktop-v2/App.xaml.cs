@@ -62,7 +62,7 @@ public partial class App : Application
             () => viewModel.CancelPcCommand.Execute(null), () => RequestExit(restartToUpdate: false));
         viewModel.Notify += tray.Show;
         viewModel.ReleaseAvailable += version => updates.Check(version);
-        updates.UpdateReady += version => tray.Show("Life update ready", $"Version {version} will install when you quit Life.");
+        updates.UpdateReady += version => tray.Show("Life update ready", $"Life will restart automatically to install version {version}.");
         viewModel.PcCountdownStarted += () =>
         {
             Open(settings: true);
@@ -111,6 +111,8 @@ public partial class App : Application
         }
         else
             viewModel?.Tick();
+        if (updates is { CanApplyAutomatically: true } && CanInstallUpdate())
+            RequestExit(restartToUpdate: true);
     }
 
     private void PowerModeChanged(object sender, PowerModeChangedEventArgs e) => Dispatcher.InvokeAsync(() =>
@@ -129,7 +131,7 @@ public partial class App : Application
         }
     });
 
-    private bool CanInstallUpdate() => !quitting && window is { HasOpenEdits: false } &&
+    private bool CanInstallUpdate() => !quitting && !suspended && window is { HasOpenEdits: false } &&
         viewModel is { HasOpenEdits: false };
 
     private async void RequestExit(bool restartToUpdate)
@@ -145,7 +147,8 @@ public partial class App : Application
                 return;
             }
             preparingExit = true;
-            var applied = await updates.ApplyAsync(restartToUpdate, CanInstallUpdate);
+            var applied = await updates.ApplyAsync(restartToUpdate, CanInstallUpdate,
+                () => window is { IsVisible: false } or { WindowState: WindowState.Minimized } ? ["--background"] : null);
             preparingExit = false;
             if (!applied && (restartToUpdate || !CanInstallUpdate()))
                 return;

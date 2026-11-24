@@ -66,15 +66,16 @@ installer. [Cloudflare cache rules](https://developers.cloudflare.com/cache/how-
    `https://glpzghoo.vercel.app/api/releases/download`.
 4. Install the release on a Windows test PC. Connect Life so the app can subscribe
    to Pusher. Publish a second authorized release with the app running. In
-   **Settings → App updates**, confirm it downloads and offers **Restart to update**.
-   Leave a heater edit open to verify restart waits. Save the edit, then use the
-   restart button or **Quit Life** in the tray and check the installed version.
+   Leave a heater edit open to verify the download finishes and restart waits.
+   Save the edit and confirm Life restarts automatically into the new version.
+   Check the version under **Settings → App updates**.
 5. To test a missed event, disconnect the test PC before publishing and reconnect
    or restart it after publication. Use **Check for updates** for a manual retry.
 
 The local Windows fixture uses a separate application ID and a loopback feed.
 It verifies signature rejection, a failed download, recovery without an
-announcement, duplicate suppression, and installation after exit.
+announcement, duplicate suppression, and relaunch into the new version after
+an open edit clears.
 
 ## Recovery
 

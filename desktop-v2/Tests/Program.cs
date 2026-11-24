@@ -6,10 +6,15 @@ using desktop_v2.ViewModels;
 using Velopack;
 
 VelopackApp.Build().SetAutoApplyOnStartup(false).Run();
-if (args is ["--update-smoke", var feedPath])
+if (args is ["--update-smoke-restarted", var restartMarker])
+{
+    File.WriteAllText(restartMarker, typeof(UpdateSmoke).Assembly.GetName().Version!.ToString());
+    return;
+}
+if (args is ["--update-smoke", var feedPath, var markerPath])
 {
     using var context = new TestContext();
-    context.Run(() => UpdateSmoke.RunAsync(feedPath));
+    context.Run(() => UpdateSmoke.RunAsync(feedPath, markerPath));
     return;
 }
 

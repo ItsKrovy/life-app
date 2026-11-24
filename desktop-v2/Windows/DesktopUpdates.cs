@@ -23,6 +23,7 @@ internal sealed class DesktopUpdates : INotifyPropertyChanged, IDisposable
     private bool checkQueued;
     private bool installing;
     private bool disposed;
+    private bool automaticRestartPending;
     private VelopackAsset? ready;
     private string message;
 
@@ -47,6 +48,7 @@ internal sealed class DesktopUpdates : INotifyPropertyChanged, IDisposable
     public ActionCommand CheckCommand { get; }
     public ActionCommand RestartCommand { get; }
     public bool HasUpdate => ready is not null;
+    public bool CanApplyAutomatically => automaticRestartPending && HasUpdate && !checking && !installing && !disposed;
     private bool Available => publicKey.Length != 0 && manager.IsInstalled;
     public string Message
     {
@@ -60,13 +62,13 @@ internal sealed class DesktopUpdates : INotifyPropertyChanged, IDisposable
 
     public void Check(string? announcedVersion = null, bool manual = false)
     {
-        if (disposed || !Available || installing)
+        if (disposed || !Available)
             return;
         if (announcedVersion is not null &&
             (!Version.TryParse(announcedVersion, out var version) ||
                 version <= Version.Parse((ready?.Version ?? manager.CurrentVersion)!.ToString())))
             return;
-        if (checking)
+        if (checking || installing)
         {
             checkQueued = true;
             return;
@@ -99,19 +101,22 @@ internal sealed class DesktopUpdates : INotifyPropertyChanged, IDisposable
                 if (update is null)
                 {
                     ready = null;
+                    automaticRestartPending = false;
                     Message = $"You’re up to date. Installed version {manager.CurrentVersion}.";
                     continue;
                 }
                 var asset = update.TargetFullRelease;
                 var alreadyReady = ready?.Version == asset.Version;
                 ready = null;
+                automaticRestartPending = false;
                 RestartCommand.Update();
                 Message = $"Downloading version {asset.Version}…";
                 await manager.PrepareAsync(update, percent => ((IProgress<int>)progress).Report(percent), token);
                 if (disposed)
                     return;
                 ready = asset;
-                Message = $"Version {asset.Version} is ready. Restart Life to install.";
+                automaticRestartPending = true;
+                Message = ReadyMessage(asset);
                 if (!alreadyReady)
                     UpdateReady?.Invoke(asset.Version.ToString());
             } while (checkQueued && !disposed && !installing);
@@ -120,7 +125,7 @@ internal sealed class DesktopUpdates : INotifyPropertyChanged, IDisposable
         catch (Exception error)
         {
             Trace.TraceWarning("Desktop update check failed: {0}", error.Message);
-            Message = ready is { } prior ? $"Version {prior.Version} is ready. Restart Life to install."
+            Message = ready is { } prior && automaticRestartPending ? ReadyMessage(prior)
                 : "Could not prepare an update. Check your connection and try again.";
         }
         finally
@@ -133,11 +138,14 @@ internal sealed class DesktopUpdates : INotifyPropertyChanged, IDisposable
         }
     }
 
-    // Called only by an explicit Quit Life or Restart to update action.
-    public async Task<bool> ApplyAsync(bool restartAfter, Func<bool> canExit)
+    private static string ReadyMessage(VelopackAsset asset) =>
+        $"Version {asset.Version} is ready. Life will restart automatically when it’s safe.";
+
+    public async Task<bool> ApplyAsync(bool restartAfter, Func<bool> canExit, Func<string[]?>? restartArgs = null)
     {
         if (ready is not { } asset || checking || installing)
             return false;
+        automaticRestartPending = false;
         installing = true;
         CheckCommand.Update();
         RestartCommand.Update();
@@ -150,13 +158,21 @@ internal sealed class DesktopUpdates : INotifyPropertyChanged, IDisposable
                 latest.SHA256 != asset.SHA256)
             {
                 ready = null;
-                Message = "The available update changed. Check for updates again.";
+                checkQueued |= current is not null;
+                Message = $"The prepared update is no longer current. Installed version {manager.CurrentVersion}.";
                 return false;
             }
             using var verified = await manager.OpenVerifiedAsync(asset, lifetime.Token);
-            if (disposed || !canExit())
+            if (disposed)
                 return false;
-            manager.WaitExitThenApplyUpdates(asset, silent: !restartAfter, restart: restartAfter);
+            if (!canExit())
+            {
+                automaticRestartPending = true;
+                return false;
+            }
+            manager.WaitExitThenApplyUpdates(asset, silent: true, restart: restartAfter,
+                restartArgs: restartAfter ? restartArgs?.Invoke() : null);
+            checkQueued = false;
             return true;
         }
         catch (Exception error)
@@ -170,6 +186,8 @@ internal sealed class DesktopUpdates : INotifyPropertyChanged, IDisposable
             installing = false;
             CheckCommand.Update();
             RestartCommand.Update();
+            if (checkQueued && !disposed)
+                Check();
         }
     }
 

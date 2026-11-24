@@ -6,7 +6,7 @@ using desktop_v2.Windows;
 
 internal static class UpdateSmoke
 {
-    public static async Task RunAsync(string feedPath)
+    public static async Task RunAsync(string feedPath, string markerPath)
     {
         using var key = RSA.Create(3072);
         using var feed = JsonDocument.Parse(File.ReadAllBytes(feedPath));
@@ -55,17 +55,17 @@ internal static class UpdateSmoke
             download.Response.Close();
         }
         await WaitForCheckAsync(updates);
-        Check(updates.HasUpdate && updates.RestartCommand.CanExecute(null), updates.Message);
+        Check(updates.CanApplyAutomatically, updates.Message);
         updates.Check(version);
         Check(updates.CheckCommand.CanExecute(null), "A duplicate notification started another check.");
 
-        var defer = updates.ApplyAsync(false, () => false);
+        var defer = updates.ApplyAsync(true, () => false);
         await RespondAsync(server, "/desktop-v2/latest.json", manifest);
-        Check(!await defer && updates.HasUpdate, "Open edits should defer installation.");
+        Check(!await defer && updates.CanApplyAutomatically, "Open edits should defer the automatic restart.");
 
-        var apply = updates.ApplyAsync(false, () => true);
+        var apply = updates.ApplyAsync(true, () => true, () => ["--update-smoke-restarted", markerPath]);
         await RespondAsync(server, "/desktop-v2/latest.json", manifest);
-        Check(await apply, "Could not hand off the verified package to Velopack.");
+        Check(await apply && !updates.CanApplyAutomatically, "Could not hand off a single restart to Velopack.");
     }
 
     private static async Task WaitForCheckAsync(DesktopUpdates updates)

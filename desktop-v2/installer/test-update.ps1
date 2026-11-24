@@ -7,6 +7,7 @@ $workspace = Join-Path ([System.IO.Path]::GetTempPath()) "$id-$([guid]::NewGuid(
 $install = Join-Path $workspace 'installed'
 $app = Join-Path $workspace 'app'
 $fixture = Join-Path $workspace 'settings.json'
+$restartMarker = Join-Path $workspace 'restarted version.txt'
 $exe = Join-Path $install 'current\Life.Tests.exe'
 $updater = Join-Path $install 'Update.exe'
 $registration = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$id"
@@ -34,23 +35,19 @@ try {
     $process = Start-Process -FilePath $setup -ArgumentList "--silent --installto `"$install`"" -Wait -PassThru
     if ($process.ExitCode -ne 0 -or !(Test-Path -LiteralPath $exe)) { throw 'Could not install the base version.' }
     Set-Content -LiteralPath $fixture -Value 'preserved'
-    & $exe --update-smoke $feed
+    & $exe --update-smoke $feed $restartMarker
     if ($LASTEXITCODE -ne 0) { throw "The installed update test failed ($LASTEXITCODE)." }
 
-    $dll = Join-Path $install 'current\Life.Tests.dll'
-    $updated = $false
     for ($attempt = 0; $attempt -lt 120; ++$attempt) {
-        try {
-            if ([Reflection.AssemblyName]::GetAssemblyName($dll).Version -eq [version]'0.0.2.0') {
-                $updated = $true
-                break
-            }
-        } catch [System.IO.FileNotFoundException] { }
+        if (Test-Path -LiteralPath $restartMarker) { break }
         Start-Sleep -Milliseconds 500
     }
-    if (!$updated) { throw 'Velopack did not apply the update after exit.' }
+    if (!(Test-Path -LiteralPath $restartMarker) -or
+        (Get-Content -LiteralPath $restartMarker -Raw) -ne '0.0.2.0') {
+        throw 'Velopack did not launch the updated app after exit.'
+    }
     if ((Get-Content -LiteralPath $fixture) -ne 'preserved') { throw 'The fixture settings changed.' }
-    Write-Output 'Windows installed update, failed download recovery and deferred apply passed.'
+    Write-Output 'Windows update recovered from a failed download, waited for edits, and relaunched the new version.'
 } finally {
     if (Test-Path -LiteralPath $updater) {
         Start-Process -FilePath $updater -ArgumentList 'uninstall --silent' -Wait
