@@ -1,6 +1,5 @@
 using System.Net.Http;
 using System.ComponentModel;
-using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.CompilerServices;
@@ -14,6 +13,16 @@ namespace desktop_v2.ViewModels;
 internal sealed record TableRow(string Description, string Detail, string Amount, string Date);
 internal sealed record SpendingCard(string Label, string Value);
 internal sealed record SteamRow(string Title, string Price, string Sale, ActionCommand OpenStore);
+internal sealed record SavingsAccountRow(SavingsAccount Account)
+{
+    public string Balance => LifeViewModel.SavingsMoney(Account.Balance);
+    public bool CanTransfer => !Account.Archived;
+    public string Detail => Account.Archived ? "Archived"
+        : Account.Id == SavingsAccount.RetirementId ? "Compound savings"
+        : Account.TargetAmount is { } target
+            ? $"Target {LifeViewModel.SavingsMoney(target)}" + (Account.TargetDate is { } date ? $" by {date}" : "")
+            : Account.TargetDate ?? "";
+}
 
 internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
 {
@@ -129,26 +138,40 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
 
     public SpendingCard[] Spending =>
     [
+        new("Spendable balance", Money(session?.Current?.Spend?.Survival is { Status: "active" } survival
+            ? survival.Remaining : null)),
         new("Today", Money(session?.Current?.Spend?.TodayTotal)),
         new("This week", Money(session?.Current?.Spend?.WeekTotal)),
-        new("This month", Money(session?.Current?.Spend?.MonthTotal)),
     ];
 
     public string BalanceTitle => session?.Current?.Spend?.BalanceComparison?.Basis == "bank" ? "Reported bank balance" : "Estimated balance";
     public string Balance => Money(session?.Current?.Spend?.BalanceComparison?.CurrentBalance);
-    public string SavingsBalance => Money(session?.Current?.Savings?.Balance);
-    public string SavingsDailyInterest => Money(session?.Current?.Savings?.DailyInterest);
-    public string SavingsMonthlyInterest => Money(session?.Current?.Savings?.MonthlyNetInterest);
+    private Savings? CurrentSavings => session?.Current?.Savings;
+    public bool HasSavings => CurrentSavings?.Balance is not null;
+    public SavingsPlan? CurrentSavingsPlan => CurrentSavings?.Goals?.CurrentPlan;
+    public string SavingsBalance => SavingsMoney(CurrentSavings is { Balance: { } balance } ? balance +
+        AllGoalAccounts.Sum(account => account.Balance) : null);
+    public string SavingsDailyInterest => SavingsMoney(CurrentSavings?.DailyInterest);
+    public string SavingsMonthlyInterest => SavingsMoney(CurrentSavings?.MonthlyNetInterest);
+    private IEnumerable<SavingsAccount> AllGoalAccounts => (CurrentSavings?.Goals?.Accounts ?? [])
+        .Concat(CurrentSavings?.Goals?.ArchivedAccounts ?? []).Where(account => account is not null);
+    public SavingsAccountRow[] SavingsAccounts => CurrentSavings is { Balance: { } balance } savings
+        ? [
+            new(new(SavingsAccount.RetirementId, savings.Goals?.RetirementName ?? "Retirement", balance, null, null)),
+            ..AllGoalAccounts.Select(account => new SavingsAccountRow(account)),
+        ] : [];
     public string BillsNotice => session?.Current?.Bills?.UnavailableBillIds is { Length: > 0 } items
         ? $"{items.Length} bill(s) are missing exchange rates." : "";
 
-    public ObservableCollection<RecentExpenseRow> Recent { get; } = [];
-
-    public TableRow[] Transactions => (session?.Current?.Spend?.Transactions ?? []).Where(row => row is not null)
-        .Select(row => new TableRow(Description(row.Note, row.Category), row.Bank?.Direction == "income" ? "Bank credit"
-            : row.Bank is not null ? "Bank debit" : CategoryName(row.Category), Money(row.Amount), row.Date ?? "")).ToArray();
-    public TableRow[] Deposits => (session?.Current?.Savings?.DepositHistory ?? []).Where(row => row is not null)
-        .OrderByDescending(row => row.Date).Select(row => new TableRow(row.Note ?? "Deposit", "", Money(row.Amount), row.Date ?? "")).ToArray();
+    public TableRow[] Recent => (session?.Expenses ?? []).OrderByDescending(expense => expense.CreatedAt).Take(10)
+        .Select(expense =>
+        {
+            var category = CategoryName(expense.Category);
+            var note = expense.Note?.Trim() ?? "";
+            return new TableRow(string.Equals(note, category, StringComparison.OrdinalIgnoreCase) ? "" : note,
+                category, Money(expense.Amount), expense.CreatedAt is { } date ? TimeZoneDate(date) : "");
+        }).ToArray();
+    public TransactionRow[] Transactions { get; private set; } = [];
     public TableRow[] Bills => (session?.Current?.Bills?.Items ?? []).Where(row => row is not null)
         .OrderBy(row => row.NextDue).Select(row => new TableRow(row.Name, row.Frequency ?? "", Money(row.Amount), row.NextDue)).ToArray();
 
@@ -189,7 +212,7 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
 
     public string ExpenseEmpty => session?.Current?.Spend is not null ? "No recent expenses." : EmptyMessage;
     public string TransactionEmpty => session?.Current?.Spend is not null ? "No transactions available." : EmptyMessage;
-    public string SavingsEmpty => session?.Current is not null ? "No deposits available." : EmptyMessage;
+    public string SavingsEmpty => session?.Current is not null ? "Set up Savings on the web." : EmptyMessage;
     public string ActivityEmpty => session?.Current is not null ? "No activity available." : EmptyMessage;
     public string SalaryEmpty => session?.Current is not null ? "No salary entries available." : EmptyMessage;
     public string SteamEmpty => session?.Current is not null ? "No Steam games available." : EmptyMessage;
@@ -271,7 +294,8 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
     private void OpenSession(LifeConnection saved, Snapshot? validated = null)
     {
         session?.Dispose();
-        Recent.Clear();
+        Transactions = [];
+        OnChanged(nameof(Transactions));
         Editor?.Dispose();
         remote?.Dispose();
         remote = null;
@@ -339,7 +363,8 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
         }
         session?.Dispose();
         session = null;
-        Recent.Clear();
+        Transactions = [];
+        OnChanged(nameof(Transactions));
         remote?.Dispose();
         remote = null;
         remoteError = "";
@@ -416,9 +441,9 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
     private void UpdateSnapshot()
     {
         RefreshClock(DateTimeOffset.UtcNow);
-        UpdateRecent();
+        UpdateTransactions();
         foreach (var name in new[] { nameof(IsConnected), nameof(SyncStatus), nameof(SyncError), nameof(CacheError), nameof(CalendarDate),
-                     nameof(LastSync), nameof(LiveStatus), nameof(Spending), nameof(Transactions), nameof(Deposits),
+                     nameof(LastSync), nameof(LiveStatus), nameof(Spending), nameof(Recent), nameof(SavingsAccounts), nameof(HasSavings),
                      nameof(Bills), nameof(Balance), nameof(BalanceTitle), nameof(SavingsBalance), nameof(SavingsDailyInterest),
                      nameof(SavingsMonthlyInterest), nameof(BillsNotice), nameof(ExpenseEmpty), nameof(TransactionEmpty),
                      nameof(SavingsEmpty), nameof(BillsEmpty), nameof(Activity), nameof(Salary), nameof(SteamGames),
@@ -429,32 +454,61 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
         StatusChanged?.Invoke();
     }
 
-    private void UpdateRecent()
+    private void UpdateTransactions()
     {
-        if (session is not { } active || connection is not { } saved)
-            return;
-
-        var categories = (active.Current?.Spend?.Categories ?? []).Where(category => category is not null).ToArray();
-        var rows = active.Expenses.OrderByDescending(expense => expense.CreatedAt).Take(10).ToArray();
-        var visibleIds = rows.Select(expense => expense.Id).ToHashSet(StringComparer.Ordinal);
-        for (var index = Recent.Count - 1; index >= 0; index--)
+        var next = new List<TransactionRow>();
+        if (session is { } active && connection is { } saved && active.Current?.Spend is { } spend)
         {
-            if (!visibleIds.Contains(Recent[index].Id) && !Recent[index].HasPending)
-                Recent.RemoveAt(index);
+            var previous = Transactions.ToLookup(row => (row.Id, row.BankOnly));
+            var editable = (spend.Expenses ?? []).Where(expense => expense is not null && expense.CategoryEditable)
+                .ToLookup(expense => expense.Id, StringComparer.Ordinal);
+            var categories = (spend.Categories ?? []).Where(category => category is not null).ToArray();
+            foreach (var transaction in spend.Transactions ?? [])
+            {
+                if (transaction is null) continue;
+                var bankOnly = transaction.BankOnly || transaction.Bank?.Direction == "income";
+                var canEdit = !bankOnly && editable.Contains(transaction.Id);
+                var expense = new Expense(transaction.Id, transaction.Amount, transaction.Note, transaction.Category, null, canEdit);
+                var row = previous[(expense.Id, bankOnly)].FirstOrDefault() ??
+                    new TransactionRow(expense, active, (change, token) => api.SaveExpenseCategoryAsync(saved, change, token), bankOnly);
+                var bankDetail = transaction.Bank is { } bank ? bank.Direction == "income" ? "Bank credit" : "Bank debit" : "";
+                row.Apply(expense, categories, transaction.Date ?? "", Money(transaction.Amount), bankDetail);
+                next.Add(row);
+            }
+            var visible = next.ToHashSet();
+            next.AddRange(Transactions.Where(row => row.HasPending && !visible.Contains(row)));
         }
-        for (var index = 0; index < rows.Length; index++)
-        {
-            var expense = rows[index];
-            var row = Recent.FirstOrDefault(item => item.Id == expense.Id)
-                ?? new RecentExpenseRow(expense, active, (change, token) => api.SaveExpenseCategoryAsync(saved, change, token));
-            row.Apply(expense, categories, expense.CreatedAt is { } date ? TimeZoneDate(date) : "", Money(expense.Amount));
-            var oldIndex = Recent.IndexOf(row);
-            if (oldIndex < 0)
-                Recent.Insert(index, row);
-            else if (oldIndex != index)
-                Recent.Move(oldIndex, index);
-        }
+        if (Transactions.SequenceEqual(next)) return;
+        Transactions = next.ToArray();
+        OnChanged(nameof(Transactions));
     }
+
+    public async Task<SavingsDraft> SuggestSavingsAsync(CancellationToken token)
+    {
+        var (saved, active) = SavingsConnection();
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(active.Cancellation, token);
+        return await api.SuggestSavingsAsync(saved, cancellation.Token);
+    }
+
+    public async Task SaveSavingsPlanAsync(string operationId, SavingsDraft draft, CancellationToken token)
+    {
+        var (saved, active) = SavingsConnection();
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(active.Cancellation, token);
+        await api.SaveSavingsPlanAsync(saved, operationId, draft, cancellation.Token);
+        active.Refresh();
+    }
+
+    public async Task TransferSavingsAsync(SavingsTransfer transfer, CancellationToken token)
+    {
+        var (saved, active) = SavingsConnection();
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(active.Cancellation, token);
+        await api.TransferSavingsAsync(saved, transfer, cancellation.Token);
+        active.Refresh();
+    }
+
+    private (LifeConnection, SyncSession) SavingsConnection() =>
+        connection is { } saved && session is { } active ? (saved, active)
+            : throw new LifeApiException("Connect to your Life server in Settings.");
 
     private void AttachPc(LifeConnection saved, (PcRegistration State, string Token) registration)
     {
@@ -587,11 +641,10 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
     private string Money(decimal? value) => value is { } amount
         ? $"{amount:#,##0.##} {session?.Current?.Currency ?? "MNT"}" : "—";
 
+    internal static string SavingsMoney(decimal? value) => value is { } amount ? $"{amount:#,##0.##} MNT" : "—";
+
     private string CategoryName(string? category) =>
         session?.Current?.Spend?.Categories?.FirstOrDefault(item => item is not null && item.Id == category)?.Label ?? category ?? "";
-
-    private string Description(string? note, string? category) =>
-        !string.IsNullOrWhiteSpace(note) ? note : category is null ? "Transaction" : CategoryName(category);
 
     private static string TimeZoneDate(DateTimeOffset date) =>
         TimeZoneInfo.ConvertTimeBySystemTimeZoneId(date, LifeConnection.TimeZone).ToString("MMM d, HH:mm");

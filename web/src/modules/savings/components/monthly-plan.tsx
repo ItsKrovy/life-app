@@ -22,8 +22,7 @@ import { getCachedBillRates } from "@/modules/subscriptions/lib/use-estimates";
 import { applyBillRates } from "@/modules/subscriptions/lib/rates";
 import { subscriptionsStore } from "@/modules/subscriptions/lib/store";
 import type { PlannerState } from "../hooks/use-planner-state";
-import { projectSavings, retirementProjectionInput } from "../lib/calc";
-import { savingsCycle, savingsRecommendationInput } from "../lib/cycle-plan";
+import { savingsCycle, savingsRecommendationBasis, withRetirementImpact } from "../lib/cycle-plan";
 import {
   latestSavingsPlan,
   MAX_SAVINGS_AMOUNT,
@@ -31,6 +30,7 @@ import {
   savingsMoney,
   savingsPlanRetirementDeadline,
   savingsPlanRetirementImpact,
+  setCurrentSavingsPlan,
   validatePlanRequest,
   validateSavingsAllocations,
   type SavingsPlan,
@@ -124,17 +124,13 @@ async function prepareRecommendation(futureSalary?: number, cycleId?: string) {
   function readBasis() {
     const settings = getPlannerSnapshot();
     const bills = subscriptionsStore.get();
-    const input = savingsRecommendationInput(
+    return savingsRecommendationBasis(
       settings,
       spendStore.get(),
       rates ? applyBillRates(bills, rates) : bills,
       nowInTimeZone(settings.interestAccrualRules.timezone),
       futureSalary,
     );
-    const savedPlan = futureSalary === undefined
-      ? latestSavingsPlan(settings.goals, input.plan.cycleId)
-      : undefined;
-    return { input, savedPlan, projectionInput: retirementProjectionInput(settings, input.finances.today) };
   }
 
   const basis = readBasis();
@@ -145,16 +141,7 @@ async function prepareRecommendation(futureSalary?: number, cycleId?: string) {
   if (!sameJson(basis, readBasis()))
     throw new Error("Your finances changed. Get a fresh recommendation.");
 
-  const { retirementProjection } = basis.input;
-  const amount = result.recommendation.allocations.find(({ accountId }) => accountId === RETIREMENT_ACCOUNT_ID)?.amount ?? 0;
-  const retirementImpact = retirementProjection && amount > 0 ? {
-    balanceWithoutTransfer: retirementProjection.balanceWithoutTransfer,
-    balanceWithTransfer: projectSavings({
-      ...basis.projectionInput,
-      oneTimeDeposits: [{ date: retirementProjection.transferDate, amount }],
-    }).finalBalance,
-  } : undefined;
-  return { recommendation: { ...result.recommendation, retirementImpact }, basis, readBasis };
+  return { recommendation: withRetirementImpact(result.recommendation, basis), basis, readBasis };
 }
 
 function useRecommendation() {
@@ -208,13 +195,7 @@ function CurrentPlan({
       };
       setPlannerSettings((previous) => ({
         ...previous,
-        goals: {
-          ...previous.goals,
-          plans: [
-            ...previous.goals.plans.filter((saved) => saved.cycleId !== plan.cycleId),
-            plan,
-          ],
-        },
+        goals: setCurrentSavingsPlan(previous.goals, plan),
       }));
       setDraft(undefined);
     } catch (cause) {

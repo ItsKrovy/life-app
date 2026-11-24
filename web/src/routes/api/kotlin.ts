@@ -13,6 +13,7 @@ import {
   resolveTimeZone,
 } from "@/lib/timezone";
 import { loadPlannerSettings } from "@/modules/savings/lib/planner-blob";
+import { handleSavingsMobile } from "@/modules/savings/lib/mobile.server";
 import { loadActionLogs } from "@/modules/spend/lib/action-log-blob";
 import { buildMobileSnapshot } from "@/modules/spend/lib/mobile-snapshot";
 import { salaryLogsSnapshot } from "@/modules/spend/lib/salary-log-blob";
@@ -131,6 +132,8 @@ export const Route = createFileRoute("/api/kotlin")({
           return handleHeaterMobile(request);
         if (new URL(request.url).searchParams.get("module") === "expense-category")
           return handleExpenseCategory(request);
+        if (new URL(request.url).searchParams.get("module") === "savings")
+          return handleSavingsMobile(request);
         if (new URL(request.url).searchParams.get("module") === "desktop")
           return handleDesktopMobile(request);
         if (new URL(request.url).searchParams.get("module") === "fasting")

@@ -123,7 +123,7 @@ export type DocumentUpdate<T> = {
 export async function modifyDocument<T>(
   pathname: string,
   modify: (current: StoredDocument | null) => DocumentUpdate<T> | Promise<DocumentUpdate<T>>,
-  source: "sms" | "system" = "system",
+  source: "sms" | "system" | "ui" = "system",
   operationId?: string,
 ): Promise<T> {
   if (coordinatorEnabled()) {

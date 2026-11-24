@@ -5,8 +5,8 @@ using Life.Core;
 
 namespace desktop_v2.ViewModels;
 
-internal sealed class RecentExpenseRow
-    (Expense expense, SyncSession session, Func<ExpenseCategoryChange, CancellationToken, Task> save)
+internal sealed class TransactionRow
+    (Expense expense, SyncSession session, Func<ExpenseCategoryChange, CancellationToken, Task> save, bool bankOnly = false)
     : INotifyPropertyChanged
 {
     private readonly CancellationToken cancellation = session.Cancellation;
@@ -19,9 +19,12 @@ internal sealed class RecentExpenseRow
     private bool saving;
     private bool publishing;
     private string status = "";
+    private string bankDetail = "";
 
     public event PropertyChangedEventHandler? PropertyChanged;
     public string Id => current.Id;
+    public bool BankOnly { get; } = bankOnly;
+    public string BankDetail => BankOnly ? "" : bankDetail;
     public string Date { get; private set; } = "";
     public string Amount { get; private set; } = "";
     public string Description
@@ -33,7 +36,7 @@ internal sealed class RecentExpenseRow
                 string.Equals(note, Label(current.Category), StringComparison.OrdinalIgnoreCase) ? "" : note;
         }
     }
-    public string CategoryLabel => Label(SelectedCategory);
+    public string CategoryLabel => BankOnly && bankDetail.Length != 0 ? bankDetail : Label(SelectedCategory);
     public Category[] Options => options;
     public bool HasPicker => current.CategoryEditable && confirmedCategory is not null && options.Length > 0;
     public bool CanPick => HasPicker && pending is null && (status.Length == 0 || session.ReadsApplied >= refreshAfter);
@@ -53,10 +56,15 @@ internal sealed class RecentExpenseRow
         }
     }
 
-    public void Apply(Expense data, Category[] currentCategories, string date, string amount)
+    public void Apply(Expense data, Category[] currentCategories, string date, string amount, string bankDetail = "")
     {
         current = data;
         categories = currentCategories;
+        if (this.bankDetail != bankDetail)
+        {
+            this.bankDetail = bankDetail;
+            Changed(nameof(BankDetail));
+        }
         if (pending is null && session.ReadsApplied >= refreshAfter)
             confirmedCategory = data.Category;
         if (Date != date)
@@ -69,8 +77,10 @@ internal sealed class RecentExpenseRow
             Amount = amount;
             Changed(nameof(Amount));
         }
-        var nextOptions = categories.Where(option => option.Id is not ("savings" or "self_tax")).ToArray();
-        if (SelectedCategory is { } selected && !nextOptions.Any(option => option.Id == selected))
+        var nextOptions = current.CategoryEditable
+            ? categories.Where(option => option.Id is not ("savings" or "self_tax")).ToArray()
+            : [];
+        if (current.CategoryEditable && SelectedCategory is { } selected && !nextOptions.Any(option => option.Id == selected))
             nextOptions = [new(selected, Label(selected)), ..nextOptions];
         var optionsChanged = !options.SequenceEqual(nextOptions);
         if (optionsChanged)

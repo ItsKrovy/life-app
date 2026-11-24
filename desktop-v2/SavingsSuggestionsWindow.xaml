@@ -1,0 +1,42 @@
+<Window x:Class="desktop_v2.SavingsSuggestionsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="AI suggestions" Width="615" Height="610" MinWidth="440" MinHeight="365"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        FocusManager.FocusedElement="{Binding ElementName=Generate}">
+    <DockPanel Margin="20">
+        <TextBlock DockPanel.Dock="Top" Text="AI suggestions" FontSize="23" FontWeight="SemiBold" Margin="0,0,0,10"/>
+        <StackPanel DockPanel.Dock="Bottom">
+            <TextBlock x:Name="Status" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite"/>
+            <WrapPanel HorizontalAlignment="Right" Margin="0,12,0,0">
+                <Button x:Name="Cancel" Content="Close" IsCancel="True" Padding="12,5" Margin="0,0,8,0"/>
+                <Button x:Name="Generate" Content="_Get suggestion" Click="GenerateSuggestion" Padding="12,5" Margin="0,0,8,0"/>
+                <Button x:Name="Save" Content="_Save plan" Click="SaveSuggestion" IsEnabled="False" Padding="12,5"/>
+            </WrapPanel>
+        </StackPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel x:Name="PlanPanel">
+                <TextBlock x:Name="PlanHeading" FontSize="17" FontWeight="SemiBold"/>
+                <TextBlock x:Name="Period" Margin="0,4,0,0"/>
+                <TextBlock x:Name="Summary" Margin="0,12,0,0" TextWrapping="Wrap"/>
+                <TextBlock x:Name="Budget" Margin="0,8,0,8" TextWrapping="Wrap"/>
+                <ItemsControl x:Name="Allocations">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border BorderBrush="{DynamicResource {x:Static SystemColors.InactiveBorderBrushKey}}"
+                                    BorderThickness="0,1,0,0" Padding="0,8">
+                                <StackPanel>
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Amount}" FontWeight="SemiBold" Margin="12,0,0,0"/>
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                    </DockPanel>
+                                    <TextBlock Text="{Binding Reason}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

@@ -6,7 +6,7 @@ import {
 } from "./defaults";
 import { accrueNightlyInterest, type NightlyInterestResult } from "./nightly-interest";
 
-const PLANNER_BLOB_PATH = "state/planner.json";
+export const PLANNER_BLOB_PATH = "state/planner.json";
 
 type PlannerEnvelope = {
   updatedAt: string;
@@ -17,20 +17,15 @@ type SavedPlannerInterestResult =
   | Omit<NightlyInterestResult, "settings">
   | { status: "missing"; accrualDate: string; amountAdded: 0 };
 
+export function plannerSettingsFromDocument(payload: unknown): PlannerSettings | null {
+  const parsed = payload as Partial<PlannerEnvelope> | null | undefined;
+  if (!parsed?.settings || !parsed.updatedAt) return null;
+  return normalizePlannerSettings({ ...createDefaultSettings(), ...parsed.settings });
+}
+
 export async function loadPlannerSettings(): Promise<PlannerSettings | null> {
   try {
-    const row = await loadDocument(PLANNER_BLOB_PATH);
-    if (!row) return null;
-    const parsed = row.payload as Partial<PlannerEnvelope>;
-    if (!parsed?.settings || !parsed?.updatedAt) {
-      return null;
-    }
-    return normalizePlannerSettings({
-      ...createDefaultSettings(),
-      ...parsed.settings,
-      foreseeScenarios: parsed.settings.foreseeScenarios ?? [],
-      depositHistory: parsed.settings.depositHistory ?? [],
-    });
+    return plannerSettingsFromDocument((await loadDocument(PLANNER_BLOB_PATH))?.payload);
   } catch {
     return null;
   }

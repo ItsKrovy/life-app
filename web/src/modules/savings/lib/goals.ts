@@ -65,7 +65,10 @@ export type SavingsPlan = SavingsPlanRequest & {
   source: "ai" | "manual";
   extraCommitments?: number;
   retirementImpact?: RetirementTransferImpact;
+  desktopOperationId?: string;
 };
+
+export type SavingsPlanDraft = Omit<SavingsPlan, "id" | "createdAt" | "source" | "desktopOperationId">;
 
 export type SavingsGoals = {
   retirementName: string;
@@ -74,6 +77,10 @@ export type SavingsGoals = {
   transactions: SavingsTransaction[];
   plans: SavingsPlan[];
 };
+
+export function setCurrentSavingsPlan(goals: SavingsGoals, plan: SavingsPlan): SavingsGoals {
+  return { ...goals, plans: [...goals.plans.filter((saved) => saved.cycleId !== plan.cycleId), plan] };
+}
 
 export function latestSavingsPlan(
   goals: SavingsGoals,
@@ -108,7 +115,7 @@ export function isSavingsAmount(value: unknown): value is number {
 }
 
 export const savingsMoney = (value: number) => Math.round(value * 100) / 100;
-const validDate = (value: unknown): value is string =>
+export const isSavingsDate = (value: unknown): value is string =>
   typeof value === "string" &&
   /^\d{4}-\d{2}-\d{2}$/.test(value) &&
   Number.isFinite(Date.parse(value)) &&
@@ -172,7 +179,7 @@ export function normalizeSavingsGoals(raw: unknown): SavingsGoals {
             priority: ["high", "medium", "low"].includes(a.priority)
               ? a.priority
               : "medium",
-            targetDate: validDate(a.targetDate) ? a.targetDate : null,
+            targetDate: isSavingsDate(a.targetDate) ? a.targetDate : null,
             accountNumber:
               typeof a.accountNumber === "string"
                 ? a.accountNumber.slice(0, 100)
@@ -192,7 +199,7 @@ export function normalizeSavingsGoals(raw: unknown): SavingsGoals {
                   Number.isFinite(t.amount) &&
                   Math.abs(t.amount) <= MAX_SAVINGS_AMOUNT &&
                   t.amount !== 0 &&
-                  validDate(t.date),
+                  isSavingsDate(t.date),
               )
               .map((t) => [
                 t.id,
@@ -246,7 +253,7 @@ export function recordSavingsTransaction(
   if (
     !account ||
     !validId(transaction.id) ||
-    !validDate(transaction.date) ||
+    !isSavingsDate(transaction.date) ||
     !Number.isFinite(transaction.amount) ||
     amount === 0 ||
     Math.abs(transaction.amount) > MAX_SAVINGS_AMOUNT
@@ -293,12 +300,12 @@ export function validatePlanRequest(raw: unknown): SavingsPlanRequest {
   const data = raw as SavingsPlanRequest;
   if (
     !validId(data.cycleId) ||
-    !validDate(data.startDate) ||
-    !validDate(data.endDate) ||
+    !isSavingsDate(data.startDate) ||
+    !isSavingsDate(data.endDate) ||
     data.endDate < data.startDate
   )
     throw new Error("Start a current spending cycle first.");
-  if (data.asOfDate !== undefined && !validDate(data.asOfDate))
+  if (data.asOfDate !== undefined && !isSavingsDate(data.asOfDate))
     throw new Error("Your recommendation date is invalid.");
   if (data.income !== null && !isSavingsAmount(data.income))
     throw new Error("Your saved income is invalid.");
@@ -328,7 +335,7 @@ export function validatePlanRequest(raw: unknown): SavingsPlanRequest {
       !isSavingsAmount(a.balance) ||
       (a.remaining !== null && !isSavingsAmount(a.remaining)) ||
       !["high", "medium", "low"].includes(a.priority) ||
-      (a.targetDate !== null && !validDate(a.targetDate))
+      (a.targetDate !== null && !isSavingsDate(a.targetDate))
     )
       throw new Error("Check your savings account details.");
   }

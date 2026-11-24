@@ -31,9 +31,18 @@ public partial class MainWindow : Window
 
     private async void RetryCategory(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement { DataContext: RecentExpenseRow row })
+        if (sender is FrameworkElement { DataContext: TransactionRow row })
             await row.SaveAsync();
     }
+
+    private void OpenSavingsTransfer(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: SavingsAccountRow { CanTransfer: true } row } button)
+            new SavingsTransferWindow(viewModel, row.Account, Equals(button.Tag, "withdraw")) { Owner = this }.ShowDialog();
+    }
+
+    private void OpenSavingsSuggestions(object sender, RoutedEventArgs e) =>
+        new SavingsSuggestionsWindow(viewModel) { Owner = this }.ShowDialog();
 
     private async void Connect(object sender, RoutedEventArgs e)
     {

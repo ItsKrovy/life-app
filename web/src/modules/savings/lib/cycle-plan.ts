@@ -29,11 +29,13 @@ import { targetDateAtAge } from "./calendar-countdown";
 import {
   RETIREMENT_ACCOUNT_ID,
   isSavingsAmount,
+  latestSavingsPlan,
   savingsAccountBalance,
   savingsMoney,
   savingsPlanBudget,
   validatePlanRequest,
   type SavingsPlanAccount,
+  type SavingsPlanDraft,
   type SavingsPlanRequest,
 } from "./goals";
 
@@ -210,6 +212,30 @@ export function savingsRecommendationInput(
 }
 
 export type SavingsRecommendationInput = ReturnType<typeof savingsRecommendationInput>;
+
+export function savingsRecommendationBasis(
+  settings: PlannerSettings, spend: AppData, bills: SubscriptionsData, now: Date, futureSalary?: number,
+) {
+  const input = savingsRecommendationInput(settings, spend, bills, now, futureSalary);
+  return {
+    input,
+    savedPlan: futureSalary === undefined ? latestSavingsPlan(settings.goals, input.plan.cycleId) : undefined,
+    projectionInput: retirementProjectionInput(settings, input.finances.today),
+  };
+}
+
+export function withRetirementImpact(recommendation: SavingsPlanDraft, basis: ReturnType<typeof savingsRecommendationBasis>) {
+  const { retirementProjection } = basis.input;
+  const amount = recommendation.allocations.find(({ accountId }) => accountId === RETIREMENT_ACCOUNT_ID)?.amount ?? 0;
+  const retirementImpact = retirementProjection && amount > 0 ? {
+    balanceWithoutTransfer: retirementProjection.balanceWithoutTransfer,
+    balanceWithTransfer: projectSavings({
+      ...basis.projectionInput,
+      oneTimeDeposits: [{ date: retirementProjection.transferDate, amount }],
+    }).finalBalance,
+  } : undefined;
+  return { ...recommendation, retirementImpact };
+}
 
 function savingsRecommendationProjection(input: ProjectionInput, plan: SavingsPlanRequest, transferDate: string) {
   const targetDate = plan.accounts.find(({ id }) => id === RETIREMENT_ACCOUNT_ID)?.targetDate;

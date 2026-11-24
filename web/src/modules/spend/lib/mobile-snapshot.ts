@@ -395,6 +395,14 @@ export function buildMobileSnapshot(input: {
   const retirementTargetDate = savings && targetDateAtAge(savings.birthday, savings.targetRetirementAge);
   const plan = goals && cycle && endDate && format(now, "yyyy-MM-dd") <= format(endDate, "yyyy-MM-dd")
     ? latestSavingsPlan(goals, cycle.id) : undefined;
+  const savingsAccounts = (goals?.accounts ?? []).map(account => ({
+    id: account.id,
+    name: account.name,
+    balance: savingsAccountBalance(account, goals?.transactions ?? []),
+    targetAmount: account.targetAmount,
+    targetDate: account.targetDate,
+    archived: account.archived,
+  }));
   const added =
     input.addedExpenses && input.addedExpenses.length > 0
       ? input.addedExpenses.filter((expense) => !isRecoveryIncome(expense))
@@ -460,18 +468,17 @@ export function buildMobileSnapshot(input: {
         retirementDeadline: retirementTargetDate
           ? { age: savings.targetRetirementAge, targetDate: retirementTargetDate }
           : null,
-        accounts: goals.accounts.filter(account => !account.archived).map(account => ({
-          id: account.id,
-          name: account.name,
-          targetAmount: account.targetAmount,
-          targetDate: account.targetDate,
-          balance: savingsAccountBalance(account, goals.transactions),
-        })),
+        accounts: savingsAccounts.filter(account => !account.archived),
+        archivedAccounts: savingsAccounts.filter(account => account.archived),
         currentPlan: plan ? {
           id: plan.id,
           startDate: plan.startDate,
           endDate: plan.endDate,
           summary: plan.summary,
+          availableCash: plan.availableCash,
+          commitments: plan.commitments,
+          livingCosts: plan.livingCosts,
+          buffer: plan.buffer,
           retirementDeadline: savingsPlanRetirementDeadline(plan),
           retirementImpact: savingsPlanRetirementImpact(plan),
           allocations: plan.allocations.map(row => ({

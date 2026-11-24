@@ -9,6 +9,13 @@ import {
   validateSavingsAllocations,
 } from "./goals";
 
+export function savingsRecommendationError(error: unknown): string {
+  const code = error instanceof Error ? error.message : "";
+  if (code === "ai_not_configured") return "Your AI service is not configured.";
+  if (code.startsWith("ai_http_429")) return "Your AI service is busy or out of credits. Try again later.";
+  return "Could not get a valid recommendation. Please try again.";
+}
+
 export function savingsRecommendationRequest(
   request: SavingsRecommendationInput,
   language: string,

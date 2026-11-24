@@ -12,7 +12,7 @@ using (var context = new TestContext())
     context.Run(async () =>
     {
         await TestSync();
-        await TestRecentExpenseCategory();
+        await TestTransactionCategory();
         await TestHeaterEditor();
         await TestRemoteShutdown();
     });
@@ -116,6 +116,51 @@ static async Task TestAuthenticatedHttp()
     var snapshot = await fetch;
     Check(snapshot.CalendarDate == new DateOnly(2026, 10, 12) && snapshot.Spend?.TodayTotal == 12.34m && snapshot.Heater is null,
         "Retain the authoritative date and cents when optional fields are absent.");
+
+    var suggestion = api.SuggestSavingsAsync(connection, timeout.Token);
+    request = await server.GetContextAsync().WaitAsync(timeout.Token);
+    Check(request.Request.Url?.Query == "?module=savings" && request.Request.HttpMethod == "POST"
+        && request.Request.Headers["x-mobile-secret"] == "test", "Use the authenticated savings endpoint.");
+    var suggestionReply = """
+        {"ok":true,"draft":{"proof":"signing-fixture","recommendation":{"summary":"Preview","allocations":[{"accountId":"retirement","amount":12.34,"reason":"Goal"}]}}}
+        """;
+    await Reply(suggestionReply);
+    var draft = await suggestion;
+    Check(draft.Recommendation.Deserialize<SavingsPlan>(LifeJson.Options)?.Allocations.Single().Amount == 12.34m,
+        "Decode recommendation amounts for review.");
+    var save = api.SaveSavingsPlanAsync(connection, "fixture-plan-operation", draft, timeout.Token);
+    request = await server.GetContextAsync().WaitAsync(timeout.Token);
+    using (var bodyJson = await JsonDocument.ParseAsync(request.Request.InputStream, cancellationToken: timeout.Token))
+    {
+        var command = bodyJson.RootElement;
+        Check(command.GetProperty("operationId").GetString() == "fixture-plan-operation"
+            && command.GetProperty("draft").GetProperty("proof").GetString() == "signing-fixture"
+            && JsonElement.DeepEquals(command.GetProperty("draft").GetProperty("recommendation"), draft.Recommendation),
+            "Return the original signed recommendation when confirming the save.");
+    }
+    await Reply("""{"ok":true}""");
+    await save;
+
+    var transfer = api.TransferSavingsAsync(connection, new("fixture-transfer-operation", "retirement",
+        -17.42m, new(2026, 10, 12), "Bank withdrawal"), timeout.Token);
+    request = await server.GetContextAsync().WaitAsync(timeout.Token);
+    using (var bodyJson = await JsonDocument.ParseAsync(request.Request.InputStream, cancellationToken: timeout.Token))
+    {
+        var command = bodyJson.RootElement;
+        Check(command.GetProperty("action").GetString() == "transfer" && command.GetProperty("amount").GetDecimal() == -17.42m
+            && command.GetProperty("date").GetString() == "2026-10-12", "Send a signed amount and the bank value date.");
+    }
+    await Reply("""{"ok":true}""");
+    await transfer;
+
+    async Task Reply(string json)
+    {
+        var bytes = System.Text.Encoding.UTF8.GetBytes(json);
+        request.Response.ContentType = "application/json";
+        request.Response.ContentLength64 = bytes.Length;
+        await request.Response.OutputStream.WriteAsync(bytes, timeout.Token);
+        request.Response.Close();
+    }
 }
 
 static async Task TestSync()
@@ -167,7 +212,7 @@ static async Task TestSync()
     Check(api.Reads == 4, "Exactly one trailing read follows the burst; reconnect and manual refresh each trigger one read.");
 }
 
-static async Task TestRecentExpenseCategory()
+static async Task TestTransactionCategory()
 {
     var now = DateTimeOffset.UtcNow;
     var expense = new Expense("restaurant", 65.42m, "Бусад", "other", now, CategoryEditable: true);
@@ -179,7 +224,7 @@ static async Task TestRecentExpenseCategory()
     using var session = new SyncSession(LifeConnection.Create("https://example.invalid", "fixture"), api,
         new FixtureRealtime(), null, _ => { });
     var writes = Channel.CreateUnbounded<(ExpenseCategoryChange Change, TaskCompletionSource Reply)>();
-    var row = new RecentExpenseRow(expense, session, (change, _) =>
+    var row = new TransactionRow(expense, session, (change, _) =>
     {
         var reply = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         writes.Writer.TryWrite((change, reply));

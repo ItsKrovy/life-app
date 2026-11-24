@@ -8,7 +8,7 @@
   <ItemGroup>
     <Compile Include="../ViewModels/ActionCommand.cs" Link="ActionCommand.cs" />
     <Compile Include="../ViewModels/HeaterEditor.cs" Link="HeaterEditor.cs" />
-    <Compile Include="../ViewModels/RecentExpenseRow.cs" Link="RecentExpenseRow.cs" />
+    <Compile Include="../ViewModels/TransactionRow.cs" Link="TransactionRow.cs" />
     <ProjectReference Include="../Core/Life.Core.csproj" />
     <None Include="../../shared/fasting/fixtures.json" Link="fasting-fixtures.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

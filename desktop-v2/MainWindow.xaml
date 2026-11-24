@@ -51,7 +51,7 @@
                 </Grid>
             </Border>
         </DataTemplate>
-        <DataTemplate x:Key="RecentExpenseItem">
+        <DataTemplate x:Key="TransactionItem">
             <Border Padding="10,6" BorderThickness="0,0,0,1"
                     BorderBrush="{DynamicResource {x:Static SystemColors.InactiveBorderBrushKey}}">
                 <Grid>
@@ -62,8 +62,20 @@
                         <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
                     <TextBlock Text="{Binding Date}" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                    <TextBlock Grid.Column="1" Text="{Binding Description}" VerticalAlignment="Center"
-                               Margin="0,0,10,0" TextTrimming="CharacterEllipsis"/>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0">
+                        <TextBlock Text="{Binding Description}" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Text="{Binding BankDetail}" TextTrimming="CharacterEllipsis">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding BankDetail}" Value="">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </StackPanel>
                     <StackPanel Grid.Column="2" Margin="0,0,10,0" VerticalAlignment="Center">
                         <ComboBox ItemsSource="{Binding Options}" DisplayMemberPath="Label" SelectedValuePath="Id"
                                   SelectedValue="{Binding SelectedCategory, Mode=TwoWay}" IsEnabled="{Binding CanPick}"
@@ -153,7 +165,7 @@
                         </Border>
                         <TextBlock Text="{Binding Fasting}"/>
                         <TextBlock Text="Recent expenses" Style="{StaticResource SectionTitle}"/>
-                        <ItemsControl x:Name="Recent" ItemsSource="{Binding Recent}" ItemTemplate="{StaticResource RecentExpenseItem}"/>
+                        <ItemsControl x:Name="Recent" ItemsSource="{Binding Recent}" ItemTemplate="{StaticResource LineItem}"/>
                         <TextBlock Text="{Binding ExpenseEmpty}">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource EmptyTable}">
@@ -165,8 +177,8 @@
                 </ScrollViewer>
             </TabItem>
             <TabItem Header="_Transactions">
-                <ScrollViewer>
-                    <StackPanel Margin="20,14">
+                <DockPanel Margin="20,14">
+                    <StackPanel DockPanel.Dock="Top">
                         <TextBlock Text="Transactions" Style="{StaticResource PageTitle}"/>
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
@@ -174,7 +186,6 @@
                                 <TextBlock Text="{Binding Balance}" Style="{StaticResource Summary}"/>
                             </StackPanel>
                         </Border>
-                        <ItemsControl x:Name="BankRows" ItemsSource="{Binding Transactions}" ItemTemplate="{StaticResource LineItem}"/>
                         <TextBlock Text="{Binding TransactionEmpty}">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource EmptyTable}">
@@ -183,29 +194,66 @@
                             </TextBlock.Style>
                         </TextBlock>
                     </StackPanel>
-                </ScrollViewer>
+                    <ItemsControl x:Name="BankRows" ItemsSource="{Binding Transactions}" ItemTemplate="{StaticResource TransactionItem}"
+                                  VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
+                        <ItemsControl.Template>
+                            <ControlTemplate TargetType="ItemsControl">
+                                <ScrollViewer CanContentScroll="True"><ItemsPresenter/></ScrollViewer>
+                            </ControlTemplate>
+                        </ItemsControl.Template>
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                </DockPanel>
             </TabItem>
             <TabItem Header="_Savings">
                 <ScrollViewer>
                     <StackPanel Margin="20,14">
-                        <TextBlock Text="Savings" Style="{StaticResource PageTitle}"/>
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="_AI suggestions" Click="OpenSavingsSuggestions"
+                                    IsEnabled="{Binding HasSavings}" VerticalAlignment="Center" Padding="12,5"/>
+                            <TextBlock Text="Savings" Style="{StaticResource PageTitle}"/>
+                        </DockPanel>
                         <UniformGrid Columns="3">
                             <Border Style="{StaticResource Card}" Margin="0,0,8,10"><StackPanel>
-                                <TextBlock Text="Balance"/><TextBlock Text="{Binding SavingsBalance}" Style="{StaticResource Summary}"/>
+                                <TextBlock Text="All savings"/><TextBlock Text="{Binding SavingsBalance}" Style="{StaticResource Summary}"/>
                             </StackPanel></Border>
                             <Border Style="{StaticResource Card}" Margin="0,0,8,10"><StackPanel>
-                                <TextBlock Text="Daily interest"/><TextBlock Text="{Binding SavingsDailyInterest}" Style="{StaticResource Summary}"/>
+                                <TextBlock Text="Retirement daily interest"/><TextBlock Text="{Binding SavingsDailyInterest}" Style="{StaticResource Summary}"/>
                             </StackPanel></Border>
                             <Border Style="{StaticResource Card}"><StackPanel>
-                                <TextBlock Text="Monthly net interest"/><TextBlock Text="{Binding SavingsMonthlyInterest}" Style="{StaticResource Summary}"/>
+                                <TextBlock Text="Retirement monthly net interest" TextWrapping="Wrap"/>
+                                <TextBlock Text="{Binding SavingsMonthlyInterest}" Style="{StaticResource Summary}"/>
                             </StackPanel></Border>
                         </UniformGrid>
-                        <TextBlock Text="Deposit history" Style="{StaticResource SectionTitle}"/>
-                        <ItemsControl x:Name="DepositRows" ItemsSource="{Binding Deposits}" ItemTemplate="{StaticResource LineItem}"/>
+                        <TextBlock Text="Savings accounts" Style="{StaticResource SectionTitle}"/>
+                        <ItemsControl x:Name="AccountRows" ItemsSource="{Binding SavingsAccounts}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource Card}">
+                                        <DockPanel>
+                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"
+                                                        Visibility="{Binding CanTransfer, Converter={StaticResource VisibleWhenTrue}}">
+                                                <Button Content="Deposit" Click="OpenSavingsTransfer" Padding="10,5" Margin="8,0"
+                                                        AutomationProperties.Name="{Binding Account.Name, StringFormat='Deposit into {0}'}"/>
+                                                <Button Content="Withdraw" Click="OpenSavingsTransfer" Tag="withdraw" Padding="10,5"
+                                                        AutomationProperties.Name="{Binding Account.Name, StringFormat='Withdraw from {0}'}"/>
+                                            </StackPanel>
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Account.Name}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                                <TextBlock Text="{Binding Balance}" Style="{StaticResource Summary}"/>
+                                                <TextBlock Text="{Binding Detail}" TextWrapping="Wrap"/>
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
                         <TextBlock Text="{Binding SavingsEmpty}">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource EmptyTable}">
-                                    <Style.Triggers><DataTrigger Binding="{Binding HasItems, ElementName=DepositRows}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
+                                    <Style.Triggers><DataTrigger Binding="{Binding HasItems, ElementName=AccountRows}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
                                 </Style>
                             </TextBlock.Style>
                         </TextBlock>

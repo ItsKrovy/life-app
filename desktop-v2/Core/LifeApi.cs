@@ -16,7 +16,7 @@ public sealed class LifeApi : ILifeApi, IDisposable
         AllowAutoRedirect = false,
         UseCookies = false,
         AutomaticDecompression = DecompressionMethods.All,
-    }) { Timeout = TimeSpan.FromSeconds(25) };
+    }) { Timeout = Timeout.InfiniteTimeSpan };
 
     public async Task<Snapshot> SnapshotAsync(LifeConnection connection, CancellationToken cancellationToken)
     {
@@ -70,6 +70,34 @@ public sealed class LifeApi : ILifeApi, IDisposable
 
     private sealed record ExpenseCategoryReply(bool Ok, string? Category, string? Error);
 
+    public async Task<SavingsDraft> SuggestSavingsAsync(LifeConnection connection, CancellationToken token)
+    {
+        var reply = await SavingsRequestAsync(connection, new { action = "suggest" }, token, TimeSpan.FromMinutes(3));
+        return reply.Draft is { Recommendation.ValueKind: JsonValueKind.Object, Proof.Length: > 0 } draft
+            ? draft : throw new LifeApiException("The server did not return a savings recommendation.");
+    }
+
+    public Task TransferSavingsAsync(LifeConnection connection, SavingsTransfer transfer, CancellationToken token) =>
+        SavingsRequestAsync(connection, transfer, token);
+
+    public Task SaveSavingsPlanAsync(LifeConnection connection, string operationId, SavingsDraft draft, CancellationToken token) =>
+        SavingsRequestAsync(connection, new { action = "save-plan", operationId, draft }, token);
+
+    private async Task<SavingsReply> SavingsRequestAsync(LifeConnection connection, object command, CancellationToken token,
+        TimeSpan? timeout = null)
+    {
+        using var response = await SendAsync(connection, "/api/kotlin?module=savings", command, token, timeout: timeout);
+        SavingsReply? reply;
+        try { reply = await response.Content.ReadFromJsonAsync<SavingsReply>(LifeJson.Options, token); }
+        catch (JsonException) { reply = null; }
+        if (!response.IsSuccessStatusCode || reply is not { Ok: true })
+            throw new LifeApiException(reply?.Error ?? "Could not confirm the savings request.",
+                conflict: response.StatusCode == HttpStatusCode.Conflict, rejected: (int)response.StatusCode is >= 400 and < 500);
+        return reply;
+    }
+
+    private sealed record SavingsReply(bool Ok, SavingsDraft? Draft, string? Error);
+
     public async Task<PcReply> DesktopAsync(LifeConnection connection, PcRequest command, string credential, CancellationToken token)
     {
         using var response = await SendAsync(connection, "/api/kotlin?module=desktop", command, token, credential);
@@ -88,7 +116,7 @@ public sealed class LifeApi : ILifeApi, IDisposable
     }
 
     private async Task<HttpResponseMessage> SendAsync(LifeConnection connection, string path, object? data,
-        CancellationToken token, string? pcCredential = null)
+        CancellationToken token, string? pcCredential = null, TimeSpan? timeout = null)
     {
         using var request = new HttpRequestMessage(data is null ? HttpMethod.Get : HttpMethod.Post, new Uri(connection.Server, path));
         request.Headers.Add("x-mobile-secret", connection.Secret);
@@ -97,7 +125,9 @@ public sealed class LifeApi : ILifeApi, IDisposable
             request.Headers.Add("x-desktop-token", pcCredential);
         if (data is not null)
             request.Content = JsonContent.Create(data, options: LifeJson.Options);
-        var response = await http.SendAsync(request, token);
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
+        deadline.CancelAfter(timeout ?? TimeSpan.FromSeconds(25));
+        var response = await http.SendAsync(request, deadline.Token);
         if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
         {
             response.Dispose();

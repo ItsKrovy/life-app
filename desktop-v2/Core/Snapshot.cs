@@ -30,13 +30,12 @@ public sealed record Category(string Id, string Label);
 public sealed record Spend(
     decimal? TodayTotal, decimal? WeekTotal, decimal? MonthTotal,
     Expense[]? Expenses, Category[]? Categories, Transaction[]? Transactions,
-    BalanceComparison? BalanceComparison);
+    BalanceComparison? BalanceComparison, Survival? Survival = null);
+public sealed record Survival(string? Status, decimal? Remaining);
 public sealed record Transaction(string Id, string? Note, string? Category, string? Date,
-    decimal Amount, BankReceipt? Bank);
+    decimal Amount, BankReceipt? Bank, bool BankOnly = false);
 public sealed record BankReceipt(string? Direction);
 public sealed record BalanceComparison(decimal? CurrentBalance, string? Basis, string? CurrentObservedOn);
-public sealed record Savings(decimal? Balance, decimal? DailyInterest, decimal? MonthlyNetInterest, Deposit[]? DepositHistory);
-public sealed record Deposit(string Id, string? Date, decimal Amount, string? Note);
 public sealed record Bill(string Id, string Name, decimal Amount, string NextDue, string? Frequency);
 public sealed record Bills(Bill[]? Items, string[]? UnavailableBillIds);
 
