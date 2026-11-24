@@ -17,3 +17,15 @@
   used for immediate notifications.
 
 Web-specific implementation rules are in `web/AGENTS.md`.
+
+# Desktop-v2 builds
+
+After every change to `desktop-v2`, build the Release solution from the
+repository root with the Windows .NET 10 SDK. Before handing off the work,
+use `desktop-v2/installer/package.ps1` to create the x64 installer and its
+SHA-256 file in `desktop-v2/dist`. When no version is specified, use the
+next patch version to preserve earlier installers.
+
+```powershell
+dotnet build desktop-v2/desktop-v2.slnx -c Release
+```

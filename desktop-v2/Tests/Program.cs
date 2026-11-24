@@ -3,6 +3,15 @@ using System.Text.Json;
 using System.Threading.Channels;
 using Life.Core;
 using desktop_v2.ViewModels;
+using Velopack;
+
+VelopackApp.Build().SetAutoApplyOnStartup(false).Run();
+if (args is ["--update-smoke", var feedPath])
+{
+    using var context = new TestContext();
+    context.Run(() => UpdateSmoke.RunAsync(feedPath));
+    return;
+}
 
 TestSchedule();
 TestFasting();
@@ -71,6 +80,9 @@ static void TestRealtimePayload()
     using var frame = JsonDocument.Parse(""" "{\"pathname\":\"status/data.json\",\"operationId\":\"operation1\"}" """);
     Check(Pusher.DecodeEvent("document-changed", frame.RootElement)?.Document == new DocumentChange("status/data.json", "operation1"),
         "Decode the string payload Pusher uses on the wire.");
+    using var release = JsonDocument.Parse("""{"version":"0.1.7","url":"https://example.invalid/update.exe"}""");
+    Check(Pusher.DecodeEvent("desktop-update-available", release.RootElement) == new RealtimeMessage(ReleaseVersion: "0.1.7"),
+        "A release signal conveys only the version.");
 }
 
 static async Task TestAuthenticatedHttp()
@@ -255,15 +267,16 @@ static async Task TestTransactionCategory()
     session.Start(WithCategory("other"));
     Check(row.Description == "" && row.CategoryLabel == "Бусад" && row.Options.Length == 2,
         "Display the repeated label once and supply the configured purchase categories.");
-    row.SelectedCategory = "other";
-    Check(!writes.Reader.TryRead(out _), "Binding the accepted category must not send a write.");
+    row.ChooseCategory("other");
+    Check(!writes.Reader.TryRead(out _), "Choosing the accepted category must not send a write.");
 
     using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
     session.Refresh();
     var oldRead = await api.Next();
-    row.SelectedCategory = "food";
+    row.ChooseCategory("food");
     var sent = await writes.Reader.ReadAsync(timeout.Token);
-    Check(sent.Change.ExpectedCategory == "other" && sent.Change.Category == "food", "Write only the selected category.");
+    Check(sent.Change.ExpenseId == expense.Id && sent.Change.ExpectedCategory == "other" && sent.Change.Category == "food",
+        "Write only the selected category for the selected expense ID.");
     sent.Reply.SetException(new HttpRequestException());
     await WaitFor(() => row.CanRetry);
     Check(row.SelectedCategory == "food", "Keep an unconfirmed selection available to retry.");
@@ -279,6 +292,10 @@ static async Task TestTransactionCategory()
     following.SetResult(WithCategory("food"));
     await WaitFor(() => !session.IsRefreshing);
     Check(row.SelectedCategory == "food" && row.CanPick, "The row accepts the new category and can be edited again.");
+
+    row.Apply(expense with { Category = "travel" }, categories, "Nov 24", "65.42 MNT");
+    Check(row.SelectedCategory == "travel" && row.Options[0].Id == "travel" && !writes.Reader.TryRead(out _),
+        "A remote category change and rebuilt options must update the display without sending a save.");
 }
 
 static async Task TestHeaterEditor()

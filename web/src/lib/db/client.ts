@@ -42,6 +42,11 @@ CREATE TABLE IF NOT EXISTS files (
   size integer NOT NULL,
   uploaded_at timestamptz NOT NULL DEFAULT now()
 );
+CREATE TABLE IF NOT EXISTS desktop_release_notifications (
+  channel text PRIMARY KEY,
+  run_number bigint NOT NULL,
+  version text NOT NULL
+);
 ${FINANCE_REPORT_SCHEMA_SQL}
 `;
 

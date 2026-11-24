@@ -28,27 +28,29 @@ other device's version, and **Keep my edits** prepares a new save against it.
 
 ## Local installer and migration
 
-On Windows with NSIS installed, run these commands from the repository root.
+Run these commands from the repository root on Windows.
 
 ```powershell
-./desktop-v2/installer/package.ps1 -Version 0.1.0
-./desktop-v2/installer/test-package.ps1 -Installer desktop-v2/dist/Life-WPF-0.1.0-x64-setup.exe
+./desktop-v2/installer/package.ps1
+./desktop-v2/installer/test-update.ps1
 ```
 
-The package script creates a self-contained x64 installer and a SHA-256 file
-in `desktop-v2/dist`. The hash checks file integrity. The test installer is
-unsigned and has its own Windows install location, Start menu shortcut, and
-uninstall entry. To replace a running build, use Quit Life in the tray first.
+The package script restores the pinned Velopack tool and creates a self-contained
+x64 setup, its SHA-256 file, and a full update package in `desktop-v2/dist`.
+It chooses the next local patch when you omit `-Version`. A local installer built
+without the production public signing key has automatic updates disabled.
 
-1. In the previous Life app, disable Start with Windows and quit from the tray.
-   Keep the old installer and settings for rollback.
-2. In WPF Settings, choose Import settings from previous Life if the option
-   appears. Review the imported server, notification preferences, startup
-   choice, and shortcut. Save the preferences and shortcut when ready.
-3. Enter the Android mobile secret and validate the connection.
-4. To roll back, disable WPF startup and quit from its tray, then start the
-   previous Life app and restore its startup option. If uninstalling WPF,
-   disconnect from Settings first to clear the WPF credential and cache.
+To move from the earlier WPF NSIS installer, disable **Start with Windows**, use
+**Quit Life** in the tray, and uninstall the old WPF entry through Windows Settings.
+Install the published Velopack setup and re-enable startup from its Settings.
+The WPF credential in Windows Credential Manager and settings under
+`%LOCALAPPDATA%\Life\Windows` carry over.
+
+To move from the Tauri app, disable its startup option and exit it first. Use
+**Import settings from previous Life** in the WPF app. Review and save the
+preferences and shortcut, then validate the connection with your mobile secret.
+
+[Release setup, verification and recovery](release/README.md)
 
 ## Remote PC shutdown
 

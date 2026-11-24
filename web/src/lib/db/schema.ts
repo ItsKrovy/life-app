@@ -1,4 +1,5 @@
 import {
+  bigint,
   customType,
   numeric,
   primaryKey,
@@ -36,6 +37,12 @@ export const documentReplicas = pgTable("document_replicas", {
 export const documentStorageControl = pgTable("document_storage_control", {
   id: integer("id").primaryKey(),
   mode: text("mode").notNull().default("legacy"),
+});
+
+export const desktopReleaseNotifications = pgTable("desktop_release_notifications", {
+  channel: text("channel").primaryKey(),
+  runNumber: bigint("run_number", { mode: "number" }).notNull(),
+  version: text("version").notNull(),
 });
 
 /** Private delivery state, never synchronized to module documents or Pusher. */

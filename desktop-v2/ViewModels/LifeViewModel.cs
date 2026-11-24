@@ -42,6 +42,9 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
     private Preferences preferences = new();
     private bool disposed;
     private bool connecting;
+    private bool savedStartup;
+    private string savedServer = LifeConnection.DefaultServer;
+    private string savedPcName = Environment.MachineName;
     private string connectionMessage = "";
     private string preferencesMessage = "";
     private string heater = "No schedule available";
@@ -87,6 +90,15 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
     public event Action? StatusChanged;
     public event Action? ConnectionChanged;
     public event Action? PcCountdownStarted;
+    public event Action<string?>? ReleaseAvailable;
+
+    public bool HasOpenEdits => Connecting || remote is { SettingUp: true } || PcCountdown ||
+        Editor is { HasOpenEdits: true } || Transactions.Any(row => row.HasPending) ||
+        Server.Trim() != savedServer ||
+        PcName.Trim() != savedPcName || StartWithWindows != savedStartup ||
+        ExpenseAlerts != preferences.ExpenseAlerts || HeaterAlerts != preferences.HeaterAlerts ||
+        FastingAlerts != preferences.FastingAlerts || DocumentAlerts != preferences.DocumentAlerts ||
+        ShortcutText.Trim() != (preferences.Shortcut ?? "");
 
     public string Server { get => server; set => Set(ref server, value); }
     public string ShortcutText { get => shortcutText; set => Set(ref shortcutText, value); }
@@ -231,7 +243,7 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
         ShortcutText = preferences.Shortcut ?? "";
         try
         {
-            StartWithWindows = LocalSettings.StartsWithWindows();
+            StartWithWindows = savedStartup = LocalSettings.StartsWithWindows();
             if (preferences.Shortcut is { Length: > 0 } hotkey)
                 shortcut.Register(hotkey);
         }
@@ -244,7 +256,7 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
         {
             if (settings.ReadConnection() is { } saved)
             {
-                Server = saved.ToString();
+                Server = savedServer = saved.ToString();
                 OpenSession(saved);
             }
         }
@@ -276,7 +288,7 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
             settings.SaveConnection(next);
             if (next.Scope != connection?.Scope)
                 TryClearCache();
-            Server = next.ToString();
+            Server = savedServer = next.ToString();
             OpenSession(next, snapshot);
             ConnectionMessage = "Connection saved.";
             return true;
@@ -301,7 +313,7 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
         remote?.Dispose();
         remote = null;
         remoteError = "";
-        PcName = Environment.MachineName;
+        PcName = savedPcName = Environment.MachineName;
         connection = saved;
         try
         {
@@ -332,6 +344,7 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
                 Editor?.Refresh();
             remote?.Refresh();
         };
+        session.ReleaseAvailable += version => ReleaseAvailable?.Invoke(version);
         session.RealtimeInterrupted += () => remote?.CancelLocal("Shutdown canceled when live updates disconnected.");
         if (editorRequested)
             Editor.Refresh();
@@ -369,7 +382,7 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
         remote?.Dispose();
         remote = null;
         remoteError = "";
-        PcName = Environment.MachineName;
+        PcName = savedPcName = Environment.MachineName;
         Editor?.Dispose();
         Editor = null;
         OnChanged(nameof(Editor));
@@ -548,7 +561,7 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
             Notify?.Invoke(new(AlertKind.Document, "Shutdown requested from Android",
                 "Open Life Settings or use the tray to cancel the 30-second countdown."));
         };
-        PcName = state.Name;
+        PcName = savedPcName = state.Name;
     }
 
     private async Task ConfigurePcAsync(bool enable)
@@ -568,7 +581,10 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
             if (remote is null && enable)
                 AttachPc(saved, settings.ReadPc(saved.Scope) ?? settings.CreatePc(saved.Scope, name));
             if (remote is { } current)
+            {
                 await current.ConfigureAsync(name, enable);
+                savedPcName = current.Name;
+            }
         }
         catch (Exception error) when (IsStorageError(error))
         {
@@ -624,6 +640,7 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
             };
             settings.SavePreferences(next);
             preferences = next;
+            savedStartup = StartWithWindows;
             PreferencesMessage = "Windows preferences saved.";
         }
         catch (Exception error) when (IsStorageError(error)) { PreferencesMessage = error.Message; }

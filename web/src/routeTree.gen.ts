@@ -21,6 +21,8 @@ import { Route as HubModuleIndexRouteImport } from './routes/_hub/$module/index'
 import { Route as HubModuleSplatRouteImport } from './routes/_hub/$module/$'
 import { Route as ApiBlobDownloadRouteImport } from './routes/api/blob/download'
 import { Route as ApiKoreanOperationRouteImport } from './routes/api/korean/operation'
+import { Route as ApiReleasesDownloadRouteImport } from './routes/api/releases/download'
+import { Route as ApiReleasesNotifyRouteImport } from './routes/api/releases/notify'
 import { Route as ApiReportsCorrectRouteImport } from './routes/api/reports/correct'
 import { Route as ApiReportsDispatchRouteImport } from './routes/api/reports/dispatch'
 import { Route as ApiReportsPreviewRouteImport } from './routes/api/reports/preview'
@@ -89,6 +91,16 @@ const ApiKoreanOperationRoute = ApiKoreanOperationRouteImport.update({
   path: '/api/korean/operation',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiReleasesDownloadRoute = ApiReleasesDownloadRouteImport.update({
+  id: '/api/releases/download',
+  path: '/api/releases/download',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiReleasesNotifyRoute = ApiReleasesNotifyRouteImport.update({
+  id: '/api/releases/notify',
+  path: '/api/releases/notify',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiReportsCorrectRoute = ApiReportsCorrectRouteImport.update({
   id: '/api/reports/correct',
   path: '/api/reports/correct',
@@ -141,6 +153,8 @@ export interface FileRoutesByFullPath {
   '/$module/$': typeof HubModuleSplatRoute
   '/api/blob/download': typeof ApiBlobDownloadRoute
   '/api/korean/operation': typeof ApiKoreanOperationRoute
+  '/api/releases/download': typeof ApiReleasesDownloadRoute
+  '/api/releases/notify': typeof ApiReleasesNotifyRoute
   '/api/reports/correct': typeof ApiReportsCorrectRoute
   '/api/reports/dispatch': typeof ApiReportsDispatchRoute
   '/api/reports/preview': typeof ApiReportsPreviewRoute
@@ -161,6 +175,8 @@ export interface FileRoutesByTo {
   '/$module/$': typeof HubModuleSplatRoute
   '/api/blob/download': typeof ApiBlobDownloadRoute
   '/api/korean/operation': typeof ApiKoreanOperationRoute
+  '/api/releases/download': typeof ApiReleasesDownloadRoute
+  '/api/releases/notify': typeof ApiReleasesNotifyRoute
   '/api/reports/correct': typeof ApiReportsCorrectRoute
   '/api/reports/dispatch': typeof ApiReportsDispatchRoute
   '/api/reports/preview': typeof ApiReportsPreviewRoute
@@ -184,6 +200,8 @@ export interface FileRoutesById {
   '/_hub/$module/$': typeof HubModuleSplatRoute
   '/api/blob/download': typeof ApiBlobDownloadRoute
   '/api/korean/operation': typeof ApiKoreanOperationRoute
+  '/api/releases/download': typeof ApiReleasesDownloadRoute
+  '/api/releases/notify': typeof ApiReleasesNotifyRoute
   '/api/reports/correct': typeof ApiReportsCorrectRoute
   '/api/reports/dispatch': typeof ApiReportsDispatchRoute
   '/api/reports/preview': typeof ApiReportsPreviewRoute
@@ -207,6 +225,8 @@ export interface FileRouteTypes {
     | '/$module/$'
     | '/api/blob/download'
     | '/api/korean/operation'
+    | '/api/releases/download'
+    | '/api/releases/notify'
     | '/api/reports/correct'
     | '/api/reports/dispatch'
     | '/api/reports/preview'
@@ -227,6 +247,8 @@ export interface FileRouteTypes {
     | '/$module/$'
     | '/api/blob/download'
     | '/api/korean/operation'
+    | '/api/releases/download'
+    | '/api/releases/notify'
     | '/api/reports/correct'
     | '/api/reports/dispatch'
     | '/api/reports/preview'
@@ -249,6 +271,8 @@ export interface FileRouteTypes {
     | '/_hub/$module/$'
     | '/api/blob/download'
     | '/api/korean/operation'
+    | '/api/releases/download'
+    | '/api/releases/notify'
     | '/api/reports/correct'
     | '/api/reports/dispatch'
     | '/api/reports/preview'
@@ -269,6 +293,8 @@ export interface RootRouteChildren {
   ApiIndexRoute: typeof ApiIndexRoute
   ApiBlobDownloadRoute: typeof ApiBlobDownloadRoute
   ApiKoreanOperationRoute: typeof ApiKoreanOperationRoute
+  ApiReleasesDownloadRoute: typeof ApiReleasesDownloadRoute
+  ApiReleasesNotifyRoute: typeof ApiReleasesNotifyRoute
   ApiReportsCorrectRoute: typeof ApiReportsCorrectRoute
   ApiReportsDispatchRoute: typeof ApiReportsDispatchRoute
   ApiReportsPreviewRoute: typeof ApiReportsPreviewRoute
@@ -365,6 +391,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiKoreanOperationRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/releases/download': {
+      id: '/api/releases/download'
+      path: '/api/releases/download'
+      fullPath: '/api/releases/download'
+      preLoaderRoute: typeof ApiReleasesDownloadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/releases/notify': {
+      id: '/api/releases/notify'
+      path: '/api/releases/notify'
+      fullPath: '/api/releases/notify'
+      preLoaderRoute: typeof ApiReleasesNotifyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/reports/correct': {
       id: '/api/reports/correct'
       path: '/api/reports/correct'
@@ -459,6 +499,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiIndexRoute: ApiIndexRoute,
   ApiBlobDownloadRoute: ApiBlobDownloadRoute,
   ApiKoreanOperationRoute: ApiKoreanOperationRoute,
+  ApiReleasesDownloadRoute: ApiReleasesDownloadRoute,
+  ApiReleasesNotifyRoute: ApiReleasesNotifyRoute,
   ApiReportsCorrectRoute: ApiReportsCorrectRoute,
   ApiReportsDispatchRoute: ApiReportsDispatchRoute,
   ApiReportsPreviewRoute: ApiReportsPreviewRoute,

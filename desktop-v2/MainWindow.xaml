@@ -105,11 +105,15 @@
                         <TextBlock Text="{Binding Context}" Opacity="0.76" Margin="0,4,0,0" TextWrapping="Wrap"/>
                     </StackPanel>
                     <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                        <ComboBox ItemsSource="{Binding Options}" DisplayMemberPath="Label" SelectedValuePath="Id"
-                                  SelectedValue="{Binding SelectedCategory, Mode=TwoWay}" IsEnabled="{Binding CanPick}"
-                                  Visibility="{Binding HasPicker, Converter={StaticResource VisibleWhenTrue}}"
-                                  AutomationProperties.Name="{Binding Title, StringFormat='Category for {0}'}"
-                                  MinHeight="36" Padding="10,5"/>
+                        <Button Click="OpenCategoryMenu" IsEnabled="{Binding CanPick}"
+                                Visibility="{Binding HasPicker, Converter={StaticResource VisibleWhenTrue}}"
+                                AutomationProperties.Name="{Binding Title, StringFormat='Category for {0}'}"
+                                MinHeight="36" Padding="10,5" HorizontalContentAlignment="Stretch">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Right" Text="⌄" Margin="8,0,0,0"/>
+                                <TextBlock Text="{Binding CategoryLabel}" TextTrimming="CharacterEllipsis"/>
+                            </DockPanel>
+                        </Button>
                         <TextBlock Text="{Binding CategoryLabel}" TextWrapping="Wrap" Margin="10,0,0,0">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock">
@@ -491,6 +495,14 @@
                                     Visibility="{Binding PcCountdown, Converter={StaticResource VisibleWhenTrue}}"/>
                         </StackPanel>
                         <TextBlock x:Name="ShutdownStatus" Text="{Binding RemoteStatus}" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite"/>
+                        <StackPanel x:Name="UpdatesPanel">
+                            <TextBlock Text="App updates" Style="{StaticResource SectionTitle}"/>
+                            <TextBlock Text="{Binding Message}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                <Button Content="Check for updates" Command="{Binding CheckCommand}" Margin="0,0,8,0"/>
+                                <Button Content="Restart to update" Command="{Binding RestartCommand}"/>
+                            </StackPanel>
+                        </StackPanel>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

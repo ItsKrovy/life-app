@@ -17,10 +17,12 @@ public partial class App : Application
     private LifeViewModel? viewModel;
     private MainWindow? window;
     private Tray? tray;
+    private DesktopUpdates? updates;
     private DispatcherTimer? timer;
     private DateTimeOffset lastTick;
     private bool suspended;
     private bool quitting;
+    private bool preparingExit;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -44,7 +46,9 @@ public partial class App : Application
 
         shortcut = new GlobalShortcut(() => Open());
         viewModel = new LifeViewModel(new LocalSettings(), shortcut);
+        updates = new DesktopUpdates(() => RequestExit(restartToUpdate: true));
         window = new MainWindow(viewModel);
+        window.UpdatesPanel.DataContext = updates;
         MainWindow = window;
         window.Closing += (_, close) =>
         {
@@ -55,8 +59,10 @@ public partial class App : Application
             }
         };
         tray = new Tray(() => Open(), () => Open(settings: true), () => viewModel.RefreshCommand.Execute(null),
-            () => viewModel.CancelPcCommand.Execute(null), Quit);
+            () => viewModel.CancelPcCommand.Execute(null), () => RequestExit(restartToUpdate: false));
         viewModel.Notify += tray.Show;
+        viewModel.ReleaseAvailable += version => updates.Check(version);
+        updates.UpdateReady += version => tray.Show("Life update ready", $"Version {version} will install when you quit Life.");
         viewModel.PcCountdownStarted += () =>
         {
             Open(settings: true);
@@ -73,6 +79,7 @@ public partial class App : Application
         if (!e.Args.Contains("--background"))
             Open();
         Dispatcher.InvokeAsync(viewModel.Initialize);
+        Dispatcher.InvokeAsync(() => updates.Check());
     }
 
     private void UpdateTray() => tray?.Update(viewModel!.Heater, viewModel.IsConnected, viewModel.PcCountdown);
@@ -100,6 +107,7 @@ public partial class App : Application
         {
             viewModel?.PrepareForResume();
             viewModel?.Resume();
+            updates?.Check();
         }
         else
             viewModel?.Tick();
@@ -117,11 +125,31 @@ public partial class App : Application
             suspended = false;
             lastTick = DateTimeOffset.UtcNow;
             viewModel?.Resume();
+            updates?.Check();
         }
     });
 
-    private void Quit()
+    private bool CanInstallUpdate() => !quitting && window is { HasOpenEdits: false } &&
+        viewModel is { HasOpenEdits: false };
+
+    private async void RequestExit(bool restartToUpdate)
     {
+        if (preparingExit || quitting || (restartToUpdate && updates is not { HasUpdate: true }))
+            return;
+        if (updates is { HasUpdate: true })
+        {
+            if (!CanInstallUpdate())
+            {
+                MessageBox.Show("Save your changes and close any open dialogs before installing the update.",
+                    "Life update", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            preparingExit = true;
+            var applied = await updates.ApplyAsync(restartToUpdate, CanInstallUpdate);
+            preparingExit = false;
+            if (!applied && (restartToUpdate || !CanInstallUpdate()))
+                return;
+        }
         quitting = true;
         Shutdown();
     }
@@ -132,6 +160,7 @@ public partial class App : Application
         SystemEvents.PowerModeChanged -= PowerModeChanged;
         timer?.Stop();
         activationWait?.Unregister(null);
+        updates?.Dispose();
         viewModel?.Dispose();
         tray?.Dispose();
         shortcut?.Dispose();

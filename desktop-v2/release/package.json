@@ -1,0 +1,7 @@
+{
+  "name": "life-wpf-release",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test" },
+  "dependencies": { "@aws-sdk/client-s3": "3.1176.0" }
+}

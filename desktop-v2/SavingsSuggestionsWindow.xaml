@@ -11,6 +11,7 @@
         <Style x:Key="PlanMode" TargetType="RadioButton">
             <Setter Property="MinHeight" Value="42"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">

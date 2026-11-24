@@ -10,7 +10,8 @@ public interface IRealtime
 }
 
 public enum RealtimeState { Unavailable, Connecting, Subscribed, Reconnecting }
-public sealed record RealtimeMessage(RealtimeState? State = null, DocumentChange? Document = null, ExpenseEvent? Expense = null);
+public sealed record RealtimeMessage(RealtimeState? State = null, DocumentChange? Document = null, ExpenseEvent? Expense = null,
+    bool UpdatesSubscribed = false, string? ReleaseVersion = null);
 
 public sealed class Pusher : IRealtime
 {
@@ -47,6 +48,7 @@ public sealed class Pusher : IRealtime
         handshake.CancelAfter(TimeSpan.FromSeconds(20));
         await socket.ConnectAsync(endpoint, handshake.Token);
         bool subscribed = false;
+        bool updatesSubscribed = false;
         bool requested = false;
         var bytes = new byte[4096];
         using var frame = new MemoryStream();
@@ -72,6 +74,7 @@ public sealed class Pusher : IRealtime
                 if (name == "pusher:connection_established" && !requested)
                 {
                     await SendAsync(socket, "pusher:subscribe", new { channel = "spend" }, token);
+                    await SendAsync(socket, "pusher:subscribe", new { channel = "desktop-updates" }, token);
                     requested = true;
                 }
                 else if (name == "pusher:ping")
@@ -85,7 +88,23 @@ public sealed class Pusher : IRealtime
                         subscribed = true;
                         notify(new(RealtimeState.Subscribed));
                     }
-                    else if (subscribed && envelope.TryGetProperty("data", out var data))
+                    else if (subscribed && name is ("document-changed" or "expense-added") &&
+                        envelope.TryGetProperty("data", out var data))
+                    {
+                        var message = DecodeEvent(name, data);
+                        if (message is not null)
+                            notify(message);
+                    }
+                }
+                else if (channel == "desktop-updates" && requested)
+                {
+                    if (name == "pusher_internal:subscription_succeeded" && !updatesSubscribed)
+                    {
+                        updatesSubscribed = true;
+                        notify(new(UpdatesSubscribed: true));
+                    }
+                    else if (updatesSubscribed && name == "desktop-update-available" &&
+                        envelope.TryGetProperty("data", out var data))
                     {
                         var message = DecodeEvent(name, data);
                         if (message is not null)
@@ -99,7 +118,7 @@ public sealed class Pusher : IRealtime
 
     public static RealtimeMessage? DecodeEvent(string? name, JsonElement data)
     {
-        if (name is not ("document-changed" or "expense-added"))
+        if (name is not ("document-changed" or "expense-added" or "desktop-update-available"))
             return null;
         if (data.ValueKind == JsonValueKind.String)
         {
@@ -108,9 +127,14 @@ public sealed class Pusher : IRealtime
         }
         if (data.ValueKind != JsonValueKind.Object)
             return null;
-        return name == "document-changed"
-            ? new(Document: data.Deserialize<DocumentChange>(LifeJson.Options))
-            : new(Expense: data.Deserialize<ExpenseEvent>(LifeJson.Options));
+        return name switch
+        {
+            "document-changed" => new(Document: data.Deserialize<DocumentChange>(LifeJson.Options)),
+            "expense-added" => new(Expense: data.Deserialize<ExpenseEvent>(LifeJson.Options)),
+            _ => ReadString(data, "version") is { Length: <= 17 } version &&
+                Version.TryParse(version, out var parsed) && parsed.Build >= 0 && parsed.Revision == -1 &&
+                parsed.ToString() == version ? new(ReleaseVersion: version) : null,
+        };
     }
 
     private static string? ReadString(JsonElement e, string key) =>

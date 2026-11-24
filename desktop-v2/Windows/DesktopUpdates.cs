@@ -1,0 +1,218 @@
+using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
+using System.Net.Http;
+using System.Reflection;
+using System.Security.Cryptography;
+using desktop_v2.ViewModels;
+using Velopack;
+
+namespace desktop_v2.Windows;
+
+internal sealed class DesktopUpdates : INotifyPropertyChanged, IDisposable
+{
+    private static readonly HttpClient Http = new(new HttpClientHandler { AllowAutoRedirect = false })
+    {
+        Timeout = TimeSpan.FromSeconds(30),
+    };
+
+    private readonly CancellationTokenSource lifetime = new();
+    private readonly VerifiedUpdateManager manager;
+    private readonly string publicKey;
+    private bool checking;
+    private bool checkQueued;
+    private bool installing;
+    private bool disposed;
+    private VelopackAsset? ready;
+    private string message;
+
+    public DesktopUpdates(Action restart)
+        : this(restart, Http, new Uri("https://download.glpzghoo.space/"),
+            typeof(DesktopUpdates).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+                .SingleOrDefault(item => item.Key == "DesktopReleasePublicKey")?.Value ?? "")
+    {
+    }
+
+    internal DesktopUpdates(Action restart, HttpClient http, Uri origin, string publicKey)
+    {
+        this.publicKey = publicKey;
+        manager = new(new SignedReleaseSource(http, origin, publicKey, lifetime.Token));
+        message = Available ? $"Installed version {manager.CurrentVersion}." : "Updates require a release installer.";
+        CheckCommand = new(() => Check(manual: true), () => Available && !checking && !installing);
+        RestartCommand = new(restart, () => ready is not null && !checking && !installing);
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+    public event Action<string>? UpdateReady;
+    public ActionCommand CheckCommand { get; }
+    public ActionCommand RestartCommand { get; }
+    public bool HasUpdate => ready is not null;
+    private bool Available => publicKey.Length != 0 && manager.IsInstalled;
+    public string Message
+    {
+        get => message;
+        private set
+        {
+            message = value;
+            PropertyChanged?.Invoke(this, new(nameof(Message)));
+        }
+    }
+
+    public void Check(string? announcedVersion = null, bool manual = false)
+    {
+        if (disposed || !Available || installing)
+            return;
+        if (announcedVersion is not null &&
+            (!Version.TryParse(announcedVersion, out var version) ||
+                version <= Version.Parse((ready?.Version ?? manager.CurrentVersion)!.ToString())))
+            return;
+        if (checking)
+        {
+            checkQueued = true;
+            return;
+        }
+        _ = CheckAsync(manual);
+    }
+
+    private async Task CheckAsync(bool manual)
+    {
+        checking = true;
+        CheckCommand.Update();
+        RestartCommand.Update();
+        var token = lifetime.Token;
+        var progress = new Progress<int>(percent =>
+        {
+            if (checking && !disposed)
+                Message = $"Downloading update… {percent}%";
+        });
+
+        try
+        {
+            do
+            {
+                checkQueued = false;
+                if (manual)
+                    Message = "Checking for updates…";
+                var update = await manager.CheckForUpdatesAsync();
+                if (disposed || installing)
+                    return;
+                if (update is null)
+                {
+                    ready = null;
+                    Message = $"You’re up to date. Installed version {manager.CurrentVersion}.";
+                    continue;
+                }
+                var asset = update.TargetFullRelease;
+                var alreadyReady = ready?.Version == asset.Version;
+                ready = null;
+                RestartCommand.Update();
+                Message = $"Downloading version {asset.Version}…";
+                await manager.PrepareAsync(update, percent => ((IProgress<int>)progress).Report(percent), token);
+                if (disposed)
+                    return;
+                ready = asset;
+                Message = $"Version {asset.Version} is ready. Restart Life to install.";
+                if (!alreadyReady)
+                    UpdateReady?.Invoke(asset.Version.ToString());
+            } while (checkQueued && !disposed && !installing);
+        }
+        catch (OperationCanceledException) when (disposed) { }
+        catch (Exception error)
+        {
+            Trace.TraceWarning("Desktop update check failed: {0}", error.Message);
+            Message = ready is { } prior ? $"Version {prior.Version} is ready. Restart Life to install."
+                : "Could not prepare an update. Check your connection and try again.";
+        }
+        finally
+        {
+            checking = false;
+            RestartCommand.Update();
+            CheckCommand.Update();
+            if (checkQueued && !disposed && !installing)
+                Check();
+        }
+    }
+
+    // Called only by an explicit Quit Life or Restart to update action.
+    public async Task<bool> ApplyAsync(bool restartAfter, Func<bool> canExit)
+    {
+        if (ready is not { } asset || checking || installing)
+            return false;
+        installing = true;
+        CheckCommand.Update();
+        RestartCommand.Update();
+        try
+        {
+            // Re-read the signed feed before applying so a superseded release is
+            // discarded even if it was already downloaded.
+            var current = await manager.CheckForUpdatesAsync();
+            if (current?.TargetFullRelease is not { } latest || latest.Version != asset.Version ||
+                latest.SHA256 != asset.SHA256)
+            {
+                ready = null;
+                Message = "The available update changed. Check for updates again.";
+                return false;
+            }
+            using var verified = await manager.OpenVerifiedAsync(asset, lifetime.Token);
+            if (disposed || !canExit())
+                return false;
+            manager.WaitExitThenApplyUpdates(asset, silent: !restartAfter, restart: restartAfter);
+            return true;
+        }
+        catch (Exception error)
+        {
+            Trace.TraceWarning("Desktop update installation could not start: {0}", error.Message);
+            Message = "Could not start the update. Check for updates and try again.";
+            return false;
+        }
+        finally
+        {
+            installing = false;
+            CheckCommand.Update();
+            RestartCommand.Update();
+        }
+    }
+
+    public void Dispose()
+    {
+        disposed = true;
+        lifetime.Cancel();
+        lifetime.Dispose();
+    }
+
+    private sealed class VerifiedUpdateManager(SignedReleaseSource source) : UpdateManager(source)
+    {
+        public async Task PrepareAsync(UpdateInfo update, Action<int> progress, CancellationToken token)
+        {
+            var asset = update.TargetFullRelease;
+            var path = PackagePath(asset);
+            if (File.Exists(path))
+            {
+                try { using var cached = await OpenVerifiedAsync(asset, token); return; }
+                catch (InvalidDataException) { File.Delete(path); }
+            }
+            await DownloadUpdatesAsync(update, progress, token);
+        }
+
+        public async Task<FileStream> OpenVerifiedAsync(VelopackAsset asset, CancellationToken token)
+        {
+            var file = File.OpenRead(PackagePath(asset));
+            try
+            {
+                if (file.Length != asset.Size ||
+                    Convert.ToHexString(await SHA256.HashDataAsync(file, token)) != asset.SHA256)
+                    throw new InvalidDataException("The staged desktop update failed its SHA-256 check.");
+                return file;
+            }
+            catch
+            {
+                file.Dispose();
+                throw;
+            }
+        }
+
+        private string PackagePath(VelopackAsset asset) =>
+            Path.Combine(Locator.PackagesDir ?? throw new InvalidOperationException("Update package directory is missing."),
+                asset.FileName);
+    }
+}

@@ -1,4 +1,6 @@
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using desktop_v2.ViewModels;
 
 namespace desktop_v2;
@@ -16,6 +18,14 @@ public partial class MainWindow : Window
     }
 
     internal void OpenSettings() => SettingsTab.IsSelected = true;
+    internal bool HasOpenEdits
+    {
+        get
+        {
+            using var secret = Secret.SecurePassword;
+            return secret.Length != 0 || OwnedWindows.Cast<Window>().Any(item => item.IsVisible);
+        }
+    }
 
     internal void ShowShutdownCountdown() => Dispatcher.InvokeAsync(() =>
     {
@@ -23,10 +33,49 @@ public partial class MainWindow : Window
         CancelShutdown.Focus();
     }, System.Windows.Threading.DispatcherPriority.Loaded);
 
-    private void NavigationChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    private void NavigationChanged(object sender, SelectionChangedEventArgs e)
     {
         if (e.Source == sender && HeaterTab?.IsSelected == true)
             viewModel.OpenHeaterEditor();
+    }
+
+    private void OpenCategoryMenu(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { DataContext: TransactionRow { CanPick: true } row } button)
+            return;
+
+        var menu = new ContextMenu
+        {
+            PlacementTarget = button,
+            Placement = PlacementMode.Bottom,
+            MinWidth = button.ActualWidth,
+        };
+        foreach (var option in row.Options)
+        {
+            var item = new MenuItem
+            {
+                Header = new TextBlock { Text = option.Label },
+                IsChecked = option.Id == row.SelectedCategory,
+            };
+            item.Click += (_, _) =>
+            {
+                if (button.IsLoaded && ReferenceEquals(button.DataContext, row))
+                    row.ChooseCategory(option.Id);
+            };
+            menu.Items.Add(item);
+        }
+
+        // A virtualized button can be rebound to a different transaction while the menu is open.
+        void CloseOnRebind(object _, DependencyPropertyChangedEventArgs args) => menu.IsOpen = false;
+        void CloseOnUnload(object _, RoutedEventArgs args) => menu.IsOpen = false;
+        button.DataContextChanged += CloseOnRebind;
+        button.Unloaded += CloseOnUnload;
+        menu.Closed += (_, _) =>
+        {
+            button.DataContextChanged -= CloseOnRebind;
+            button.Unloaded -= CloseOnUnload;
+        };
+        menu.IsOpen = true;
     }
 
     private async void RetryCategory(object sender, RoutedEventArgs e)

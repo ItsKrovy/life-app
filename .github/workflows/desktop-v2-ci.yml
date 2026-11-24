@@ -27,17 +27,14 @@ jobs:
           dotnet-version: 10.0.x
       - run: dotnet build desktop-v2/desktop-v2.slnx -c Release
       - run: dotnet run --project desktop-v2/Tests/Life.Tests.csproj -c Release --no-build
+      - name: Test installed auto-update
+        run: ./desktop-v2/installer/test-update.ps1
       - name: Package unsigned test installer
         if: github.event_name == 'workflow_dispatch'
-        shell: pwsh
-        run: |
-          choco install nsis --yes --no-progress
-          if ($LASTEXITCODE -ne 0) { throw 'Could not install NSIS' }
-          ./desktop-v2/installer/package.ps1
+        run: ./desktop-v2/installer/package.ps1 -Version 0.1.7
       - name: Check clean install and uninstall
         if: github.event_name == 'workflow_dispatch'
-        shell: pwsh
-        run: ./desktop-v2/installer/test-package.ps1 -Installer desktop-v2/dist/Life-WPF-0.1.0-x64-setup.exe
+        run: ./desktop-v2/installer/test-package.ps1 -Installer desktop-v2/dist/Life-WPF-0.1.7-x64-setup.exe
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'workflow_dispatch'
         with:

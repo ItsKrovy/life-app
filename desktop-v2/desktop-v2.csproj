@@ -9,6 +9,7 @@
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationIcon>Life.ico</ApplicationIcon>
+    <StartupObject>desktop_v2.Program</StartupObject>
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="Core/**/*.cs;Tests/**/*.cs" />
@@ -17,5 +18,7 @@
     <Using Remove="System.Windows.Forms" />
     <Using Remove="System.Drawing" />
     <ProjectReference Include="Core/Life.Core.csproj" />
+    <PackageReference Include="Velopack" Version="1.2.161" />
+    <AssemblyMetadata Include="DesktopReleasePublicKey" Value="$(DesktopReleasePublicKey)" />
   </ItemGroup>
 </Project>

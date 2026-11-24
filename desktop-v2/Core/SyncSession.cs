@@ -96,6 +96,7 @@ public sealed class SyncSession : IDisposable
     public event Action<Alert>? Notify;
     public event Action<string>? DocumentChanged;
     public event Action? Subscribed;
+    public event Action<string?>? ReleaseAvailable;
     public event Action? RealtimeInterrupted;
 
     public SyncSession(LifeConnection connection, ILifeApi api, IRealtime realtime, BackgroundCache? cache,
@@ -263,6 +264,8 @@ public sealed class SyncSession : IDisposable
 
     private void OnRealtime(RealtimeMessage message)
     {
+        if (message.UpdatesSubscribed || message.ReleaseVersion is not null)
+            ReleaseAvailable?.Invoke(message.ReleaseVersion);
         if (message.State is { } state)
         {
             var wasSubscribed = Live == RealtimeState.Subscribed;

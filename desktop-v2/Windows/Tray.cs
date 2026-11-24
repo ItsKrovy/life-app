@@ -35,7 +35,9 @@ internal sealed class Tray : IDisposable
         cancelItem.Visible = countdown;
     }
 
-    public void Show(Alert alert) => tray.ShowBalloonTip(5000, alert.Title, alert.Body, Forms.ToolTipIcon.None);
+    public void Show(Alert alert) => Show(alert.Title, alert.Body);
+
+    public void Show(string title, string body) => tray.ShowBalloonTip(5000, title, body, Forms.ToolTipIcon.None);
 
     public void Dispose()
     {

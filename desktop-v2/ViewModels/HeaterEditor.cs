@@ -46,6 +46,7 @@ internal sealed class HeaterEditor : INotifyPropertyChanged, IDisposable
     public ActionCommand UseLatestCommand { get; }
     public ActionCommand KeepEditsCommand { get; }
     public bool HasSchedule => baseline is not null;
+    public bool HasOpenEdits => dirty || saving || pendingWrite is not null || conflicting is not null;
     public bool Conflict => conflicting is not null;
     public string SaveLabel => pendingWrite is not null && !saving ? "Retry save" : "Save schedule";
     public bool Enabled { get => enabled; set => Edit(ref enabled, value); }

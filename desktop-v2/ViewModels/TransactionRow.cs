@@ -17,7 +17,6 @@ internal sealed class TransactionRow
     private ExpenseCategoryChange? pending;
     private long refreshAfter;
     private bool saving;
-    private bool publishing;
     private string status = "";
     private string bankDetail = "";
 
@@ -47,16 +46,14 @@ internal sealed class TransactionRow
     public bool CanRetry => pending is not null && !saving;
     public string Status => status;
 
-    public string? SelectedCategory
+    public string? SelectedCategory => pending?.Category ?? confirmedCategory;
+
+    public void ChooseCategory(string category)
     {
-        get => pending?.Category ?? confirmedCategory;
-        set
-        {
-            if (publishing || !CanPick || value is null || value == confirmedCategory || !options.Any(option => option.Id == value))
-                return;
-            pending = new(Guid.NewGuid().ToString("N"), Id, confirmedCategory!, value, BankOnly);
-            _ = SaveAsync();
-        }
+        if (!CanPick || category == confirmedCategory || !options.Any(option => option.Id == category))
+            return;
+        pending = new(Guid.NewGuid().ToString("N"), Id, confirmedCategory!, category, BankOnly);
+        _ = SaveAsync();
     }
 
     public void Apply(Expense data, Category[] currentCategories, string date, string amount, string bankDetail = "")
@@ -81,15 +78,12 @@ internal sealed class TransactionRow
             Amount = amount;
             Changed(nameof(Amount));
         }
-        var nextOptions = current.CategoryEditable
+        options = current.CategoryEditable
             ? categories.Where(option => option.Id is not ("savings" or "self_tax")).ToArray()
             : [];
-        if (current.CategoryEditable && SelectedCategory is { } selected && !nextOptions.Any(option => option.Id == selected))
-            nextOptions = [new(selected, Label(selected)), ..nextOptions];
-        var optionsChanged = !options.SequenceEqual(nextOptions);
-        if (optionsChanged)
-            options = nextOptions;
-        UpdateSelection(optionsChanged);
+        if (current.CategoryEditable && SelectedCategory is { } selected && !options.Any(option => option.Id == selected))
+            options = [new(selected, Label(selected)), ..options];
+        UpdateCategoryDisplay();
     }
 
     public async Task SaveAsync()
@@ -99,7 +93,7 @@ internal sealed class TransactionRow
 
         saving = true;
         status = "Saving…";
-        UpdateSelection();
+        UpdateCategoryDisplay();
         var refresh = false;
         try
         {
@@ -133,7 +127,7 @@ internal sealed class TransactionRow
             {
                 if (refresh)
                     refreshAfter = session.ReadsStarted + 1;
-                UpdateSelection();
+                UpdateCategoryDisplay();
                 if (refresh)
                     session.Refresh();
             }
@@ -142,23 +136,15 @@ internal sealed class TransactionRow
 
     private string Label(string? id) => categories.FirstOrDefault(option => option.Id == id)?.Label ?? id ?? "Uncategorized";
 
-    private void UpdateSelection(bool optionsChanged = false)
+    private void UpdateCategoryDisplay()
     {
-        publishing = true;
-        try
-        {
-            if (optionsChanged)
-                Changed(nameof(Options));
-            Changed(nameof(SelectedCategory));
-            Changed(nameof(CategoryLabel));
-            Changed(nameof(Title));
-            Changed(nameof(Context));
-            Changed(nameof(Status));
-            Changed(nameof(HasPicker));
-            Changed(nameof(CanPick));
-            Changed(nameof(CanRetry));
-        }
-        finally { publishing = false; }
+        Changed(nameof(CategoryLabel));
+        Changed(nameof(Title));
+        Changed(nameof(Context));
+        Changed(nameof(Status));
+        Changed(nameof(HasPicker));
+        Changed(nameof(CanPick));
+        Changed(nameof(CanRetry));
     }
 
     private void Changed(string name) => PropertyChanged?.Invoke(this, new(name));
