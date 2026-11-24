@@ -23,6 +23,7 @@ import { loadSteamWishlist } from "@/modules/spend/lib/steam-wishlist.server";
 import { loadSpendData } from "@/modules/spend/lib/spend-blob";
 
 import { loadHeaterSchedule } from "@/modules/status/lib/blob";
+import { handleHeaterMobile } from "@/modules/status/lib/service.server";
 import { loadSubscriptionsData } from "@/modules/subscriptions/lib/blob";
 
 function mobileSecret(): string {
@@ -112,11 +113,15 @@ export const Route = createFileRoute("/api/kotlin")({
       GET: async ({ request }) => {
         const denied = authorize(request);
         if (denied) return denied;
+        if (new URL(request.url).searchParams.get("module") === "status")
+          return handleHeaterMobile(request);
         return snapshotResponse(request);
       },
       POST: async ({ request }) => {
         const denied = authorize(request);
         if (denied) return denied;
+        if (new URL(request.url).searchParams.get("module") === "status")
+          return handleHeaterMobile(request);
         if (new URL(request.url).searchParams.get("module") === "desktop")
           return handleDesktopMobile(request);
         if (new URL(request.url).searchParams.get("module") === "fasting")

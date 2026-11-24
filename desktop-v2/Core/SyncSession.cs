@@ -1,0 +1,353 @@
+using System.Diagnostics;
+
+namespace Life.Core;
+
+public enum SyncState { Loading, Ready, Stale, Unauthorized, Failed }
+public enum AlertKind { Expense, Heater, Fasting, Document }
+public sealed record Alert(AlertKind Kind, string Title, string Body);
+public sealed record BackgroundCache(Guid Scope, HeaterSchedule? Heater, string[]? ExpenseIds,
+    DateTimeOffset? ExpenseBaseline, string[]? FastingReminderIds);
+
+public sealed class IdHistory
+{
+    private readonly int capacity;
+    private readonly Queue<string> order = new();
+    private readonly HashSet<string> ids = new(StringComparer.Ordinal);
+
+    public IdHistory(int capacity, IEnumerable<string>? initial = null)
+    {
+        this.capacity = capacity;
+        foreach (var id in initial ?? [])
+            Add(id);
+    }
+
+    public string[] Values => order.ToArray();
+
+    public bool Add(string? id)
+    {
+        if (string.IsNullOrWhiteSpace(id) || id.Length > 256 || !ids.Add(id))
+            return false;
+        order.Enqueue(id);
+        if (order.Count > capacity)
+            ids.Remove(order.Dequeue());
+        return true;
+    }
+}
+
+// Call from one synchronization context. Every async continuation and Pusher callback
+// returns to that context, keeping reads, invalidations and session replacement ordered.
+public sealed class SyncSession : IDisposable
+{
+    private static readonly HashSet<string> SnapshotPaths = new(StringComparer.Ordinal)
+    {
+        "spend/data.json", "spend/logs.json", "spend/salary-logs.json", "spend/steam-wishlist.json",
+        "state/planner.json", "subscriptions/data.json", "status/data.json", "fasting/data.json",
+    };
+
+    private static readonly Dictionary<string, string> DocumentLabels = new(StringComparer.Ordinal)
+    {
+        ["status/data.json"] = "Heater schedule",
+        ["state/planner.json"] = "Savings",
+        ["subscriptions/data.json"] = "Bills",
+        ["movies/data.json"] = "Movies",
+        ["notes/data.json"] = "Notes",
+        ["korean/data.json"] = "Korean learning",
+    };
+
+    private readonly LifeConnection connection;
+    private readonly ILifeApi api;
+    private readonly IRealtime realtime;
+    private readonly Action<BackgroundCache> saveCache;
+    private readonly IdHistory operations = new(1000);
+    private readonly IdHistory expenses;
+    private readonly FastingTracker fasting;
+    private readonly Dictionary<string, Expense> provisional = new(StringComparer.Ordinal);
+    private readonly HashSet<string> changeLabels = new(StringComparer.Ordinal);
+    private readonly CancellationTokenSource lifetime = new();
+    private CancellationTokenSource? socket;
+    private Uri? socketUri;
+    private DateTimeOffset? expenseBaseline;
+    private HeaterStatus? previousHeater;
+    private DateTimeOffset fastingServerTime;
+    private long fastingAnchor;
+    private FastingSnapshot? usableFasting;
+    private bool fastingReconciled;
+    private bool pending;
+    private bool refreshing;
+    private bool disposed;
+
+    public Snapshot? Current { get; private set; }
+    public HeaterSchedule? Heater { get; private set; }
+    public SyncState State { get; private set; } = SyncState.Loading;
+    public RealtimeState Live { get; private set; }
+    public string? Error { get; private set; }
+    public string? CacheError { get; private set; }
+    public DateTimeOffset? LastSync { get; private set; }
+    public DateTimeOffset FastingNow => fastingServerTime + Stopwatch.GetElapsedTime(fastingAnchor);
+    public bool IsRefreshing => refreshing;
+    public IEnumerable<Expense> Expenses =>
+        provisional.Values.Concat(Current?.Spend?.Expenses ?? [])
+            .Where(e => e is not null && !string.IsNullOrWhiteSpace(e.Id)).DistinctBy(e => e.Id);
+
+    public event Action? Changed;
+    public event Action<Alert>? Notify;
+    public event Action<string>? DocumentChanged;
+    public event Action? Subscribed;
+    public event Action? RealtimeInterrupted;
+
+    public SyncSession(LifeConnection connection, ILifeApi api, IRealtime realtime, BackgroundCache? cache,
+        Action<BackgroundCache> saveCache)
+    {
+        this.connection = connection;
+        this.api = api;
+        this.realtime = realtime;
+        this.saveCache = saveCache;
+        if (cache?.Scope != connection.Scope)
+            cache = null;
+        Heater = cache?.Heater;
+        previousHeater = Heater?.At(DateTimeOffset.UtcNow);
+        expenses = new(10000, cache?.ExpenseIds);
+        expenseBaseline = cache?.ExpenseBaseline;
+        fasting = new(cache?.FastingReminderIds ?? []);
+    }
+
+    public void Start(Snapshot? validated = null)
+    {
+        if (validated is not null)
+            Apply(validated);
+        else
+            Refresh();
+    }
+
+    public void Refresh(bool debounce = false)
+    {
+        if (disposed)
+            return;
+        pending = true;
+        if (!refreshing)
+            _ = DrainAsync(debounce);
+    }
+
+    public void PrepareForResume()
+    {
+        fastingReconciled = false;
+    }
+
+    public void Tick(DateTimeOffset now, bool resumed = false, bool fastingEnabled = true)
+    {
+        var status = Heater?.At(now);
+        if (previousHeater is { Active: true } previous && status is { Active: true } current && previous.On != current.On)
+            Notify?.Invoke(new(AlertKind.Heater, resumed ? "Heater schedule resumed" : $"Heater {current.Label.ToLowerInvariant()}",
+                current.Label + " according to your saved schedule."));
+        previousHeater = status;
+
+        if (fastingEnabled && fastingReconciled && usableFasting is { } data)
+        {
+            var alert = fasting.Tick(data, FastingNow, TimeOnly.FromDateTime(now.LocalDateTime), out var changed);
+            if (changed)
+                PersistCache();
+            if (alert is not null)
+                Notify?.Invoke(alert);
+        }
+    }
+
+    private async Task DrainAsync(bool debounce)
+    {
+        var token = lifetime.Token;
+        refreshing = true;
+        Changed?.Invoke();
+        try
+        {
+            while (pending && !disposed)
+            {
+                if (debounce)
+                    await Task.Delay(300, token);
+                pending = false;
+                debounce = true;
+                var previousProvisional = provisional.Keys.ToArray();
+                PublishDocumentAlerts();
+                try
+                {
+                    var snapshot = await api.SnapshotAsync(connection, token);
+                    if (disposed)
+                        return;
+                    foreach (var id in previousProvisional)
+                        provisional.Remove(id);
+                    Apply(snapshot);
+                }
+                catch (OperationCanceledException) when (disposed) { return; }
+                catch (Exception error) when (error is LifeApiException or HttpRequestException or OperationCanceledException or IOException)
+                {
+                    if (disposed)
+                        return;
+                    State = error is LifeApiException { Unauthorized: true } ? SyncState.Unauthorized
+                        : Current is not null || Heater is not null ? SyncState.Stale : SyncState.Failed;
+                    Error = error is LifeApiException ? error.Message : "Could not reach the Life server.";
+                    fastingReconciled = false;
+                    Changed?.Invoke();
+                }
+            }
+        }
+        catch (OperationCanceledException) when (disposed) { }
+        finally
+        {
+            refreshing = false;
+            if (!disposed)
+                Changed?.Invoke();
+        }
+    }
+
+    private void Apply(Snapshot snapshot)
+    {
+        var rows = (snapshot.Spend?.Expenses ?? []).Where(e => e is not null).ToArray();
+        foreach (var row in rows)
+        {
+            if (!string.IsNullOrWhiteSpace(row.Id))
+                provisional.Remove(row.Id);
+        }
+        TrackExpenses(rows, snapshot.Currency, snapshot.Spend?.Categories);
+        expenseBaseline ??= snapshot.Spend is null ? null : snapshot.GeneratedAt;
+        if (snapshot.Heater is null || !snapshot.Heater.SameAs(Heater))
+        {
+            Heater = snapshot.Heater;
+            previousHeater = Heater?.At(DateTimeOffset.UtcNow);
+        }
+
+        Current = snapshot;
+        usableFasting = snapshot.Fasting;
+        fastingServerTime = snapshot.Fasting?.ServerTime is { } serverTime && serverTime != default ? serverTime : snapshot.GeneratedAt;
+        fastingAnchor = Stopwatch.GetTimestamp();
+        fasting.Reconcile(usableFasting, fastingServerTime);
+        fastingReconciled = true;
+        State = SyncState.Ready;
+        Error = null;
+        LastSync = DateTimeOffset.UtcNow;
+        PersistCache();
+        EnsureSocket(snapshot.Realtime?.SocketUri());
+        Changed?.Invoke();
+    }
+
+    private void EnsureSocket(Uri? wanted)
+    {
+        if (wanted == socketUri)
+            return;
+        socket?.Cancel();
+        socket?.Dispose();
+        socket = null;
+        socketUri = wanted;
+        Live = wanted is null ? RealtimeState.Unavailable : RealtimeState.Connecting;
+        if (wanted is null)
+            return;
+
+        socket = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        _ = WatchSocketAsync(wanted, socket.Token);
+    }
+
+    private async Task WatchSocketAsync(Uri wanted, CancellationToken token)
+    {
+        try
+        {
+            await realtime.RunAsync(wanted, message =>
+            {
+                if (!disposed && !token.IsCancellationRequested)
+                    OnRealtime(message);
+            }, token);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+    }
+
+    private void OnRealtime(RealtimeMessage message)
+    {
+        if (message.State is { } state)
+        {
+            var wasSubscribed = Live == RealtimeState.Subscribed;
+            Live = state;
+            if (state == RealtimeState.Subscribed)
+            {
+                Refresh(debounce: true);
+                Subscribed?.Invoke();
+            }
+            else if (state == RealtimeState.Reconnecting)
+            {
+                fastingReconciled = false;
+                if (wasSubscribed)
+                    RealtimeInterrupted?.Invoke();
+            }
+            Changed?.Invoke();
+        }
+        if (message.Document is { } change && !string.IsNullOrWhiteSpace(change.Pathname)
+            && change.Pathname.Length <= 256 && operations.Add(change.OperationId))
+        {
+            DocumentChanged?.Invoke(change.Pathname);
+            if (DocumentLabels.TryGetValue(change.Pathname, out var label))
+                changeLabels.Add(label);
+            if (change.Pathname == "fasting/data.json")
+                fastingReconciled = false;
+            if (SnapshotPaths.Contains(change.Pathname))
+                Refresh(debounce: true);
+            else if (changeLabels.Count > 0)
+                PublishDocumentAlerts();
+        }
+        if (message.Expense is { } expense)
+        {
+            var added = TrackExpenses(expense.AddedExpenses ?? [], expense.Currency ?? Current?.Currency, expense.Spend?.Categories);
+            if (added.Count == 0)
+                return;
+            foreach (var row in added)
+                provisional[row.Id] = row;
+            PersistCache();
+            Changed?.Invoke();
+            Refresh(debounce: true);
+        }
+    }
+
+    private List<Expense> TrackExpenses(IEnumerable<Expense> rows, string? currency, Category[]? categories)
+    {
+        var added = new List<Expense>();
+        foreach (var row in rows)
+        {
+            if (row is not null && expenses.Add(row.Id) && expenseBaseline is { } baseline && row.CreatedAt > baseline)
+                added.Add(row);
+        }
+        if (added.Count == 1)
+        {
+            var row = added[0];
+            var label = string.IsNullOrWhiteSpace(row.Note)
+                ? categories?.FirstOrDefault(c => c is not null && c.Id == row.Category)?.Label ?? row.Category : row.Note;
+            label = new string((label ?? "").Where(c => !char.IsControl(c)).Take(100).ToArray());
+            Notify?.Invoke(new(AlertKind.Expense, "New expense", $"{row.Amount:#,##0.##} {currency} {label}".Trim()));
+        }
+        else if (added.Count > 1)
+            Notify?.Invoke(new(AlertKind.Expense, "New expenses", $"{added.Count} new entries"));
+        return added;
+    }
+
+    private void PublishDocumentAlerts()
+    {
+        if (changeLabels.Count == 0)
+            return;
+        Notify?.Invoke(new(AlertKind.Document, "Life updated", string.Join(", ", changeLabels.Order())));
+        changeLabels.Clear();
+    }
+
+    private void PersistCache()
+    {
+        try
+        {
+            saveCache(new(connection.Scope, Heater, expenses.Values, expenseBaseline, fasting.Delivered));
+            CacheError = null;
+        }
+        catch (IOException) { CacheError = "Could not save background data."; }
+        catch (UnauthorizedAccessException) { CacheError = "Could not save background data."; }
+    }
+
+    public void Dispose()
+    {
+        if (disposed)
+            return;
+        disposed = true;
+        lifetime.Cancel();
+        socket?.Dispose();
+        lifetime.Dispose();
+    }
+}

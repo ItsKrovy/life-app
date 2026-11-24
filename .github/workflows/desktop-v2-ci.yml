@@ -1,0 +1,46 @@
+name: Build Life for Windows (WPF)
+
+on:
+  pull_request:
+    paths:
+      - desktop-v2/**
+      - shared/fasting/**
+      - .github/workflows/desktop-v2-ci.yml
+  push:
+    branches: [master]
+    paths:
+      - desktop-v2/**
+      - shared/fasting/**
+      - .github/workflows/desktop-v2-ci.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build desktop-v2/desktop-v2.slnx -c Release
+      - run: dotnet run --project desktop-v2/Tests/Life.Tests.csproj -c Release --no-build
+      - name: Package unsigned test installer
+        if: github.event_name == 'workflow_dispatch'
+        shell: pwsh
+        run: |
+          choco install nsis --yes --no-progress
+          if ($LASTEXITCODE -ne 0) { throw 'Could not install NSIS' }
+          ./desktop-v2/installer/package.ps1
+      - name: Check clean install and uninstall
+        if: github.event_name == 'workflow_dispatch'
+        shell: pwsh
+        run: ./desktop-v2/installer/test-package.ps1 -Installer desktop-v2/dist/Life-WPF-0.1.0-x64-setup.exe
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: Life-WPF-unsigned-test-installer
+          path: desktop-v2/dist/Life-WPF-*-x64-setup.exe*
+          if-no-files-found: error

@@ -28,3 +28,8 @@ desktop/src-tauri/gen/
 desktop/dist/
 desktop/.build-tools/
 web/.finance-report-preview/
+desktop-v2/**/.vs/
+desktop-v2/**/bin/
+desktop-v2/**/obj/
+desktop-v2/**/*.csproj.user
+desktop-v2/dist/

@@ -1,0 +1,123 @@
+using System.IO;
+using System.Net.WebSockets;
+using System.Text.Json;
+
+namespace Life.Core;
+
+public interface IRealtime
+{
+    Task RunAsync(Uri endpoint, Action<RealtimeMessage> notify, CancellationToken cancellationToken);
+}
+
+public enum RealtimeState { Unavailable, Connecting, Subscribed, Reconnecting }
+public sealed record RealtimeMessage(RealtimeState? State = null, DocumentChange? Document = null, ExpenseEvent? Expense = null);
+
+public sealed class Pusher : IRealtime
+{
+    public async Task RunAsync(Uri endpoint, Action<RealtimeMessage> notify, CancellationToken cancellationToken)
+    {
+        var attempts = 0;
+        while (!cancellationToken.IsCancellationRequested)
+        {
+            notify(new(attempts == 0 ? RealtimeState.Connecting : RealtimeState.Reconnecting));
+            try
+            {
+                await ListenAsync(endpoint, message =>
+                {
+                    if (message.State == RealtimeState.Subscribed)
+                        attempts = 0;
+                    notify(message);
+                }, cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { return; }
+            catch (Exception error) when (error is WebSocketException or IOException or OperationCanceledException or HttpRequestException) { }
+
+            notify(new(RealtimeState.Reconnecting));
+            var delay = Math.Min(60, Math.Pow(2, Math.Min(attempts++, 6)));
+            await Task.Delay(TimeSpan.FromSeconds(delay + Random.Shared.NextDouble()), cancellationToken);
+        }
+    }
+
+    private static async Task ListenAsync(Uri endpoint, Action<RealtimeMessage> notify, CancellationToken cancellationToken)
+    {
+        using var socket = new ClientWebSocket();
+        socket.Options.KeepAliveInterval = TimeSpan.FromSeconds(20);
+        socket.Options.KeepAliveTimeout = TimeSpan.FromSeconds(10);
+        using var handshake = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        handshake.CancelAfter(TimeSpan.FromSeconds(20));
+        await socket.ConnectAsync(endpoint, handshake.Token);
+        bool subscribed = false;
+        bool requested = false;
+        var bytes = new byte[4096];
+        using var frame = new MemoryStream();
+        while (socket.State == WebSocketState.Open)
+        {
+            var token = subscribed ? cancellationToken : handshake.Token;
+            var part = await socket.ReceiveAsync(bytes.AsMemory(), token);
+            if (part.MessageType == WebSocketMessageType.Close)
+                return;
+            if (part.MessageType != WebSocketMessageType.Text || frame.Length + part.Count > 64 * 1024)
+                throw new IOException("Unexpected Pusher frame.");
+            frame.Write(bytes, 0, part.Count);
+            if (!part.EndOfMessage)
+                continue;
+            var payload = frame.ToArray();
+            frame.SetLength(0);
+            try
+            {
+                using var json = JsonDocument.Parse(payload);
+                var envelope = json.RootElement;
+                var name = ReadString(envelope, "event");
+                var channel = ReadString(envelope, "channel");
+                if (name == "pusher:connection_established" && !requested)
+                {
+                    await SendAsync(socket, "pusher:subscribe", new { channel = "spend" }, token);
+                    requested = true;
+                }
+                else if (name == "pusher:ping")
+                    await SendAsync(socket, "pusher:pong", new { }, token);
+                else if (name == "pusher:error")
+                    throw new IOException("Pusher reported a connection error.");
+                else if (channel == "spend" && requested)
+                {
+                    if (name == "pusher_internal:subscription_succeeded" && !subscribed)
+                    {
+                        subscribed = true;
+                        notify(new(RealtimeState.Subscribed));
+                    }
+                    else if (subscribed && envelope.TryGetProperty("data", out var data))
+                    {
+                        var message = DecodeEvent(name, data);
+                        if (message is not null)
+                            notify(message);
+                    }
+                }
+            }
+            catch (JsonException) { }
+        }
+    }
+
+    public static RealtimeMessage? DecodeEvent(string? name, JsonElement data)
+    {
+        if (name is not ("document-changed" or "expense-added"))
+            return null;
+        if (data.ValueKind == JsonValueKind.String)
+        {
+            using var json = JsonDocument.Parse(data.GetString()!);
+            return DecodeEvent(name, json.RootElement);
+        }
+        if (data.ValueKind != JsonValueKind.Object)
+            return null;
+        return name == "document-changed"
+            ? new(Document: data.Deserialize<DocumentChange>(LifeJson.Options))
+            : new(Expense: data.Deserialize<ExpenseEvent>(LifeJson.Options));
+    }
+
+    private static string? ReadString(JsonElement e, string key) =>
+        e.ValueKind == JsonValueKind.Object && e.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String
+            ? value.GetString()
+            : null;
+
+    private static ValueTask SendAsync(ClientWebSocket socket, string name, object data, CancellationToken token) =>
+        socket.SendAsync(JsonSerializer.SerializeToUtf8Bytes(new { @event = name, data }).AsMemory(), WebSocketMessageType.Text, true, token);
+}

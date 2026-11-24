@@ -1,24 +1,37 @@
-﻿using System.Text;
 using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Data;
-using System.Windows.Documents;
-using System.Windows.Input;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
-using System.Windows.Navigation;
-using System.Windows.Shapes;
+using desktop_v2.ViewModels;
 
-namespace desktop_v2
+namespace desktop_v2;
+
+public partial class MainWindow : Window
 {
-    /// <summary>
-    /// Interaction logic for MainWindow.xaml
-    /// </summary>
-    public partial class MainWindow : Window
+    private readonly LifeViewModel viewModel;
+
+    internal MainWindow(LifeViewModel viewModel)
     {
-        public MainWindow()
-        {
-            InitializeComponent();
-        }
+        this.viewModel = viewModel;
+        InitializeComponent();
+        DataContext = viewModel;
+        viewModel.ConnectionChanged += Secret.Clear;
+    }
+
+    internal void OpenSettings() => SettingsTab.IsSelected = true;
+
+    internal void ShowShutdownCountdown() => Dispatcher.InvokeAsync(() =>
+    {
+        ShutdownStatus.BringIntoView();
+        CancelShutdown.Focus();
+    }, System.Windows.Threading.DispatcherPriority.Loaded);
+
+    private void NavigationChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (e.Source == sender && HeaterTab?.IsSelected == true)
+            viewModel.OpenHeaterEditor();
+    }
+
+    private async void Connect(object sender, RoutedEventArgs e)
+    {
+        if (await viewModel.ConnectAsync(Secret.Password))
+            Secret.Clear();
     }
 }

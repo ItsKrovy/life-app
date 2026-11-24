@@ -1,12 +1,334 @@
-﻿<Window x:Class="desktop_v2.MainWindow"
+<Window x:Class="desktop_v2.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:local="clr-namespace:desktop_v2"
-        mc:Ignorable="d"
-        Title="MainWindow" Height="450" Width="800">
-    <Grid>
+        Title="Life" Icon="Life.ico" Width="1060" Height="760" MinWidth="740" MinHeight="570"
+        WindowStartupLocation="CenterScreen">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="VisibleWhenTrue"/>
+        <Style x:Key="PageTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="32"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="0,0,0,10"/>
+        </Style>
+        <Style x:Key="SectionTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="19"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="0,18,0,8"/>
+        </Style>
+        <Style x:Key="Card" TargetType="Border">
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource {x:Static SystemColors.InactiveBorderBrushKey}}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="16"/>
+            <Setter Property="Margin" Value="0,0,0,10"/>
+        </Style>
+        <Style x:Key="Summary" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="23"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="0,4,0,0"/>
+        </Style>
+        <Style TargetType="ScrollViewer">
+            <Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
+            <Setter Property="HorizontalScrollBarVisibility" Value="Disabled"/>
+        </Style>
+        <Style x:Key="EmptyTable" TargetType="TextBlock">
+            <Setter Property="Margin" Value="0,6,0,12"/>
+        </Style>
+        <DataTemplate x:Key="LineItem">
+            <Border Padding="10,8" BorderThickness="0,0,0,1"
+                    BorderBrush="{DynamicResource {x:Static SystemColors.InactiveBorderBrushKey}}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="2*"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{Binding Date}" Margin="0,0,10,0" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Grid.Column="1" Text="{Binding Description}" Margin="0,0,10,0" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Grid.Column="2" Text="{Binding Detail}" Margin="0,0,10,0" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Grid.Column="3" Text="{Binding Amount}" TextAlignment="Right" FontWeight="SemiBold"/>
+                </Grid>
+            </Border>
+        </DataTemplate>
+    </Window.Resources>
 
-    </Grid>
+    <DockPanel Margin="24,18">
+        <Grid DockPanel.Dock="Top" Margin="0,0,0,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+                <TextBlock Text="Life" FontWeight="Bold" FontSize="20"/>
+                <TextBlock Text="{Binding CalendarDate}"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="{Binding SyncStatus}" VerticalAlignment="Center" Margin="0,0,14,0" AutomationProperties.LiveSetting="Polite"/>
+                <Button Content="_Refresh" Command="{Binding RefreshCommand}"/>
+            </StackPanel>
+        </Grid>
+        <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+            <TextBlock Text="{Binding SyncError}" TextWrapping="Wrap"/>
+            <TextBlock Text="{Binding CacheError}" TextWrapping="Wrap"/>
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="{Binding LastSync}" Margin="0,0,14,0"/>
+                <TextBlock Text="{Binding LiveStatus}"/>
+            </StackPanel>
+        </StackPanel>
+        <TabControl SelectionChanged="NavigationChanged">
+            <TabItem Header="_Dashboard">
+                <ScrollViewer>
+                    <StackPanel Margin="20,14">
+                        <TextBlock Text="Dashboard" Style="{StaticResource PageTitle}"/>
+                        <ItemsControl ItemsSource="{Binding Spending}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><UniformGrid Columns="3"/></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource Card}" Margin="0,0,8,10">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Label}"/>
+                                            <TextBlock Text="{Binding Value}" Style="{StaticResource Summary}"/>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="Electric heater"/>
+                                <TextBlock Text="{Binding Heater}" Style="{StaticResource Summary}"/>
+                            </StackPanel>
+                        </Border>
+                        <TextBlock Text="{Binding Fasting}"/>
+                        <TextBlock Text="Recent expenses" Style="{StaticResource SectionTitle}"/>
+                        <ItemsControl x:Name="Recent" ItemsSource="{Binding Recent}" ItemTemplate="{StaticResource LineItem}"/>
+                        <TextBlock Text="{Binding ExpenseEmpty}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource EmptyTable}">
+                                    <Style.Triggers><DataTrigger Binding="{Binding HasItems, ElementName=Recent}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem Header="_Transactions">
+                <ScrollViewer>
+                    <StackPanel Margin="20,14">
+                        <TextBlock Text="Transactions" Style="{StaticResource PageTitle}"/>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="{Binding BalanceTitle}"/>
+                                <TextBlock Text="{Binding Balance}" Style="{StaticResource Summary}"/>
+                            </StackPanel>
+                        </Border>
+                        <ItemsControl x:Name="BankRows" ItemsSource="{Binding Transactions}" ItemTemplate="{StaticResource LineItem}"/>
+                        <TextBlock Text="{Binding TransactionEmpty}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource EmptyTable}">
+                                    <Style.Triggers><DataTrigger Binding="{Binding HasItems, ElementName=BankRows}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem Header="_Savings">
+                <ScrollViewer>
+                    <StackPanel Margin="20,14">
+                        <TextBlock Text="Savings" Style="{StaticResource PageTitle}"/>
+                        <UniformGrid Columns="3">
+                            <Border Style="{StaticResource Card}" Margin="0,0,8,10"><StackPanel>
+                                <TextBlock Text="Balance"/><TextBlock Text="{Binding SavingsBalance}" Style="{StaticResource Summary}"/>
+                            </StackPanel></Border>
+                            <Border Style="{StaticResource Card}" Margin="0,0,8,10"><StackPanel>
+                                <TextBlock Text="Daily interest"/><TextBlock Text="{Binding SavingsDailyInterest}" Style="{StaticResource Summary}"/>
+                            </StackPanel></Border>
+                            <Border Style="{StaticResource Card}"><StackPanel>
+                                <TextBlock Text="Monthly net interest"/><TextBlock Text="{Binding SavingsMonthlyInterest}" Style="{StaticResource Summary}"/>
+                            </StackPanel></Border>
+                        </UniformGrid>
+                        <TextBlock Text="Deposit history" Style="{StaticResource SectionTitle}"/>
+                        <ItemsControl x:Name="DepositRows" ItemsSource="{Binding Deposits}" ItemTemplate="{StaticResource LineItem}"/>
+                        <TextBlock Text="{Binding SavingsEmpty}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource EmptyTable}">
+                                    <Style.Triggers><DataTrigger Binding="{Binding HasItems, ElementName=DepositRows}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem Header="_Bills">
+                <ScrollViewer>
+                    <StackPanel Margin="20,14">
+                        <TextBlock Text="Upcoming bills" Style="{StaticResource PageTitle}"/>
+                        <TextBlock Text="{Binding BillsNotice}"/>
+                        <ItemsControl x:Name="BillRows" ItemsSource="{Binding Bills}" ItemTemplate="{StaticResource LineItem}"/>
+                        <TextBlock Text="{Binding BillsEmpty}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource EmptyTable}">
+                                    <Style.Triggers><DataTrigger Binding="{Binding HasItems, ElementName=BillRows}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem Header="_Activity">
+                <ScrollViewer>
+                    <StackPanel Margin="20,14">
+                        <TextBlock Text="Activity" Style="{StaticResource PageTitle}"/>
+                        <TextBlock Text="Salary" Style="{StaticResource SectionTitle}"/>
+                        <ItemsControl x:Name="SalaryRows" ItemsSource="{Binding Salary}" ItemTemplate="{StaticResource LineItem}"/>
+                        <TextBlock Text="{Binding SalaryEmpty}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource EmptyTable}">
+                                    <Style.Triggers><DataTrigger Binding="{Binding HasItems, ElementName=SalaryRows}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <TextBlock Text="Action log" Style="{StaticResource SectionTitle}"/>
+                        <ItemsControl x:Name="ActivityRows" ItemsSource="{Binding Activity}" ItemTemplate="{StaticResource LineItem}"/>
+                        <TextBlock Text="{Binding ActivityEmpty}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource EmptyTable}">
+                                    <Style.Triggers><DataTrigger Binding="{Binding HasItems, ElementName=ActivityRows}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem Header="_Wishlist">
+                <ScrollViewer>
+                    <StackPanel Margin="20,14">
+                        <TextBlock Text="Steam wishlist" Style="{StaticResource PageTitle}"/>
+                        <TextBlock Text="{Binding BrowserError}"/>
+                        <ItemsControl x:Name="SteamRows" ItemsSource="{Binding SteamGames}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource Card}">
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right" Content="Open Steam" Command="{Binding OpenStore}"
+                                                    Margin="10,0,0,0" VerticalAlignment="Center"/>
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="{Binding Price}" Margin="0,0,8,0"/>
+                                                    <TextBlock Text="{Binding Sale}"/>
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="{Binding SteamEmpty}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource EmptyTable}">
+                                    <Style.Triggers><DataTrigger Binding="{Binding HasItems, ElementName=SteamRows}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem x:Name="HeaterTab" Header="_Heater">
+                <ScrollViewer>
+                    <StackPanel Margin="20,14" MaxWidth="580" HorizontalAlignment="Left">
+                        <TextBlock Text="Electric heater" Style="{StaticResource PageTitle}"/>
+                        <TextBlock Text="{Binding Heater}" Style="{StaticResource Summary}"/>
+                        <TextBlock Text="Schedule times use Asia/Ulaanbaatar." Margin="0,6,0,12"/>
+                        <TextBlock Text="Connect to your Life server in Settings.">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Style.Triggers><DataTrigger Binding="{Binding IsConnected}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <StackPanel DataContext="{Binding Editor}">
+                            <TextBlock Text="{Binding Message}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+                            <StackPanel IsEnabled="{Binding HasSchedule, FallbackValue=False}" Margin="0,12,0,0">
+                                <CheckBox Content="Enable schedule" IsChecked="{Binding Enabled}"/>
+                                <CheckBox Content="Repeat from a start time" IsChecked="{Binding Repeating}"/>
+                                <StackPanel Visibility="{Binding Daily, Converter={StaticResource VisibleWhenTrue}, FallbackValue=Collapsed}">
+                                    <Label Content="Daily _ranges" Target="{Binding ElementName=HeaterRanges}"/>
+                                    <TextBlock Text="Enter one HH:mm-HH:mm range per line." Margin="0,0,0,6"/>
+                                    <TextBox x:Name="HeaterRanges" Text="{Binding Ranges, UpdateSourceTrigger=PropertyChanged}"
+                                             AcceptsReturn="True" MinHeight="92" VerticalScrollBarVisibility="Auto"/>
+                                </StackPanel>
+                                <StackPanel Visibility="{Binding Repeating, Converter={StaticResource VisibleWhenTrue}, FallbackValue=Collapsed}">
+                                    <Label Content="_Start time (yyyy-MM-dd HH:mm)" Target="{Binding ElementName=HeaterStart}"/>
+                                    <TextBox x:Name="HeaterStart" Text="{Binding Start, UpdateSourceTrigger=PropertyChanged}"/>
+                                    <Label Content="_Cycle length (minutes)" Target="{Binding ElementName=HeaterInterval}"/>
+                                    <TextBox x:Name="HeaterInterval" Text="{Binding Interval, UpdateSourceTrigger=PropertyChanged}"/>
+                                    <Label Content="_On time (minutes)" Target="{Binding ElementName=HeaterOnTime}"/>
+                                    <TextBox x:Name="HeaterOnTime" Text="{Binding OnTime, UpdateSourceTrigger=PropertyChanged}"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                    <Button Content="{Binding SaveLabel}" Command="{Binding SaveCommand}"/>
+                                    <StackPanel Orientation="Horizontal" Visibility="{Binding Conflict, Converter={StaticResource VisibleWhenTrue}, FallbackValue=Collapsed}">
+                                        <Button Content="Use latest" Command="{Binding UseLatestCommand}" Margin="8,0,0,0"/>
+                                        <Button Content="Keep my edits" Command="{Binding KeepEditsCommand}" Margin="8,0,0,0"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </StackPanel>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem x:Name="SettingsTab" Header="Se_ttings">
+                <ScrollViewer>
+                    <StackPanel Margin="20,14" HorizontalAlignment="Left" Width="580">
+                        <TextBlock Text="Settings" Style="{StaticResource PageTitle}"/>
+                        <Button Content="Import settings from previous Life" Command="{Binding ImportSettingsCommand}"
+                                Visibility="{Binding HasLegacySettings, Converter={StaticResource VisibleWhenTrue}}"/>
+                        <TextBlock Text="Life connection" Style="{StaticResource SectionTitle}"/>
+                        <Label Content="Life _server" Target="{Binding ElementName=ServerAddress}"/>
+                        <TextBox x:Name="ServerAddress" Text="{Binding Server, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanConnect}"/>
+                        <Label Content="_Mobile secret" Target="{Binding ElementName=Secret}" Margin="0,6,0,0"/>
+                        <PasswordBox x:Name="Secret" IsEnabled="{Binding CanConnect}"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                            <Button Content="_Validate and connect" Click="Connect" IsEnabled="{Binding CanConnect}" Margin="0,0,8,0"/>
+                            <Button Content="_Disconnect" Command="{Binding DisconnectCommand}"/>
+                        </StackPanel>
+                        <TextBlock Text="{Binding ConnectionMessage}" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite"/>
+                        <TextBlock Text="Windows preferences" Style="{StaticResource SectionTitle}"/>
+                        <CheckBox Content="Start with Windows" IsChecked="{Binding StartWithWindows}"/>
+                        <CheckBox Content="New expenses" IsChecked="{Binding ExpenseAlerts}"/>
+                        <CheckBox Content="Scheduled heater changes" IsChecked="{Binding HeaterAlerts}"/>
+                        <CheckBox Content="Fasting reminders" IsChecked="{Binding FastingAlerts}"/>
+                        <CheckBox Content="Document changes" IsChecked="{Binding DocumentAlerts}"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <Button Content="Save preferences" Command="{Binding SavePreferencesCommand}" Margin="0,0,8,0"/>
+                            <Button Content="Test notification" Command="{Binding TestNotificationCommand}"/>
+                        </StackPanel>
+                        <TextBlock Text="Open Life shortcut" Style="{StaticResource SectionTitle}"/>
+                        <TextBlock Text="Enter a key or combination such as F16 or Ctrl+Shift+L." Margin="0,0,0,6"/>
+                        <TextBox Text="{Binding ShortcutText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Open Life shortcut"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <Button Content="Save shortcut" Command="{Binding SaveShortcutCommand}" Margin="0,0,8,0"/>
+                            <Button Content="Disable shortcut" Command="{Binding DisableShortcutCommand}"/>
+                        </StackPanel>
+                        <TextBlock Text="{Binding PreferencesMessage}" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite"/>
+                        <TextBlock Text="Remote PC shutdown" Style="{StaticResource SectionTitle}"/>
+                        <Label Content="PC _name" Target="{Binding ElementName=PcName}"/>
+                        <TextBox x:Name="PcName" Text="{Binding PcName, UpdateSourceTrigger=PropertyChanged}" />
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <Button Content="Enable remote shutdown" Command="{Binding EnablePcCommand}" Margin="0,0,8,0"/>
+                            <Button Content="Disable" Command="{Binding DisablePcCommand}" Margin="0,0,8,0"/>
+                            <Button x:Name="CancelShutdown" Content="Cancel shutdown" Command="{Binding CancelPcCommand}"
+                                    Visibility="{Binding PcCountdown, Converter={StaticResource VisibleWhenTrue}}"/>
+                        </StackPanel>
+                        <TextBlock x:Name="ShutdownStatus" Text="{Binding RemoteStatus}" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
 </Window>

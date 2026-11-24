@@ -1,0 +1,409 @@
+using System.Net;
+using System.Text.Json;
+using System.Threading.Channels;
+using Life.Core;
+using desktop_v2.ViewModels;
+
+TestSchedule();
+TestFasting();
+TestRealtimePayload();
+await TestAuthenticatedHttp();
+using (var context = new TestContext())
+    context.Run(async () =>
+    {
+        await TestSync();
+        await TestHeaterEditor();
+        await TestRemoteShutdown();
+    });
+Console.WriteLine("All Life for Windows fixtures passed.");
+
+static void Check(bool condition, string detail)
+{
+    if (!condition)
+        throw new InvalidOperationException(detail);
+}
+
+static void TestSchedule()
+{
+    var schedule = new HeaterSchedule
+    {
+        Periods = [new("23:30", "00:30"), new("00:15", "00:45")],
+    };
+    var at = DateTimeOffset.Parse("2026-10-11T16:30:00Z");
+    Check(schedule.At(at).On, "The overlapping overnight periods must remain on at 00:30 Ulaanbaatar.");
+    Check(!schedule.At(at.AddMinutes(15)).On, "The last range ends at 00:45.");
+    var repeat = new HeaterSchedule { Mode = "repeat", StartsAt = at };
+    Check(!repeat.At(at.AddTicks(-1)).On && repeat.At(at).On, "Repeating cycles begin at the absolute start.");
+    Check(repeat.At(at.AddMinutes(30).AddTicks(-1)).On && !repeat.At(at.AddMinutes(30)).On, "A cycle's on edge is exclusive.");
+    Check(repeat.At(at.AddMinutes(180)).On, "Repeating cycles recur.");
+    Check(!(schedule with { Enabled = false }).At(at).Active, "A paused schedule is inactive.");
+}
+
+static void TestFasting()
+{
+    using var fixture = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "fasting-fixtures.json")));
+    foreach (var row in fixture.RootElement.GetProperty("cases").EnumerateArray())
+    {
+        var session = row.GetProperty("session").Deserialize<FastingSession>(LifeJson.Options)!;
+        var elapsed = session.ElapsedSeconds(row.GetProperty("now").GetDateTimeOffset());
+        var expected = row.GetProperty("expected");
+        Check(elapsed == expected.GetProperty("elapsed").GetInt64(), "Fasting elapsed time differs from the shared fixture.");
+        Check((elapsed >= session.PlannedDurationSeconds) == expected.GetProperty("goalReached").GetBoolean(), "Fasting goal differs.");
+        Check(FastingTracker.GuideAt(elapsed) == expected.GetProperty("guideId").GetString(), "Fasting catalog checkpoint differs.");
+    }
+    var at = DateTimeOffset.Parse("2026-10-12T00:00:00Z");
+    var snapshot = new FastingSnapshot(new("session", at, null, 3600, false), at,
+        new() { QuietStart = "00:00", QuietEnd = "00:00" }, null);
+    var tracker = new FastingTracker([]);
+    tracker.Reconcile(snapshot, at);
+    Check(tracker.Tick(snapshot, at.AddHours(1), new(14, 0), out var changed) is { Kind: AlertKind.Fasting } && changed, "The goal reminder should fire.");
+    var restored = new FastingTracker(tracker.Delivered);
+    restored.Reconcile(snapshot, at);
+    Check(restored.Tick(snapshot, at.AddHours(1), new(14, 0), out changed) is null && !changed, "A restored reminder should not repeat.");
+}
+
+static void TestRealtimePayload()
+{
+    var config = new RealtimeConfig(true, "key1", "ap1", "spend", "expense-added");
+    Check(config.SocketUri()?.Host == "ws-ap1.pusher.com", "Use the configured Pusher cluster.");
+    Check((config with { Cluster = "example.invalid/path" }).SocketUri() is null, "Reject an arbitrary socket host.");
+    using var frame = JsonDocument.Parse(""" "{\"pathname\":\"status/data.json\",\"operationId\":\"operation1\"}" """);
+    Check(Pusher.DecodeEvent("document-changed", frame.RootElement)?.Document == new DocumentChange("status/data.json", "operation1"),
+        "Decode the string payload Pusher uses on the wire.");
+}
+
+static async Task TestAuthenticatedHttp()
+{
+    try
+    {
+        LifeConnection.Create("http://example.invalid", "test");
+        throw new InvalidOperationException("Remote servers require HTTPS.");
+    }
+    catch (ArgumentException) { }
+
+    var portProbe = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+    portProbe.Start();
+    int port = ((IPEndPoint)portProbe.LocalEndpoint).Port;
+    portProbe.Stop();
+    using var server = new HttpListener();
+    var origin = $"http://127.0.0.1:{port}";
+    server.Prefixes.Add(origin + "/");
+    server.Start();
+    using var api = new LifeApi();
+    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+    var connection = LifeConnection.Create(origin, "test");
+    var fetch = api.SnapshotAsync(connection, timeout.Token);
+    var request = await server.GetContextAsync().WaitAsync(timeout.Token);
+    Check(request.Request.Url?.AbsolutePath == "/api/kotlin" && request.Request.Headers["x-mobile-secret"] == "test"
+        && request.Request.Headers["x-timezone"] == "Asia/Ulaanbaatar", "Send the native mobile headers to the expected endpoint.");
+    request.Response.Redirect(origin + "/never");
+    request.Response.Close();
+    try
+    {
+        await fetch;
+        throw new InvalidOperationException("An authenticated redirect was accepted.");
+    }
+    catch (LifeApiException error) { Check(error.Message.Contains("redirected"), "The redirect must be surfaced."); }
+
+    fetch = api.SnapshotAsync(connection, timeout.Token);
+    request = await server.GetContextAsync().WaitAsync(timeout.Token);
+    var body = """{"ok":true,"version":1,"generatedAt":"2026-10-11T16:30:00Z","calendarDate":"2026-10-12","spend":{"todayTotal":12.34}}"""u8.ToArray();
+    request.Response.ContentType = "application/json";
+    request.Response.ContentLength64 = body.Length;
+    await request.Response.OutputStream.WriteAsync(body, timeout.Token);
+    request.Response.Close();
+    var snapshot = await fetch;
+    Check(snapshot.CalendarDate == new DateOnly(2026, 10, 12) && snapshot.Spend?.TodayTotal == 12.34m && snapshot.Heater is null,
+        "Retain the authoritative date and cents when optional fields are absent.");
+}
+
+static async Task TestSync()
+{
+    var start = DateTimeOffset.UtcNow;
+    var api = new FixtureApi();
+    var live = new FixtureRealtime();
+    var connection = LifeConnection.Create("https://example.invalid", "fixture");
+    var pusher = new RealtimeConfig(true, "key", "ap1", "spend", "expense-added");
+    Snapshot SnapshotWith(params Expense[] rows) => new(true, 1, start, null, "MNT",
+        new(0, 0, 0, rows, null, null, null), new(), pusher, null, null, null);
+    var alerts = new List<Alert>();
+    BackgroundCache? cache = null;
+    using var session = new SyncSession(connection, api, live, null, value => cache = value);
+    session.Notify += alerts.Add;
+    session.Start(SnapshotWith(new Expense("history", 9, null, null, start.AddMinutes(-1))));
+    Check(alerts.Count == 0, "Existing expenses seed the baseline silently.");
+
+    live.Emit(new(State: RealtimeState.Subscribed));
+    var subscribed = await api.Next();
+    live.Emit(new(Document: new("status/data.json", "heater")));
+    live.Emit(new(Document: new("status/data.json", "heater")));
+    var expense = new Expense("bank", 12, "Fixture", null, start.AddSeconds(1));
+    live.Emit(new(Expense: new("MNT", [expense], null)));
+    live.Emit(new(Expense: new("MNT", [expense], null)));
+    subscribed.SetResult(SnapshotWith());
+    var trailing = await api.Next();
+    Check(session.Expenses.Single().Id == "bank", "A read started before the event must preserve the live expense.");
+    trailing.SetResult(SnapshotWith(expense));
+    await WaitFor(() => !session.IsRefreshing);
+    Check(session.Expenses.Count() == 1, "A canonical snapshot merges a live expense ID.");
+    Check(alerts.Count(alert => alert.Kind == AlertKind.Expense) == 1, "Duplicate live and catch-up expenses alert once.");
+    Check(alerts.Count(alert => alert.Kind == AlertKind.Document) == 1, "One operation ID produces one change alert.");
+    Check(cache?.ExpenseIds?.Contains("bank") == true, "Persist the merged ID history.");
+
+    live.Emit(new(State: RealtimeState.Reconnecting));
+    live.Emit(new(State: RealtimeState.Subscribed));
+    var catchUp = await api.Next();
+    catchUp.SetException(new HttpRequestException());
+    await WaitFor(() => !session.IsRefreshing);
+    Check(session.State == SyncState.Stale && session.Expenses.Single().Id == "bank", "A failed read retains the last accepted snapshot.");
+
+    session.Refresh();
+    var late = await api.Next();
+    session.Dispose();
+    late.SetResult(SnapshotWith(new Expense("old-session", 1, null, null, start)));
+    await WaitFor(() => !session.IsRefreshing);
+    Check(session.Expenses.Single().Id == "bank", "A late response must not be applied after session disposal.");
+    Check(api.Reads == 4, "Exactly one trailing read follows the burst; reconnect and manual refresh each trigger one read.");
+}
+
+static async Task TestHeaterEditor()
+{
+    var operations = Channel.CreateUnbounded<(HeaterWrite? Write, TaskCompletionSource<HeaterDocument> Response)>();
+    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+    var initial = new HeaterDocument(true, new HeaterSchedule(), new("fixture", 1));
+    int dashboardRefreshes = 0;
+    using var editor = new HeaterEditor((write, _) =>
+    {
+        var reply = new TaskCompletionSource<HeaterDocument>(TaskCreationOptions.RunContinuationsAsynchronously);
+        operations.Writer.TryWrite((write, reply));
+        return reply.Task;
+    }, () => dashboardRefreshes++);
+
+    editor.Refresh();
+    var read = await operations.Reader.ReadAsync(timeout.Token);
+    Check(read.Write is null, "Opening the shared schedule is a read.");
+    read.Response.SetResult(initial);
+    await WaitFor(() => editor.HasSchedule);
+    Check(!editor.SaveCommand.CanExecute(null), "A clean remote schedule cannot echo as a write.");
+
+    editor.Refresh();
+    read = await operations.Reader.ReadAsync(timeout.Token);
+    editor.Ranges = "23:30-00:45";
+    read.Response.SetResult(initial with { Version = new("fixture", 2) });
+    await WaitFor(() => editor.Conflict);
+    Check(editor.Ranges == "23:30-00:45", "A remote revision arriving during editing must preserve the draft.");
+    editor.KeepEditsCommand.Execute(null);
+    editor.SaveCommand.Execute(null);
+    var send = await operations.Reader.ReadAsync(timeout.Token);
+    Check(send.Write?.Expected?.Revision == 2, "Keep edits must use the reviewed version.");
+    editor.Ranges = "23:00-00:45";
+    send.Response.SetException(new HttpRequestException());
+    await WaitFor(() => editor.SaveLabel == "Retry save" && editor.SaveCommand.CanExecute(null));
+    editor.SaveCommand.Execute(null);
+    var retry = await operations.Reader.ReadAsync(timeout.Token);
+    Check(retry.Write == send.Write, "An ambiguous response must retry the exact payload and operation ID.");
+    retry.Response.SetResult(new(true, send.Write!.Schedule, new("fixture", 3)));
+    var trailing = await operations.Reader.ReadAsync(timeout.Token);
+    Check(trailing.Write?.Expected?.Revision == 3 && trailing.Write.OperationId != send.Write.OperationId
+        && trailing.Write.Schedule.Periods?.Single().Start == "23:00", "A draft made during the save receives a trailing operation.");
+    trailing.Response.SetResult(new(true, trailing.Write!.Schedule, new("fixture", 4)));
+    await WaitFor(() => dashboardRefreshes == 2 && !editor.SaveCommand.CanExecute(null));
+    Check(editor.Ranges == "23:00-00:45", "The draft survives the first acknowledgement and is accepted on the trailing save.");
+}
+
+static async Task TestRemoteShutdown()
+{
+    var clock = new FixtureClock();
+    var registration = new PcRegistration(Guid.NewGuid(), "recorded-fixture-pc", "Fixture", true, false, [], []);
+    var persisted = registration;
+    var reports = new List<string>();
+    int executions = 0;
+    string status = "pending";
+    string? behavior = null;
+    TaskCompletionSource<PcReply>? pendingAuth = null;
+    var command = new PcCommand("fixture-command-id", status, 60_000);
+    Task<PcReply> Transport(PcRequest request, CancellationToken token)
+    {
+        switch (request.Action)
+        {
+            case "sync":
+                return Task.FromResult(new PcReply(true, clock.GetUtcNow().ToUnixTimeMilliseconds(),
+                    [new(registration.DeviceId, true, [command with { Status = status }])], null, false));
+            case "claim":
+                status = "countdown";
+                return Task.FromResult(new PcReply(true, 1, null, command with { Status = status }, false));
+            case "begin":
+                status = "executing";
+                if (behavior == "lost")
+                    return Task.FromException<PcReply>(new HttpRequestException());
+                if (behavior == "delayed")
+                {
+                    pendingAuth = new(TaskCreationOptions.RunContinuationsAsynchronously);
+                    return pendingAuth.Task;
+                }
+                return Task.FromResult(new PcReply(true, 1, null, command with { Status = status }, true));
+            case "accepted":
+            case "failed":
+            case "cancel":
+                status = request.Action;
+                reports.Add(status);
+                return Task.FromResult(new PcReply(true, 1, null, null, false));
+            default:
+                throw new InvalidOperationException("Unexpected desktop fixture action.");
+        }
+    }
+
+    RemoteShutdown Controller(PcRegistration value) => new(value, "fixture-token", Transport, save => persisted = save,
+        () => { executions++; }, clock);
+    using var first = Controller(registration);
+    first.Refresh();
+    Check(first.HasCountdown && persisted.Consumed.Contains(command.Id), "Persist the remote command ID before starting its countdown.");
+    first.Refresh();
+    Check(first.HasCountdown && reports.Count == 0, "Repeated sync keeps one active countdown.");
+    for (int index = 0; index < 29; index++)
+    {
+        clock.Advance(1);
+        first.Tick();
+    }
+    Check(executions == 0, "The executor cannot run before the full countdown.");
+    clock.Advance(1);
+    first.Tick();
+    Check(executions == 1 && reports.SequenceEqual(["accepted"]), "Only final authorization permits one execution and report.");
+    status = "pending";
+    using var restarted = Controller(persisted);
+    restarted.Refresh();
+    Check(!restarted.HasCountdown, "Restart and replay cannot execute a consumed command.");
+
+    void Reopen(string id, int duration = 60)
+    {
+        status = "pending";
+        command = new(id, status, clock.GetUtcNow().ToUnixTimeMilliseconds() + duration * 1000);
+    }
+    void AdvanceCountdown(RemoteShutdown controller)
+    {
+        for (int index = 0; index < 30; index++)
+        {
+            clock.Advance(1);
+            controller.Tick();
+        }
+    }
+
+    Reopen("fixture-expired-cmd", duration: 30);
+    restarted.Refresh();
+    Check(!restarted.HasCountdown, "Expired and too-short requests are not claimed.");
+
+    Reopen("fixture-lost-ack");
+    restarted.Refresh();
+    behavior = "lost";
+    AdvanceCountdown(restarted);
+    Check(executions == 1 && reports.Last() == "failed", "Lost final authorization must leave Windows running.");
+
+    Reopen("fixture-android-cancel");
+    restarted.Refresh();
+    await WaitFor(() => restarted.HasCountdown);
+    var numberOfReports = reports.Count;
+    status = "canceled";
+    restarted.Refresh();
+    await WaitFor(() => !restarted.HasCountdown && reports.Count > numberOfReports);
+    Check(executions == 1, "Android cancellation clears the countdown.");
+
+    Reopen("fixture-resume-cancel");
+    restarted.Refresh();
+    await WaitFor(() => restarted.HasCountdown);
+    numberOfReports = reports.Count;
+    clock.Advance(6);
+    restarted.Tick();
+    Check(!restarted.HasCountdown, "A clock gap cancels the countdown.");
+    await WaitFor(() => reports.Count > numberOfReports);
+    Check(reports.Last() == "cancel", "A canceled countdown is reported to Android.");
+
+    Reopen("fixture-auth-cancel");
+    restarted.Refresh();
+    await WaitFor(() => restarted.HasCountdown);
+    behavior = "delayed";
+    AdvanceCountdown(restarted);
+    Check(restarted.HasCountdown && pendingAuth is not null, "The fixture is awaiting authorization.");
+    restarted.Suspend();
+    pendingAuth!.SetResult(new(true, 1, null, command with { Status = "executing" }, true));
+    await Task.Delay(50);
+    numberOfReports = reports.Count;
+    restarted.Resume();
+    await WaitFor(() => reports.Count > numberOfReports);
+    Check(!restarted.HasCountdown && executions == 1 && reports.Last() == "failed",
+        "An authorization that arrives after sleep cannot execute. Its pending report retries after resume.");
+}
+
+static async Task WaitFor(Func<bool> condition)
+{
+    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+    while (!condition())
+        await Task.Delay(10, timeout.Token);
+}
+
+sealed class FixtureApi : ILifeApi
+{
+    private readonly Channel<TaskCompletionSource<Snapshot>> reads = Channel.CreateUnbounded<TaskCompletionSource<Snapshot>>();
+    public int Reads { get; private set; }
+    public Task<Snapshot> SnapshotAsync(LifeConnection connection, CancellationToken cancellationToken)
+    {
+        Reads++;
+        var pending = new TaskCompletionSource<Snapshot>(TaskCreationOptions.RunContinuationsAsynchronously);
+        reads.Writer.TryWrite(pending);
+        return pending.Task;
+    }
+
+    public async Task<TaskCompletionSource<Snapshot>> Next()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        return await reads.Reader.ReadAsync(timeout.Token);
+    }
+}
+
+sealed class FixtureRealtime : IRealtime
+{
+    private Action<RealtimeMessage>? callback;
+    public Task RunAsync(Uri endpoint, Action<RealtimeMessage> notify, CancellationToken cancellationToken)
+    {
+        callback = notify;
+        return Task.Delay(Timeout.Infinite, cancellationToken);
+    }
+
+    public void Emit(RealtimeMessage message) => callback!(message);
+}
+
+sealed class TestContext : SynchronizationContext, IDisposable
+{
+    private readonly System.Collections.Concurrent.BlockingCollection<(SendOrPostCallback Callback, object? State)> items = new();
+
+    public override void Post(SendOrPostCallback d, object? state) => items.Add((d, state));
+
+    public void Run(Func<Task> test)
+    {
+        SetSynchronizationContext(this);
+        try
+        {
+            var task = test();
+            while (!task.IsCompleted)
+            {
+                if (items.TryTake(out var next, TimeSpan.FromSeconds(10)))
+                    next.Callback(next.State);
+                else
+                    throw new TimeoutException("Sync fixture timed out.");
+            }
+            task.GetAwaiter().GetResult();
+        }
+        finally { SetSynchronizationContext(null); }
+    }
+
+    public void Dispose() => items.Dispose();
+}
+
+
+sealed class FixtureClock : TimeProvider
+{
+    private long seconds;
+    public override long TimestampFrequency => 1;
+    public override long GetTimestamp() => seconds;
+    public override DateTimeOffset GetUtcNow() => DateTimeOffset.UnixEpoch.AddSeconds(seconds);
+    public void Advance(long value) => seconds += value;
+}

@@ -1,3 +1,5 @@
 <Solution>
   <Project Path="desktop-v2.csproj" />
+  <Project Path="Core/Life.Core.csproj" />
+  <Project Path="Tests/Life.Tests.csproj" />
 </Solution>

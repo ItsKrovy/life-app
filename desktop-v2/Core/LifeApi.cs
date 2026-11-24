@@ -1,0 +1,108 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+
+namespace Life.Core;
+
+public interface ILifeApi
+{
+    Task<Snapshot> SnapshotAsync(LifeConnection connection, CancellationToken cancellationToken);
+}
+
+public sealed class LifeApi : ILifeApi, IDisposable
+{
+    private readonly HttpClient http = new(new SocketsHttpHandler
+    {
+        AllowAutoRedirect = false,
+        UseCookies = false,
+        AutomaticDecompression = DecompressionMethods.All,
+    }) { Timeout = TimeSpan.FromSeconds(25) };
+
+    public async Task<Snapshot> SnapshotAsync(LifeConnection connection, CancellationToken cancellationToken)
+    {
+        using var response = await SendAsync(connection, "/api/kotlin", null, cancellationToken);
+        if (!response.IsSuccessStatusCode)
+            throw new LifeApiException($"The Life server returned HTTP {(int)response.StatusCode}.");
+        try
+        {
+            var snapshot = await response.Content.ReadFromJsonAsync<Snapshot>(LifeJson.Options, cancellationToken);
+            return snapshot is { Ok: true, Version: 1 } && snapshot.GeneratedAt != default
+                ? snapshot
+                : throw new LifeApiException("The server returned an unsupported Life snapshot.");
+        }
+        catch (JsonException)
+        {
+            throw new LifeApiException("The server returned an invalid Life snapshot.");
+        }
+    }
+
+    public async Task<HeaterDocument> HeaterAsync(LifeConnection connection, HeaterWrite? write, CancellationToken token)
+    {
+        using var response = await SendAsync(connection, "/api/kotlin?module=status", write, token);
+        if (response.StatusCode == HttpStatusCode.Conflict)
+            throw new LifeApiException("The heater schedule changed on another device.", conflict: true);
+        if (!response.IsSuccessStatusCode)
+            throw new LifeApiException($"The server could not load or save the heater schedule (HTTP {(int)response.StatusCode}).",
+                rejected: response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.RequestEntityTooLarge);
+        try
+        {
+            var result = await response.Content.ReadFromJsonAsync<HeaterDocument>(LifeJson.Options, token);
+            return result is { Ok: true, Schedule: not null } ? result
+                : throw new LifeApiException("The server did not return the heater document.");
+        }
+        catch (JsonException)
+        {
+            throw new LifeApiException("The server returned an invalid heater document.");
+        }
+    }
+
+    public async Task<PcReply> DesktopAsync(LifeConnection connection, PcRequest command, string credential, CancellationToken token)
+    {
+        using var response = await SendAsync(connection, "/api/kotlin?module=desktop", command, token, credential);
+        if (!response.IsSuccessStatusCode)
+            throw new LifeApiException("Remote shutdown request was rejected.", rejected: response.StatusCode == HttpStatusCode.NotFound);
+        try
+        {
+            var reply = await response.Content.ReadFromJsonAsync<PcReply>(LifeJson.Options, token);
+            return reply is { Ok: true } && reply.ServerTime > 0
+                ? reply : throw new LifeApiException("Remote shutdown returned an invalid response.");
+        }
+        catch (JsonException)
+        {
+            throw new LifeApiException("Remote shutdown returned an invalid response.");
+        }
+    }
+
+    private async Task<HttpResponseMessage> SendAsync(LifeConnection connection, string path, object? data,
+        CancellationToken token, string? pcCredential = null)
+    {
+        using var request = new HttpRequestMessage(data is null ? HttpMethod.Get : HttpMethod.Post, new Uri(connection.Server, path));
+        request.Headers.Add("x-mobile-secret", connection.Secret);
+        request.Headers.Add("x-timezone", LifeConnection.TimeZone);
+        if (pcCredential is not null)
+            request.Headers.Add("x-desktop-token", pcCredential);
+        if (data is not null)
+            request.Content = JsonContent.Create(data, options: LifeJson.Options);
+        var response = await http.SendAsync(request, token);
+        if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+        {
+            response.Dispose();
+            throw new LifeApiException("The server rejected the mobile secret.", unauthorized: true);
+        }
+        if ((int)response.StatusCode is >= 300 and < 400)
+        {
+            response.Dispose();
+            throw new LifeApiException("The server redirected the request. Enter its direct origin.");
+        }
+        return response;
+    }
+
+    public void Dispose() => http.Dispose();
+}
+
+public sealed class LifeApiException(string message, bool unauthorized = false, bool conflict = false, bool rejected = false) : Exception(message)
+{
+    public bool Unauthorized { get; } = unauthorized;
+    public bool Conflict { get; } = conflict;
+    public bool Rejected { get; } = rejected;
+}

@@ -1,3 +1,4 @@
+import { coordinatorEnabled, readCoordinatedHead } from "@/lib/coordinator-client";
 import { loadDocument, modifyDocument } from "@/lib/db/storage";
 import { sameJson } from "@/lib/merge";
 import { SPEND_STEAM_WISHLIST_PATH } from "./paths";
@@ -11,7 +12,10 @@ function fromDocument(payload: unknown) {
 }
 
 export async function loadSteamWishlist() {
-  return fromDocument((await loadDocument(SPEND_STEAM_WISHLIST_PATH))?.payload);
+  const head = coordinatorEnabled()
+    ? await readCoordinatedHead(SPEND_STEAM_WISHLIST_PATH)
+    : await loadDocument(SPEND_STEAM_WISHLIST_PATH);
+  return fromDocument(head?.deleted ? null : head?.payload);
 }
 
 async function updateWishlist(update: (items: SteamWish[]) => SteamWish[], now: Date) {

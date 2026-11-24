@@ -3,6 +3,7 @@ import {
   commitCoordinated,
   coordinatorRequest,
   readCoordinated,
+  readCoordinatedHead,
   RevisionConflict,
 } from "@/lib/coordinator-client";
 import {
@@ -39,19 +40,20 @@ export async function readFasting() {
 export async function fastingSnapshot() {
   // Optional for old backends: the module read shows an actionable update state.
   try {
-    const result = await readFasting();
-    const latest = result.data.sessions
+    if (!coordinatorEnabled()) return null;
+    const head = await readCoordinatedHead(FASTING_PATH);
+    const data = head ? unpack(head) : emptyFasting();
+    const latest = data.sessions
       .filter((s) => !s.deletedAt && s.endedAt)
       .sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0];
     return {
-      ...result,
-      data: undefined,
-      active: activeSession(result.data)
-        ? compact(activeSession(result.data)!)
-        : null,
+      version: head ? { generation: head.generation, revision: head.revision } : null,
+      serverTime: new Date().toISOString(),
+      catalogVersion,
+      active: activeSession(data) ? compact(activeSession(data)!) : null,
       latest: latest ? compact(latest) : null,
-      settings: result.data.settings,
-      futureReminder: result.data.futureReminder,
+      settings: data.settings,
+      futureReminder: data.futureReminder,
     };
   } catch {
     return null;
