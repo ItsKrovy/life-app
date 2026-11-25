@@ -119,7 +119,7 @@ public partial class MainWindow : Window
 
     private void LinkExpenseToBill(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement { DataContext: TransactionRow { CanLinkBill: true } expense })
+        if (sender is FrameworkElement { DataContext: TransactionRow { ShowLinkBill: true } expense })
             new BillPaymentWindow(viewModel, expense) { Owner = this }.ShowDialog();
     }
 

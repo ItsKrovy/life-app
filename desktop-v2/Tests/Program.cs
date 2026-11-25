@@ -254,7 +254,9 @@ static async Task TestTransactionCategory()
 {
     var now = DateTimeOffset.UtcNow;
     var expense = new Expense("restaurant", 65.42m, "Бусад", "other", now, CategoryEditable: true);
-    Category[] categories = [new("other", "Бусад"), new("food", "Хоол, хүнс"), new("savings", "Savings")];
+    var transaction = new Transaction(expense.Id, expense.Note, expense.Category, "2026-11-24", expense.Amount, null,
+        BillLinkable: true);
+    Category[] categories = [new("other", "Бусад"), new("bills", "Төлбөр"), new("savings", "Savings")];
     Snapshot WithCategory(string category) => new(true, 1, now, null, "MNT",
         new(null, null, null, [expense with { Category = category }], categories, null, null),
         null, null, null, null, null);
@@ -268,23 +270,30 @@ static async Task TestTransactionCategory()
         writes.Writer.TryWrite((change, reply));
         return reply.Task;
     });
-    session.Changed += () => row.Apply(session.Current!.Spend!.Expenses![0], categories, "Nov 24", "65.42 MNT");
+    session.Changed += () =>
+    {
+        var current = session.Current!.Spend!.Expenses![0];
+        row.Apply(current, categories, "Nov 24", "65.42 MNT", linkableExpense: transaction with { Category = current.Category });
+    };
     session.Start(WithCategory("other"));
     Check(row.Description == "" && row.CategoryLabel == "Бусад" && row.Options.Length == 2,
         "Display the repeated label once and supply the configured purchase categories.");
+    Check(row.CanLinkBill && !row.ShowLinkBill,
+        "A non-bill expense is available when recording a bill payment but has no Connect bill action on its row.");
     row.ChooseCategory("other");
     Check(!writes.Reader.TryRead(out _), "Choosing the accepted category must not send a write.");
 
     using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
     session.Refresh();
     var oldRead = await api.Next();
-    row.ChooseCategory("food");
+    row.ChooseCategory("bills");
     var sent = await writes.Reader.ReadAsync(timeout.Token);
-    Check(sent.Change.ExpenseId == expense.Id && sent.Change.ExpectedCategory == "other" && sent.Change.Category == "food",
+    Check(sent.Change.ExpenseId == expense.Id && sent.Change.ExpectedCategory == "other" && sent.Change.Category == "bills",
         "Write only the selected category for the selected expense ID.");
     sent.Reply.SetException(new HttpRequestException());
     await WaitFor(() => row.CanRetry);
-    Check(row.SelectedCategory == "food", "Keep an unconfirmed selection available to retry.");
+    Check(row.SelectedCategory == "bills" && !row.ShowLinkBill,
+        "Keep an unconfirmed category available to retry and hide Connect bill until it is saved.");
     var retryTask = row.SaveAsync();
     var retry = await writes.Reader.ReadAsync(timeout.Token);
     Check(retry.Change == sent.Change, "Retry the same operation ID and category.");
@@ -293,13 +302,15 @@ static async Task TestTransactionCategory()
 
     oldRead.SetResult(WithCategory("other"));
     var following = await api.Next();
-    Check(row.SelectedCategory == "food", "An older in-flight snapshot cannot overwrite a confirmed edit.");
-    following.SetResult(WithCategory("food"));
+    Check(row.SelectedCategory == "bills", "An older in-flight snapshot cannot overwrite a confirmed edit.");
+    following.SetResult(WithCategory("bills"));
     await WaitFor(() => !session.IsRefreshing);
-    Check(row.SelectedCategory == "food" && row.CanPick, "The row accepts the new category and can be edited again.");
+    Check(row.SelectedCategory == "bills" && row.CanPick && row.ShowLinkBill,
+        "Once saved, the Bills category makes Connect bill visible on the expense row.");
 
-    row.Apply(expense with { Category = "travel" }, categories, "Nov 24", "65.42 MNT");
-    Check(row.SelectedCategory == "travel" && row.Options[0].Id == "travel" && !writes.Reader.TryRead(out _),
+    row.Apply(expense with { Category = "travel" }, categories, "Nov 24", "65.42 MNT",
+        linkableExpense: transaction with { Category = "travel" });
+    Check(row.SelectedCategory == "travel" && row.Options[0].Id == "travel" && !row.ShowLinkBill && !writes.Reader.TryRead(out _),
         "A remote category change and rebuilt options must update the display without sending a save.");
 }
 

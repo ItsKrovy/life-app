@@ -46,6 +46,7 @@ internal sealed class TransactionRow
     public bool CanPick => HasPicker && pending is null && (status.Length == 0 || session.ReadsApplied >= refreshAfter);
     public bool HasPending => pending is not null;
     public bool CanLinkBill => LinkableExpense is not null && !HasPending;
+    public bool ShowLinkBill => CanLinkBill && SelectedCategory == "bills";
     public bool HasLinkedBill => LinkedBill.Length > 0;
     public bool CanRetry => pending is not null && !saving;
     public string Status => status;
@@ -156,7 +157,7 @@ internal sealed class TransactionRow
         Changed(nameof(Status));
         Changed(nameof(HasPicker));
         Changed(nameof(CanPick));
-        Changed(nameof(CanLinkBill));
+        Changed(nameof(ShowLinkBill));
         Changed(nameof(CanRetry));
     }
 
