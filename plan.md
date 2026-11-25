@@ -6,7 +6,7 @@ The first milestone is a read-only expenses and heater dashboard. The final cuto
 
 ## Phase 1 — Set up the WPF project and inventory the current app
 
-- Build and launch the existing WPF project in Visual Studio or with the .NET 10 SDK on Windows. Add a Windows CI build. Remove tracked Visual Studio state and generated build files from version control, and ignore `.vs/`, `bin/`, `obj/`, and `*.csproj.user` for `desktop-v2`.
+- Build and launch the existing WPF project in Visual Studio or with the .NET 10 SDK on Windows. Add a Windows CI build. Remove tracked Visual Studio state and generated build files from version control, and ignore `.vs/`, `bin/`, `obj/`, and `*.csproj.user` for `desktop-v2`..
 - Create the Life window, navigation, dashboard, and settings shell. Use XAML and view models for the UI. Keep HTTP, Pusher, credential storage, and Windows integration separate from view code so each can be exercised with fixtures.
 - Inventory the web routes and actions reachable from the current desktop window using the module registry and route files. Record the existing endpoint, document pathname, authentication, and write semantics for each shared workflow. Capture web-only local data, legacy formats, and external browser destinations in the inventory.
 - Record current Windows behavior from `desktop/README.md` and the Rust code. Include tray, close-to-tray and explicit quit, single instance, startup, shortcut, notifications, private GitHub updates, and Android remote shutdown. Use existing Rust, Android, and shared fasting fixtures as parity references.
@@ -37,11 +37,11 @@ The first milestone is a read-only expenses and heater dashboard. The final cuto
 
 Implement one vertical slice at a time, including the screen, its data contract, and sync checks with web and Android wherever each is a consumer. Use the Phase 1 inventory to track route and action coverage.
 
-| Order | Screens and workflows | Starting point |
-| --- | --- | --- |
-| 1 | Spend, Finance, Savings, Subscriptions, and Status | Use snapshot data for available transactions, balances, spending, savings, bills, and heater status. Add authenticated reads and operations for missing workflows, including edits and deletions, summaries, reports, and action logs. |
-| 2 | Fasting, Movies, and Korean | Use `/api/kotlin?module=fasting`, `/api/kotlin?module=movies`, and `/api/korean/operation`. Preserve fasting session/history rules, movie watchlists, and weekly grade semantics. |
-| 3 | Notes, Gaming, AI, and remaining web routes | Reuse existing module services and storage paths. Confirm workflow coverage against the inventory, including file or report operations where applicable. |
+| Order | Screens and workflows                              | Starting point                                                                                                                                                                                                                         |
+| ----- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | Spend, Finance, Savings, Subscriptions, and Status | Use snapshot data for available transactions, balances, spending, savings, bills, and heater status. Add authenticated reads and operations for missing workflows, including edits and deletions, summaries, reports, and action logs. |
+| 2     | Fasting, Movies, and Korean                        | Use `/api/kotlin?module=fasting`, `/api/kotlin?module=movies`, and `/api/korean/operation`. Preserve fasting session/history rules, movie watchlists, and weekly grade semantics.                                                      |
+| 3     | Notes, Gaming, AI, and remaining web routes        | Reuse existing module services and storage paths. Confirm workflow coverage against the inventory, including file or report operations where applicable.                                                                               |
 
 - Reuse server-side validation and calculations. Where a workflow currently requires a web session or only exposes a web server function, add a narrow authenticated API that calls the existing service and preserves its authorization rules. Keep database and coordinator credentials on the server.
 - Save shared changes through normal server and coordinator paths. Keep a stable operation ID for each logically identical retry where supported. Extend mutation contracts when a lost response would otherwise make a retry unsafe. Use version checks or the existing endpoint's concurrency mechanism and reconcile conflicts before resubmitting.
