@@ -6,7 +6,7 @@ The first milestone is a read-only expenses and heater dashboard. The final cuto
 
 ## Phase 1 — Set up the WPF project and inventory the current app
 
-- Build and launch the existing WPF project in Visual Studio or with the .NET 10 SDK on Windows. Add a Windows CI build. Remove tracked Visual Studio state and generated build files from version control, and ignore `.vs/`, `bin/`, `obj/`, and `*.csproj.user` for `desktop-v2`..
+- Build and launch the existing WPF project in Visual Studio or with the .NET 10 SDK on Windows. Add a Windows CI build. Remove tracked Visual Studio state and generated build files from version control, and ignore `.vs/`, `bin/`, `obj/`, and `*.csproj.user` for `desktop-v2`.
 - Create the Life window, navigation, dashboard, and settings shell. Use XAML and view models for the UI. Keep HTTP, Pusher, credential storage, and Windows integration separate from view code so each can be exercised with fixtures.
 - Inventory the web routes and actions reachable from the current desktop window using the module registry and route files. Record the existing endpoint, document pathname, authentication, and write semantics for each shared workflow. Capture web-only local data, legacy formats, and external browser destinations in the inventory.
 - Record current Windows behavior from `desktop/README.md` and the Rust code. Include tray, close-to-tray and explicit quit, single instance, startup, shortcut, notifications, private GitHub updates, and Android remote shutdown. Use existing Rust, Android, and shared fasting fixtures as parity references.
