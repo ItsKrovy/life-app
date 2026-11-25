@@ -25,6 +25,8 @@ internal sealed class TransactionRow
     public bool BankOnly { get; } = bankOnly;
     public string Date { get; private set; } = "";
     public string Amount { get; private set; } = "";
+    public Transaction? LinkableExpense { get; private set; }
+    public string LinkedBill { get; private set; } = "";
     public bool IsCredit => bankDetail == "Банкны орлого";
     public string DirectionIcon => IsCredit ? "↙" : "↗";
     public string Description
@@ -43,6 +45,8 @@ internal sealed class TransactionRow
     public bool HasPicker => current.CategoryEditable && confirmedCategory is not null && options.Length > 0;
     public bool CanPick => HasPicker && pending is null && (status.Length == 0 || session.ReadsApplied >= refreshAfter);
     public bool HasPending => pending is not null;
+    public bool CanLinkBill => LinkableExpense is not null && !HasPending;
+    public bool HasLinkedBill => LinkedBill.Length > 0;
     public bool CanRetry => pending is not null && !saving;
     public string Status => status;
 
@@ -56,10 +60,18 @@ internal sealed class TransactionRow
         _ = SaveAsync();
     }
 
-    public void Apply(Expense data, Category[] currentCategories, string date, string amount, string bankDetail = "")
+    public void Apply(Expense data, Category[] currentCategories, string date, string amount, string bankDetail = "",
+        Transaction? linkableExpense = null, string linkedBill = "")
     {
         current = data;
         categories = currentCategories;
+        LinkableExpense = linkableExpense;
+        if (LinkedBill != linkedBill)
+        {
+            LinkedBill = linkedBill;
+            Changed(nameof(LinkedBill));
+            Changed(nameof(HasLinkedBill));
+        }
         if (this.bankDetail != bankDetail)
         {
             this.bankDetail = bankDetail;
@@ -144,6 +156,7 @@ internal sealed class TransactionRow
         Changed(nameof(Status));
         Changed(nameof(HasPicker));
         Changed(nameof(CanPick));
+        Changed(nameof(CanLinkBill));
         Changed(nameof(CanRetry));
     }
 

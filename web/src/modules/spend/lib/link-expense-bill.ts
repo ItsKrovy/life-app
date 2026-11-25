@@ -15,6 +15,11 @@ export function suggestedExpenseBills(data: SubscriptionsData, amount: number, d
     })
 }
 
+export function billExpenseFields(bill: Bill) {
+  return { category: 'bills', billLinkedExpense: true, kind: bill.essential ? 'reserved' : 'spend',
+    billId: bill.id, billOccurrenceId: occurrenceId(bill.id, bill.nextDue) } as const
+}
+
 /** Link the selected row itself, preserving its bank identity and cash balance. */
 export function linkExpenseToBill(
   data: AppData,
@@ -27,7 +32,6 @@ export function linkExpenseToBill(
     || data.expenses.some((expense) => expense.billOccurrenceId === occurrence)) {
     throw new Error('This expense or bill is already linked or cannot be linked.')
   }
-  const patched: Expense = { ...existing, ...input, note: input.note.trim(), category: 'bills',
-    billLinkedExpense: true, kind: bill.essential ? 'reserved' : 'spend', billId: bill.id, billOccurrenceId: occurrence }
+  const patched: Expense = { ...existing, ...input, note: input.note.trim(), ...billExpenseFields(bill) }
   return { ...data, expenses: data.expenses.map((expense) => expense.id === input.id ? patched : expense) }
 }

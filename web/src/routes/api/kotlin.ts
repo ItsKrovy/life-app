@@ -28,6 +28,7 @@ import { loadHeaterSchedule } from "@/modules/status/lib/blob";
 import { handleHeaterMobile } from "@/modules/status/lib/service.server";
 import { loadSubscriptionsData } from "@/modules/subscriptions/lib/blob";
 import { billEditing, handleBillsMobile } from "@/modules/subscriptions/lib/mobile.server";
+import { handleExpenseBillPayment, isBillLinkableExpense } from "@/modules/subscriptions/lib/expense-payment.server";
 
 function mobileSecret(): string {
   return process.env.MOBILE_SECRET?.trim() ?? "";
@@ -91,10 +92,12 @@ async function snapshotResponse(request: Request) {
       subscriptions,
     });
     const coordinatedEditing = coordinatorEnabled();
+    const enableBillPayments = coordinatedEditing && snapshot.currency === "MNT";
+    const linkable = new Set(enableBillPayments ? spend.expenses.filter(isBillLinkableExpense).map(row => row.id) : []);
     return json({
       ...snapshot,
       bills: snapshot.bills && { ...snapshot.bills,
-        editing: coordinatedEditing ? billEditing(subscriptions) : undefined },
+        editing: coordinatedEditing ? billEditing(subscriptions, enableBillPayments) : undefined },
       spend: {
         ...snapshot.spend,
         expenses: snapshot.spend.expenses.map(expense => ({
@@ -102,6 +105,7 @@ async function snapshotResponse(request: Request) {
         })),
         transactions: snapshot.spend.transactions.map(row => ({
           ...row, categoryEditable: coordinatedEditing && canEditTransactionCategory(row),
+          billLinkable: !row.bankOnly && row.bank?.direction !== "income" && linkable.has(row.id) ? true : undefined,
         })),
       },
       heater,
@@ -142,6 +146,8 @@ export const Route = createFileRoute("/api/kotlin")({
           return handleExpenseCategory(request);
         if (new URL(request.url).searchParams.get("module") === "bills")
           return handleBillsMobile(request);
+        if (new URL(request.url).searchParams.get("module") === "expense-bill-payment")
+          return handleExpenseBillPayment(request);
         if (new URL(request.url).searchParams.get("module") === "steam-wishlist")
           return handleSteamWishlistMobile(request);
         if (new URL(request.url).searchParams.get("module") === "savings")

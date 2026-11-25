@@ -111,6 +111,18 @@ public partial class MainWindow : Window
             new BillEditorWindow(editor, bill, viewModel.SaveBillAsync) { Owner = this }.ShowDialog();
     }
 
+    private void RecordBillPayment(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: BillRow { CanRecordPayment: true } bill })
+            new BillPaymentWindow(viewModel, bill) { Owner = this }.ShowDialog();
+    }
+
+    private void LinkExpenseToBill(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: TransactionRow { CanLinkBill: true } expense })
+            new BillPaymentWindow(viewModel, expense) { Owner = this }.ShowDialog();
+    }
+
     private void OpenSteam(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement { DataContext: SteamRow row })

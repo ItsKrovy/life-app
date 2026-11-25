@@ -5,6 +5,7 @@ import { modifyDocument, type DocumentUpdate, type StoredDocument } from "@/lib/
 import { currencies } from "@/lib/fx/types";
 import { hash, ProtocolError, type Receipt } from "@/lib/storage-protocol";
 import { subscriptionsFromPayload } from "./blob";
+import { unpaidSchedules } from "./calc";
 import { applyBillEdit } from "./edit";
 import { categories, validDate, type Bill, type SubscriptionsData } from "./types";
 
@@ -19,11 +20,12 @@ function fields(bill: Bill): BillFields {
     currency: bill.currency ?? "MNT", essential: bill.essential === true, remarks: bill.remarks ?? "" };
 }
 
-export function billEditing(data: SubscriptionsData) {
+export function billEditing(data: SubscriptionsData, enablePayments = false) {
+  const due = new Map(enablePayments ? unpaidSchedules(data).map(bill => [bill.id, bill.nextDue]) : []);
   return {
     categories,
     currencies,
-    items: data.bills.map(bill => ({ id: bill.id, paused: bill.paused, fields: fields(bill) })),
+    items: data.bills.map(bill => ({ id: bill.id, paused: bill.paused, fields: fields(bill), paymentDue: due.get(bill.id) })),
   };
 }
 

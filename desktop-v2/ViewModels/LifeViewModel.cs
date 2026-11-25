@@ -16,6 +16,7 @@ internal sealed record TableRow(string Description, string Detail, string Amount
 internal sealed record BillRow(string Description, string Detail, string Amount, string Date, EditableBill? Editable = null)
 {
     public bool CanEdit => Editable is not null;
+    public bool CanRecordPayment => Editable is { Paused: false, PaymentDue: not null };
 }
 internal sealed record SpendingCard(string Label, string Value);
 internal sealed record SavingsAccountRow(SavingsAccount Account)
@@ -209,7 +210,7 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
                 var amount = scheduled is not null ? SavingsMoney(scheduled.Amount) : FormatMoney(fields.Amount, fields.Currency);
                 var frequency = BillFrequency(fields.Frequency) + (bill.Paused ? " · Түр зогссон" : "");
                 return new BillRow(fields.Name, frequency, amount,
-                    scheduled?.NextDue ?? fields.NextDue.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), bill);
+                    bill.PaymentDue ?? scheduled?.NextDue ?? fields.NextDue.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), bill);
             }).OrderBy(row => row.Editable!.Paused).ThenBy(row => row.Date, StringComparer.Ordinal).ToArray();
         }
     }
@@ -227,6 +228,20 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
             throw new LifeApiException("Төлбөрийг одоогоор засах боломжгүй. Холболтоо шинэчилнэ үү.", rejected: true);
         await api.SaveBillAsync(saved, change, active.Cancellation);
         active.Refresh();
+    }
+
+    public async Task SaveExpenseBillPaymentAsync(ExpenseBillPayment payment)
+    {
+        if (connection is not { } saved || session is not { } active)
+            throw new LifeApiException("Холболтоо шинэчлээд дахин оролдоно уу.", rejected: true);
+        try
+        {
+            await api.SaveExpenseBillPaymentAsync(saved, payment, active.Cancellation);
+        }
+        finally
+        {
+            active.Refresh();
+        }
     }
 
     public TableRow[] Activity => (session?.Current?.ActionLog?.Entries ?? []).Where(row => row is not null)
@@ -553,6 +568,7 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
             var editable = (spend.Expenses ?? []).Where(expense => expense is not null && expense.CategoryEditable)
                 .ToLookup(expense => expense.Id, StringComparer.Ordinal);
             var categories = (spend.Categories ?? []).Where(category => category is not null).ToArray();
+            var billNames = (BillEditor?.Items ?? []).ToLookup(bill => bill.Id);
             foreach (var transaction in spend.Transactions ?? [])
             {
                 if (transaction is null) continue;
@@ -566,7 +582,11 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
                 var date = DateOnly.TryParseExact(transaction.Date, "yyyy-MM-dd", null, System.Globalization.DateTimeStyles.None, out var day)
                     ? day.ToString("yyyy.MM.dd") : transaction.Date ?? "";
                 var direction = isCredit ? "+" : "−";
-                row.Apply(expense, categories, date, $"{direction}{Money(Math.Abs(transaction.Amount))}", bankDetail);
+                var billName = transaction.BillId is { } billId ? billNames[billId].FirstOrDefault()?.Fields.Name : null;
+                var linkedBill = billName is not null ? $"Төлбөр · {billName}" : transaction.BillId is null ? "" : "Төлбөртэй холбосон";
+                var linkable = transaction is { BillLinkable: true, BankOnly: false, BillId: null, Date: not null } && !isCredit;
+                row.Apply(expense, categories, date, $"{direction}{Money(Math.Abs(transaction.Amount))}", bankDetail,
+                    linkable ? transaction : null, linkedBill);
                 next.Add(row);
             }
             var visible = next.ToHashSet();

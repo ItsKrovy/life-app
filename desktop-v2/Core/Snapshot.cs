@@ -33,16 +33,18 @@ public sealed record Spend(
     BalanceComparison? BalanceComparison, Survival? Survival = null);
 public sealed record Survival(string? Status, decimal? Remaining);
 public sealed record Transaction(string Id, string? Note, string? Category, string? Date,
-    decimal Amount, BankReceipt? Bank, bool BankOnly = false, bool? CategoryEditable = null, DateTimeOffset? CreatedAt = null);
+    decimal Amount, BankReceipt? Bank, bool BankOnly = false, bool? CategoryEditable = null, DateTimeOffset? CreatedAt = null,
+    string? BillId = null, bool BillLinkable = false);
 public sealed record BankReceipt(string? Direction);
 public sealed record BalanceComparison(decimal? CurrentBalance, string? Basis, string? CurrentObservedOn);
 public sealed record Bill(string Id, string Name, decimal Amount, string NextDue, string? Frequency);
 public sealed record Bills(Bill[]? Items, string[]? UnavailableBillIds, BillEditing? Editing = null);
 public sealed record BillEditing(string[] Categories, string[] Currencies, EditableBill[] Items);
-public sealed record EditableBill(string Id, bool Paused, BillFields Fields);
+public sealed record EditableBill(string Id, bool Paused, BillFields Fields, string? PaymentDue = null);
 public sealed record BillFields(string Name, decimal Amount, string Currency, string Category, string Frequency,
     DateOnly NextDue, bool Autopay, bool Essential, string Remarks, string Notes);
 public sealed record BillChange(string OperationId, string? Id, BillFields? Expected, BillFields Bill);
+public sealed record ExpenseBillPayment(string OperationId, string BillId, string DueDate, string ExpenseId, decimal Amount, string Date);
 
 public sealed record Snapshot(
     bool Ok, int Version, DateTimeOffset GeneratedAt, DateOnly? CalendarDate, string? Currency,

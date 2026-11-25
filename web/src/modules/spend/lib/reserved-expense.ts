@@ -76,6 +76,7 @@ export function releaseEssentialCharge(data: AppData, occurrenceId: string): App
   if (existing.smsKey || existing.billLinkedExpense) {
     const patched: Expense = { ...existing, kind: existing.kind === "loan" ? "loan" : "spend", category: existing.category };
     delete patched.billLinkedExpense;
+    delete patched.billLinkOperationId;
     delete patched.billId;
     delete patched.billOccurrenceId;
     return {
