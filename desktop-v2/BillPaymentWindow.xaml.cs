@@ -80,6 +80,14 @@ public partial class BillPaymentWindow : Window
         var bill = (subject.Bill ?? chosen.Bill)?.Editable;
         var expense = subject.Expense ?? chosen.Expense;
         if (bill?.PaymentDue is not { } due || expense?.Date is not { } paidOn) return;
+        // Recheck a fresh selection against live updates. Retries keep the original operation ID.
+        if (pending is null && !viewModel.CanStartBillPayment(bill))
+        {
+            rejected = true;
+            Status.Text = "Төлбөрийн хуваарь өөрчлөгдсөн байна. Цонхыг хаагаад хуваарийг дахин шалгана уу.";
+            UpdateControls();
+            return;
+        }
         pending ??= new(Guid.NewGuid().ToString("N"), bill.Id, due, expense.Id, expense.Amount, paidOn);
         saving = true;
         Status.Text = "Хадгалж байна…";

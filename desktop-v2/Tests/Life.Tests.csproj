@@ -7,6 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../ViewModels/ActionCommand.cs" Link="ActionCommand.cs" />
+    <Compile Include="../ViewModels/BillRow.cs" Link="BillRow.cs" />
     <Compile Include="../ViewModels/HeaterEditor.cs" Link="HeaterEditor.cs" />
     <Compile Include="../ViewModels/TransactionRow.cs" Link="TransactionRow.cs" />
     <Compile Include="../Windows/DesktopUpdates.cs" Link="DesktopUpdates.cs" />

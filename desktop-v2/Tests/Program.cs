@@ -19,6 +19,7 @@ if (args is ["--update-smoke", var feedPath, var markerPath])
 }
 
 TestSchedule();
+TestBillCycle();
 TestFasting();
 TestRealtimePayload();
 await TestAuthenticatedHttp();
@@ -52,6 +53,33 @@ static void TestSchedule()
     Check(repeat.At(at.AddMinutes(30).AddTicks(-1)).On && !repeat.At(at.AddMinutes(30)).On, "A cycle's on edge is exclusive.");
     Check(repeat.At(at.AddMinutes(180)).On, "Repeating cycles recur.");
     Check(!(schedule with { Enabled = false }).At(at).Active, "A paused schedule is inactive.");
+}
+
+static void TestBillCycle()
+{
+    var spend = JsonSerializer.Deserialize<Spend>("""
+        { "survival": { "status": "active", "remaining": 50000, "endDate": "2026-11-30" } }
+        """, LifeJson.Options)!;
+    var survival = spend.Survival!;
+    var fields = new BillFields("Internet", 50000m, "MNT", "Other", "monthly", new(2026, 11, 30), false, false, "", "");
+    BillRow Row(string due, Survival cycle, bool paused = false, bool editable = true) =>
+        new(fields.Name, "Сар бүр", "50,000 ₮", due, cycle.BillCycleEnd, editable ? new("bill", paused, fields, due) : null);
+
+    Check(Row("2026-11-30", survival).CanRecordPayment && Row("2026-11-20", survival).CanRecordPayment,
+        "Bills on the cycle boundary and overdue bills can still be linked to expenses.");
+    var next = Row("2026-12-01", survival);
+    Check(next.IsNextCycle && !next.CanRecordPayment && next.CanEdit,
+        "The next unpaid occurrence controls whether an editable bill can be marked, even when the original due date is earlier.");
+    Check(!Row("2026-12-01", survival with { Status = "awaiting_balance" }).CanRecordPayment,
+        "Next cycle bills stay locked until the next cycle is set up.");
+    Check(Row("2026-12-01", survival with { EndDate = new(2026, 12, 31) }).CanRecordPayment,
+        "A bill becomes eligible after the cycle rolls forward.");
+    Check(Row("2026-12-01", survival with { EndDate = null }).CanRecordPayment &&
+          Row("2026-12-01", survival with { Status = "daily_only" }).CanRecordPayment,
+        "A missing or unconfigured cycle preserves payment availability.");
+    Check(!Row("2026-11-30", survival, paused: true).CanRecordPayment &&
+          !Row("2026-11-30", survival, editable: false).CanRecordPayment,
+        "Paused and read-only bills cannot be marked.");
 }
 
 static void TestFasting()

@@ -31,7 +31,10 @@ public sealed record Spend(
     decimal? TodayTotal, decimal? WeekTotal, decimal? MonthTotal,
     Expense[]? Expenses, Category[]? Categories, Transaction[]? Transactions,
     BalanceComparison? BalanceComparison, Survival? Survival = null);
-public sealed record Survival(string? Status, decimal? Remaining);
+public sealed record Survival(string? Status, decimal? Remaining, DateOnly? EndDate = null)
+{
+    public DateOnly? BillCycleEnd => Status is "active" or "awaiting_balance" ? EndDate : null;
+}
 public sealed record Transaction(string Id, string? Note, string? Category, string? Date,
     decimal Amount, BankReceipt? Bank, bool BankOnly = false, bool? CategoryEditable = null, DateTimeOffset? CreatedAt = null,
     string? BillId = null, bool BillLinkable = false);

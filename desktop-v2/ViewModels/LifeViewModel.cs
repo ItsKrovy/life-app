@@ -13,11 +13,7 @@ using desktop_v2.Windows;
 namespace desktop_v2.ViewModels;
 
 internal sealed record TableRow(string Description, string Detail, string Amount, string Date);
-internal sealed record BillRow(string Description, string Detail, string Amount, string Date, EditableBill? Editable = null)
-{
-    public bool CanEdit => Editable is not null;
-    public bool CanRecordPayment => Editable is { Paused: false, PaymentDue: not null };
-}
+internal sealed record BillSection(string Title, string Icon, BillRow[] Rows, string Note = "", string Empty = "");
 internal sealed record SpendingCard(string Label, string Value);
 internal sealed record SavingsAccountRow(SavingsAccount Account)
 {
@@ -193,14 +189,19 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
     public TransactionRow[] Transactions { get; private set; } = [];
     public BillEditing? BillEditor => session?.Current?.Bills?.Editing;
     public bool CanAddBill => BillEditor is not null;
+    private DateOnly? BillCycleEnd => session?.Current?.Spend?.Survival?.BillCycleEnd;
+    public string BillCycleSummary => BillCycleEnd is { } end ? $"Мөчлөгийн сүүлийн өдөр · {end:yyyy-MM-dd}" : "";
+
     public BillRow[] Bills
     {
         get
         {
-            var upcoming = (session?.Current?.Bills?.Items ?? []).Where(row => row is not null).ToArray();
+            var upcoming = (session?.Current?.Bills?.Items ?? []).Where(row => row is not null);
+            var cycleEnd = BillCycleEnd;
             if (BillEditor is not { } editor)
-                return upcoming.OrderBy(row => row.NextDue)
-                    .Select(row => new BillRow(row.Name, BillFrequency(row.Frequency), Money(row.Amount), row.NextDue)).ToArray();
+                return upcoming.OrderBy(row => row.NextDue, StringComparer.Ordinal)
+                    .Select(row => new BillRow(row.Name, BillFrequency(row.Frequency), Money(row.Amount), row.NextDue, cycleEnd))
+                    .ToArray();
 
             var byId = upcoming.ToLookup(row => row.Id);
             return editor.Items.Select(bill =>
@@ -208,12 +209,40 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
                 var fields = bill.Fields;
                 var scheduled = byId[bill.Id].FirstOrDefault();
                 var amount = scheduled is not null ? SavingsMoney(scheduled.Amount) : FormatMoney(fields.Amount, fields.Currency);
-                var frequency = BillFrequency(fields.Frequency) + (bill.Paused ? " · Түр зогссон" : "");
-                return new BillRow(fields.Name, frequency, amount,
-                    bill.PaymentDue ?? scheduled?.NextDue ?? fields.NextDue.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), bill);
-            }).OrderBy(row => row.Editable!.Paused).ThenBy(row => row.Date, StringComparer.Ordinal).ToArray();
+                return new BillRow(fields.Name, BillFrequency(fields.Frequency), amount,
+                    bill.PaymentDue ?? scheduled?.NextDue ?? fields.NextDue.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                    cycleEnd, bill);
+            }).OrderBy(row => row.Date, StringComparer.Ordinal).ToArray();
         }
     }
+
+    public BillSection[] BillSections
+    {
+        get
+        {
+            var bills = Bills;
+            if (bills.Length == 0) return [];
+            var current = bills.Where(row => !row.IsPaused && !row.IsNextCycle).ToArray();
+            var upcoming = bills.Where(row => row.IsNextCycle).ToArray();
+            var paused = bills.Where(row => row.IsPaused).ToArray();
+            var sections = new List<BillSection>();
+            if (BillCycleEnd is not null)
+            {
+                var title = session?.Current?.Spend?.Survival?.Status == "awaiting_balance" ? "Өмнөх мөчлөг" : "Энэ мөчлөг";
+                sections.Add(new(title, "\uE787", current, Empty: "Энэ хэсэгт төлөх төлбөр алга."));
+            }
+            else if (current.Length > 0)
+                sections.Add(new("Хуваарь", "\uE787", current));
+            if (upcoming.Length > 0)
+                sections.Add(new("Дараагийн мөчлөг", "\uE72E", upcoming, "Мөчлөг эхлэхэд төлсөнд тооцох боломжтой."));
+            if (paused.Length > 0)
+                sections.Add(new("Түр зогсоосон", "\uE769", paused));
+            return sections.ToArray();
+        }
+    }
+
+    public bool CanStartBillPayment(EditableBill bill) => Bills.Any(row => row.CanRecordPayment &&
+        row.Editable is { } current && current.Id == bill.Id && current.PaymentDue == bill.PaymentDue);
 
     private static string BillFrequency(string? frequency) => frequency switch
     {
@@ -234,6 +263,8 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
     {
         if (connection is not { } saved || session is not { } active)
             throw new LifeApiException("Холболтоо шинэчлээд дахин оролдоно уу.", rejected: true);
+        if (BillRow.ParseDueDate(payment.DueDate) > BillCycleEnd)
+            throw new LifeApiException("Дараагийн мөчлөг эхлэхэд энэ төлбөрийг төлсөнд тооцох боломжтой.", rejected: true);
         try
         {
             await api.SaveExpenseBillPaymentAsync(saved, payment, active.Cancellation);
@@ -549,7 +580,7 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
         UpdateSteamGames(DateTimeOffset.UtcNow);
         foreach (var name in new[] { nameof(IsConnected), nameof(SyncStatus), nameof(SyncError), nameof(CacheError), nameof(CalendarDate),
                      nameof(LastSync), nameof(LiveStatus), nameof(Spending), nameof(Recent), nameof(SavingsAccounts), nameof(HasSavings),
-                     nameof(Bills), nameof(CanAddBill), nameof(Balance), nameof(BalanceTitle), nameof(SavingsBalance), nameof(SavingsDailyInterest),
+                     nameof(BillSections), nameof(BillCycleSummary), nameof(CanAddBill), nameof(Balance), nameof(BalanceTitle), nameof(SavingsBalance), nameof(SavingsDailyInterest),
                      nameof(SavingsMonthlyInterest), nameof(BillsNotice), nameof(ExpenseEmpty), nameof(TransactionEmpty),
                      nameof(SavingsEmpty), nameof(BillsEmpty), nameof(Activity), nameof(Salary), nameof(CanEditSteam),
                      nameof(ActivityEmpty), nameof(SalaryEmpty), nameof(SteamEmpty), nameof(CanManageSteamOnWeb) })
