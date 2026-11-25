@@ -175,6 +175,19 @@ test('transaction lists join debit receipts once, retain receipts after spend de
   assert.ok(Buffer.byteLength(JSON.stringify(compact)) < 10_000)
 })
 
+test('web and full snapshots order linked bank transactions by the receipt time', () => {
+  const date = '2026-10-26'
+  const debitTime = `${date}T10:00:00.000Z`
+  const creditTime = `${date}T10:19:38.000Z`
+  const debit = applySms(active(), message('debited', date, 2_000, 98_000), at(date), undefined, debitTime)
+  const credit = applySms(debit.data, message('credited', date, 10_000, 108_000), at(date), undefined, creditTime)
+  const rows = transactionRows(credit.data.expenses, credit.data.bankTransactions!)
+  assert.deepEqual(rows.map(row => row.createdAt), [creditTime, debitTime])
+  assert.equal(rows[1]?.id, debit.expense?.id)
+  assert.equal(credit.data.expenses[0]?.createdAt, at(date).toISOString())
+  assert.deepEqual(buildMobileSnapshot({ spend: credit.data, now: at(date) }).spend.transactions, rows)
+})
+
 test('SMS parsing rejects impossible dates and supports multiline bank messages', () => {
   assert.equal(parseCredit(message('credited', '2026-02-30', 2_000, 100_000)), null)
   const data = receive(active(), 'credited', '2026-10-26', 2_000, 102_000).data

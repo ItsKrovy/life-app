@@ -307,11 +307,10 @@ export function spendBuffer(
 }
 
 /**
- * Buffer for an active current-balance window: even split of the
- * spendable pot across spendFrom → endDate, minus spend so far.
+ * Buffer for an active current-balance window using its daily plan and spend so far.
  */
 export function cycleSpendBuffer(
-  spendable: number,
+  dailyPlan: number,
   spent: number,
   remaining: number,
   start: Date,
@@ -322,12 +321,10 @@ export function cycleSpendBuffer(
   const from = startOfDay(start)
   const until = startOfDay(end)
   const today = startOfDay(now)
-  const fullDays = Math.max(0, differenceInCalendarDays(until, from) + 1)
   const daysElapsed = Math.max(
     0,
     differenceInCalendarDays(today < until ? today : until, from) + 1,
   )
-  const dailyPlan = fullDays > 0 && spendable > 0 ? spendable / fullDays : 0
   const daysLeft = Math.max(0, differenceInCalendarDays(until, today) + 1)
   return spendBuffer(spent, dailyPlan, daysElapsed, remaining, dailyLimit || undefined, daysLeft)
 }
@@ -353,7 +350,7 @@ export function billFundingWindow(
 export function confidentSpendBuffer(
   survival: {
     status: string
-    spendable: number
+    baselineDaily: number
     spentThisCycle: number
     remaining: number
     cycleStart: Date | null
@@ -366,7 +363,7 @@ export function confidentSpendBuffer(
 ): SpendBuffer | null {
   if (survival.status === 'active' && survival.cycleStart && survival.endDate) {
     return cycleSpendBuffer(
-      survival.spendable,
+      survival.baselineDaily,
       survival.spentThisCycle,
       survival.remaining,
       survival.cycleStart,

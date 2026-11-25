@@ -171,7 +171,7 @@ test("a depleted cash balance reports recovery beyond the end and resets cleanly
 
 test("fractional daily plans do not add recovery days at funded boundaries", () => {
   const plan = 1_000_000 / 30;
-  const buffer = cycleSpendBuffer(1_000_000, 100_000, 900_000,
+  const buffer = cycleSpendBuffer(plan, 100_000, 900_000,
     new Date("2026-11-01T12:00:00"), new Date("2026-11-30T12:00:00"), new Date("2026-11-03T12:00:00"));
   assert.equal(buffer.cashDeficit, 0);
   assert.equal(cashRecoveryDeficit(900_000, plan, 28), 0);

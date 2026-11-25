@@ -5,6 +5,7 @@ import { format, parseISO } from 'date-fns'
 import { ArrowDownLeft, Pencil, PiggyBank, RotateCcw, Trash2 } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { DEFAULT_TIME_ZONE } from '@/lib/timezone'
 import {
   Dialog,
   DialogContent,
@@ -39,6 +40,10 @@ import {
 import { ExpenseForm } from './ExpenseForm'
 import { RefundDialog } from './RefundDialog'
 import { ExpenseActionsMenu } from './ExpenseActionsMenu'
+
+const bankTime = new Intl.DateTimeFormat('en-GB', {
+  timeZone: DEFAULT_TIME_ZONE, hour: '2-digit', minute: '2-digit',
+})
 
 interface ExpenseListProps {
   expenses: Expense[]
@@ -208,7 +213,10 @@ export function ExpenseList({
                         ? 'Savings transfer · excluded from spending totals'
                         : cat.label}{' '}
                     · {format(parseISO(e.date), 'MMM d, yyyy')}
-                    {e.bank && <span className="expense-refund-receipt">Bank balance after: {formatMoney(e.bank.balance, currency, { precise: true })}</span>}
+                    {e.bank && <>
+                      {' · '}<time dateTime={e.bank.occurredAt}>{bankTime.format(new Date(e.bank.occurredAt))}</time>
+                      <span className="expense-refund-receipt">Bank balance after: {formatMoney(e.bank.balance, currency, { precise: true })}</span>
+                    </>}
                     {refunded && e.refundAmount != null && (
                       <span className="expense-refund-receipt">Received {formatMoney(e.refundAmount, currency)} · added to balance</span>
                     )}

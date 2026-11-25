@@ -8,14 +8,14 @@ import { applyNewBalance } from './archive'
 import { transactionRows } from './bank-ledger'
 import { lifetimeSummary } from './lifetime'
 import { mergeAppData } from './merge'
-import { buildMobileSnapshot } from './mobile-snapshot'
+import { buildMobileSnapshot, buildSpendView } from './mobile-snapshot'
 import { expensesAddedSince } from './realtime'
 import { setIncomeRecovered } from './recover-expense'
-import { resetSpendWindow, restoreSpendWindow } from './reset-window'
+import { resetSpendWindow, resetWindowPreview, restoreSpendWindow } from './reset-window'
 import { survivalSnapshot } from './revenue'
 import { applySms } from './sms'
 import { spendPreview } from './spend-preview'
-import { biggestExpense, confidentSpendBuffer, recoveryDays, recoverySnapshot, spendingExpenses, thisMonthTotal, totalOnDate, trackingPace } from './stats'
+import { biggestExpense, recoveryDays, recoverySnapshot, spendingExpenses, thisMonthTotal, totalOnDate, trackingPace } from './stats'
 
 const now = new Date('2026-10-28T04:00:00Z')
 const repayment = '110*****02 has been credited with 500,000.00. Date: 2026-10-28. Remarks: Loan repaid Balance: 900,000.00,'
@@ -33,15 +33,15 @@ const received = (data = fixture()) => applySms(data, repayment, now).data
 const incomeId = (data: AppData) => data.bankTransactions!.find(row => row.direction === 'income')!.id
 const recover = (data: AppData) => setIncomeRecovered(data, incomeId(data), true, now)
 const remaining = (data: AppData) => survivalSnapshot(data.revenue, data.expenses, now).remaining
-function recovery(data: AppData) {
-  const survival = survivalSnapshot(data.revenue, data.expenses, now)
-  return recoverySnapshot(trackingPace(data.expenses, 50_000, now),
-    confidentSpendBuffer({ ...survival, spendable: 1_000_000 }, data.expenses, 50_000, now), 50_000)
+function recovery(data: AppData, date = now) {
+  const view = buildSpendView(data, date)
+  return recoverySnapshot(trackingPace(data.expenses, view.dailyLimit, date), view.leftover, view.dailyLimit)
 }
 
 test('500k offsets the 400k loan and 100k of other spending, reducing a pre-existing 3-day recovery to 1', () => {
   const input = received()
-  assert.equal(recovery({ ...input, expenses: input.expenses.filter(e => e.id !== 'loan') }).recoveryDays, 3)
+  const beforeLoan = fixture()
+  assert.equal(recovery({ ...beforeLoan, expenses: beforeLoan.expenses.filter(e => e.id !== 'loan') }).recoveryDays, 3)
   const result = recover(input)
   assert.equal(thisMonthTotal(result.expenses, now), 100_000)
   assert.equal(recovery(result).recoveryDays, 1)
@@ -55,6 +55,29 @@ test('500k offsets the 400k loan and 100k of other spending, reducing a pre-exis
   assert.equal(lifetimeSummary(result, now).totalSpend, 100_000)
   assert.equal(lifetimeSummary(result, now).spendCount, 2)
   assert.equal(thisMonthTotal(spendingExpenses(result.expenses), now), 100_000)
+})
+
+test('a 2.161m repayment after a 1.4m debit clears recovery and leaves the higher cash-based daily limit', () => {
+  const debitTime = new Date('2026-11-25T03:05:00')
+  const creditTime = new Date(debitTime.getTime() + (19 * 60 + 38) * 1_000)
+  const base = applyNewBalance(createDefaultAppData(), { amount: 2_400_000,
+    endDate: '2026-12-24', saveThisMonth: false, now: debitTime })
+  const debit = applySms(base,
+    '110*****02 has been debited with 1,400,000.00. Date: 2026-11-25. Remarks: Transfer Balance: 1,000,000.00,', debitTime).data
+  const credit = applySms(debit,
+    '110*****02 has been credited with 2,161,000.00. Date: 2026-11-25. Remarks: Transfer Balance: 3,161,000.00,', creditTime).data
+  assert.equal(recovery(credit, creditTime).recoveryDays, 9)
+
+  const recovered = setIncomeRecovered(credit, incomeId(credit), true, creditTime)
+  const view = buildSpendView(recovered, creditTime)
+  assert.equal(view.survival.spentThisCycle, -761_000)
+  assert.equal(view.survival.remaining, 3_161_000)
+  assert.equal(view.dailyLimit, 3_161_000 / 30)
+  assert.ok(view.dailyLimit > buildSpendView(debit, debitTime).dailyLimit)
+  assert.equal(recovery(recovered, creditTime).recoveryDays, 0)
+  assert.equal(resetWindowPreview(recovered, 0, creditTime)?.recoveryDays, 0)
+  assert.equal(buildMobileSnapshot({ spend: recovered, now: creditTime }).spend.leftover?.cashDeficit, 0)
+  assert.equal(recovery(setIncomeRecovered(recovered, incomeId(credit), false, creditTime), creditTime).recoveryDays, 9)
 })
 
 test('ordinary income offsets spending only when selected; undo, SMS retry, and repeated toggles preserve cash', () => {
@@ -79,9 +102,9 @@ test('surplus credits offset later spending while previews still require cash fo
   assert.equal(totalOnDate(result.expenses, now), 0)
   const preview = spendPreview({ amount: 200_000, expenses: result.expenses, revenue: result.revenue, dailyLimit: 50_000, now })
   // The credit clears the spending deficit sooner, but does not add bank cash again.
-  assert.equal(recoveryDays(100_000, 1, preview.survival.baselineDaily), 1)
+  assert.equal(recoveryDays(100_000, 1, preview.survival.baselineDaily), 2)
   assert.equal(preview.survival.remaining, 700_000)
-  assert.equal(preview.recovery, 9)
+  assert.equal(preview.recovery, 4)
   const later = addExpense(result, { id: 'later', amount: 200_000, category: 'food', note: 'Later spend', date: '2026-10-29' }, new Date('2026-10-29T04:00:00Z')).data
   assert.equal(thisMonthTotal(later.expenses, new Date('2026-10-29T04:00:00Z')), 100_000)
 })

@@ -93,16 +93,19 @@ export function transactionRows(
   const bySms = new Map(expenses.filter(row => row.smsKey).map(row => [row.smsKey!, row]))
   const bankKeys = new Set(transactions.map(row => row.id))
   const categories = new Map(categoryLabels.map(row => [row.id, row.category]))
-  return [
+  const rows: TransactionRow[] = [
     ...transactions.map(bank => {
       const match = bySms.get(bank.id)
       const expense = bank.direction === 'expense' || (match && isRecoveryIncome(match)) ? match : undefined
       const bankCategory = bank.direction === 'expense' ? categories.get(bank.id) : undefined
       return { ...(expense ?? { id: bank.id, amount: bank.amount, category: bankCategory ?? 'other',
-        note: bank.note, date: bank.date, createdAt: bank.occurredAt }),
+        note: bank.note, date: bank.date }),
+        createdAt: bank.occurredAt,
         bank, bankOnly: !expense, ...(!expense && bankCategory ? { bankCategorized: true } : {}),
         betIncome: bank.direction === 'income' && flaggedIncome.has(bank.id) }
     }),
     ...expenses.filter(row => !row.smsKey || !bankKeys.has(row.smsKey)),
-  ].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))
+  ]
+  return rows.sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt) ||
+    (b.bank?.sequence ?? 0) - (a.bank?.sequence ?? 0))
 }

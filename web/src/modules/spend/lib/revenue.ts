@@ -13,7 +13,7 @@ import type {
   RevenueEntry,
   SetupMode,
 } from '../types'
-import { isSavingsExpense } from '../types'
+import { isRecoveryIncome, isSavingsExpense } from '../types'
 import {
   absorbedSpend,
   paydayKeep,
@@ -354,18 +354,20 @@ export function survivalSnapshot(
   const spendFrom = resolveSpendFrom(config, expenses, now)
   const daysLeft = Math.max(1, daysInclusive(today, endDate))
   const cycleDays = Math.max(1, daysInclusive(spendFrom, endDate))
-  const spentThisCycle = totalInRange(
-    liveWindowExpenses(expenses, config),
-    spendFrom,
-    today,
-  )
+  const windowExpenses = liveWindowExpenses(expenses, config)
+  const spentThisCycle = totalInRange(windowExpenses, spendFrom, today)
   const spendable = Math.max(
     0,
     planningAmount(entry.amount, config) - absorbedSpend(config) - heldBillReserve(options),
   )
-  const remaining = spendable - cashSpentInWindow(expenses, config, spendFrom, today)
+  const cashSpent = cashSpentInWindow(expenses, config, spendFrom, today)
+  const remaining = spendable - cashSpent
   const dailySurvival = remaining / daysLeft
-  const baselineDaily = spendable / cycleDays
+  // Bank reconciliation builds the gross pot from remaining cash plus past debits.
+  // Remove the reimbursed portion of those debits from the plan and keep any surplus in cash.
+  const recoveryIncome = -totalInRange(windowExpenses.filter(isRecoveryIncome), spendFrom, today)
+  const reimbursedCash = Math.min(recoveryIncome, Math.max(0, cashSpent))
+  const baselineDaily = Math.max(0, spendable - reimbursedCash) / cycleDays
   const saveThisMonth = Boolean(config.saveThisMonth)
   const savePercent = resolveSavePercent(config)
   const reserved = savingsReserve(entry.amount, config)
