@@ -195,7 +195,10 @@ export interface SurvivalSnapshot {
   balance: number
   /** @deprecated alias of balance */
   revenue: number
+  /** Budget progress has a floor of zero. */
   spentThisCycle: number
+  /** Signed spending after recovery credits, used to plan later spending. */
+  netSpentThisCycle: number
   remaining: number
   /**
    * Live allowance: remaining ÷ daysLeft.
@@ -229,6 +232,7 @@ function emptySnapshot(
   const resolvedEnd =
     extras.endDate !== undefined ? extras.endDate : resolveEndDate(config, now)
   const balance = extras.balance ?? extras.revenue ?? 0
+  const netSpentThisCycle = extras.netSpentThisCycle ?? 0
   const awaiting = extras.awaitingBalance ?? extras.awaitingRevenue ?? false
   const saveThisMonth = extras.saveThisMonth ?? Boolean(config.saveThisMonth)
   const savePercent = extras.savePercent ?? resolveSavePercent(config)
@@ -255,7 +259,8 @@ function emptySnapshot(
     daysLeft: extras.daysLeft ?? 0,
     balance,
     revenue: extras.revenue ?? balance,
-    spentThisCycle: extras.spentThisCycle ?? 0,
+    spentThisCycle: Math.max(0, netSpentThisCycle),
+    netSpentThisCycle,
     remaining: extras.remaining ?? 0,
     dailySurvival: extras.dailySurvival ?? 0,
     baselineDaily: extras.baselineDaily ?? 0,
@@ -322,7 +327,7 @@ export function survivalSnapshot(
 
   if (endDate < today) {
     const spendFrom = resolveSpendFrom(config, expenses, now)
-    const spentThisCycle = totalInRange(
+    const netSpentThisCycle = totalInRange(
       liveWindowExpenses(expenses, config),
       spendFrom,
       endDate,
@@ -342,7 +347,7 @@ export function survivalSnapshot(
       daysLeft: 0,
       balance: entry.amount,
       revenue: entry.amount,
-      spentThisCycle,
+      netSpentThisCycle,
       remaining: spendable - cashSpentInWindow(expenses, config, spendFrom, endDate),
       awaitingBalance: true,
       awaitingRevenue: true,
@@ -355,7 +360,7 @@ export function survivalSnapshot(
   const daysLeft = Math.max(1, daysInclusive(today, endDate))
   const cycleDays = Math.max(1, daysInclusive(spendFrom, endDate))
   const windowExpenses = liveWindowExpenses(expenses, config)
-  const spentThisCycle = totalInRange(windowExpenses, spendFrom, today)
+  const netSpentThisCycle = totalInRange(windowExpenses, spendFrom, today)
   const spendable = Math.max(
     0,
     planningAmount(entry.amount, config) - absorbedSpend(config) - heldBillReserve(options),
@@ -384,7 +389,8 @@ export function survivalSnapshot(
     daysLeft,
     balance: entry.amount,
     revenue: entry.amount,
-    spentThisCycle,
+    spentThisCycle: Math.max(0, netSpentThisCycle),
+    netSpentThisCycle,
     remaining,
     dailySurvival,
     baselineDaily,

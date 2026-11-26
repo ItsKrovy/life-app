@@ -351,7 +351,7 @@ export function confidentSpendBuffer(
   survival: {
     status: string
     baselineDaily: number
-    spentThisCycle: number
+    netSpentThisCycle: number
     remaining: number
     cycleStart: Date | null
     endDate: Date | null
@@ -364,7 +364,7 @@ export function confidentSpendBuffer(
   if (survival.status === 'active' && survival.cycleStart && survival.endDate) {
     return cycleSpendBuffer(
       survival.baselineDaily,
-      survival.spentThisCycle,
+      survival.netSpentThisCycle,
       survival.remaining,
       survival.cycleStart,
       survival.endDate,

@@ -113,5 +113,16 @@ test('Recover in the three-dot menu offsets all spending with the full income, p
   await page.setViewportSize({ width: 390, height: 844 })
   await actions.click()
   await page.screenshot({ path: '/tmp/life-recover-menu-mobile.png', fullPage: true })
+
+  const creditedAt = new Date('2026-10-28T05:01:00Z')
+  const credit = applySms(cloud, '110*****02 has been credited with 200,000.00. Date: 2026-10-28. Remarks: Extra repayment Balance: 1,100,000.00,', creditedAt)
+  cloud = { ...setIncomeRecovered(credit.data, credit.transaction!.id, true, creditedAt), updatedAt: creditedAt.toISOString() }
+  await page.goto('/spend')
+  const hero = page.getByRole('region', { name: 'Last reported bank balance' })
+  await expect(hero.locator('.v2-balance-value')).toHaveText('₮1,100,000')
+  await expect(hero.getByText('₮0 spent this cycle', { exact: true })).toBeVisible()
+  await expect(hero.getByText('0% of cycle budget used', { exact: true })).toBeVisible()
+  await expect(page.locator('.overview-metric').filter({ hasText: 'Survive on per day' }).locator('strong')).toHaveText('₮55,000')
+  expect(writes).toHaveLength(savedWrites)
   expect(errors).toEqual([])
 })

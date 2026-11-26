@@ -8,7 +8,7 @@ import { applyNewBalance } from './archive'
 import { transactionRows } from './bank-ledger'
 import { lifetimeSummary } from './lifetime'
 import { mergeAppData } from './merge'
-import { buildMobileSnapshot, buildSpendView } from './mobile-snapshot'
+import { buildMobileSnapshot, buildRealtimePayload, buildSpendView } from './mobile-snapshot'
 import { expensesAddedSince } from './realtime'
 import { setIncomeRecovered } from './recover-expense'
 import { resetSpendWindow, resetWindowPreview, restoreSpendWindow } from './reset-window'
@@ -57,7 +57,7 @@ test('500k offsets the 400k loan and 100k of other spending, reducing a pre-exis
   assert.equal(thisMonthTotal(spendingExpenses(result.expenses), now), 100_000)
 })
 
-test('a 2.161m repayment after a 1.4m debit clears recovery and leaves the higher cash-based daily limit', () => {
+test('a repayment above the opening balance zeros cycle progress and raises the daily limit', () => {
   const debitTime = new Date('2026-11-25T03:05:00')
   const creditTime = new Date(debitTime.getTime() + (19 * 60 + 38) * 1_000)
   const base = applyNewBalance(createDefaultAppData(), { amount: 2_400_000,
@@ -68,15 +68,22 @@ test('a 2.161m repayment after a 1.4m debit clears recovery and leaves the highe
     '110*****02 has been credited with 2,161,000.00. Date: 2026-11-25. Remarks: Transfer Balance: 3,161,000.00,', creditTime).data
   assert.equal(recovery(credit, creditTime).recoveryDays, 9)
 
-  const recovered = setIncomeRecovered(credit, incomeId(credit), true, creditTime)
+  const recovered = normalizeAppData(setIncomeRecovered(credit, incomeId(credit), true, creditTime))
   const view = buildSpendView(recovered, creditTime)
-  assert.equal(view.survival.spentThisCycle, -761_000)
+  assert.equal(view.survival.spentThisCycle, 0)
   assert.equal(view.survival.remaining, 3_161_000)
+  assert.equal(recovered.budget.dailyLimit, Math.round(3_161_000 / 30))
   assert.equal(view.dailyLimit, 3_161_000 / 30)
   assert.ok(view.dailyLimit > buildSpendView(debit, debitTime).dailyLimit)
   assert.equal(recovery(recovered, creditTime).recoveryDays, 0)
   assert.equal(resetWindowPreview(recovered, 0, creditTime)?.recoveryDays, 0)
-  assert.equal(buildMobileSnapshot({ spend: recovered, now: creditTime }).spend.leftover?.cashDeficit, 0)
+  const mobile = buildMobileSnapshot({ spend: recovered, now: creditTime })
+  assert.equal(mobile.spend.survival.spentThisCycle, 0)
+  assert.equal(mobile.spend.leftover?.spent, -761_000)
+  assert.equal(mobile.spend.leftover?.cashDeficit, 0)
+  const realtime = buildRealtimePayload(mobile)
+  assert.equal(realtime.spend.survival.spentThisCycle, 0)
+  assert.equal(realtime.spend.dailyLimit, 3_161_000 / 30)
   assert.equal(recovery(setIncomeRecovered(recovered, incomeId(credit), false, creditTime), creditTime).recoveryDays, 9)
 })
 
@@ -99,6 +106,7 @@ test('ordinary income offsets spending only when selected; undo, SMS retry, and 
 test('surplus credits offset later spending while previews still require cash for future days', () => {
   const result = recover(received({ ...fixture(), expenses: fixture().expenses.filter(e => e.id === 'loan') }))
   assert.equal(thisMonthTotal(result.expenses, now), -100_000)
+  assert.equal(buildSpendView(result, now).survival.spentThisCycle, 0)
   assert.equal(totalOnDate(result.expenses, now), 0)
   const preview = spendPreview({ amount: 200_000, expenses: result.expenses, revenue: result.revenue, dailyLimit: 50_000, now })
   // The credit clears the spending deficit sooner, but does not add bank cash again.
@@ -106,7 +114,9 @@ test('surplus credits offset later spending while previews still require cash fo
   assert.equal(preview.survival.remaining, 700_000)
   assert.equal(preview.recovery, 4)
   const later = addExpense(result, { id: 'later', amount: 200_000, category: 'food', note: 'Later spend', date: '2026-10-29' }, new Date('2026-10-29T04:00:00Z')).data
-  assert.equal(thisMonthTotal(later.expenses, new Date('2026-10-29T04:00:00Z')), 100_000)
+  const laterDate = new Date('2026-10-29T04:00:00Z')
+  assert.equal(thisMonthTotal(later.expenses, laterDate), 100_000)
+  assert.equal(buildSpendView(later, laterDate).survival.spentThisCycle, 100_000)
 })
 
 test('income joins its receipt once and never becomes a spending notification on mobile or desktop', () => {
