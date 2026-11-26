@@ -1,12 +1,35 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { calculateReport, minor } from "./calculate";
-import { expense, fixtureSources } from "./fixtures.test-helpers";
+import { expense, fixtureOverview, fixtureSources } from "./fixtures.test-helpers";
+import { validateOverview } from "./ai";
 import { reportPeriod } from "./periods";
 import { renderReport } from "./render";
 
 const now = new Date("2026-11-09T01:00:00Z");
 const weekly = reportPeriod("scheduled", now, "Asia/Ulaanbaatar");
+
+test("both email formats use the saved category name and accept its overview metric", () => {
+  const source = fixtureSources();
+  const category = "category-00000000-0000-4000-8000-000000000001";
+  const label = "Хадгаламж руу";
+  source.spend.settings.categories = [{ id: category, label, emoji: "🏦", color: "#22c55e" }];
+  source.spend.expenses = [expense("custom-category", "2026-11-04", 125.50, { category })];
+  const facts = calculateReport(source, weekly, now);
+  const metric = `category.${category}`;
+  assert.equal(facts.totals.categories[category], 12550);
+  assert.equal(facts.evidence.find(row => row.id === metric)?.label, `Range category: ${label}`);
+  assert.ok(facts.evidence.find(row => row.id === `categoryChange.${category}`)?.label.includes(label));
+
+  const overview = fixtureOverview(facts);
+  overview.overview = [{ text: `This category recorded {{${metric}}}.`, evidenceIds: [metric] }];
+  const rendered = renderReport(facts, validateOverview(overview, facts));
+  for (const body of [rendered.html, rendered.text]) {
+    assert.equal(body.split(label).length - 1, 2); // Spending breakdown and largest payments
+    assert.ok(body.includes("This category recorded 125.50 MNT."));
+    assert.ok(!body.includes(category));
+  }
+});
 
 test("retired self-tax does not reduce runway or appear as a current obligation", () => {
   const sources = fixtureSources();

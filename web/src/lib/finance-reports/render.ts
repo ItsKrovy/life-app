@@ -1,4 +1,4 @@
-import { money } from "./calculate";
+import { money, reportCategoryLabel } from "./calculate";
 import { resolveClaim } from "./ai";
 import { shiftDate, type DateRange } from "./periods";
 import type { AiOverview, OverviewClaim, RenderedReport, ReportFacts, Totals } from "./types";
@@ -37,8 +37,8 @@ export function renderReport(facts: ReportFacts, ai: AiOverview | null, options:
   if (facts.today) sections.push({ title: `Request day (${p.completed.endExclusive}) — partial through the captured cutoff`, headers: ["Metric", "Amount so far"], rows: [
     ["Purchase spending", fmt(facts.today.spending)], ["Essential bills", fmt(facts.today.essentialBills)], ["Observed inflows", fmt(facts.today.bankInflows)], ["Observed outflows", fmt(facts.today.bankOutflows)],
   ], paragraphs: ["Activity on the captured request date is included above and excluded from completed-day change percentages and the assessment."] });
-  sections.push({ title: "Spending categories", headers: ["Category", "Purchase amount"], rows: Object.entries(facts.totals.categories).sort((a, b) => b[1] - a[1]).map(([c, v]) => [c, fmt(v)]) });
-  sections.push({ title: "Largest recorded payments", headers: ["Date", "Category / kind", "Amount"], rows: facts.largest.map(e => [e.date, e.category, fmt(e.amount)]) });
+  sections.push({ title: "Spending categories", headers: ["Category", "Purchase amount"], rows: Object.entries(facts.totals.categories).sort((a, b) => b[1] - a[1]).map(([c, v]) => [reportCategoryLabel(facts, c), fmt(v)]) });
+  sections.push({ title: "Largest recorded payments", headers: ["Date", "Category / kind", "Amount"], rows: facts.largest.map(e => [e.date, reportCategoryLabel(facts, e.category), fmt(e.amount)]) });
   const boundary = (b: ReportFacts["balance"]["opening"]) => b ? `${fmt(b.amount)} · observed ${b.observedOn}` : "Unavailable";
   sections.push({ title: "Cash and savings", rows: [
     ["Opening bank observation", boundary(facts.balance.opening)], ["Closing bank observation", boundary(facts.balance.closing)], ["Observed balance change", fmt(facts.balance.change)],

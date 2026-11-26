@@ -2,7 +2,7 @@ import { lifetimeExpenses } from "../../modules/spend/lib/archive";
 import { dedupeExpenses } from "../../modules/spend/lib/appData";
 import { coalesceSelfTaxTransfers } from "../../modules/spend/lib/self-tax-transfer";
 import { compareBankTransactions } from "../../modules/spend/lib/bank-ledger";
-import { isLoanPaymentExpense, isRecoveryIncome, isReservedExpense, isSavingsExpense, isSelfTaxExpense, type Expense } from "../../modules/spend/types";
+import { getCategories, getCategory, isLoanPaymentExpense, isRecoveryIncome, isReservedExpense, isSavingsExpense, isSelfTaxExpense, type Expense } from "../../modules/spend/types";
 import { billAmount, unpaidOccurrences } from "../../modules/subscriptions/lib/calc";
 import { billOriginalAmount } from "../../modules/subscriptions/lib/discount";
 import { calculateMonthlyAccrual } from "../../modules/savings/lib/interest-accrual";
@@ -25,6 +25,11 @@ const amount = (rows: { amount: number }[]) => sum(rows.map(r => minor(r.amount)
 export const money = (value: number, currency = "MNT") => `${new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value / 100)} ${currency}`;
 const cutoffIncludes = (timestamp: string | undefined, cutoff: string) => !timestamp || !Number.isFinite(Date.parse(timestamp)) || Date.parse(timestamp) <= Date.parse(cutoff);
 const occurrence = (id: string, date: string) => JSON.stringify([id, date]);
+
+export function reportCategoryLabel(facts: ReportFacts, id: string): string {
+  const labels = facts.categoryLabels;
+  return labels && Object.hasOwn(labels, id) ? labels[id]! : getCategory(id).label;
+}
 
 function uniqueExpenses(s: ReportSources): Expense[] {
   const seen = new Set<string>();
@@ -173,12 +178,17 @@ export function calculateReport(s: ReportSources, period: ReportPeriod, generate
   if (bills?.some(b => b.amount === null)) signals.push("Some upcoming obligations lack a currency conversion.");
   signals.push("Unclassified bank inflows and incomplete account coverage prevent a general financial-health improvement verdict.");
   const assessment = !enough ? "insufficient_data" : overspent || (comparisons.previous.available && completed.discretionary > comparisons.previous.totals!.discretionary) ? "worse" : "mixed";
+  const largest = all.filter(e => contains(period, e.date) && cutoffIncludes(e.createdAt, period.cutoff) && !isRecoveryIncome(e))
+    .sort((a, b) => b.amount - a.amount).slice(0, 5).map(e => ({ category: e.category, amount: minor(e.amount), date: e.date }));
+  const previousCategoryIds = comparisons.previous.available ? Object.keys(comparisons.previous.totals!.categories) : [];
+  const comparisonCategoryIds = new Set([...Object.keys(completed.categories), ...previousCategoryIds]);
+  const categoryIds = new Set([...Object.keys(totals.categories), ...comparisonCategoryIds, ...largest.map(row => row.category)]);
+  const categoryLabels = Object.fromEntries(getCategories(s.spend.settings).filter(c => categoryIds.has(c.id)).map(c => [c.id, c.label]));
   const facts: ReportFacts = {
     version: 1, generatedAt: generatedAt.toISOString(), currency: s.spend.settings.currency || "MNT", period, sources: s.sources,
     warnings, coverageStart, totals, completed,
     today: period.kind === "manual" ? totalsFor(s, all, { start: period.completed.endExclusive, endExclusive: period.endExclusive }, period) : null,
-    comparisons, largest: all.filter(e => contains(period, e.date) && cutoffIncludes(e.createdAt, period.cutoff) && !isRecoveryIncome(e))
-      .sort((a, b) => b.amount - a.amount).slice(0, 5).map(e => ({ category: e.category, amount: minor(e.amount), date: e.date })),
+    comparisons, largest, categoryLabels,
     balance, savings: { opening: historicalPrincipal(period.start), closing: historicalPrincipal(period.endExclusive), estimatedGrossInterest },
     current, assessment, signals, evidence: [],
   };
@@ -194,9 +204,9 @@ export function calculateReport(s: ReportSources, period: ReportPeriod, generate
   facts.evidence = [
     ...metrics("completed", "Seven completed days", completed),
     ...metrics("range", "Whole requested range", totals),
-    ...Object.entries(totals.categories).map(([key, value]) => ({ id: `category.${key}`, label: `Range category: ${key}`, value: money(value, facts.currency) })),
-    ...(comparisons.previous.available ? [...new Set([...Object.keys(completed.categories), ...Object.keys(comparisons.previous.totals!.categories)])].map(key => ({
-      id: `categoryChange.${key}`, label: `Completed days category ${key}, versus preceding completed days`,
+    ...Object.entries(totals.categories).map(([key, value]) => ({ id: `category.${key}`, label: `Range category: ${reportCategoryLabel(facts, key)}`, value: money(value, facts.currency) })),
+    ...(comparisons.previous.available ? [...comparisonCategoryIds].map(key => ({
+      id: `categoryChange.${key}`, label: `Completed days category ${reportCategoryLabel(facts, key)}, versus preceding completed days`,
       value: `${money(completed.categories[key] ?? 0, facts.currency)} versus ${money(comparisons.previous.totals!.categories[key] ?? 0, facts.currency)}; change ${money((completed.categories[key] ?? 0) - (comparisons.previous.totals!.categories[key] ?? 0), facts.currency)}`,
       insertable: false,
     })) : []),

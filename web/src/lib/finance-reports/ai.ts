@@ -1,6 +1,8 @@
 import type { AiOverview, OverviewClaim, ReportFacts } from "./types";
 import { APP_AI_SETTINGS, generateJsonResponse } from "@/lib/ai-response";
 
+const metricToken = /\{\{([\w.-]+)\}\}/g;
+
 export function overviewSchema(facts: ReportFacts) {
   const allowed = facts.evidence.filter(e => e.insertable !== false).map(e => e.id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
   const claim = {
@@ -24,7 +26,7 @@ export function validateOverview(raw: unknown, facts: ReportFacts): AiOverview {
     if (!Array.isArray(data[key]) || data[key].length > 6 || (key === "overview" && !data[key].length) || (key === "actions" && data[key].length !== 3)) throw new Error("ai_invalid_claim_count");
     for (const claim of data[key]) {
       if (!claim || typeof claim.text !== "string" || !claim.text.trim() || claim.text.length > 3200 || !Array.isArray(claim.evidenceIds) || !claim.evidenceIds.length || claim.evidenceIds.length > 6 || claim.evidenceIds.some(id => !evidence.has(id))) throw new Error("ai_invalid_evidence");
-      const withoutValues = claim.text.replace(/\{\{([\w.]+)\}\}/g, (_, id: string) => {
+      const withoutValues = claim.text.replace(metricToken, (_, id: string) => {
         if (!evidence.has(id) || facts.evidence.find(e => e.id === id)?.insertable === false) throw new Error("ai_invalid_metric_reference");
         // The inserted value itself provides authoritative evidence even when
         // the model cited the surrounding comparison instead of its scalar ID.
@@ -40,7 +42,7 @@ export function validateOverview(raw: unknown, facts: ReportFacts): AiOverview {
 }
 
 export function resolveClaim(claim: OverviewClaim, facts: ReportFacts): string {
-  return claim.text.replace(/\{\{([\w.]+)\}\}/g, (_, id: string) => facts.evidence.find(e => e.id === id)?.value ?? "unavailable");
+  return claim.text.replace(metricToken, (_, id: string) => facts.evidence.find(e => e.id === id)?.value ?? "unavailable");
 }
 
 export function overviewRequest(facts: ReportFacts, language: string) {

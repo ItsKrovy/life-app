@@ -50,6 +50,8 @@ export type ReportFacts = {
   today: Totals | null;
   comparisons: { previous: Comparison; month: Comparison };
   largest: { category: string; amount: number; date: string }[];
+  /** Display names captured with the report. Older reports may omit them. */
+  categoryLabels?: Record<string, string>;
   balance: {
     opening: { amount: number; observedOn: string } | null;
     closing: { amount: number; observedOn: string } | null;
