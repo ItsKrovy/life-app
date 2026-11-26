@@ -28,11 +28,16 @@ async function fixtures(page: Page) {
   bills.updatedAt = at;
   bills.bills = [{ id: "internet", name: "Internet", amount: 30_000, currency: "MNT", category: "Internet & phone", frequency: "monthly", nextDue: "2026-10-28", anchorDay: 28, paused: false, autopay: false, notes: "" }];
   const fasting = applyFastingAction(emptyFasting(), { action: "start", id: "fixture-fast-01", startedAt: "2026-10-26T03:00:00Z", plannedDurationSeconds: 12 * 3600, startTimeZone: "Asia/Ulaanbaatar" }, at, now.getTime());
+  await page.addInitScript((updatedAt) => {
+    localStorage.setItem("life:notes-v1", JSON.stringify({
+      updatedAt,
+      notes: [{ id: "utility-note", title: "Utility note", body: "Keep this note accessible." }],
+    }));
+  }, at);
   const documents: Record<string, unknown> = {
     "spend/data.json": spend,
     "status/data.json": { ...defaultSchedule(), updatedAt: at },
     "subscriptions/data.json": bills,
-    "notes/data.json": { updatedAt: at, notes: [{ id: "utility-note", title: "Utility note", body: "Keep this note accessible.", currency: "MNT", items: [] }] },
   };
   const counts = { writes: 0, reads: 0, weather: 0 };
   await page.route("**/_serverFn/**", async route => {

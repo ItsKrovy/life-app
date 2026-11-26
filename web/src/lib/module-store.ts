@@ -32,8 +32,8 @@ export function createModuleStore<T>(config: ModuleStoreConfig<T>) {
     },
   }, registerSyncRetry, isNetworkFailure);
   if (typeof window !== "undefined") registerDocumentRefresh(config.blobPath, async () => {
-    const status = store.getStorage().status;
-    if (status === "conflict") return;
+    const { status, cloudSyncEnabled } = store.getStorage();
+    if (cloudSyncEnabled === false || status === "conflict") return;
     // Reuse an initial cloud read already queued by module hydration.
     if (status === "boot" || status === "loading") await store.hydrate();
     else await store.refresh();

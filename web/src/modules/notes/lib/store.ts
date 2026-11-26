@@ -6,6 +6,7 @@ export const notesStore = createModuleStore({
   title: "Notes",
   blobPath: "notes/data.json",
   localKey: "life:notes-v1",
+  cloudSyncOptIn: true,
   defaultValue: createDefaultNotesData,
   normalize: normalizeNotesData,
   getUpdatedAt: (data) => data.updatedAt,
@@ -17,6 +18,7 @@ export function updateNote(id: string, update: (note: Note) => Note) {
     updatedAt: new Date().toISOString(),
     notes: data.notes.map((note) => (note.id === id ? update(note) : note)),
   }));
+  return !notesStore.getStorage().localSaveError;
 }
 
 export function moveNote(id: string, beforeId: string | null) {

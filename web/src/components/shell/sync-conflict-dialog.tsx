@@ -104,9 +104,9 @@ function ConflictPanel({
               Different {conflict.title} copies
             </h2>
             <p id={descriptionId} className="text-sm text-muted-foreground">
-              This device and the cloud do not match. Compare last modified and
-              size, then keep one copy. The other will be replaced — download it
-              first if you want both.
+              {conflict.turnOffSync
+                ? "Choose which copy to sync, or turn off cloud sync to keep both."
+                : "This device and the cloud do not match. Compare last modified and size, then keep one copy. The other will be replaced — download it first if you want both."}
             </p>
             {remaining > 1 ? (
               <p className="text-xs text-amber-400/90">
@@ -144,16 +144,30 @@ function ConflictPanel({
           />
         </div>
 
+        {conflict.turnOffSync ? (
+          <Button
+            type="button"
+            variant="outline"
+            className="justify-self-start"
+            disabled={Boolean(busy)}
+            onClick={() => {
+              setError(null);
+              void conflict.turnOffSync?.().catch((err: Error) => setError(err.message));
+            }}
+          >
+            Turn off cloud sync
+          </Button>
+        ) : null}
         {error ? (
           <p className="text-sm text-red-400" role="alert">
             {error}
           </p>
-        ) : (
+        ) : !conflict.turnOffSync ? (
           <p className="text-[11px] text-muted-foreground">
             You have to pick one. Closing this window would leave the copies
             unsynced.
           </p>
-        )}
+        ) : null}
       </div>
     </div>
   );

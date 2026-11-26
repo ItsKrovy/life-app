@@ -18,6 +18,7 @@ test("notes support text, priced checklists, edits, reloads, remote refresh and 
     },
   ]);
   let cloud: NotesData | null = null;
+  let reads = 0;
   let writes = 0;
   let acceptWrites = true;
   await page.route("**/_serverFn/**", async (route) => {
@@ -45,7 +46,8 @@ test("notes support text, priced checklists, edits, reloads, remote refresh and 
       result = { configured: true, connected: true };
     else if (name.includes("loadPlannerStateFromBlob"))
       result = { ok: true, envelope: null };
-    else if (name.includes("loadJsonBlob"))
+    else if (name.includes("loadJsonBlob")) {
+      if (request?.data.pathname === "notes/data.json") reads++;
       result = {
         ok: true,
         envelope:
@@ -53,7 +55,7 @@ test("notes support text, priced checklists, edits, reloads, remote refresh and 
             ? { data: cloud, updatedAt: cloud.updatedAt }
             : null,
       };
-    else if (
+    } else if (
       name.includes("saveJsonBlob") &&
       request?.data.pathname === "notes/data.json"
     ) {
@@ -79,12 +81,20 @@ test("notes support text, priced checklists, edits, reloads, remote refresh and 
   });
   await page.goto("/notes");
   await expect(page.getByText("Get it out of your head.")).toBeVisible();
-  expect(writes).toBe(0);
+  const syncSwitch = page.getByRole("switch", { name: "Cloud sync", exact: true });
+  await expect(syncSwitch).not.toBeChecked();
+  await expect(page.getByRole("main").getByRole("button", { name: "Retry sync" })).toHaveCount(0);
   await page.getByRole("button", { name: "New note", exact: true }).click();
   await page.getByLabel("Note title").fill("Weekend plans");
   await page
     .getByLabel("Note text")
     .fill("Measure the shelf first.\nMaybe visit the hardware store.");
+  await page.reload();
+  await expect(page.getByLabel("Note title")).toHaveValue("Weekend plans");
+  await expect(page.getByLabel("Note text")).toHaveValue(/Measure the shelf first/);
+  await expect(syncSwitch).not.toBeChecked();
+  expect({ reads, writes }).toEqual({ reads: 0, writes: 0 });
+  await syncSwitch.click();
   await expect(
     page.getByText("All notes synced", { exact: true }),
   ).toBeVisible();
@@ -192,6 +202,28 @@ test("notes support text, priced checklists, edits, reloads, remote refresh and 
   ).toBeVisible();
   expect(cloud!.notes[0].items[0].purchaseUrl).toBe("");
   await expect(page.getByText("1 of 1 checked")).toBeVisible();
+  await syncSwitch.click();
+  const beforeLocalEdit = { reads, writes };
+  await page.getByLabel("Note text").fill("Measure a second shelf");
+  await page.reload();
+  await expect(syncSwitch).not.toBeChecked();
+  await expect(page.getByLabel("Note text")).toHaveValue("Measure a second shelf");
+  expect({ reads, writes }).toEqual(beforeLocalEdit);
+  expect(cloud!.notes[0].body).toBe("Keep this offline edit");
+  const previousCloud = cloud!;
+  cloud = { ...previousCloud, notes: [{ ...previousCloud.notes[0], body: "Cloud-only edit" }] };
+  await syncSwitch.click();
+  const conflict = page.getByRole("dialog", { name: "Different Notes copies" });
+  await conflict.getByRole("button", { name: "Turn off cloud sync", exact: true }).click();
+  await expect(conflict).toBeHidden();
+  await expect(syncSwitch).not.toBeChecked();
+  await expect(page.getByLabel("Note text")).toHaveValue("Measure a second shelf");
+  expect(cloud.notes[0].body).toBe("Cloud-only edit");
+  expect(writes).toBe(beforeLocalEdit.writes);
+  cloud = previousCloud;
+  await syncSwitch.click();
+  await expect(page.getByText("All notes synced", { exact: true })).toBeVisible();
+  expect(cloud!.notes[0].body).toBe("Measure a second shelf");
   await page.getByRole("button", { name: "Delete Weekend plans" }).click();
   await page.getByRole("button", { name: "Keep note", exact: true }).click();
   await expect(page.getByLabel("Note title")).toHaveValue("Weekend plans");

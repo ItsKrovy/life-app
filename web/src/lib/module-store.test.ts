@@ -212,6 +212,34 @@ test("pull protects local changes made during the remote read", async () => {
   assert.deepEqual(h.store.get(), doc(1, "remote", "local"));
 });
 
+test("opt-in sync keeps local notes editable and discards a cloud read after disabling", async () => {
+  const h = harness({ config: { cloudSyncOptIn: true, merge: undefined } });
+  const read = deferred<Awaited<ReturnType<typeof h.transport.load>>>();
+  const load = mock.method(h.transport, "load", () => read.promise);
+  const status = mock.method(h.transport, "status");
+  await h.store.hydrate();
+  h.store.set(doc(1, "local"));
+  mock.timers.tick(500);
+  await h.store.refresh();
+  assert.equal(status.mock.callCount(), 0);
+  assert.equal(load.mock.callCount(), 0);
+  assert.deepEqual(h.makeStore().get(), doc(1, "local"));
+
+  const enabling = h.store.setCloudSyncEnabled(true);
+  await tick();
+  assert.equal(load.mock.callCount(), 1);
+  await h.store.setCloudSyncEnabled(false);
+  h.store.set(doc(2, "local", "new edit"));
+  read.resolve({ ok: true, envelope: { data: doc(1, "remote"), updatedAt: "remote" } });
+  await enabling;
+  mock.timers.tick(500);
+  await h.store.refresh();
+  assert.equal(load.mock.callCount(), 1);
+  assert.deepEqual(h.writes, []);
+  assert.deepEqual(h.makeStore().get(), doc(2, "local", "new edit"));
+  assert.equal(h.store.getStorage().status, "local-only");
+});
+
 test("edits debounce into one automatic save of the latest document including deletion", async () => {
   const h = harness();
   await h.store.hydrate();

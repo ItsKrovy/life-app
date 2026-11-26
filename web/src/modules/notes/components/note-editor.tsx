@@ -66,12 +66,12 @@ export function NoteEditor({
             <button
               className="text-destructive underline"
               onClick={() => {
-                notesStore.set((current) => ({
+                const next = notesStore.set((current) => ({
                   ...current,
                   updatedAt: new Date().toISOString(),
                   notes: current.notes.filter((value) => value.id !== note.id),
                 }));
-                onDelete();
+                if (!next.notes.some((value) => value.id === note.id)) onDelete();
               }}
             >
               Delete note
@@ -86,14 +86,14 @@ export function NoteEditor({
             currency={note.currency}
             onCancel={() => setAdding(false)}
             onSave={(value) => {
-              updateNote(note.id, (current) => ({
+              const saved = updateNote(note.id, (current) => ({
                 ...current,
                 items: [
                   ...current.items,
                   { ...value, id: crypto.randomUUID(), checked: false },
                 ],
               }));
-              setAdding(false);
+              if (saved) setAdding(false);
             }}
           />
         ) : (
@@ -125,13 +125,13 @@ export function NoteEditor({
                     currency={note.currency}
                     onCancel={() => setEditing(null)}
                     onSave={(value) => {
-                      updateNote(note.id, (current) => ({
+                      const saved = updateNote(note.id, (current) => ({
                         ...current,
                         items: current.items.map((row) =>
                           row.id === item.id ? { ...row, ...value } : row,
                         ),
                       }));
-                      setEditing(null);
+                      if (saved) setEditing(null);
                     }}
                   />
                 ) : (

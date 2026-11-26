@@ -29,7 +29,8 @@ const getSnapshot = () => JSON.stringify(sources.map(source => source.getStorage
 const getServerSnapshot = () => JSON.stringify(sources.map(source => source.getServerStorage()));
 
 export function DocumentSyncIndicator() {
-  const states = JSON.parse(useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)) as StorageInfo[];
+  const snapshot = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  const states = (JSON.parse(snapshot) as StorageInfo[]).filter(state => state.cloudSyncEnabled !== false);
   const error = states.find(state => state.error)?.error;
   const status = states.some(state => state.status === "conflict") ? "conflict"
     : error || states.some(state => state.status === "error" || state.status === "not-configured") ? "error"

@@ -42,6 +42,8 @@ export type StorageInfo = {
   lastSyncedAt: string | null;
   error: string | null;
   source: "blob" | "local" | "default" | null;
+  cloudSyncEnabled?: boolean;
+  localSaveError?: boolean;
 };
 
 export type StoreTransport<T> = {
@@ -75,6 +77,8 @@ export type ModuleStoreConfig<T> = {
   getUpdatedAt?: (value: T) => string | undefined;
   /** Idle time before an automatic cloud save. Local edits are cached immediately. */
   saveDebounceMs?: number;
+  /** Use local storage until this browser profile explicitly enables cloud sync. */
+  cloudSyncOptIn?: boolean;
   /** Extra localStorage keys to try on first load (old apps). */
   legacyLocalKeys?: string[];
   /**
@@ -102,6 +106,7 @@ export type ModuleStore<T> = {
   refresh: () => Promise<void>;
   pull: () => Promise<T>;
   push: () => Promise<void>;
+  setCloudSyncEnabled: (enabled: boolean) => Promise<void>;
   resolveConflict: (choice: SyncConflictChoice) => Promise<void>;
 };
 
@@ -118,13 +123,29 @@ export function createStore<T>(
     lastSyncedAt: null,
     error: null,
     source: null,
+    ...(config.cloudSyncOptIn ? { cloudSyncEnabled: false } : {}),
   };
+  const cloudSyncKey = config.cloudSyncOptIn ? `${config.localKey}:cloud-sync` : undefined;
+  function readCloudSyncPreference() {
+    if (typeof window === "undefined" || !cloudSyncKey) return false;
+    try {
+      return localStorage.getItem(cloudSyncKey) === "true";
+    } catch {
+      return false;
+    }
+  }
 
   const listeners = new Set<() => void>();
   const syncListeners = new Set<() => void>();
 
   let cached: T | null = null;
-  let storageInfo: StorageInfo = serverStorage;
+  let storageInfo: StorageInfo = readCloudSyncPreference()
+    ? { ...serverStorage, cloudSyncEnabled: true }
+    : serverStorage;
+  let cloudSyncGeneration = 0;
+  // A response started before a preference change cannot update the local copy.
+  const canSync = (generation = cloudSyncGeneration) =>
+    storageInfo.cloudSyncEnabled !== false && generation === cloudSyncGeneration;
   let hydrateStarted = false;
   let pendingRemote: { value: T; updatedAt: string } | null = null;
   let resolvingConflict = false;
@@ -134,9 +155,9 @@ export function createStore<T>(
   const operationKey = `${config.localKey}:operation`;
   // Null means a conditional store verified that the document has no head.
   let remoteVersion: Version | null | undefined;
-  async function loadRemote() {
+  async function loadRemote(generation: number) {
     const result = await transport.load();
-    if (result.ok) remoteVersion = result.version;
+    if (canSync(generation) && result.ok) remoteVersion = result.version;
     return result;
   }
   let localRevision = 0;
@@ -151,13 +172,13 @@ export function createStore<T>(
   const snapshot = (value: T): T => JSON.parse(JSON.stringify(value));
 
   function scheduleSave() {
-    if (typeof window === "undefined") return;
+    if (typeof window === "undefined" || !canSync()) return;
     clearTimeout(saveTimer);
     const generation = ++saveGeneration;
     saveTimer = setTimeout(() => {
       saveTimer = undefined;
       void enqueue(async () => {
-        if (generation !== saveGeneration || pendingRemote || resolvingConflict ||
+        if (!canSync() || generation !== saveGeneration || pendingRemote || resolvingConflict ||
           (storageInfo.status === "synced" && samePayload(readBase(), get()))) return;
         await pushLocal();
         // An edit during the save needs one more pass; a failed save waits for
@@ -256,6 +277,10 @@ export function createStore<T>(
   function commit(next: T) {
     const prev = cached ?? readLocal();
     writeLocal(next);
+    updateCache(prev, next);
+  }
+
+  function updateCache(prev: T, next: T) {
     cached = next;
     localRevision += 1;
     notify();
@@ -355,6 +380,7 @@ export function createStore<T>(
         payload: remoteValue,
       },
       resolve: (choice) => enqueue(() => resolveConflict(choice)),
+      turnOffSync: cloudSyncKey ? () => setCloudSyncEnabled(false) : undefined,
     });
     setStorageInfo({
       status: "conflict",
@@ -389,8 +415,9 @@ export function createStore<T>(
     return true;
   }
 
-  async function mergeIfRemoteChanged(): Promise<void> {
-    const remote = await loadRemote();
+  async function mergeIfRemoteChanged(generation: number): Promise<void> {
+    const remote = await loadRemote(generation);
+    if (!canSync(generation)) return;
     if (!remote.ok) throw new Error(remote.error);
     if (!remote.envelope) return;
     const remoteValue = config.normalize(remote.envelope.data);
@@ -412,6 +439,7 @@ export function createStore<T>(
     source: StorageInfo["source"] = "local",
     opts?: { skipRemoteMerge?: boolean; conflicts?: number; immediate?: boolean }
   ) {
+    if (!canSync()) return;
     // Refresh/reconnect may reconcile a dirty document while typing. Keep the
     // pending idle deadline unless the user explicitly pushes or picks a copy.
     if (!opts?.immediate && saveTimer !== undefined) {
@@ -419,12 +447,13 @@ export function createStore<T>(
       return;
     }
     const generation = saveGeneration;
+    const syncGeneration = cloudSyncGeneration;
     setStorageInfo({ status: "syncing", source, error: null });
     try {
       const pendingRaw = localStorage.getItem(operationKey);
       const pending = pendingRaw ? JSON.parse(pendingRaw) as { value: T; context: SaveContext } : null;
-      if (!pending && !opts?.skipRemoteMerge) await mergeIfRemoteChanged();
-      if (pendingRemote) return;
+      if (!pending && !opts?.skipRemoteMerge) await mergeIfRemoteChanged(syncGeneration);
+      if (!canSync(syncGeneration) || pendingRemote) return;
       if (!pending && storageInfo.status === "synced" && samePayload(readBase(), get())) return;
       // A new keystroke during the pre-save read starts another full idle wait.
       if (!opts?.immediate && generation !== saveGeneration) {
@@ -439,6 +468,8 @@ export function createStore<T>(
       localStorage.setItem(pendingKey, JSON.stringify(toSave));
       if (context) localStorage.setItem(operationKey, JSON.stringify({ value: toSave, context }));
       const res = await transport.save(snapshot(toSave), context);
+      // Keep an unprocessed operation on disk for receipt recovery when re-enabled.
+      if (!canSync(syncGeneration)) return;
       if (!res.ok && res.conflict) {
         localStorage.removeItem(operationKey);
         localStorage.removeItem(pendingKey);
@@ -478,6 +509,7 @@ export function createStore<T>(
         source: "local", error: res.error,
       });
     } catch (err) {
+      if (!canSync(syncGeneration)) return;
       markUnreachable("local", isNetworkFailure(err) ? "Offline"
         : err instanceof Error ? err.message : "Cannot reach cloud");
     }
@@ -494,10 +526,17 @@ export function createStore<T>(
     const resolved =
       typeof next === "function" ? (next as (p: T) => T)(prev) : next;
     if (samePayload(prev, resolved)) return prev;
-    commit(resolved);
-    if (!pendingRemote && storageInfo.status !== "loading") {
+    try {
+      commit(resolved);
+    } catch (error) {
+      if (!cloudSyncKey) throw error;
+      setStorageInfo({ localSaveError: true });
+      return prev;
+    }
+    if (canSync() && !pendingRemote && storageInfo.status !== "loading") {
       setStorageInfo({ status: "local-only", source: "local", error: null });
     }
+    if (storageInfo.localSaveError) setStorageInfo({ localSaveError: false });
     scheduleSave();
     return cached!;
   }
@@ -505,6 +544,12 @@ export function createStore<T>(
   async function hydrate(preferCache = false): Promise<void> {
     if (typeof window === "undefined" || hydrateStarted) return;
     hydrateStarted = true;
+    if (!canSync()) {
+      get();
+      setStorageInfo({ status: "local-only", source: "local" });
+      return;
+    }
+    const generation = cloudSyncGeneration;
     restoreLastSynced();
 
     get();
@@ -512,21 +557,24 @@ export function createStore<T>(
       setStorageInfo({ status: "cached", source: "local", error: null });
       return;
     }
-    setStorageInfo({ status: "loading", error: null });
+    setStorageInfo(cloudSyncKey
+      ? { status: "loading", source: "local", error: null }
+      : { status: "loading", error: null });
     // Resolve a lost response by replaying the persisted exact operation before
     // reading/merging newer remote state. Receipts survive other device writes.
     if (localStorage.getItem(operationKey)) {
       await pushLocal();
-      if (storageInfo.error || pendingRemote || localStorage.getItem(operationKey)) return;
+      if (!canSync(generation) || storageInfo.error || pendingRemote || localStorage.getItem(operationKey)) return;
     }
     const revision = localRevision;
     const hasLocal = hasStoredLocal();
-    const localSource = hasLocal ? "local" : "default";
+    const localSource = hasLocal || cloudSyncKey ? "local" : "default";
 
     let status: BlobStatus;
     try {
       status = await transport.status();
     } catch (err) {
+      if (!canSync(generation)) return;
       markUnreachable(
         localSource,
         isNetworkFailure(err)
@@ -537,6 +585,7 @@ export function createStore<T>(
       );
       return;
     }
+    if (!canSync(generation)) return;
     setStorageInfo({ blob: status });
 
     if (!status.configured) {
@@ -555,8 +604,9 @@ export function createStore<T>(
 
     let remote: Awaited<ReturnType<typeof transport.load>>;
     try {
-      remote = await loadRemote();
+      remote = await loadRemote(generation);
     } catch (err) {
+      if (!canSync(generation)) return;
       markUnreachable(
         localSource,
         isNetworkFailure(err)
@@ -567,6 +617,7 @@ export function createStore<T>(
       );
       return;
     }
+    if (!canSync(generation)) return;
     if (!remote.ok) {
       markUnreachable(localSource, remote.error);
       return;
@@ -635,9 +686,10 @@ export function createStore<T>(
   }
 
   async function resolveConflict(choice: SyncConflictChoice): Promise<void> {
-    if (!pendingRemote || resolvingConflict) return;
+    if (!canSync() || !pendingRemote || resolvingConflict) return;
     resolvingConflict = true;
     const remote = pendingRemote;
+    const generation = cloudSyncGeneration;
 
     try {
       if (choice === "blob") {
@@ -651,7 +703,7 @@ export function createStore<T>(
 
       dropConflict();
       await pushLocal("local", { skipRemoteMerge: true, immediate: true });
-      if (storageInfo.error) {
+      if (canSync(generation) && storageInfo.error) {
         const error = storageInfo.error;
         publishConflict(get(), remote.value, remote.updatedAt);
         setStorageInfo({ error });
@@ -663,6 +715,7 @@ export function createStore<T>(
   }
 
   async function refresh(): Promise<void> {
+    if (!canSync()) return;
     hydrateStarted = false;
     dropConflict();
     await hydrate();
@@ -677,6 +730,7 @@ export function createStore<T>(
   }
 
   async function push(): Promise<void> {
+    if (!canSync()) return;
     clearTimeout(saveTimer);
     saveTimer = undefined;
     if (storageInfo.status === "synced" && samePayload(readBase(), get())) return;
@@ -686,7 +740,7 @@ export function createStore<T>(
   }
 
   function retryFromOffline() {
-    if (resolvingConflict) return;
+    if (!canSync() || resolvingConflict) return;
     if (pendingRemote || storageInfo.status === "conflict") return;
     if (storageInfo.status !== "local-only" && storageInfo.status !== "error") {
       return;
@@ -695,9 +749,51 @@ export function createStore<T>(
     void enqueue(hydrate);
   }
 
+  function applyCloudSyncPreference(enabled: boolean): Promise<void> {
+    if (storageInfo.cloudSyncEnabled === enabled) return Promise.resolve();
+    const generation = ++cloudSyncGeneration;
+    saveGeneration++;
+    clearTimeout(saveTimer);
+    saveTimer = undefined;
+    remoteVersion = undefined;
+    dropConflict();
+    setStorageInfo({
+      ...serverStorage,
+      status: enabled ? "loading" : "local-only",
+      source: "local",
+      cloudSyncEnabled: enabled,
+    });
+    if (!enabled) return Promise.resolve();
+    return enqueue(async () => {
+      if (canSync(generation)) await refresh();
+    });
+  }
+
+  async function setCloudSyncEnabled(enabled: boolean): Promise<void> {
+    if (typeof window === "undefined" || !cloudSyncKey || storageInfo.cloudSyncEnabled === enabled) return;
+    try {
+      if (enabled) localStorage.setItem(cloudSyncKey, "true");
+      else localStorage.removeItem(cloudSyncKey);
+    } catch {
+      throw new Error("Couldn’t save the cloud sync setting on this device.");
+    }
+    await applyCloudSyncPreference(enabled);
+  }
+
   if (typeof window !== "undefined") {
-    restoreLastSynced();
+    if (canSync()) restoreLastSynced();
     registerSyncRetry(retryFromOffline);
+    if (cloudSyncKey) window.addEventListener?.("storage", (event) => {
+      if (event.storageArea !== localStorage) return;
+      if (event.key === cloudSyncKey || event.key === null) {
+        void applyCloudSyncPreference(readCloudSyncPreference());
+      }
+      if (!canSync() && (event.key === config.localKey || event.key === null)) {
+        const prev = get();
+        const next = readLocal();
+        if (!samePayload(prev, next)) updateCache(prev, next);
+      }
+    });
   }
 
   return {
@@ -720,6 +816,7 @@ export function createStore<T>(
     refresh: () => enqueue(refresh),
     pull: () => enqueue(pull),
     push: () => enqueue(push),
+    setCloudSyncEnabled,
     resolveConflict: (choice) => enqueue(() => resolveConflict(choice)),
   };
 }

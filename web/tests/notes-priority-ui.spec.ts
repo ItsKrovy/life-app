@@ -3,12 +3,15 @@ import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { fromJSON, toCrossJSON } from "seroval";
 import { normalizeNotesData, type NotesData } from "../src/modules/notes/lib/types";
 
-async function notesFixture(context: BrowserContext, initialCloud?: NotesData) {
+async function notesFixture(context: BrowserContext, initialCloud?: NotesData, enableOnLoad = true) {
   await context.addCookies([{
     name: "life_session",
     value: createHash("sha256").update("mnt-session-v1:fixture-password").digest("hex"),
     url: "http://127.0.0.1:3102", httpOnly: true,
   }]);
+  if (enableOnLoad) {
+    await context.addInitScript(() => localStorage.setItem("life:notes-v1:cloud-sync", "true"));
+  }
   let cloud = initialCloud ?? normalizeNotesData({ updatedAt: "2026-10-23T12:00:00.000Z", notes: [
     { id: "shopping", title: "Shopping", body: "Pick up groceries", items: [
       { id: "milk", text: "Milk", checked: false, quantity: 2, unitPrice: 5000 },
@@ -61,8 +64,13 @@ async function dragToTop(page: Page, name: string) {
 }
 
 test("notes start as compact entries, open into an editor, and stay closed on returning and reloading", async ({ page, context }) => {
-  const fixture = await notesFixture(context);
+  const fixture = await notesFixture(context, undefined, false);
   await page.goto("/notes");
+  const cloudSync = page.getByRole("switch", { name: "Cloud sync" });
+  await expect(cloudSync).not.toBeChecked();
+  await cloudSync.focus();
+  await page.keyboard.press("Space");
+  await expect(cloudSync).toBeChecked();
   await expect(titles(page)).toHaveText(["Shopping", "Ideas", "Work"]);
   await expect(page.getByRole("textbox")).toHaveCount(0);
   expect(fixture.writes).toHaveLength(0);

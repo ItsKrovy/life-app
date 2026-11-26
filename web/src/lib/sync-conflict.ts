@@ -19,6 +19,7 @@ export type SyncConflict = {
   local: SyncConflictSide;
   remote: SyncConflictSide;
   resolve: (choice: SyncConflictChoice) => Promise<void>;
+  turnOffSync?: () => Promise<void>;
 };
 
 const EMPTY: SyncConflict[] = [];
