@@ -50,7 +50,6 @@ import {
 import { serializeActionLogForMobile, type ActionLogDoc } from "./action-log";
 import {
   getCategories,
-  DEFAULT_PAYDAY,
   getCategory,
   isTrackingEnabled,
   isRecoveryIncome,
@@ -130,12 +129,7 @@ export function buildSpendView(
   const budget = data.budget;
   const settings = data.settings;
   const currency = settings.currency || "MNT";
-  const survival = survivalWithBillHold(
-    data.revenue ?? { payday: DEFAULT_PAYDAY, entries: [] },
-    expenses,
-    now,
-    subscriptions,
-  );
+  const survival = survivalWithBillHold(data, now, subscriptions);
   const dailyLimit = survival.status === "active"
     ? Math.max(0, survival.dailySurvival)
     : Math.max(0, budget?.dailyLimit ?? 0);
@@ -149,7 +143,7 @@ export function buildSpendView(
         : Math.max(0, survival.dailySurvival)
       : dailyLimit;
 
-  const windowExpenses = liveWindowExpenses(expenses, data.revenue);
+  const windowExpenses = liveWindowExpenses(expenses, data.revenue, survival.budgetReset, data.bankTransactions);
   const todayTotal = totalOnDate(windowExpenses, now);
   const pace = trackingPace(windowExpenses, dailyLimit, now);
   const weekTotal = thisWeekTotal(expenses, now);

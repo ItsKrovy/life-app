@@ -39,13 +39,9 @@ import { SpendToggles, TrackingPausedBanner } from "../components/SpendToggles";
 import { WishCard } from "../components/WishCard";
 import {
   useAppData,
-  useBudget,
-  useExpenses,
   useLoans,
   useResetSpendWindow,
   useRestoreSpendWindow,
-  useRevenue,
-  useSettings,
   useWishes,
 } from "../hooks/useFinance";
 import { activeLoans, soonestLoan } from "../lib/loans";
@@ -70,14 +66,10 @@ import {
   trackingPace,
 } from "../lib/stats";
 import { canResetSpendWindow, canRestoreSpendWindow } from "../lib/reset-window";
-import { DEFAULT_PAYDAY } from "../types";
 
 export function DashboardPage() {
   const { data: appData } = useAppData();
-  const { data: expenses = [] } = useExpenses();
-  const { data: budget } = useBudget();
-  const { data: settings } = useSettings();
-  const { data: revenueConfig } = useRevenue();
+  const { expenses, budget, settings, revenue: revenueConfig, bankTransactions } = appData;
   const { data: allLoans = [] } = useLoans();
   const { data: allWishes = [] } = useWishes();
   const rawSubscriptions = useSyncExternalStore(
@@ -98,12 +90,7 @@ export function DashboardPage() {
   const nextLoan = soonestLoan(pendingLoans);
   const pendingWishes = activeWishes(allWishes);
 
-  const survival = survivalWithBillHold(
-    revenueConfig ?? { payday: DEFAULT_PAYDAY, entries: [] },
-    expenses,
-    now,
-    subscriptions,
-  );
+  const survival = survivalWithBillHold(appData, now, subscriptions);
   const dailyLimit = survival.status === "active"
     ? Math.max(0, survival.dailySurvival)
     : Math.max(0, budget?.dailyLimit ?? 0);
@@ -111,7 +98,7 @@ export function DashboardPage() {
   const muteWarnings = survival.awaitingBalance;
   const needsSetup = !hasHardLimit && survival.status !== "active";
 
-  const windowExpenses = liveWindowExpenses(expenses, revenueConfig);
+  const windowExpenses = liveWindowExpenses(expenses, revenueConfig, survival.budgetReset, bankTransactions);
   const todayTotal = totalOnDate(windowExpenses, now);
   const pace = trackingPace(windowExpenses, dailyLimit, now);
   const canReset = Boolean(appData && canResetSpendWindow(appData, now));

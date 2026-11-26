@@ -62,7 +62,7 @@ export function resetWindowPreview(
   paydayKeep: number,
   now = new Date(),
 ): ResetWindowPreview | null {
-  const survival = survivalSnapshot(data.revenue, data.expenses, now)
+  const survival = survivalSnapshot(data.revenue, data.expenses, now, { bankTransactions: data.bankTransactions })
   if (survival.status !== 'active' || !data.revenue.endDate || !survival.endDate) {
     return null
   }

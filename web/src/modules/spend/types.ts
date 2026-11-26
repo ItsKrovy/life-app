@@ -69,6 +69,8 @@ export interface Budget {
 export interface RevenueEntry {
   id: string
   amount: number
+  /** Bank balance when the cycle opened, before later reconciliation changes amount. */
+  openingBalance?: number
   /** Take-home pay for this cycle, separate from the opening bank balance. */
   income?: number
   /** When this balance was recorded (yyyy-MM-dd). */

@@ -17,15 +17,12 @@ import { RefreshBalanceButton } from '../components/RefreshBalanceButton'
 import { DailyDefaultForm, RevenueForm } from '../components/RevenueForm'
 import { SpendToggles } from '../components/SpendToggles'
 import {
-  useBudget,
+  useAppData,
   useClearAllData,
   useCloudSync,
-  useExpenses,
   useLoans,
-  useRevenue,
   useSetBudget,
   useSetPaydayKeep,
-  useSettings,
   useSyncState,
   useUpdateSettings,
 } from '../hooks/useFinance'
@@ -34,15 +31,13 @@ import { exportData, importData } from '../lib/storage'
 import { formatMoney } from '../lib/format'
 import { survivalWithBillHold } from '../lib/bill-hold'
 import { latestRevenue } from '../lib/revenue'
-import { DEFAULT_CURRENCY, DEFAULT_PAYDAY } from '../types'
+import { DEFAULT_CURRENCY } from '../types'
 
 const CURRENCIES = ['MNT', 'USD', 'EUR', 'GBP', 'CAD', 'AUD', 'JPY', 'INR', 'CHF']
 
 export function SettingsPage() {
-  const { data: budget } = useBudget()
-  const { data: settings } = useSettings()
-  const { data: revenueConfig } = useRevenue()
-  const { data: expenses = [] } = useExpenses()
+  const { data } = useAppData()
+  const { budget, settings, revenue: revenueConfig } = data
   const { data: loans = [] } = useLoans()
   const setBudget = useSetBudget()
   const setPaydayKeep = useSetPaydayKeep()
@@ -160,12 +155,7 @@ export function SettingsPage() {
     subscriptionsStore.getServer,
   )
   const { data: subscriptions } = useEstimates(rawSubscriptions)
-  const survival = survivalWithBillHold(
-    revenueConfig ?? { payday: DEFAULT_PAYDAY, entries: [] },
-    expenses,
-    new Date(),
-    subscriptions,
-  )
+  const survival = survivalWithBillHold(data, new Date(), subscriptions)
 
   return (
     <div className="page">
@@ -244,9 +234,9 @@ export function SettingsPage() {
             {latest && (
               <>
                 {' '}
-                Last balance:{' '}
-                <strong>{formatMoney(latest.amount, currentCurrency)}</strong> on{' '}
-                {format(new Date(latest.receivedOn + 'T12:00:00'), 'MMM d, yyyy')}.
+                {survival.budgetReset ? 'Budget baseline' : 'Last balance'}{' '}
+                <strong>{formatMoney(survival.budgetReset?.balance ?? latest.amount, currentCurrency)}</strong> on{' '}
+                {format(new Date((survival.budgetReset?.date ?? latest.receivedOn) + 'T12:00:00'), 'MMM d, yyyy')}.
               </>
             )}
             {revenueConfig?.saveThisMonth && (

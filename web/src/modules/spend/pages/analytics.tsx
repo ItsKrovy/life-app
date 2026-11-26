@@ -13,12 +13,7 @@ import { PaceBanner } from '../components/PaceBanner'
 import { StatCard } from '../components/StatCard'
 import { StatGrid } from '../components/StatGrid'
 import { TrendChart } from '../components/TrendChart'
-import {
-  useBudget,
-  useExpenses,
-  useRevenue,
-  useSettings,
-} from '../hooks/useFinance'
+import { useAppData } from '../hooks/useFinance'
 import { formatMoney, pluralDays } from '../lib/format'
 import { survivalWithBillHold } from '../lib/bill-hold'
 import {
@@ -37,13 +32,11 @@ import {
   totalOnDate,
   trackingPace,
 } from '../lib/stats'
-import { DEFAULT_PAYDAY, getCategory } from '../types'
+import { getCategory } from '../types'
 
 export function AnalyticsPage() {
-  const { data: expenses = [] } = useExpenses()
-  const { data: settings } = useSettings()
-  const { data: budget } = useBudget()
-  const { data: revenueConfig } = useRevenue()
+  const { data } = useAppData()
+  const { expenses, settings, budget, revenue, bankTransactions } = data
   const currency = settings?.currency ?? 'MNT'
   const rawSubscriptions = useSyncExternalStore(
     subscriptionsStore.subscribe,
@@ -53,12 +46,7 @@ export function AnalyticsPage() {
   const { data: subscriptions } = useEstimates(rawSubscriptions)
   const [range, setRange] = useState<7 | 14 | 30 | 90>(30)
   const now = useMemo(() => new Date(), [])
-  const survival = survivalWithBillHold(
-    revenueConfig ?? { payday: DEFAULT_PAYDAY, entries: [] },
-    expenses,
-    now,
-    subscriptions,
-  )
+  const survival = survivalWithBillHold(data, now, subscriptions)
   const dailyLimit = survival.status === 'active'
     ? Math.max(0, survival.dailySurvival)
     : Math.max(0, budget?.dailyLimit ?? 0)
@@ -90,7 +78,7 @@ export function AnalyticsPage() {
   )
   const biggest = biggestExpense(expenses, now)
   const tracked = daysTracked(expenses)
-  const windowExpenses = liveWindowExpenses(expenses, revenueConfig)
+  const windowExpenses = liveWindowExpenses(expenses, revenue, survival.budgetReset, bankTransactions)
   const pace = trackingPace(windowExpenses, dailyLimit, now)
   const todayTotal = totalOnDate(windowExpenses, now)
   const dailyPlan = spendingPlanDaily(survival, dailyLimit)

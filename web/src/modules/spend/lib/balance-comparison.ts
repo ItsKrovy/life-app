@@ -67,7 +67,7 @@ export function buildBalanceComparison(data: AppData, now = new Date()): Balance
   const today = startOfDay(now)
   const monthDate = subMonths(today, 1)
   const live = cycle(data.revenue, data.expenses, today)
-  const survival = survivalSnapshot(data.revenue, data.expenses, today)
+  const survival = survivalSnapshot(data.revenue, data.expenses, today, { bankTransactions: data.bankTransactions })
   const active = live && today >= live.start && survival.status === 'active'
   const result: BalanceComparison = {
     today: format(today, 'yyyy-MM-dd'),
@@ -142,7 +142,7 @@ function buildRecordedBalanceComparison(data: AppData, now: Date): BalanceCompar
   const todayKey = format(today, 'yyyy-MM-dd')
   const monthDate = subMonths(today, 1)
   const current = bankBalanceOn(data, todayKey)
-  const survival = survivalSnapshot(data.revenue, data.expenses, today)
+  const survival = survivalSnapshot(data.revenue, data.expenses, today, { bankTransactions: data.bankTransactions })
   const live = cycle(data.revenue, [], today)
   const result: BalanceComparison = {
     today: todayKey, basis: 'bank', currentBalance: current?.balance ?? null,

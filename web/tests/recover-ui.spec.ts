@@ -116,13 +116,25 @@ test('Recover in the three-dot menu offsets all spending with the full income, p
 
   const creditedAt = new Date('2026-10-28T05:01:00Z')
   const credit = applySms(cloud, '110*****02 has been credited with 200,000.00. Date: 2026-10-28. Remarks: Extra repayment Balance: 1,100,000.00,', creditedAt)
-  cloud = { ...setIncomeRecovered(credit.data, credit.transaction!.id, true, creditedAt), updatedAt: creditedAt.toISOString() }
+  cloud = { ...credit.data, updatedAt: creditedAt.toISOString() }
   await page.goto('/spend')
   const hero = page.getByRole('region', { name: 'Last reported bank balance' })
   await expect(hero.locator('.v2-balance-value')).toHaveText('₮1,100,000')
   await expect(hero.getByText('₮0 spent this cycle', { exact: true })).toBeVisible()
   await expect(hero.getByText('0% of cycle budget used', { exact: true })).toBeVisible()
   await expect(page.locator('.overview-metric').filter({ hasText: 'Survive on per day' }).locator('strong')).toHaveText('₮55,000')
+
+  const spentAt = new Date('2026-10-30T05:01:00Z')
+  const purchase = applySms(cloud, '110*****02 has been debited with 55,000.00. Date: 2026-10-30. Remarks: Food Balance: 1,045,000.00,', spentAt)
+  cloud = { ...purchase.data, updatedAt: spentAt.toISOString() }
+  await page.clock.setSystemTime(spentAt)
+  await page.evaluate(async () => {
+    const path = '/src/lib/sync-registry.ts'
+    const { refreshDocuments } = await import(path)
+    await refreshDocuments(['spend/data.json'])
+  })
+  await expect(hero.getByText('₮55,000 spent this cycle', { exact: true })).toBeVisible()
+  await expect(hero.getByText('5% of cycle budget used', { exact: true })).toBeVisible()
   expect(writes).toHaveLength(savedWrites)
   expect(errors).toEqual([])
 })

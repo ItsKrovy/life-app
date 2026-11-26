@@ -370,6 +370,7 @@ function applyBankCreditSms(
   message: string,
   now: Date,
   smsKey: string,
+  occurredAt: string,
 ): ApplySmsResult {
   const amount = Math.round(parsed.balance);
   const day = Number(parsed.date.slice(-2));
@@ -398,6 +399,8 @@ function applyBankCreditSms(
     amount,
     endDate,
     receivedOn: parsed.date,
+    createdAt: occurredAt,
+    openingBalance: parsed.balance,
     saveThisMonth: false,
     now,
   });
@@ -514,7 +517,7 @@ export function applySms(
   let result: ApplySmsResult = { data, expense: null, duplicate: false };
   if (!historical) {
     result = parsed.credited
-      ? applyBankCreditSms(data, parsed, message, now, id)
+      ? applyBankCreditSms(data, parsed, message, now, id, occurredAt)
       : applyDebitSms(data, parsed, message, now, bill, id);
   }
   const bankTransactions = [transaction, ...transactions].sort((a, b) => compareBankTransactions(b, a));

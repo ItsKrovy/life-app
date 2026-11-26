@@ -8,7 +8,7 @@ import { formatMoney } from "@/modules/spend/lib/format";
 import { survivalWithBillHold } from "@/modules/spend/lib/bill-hold";
 import { totalOnDate } from "@/modules/spend/lib/stats";
 import { spendStore } from "@/modules/spend/lib/store";
-import { DEFAULT_PAYDAY, isTrackingEnabled } from "@/modules/spend/types";
+import { isTrackingEnabled } from "@/modules/spend/types";
 
 export function SpendWidget() {
   const data = useSyncExternalStore(
@@ -24,12 +24,7 @@ export function SpendWidget() {
   const { data: subscriptions } = useEstimates(rawSubscriptions);
   const now = new Date();
   const today = totalOnDate(data.expenses, now);
-  const survival = survivalWithBillHold(
-    data.revenue ?? { payday: DEFAULT_PAYDAY, entries: [] },
-    data.expenses,
-    now,
-    subscriptions,
-  );
+  const survival = survivalWithBillHold(data, now, subscriptions);
   const currency = data.settings.currency ?? "MNT";
 
   return (

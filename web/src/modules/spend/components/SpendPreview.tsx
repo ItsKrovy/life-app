@@ -1,13 +1,11 @@
 import { addDays, format } from "date-fns";
 import { useId, useState } from "react";
 import type { SubscriptionsData } from "@/modules/subscriptions/lib/types";
-import type { Expense, RevenueConfig } from "../types";
+import type { AppData } from "../types";
 import { formatMoney, pluralDays } from "../lib/format";
 import { spendPreview } from "../lib/spend-preview";
 
-export function SpendPreview(props: {
-  expenses: Expense[];
-  revenue: RevenueConfig;
+export function SpendPreview(props: Pick<AppData, "expenses" | "revenue" | "bankTransactions"> & {
   dailyLimit: number;
   subscriptions?: SubscriptionsData | null;
   currency: string;

@@ -6,21 +6,19 @@ import { useEstimates } from "@/modules/subscriptions/lib/use-estimates";
 import { subscriptionsStore } from "@/modules/subscriptions/lib/store";
 import { SteamWishlist } from "../components/SteamWishlist";
 import { WishManager } from "../components/WishManager";
-import { useBudget, useExpenses, useLoans, useRevenue, useSettings, useWishes } from "../hooks/useFinance";
+import { useAppData, useLoans, useWishes } from "../hooks/useFinance";
 import { survivalWithBillHold } from "../lib/bill-hold";
 import { activeLoans } from "../lib/loans";
 import { billFundingWindow, confidentSpendBuffer, spendingPlanDaily } from "../lib/stats";
-import { DEFAULT_CURRENCY, DEFAULT_PAYDAY } from "../types";
+import { DEFAULT_CURRENCY } from "../types";
 
 function useWishlistBudget(now = new Date()) {
-  const { data: budget } = useBudget();
-  const { data: settings } = useSettings();
-  const { data: revenue } = useRevenue();
-  const { data: expenses = [] } = useExpenses();
+  const { data } = useAppData();
+  const { budget, settings, expenses } = data;
   const raw = useSyncExternalStore(subscriptionsStore.subscribe, subscriptionsStore.get, subscriptionsStore.getServer);
   const { data: subscriptions } = useEstimates(raw);
   const currency = settings?.currency ?? DEFAULT_CURRENCY;
-  const survival = survivalWithBillHold(revenue ?? { payday: DEFAULT_PAYDAY, entries: [] }, expenses, now, subscriptions);
+  const survival = survivalWithBillHold(data, now, subscriptions);
   const daily = survival.status === "active" ? Math.max(0, survival.dailySurvival) : Math.max(0, budget?.dailyLimit ?? 0);
   const buffer = survival.awaitingBalance ? null : confidentSpendBuffer(survival, expenses, spendingPlanDaily(survival, daily), now);
   return { buffer, currency, daily, subscriptions, survival };

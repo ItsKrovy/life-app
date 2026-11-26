@@ -15,6 +15,7 @@ import {
   subDays,
   subMonths,
 } from 'date-fns'
+import { compareBankTransactions } from './bank-ledger'
 import {
   isRefundedExpense,
   isRecoveryIncome,
@@ -22,6 +23,7 @@ import {
   isLoanPaymentExpense,
   isSavingsExpense,
   isSelfTaxExpense,
+  type BankTransaction,
   type CategoryId,
   type Expense,
 } from '../types'
@@ -84,13 +86,20 @@ export function limitExpenses(expenses: Expense[]): Expense[] {
 export function liveWindowExpenses(
   expenses: Expense[],
   config?: { spendFrom?: string; countSpendAfter?: string } | null,
+  budgetReset?: BankTransaction,
+  bankTransactions?: BankTransaction[],
 ): Expense[] {
   const from = config?.spendFrom
   const after = config?.countSpendAfter
+  const receipts = budgetReset && new Map(bankTransactions?.map((row) => [row.id, row]))
   return limitExpenses(expenses).filter((e) => {
     if (from && e.date < from) return false
     if (after && (!e.createdAt || e.createdAt <= after)) return false
-    return true
+    if (!budgetReset) return true
+    if (e.date < budgetReset.date) return false
+    const receipt = e.smsKey ? receipts?.get(e.smsKey) : undefined
+    if (receipt) return compareBankTransactions(receipt, budgetReset) > 0
+    return e.date > budgetReset.date || (e.date === budgetReset.date && e.createdAt > budgetReset.occurredAt)
   })
 }
 
@@ -354,6 +363,7 @@ export function confidentSpendBuffer(
     netSpentThisCycle: number
     remaining: number
     cycleStart: Date | null
+    budgetReset?: BankTransaction
     endDate: Date | null
     awaitingBalance?: boolean
   },
@@ -366,7 +376,7 @@ export function confidentSpendBuffer(
       survival.baselineDaily,
       survival.netSpentThisCycle,
       survival.remaining,
-      survival.cycleStart,
+      survival.budgetReset ? parseISO(survival.budgetReset.date) : survival.cycleStart,
       survival.endDate,
       now,
       dailyLimit,

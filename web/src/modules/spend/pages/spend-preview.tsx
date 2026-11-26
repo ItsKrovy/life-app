@@ -7,11 +7,10 @@ import { BalanceCalendar } from "../components/BalanceCalendar";
 import { BetTracker } from "../components/BetTracker";
 import { useAppData } from "../hooks/useFinance";
 import { survivalWithBillHold } from "../lib/bill-hold";
-import { DEFAULT_PAYDAY } from "../types";
 
 export function SpendPreviewPage() {
   const { data } = useAppData();
-  const { expenses, budget, revenue: revenueConfig, settings } = data;
+  const { expenses, budget, revenue, settings, bankTransactions } = data;
   const rawSubscriptions = useSyncExternalStore(
     subscriptionsStore.subscribe,
     subscriptionsStore.get,
@@ -19,8 +18,7 @@ export function SpendPreviewPage() {
   );
   const { data: subscriptions } = useEstimates(rawSubscriptions);
   const now = new Date();
-  const revenue = revenueConfig ?? { payday: DEFAULT_PAYDAY, entries: [] };
-  const survival = survivalWithBillHold(revenue, expenses, now, subscriptions);
+  const survival = survivalWithBillHold(data, now, subscriptions);
   const dailyLimit = survival.status === "active"
     ? Math.max(0, survival.dailySurvival)
     : Math.max(0, budget?.dailyLimit ?? 0);
@@ -38,6 +36,7 @@ export function SpendPreviewPage() {
       <SpendPreview
         expenses={expenses}
         revenue={revenue}
+        bankTransactions={bankTransactions}
         dailyLimit={dailyLimit}
         subscriptions={subscriptions}
         currency={settings?.currency ?? "MNT"}

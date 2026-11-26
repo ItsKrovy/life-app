@@ -8,12 +8,14 @@ import {
   startOfDay,
 } from 'date-fns'
 import type {
+  BankTransaction,
   Expense,
   RevenueConfig,
   RevenueEntry,
   SetupMode,
 } from '../types'
 import { isRecoveryIncome, isSavingsExpense } from '../types'
+import { compareBankTransactions } from './bank-ledger'
 import {
   absorbedSpend,
   paydayKeep,
@@ -180,6 +182,8 @@ export interface SurvivalSnapshot {
   /** Latest balance entry if any */
   entry: RevenueEntry | null
   cycleStart: Date | null
+  /** Income receipt that raised the opening balance of the live budget. */
+  budgetReset?: BankTransaction
   /** Inclusive last day the money must last. */
   endDate: Date | null
   /** @deprecated alias of endDate — kept so older call sites still type-check during edits */
@@ -195,7 +199,7 @@ export interface SurvivalSnapshot {
   balance: number
   /** @deprecated alias of balance */
   revenue: number
-  /** Budget progress has a floor of zero. */
+  /** Budget progress counts spending after a recovery credit reset. */
   spentThisCycle: number
   /** Signed spending after recovery credits, used to plan later spending. */
   netSpentThisCycle: number
@@ -205,7 +209,7 @@ export interface SurvivalSnapshot {
    * “You have at least X/day to survive until the end date.”
    */
   dailySurvival: number
-  /** Even split of the spendable pot: spendable ÷ cycleDays. */
+  /** Even split of the cycle's planning cash across cycleDays. */
   baselineDaily: number
   /** True when the end date has passed and no new balance was logged. */
   awaitingBalance: boolean
@@ -215,10 +219,7 @@ export interface SurvivalSnapshot {
   savePercent: number
   /** Percent of the recorded balance reserved for savings. */
   savingsReserved: number
-  /**
-   * Planning pot: balance after savings, self-tax, and payday keep.
-   * Remaining / leftover / daily math uses this.
-   */
+  /** Cycle budget for progress, adjusted for reserves and income resets. */
   spendable: number
   /** Cash to still have on the account at the end date. */
   paydayKeep: number
@@ -232,7 +233,6 @@ function emptySnapshot(
   const resolvedEnd =
     extras.endDate !== undefined ? extras.endDate : resolveEndDate(config, now)
   const balance = extras.balance ?? extras.revenue ?? 0
-  const netSpentThisCycle = extras.netSpentThisCycle ?? 0
   const awaiting = extras.awaitingBalance ?? extras.awaitingRevenue ?? false
   const saveThisMonth = extras.saveThisMonth ?? Boolean(config.saveThisMonth)
   const savePercent = extras.savePercent ?? resolveSavePercent(config)
@@ -253,14 +253,15 @@ function emptySnapshot(
     setupMode: extras.setupMode ?? config.setupMode,
     entry: extras.entry ?? null,
     cycleStart: extras.cycleStart ?? null,
+    budgetReset: extras.budgetReset,
     endDate: resolvedEnd,
     nextPayday: extras.nextPayday !== undefined ? extras.nextPayday : resolvedEnd,
     cycleDays: extras.cycleDays ?? 0,
     daysLeft: extras.daysLeft ?? 0,
     balance,
     revenue: extras.revenue ?? balance,
-    spentThisCycle: Math.max(0, netSpentThisCycle),
-    netSpentThisCycle,
+    spentThisCycle: extras.spentThisCycle ?? 0,
+    netSpentThisCycle: extras.netSpentThisCycle ?? 0,
     remaining: extras.remaining ?? 0,
     dailySurvival: extras.dailySurvival ?? 0,
     baselineDaily: extras.baselineDaily ?? 0,
@@ -289,11 +290,51 @@ function heldBillReserve(options?: { billReserve?: number }): number {
     : 0
 }
 
+function incomeBudgetReset(
+  entry: RevenueEntry,
+  config: RevenueConfig,
+  expenses: Expense[],
+  start: Date,
+  end: Date,
+  bankTransactions?: BankTransaction[],
+): BankTransaction | undefined {
+  if (!bankTransactions?.length || !Number.isFinite(start.getTime())) return undefined
+  const from = format(start, 'yyyy-MM-dd')
+  const through = format(end, 'yyyy-MM-dd')
+  const openedAt = new Date(entry.createdAt)
+  const hasOpeningTime = Math.abs(differenceInCalendarDays(openedAt, parseISO(entry.receivedOn))) <= 1
+  const receipts = bankTransactions.filter((row) => row.date >= from && row.date <= through &&
+    (!hasOpeningTime || row.date > entry.receivedOn || Date.parse(row.occurredAt) >= openedAt.getTime()) &&
+    (!config.countSpendAfter || row.occurredAt > config.countSpendAfter))
+    .sort(compareBankTransactions)
+  const first = receipts[0]
+  if (!first) return undefined
+
+  let opening = !config.countSpendAfter && Number.isFinite(entry.openingBalance) ? entry.openingBalance : undefined
+  if (opening === undefined) {
+    // Older cycles only stored the reconciled pot. Reconstruct the cash before
+    // the first receipt, including any earlier manually recorded outflow.
+    const manual = expenses.filter((e) => !e.smsKey &&
+      (e.date < first.date || (e.date === first.date && e.createdAt <= first.occurredAt)))
+    const manualOutflow = cashSpentInWindow(manual, config, start, parseISO(first.date))
+    opening = first.balance + (first.direction === 'expense' ? first.amount : -first.amount) + manualOutflow
+  }
+
+  let reset: BankTransaction | undefined
+  for (const receipt of receipts) {
+    if (receipt.direction === 'income' && Math.round(receipt.balance * 100) > Math.round(opening * 100)) {
+      reset = receipt
+      opening = receipt.balance
+    }
+  }
+  return reset
+}
+
 export function survivalSnapshot(
   config: RevenueConfig,
   expenses: Expense[],
   now = new Date(),
-  options?: { billReserve?: number },
+  options?: { billReserve?: number; bankTransactions?: BankTransaction[] },
 ): SurvivalSnapshot {
   const today = startOfDay(now)
   const setupMode =
@@ -325,30 +366,38 @@ export function survivalSnapshot(
     })
   }
 
+  const spendFrom = resolveSpendFrom(config, expenses, now)
+  const cycleDays = Math.max(1, daysInclusive(spendFrom, endDate))
+  const through = endDate < today ? endDate : today
+  const bankTransactions = options?.bankTransactions
+  const budgetReset = incomeBudgetReset(entry, config, expenses, spendFrom, through, bankTransactions)
+  const budgetStart = budgetReset ? parseISO(budgetReset.date) : spendFrom
+  const windowExpenses = liveWindowExpenses(expenses, config, budgetReset, bankTransactions)
+  const netSpentThisCycle = totalInRange(windowExpenses, budgetStart, through)
+  const spentThisCycle = Math.max(0, netSpentThisCycle)
+  const billReserve = heldBillReserve(options)
+  const planningPot = Math.max(0, planningAmount(entry.amount, config) - absorbedSpend(config) - billReserve)
+  const balance = budgetReset?.balance ?? entry.amount
+  const spendable = budgetReset ? Math.max(0, balance - paydayKeep(config) - billReserve) : planningPot
+  const cashSpent = cashSpentInWindow(expenses, config, spendFrom, through)
+  const remaining = planningPot - cashSpent
+
   if (endDate < today) {
-    const spendFrom = resolveSpendFrom(config, expenses, now)
-    const netSpentThisCycle = totalInRange(
-      liveWindowExpenses(expenses, config),
-      spendFrom,
-      endDate,
-    )
-    const spendable = Math.max(
-      0,
-      planningAmount(entry.amount, config) - absorbedSpend(config) - heldBillReserve(options),
-    )
     return emptySnapshot(config, now, {
       status: 'awaiting_balance',
       setupMode: 'balance',
       entry,
       cycleStart: spendFrom,
+      budgetReset,
       endDate,
       nextPayday: endDate,
-      cycleDays: Math.max(1, daysInclusive(spendFrom, endDate)),
+      cycleDays,
       daysLeft: 0,
-      balance: entry.amount,
-      revenue: entry.amount,
+      balance,
+      revenue: balance,
+      spentThisCycle,
       netSpentThisCycle,
-      remaining: spendable - cashSpentInWindow(expenses, config, spendFrom, endDate),
+      remaining,
       awaitingBalance: true,
       awaitingRevenue: true,
       spendable,
@@ -356,23 +405,14 @@ export function survivalSnapshot(
     })
   }
 
-  const spendFrom = resolveSpendFrom(config, expenses, now)
   const daysLeft = Math.max(1, daysInclusive(today, endDate))
-  const cycleDays = Math.max(1, daysInclusive(spendFrom, endDate))
-  const windowExpenses = liveWindowExpenses(expenses, config)
-  const netSpentThisCycle = totalInRange(windowExpenses, spendFrom, today)
-  const spendable = Math.max(
-    0,
-    planningAmount(entry.amount, config) - absorbedSpend(config) - heldBillReserve(options),
-  )
-  const cashSpent = cashSpentInWindow(expenses, config, spendFrom, today)
-  const remaining = spendable - cashSpent
   const dailySurvival = remaining / daysLeft
   // Bank reconciliation builds the gross pot from remaining cash plus past debits.
   // Remove the reimbursed portion of those debits from the plan and keep any surplus in cash.
-  const recoveryIncome = -totalInRange(windowExpenses.filter(isRecoveryIncome), spendFrom, today)
+  const recoveryIncome = -totalInRange(windowExpenses.filter(isRecoveryIncome), budgetStart, today)
   const reimbursedCash = Math.min(recoveryIncome, Math.max(0, cashSpent))
-  const baselineDaily = Math.max(0, spendable - reimbursedCash) / cycleDays
+  const baselinePot = budgetReset ? spendable : Math.max(0, spendable - reimbursedCash)
+  const baselineDaily = baselinePot / Math.max(1, daysInclusive(budgetStart, endDate))
   const saveThisMonth = Boolean(config.saveThisMonth)
   const savePercent = resolveSavePercent(config)
   const reserved = savingsReserve(entry.amount, config)
@@ -383,13 +423,14 @@ export function survivalSnapshot(
     setupMode: 'balance',
     entry,
     cycleStart: spendFrom,
+    budgetReset,
     endDate,
     nextPayday: endDate,
     cycleDays,
     daysLeft,
-    balance: entry.amount,
-    revenue: entry.amount,
-    spentThisCycle: Math.max(0, netSpentThisCycle),
+    balance,
+    revenue: balance,
+    spentThisCycle,
     netSpentThisCycle,
     remaining,
     dailySurvival,
@@ -459,14 +500,15 @@ export function withEndDate(config: RevenueConfig, endDate: string): RevenueConf
 
 export function withNewRevenueEntry(
   config: RevenueConfig,
-  input: { amount: number; receivedOn: string; income?: number },
+  input: { amount: number; receivedOn: string; createdAt: string; openingBalance?: number; income?: number },
 ): RevenueConfig {
   const { income } = input
   const entry: RevenueEntry = {
     id: crypto.randomUUID(),
     amount: input.amount,
+    openingBalance: input.openingBalance ?? input.amount,
     receivedOn: input.receivedOn,
-    createdAt: new Date().toISOString(),
+    createdAt: input.createdAt,
     ...(income !== undefined && Number.isFinite(income) && income >= 0
       ? { income: Math.round(income * 100) / 100 }
       : {}),

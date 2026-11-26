@@ -15,6 +15,8 @@ export type NewBalanceInput = {
   income?: number
   endDate: string
   receivedOn?: string
+  createdAt?: string
+  openingBalance?: number
   saveThisMonth: boolean
   loan?: { amount: number; dueDate: string; note?: string }
   now?: Date
@@ -128,7 +130,7 @@ export function applyNewBalance(data: AppData, input: NewBalanceInput): AppData 
       savePercent,
       paydayKeep: paydayKeep(data.revenue) || undefined,
     },
-    { amount: input.amount, income: input.income, receivedOn },
+    { amount: input.amount, income: input.income, receivedOn, createdAt: input.createdAt ?? now.toISOString(), openingBalance: input.openingBalance },
   )
 
   const entry = latestRevenue(revenue)
