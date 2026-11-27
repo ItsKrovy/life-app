@@ -15,31 +15,31 @@ object Copy {
     }
 
     fun leftoverHint(spend: SpendSnapshot): String {
-        if (spend.muteWarnings || spend.leftover == null) return "Set a new current balance"
+        if (spend.muteWarnings || spend.leftover == null) return "Одоогийн үлдэгдлээ шинэчилнэ үү"
         val advice = spend.wishes.advice
         val leftover = spend.leftover
         val can = spend.canSpend ?: leftover.amount
         return when {
-            advice?.leftoverCovers == true -> "Covers ${advice.name}"
-            advice?.daysToCover != null -> "${Money.format(advice.stillNeeded, spend.currency)} more · ~${pluralDays(advice.daysToCover)}"
-            advice != null && advice.stillNeeded > 0 -> "${Money.format(advice.stillNeeded, spend.currency)} more"
+            advice?.leftoverCovers == true -> "${advice.name}-ийг хамардаг"
+            advice?.daysToCover != null -> "${Money.format(advice.stillNeeded, spend.currency)} илүү · ~${pluralDays(advice.daysToCover)}"
+            advice != null && advice.stillNeeded > 0 -> "${Money.format(advice.stillNeeded, spend.currency)} илүү"
             can > 0 && leftover.expected > 0 ->
-                "${Money.format(leftover.spent, spend.currency)} of ${Money.format(leftover.expected, spend.currency)} planned"
-            leftover.daysElapsed > 0 && leftover.spent > leftover.expected -> "Over planned pace"
-            else -> "On planned pace"
+                "${Money.format(leftover.spent, spend.currency)}-ийн ${Money.format(leftover.expected, spend.currency)} төлөвлөсөн"
+            leftover.daysElapsed > 0 && leftover.spent > leftover.expected -> "Зорилгоос хэтэрсэн хурд"
+            else -> "Зорилгосон хурдтайгаар"
         }
     }
 
     fun todayHint(spend: SpendSnapshot): String {
         val currency = spend.currency
         return when {
-            spend.muteWarnings -> "Set a new current balance"
-            !spend.hasHardLimit -> "No daily limit"
-            spend.todayTotal == 0.0 -> "Survive on ${Money.format(spend.dailyLimit, currency)}"
-            spend.todayTotal > spend.dailyLimit && spend.todayCovered -> "Over today — leftover covers it"
+            spend.muteWarnings -> "Одоогийн үлдэгдлээ шинэчилнэ үү"
+            !spend.hasHardLimit -> "Өдрийн хязгааргүй"
+            spend.todayTotal == 0.0 -> "${Money.format(spend.dailyLimit, currency)} дээр амьд үлдэх"
+            spend.todayTotal > spend.dailyLimit && spend.todayCovered -> "Өнөөдрийн хэтрэлтийг илүүдэл нөхнө"
             spend.todayTotal > spend.dailyLimit ->
-                "${Money.format(spend.todayTotal - spend.dailyLimit, currency)} over"
-            else -> "${Money.format(spend.dailyLimit - spend.todayTotal, currency)} left today"
+                "${Money.format(spend.todayTotal - spend.dailyLimit, currency)} давсан"
+            else -> "${Money.format(spend.dailyLimit - spend.todayTotal, currency)} өнөөдөр явсан"
         }
     }
 
@@ -52,7 +52,7 @@ object Copy {
     }
 
     fun surviveLabel(spend: SpendSnapshot): String =
-        if (spend.survival.status == "active") "Survive on" else "Daily average"
+        if (spend.survival.status == "active") "Өдөрт зарцуулж болох дүн" else "Өдрийн дундаж"
 
     fun surviveValue(spend: SpendSnapshot): String {
         val currency = spend.currency
@@ -65,7 +65,7 @@ object Copy {
 
     fun surviveHint(spend: SpendSnapshot): String? = when {
         spend.survival.status == "active" ->
-            "Remaining ÷ ${spend.survival.daysLeft} day${if (spend.survival.daysLeft == 1) "" else "s"}"
+            "үлдсэн ÷ ${spend.survival.daysLeft} өдөр${if (spend.survival.daysLeft == 1) "" else "s"}"
         spend.pace.days == 0 -> null
         else -> pluralDays(spend.pace.days)
     }
@@ -80,42 +80,42 @@ object Copy {
     }
 
     fun survivalTitle(s: Survival, currency: String): String = when (s.status) {
-        "awaiting_balance" -> "End date has passed"
-        "no_setup" -> "How do you want to budget?"
-        "daily_only" -> "Default daily amount"
+        "awaiting_balance" -> "Дуусах огноо өнгөрсөн"
+        "no_setup" -> "Та төсвийг хэрхэн гаргахыг хүсч байна уу?"
+        "daily_only" -> "Өдөр тутмын дутуу хэмжээ"
         else -> if (s.remaining <= 0) {
-            "Cycle budget depleted"
+            "Цувралын төсөв дууссан"
         } else {
-            "At least ${Money.format(kotlin.math.max(0.0, s.dailySurvival), currency)}/day to survive"
+            "Өдөрт дор хаяж ${Money.format(kotlin.math.max(0.0, s.dailySurvival), currency)} амьд үлдэх"
         }
     }
 
     fun survivalSub(s: Survival, currency: String): String = when (s.status) {
         "awaiting_balance" -> buildString {
-            append("Ended")
+            append("Дууссан")
             s.endDate?.let { append(" ").append(formatDay(it)) }
-            append(". Set a new current balance on the web hub.")
+            append(". Веб хаб дээр шинэ өнөөгийн тэнцвэрт байдлыг тогтооно.")
         }
-        "no_setup" -> "Current balance + end date, or a default daily amount — set it on the web hub."
-        "daily_only" -> "Daily limit only."
+        "no_setup" -> "Одоогийн үлдэгдэл + эцсийн өдөр эсвэл өдөр тутмын дутуу хэмжээг вэб төв дээр тохируулна уу."
+        "daily_only" -> "Зөвхөн өдрийн хязгаарлалт."
         else -> if (s.remaining <= 0) {
-            "You've spent ${Money.format(s.spentThisCycle, currency)} of ${Money.format(s.spendable, currency)}" +
+            "Та ${Money.format(s.spentThisCycle, currency)}-ийн ${Money.format(s.spendable, currency)}-ийг зарцуулсан" +
                 (if (s.saveThisMonth) " spendable" else "") +
                 (s.endDate?.let { " — end date ${formatDay(it)}" } ?: "") + "."
         } else {
-            "${Money.format(s.remaining, currency)} left of ${Money.format(s.spendable, currency)}" +
+            "${Money.format(s.remaining, currency)} ${Money.format(s.spendable, currency)}-ээс зүүн талд" +
                 (if (s.saveThisMonth) " spendable" else "") +
-                " · ${pluralDays(s.daysLeft)} until ${s.endDate?.let { formatDay(it) } ?: "the end date"}"
+                " · ${pluralDays(s.daysLeft)} хүртэл ${s.endDate?.let { formatDay(it) } ?: "the end date"}"
         }
     }
 
     fun loanTitle(advice: LoanAdvice): String {
-        val name = advice.note.trim().ifEmpty { "Loan payment" }
+        val name = advice.note.trim().ifEmpty { "Зээлийн төлөлт" }
         return when {
-            advice.urgency == "overdue" -> "$name is ${pluralDays(kotlin.math.abs(advice.daysUntil))} overdue"
-            advice.urgency == "today" -> "$name is due today"
-            advice.daysUntil == 1 -> "$name is due tomorrow"
-            else -> "$name is due in ${pluralDays(advice.daysUntil)}"
+            advice.urgency == "overdue" -> "${name} бол ${pluralDays(kotlin.math.abs(advice.daysUntil))} хугацаа өнгөрч байна"
+            advice.urgency == "today" -> "${name} өнөөдөр гарах ёстой"
+            advice.daysUntil == 1 -> "${name} маргааш болно"
+            else -> "${name} нь ${pluralDays(advice.daysUntil)}-д төлөх ёстой"
         }
     }
 
@@ -125,20 +125,20 @@ object Copy {
         val setAside = Money.format(advice.dailySetAside, currency)
         return when {
             advice.urgency == "overdue" ->
-                "Pay $amount as soon as you can. Spend as little as possible until it's cleared."
+                "${amount}-ийг аль болох хурдан төлнө үү. Энэ нь цэвэрлэгдэх хүртэл аль болох бага зарцуул."
             advice.leftoverCovers && advice.leftover != null ->
-                "Your leftover ${Money.format(advice.leftover, currency)} already covers this $amount payment — no need to cut spending."
+                "Таны үлдсэн ${Money.format(advice.leftover, currency)} нь энэ ${amount} төлбөрийг аль хэдийн хамарсан - зардал буурах шаардлагагүй."
             advice.urgency == "today" ->
-                "Set aside $amount today if you can so you can pay it off."
+                "Хэрэв боломжтой бол өнөөдөр ${amount}-ийг нөөцлөөрэй."
             advice.suggestedDaily != null -> {
                 val paceHint = if (advice.suggestedDaily <= 0) {
-                    "Spend as little as you can for the next ${pluralDays(advice.daysLeft)} to pay this off — about $setAside less per day than usual so you have $amount by $due."
+                    "Үүнийг төлөхын тулд дараагийн ${pluralDays(advice.daysLeft)}-д аль болох бага зарцуул - өдөрт ердийнхээс ${setAside}-ийн талаар бага зарцуул, ингэснээр та ${amount}-ийн ${due}-ийг олж авах болно."
                 } else {
-                    "You can spend less for the next ${pluralDays(advice.daysLeft)} to pay this off — about ${Money.format(advice.suggestedDaily, currency)}/day (set aside $setAside/day) so you have $amount by $due."
+                    "Та дараагийн ${pluralDays(advice.daysLeft)}-д үүнийг төлөхөд бага зарцуулж болно - өдөрт ойролцоогоор ${Money.format(advice.suggestedDaily, currency)} (Өдөрт ${setAside}-г орхиод) тиймээс та ${amount}-ийг ${due}-ээр авах болно."
                 }
                 paceHint
             }
-            else -> "Set aside about $setAside/day for the next ${pluralDays(advice.daysLeft)} to pay $amount on $due."
+            else -> "Дараагийн ${pluralDays(advice.daysLeft)}-д ${amount}-ийг ${due} дээр төлөхөөр өдөрт ойролцоогоор ${setAside} зарцуулна уу."
         }
     }
 
@@ -154,13 +154,13 @@ object Copy {
         val saved = advice.leftover?.let { Money.format(it, currency) }
         val needed = if (advice.stillNeeded > 0) Money.format(advice.stillNeeded, currency) else null
         return when {
-            advice.leftoverCovers && saved != null -> "$saved leftover covers $name."
+            advice.leftoverCovers && saved != null -> "${saved} үлдэгдэл нь ${name}-ийг хамардаг."
             saved != null && needed != null && advice.daysToCover != null ->
-                "$saved of $amount toward $name. $needed more — about ${pluralDays(advice.daysToCover)}."
+                "${amount}-ийн ${saved} нь ${name} руу чиглэсэн. ${needed} ${pluralDays(advice.daysToCover)}-ийн талаар илүү дэлгэрэнгүй."
             needed != null && advice.daysToCover != null ->
                 "$name needs $amount — about ${pluralDays(advice.daysToCover)}."
-            saved != null && needed != null -> "$saved of $amount toward $name. $needed more."
-            else -> "$name needs $amount."
+            saved != null && needed != null -> "${amount}-ийн ${saved} нь ${name} руу чиглэсэн. ${needed} илүү."
+            else -> "${name}-д ${amount} хэрэгтэй."
         }
     }
 
@@ -169,22 +169,22 @@ object Copy {
         if (spend.needsSetup) {
             return PaceBannerCopy(
                 Tone.Neutral,
-                "No daily limit yet",
-                "Set a current balance + end date, or a default daily amount.",
+                "Өдрийн хязгаар тогтоогоогүй",
+                "Одоогийн үлдэгдэл + эцсийн өдөр эсвэл өдөр тутмын дутуу хэмжээг тогтооно.",
             )
         }
         if (spend.muteWarnings) {
             return PaceBannerCopy(
                 Tone.Neutral,
-                "Recovery warnings paused",
-                "End date has passed. Set a new current balance and end date.",
+                "Арилжааны анхааруулга зогсоогджээ",
+                "Төгсөх хугацаа өнгөрчээ. Шинэ одоогийн тэнцвэр, төгсөх өдрийг тохируулах.",
             )
         }
         if (spend.survival.status == "active" && spend.dailyLimit <= 0) {
             return PaceBannerCopy(
                 Tone.Bad,
-                "No spendable balance left",
-                "Your survive-on budget is depleted. Update your balance when more money arrives.",
+                "зарцуулах үлдэгдэл үлдээгүй",
+                "Таны амьд үлдэх төсөв дууссан. Илүү мөнгө ирэхэд үлдэгдлээ шинэчлээрэй.",
             )
         }
         val pace = spend.pace
@@ -209,39 +209,40 @@ object Copy {
         if (overToday && covered) {
             val prior = kotlin.math.max(0, windowDays - 1)
             val avg = if (windowDays > 0) windowSpent / windowDays else today
-            val extra = if (prior > 0) ", but you spent little or nothing across the previous ${pluralDays(prior)}" else ""
-            val left = if (leftoverAmt > 0) " · ${Money.format(leftoverAmt, currency)} leftover" else ""
+            val extra = if (prior > 0) " Өмнөх $prior хоногт бага зарцуулсан." else ""
+            val left = if (leftoverAmt > 0) " Илүүдэл ${Money.format(leftoverAmt, currency)}." else ""
             return PaceBannerCopy(
                 Tone.Warn,
-                "You spent over the survive-on budget, but quieter days cover it",
-                "Today is ${Money.format(today - limit, currency)} over the ${Money.format(limit, currency)} cap$extra. Average is still ${Money.format(avg, currency)}/day$left.",
+                "Өнөөдрийн хэтрэлтийг өмнөх өдрүүдийн илүүдэл нөхөж байна",
+                "Өнөөдөр ${Money.format(limit, currency)}-ийн төсвөөс ${Money.format(today - limit, currency)}-өөр хэтэрсэн.$extra Дундаж нь өдөрт ${Money.format(avg, currency)}.$left",
             )
         }
         if (overallRecover > 0) {
             val cashLimited = overallRecover > recoveryDaysForOver(spendingDeficit, plan)
             val horizon = if (spend.survival.status == "active" && overallRecover >= spend.survival.daysLeft) {
-                " Recovery extends beyond this balance window."
+                " Төсвөө нөхөх хугацаа энэ мөчлөгөөс хэтэрнэ."
             } else ""
+            val zero = Money.format(0.0, currency)
             return PaceBannerCopy(
                 if (overToday) Tone.Bad else Tone.Warn,
-                if (cashLimited) "Need ${pluralDays(overallRecover)} at ${Money.format(0.0, currency)} to cover the remaining plan"
-                else "Average is ${Money.format(average, currency)}/day — need ${pluralDays(overallRecover)} at ${Money.format(0.0, currency)} to recover",
-                if (cashLimited) "Cash is ${Money.format(cashDeficit, currency)} short of funding future days at the ${Money.format(plan, currency)}/day plan. Assumes no further spending; waiting does not add money.$horizon"
-                else "${Money.format(windowSpent, currency)} over ${pluralDays(windowDays)} · ${Money.format(deficit, currency)} above the ${Money.format(plan, currency)}/day plan. Assumes no further spending.$horizon",
+                if (cashLimited) "Үлдсэн өдрүүдийн төсвийг хангахад ${pluralDays(overallRecover)} $zero зарцуулах шаардлагатай"
+                else "Дундаж ${Money.format(average, currency)}/өдөр · Төсвөө нөхөхөд ${pluralDays(overallRecover)} $zero зарцуулах шаардлагатай",
+                if (cashLimited) "Өдөрт ${Money.format(plan, currency)} зарцуулах төлөвлөгөөг хангахад ${Money.format(cashDeficit, currency)} дутуу. Тооцоонд нэмэлт зарлага ороогүй. Хүлээснээр үлдэгдэл нэмэгдэхгүй.$horizon"
+                else "$windowDays хоногт ${Money.format(windowSpent, currency)} зарцуулсан. Энэ нь ${Money.format(plan, currency)}/өдрийн төсвөөс ${Money.format(deficit, currency)}-өөр их. Тооцоонд нэмэлт зарлага ороогүй.$horizon",
             )
         }
         if (underPace) {
             val headroom = plan - average
-            val liveOver = if (overToday) " Today is ${Money.format(today - limit, currency)} above the live survive-on budget." else ""
+            val liveOver = if (overToday) " Өнөөдрийн зарлага төсвөөс ${Money.format(today - limit, currency)}-өөр хэтэрсэн." else ""
             return PaceBannerCopy(
                 if (overToday) Tone.Warn else Tone.Good,
-                "You're averaging ${Money.format(average, currency)}/day",
-                "${Money.format(headroom, currency)} under ${Money.format(plan, currency)}/day plan over ${pluralDays(windowDays)}.$liveOver",
+                "Өдрийн дундаж зарлага ${Money.format(average, currency)}",
+                "$windowDays хоногийн дундаж зарлага ${Money.format(plan, currency)}/өдрийн төсвөөс ${Money.format(headroom, currency)}-өөр бага.$liveOver",
             )
         }
         return PaceBannerCopy(
             Tone.Neutral,
-            if (limit > 0) "Survive on: ${Money.format(limit, currency)}" else "Survive on: not set",
+            if (limit > 0) "Өдөрт зарцуулж болох дүн: ${Money.format(limit, currency)}" else "Өдрийн төсөв тохируулаагүй",
             "",
         )
     }

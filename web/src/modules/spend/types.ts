@@ -276,15 +276,15 @@ export function isTrackingEnabled(
 }
 
 export const CATEGORIES: Category[] = [
-  { id: 'food', label: 'Food & Drink', emoji: '🍔', color: '#f97316' },
-  { id: 'transport', label: 'Transport', emoji: '🚗', color: '#3b82f6' },
-  { id: 'shopping', label: 'Shopping', emoji: '🛍️', color: '#ec4899' },
-  { id: 'bills', label: 'Bills', emoji: '📄', color: '#8b5cf6' },
-  { id: 'entertainment', label: 'Fun', emoji: '🎬', color: '#14b8a6' },
-  { id: 'health', label: 'Health', emoji: '💊', color: '#ef4444' },
-  { id: 'savings', label: 'Savings', emoji: '🏦', color: '#22c55e' },
-  { id: 'self_tax', label: 'Self-tax', emoji: '⚡', color: '#f59e0b' },
-  { id: 'other', label: 'Other', emoji: '📦', color: '#64748b' },
+  { id: 'food', label: 'Хоол, ундаа', emoji: '🍔', color: '#f97316' },
+  { id: 'transport', label: 'Унаа', emoji: '🚗', color: '#3b82f6' },
+  { id: 'shopping', label: 'Худалдан авалт', emoji: '🛍️', color: '#ec4899' },
+  { id: 'bills', label: 'Төлбөрүүд', emoji: '📄', color: '#8b5cf6' },
+  { id: 'entertainment', label: 'Үзвэр, зугаа', emoji: '🎬', color: '#14b8a6' },
+  { id: 'health', label: 'Эрүүл мэнд', emoji: '💊', color: '#ef4444' },
+  { id: 'savings', label: 'Хадгаламж', emoji: '🏦', color: '#22c55e' },
+  { id: 'self_tax', label: 'Өөрийн хуримтлал', emoji: '⚡', color: '#f59e0b' },
+  { id: 'other', label: 'Бусад', emoji: '📦', color: '#64748b' },
 ]
 
 /** Categories for purchases. Transfer categories are reserved for bank and historical rows. */

@@ -2,7 +2,7 @@ import { defaultPractice, normalizePractice, type PracticeSheet } from "./practi
 
 export const PRACTICE_LOCAL_KEY = "life:korean-practice-v1";
 const LEGACY_GRADES_KEY = "life:korean-grades-v1";
-const storageError = "Browser storage is unavailable. Keep this tab open or copy your answers.";
+const storageError = "Хөтчийн хадгалалт ажиллахгүй байна. Хуудсаа нээлттэй байлгах эсвэл хариултаа хуулж аваарай.";
 type PracticeSnapshot = { sheet: PracticeSheet; error: string | null; ready: boolean };
 type PracticeStorage = Pick<Storage, "getItem" | "setItem">;
 

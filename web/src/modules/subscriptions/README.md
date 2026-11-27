@@ -1,125 +1,46 @@
-# Bills & subscriptions
+# Санамж бичиг болон захиалга
 
-Web module at `/subscriptions`, registered in the hub. Owns `subscriptions/data.json` via `createModuleStore` and the `life:subscriptions-v1` local cache; cloud/local conflicts use the shared copy chooser.
+`/subscriptions`-д бүртгэлтэй вэб модуль. `subscriptions/data.json`-ийг `createModuleStore` болон `life:subscriptions-v1`-ийн орон нутгийн кешээр дамжуулан эзэмшдэг; үүл / орон нутгийн зөрчил нь хуваалцсан хуулбар сонгогчийг ашигладаг.
 
-Monthly and yearly bills retain their original billing day through shorter months. Recording a payment advances exactly one cycle so overdue cycles are not silently skipped. Actual payments preserve a name and amount snapshot. Only the latest payment with an unchanged resulting due date can be undone. Deleting a bill preserves history. Pausing retains the unpaid due date and excludes the bill from projections. Autopay is informational. Essential payments record a Spend expense outside the daily limit. Other payments do not create a second expense.
+Сарын болон жилийн төлбөрүүд богино хугацаанд анхны төлбөр тооцооны өдрийг нь хадгалдаг. Төлбөрийг бүртгэх нь яг нэг циклээр урагшлах тул хугацаа нь хэтэрсэн циклүүдийг чимээгүй орхихгүй. Бодит төлбөрүүд нэр, хэмжээний дүрслэлийг хадгалдаг. Үр дүнгийн хугацаа нь өөрчлөгдөөгүй хамгийн сүүлийн төлбөрийг л буцааж болно. Төлбөрийг устгах нь түүхийг хадгалдаг. Тогтсон хугацаа нь төлбөргүй хугацааг хадгалдаг бөгөөд төслийг таамаглалгаас хасалдаг. Авто төлбөр нь мэдээллийн шинж чанартай байдаг. Үндсэн төлбөрүүд нь өдөр тутмын хязгаараас гадуур зарцуулах зардлыг бүртгэдэг. Бусад төлбөрүүд нь хоёр дахь зардлыг үүсгэхгүй.
 
-Run recurrence and payment tests: `npx tsx --test src/modules/subscriptions/lib/calc.test.ts`.
+Дахин давтагдах болон төлбөрийн туршилтыг хий: `npx tsx --test src/modules/subscriptions/lib/calc.test.ts`.
 
-## Temporary discounts
+## Түр зуурын хөнгөлөлт
 
-The bill editor supports a percentage sale with a start date and duration in
-calendar months, or a custom date when full price resumes. A 30% discount for
-one month starting November 9 applies to due dates from November 9 through
-December 8; December 9 uses the original price. Month ends clamp to the last
-day of shorter months. The original amount is always retained.
+Төлбөрийн редактор нь календарь сарын эхлэх өдөр, үргэлжлэх хугацаатай хувь хэмжээний борлуулалтыг дэмждэг эсвэл бүрэн үнийг дахин эхлүүлэх тохируулсан өдрийг дэмждэг. 11-р сарын 9-нээс эхлэн нэг сарын турш 30% хөнгөлөлт 11-р сарын 9-нээс 12-р сарын 8-ныг хүртэлх хугацаагаар хэрэглэгддэг; 12-р сарын 9 нь анхны үнийг ашигладаг. Сарын төгсгөл нь богино сарын сүүлчийн өдөр хүртэлх хугацаатай байдаг. Анхны хэмжээг үргэлж хадгална.
 
-Discounts are stored with the bill in `subscriptions/data.json` and use the
-existing document synchronization path. Pricing is determined by each unpaid
-occurrence's due date, so overdue sale occurrences keep their correct price and
-future occurrences restore full price without a scheduled write or polling.
-Discounts apply in the source currency, rounded to cents before FX conversion.
-Payment history retains actual amounts and the discounted conversion receipt;
-undo restores the occurrence and its applicable discount.
+Хямдралтыг `subscriptions/data.json`-д хуулийн төсөлтэй хамт хадгалдаг бөгөөд байгаа баримт бичгийн синхронизацийн замыг ашигладаг. Үнийг төлбөргүй болсон үйл явдлын хугацаагаар тодорхойлдог тул хугацаа өнгөрч байгаа борлуулалтын үйл явдлууд нь зөв үнийг нь хадгалж, ирээдүйн үйл явдлууд нь төлөвлөсөн бичилт эсвэл санал асуулга явуулалтгүйгээр бүрэн үнийг нь сэргээдэг. Хямдралтыг гадаад валютын хөрвүүлэлтийн өмнө эх валютад, центэд тойруулдаг. Төлбөрийн түүх нь бодит хэмжээ болон хөнгөлөлттэй хөрвүүлэлтийн хүлээн авахуултыг хадгалдаг; буцаах нь үйл явдлыг болон түүний зохих хөнгөлөлтийг сэргээдэг.
 
-Budget holds, SMS matching, financial reports and mobile snapshots share the
-same calculation. Android reminders receive base and discounted MNT estimates
-plus the validity dates, allowing cached future reminders to restore full price.
-Compact Pusher events remain unchanged; document events refresh the full snapshot.
+Төсөв хадгалалт, SMS нийцүүлэлт, санхүүгийн тайлан болон гар утасны дүрсүүд нь ижил тооцооллыг хуваалцдаг. Android сануулга нь үндсэн болон хөнгөлөлттэй MNT тооцоо болон хүчин төгөлдөр байдлын өдрүүдийг хүлээн авдаг бөгөөд энэ нь хадгалалттай ирээдүйн сануулгануудыг бүрэн үнийг сэргээх боломжийг олгодог. Ногоон Pusher үйл явдлууд өөрчлөгдөөгүй хэвээр байна; баримт бичгийн үйл явдлууд нь бүрэн дүрсийг сэргээдэг.
 
-## Electricity SMS balances
+## Цахилгаан SMS тэнцвэр
 
-Link an active monthly MNT bill using **Electricity account code**. Authenticated
-SMS uploads from `137004` parse `KOD: <code>,uldegdel: <amount>MNT baina.` or
-`tulburiin uldegdelgui baina.`. Positive balances update the matching unpaid
-month's amount without recording payment; zero-balance replies preserve the
-estimate. Original receive timestamps deduplicate retries and reject older
-observations. Paid or different months are never repriced by delayed replies.
-The existing subscriptions document invalidations refresh web, Android, and desktop.
+**Цахилгааны дансны код** ашиглан идэвхтэй сарын MNT төлбөрийг холбоно. `137004`-ээс `KOD: <code>,uldegdel: <amount>MNT baina.` эсвэл `tulburiin uldegdelgui baina.`-ээс баталгаажуулсан SMS татаж авах. Эерэг тэнцвэр төлбөрийг бүртгэхгүйгээр нийцсэн төлбөргүй сарын хэмжээг шинэчлэнэ; нөлөөний тэнцвэртэй хариу нь тооцоог хадгална. Анхны цагийн тамгыг хүлээн авна, давтагдсан туршилтуудыг арилгаж, хуучин ажиглалтуудыг үгүйсгэдэг. Төлбөртэй эсвэл өөр саруудыг хойшлуулсан хариугаар хэзээ ч дахин үнэлдэггүй. Байнгын захиалгын баримт бичгийн хүчингүйтлэгүүд вэб, Android болон ширээний хэсгийг шинэчлэнэ.
 
 See [MacroDroid setup](../../../docs/electricity-sms-macrodroid.md) for the daily
 request, receive, and offline upload retry macros. Run electricity tests with
 `node --import tsx --test src/modules/subscriptions/lib/electricity.test.ts`.
 
-## Occurrence and arrears rules
+## Үргэлжлэх болон хойшлогдох дүрэм
 
-The saved `nextDue` is the oldest unpaid occurrence. Every recurrence from that
-date remains payable until recorded as paid; there is no inferred debt before
-that cursor and no automatic forgiveness when today passes a deadline. One
-confirmed payment settles exactly one occurrence (the actual amount can differ
-from the estimate; partial-payment tracking is not supported). Its identity is
-`JSON.stringify([billId, dueDate])`, shared by payments and reservations. Legacy
-payments derive that identity from their existing fields. Retained payments are
-excluded from projections even if a stale schedule cursor still points to them.
-Undo restores only the most recent unchanged occurrence.
+Сахиулагдсан `nextDue` бол хамгийн эртний төлбөргүй тохиолдол юм. Тухайн өдрөөс эхлэн давтагдах бүртгэл бүр төлөгдсөн гэж бүртгэгдэх хүртэл төлбөртэй хэвээр байна; тухайн курсорын өмнө ямар ч зээл байхгүй бөгөөд өнөөдөр хугацаа өнгөрөхөд автомат уучлалт байхгүй. Нэг баталгаажуулсан төлбөр нь яг нэг тохиолдлыг шийдвэрлэдэг (бодит хэмжээ нь тооцооноос ялгаатай байж болно; хэсэгчилсэн төлбөрийн хяналтыг дэмжихгүй). Түүний шинж нь төлбөр, захиалгаар хуваарилагдсан `JSON.stringify([billId, dueDate])` юм. Өргөдлийн төлбөрүүд нь тухайн шинж чанарыг одоо байгаа талбараас нь гаргаж авдаг. Сахиулагдсан төлбөрүүд нь хуучирсан хуваарийн курсор нь тэдгээрийг зааж байгаа ч гэсэн таамаглалгаас хасагдсан байдаг. Undo нь зөвхөн хамгийн сүүлийн үеийн өөрчлөгдөөгүй тохиолдлыг сэргээдэг.
 
-There is no per-occurrence skip/cancel operation: no missing record is treated
-as a skip. Pause retains the cursor and temporarily excludes the schedule;
-resume brings its unpaid recurrences back. Explicitly editing the due date
-resets the schedule cursor, and deleting a bill removes its projected schedule
-while retaining payments. Neither action creates a payment. These remain
-explicit user actions, never automatic arrears cleanup.
+Нэг тохиолдлоор унах/буцаах үйлдэл байхгүй: ямар ч алга болсон бүртгэлийг унах гэж үздэггүй. Санал зогсоох нь курсорыг хадгалж үлдэж, хуваарийг түр хугацаагаар хасдаг; дахин эхлүүлэх нь төлбөргүй давтагдах явдлуудыг буцааж авдаг. Төгсөх хугацааг тодорхой өөрчлөх нь хуваарийн курсорыг буцааж, төлбөрөө устгах нь тооцоолсон хуваарийг нь устгадаг бөгөөд төлбөрөө хадгалж үлддэг. Аль ч үйлдэл нь төлбөр үүсгэхгүй. Эдгээр нь хэрэглэгчийн тодорхой үйлдэл хэвээр үлддэг бөгөөд хэзээ ч буцалтгүй төлбөрийг автоматаар цэвэрлэхгүй.
 
-Totals, reservations, and server mobile advice use the same unpaid occurrence
-expansion. Automatic commitments include every overdue occurrence and every one
-due through ten days ahead, capped at the active cycle end, except essentials a priced Reserved Fund already
-holds; a manual hold adds the current occurrence once. Due-soon
-totals include arrears and are unknown when any included FX estimate is missing.
-Month-end and leap-day anchors, including custom service periods, advance from
-the original day rather than a clamped February date.
+Нийт дүн, захиалга, серверийн гар утасны зөвлөгөө нь мөн адил төлбөргүй тохиолдлын өргөтгөлийг ашигладаг. Автомат үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт үүрэгт
 
-Recovery first clears any existing overspending deficit, then funds commitments
-in due-date order. It uses only the recorded active balance, capped by remaining
-cash and the days after today through the cycle end (inclusive). It cannot
-borrow a later cycle's income. An absent daily plan or funding window means
-unknown recovery; an already missed unfunded deadline is a known failure.
-Estimates assume a constant daily plan and no additional discretionary spending.
-Android displays the server result for every commitment and never reconstructs
-coverage calculations locally.
+Нөхөн сэргээлт нь эхлээд одоо байгаа хэт их зарцуулалтын дутагдлыг арилгаж, дараа нь хүлээлгэлийг хугацааны дараагаар санхүүжүүлдэг. Энэ нь зөвхөн үлдсэн бэлэн мөнгө болон өнөөдрийн дараах өдрүүдээр дүүрэн тэмдэглэгдсэн идэвхтэй тэнцлийг ашигладаг. Энэ нь дараагийн циклийн орлогыг зээлж чадахгүй. Өдөр тутмын төлөвлөгөө эсвэл санхүүжилтийн цонх байхгүй бол мэдэгдэхүйц нөхөн сэргээлт гэсэн үг; аль хэдийн санхүүжилтгүй хугацаа өнгөрч байгаа нь мэдэгдэхүйц алдаа юм. Тойм нь тогтмол өдөр тутмын төлөвлөгөө, нэмэлт эрэлт зарцуулалт байхгүй гэж үздэг. Android нь үүрэг болгосон бүрт серверийн үр дүнг харуулж, хамрах тооцоог орон нутагт хэзээ ч сэргээдэггүй.
 
-## Reserved Fund and additional commitments
+## Хадгаламжийн сан болон нэмэлт үүрэг хүлээлт
 
-Reserved Fund holds unpaid essential bills due on or before the inclusive
-end of the active recorded Spend cycle, and that amount is kept out of the
-planning balance the same way payday keep is. Mark a bill essential when it
-is mandatory, such as electricity or internet. Entertainment bills are not
-held, and their charges count toward the daily spending limit. The cycle is `[spendFrom, endDate]`;
-the next cycle begins the following day, so a bill due on `endDate` belongs to
-the current fund. Arrears before `spendFrom` remain payable and are included.
-Before a cycle exists, the fund is explicitly unavailable rather than falling
-back to a calendar month.
+Хадгаламжийн сан нь идэвхтэй бүртгэгдсэн зарцуулалтын мөчлөгийн дуусахад эсвэл үүнээс өмнө төлөгдөх ёстой төлбөргүй үндсэн төлбөрүүдийг хадгалдаг бөгөөд энэ хэмжээг цалингийн өдөртэй адил төлөвлөлтийн тэнцвэрээс гаргадаггүй. Цахилгаан эсвэл интернет гэх мэт даалгавар байх үед зайлшгүй шаардлагатай төслийг тэмдэглээрэй. Зөрчлийн төлбөрүүдийг хадгалахгүй бөгөөд тэдгээрийн төлбөрүүд нь өдөр тутмын зарцуулалтын хязгаарт тооцогддог. Цэц нь `[spendFrom, endDate]` байдаг; дараагийн цикл маргааш эхэлдэг тул `endDate`-д төлөх ёстой төлбөр нь одоогийн сангийнх юм. `spendFrom`-ээс өмнө үлдсэн төлбөр төлөх үүрэгтэй хэвээр үлдэж, багтана. Цэц үүсэхээс өмнө сан нь календарь сарын хувьд буцаж ирэхээс илүү тодорхой ашиглагдахгүй байна.
 
-Reserved Fund and bill commitments are separate. Once the fund can price its
-essentials, those occurrences leave the commitment list: the hold is already
-out of the balance, so commitments do not track them again. Commitments then
-track the other bills. That is every non-essential due within ten days,
-including overdue occurrences, plus a manual cover, plus an essential the
-current fund has not taken yet (no cycle or an estimate the fund cannot price). Ten-day and manual sets are unioned by
-stable occurrence identity. Bills due after the active cycle end are excluded from automatic and manual
-commitments, due-soon totals, and coverage until the next cycle. Paused and deleted bills are
-excluded. Editing a due date moves the projected occurrence. There is no
-separate cancellation or partial-payment state: recording a payment settles
-one full occurrence, while its actual recorded amount may differ from the
-estimate.
+Хадгаламжлагдсан сан болон төлбөрийн үүрэг хүлээлт нь тусдаа байдаг. Сан зайлшгүй шаардлагатай зүйлсийнхээ үнийг тогтоож чадсаны дараа эдгээр үйл явдлууд үүрэг хүлээлтний жагсаалтаас гарч ирдэг: хадгаламж аль хэдийн тэнцвэргүй байгаа тул үүрэг хүлээлтүүд нь тэдгээрийг дахин хянахгүй. Дараа нь үүрэг хүлээлтүүд нь бусад төлбөрүүдийг хянадаг. Энэ нь арван хоногийн дотор төлөх ёстой зайлшгүй бус бүх зүйл, үүнд хугацаа өнгөрч байгаа үйл явдлууд, мөн гарын төлбөр, мөн одоогийн сан аваагүй зайлшгүй зүйл (анхүүжилтийн цикл эсвэл үнэлгээ байхгүй) гэсэн үг юм. Арван өдрийн болон гарын багцууд нь тогтвортой үйл явдлын тодруулалтаар нэгддэг. Актив цикл дууссаны дараах төлбөрүүд нь автомат болон гарын төлбөр хүлээлт, удахгүй төлөх нийт дүн, дараагийн цикл хүртэлх даатгалтаас хасагдсан. Саналт хураасан болон устгасан төлбөрүүд нь төлөвлөж буй үйл явдлыг өөрчилж байна. Хувьцаагүй эсвэл хэсэгчилсан төлбөрөөгүйгээр өөр төлбөрүүд нь бусад төлбөрийг хянахгүй.
 
-`required`, `funded`, and `shortfall` describe only Reserved Fund. `markedTotal`
-is the commitment total, which excludes a priced fund. `additionalCommitments`
-matches that total while a fund price exists. `rawLeftover` is the confident
-Spend buffer after Savings, legacy paid transfers, payday keep, the essential hold, and
-recorded expenses have already affected the planning pot.
-`spendableAfterBills` subtracts commitments once and does not subtract the
-fund again. Missing FX makes the relevant totals incomplete; it is never
-converted to zero. An unpriced essential stays in commitments so spendable
-stays unknown.
+`required`, `funded`, `shortfall` нь зөвхөн Хадгаламжийн санг тодорхойлдог. `markedTotal` нь үнийн санг эс тооцдог үүрэг гүйцэтгэлийн нийт дүн юм. `additionalCommitments` нь сангийн үнэ оршин байгаа үед энэ нийт дүнтэй нийцдэг. `rawLeftover` бол хадгаламж, өв төлсөн шилжүүлэлт, цалингийн өдөр хадгалах, зайлшгүй шаардлагатай хадгаламж, бүртгэлд орсон зардал нь төлөвлөлтийн сав руу аль хэдийн нөлөөлсөн дараах найдвартай зарцуулалтын буфер юм. `spendableAfterBills` үүрэг гүйцэтгэлийг нэг удаа хасдаг бөгөөд санг дахин хасдаггүй. FX дутагдал нь холбогдох нийт дүнг бүрэн бус болгодог; энэ нь хэзээ ч нөлөө рүү хувиргагдахгүй. Үнийн төлбөргүй зайлшгүй шаардлагатай үүрэг гүйцэтгэлд үлддэг тул зарцуулах боломжтой нь тодорхойгүй хэвээр байна.
 
-Recording an essential payment advances the bill, draws the reserved fund, and
-records or reclassifies a Spend expense that stays out of the daily spending
-limit, daily averages, and recovery calculations. This applies to recorded
-balance cycles and default daily budgets. The cash still leaves the cycle
-balance. A bank debit whose remarks
-name the essential bill does the same and does not create a second expense.
-A non-essential payment only advances the bill; its bank charge remains a
-normal expense inside the spending limit.
+Гол төлбөрийг бүртгэх нь хуулийн төслийг урьдчилан төлж, нөөцлөсөн санг татаж, өдөр тутмын зарцуулалтын хязгаар, өдөр тутмын дундаж, нөхөн төлбөрийн тооцоолоос гадуур үлдсэн зарцуулалтын зардлыг бүртгэж эсвэл дахин ангилдаг. Энэ нь бүртгэгдсэн тэнцлийн мөчлөг болон өдөр тутмын төсөвт хамаатай. Мөнгө нь мөчлөгний тэнцвэрийг орхидог хэвээр байна. Гол хуулийн төслийг нэрлэсэн банкны дебит мөн адил үйлдэл хийж, хоёр дахь зардлыг үүсгэхгүй. Гол биш төлбөр нь зөвхөн хуулийн төслийг урьдчилан төлж, түүний банкны төлбөр нь зарцуулалтын хязгаар дотор ердийн зардлага хэвээр байна.
 
 Bills have an optional **Remarks** field, separate from notes. A debit SMS whose
 bank remarks contain that text (ignoring case and repeated whitespace) records
@@ -139,68 +60,40 @@ matches retain loan accounting. Duplicate SMS deliveries do not pay another
 occurrence. Both saved documents use the existing Pusher invalidations so web,
 Android, and desktop refresh their bills and balances.
 
-## Manual and automatic coverage
+## Гар болон автомат хамрах
 
-An active bill can be explicitly marked **Cover from leftover**. The marker is
-bound to that bill's current `nextDue` occurrence. Recording payment snapshots
-the marker, advances the cycle, and clears the live reservation; undoing the
-latest payment restores both the due date and its marker. Changing the due date,
-pausing, or deleting the bill also releases it.
+Үйл ажиллагаатай төлбөрийг ** үлдэгдэлээс бүрхэх** гэж тодорхой тэмдэглэж болно. Маркер нь тухайн төлбөрийн одоогийн `nextDue` тохиолдолтой холбоотой байдаг. Төлбөрийн бичлэг нь маркерийг нэгтгэн авч, мөчлөлийг урагшлуулж, амьд захиалгыг арилгадаг; хамгийн сүүлийн төлбөрийг буцаах нь хугацааны хугацаа болон тэмдэглэлийг хоёулаа сэргээдэг. Төлбөрийн хугацааг өөрчлөх, зогсоох эсвэл устгах нь мөн үүнийг чөлөөлдөг.
 
-The Spend calculation is shared by the dashboard, Foresee mode, `/api/kotlin`,
-and realtime snapshots:
+Зардлын тооцоог гар утас, урьдчилан таамаглах режим, `/api/kotlin` болон бодит цагийн зургуудад хуваалцдаг:
 
-- `rawLeftover` is `confidentSpendBuffer(...).amount`.
-- `markedTotal` is the combined current MNT estimate of held unpaid occurrences.
+- `rawLeftover` бол `confidentSpendBuffer(...).amount` юм.
+- `markedTotal` бол төлбөргүй тохиолдлын одоогийн MNT тооцоо юм.
 - `spendableAfterBills = max(0, rawLeftover - markedTotal)`.
 - `shortfall = max(0, markedTotal - rawLeftover)`.
-- `zeroSpendDays = ceil((shortfall + recoveryDeficit) / dailyPlan)` only with a trustworthy positive
-  stacking plan. This is the required time, not a promise: each deadline must
-  also fit the recorded funding window and remaining cash.
+- `zeroSpendDays = ceil((shortfall + recoveryDeficit) / dailyPlan)` зөвхөн найдвартай эерэг нийлүүлэх төлөвлөгөөтэй. Энэ бол шаардлагатай цаг хугацаа, амлалт биш: эцсийн хугацаа бүр бүртгэгдсэн санхүүжилтийн цонх болон үлдсэн бэлэн мөнгөтэй нийцэх ёстой.
 
-Manually marked occurrences reserve regardless of distance, unless the priced
-fund already holds that essential occurrence. Active occurrences due within
-ten days, including overdue bills, are marked for coverage automatically,
-except essentials the fund already holds. Multiple marks are allocated by due
-date, then bill id. Coverage is unknown if Spend warnings are muted, Spend is
-not MNT, the buffer is unavailable, or a covered foreign bill lacks an FX
-estimate. Copy must say **spendable after commitments**, never imply that
-this is the bank balance. The essential hold is removed from the planning
-balance. An essential charge draws that hold and is omitted from the daily
-spending limit. It still reduces cash left in the cycle. Other bill charges
-stay inside the limit and, when they are commitments, reduce spendable money.
+Гаргаар тэмдэглэгдсэн тохиолдлууд зайгаас үл хамааран хадгалагдана, хэрэв үнэтэй сан аль хэдийн тэр чухал тохиолдлыг эзэмшдэггүй бол. Арван хоногийн дотор төлөх ёстой идэвхтэй тохиолдлууд, тэр дундаа хугацаа нь дууссан төлбөрүүд нь сангийн аль хэдийн эзэмшдэг гол зүйлсийг эс тооцвол даатгалтай болгохын тулд автомат байдлаар тэмдэглэгддэг. Даатгалын өдрөөр хэд хэдэн тэмдэг олгож, дараа нь төлбөрийн ID-ийг хуваадаг. Хэрэв зарцуулалтын анхааруулга дууссан, зарцуулалт нь MNT биш, буфер ашиглагдаагүй эсвэл хамарсан гадаадын төлбөрт FX тооцоо байхгүй бол даатгал нь мэдэгдэхгүй. Хуурамт нь ** үүрэг хүлээлгэсний дараа зарцуулах боломжтой** гэж хэлэх ёстой, хэзээ ч энэ нь банкны тэнцвэр гэсэн үг биш. Түймэл хадгаламж нь төлөвлөлтийн тэнцвэрээс хасагддаг. Өдөр тутмын зарцуулалтын хязгаарнаас хасагддаг. Бусад төлбөр нь хязгаар дотор үлдэж, үүрэг хүлээлсэн үед зарцуулах боломжтой мөнгийг бууруулдаг.
 
-## Service period
+## Үйлчилгээний хугацаа
 
-A bill can say which stretch of service the current payment buys. Presets derive
-that stretch from the due date: it starts on the due date, ends the day before
-the due date, covers the calendar month or year of the due date, or covers the
-previous calendar month or year. Custom dates describe this occurrence and
-repeat on the same days next cycle, clamping short months the same way the due
-date does. Recording a payment stores the period it covered and, for custom
-dates, shifts the rule forward one cycle. Undoing that payment restores the
-previous rule.
+Хуулийн төсөл нь одоогийн төлбөр нь ямар үйлчилгээний хэсгийг худалдан авдаг болохыг хэлж чадна. Урьдчилсан тохиргоо нь тушаалын өдрөөс үүсдэг: энэ нь тушаалын өдрөөс эхэлж, тушаалын өдрөөс нэг хоногийн өмнө дуусдаг, тушаалын өдрийн цагаан сарын сар эсвэл жилийг хамардаг эсвэл өмнөх цагаан сарын сар эсвэл жилийг хамардаг. Хувьсгасан өдрүүд нь энэ явдлыг тодорхойлж, дараагийн циклд ижил өдрүүдэд давтагдаж, богино саруудыг тушаалын өдрийн адил байдлаар хамардаг. Төлбөрийг бүртгэх нь хамарсан хугацааг хадгалдаг бөгөөд тушаалын өдрүүдэд дүрмийг нэг циклээр урагшлуулдаг. Энэ төлбөрийг хүчингүй болгох нь өмнөх дүрмийг сэргээдэг.
 
-Commitments show the period beside the due date. The leftover reservation still
-uses the due date, so a service period never moves, splits, or releases held
-money. New utility and phone bills suggest the previous calendar month; home
-bills suggest the calendar month of the due date; other bills suggest a period
-that starts on the due date. Existing bills stay unset until you choose one.
+Зорилго нь төлөх хугацааны дараах хугацааг харуулдаг. Үлдсэн захиалгаар төлөх хугацааг ашигласаар байгаа тул үйлчилгээний хугацаа хэзээ ч хөдөлгөөнд орохгүй, хуваагдахгүй эсвэл хадгалагдаж байсан мөнгийг гаргахгүй. Шинэ хэрэглээний болон утасны төлбөрүүд нь өмнөх календарь сарын төлбөрийг санал болгодог; гэрийн төлбөрүүд нь төлөх хугацааны календарь сарын төлбөрийг санал болгодог; бусад төлбөрүүд нь төлөх хугацааны өдрөөс эхлэх хугацааг санал болгодог. Оршин буй төлбөрүүд нь та сонгох хүртэл тодорхойгүй хэвээр байна.
 
-Spend consumes `billAdvice` from `lib/advice.ts`. Only essential bills are held from the balance. Bill commitments track the other bills, and a manual cover can still include a later bill the fund has not taken. The web dashboard and authenticated `/api/kotlin` share that calculation. The mobile API includes active schedules; compact Pusher updates include just bill advice to stay within the event size limit. Missing balances and non-MNT spending currencies report unknown coverage rather than comparing incompatible amounts.
+Зардлыг `lib/advice.ts`-аас `billAdvice` зарцуулдаг. Зөвхөн зайлшгүй шаардлагатай төлбөрүүдийг тэнцвэрээс хадгалдаг. Төлбөрийн үүрэг хүлээлтүүд нь бусад төлбөрүүдийг хянадаг бөгөөд гарын авлага нь сангийн авч байгаагүй дараагийн төлбөрийг хамарсан байж болно. Веб гарчиг болон баталгаажуулсан `/api/kotlin` энэ тооцоог хуваалцдаг. Гар утасны API нь идэвхтэй хуваарь; жижиг Pusher шинэчлэлтүүд нь зөвхөн үйл явдлын хэмжээний хязгаарлалтад байх зөвлөмжийг багтаадаг. Санах тэнцвэр, MNT бус зарцуулалтын валютууд нь нийцүүлэхгүй хэмжээг харьцуулахын оронд мэдэгдэхгүй хамрах талаар мэдээлдэг.
 
-Android reminders run locally at 8 AM the day before, using the last synced schedule and device timezone. Deploy the updated API and install the matching APK to enable the mobile feature.
+Android сануулга нь өмнөх өдрийн өглөөний 8 цагт орон нутгийн хэмжээнд хамгийн сүүлд синхронижуулсан хуваарь болон төхөөрөмжийн цагийн бүсийг ашиглан ажиллана. Шинэчилсэн API-ийг байршуулж, гар утасны функцийг идэвхжүүлэхийн тулд нийцсэн APK-ийг суулгана уу.
 
-## Foreign currency estimates
+## Гадаад валютын тооцоо
 
 Bills store their original `amount` and `currency` (legacy bills default to MNT). The server reads the current rate table from TDB's website. Bill estimates use `non_cash_sell`, and salary estimates use the USD `non_cash_buy` rate. Existing bills in currencies TDB does not list, such as AED, retain their original currency and show an unavailable estimate. [TDB exchange rates](https://www.tdbm.mn/mn/exchange-rates)
 
-The existing idempotent `ensureSchema` setup creates `exchange_rates` automatically on first database access; Drizzle's schema also includes it for `npm run db:push`. The equivalent SQL is in `drizzle/0001_exchange_rates.sql`. No bill data rewrite is required. The composite primary key (source, target, rate type, provider, date) makes refreshes upserts. Rates use PostgreSQL numeric; conversion multiplies decimal values using integer arithmetic and rounds once to two monetary decimals. Display totals follow existing number-based budgeting conventions.
+Одоо байгаа idempotent `ensureSchema` тохиргоо нь өгөгдлийн сангийн эхний нэвтрүүлэгт `exchange_rates`-г автоматаар бий болгодог; Drizzle-ийн схемд `npm run db:push`-д мөн багтсан байдаг. Үүний тэнцэх SQL нь `drizzle/0001_exchange_rates.sql`-д байдаг. Төлбөрийн өгөгдлийг дахин бичих шаардлагагүй. Композит үндсэн түлхүүр (булан, зорилтот цэг, хангамжийн төрөл, нийлүүлэгч, өдөр) шинэчилсэн хувилбаруудыг хийдэг. Цэгүүд PostgreSQL тооны хэлбэрээр ашигладаг; хөрвүүлэлт нь бүтэн тооны арифметикийг ашиглан аргын үнэлгээг үржүүлж, хоёр мөнгөний аргын тоонд нэг удаа тойруулдаг. Нийт үзүүлэлт нь одоо байгаа тооны үндсэн төсөвлөлийн конвенцийг дагаж мөрддөг.
 
 Vercel Cron calls `GET /api/cj` once daily via `web/vercel.json` (`0 0 * * *` UTC). Hobby can invoke anywhere during 08:00–08:59 Asia/Ulaanbaatar (00:00–00:59 UTC on the same date), and the handler accepts that full hour. Set Production `CRON_SECRET` to the existing `X_CRON_SECRET` value for Vercel's Bearer authentication and disable the old external scheduler during cutover. Legacy `x-cron-secret` remains supported. FX refresh runs independently of summary generation. Failures are logged and return an error while summary generation proceeds. Each run deletes `exchange_rates` rows strictly older than seven calendar days, retaining the cutoff date itself. A refresh requires the expected TDB table layout, matching date, and a valid USD rate for the requested quote type. Failed refreshes and missing optional currencies retain the last valid TDB quotes and timestamps. Daily movement compares TDB quotes on consecutive dates. [Morning cron rollout](../../../docs/morning-cron-rollout.md)
 
 Server projections use latest stored rates on page/widget/dashboard loads and mobile snapshots. Missing rates trigger an immediate fetch, with no need to wait for cron. Ordinary reads reuse stored rates. Open web views request updated estimates every minute. A single contextual banner appears above estimates when the oldest required currency's successful refresh/rate date predates today in Mongolia; it disappears on the next successful refresh/read. Missing rates show unavailable estimates, never an original foreign amount mislabeled as MNT. The mobile API sends MNT schedules with original/conversion metadata, omits unavailable schedules, and withholds coverage advice when rates are missing. The updated Android Home and Spend cards render the same server-provided warning; older APKs ignore the additional status metadata.
 
-Recording a payment freezes the displayed conversion metadata alongside the manually confirmed actual MNT amount. Later FX updates only affect projections; they do not rewrite bills, payments, or Spend transactions. These are budgeting estimates: actual card settlement can differ due to card-network timing, fees, and bank settlement rules.
+Төлбөрийг бүртгэх нь гар аргаар баталгаажуулсан бодит MNT-ийн хэмжээний зэрэгцээ илтгэгдсэн хөрвүүлэлтийн мета өгөгдлийг мөхүүлнэ. Дараагийн FX шинэчлэлтүүд зөвхөн таамаглалд нөлөөлдөг; тэдгээр нь төлбөр, төлбөр эсвэл зарцуулалтын гүйлгээг дахин бичдэггүй. Эдгээр нь төсвийн тооцоо юм: картны сүлжээний цаг хугацаа, төлбөр, банкны төлбөрийн дүрмийн дагуу бодит картны төлбөр өөр байж болно.
 
-Run `npm test` for mocked TDB parsing, precision, failures, idempotence, timestamps, history and warning coverage.
+TDB-ийн үл тоомсорлолт, нарийвчлал, бүтэлгүйтэл, idempotence, цаг тэмдэг, түүх, сэрэмжлүүлгийн хамрах хүрээнд `npm test` ажиллуулаарай.

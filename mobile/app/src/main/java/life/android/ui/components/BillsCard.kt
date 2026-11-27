@@ -40,9 +40,9 @@ fun BillsCard(advice: BillAdvice?, fxStatus: FxStatus? = null) {
                 Icon(Icons.Outlined.CalendarMonth, null, tint = lifeColors.accent)
             }
             Column(Modifier.weight(1f)) {
-                Eyebrow("Commitments", color = lifeColors.accent)
+                Eyebrow("Зорилго", color = lifeColors.accent)
                 Spacer(Modifier.height(3.dp))
-                Text("Bills coming up", color = lifeColors.text, fontWeight = FontWeight.SemiBold)
+                Text("Төлбөр гарч байна", color = lifeColors.text, fontWeight = FontWeight.SemiBold)
             }
         }
         Spacer(Modifier.height(14.dp))
@@ -60,6 +60,6 @@ fun BillsCard(advice: BillAdvice?, fxStatus: FxStatus? = null) {
             Muted(it)
         }
         Spacer(Modifier.height(8.dp))
-        Muted("Estimates through ${advice.through}. Manage bills and mark payments in the web hub.")
+        Muted("${advice.through}-ээр дамжуулан тооцоо гаргах. Төлбөрийг удирдаж, вэб төвд төлбөрийг тэмдэглэх.")
     }
 }

@@ -25,7 +25,7 @@ function hourColor(hour: number) {
 }
 
 function slotStatus(minutes: number) {
-  return minutes === SLOT_MINUTES ? "On" : minutes === 0 ? "Off" : `${minutes} min on`;
+  return minutes === SLOT_MINUTES ? "Асаалттай" : minutes === 0 ? "Унтраалттай" : `${minutes} мин асаалттай`;
 }
 
 export const DailyToggleGrid = memo(function DailyToggleGrid({ periods, enabled, currentMinute, onChange }: {
@@ -47,7 +47,7 @@ export const DailyToggleGrid = memo(function DailyToggleGrid({ periods, enabled,
   const onRanges = ranges.filter(range => range.on);
   const hours = Math.floor(onMinutes / 60);
   const remainder = onMinutes % 60;
-  const total = [hours ? `${hours}h` : "", remainder || !hours ? `${remainder}min` : ""].filter(Boolean).join(" ");
+  const total = [hours ? `${hours} цаг` : "", remainder || !hours ? `${remainder} мин` : ""].filter(Boolean).join(" ");
 
   function moveFocus(event: KeyboardEvent<HTMLDivElement>) {
     const target = (event.target as HTMLElement).closest<HTMLButtonElement>("button[data-heater-slot]");
@@ -63,15 +63,15 @@ export const DailyToggleGrid = memo(function DailyToggleGrid({ periods, enabled,
     buttons[index + offsets[event.key]]?.focus();
   }
 
-  return <section aria-label="Daily heating plan" className="space-y-3">
+  return <section aria-label="Өдрийн халаагуурын хуваарь" className="space-y-3">
     <div className="flex items-end justify-between gap-3">
       <div>
         <p className="text-3xl leading-none font-semibold tracking-tight text-amber-700 tabular-nums dark:text-amber-300">{total}</p>
-        <p className="mt-1 text-xs text-muted-foreground">{enabled ? "Heating per day" : "Heating per day when enabled"}</p>
+        <p className="mt-1 text-xs text-muted-foreground">{enabled ? "Өдөрт асаах хугацаа" : "Хуваарь идэвхтэй үед өдөрт асаах хугацаа"}</p>
       </div>
       <div className="text-right">
-        <p className="text-sm font-semibold">{SLOT_MINUTES} min</p>
-        <p className="text-xs text-muted-foreground">Time per toggle</p>
+        <p className="text-sm font-semibold">{SLOT_MINUTES} мин</p>
+        <p className="text-xs text-muted-foreground">Нэг нүдний хугацаа</p>
       </div>
     </div>
 
@@ -90,8 +90,8 @@ export const DailyToggleGrid = memo(function DailyToggleGrid({ periods, enabled,
         </div>
       </div>
 
-      <p id={instructions} className="sr-only">Use the arrow keys to move between times. Press Space or Enter to toggle heating.</p>
-      <div role="group" aria-label="15-minute heating slots" aria-describedby={onChange ? instructions : undefined}
+      <p id={instructions} className="sr-only">Цагийн нүд хооронд сумаар шилжинэ. Асаах, унтраахын тулд Space эсвэл Enter дарна уу.</p>
+      <div role="group" aria-label="Халаагуурын 15 минутын нүднүүд" aria-describedby={onChange ? instructions : undefined}
         onKeyDown={moveFocus} onPointerLeave={() => setHoveredSlot(null)}
         className="grid grid-cols-2 gap-x-1.5 gap-y-1.5 @[304px]:grid-cols-3 @[408px]:grid-cols-4 @[612px]:grid-cols-6 @[612px]:gap-y-2.5 @[864px]:grid-cols-8 @[864px]:gap-3">
         {HOURS.map(hour => <div key={hour} className="min-w-0 space-y-1" style={{ "--slot-color": hourColor(hour) } as CSSProperties}>
@@ -124,29 +124,31 @@ export const DailyToggleGrid = memo(function DailyToggleGrid({ periods, enabled,
       </div>
       <div className="flex min-h-4 flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
         <div className="flex flex-wrap items-center gap-2.5">
-          <span className="flex items-center gap-1"><i aria-hidden="true" className="size-2 rounded-[2px] bg-amber-300" />Heating</span>
-          <span className="flex items-center gap-1"><i aria-hidden="true" className="size-2 rounded-[2px] border border-border bg-muted" />Off</span>
-          {onRanges.some(range => range.start % SLOT_MINUTES || range.end % SLOT_MINUTES) && <span className="flex items-center gap-1"><i aria-hidden="true" className="h-0.5 w-1.5 rounded-full bg-current" />Partial</span>}
+          <span className="flex items-center gap-1"><i aria-hidden="true" className="size-2 rounded-[2px] bg-amber-300" />Асаалттай</span>
+          <span className="flex items-center gap-1"><i aria-hidden="true" className="size-2 rounded-[2px] border border-border bg-muted" />Унтраалттай</span>
+          {onRanges.some(range => range.start % SLOT_MINUTES || range.end % SLOT_MINUTES) && <span className="flex items-center gap-1"><i aria-hidden="true" className="h-0.5 w-1.5 rounded-full bg-current" />Зарим минутад асаалттай</span>}
         </div>
-        {inspectedStart !== null && <span className="tabular-nums text-foreground">
-          {hoveredSlot === null && focusedSlot === null ? "Now · " : ""}{timeRange(inspectedStart, inspectedStart + SLOT_MINUTES)} · {slotStatus(heatingInSlot(minutes, inspectedStart))}
-        </span>}
+        <span className="min-h-4 basis-full tabular-nums text-foreground lg:basis-auto">
+          {inspectedStart !== null && <>
+            {hoveredSlot === null && focusedSlot === null ? "Одоо · " : ""}{timeRange(inspectedStart, inspectedStart + SLOT_MINUTES)} · {slotStatus(heatingInSlot(minutes, inspectedStart))}
+          </>}
+        </span>
       </div>
     </div>
 
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold">Scheduled heating periods</h3>
-        <span className="text-xs text-muted-foreground">{onRanges.length} {onRanges.length === 1 ? "period" : "periods"}</span>
+        <h3 className="text-sm font-semibold">Асах хугацаанууд</h3>
+        <span className="text-xs text-muted-foreground">{onRanges.length} хугацаа</span>
       </div>
-      {onRanges.length > 0 && <ul className="flex flex-wrap gap-1.5" aria-label="Scheduled heating periods">
+      {onRanges.length > 0 && <ul className="flex flex-wrap gap-1.5" aria-label="Асах хугацаанууд">
         {(showAll ? onRanges : onRanges.slice(0, 8)).map(range => <li key={range.start} className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-1 text-xs font-medium tabular-nums">
           <Flame aria-hidden="true" className="size-3 text-amber-700 dark:text-amber-300" />
           {timeRange(range.start, range.end)}
         </li>)}
       </ul>}
       {onRanges.length > 8 && <Button type="button" variant="ghost" size="xs" aria-expanded={showAll} onClick={() => setShowAll(value => !value)}>
-        {showAll ? "Show fewer periods" : `Show all ${onRanges.length} periods`}
+        {showAll ? "Цөөн хугацаа харах" : `Бүх ${onRanges.length} хугацааг харах`}
       </Button>}
     </div>
   </section>;

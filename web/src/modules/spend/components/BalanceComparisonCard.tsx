@@ -10,54 +10,54 @@ export function BalanceComparisonCard({ comparison, currency }: {
 }) {
   const [mode, setMode] = useState<'month' | 'cycle'>('month')
   const point = mode === 'month' ? comparison.sameDateLastMonth : comparison.previousCycleDay
-  const date = point.date ? format(parseISO(point.date), 'MMMM do, yyyy') : null
+  const date = point.date ? format(parseISO(point.date), "yyyy.MM.dd") : null
   const current = comparison.currentBalance
   const balance = point.balance
   const gap = point.gap
   const reported = point.source === 'bank'
   const unavailable = point.status === 'no_active_cycle'
-    ? 'Start a balance cycle to compare today with your history.'
+    ? 'Өнөөнийг өөрийн түүхтэй харьцуулах тэнцлийн цикл эхлүүлнэ үү.'
     : point.status === 'shorter_cycle'
-      ? `The previous cycle ended before day ${point.cycleDay}. There is no matching cycle day to compare.`
+      ? `Өмнөх цикл өдөр болохоос өмнө дууссан ${point.cycleDay}. харьцуулахад тохирох дугуйны өдөр байхгүй.`
       : point.status === 'before_reset'
-        ? 'This date is before a planning-window reset. Its balance was not retained.'
+        ? 'Энэ өдөр бол төлөвлөлтийн цонхны дахин тохируулгын өмнөх өдөр юм. Түүний тэнцвэрт байдал хадгалагдаагүй.'
         : mode === 'cycle'
           ? 'No balance history for the matching day of a previous cycle yet.'
           : `No recorded bank balance for ${date} yet.`
 
   return (
-    <section className="balance-comparison-card" aria-label="Balance lookback">
+    <section className="balance-comparison-card" aria-label="Өмнөх үлдэгдлийн харьцуулалт">
       <div className="balance-comparison-header">
-        <h2><History size={18} aria-hidden="true" /> Balance lookback</h2>
-        <div className="balance-comparison-controls" role="group" aria-label="Compare balance by">
-          <button type="button" aria-pressed={mode === 'month'} onClick={() => setMode('month')}>Same date last month</button>
-          <button type="button" aria-pressed={mode === 'cycle'} onClick={() => setMode('cycle')}>Same day last cycle</button>
+        <h2><History size={18} aria-hidden="true" /> Өмнөх үлдэгдлийн харьцуулалт</h2>
+        <div className="balance-comparison-controls" role="group" aria-label="Тогтвортой байдлыг харьцуулах">
+          <button type="button" aria-pressed={mode === 'month'} onClick={() => setMode('month')}>Өнгөрсөн сарын ижил өдөр</button>
+          <button type="button" aria-pressed={mode === 'cycle'} onClick={() => setMode('cycle')}>Өнгөрсөн өдрийн сүүлийн цикл</button>
         </div>
       </div>
       <div aria-live="polite">
-        {point.monthEndAdjusted && <p className="balance-comparison-note">Last month had no day {parseISO(comparison.today).getDate()}; using its last day.</p>}
+        {point.monthEndAdjusted && <p className="balance-comparison-note">Өнгөрсөн сард өдөр байгаагүй {parseISO(comparison.today).getDate()}; сүүлийн өдрийг нь ашиглаж байна.</p>}
         {mode === 'cycle' && point.cycleStart && point.cycleEnd && (
-          <p className="balance-comparison-note">Cycle day {point.cycleDay} · {format(parseISO(point.cycleStart), 'MMM d, yyyy')} – {format(parseISO(point.cycleEnd), 'MMM d, yyyy')}</p>
+          <p className="balance-comparison-note">Дугуйны өдөр {point.cycleDay} · {format(parseISO(point.cycleStart), "yyyy.MM.dd")} – {format(parseISO(point.cycleEnd), "yyyy.MM.dd")}</p>
         )}
         {point.status === 'available' && balance !== null && gap !== null && current !== null ? (
           <>
             <p className="balance-comparison-fact">
-              {reported ? 'Your last reported bank balance' : 'Your estimated spending balance'} on {date} was <strong>{formatMoney(balance, currency, { precise: reported })}</strong>
-              {reported ? '.' : <>, which is {gap > 0 ? 'higher than' : gap < 0 ? 'lower than' : 'the same as'} today’s estimate of <strong>{formatMoney(current, currency)}</strong>.</>}
+              {reported ? 'Таны хамгийн сүүлд мэдээлсэн банкны үлдэгдэл' : 'Таны тооцоолсон зарцуулалтын үлдэгдэл'} дээр {date} байсан <strong>{formatMoney(balance, currency, { precise: reported })}</strong>
+              {reported ? '.' : <>, энэ нь {gap > 0 ? 'илүү өндөр' : gap < 0 ? 'түүнээс бага' : 'адил'} өнөөгийн тооцоо <strong>{formatMoney(current, currency)}</strong>.</>}
             </p>
-            {point.observedOn && point.observedOn !== point.date && <p className="balance-comparison-note">Last bank SMS before that date: {format(parseISO(point.observedOn), 'MMM d, yyyy')}.</p>}
-            {gap !== 0 && <p className="balance-comparison-difference">{formatMoney(Math.abs(gap), currency, { precise: reported })} {gap > 0 ? 'less' : 'more'} {reported ? 'in the latest report' : 'today'}.</p>}
-            {reported && gap === 0 && <p className="balance-comparison-difference">The latest report matches this balance.</p>}
+            {point.observedOn && point.observedOn !== point.date && <p className="balance-comparison-note">Тэр өдрөөс өмнөх сүүлийн банк SMS: {format(parseISO(point.observedOn), "yyyy.MM.dd")}.</p>}
+            {gap !== 0 && <p className="balance-comparison-difference">{formatMoney(Math.abs(gap), currency, { precise: reported })} {gap > 0 ? 'бага' : 'илүү'} {reported ? 'сүүлийн тайланд' : 'өнөөдөр'}.</p>}
+            {reported && gap === 0 && <p className="balance-comparison-difference">Хамгийн сүүлийн тайлан нь энэ тэнцвэртэй нийцдэг.</p>}
             {gap > 0 && point.zeroSpendDays !== null && (
-              <p>That gap equals about <strong>{pluralDays(point.zeroSpendDays)} of zero spending</strong> at your current {formatMoney(comparison.dailyPlan, currency)}/day plan.{point.exceedsCycle ? ` That exceeds the ${pluralDays(comparison.fullDaysLeft)} fully remaining in this cycle.` : ''} Zero-spend days preserve cash; they don’t increase your current balance.</p>
+              <p>Энэ зөрүү ойролцоогоор тэнцүү <strong>{pluralDays(point.zeroSpendDays)} нөлөөний зардал</strong> таны одоогийн үед {formatMoney(comparison.dailyPlan, currency)}/ өдөр тутмын төлөвлөгөө.{point.exceedsCycle ? ` Энэ нь ${pluralDays(comparison.fullDaysLeft)} энэ мөчлөгийн бүрэн үлдсэн.` : ''} Цаасан мөнгө зарцуулах өдрүүд нь бэлэн мөнгийг хадгалдаг; тэд одоогийн тэнцлийг чинь нэмэгдүүлэхгүй.</p>
             )}
-            {gap > 0 && point.zeroSpendDays === null && <p>A zero-spend estimate needs a positive daily plan.</p>}
+            {gap > 0 && point.zeroSpendDays === null && <p>Зарлагагүй байх тооцоо гаргахын тулд өдрийн төсөв тэгээс их байх ёстой.</p>}
           </>
         ) : <p>{unavailable}</p>}
       </div>
       <p className="balance-comparison-note">{comparison.basis === 'bank'
-        ? 'Bank balances come from SMS. Transactions below your SMS threshold may be missing until the next balance report.'
-        : 'Older spending balances are estimates reconstructed from saved cycles and can change with edits. Recorded bank history starts with new SMS; the morning job saves daily records.'}</p>
+        ? 'Банкны үлдэгдэл нь SMS-ээс ирдэг. Таны SMS-ийн хязгаараас доош гүйлгээ дараагийн үлдэгдлийн тайланг хүртэл алга байж болно.'
+        : 'Хуучин зарцуулалтын тэнцэл нь хадгалагдсан циклээс сэргээн босгосон тооцоо бөгөөд засварлалтаар өөрчлөгдөж болно. Засварлагдсан банкны түүх шинэ SMS-ээс эхэлдэг; өглөөний ажил нь өдөр тутмын бүртгэлийг хадгалдаг.'}</p>
     </section>
   )
 }

@@ -10,8 +10,8 @@ import { templateStore } from "./lib/store";
  */
 export const templateModule: LifeModule = {
   id: "template",
-  title: "Template",
-  description: "Starter module. Copy this folder — do not register it.",
+  title: "Шүлэг",
+  description: "Стартер модуль. Энэ хавтасыг хуулбарлаж, бүртгэхгүй байх.",
   href: "/template",
   icon: Sparkles,
   accent: "violet",

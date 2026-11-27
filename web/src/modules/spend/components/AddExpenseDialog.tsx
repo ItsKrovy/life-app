@@ -20,9 +20,9 @@ export function AddExpenseDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="spend-module expense-dialog">
         <DialogHeader>
-          <DialogTitle>Add expense</DialogTitle>
+          <DialogTitle>Зарлага нэмэх</DialogTitle>
           <DialogDescription>
-            Record spending without leaving your dashboard.
+            Тэмдэглэлийн ширээгээс гарахгүйгээр зарцуулсан зардлыг бүртгэнэ.
           </DialogDescription>
         </DialogHeader>
         <ExpenseForm compact onDone={() => onOpenChange(false)} />

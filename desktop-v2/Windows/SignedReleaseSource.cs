@@ -34,7 +34,7 @@ internal sealed class SignedReleaseSource(HttpClient http, Uri origin, string pu
         var bytes = new byte[MaxManifestSize + 1];
         var size = await stream.ReadAtLeastAsync(bytes, bytes.Length, false, bodyTimeout.Token);
         if (size > MaxManifestSize)
-            throw new InvalidDataException("The desktop update manifest is too large.");
+            throw new InvalidDataException("Шинэчлэлийн мэдээллийн файл хэт том байна.");
 
         using var envelope = JsonDocument.Parse(bytes.AsMemory(0, size));
         var payload = envelope.RootElement.GetProperty("payload").GetBytesFromBase64();
@@ -42,7 +42,7 @@ internal sealed class SignedReleaseSource(HttpClient http, Uri origin, string pu
         using var key = RSA.Create();
         key.ImportSubjectPublicKeyInfo(Convert.FromBase64String(publicKey), out _);
         if (!key.VerifyData(payload, signature, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1))
-            throw new CryptographicException("The desktop update manifest signature is invalid.");
+            throw new CryptographicException("Шинэчлэлийн мэдээллийн гарын үсэг хүчингүй байна.");
 
         using var release = JsonDocument.Parse(payload);
         var root = release.RootElement;
@@ -57,7 +57,7 @@ internal sealed class SignedReleaseSource(HttpClient http, Uri origin, string pu
             asset.PackageId != appId || asset.Version.ToString() != version ||
             asset.FileName != $"{appId}-{version}-stable-full.nupkg" ||
             asset.SHA256 is null || !Regex.IsMatch(asset.SHA256, @"\A[0-9A-F]{64}\z"))
-            throw new InvalidDataException("The desktop update manifest is invalid.");
+            throw new InvalidDataException("Шинэчлэлийн мэдээллийн файл хүчингүй байна.");
 
         directory = path;
         return feed;
@@ -81,7 +81,7 @@ internal sealed class SignedReleaseSource(HttpClient http, Uri origin, string pu
         {
             downloaded += read;
             if (downloaded > releaseEntry.Size)
-                throw new InvalidDataException("The desktop update package exceeded its published size.");
+                throw new InvalidDataException("Шинэчлэлийн багц зарласан хэмжээнээс хэтэрлээ.");
             await file.WriteAsync(buffer.AsMemory(0, read), timeout.Token);
             int percent = (int)(downloaded * 100 / releaseEntry.Size);
             if (percent != lastProgress)

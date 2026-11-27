@@ -80,7 +80,7 @@ function Muted({ children }: { children: ReactNode }) {
   );
 }
 const dateLabel = (at: string | number) =>
-  new Date(at).toLocaleString(undefined, {
+  new Date(at).toLocaleString("mn-MN", {
     month: "short",
     day: "numeric",
     hour: "2-digit",
@@ -116,9 +116,9 @@ function useNow() {
 function Sources({ card }: { card: GuideCard }) {
   return (
     <details className="mt-4 text-xs text-[var(--muted-foreground)]">
-      <summary className="min-h-8 cursor-pointer">Sources & context</summary>
+      <summary className="min-h-8 cursor-pointer">Эх сурвалж болон орчин нөхцөл</summary>
       <p className="mt-2">
-        {card.evidenceNote} Editorial check: {card.reviewedOn} · Content v
+        {card.evidenceNote} Редакцийн хяналт: {card.reviewedOn} · Агуулга v
         {card.contentVersion}.
       </p>
       {card.sourceIds.map((id) => {
@@ -159,7 +159,7 @@ function Guide({
     >
       <p className="mb-3 flex items-center gap-2 text-xs font-medium uppercase tracking-[.15em] text-[var(--accent-foreground)]">
         <BookOpen size={15} />
-        {preview ? "Reading preview" : "Your companion"}
+        {preview ? "Унших урьдчилсан хувилбар" : "Таны хамтрагч"}
       </p>
       {card.timeRangeLabel && (
         <p className="mb-2 text-sm font-medium text-[var(--accent-foreground)]">
@@ -171,10 +171,10 @@ function Guide({
       </h2>
       <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]">
         {card.kind === "fact"
-          ? "The science"
+          ? "Шинжлэх ухаан"
           : card.kind === "safety"
-            ? "Care guidance"
-            : "Good to know"}
+            ? "Эмчилгээний зөвлөмж"
+            : "Мэдэхэд таатай"}
       </p>
       <p className="text-base leading-relaxed">{card.body}</p>
       {card.highlights && (
@@ -187,15 +187,15 @@ function Guide({
       {card.evidenceRows && (
         <table className="mt-5 w-full text-left text-sm">
           <caption className="mb-3 text-left font-semibold">
-            Autophagy: claims and evidence
+            Автофаги: мэдэгдэл, нотлох баримт
           </caption>
           <thead>
             <tr className="border-b border-[var(--border)]">
               <th scope="col" className="py-2 pr-4">
-                Fasting duration
+                Мацгийн хугацаа
               </th>
               <th scope="col" className="py-2">
-                Human evidence
+                Хүний нотолгоо
               </th>
             </tr>
           </thead>
@@ -214,10 +214,10 @@ function Guide({
         </table>
       )}
       <div className="my-5 rounded-2xl bg-[var(--accent-soft)] p-4">
-        <p className="mb-1 text-sm font-semibold">Try this</p>
+        <p className="mb-1 text-sm font-semibold">Үүнийг туршаарай</p>
         <Muted>{card.tryThis}</Muted>
       </div>
-      <p className="mb-1 text-sm font-semibold">Did you know?</p>
+      <p className="mb-1 text-sm font-semibold">Та мэдсэн үү?</p>
       <Muted>{card.fact}</Muted>
       <Sources card={card} />
     </motion.div>
@@ -229,14 +229,13 @@ function Suitability() {
     <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4">
       <p className="mb-2 flex items-center gap-2 font-medium">
         <Info size={17} />
-        Before you begin
+        Та эхлэхээс өмнө
       </p>
       <Muted>
         {c.body} {c.tryThis}
       </Muted>
       <p className="mt-2 text-xs text-[var(--muted-foreground)]">
-        Water-permitted fasting only. This guide cannot replace your care
-        instructions.
+        Зөвхөн устай оройтохыг зөвшөөрдөг. Энэ гарын авлага нь таны асрамжийн зааварчилгааг орлож чадахгүй.
       </p>
       <Sources card={c} />
     </div>
@@ -305,7 +304,7 @@ function PlanEditor({
     setError("");
     if (!valid) {
       setError(
-        "Choose a positive duration or Marathon and a valid start that is not in the future.",
+        "Эерэг хугацаа эсвэл Марафон болон ирээдүйд биш хүчин төгөлдөр эхлэлийг сонгоно уу.",
       );
       return;
     }
@@ -342,7 +341,7 @@ function PlanEditor({
       setError(
         e instanceof Error
           ? e.message
-          : "Pending synchronization. Your recorded time is saved on this device.",
+          : "Синхронизацийг хүлээгээд байна. Таны бүртгүүлсэн цаг энэ төхөөрөмж дээр хадгалагдаж байна.",
       );
     }
   }
@@ -351,8 +350,7 @@ function PlanEditor({
       {!step ? (
         <>
           <Muted>
-            Choose a duration or Marathon with no fixed end time. A day means 24
-            elapsed hours.
+            Тогтмол төгсөх цаггүй хугацаа эсвэл Марафон сонгоно уу. Нэг өдөр гэдэг нь 24 цаг өнгөрчээ гэсэн үг юм.
           </Muted>
           <div className="grid grid-cols-4 gap-2">
             {[12, 14, 16, 18].map((n) => (
@@ -381,14 +379,14 @@ function PlanEditor({
             onClick={() => setMarathon(!marathon)}
             className={`${button} w-full ${marathon ? "!border-border !bg-[var(--accent-soft)]" : ""}`}
           >
-            Marathon · no duration
+            Марафон · хугацаагүй
           </button>
           {!marathon && (
             <div className="grid grid-cols-2 gap-3">
               <label className="text-sm">
-                Duration
+                Үргэлжлэх хугацаа
                 <input
-                  aria-label="Duration"
+                  aria-label="Үргэлжлэх хугацаа"
                   className={field}
                   type="number"
                   min="0"
@@ -398,19 +396,19 @@ function PlanEditor({
                 />
               </label>
               <label className="text-sm">
-                Unit
+                Нэгж
                 <select
-                  aria-label="Unit"
+                  aria-label="Нэгж"
                   className={field}
                   value={unit}
                   onChange={(e) => setUnit(e.target.value)}
                 >
-                  <option value="hours">Hours</option>
-                  <option value="days">Days</option>
+                  <option value="hours">Цаг</option>
+                  <option value="days">Хоног</option>
                 </select>
               </label>
               <label className="text-sm">
-                Extra hours
+                Нэмэлт цагийн хугацаа
                 <input
                   className={field}
                   type="number"
@@ -420,7 +418,7 @@ function PlanEditor({
                 />
               </label>
               <label className="text-sm">
-                Extra minutes
+                Нэмэлт минут
                 <input
                   className={field}
                   type="number"
@@ -432,7 +430,7 @@ function PlanEditor({
             </div>
           )}
           <label className="block text-sm">
-            Last calories · leave blank to start now
+            Сүүлийн калори · одоо эхлэхийн тулд хоосон байлгана уу
             <input
               className={field}
               step="1"
@@ -444,7 +442,7 @@ function PlanEditor({
           </label>
           {session?.endedAt && (
             <label className="block text-sm">
-              Actual ending
+              Бодит төгсгөл
               <input
                 className={field}
                 step="1"
@@ -462,21 +460,21 @@ function PlanEditor({
           <div className="space-y-3 rounded-xl bg-[var(--accent-soft)] p-4">
             <p className="text-xl font-semibold">
               {seconds === null
-                ? "Marathon · no duration"
+                ? "Марафон · хугацаагүй"
                 : durationLabel(seconds)}
             </p>
             <Muted>
-              Start: {dateLabel(begin)}
+              Эхлэл: {dateLabel(begin)}
               <br />
               {seconds === null
-                ? "No fixed end time"
-                : `Intended end: ${dateLabel(begin + seconds * 1000)}`}
+                ? "Тогтмол төгсөх цаг байхгүй"
+                : `Зорилгосон төгсгөл: ${dateLabel(begin + seconds * 1000)}`}
             </Muted>
           </div>
           <Muted>
             {marathon
-              ? "Elapsed time keeps counting until you record your ending."
-              : "You can end earlier. Reaching the chosen time will not end your fast automatically."}
+              ? "Та төгсгөлөө бичэх хүртэл өнгөрсөн хугацаа санагдаж байна."
+              : "Мацгаа эрт дуусгаж болно. Зорилтот цагт хүрэхэд мацаг автоматаар дуусахгүй."}
           </Muted>
           {!session && (
             <>
@@ -486,7 +484,7 @@ function PlanEditor({
                   checked={ack}
                   onChange={(e) => setAck(e.target.checked)}
                 />
-                I have read the suitability guidance.
+                Би зохистой байдлын удирдамжийг уншсан.
               </label>
               {!marathon && (
                 <label className="flex min-h-11 items-center gap-3 text-sm">
@@ -495,7 +493,7 @@ function PlanEditor({
                     checked={remind}
                     onChange={(e) => setRemind(e.target.checked)}
                   />
-                  Goal reminder on enabled devices
+                  Ашигласан төхөөрөмжүүдэд зорилгын сануулга
                 </label>
               )}
             </>
@@ -503,8 +501,7 @@ function PlanEditor({
           {seconds !== null && seconds >= 86400 && (
             <div className="rounded-xl border border-amber-500/40 p-4 text-sm">
               <p>
-                Longer fasting can be risky. Seek individual clinical advice
-                before an extended fast. Shorter fasts are not guaranteed safe.
+                Урт хугацаагаар оройтох нь эрсдэлтэй байж болно. Урт хугацаагаар оройтохоос өмнө бие даасан клиникийн зөвлөгөө аваарай. Богино хугацаанд оройтох нь аюулгүй эсэх нь баталгаагүй.
               </p>
               <label className="mt-3 flex min-h-11 items-center gap-3">
                 <input
@@ -512,7 +509,7 @@ function PlanEditor({
                   checked={extended}
                   onChange={(e) => setExtended(e.target.checked)}
                 />
-                I understand this extended-fast notice.
+                Удаан мацгийн талаарх мэдээллийг ойлголоо.
               </label>
             </div>
           )}
@@ -521,15 +518,15 @@ function PlanEditor({
             className={button}
             onClick={() => setStep(false)}
           >
-            Back to details
+            Нарийвчлал руу буцах
           </button>
         </>
       )}
       {valid && !step && (
         <Muted>
           {seconds === null
-            ? "Marathon · no fixed end time"
-            : `${durationLabel(seconds)} · intended end ${dateLabel(begin + seconds * 1000)}`}
+            ? "Марафон · эцсийн хугацаа тодорхойгүй"
+            : `${durationLabel(seconds)} · төлөвлөсөн төгсгөл ${dateLabel(begin + seconds * 1000)}`}
         </Muted>
       )}
       {error && (
@@ -547,9 +544,9 @@ function PlanEditor({
       >
         {step
           ? session
-            ? "Save correction"
-            : "Start fast"
-          : "Review your plan"}
+            ? "Засахыг хадгалах"
+            : "Мацаг эхлүүлэх"
+          : "Төлөвлөгөөгөө хянана уу"}
         <ArrowRight size={16} />
       </button>
     </form>
@@ -586,16 +583,16 @@ function EndForm({
           setError(
             e instanceof Error
               ? e.message
-              : "End recorded locally; synchronization pending.",
+              : "Орон нутагт бүртгэгдсэн төгсгөл; синхронизац хүлээж байна.",
           );
         }
       }}
     >
       <Muted>
-        Ending earlier is a normal outcome. Record the time you actually ended.
+        Урьд нь дуусах нь хэвийн үр дүн юм. Та үнэхээр дууссан цагийг тэмдэглэж байгаарай.
       </Muted>
       <label className="block text-sm">
-        Actual end
+        Бодит төгсгөл
         <input
           required
           className={field}
@@ -607,7 +604,7 @@ function EndForm({
         />
       </label>
       <label className="block text-sm">
-        Optional note
+        Сонголтын тэмдэглэл
         <textarea
           maxLength={10000}
           className={field}
@@ -634,7 +631,7 @@ function EndForm({
           {error}
         </p>
       )}
-      <button className={`${primary} w-full`}>End & record fast</button>
+      <button className={`${primary} w-full`}>Мацаг дуусгаж бүртгэх</button>
     </form>
   );
 }
@@ -677,7 +674,7 @@ function CheckInForm({
       }}
     >
       <Muted>
-        Everything is optional. These observations are for your own reflection.
+        Бүх зүйл сонголттой байдаг. Эдгээр ажиглалтууд нь таны өөрийн сэтгэцэд зориулагдсан.
       </Muted>
       {[
         ["Hunger", hunger, setHunger],
@@ -690,23 +687,23 @@ function CheckInForm({
             value={String(value)}
             onChange={(e) => (set as (v: string) => void)(e.target.value)}
           >
-            <option value="">Skip</option>
+            <option value="">Алгасах</option>
             {[1, 2, 3, 4, 5].map((n) => (
               <option key={n} value={n}>
-                {n} · {n === 1 ? "low" : n === 5 ? "high" : ""}
+                {n} · {n === 1 ? "бага" : n === 5 ? "өндөр" : ""}
               </option>
             ))}
           </select>
         </label>
       ))}
       <label className="block text-sm">
-        Mood
+        Сэтгэл санаа
         <select
           className={field}
           value={mood}
           onChange={(e) => setMood(e.target.value)}
         >
-          <option value="">Skip</option>
+          <option value="">Алгасах</option>
           {["Settled", "Okay", "Low", "I don't feel well"].map((m) => (
             <option key={m}>{m}</option>
           ))}
@@ -731,12 +728,12 @@ function CheckInForm({
               }
             }}
           >
-            End now
+            Одоо дуусгах
           </button>
         </div>
       )}
       {error && <p role="alert">{error}</p>}
-      <button className={primary}>Save check-in</button>
+      <button className={primary}>Бүртгэлийг хадгалах</button>
     </form>
   );
 }
@@ -765,7 +762,7 @@ function NoteForm({
       }}
     >
       <label className="block">
-        Your note
+        Таны тэмдэглэл
         <textarea
           maxLength={10000}
           rows={5}
@@ -775,7 +772,7 @@ function NoteForm({
         />
       </label>
       {error && <p role="alert">{error}</p>}
-      <button className={primary}>Save note</button>
+      <button className={primary}>Санах тэмдэглэл</button>
     </form>
   );
 }
@@ -805,13 +802,13 @@ function HistoryCalendar({ sessions }: { sessions: FastingSession[] }) {
       <div className="mb-5 flex items-center justify-between gap-3">
         <button
           className={button}
-          aria-label="Previous month"
+          aria-label="Өмнөх сар"
           onClick={() => move(-1)}
         >
           ←
         </button>
         <h3 className="text-lg font-semibold">
-          {first.toLocaleDateString(undefined, {
+          {first.toLocaleDateString("mn-MN", {
             month: "long",
             year: "numeric",
             timeZone: "UTC",
@@ -819,7 +816,7 @@ function HistoryCalendar({ sessions }: { sessions: FastingSession[] }) {
         </h3>
         <button
           className={button}
-          aria-label="Next month"
+          aria-label="Дараа сар"
           onClick={() => move(1)}
         >
           →
@@ -843,7 +840,7 @@ function HistoryCalendar({ sessions }: { sessions: FastingSession[] }) {
           return (
             <button
               key={date}
-              aria-label={`${date}${total ? ` · ${durationLabel(total)} recorded` : " · no sessions"}`}
+              aria-label={`${date}${total ? ` · ${durationLabel(total)} бүртгэгдсэн` : " · ямар ч сеанс байхгүй"}`}
               aria-pressed={date === selected}
               onClick={() => setSelected(date)}
               className={`flex min-h-16 flex-col items-center justify-center rounded-lg border text-sm sm:min-h-20 ${total ? "border-border bg-[var(--accent-soft)]" : "border-[var(--border)]"} ${date === selected ? "ring-2 ring-ring" : ""}`}
@@ -870,7 +867,7 @@ function HistoryCalendar({ sessions }: { sessions: FastingSession[] }) {
               </p>
             ))}
           {!totals.has(selected) && (
-            <Muted>No recorded sessions began on this date.</Muted>
+            <Muted>Энэ өдөр ямар ч бичлэгт ороогүй.</Muted>
           )}
         </div>
       )}
@@ -898,7 +895,7 @@ function FastingHistory({
     try {
       const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
       downloadBlob(blob, "fasting-history.json");
-      toast.success("Fasting history download started");
+      toast.success("Мацгийн түүхийг татаж эхэллээ");
     } catch {
       setExportError(true);
     }
@@ -931,10 +928,9 @@ function FastingHistory({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-semibold">Your recorded time</h2>
+          <h2 className="text-2xl font-semibold">Таны бүртгүүлсэн цаг</h2>
           <Muted>
-            Grouped by start date in the original timezone. Every honest record
-            counts.
+            Анхны цагийн бүс дэх эхлэх өдрийн дагуу бүлэглэглэгдсэн. Шударга бүртгэл бүр чухал.
           </Muted>
         </div>
         <div className="flex gap-2">
@@ -949,17 +945,17 @@ function FastingHistory({
             </button>
           ))}
           <button type="button" className={button} onClick={exportHistory}>
-            Export
+            Экспортлох
           </button>
         </div>
       </div>
-      {exportError && <p role="alert" className="text-sm text-destructive">Couldn’t export fasting history. Try again.</p>}
+      {exportError && <p role="alert" className="text-sm text-destructive">Мацгийн түүхийг татаж чадсангүй. Дахин оролдоно уу.</p>}
       {undo && (
         <div
           className="flex items-center justify-between rounded-xl bg-[var(--accent-soft)] p-4"
           role="status"
         >
-          Session deleted
+          Сесс устгагдсан
           <button
             className={button}
             onClick={() => {
@@ -968,7 +964,7 @@ function FastingHistory({
               void run({ action: "restore", id }).catch(() => {});
             }}
           >
-            Undo
+            Асууруулах
           </button>
         </div>
       )}
@@ -977,9 +973,9 @@ function FastingHistory({
       )}
       {!sessions.length ? (
         <Surface>
-          <p className="text-xl font-medium">A fresh page</p>
+          <p className="text-xl font-medium">Шинэ хуудас</p>
           <Muted>
-            Your sessions will appear here after you record an ending.
+            Та төгсгөл бичсэний дараа таны сеансууд энд гарч ирнэ.
           </Muted>
         </Surface>
       ) : (
@@ -1001,7 +997,7 @@ function FastingHistory({
                     {durationLabel(timing(s, 0).elapsed)}
                   </h3>
                   <Muted>
-                    Fast recorded ·{" "}
+                    Шуурхай бичлэг ·{" "}
                     {plannedDurationLabel(s.plannedDurationSeconds)}
                     <br />
                     {dateLabel(s.startedAt)} → {dateLabel(s.endedAt!)}
@@ -1009,10 +1005,10 @@ function FastingHistory({
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <button className={button} onClick={() => onEdit(s)}>
-                    Edit times
+                    Засварлах цаг
                   </button>
                   <button className={button} onClick={() => onNote(s)}>
-                    Note
+                    Тэмдэглэл
                   </button>
                   <button
                     className={button}
@@ -1021,7 +1017,7 @@ function FastingHistory({
                       void run({ action: "delete", id: s.id }).catch(() => {});
                     }}
                   >
-                    Delete
+                    Устгах
                   </button>
                 </div>
               </div>
@@ -1031,13 +1027,13 @@ function FastingHistory({
               {s.checkIns.length > 0 && (
                 <details className="mt-3 text-sm text-[var(--muted-foreground)]">
                   <summary className="cursor-pointer">
-                    {s.checkIns.length} check-ins
+                    {s.checkIns.length} явцын тэмдэглэл
                   </summary>
                   {s.checkIns.map((c) => (
                     <p className="mt-2" key={c.id}>
                       {dateLabel(c.at)} ·{" "}
-                      {c.hunger ? `Hunger ${c.hunger}/5 · ` : ""}
-                      {c.energy ? `Energy ${c.energy}/5 · ` : ""}
+                      {c.hunger ? `өлсгөлөн ${c.hunger}/5 · ` : ""}
+                      {c.energy ? `Эрчим хүч ${c.energy}/5 · ` : ""}
                       {c.mood}
                     </p>
                   ))}
@@ -1049,7 +1045,7 @@ function FastingHistory({
       )}
       {weeks.size > 0 && (
         <Surface>
-          <h3 className="mb-4 font-semibold">Duration by week</h3>
+          <h3 className="mb-4 font-semibold">Долоо хоногийн хугацаа</h3>
           <div className="space-y-3">
             {[...weeks]
               .sort((a, b) => b[0].localeCompare(a[0]))
@@ -1073,7 +1069,7 @@ function FastingHistory({
               ))}
           </div>
           <p className="mt-4 text-xs text-[var(--muted-foreground)]">
-            A reflection of recorded time, without a duration ranking or streak.
+            Тодорхой хугацааны зэрэглэл эсвэл цувралгүйгээр бүртгэгдсэн цагийн үзэл баримтлал.
           </p>
         </Surface>
       )}
@@ -1091,7 +1087,7 @@ function FastingSettingsPage({ data, run }: { data: FastingData; run: Run }) {
   return (
     <div className="grid gap-6 lg:grid-cols-2">
       <Surface>
-        <h2 className="mb-5 text-xl font-semibold">Shared preferences</h2>
+        <h2 className="mb-5 text-xl font-semibold">Хамтарсан сонголтууд</h2>
         <form
           className="space-y-4"
           onSubmit={async (e) => {
@@ -1128,7 +1124,7 @@ function FastingSettingsPage({ data, run }: { data: FastingData; run: Run }) {
           ))}
           <div className="grid grid-cols-2 gap-3">
             <label className="text-sm">
-              Quiet from
+              Энх тайван
               <input
                 className={field}
                 type="time"
@@ -1140,7 +1136,7 @@ function FastingSettingsPage({ data, run }: { data: FastingData; run: Run }) {
               />
             </label>
             <label className="text-sm">
-              Until
+              Хэсэг хүртэл
               <input
                 className={field}
                 type="time"
@@ -1153,7 +1149,7 @@ function FastingSettingsPage({ data, run }: { data: FastingData; run: Run }) {
             </label>
           </div>
           <label className="block text-sm">
-            Default duration in hours · optional
+            Урьдчилсан хугацаа цагт · сонголттой
             <input
               className={field}
               type="number"
@@ -1174,7 +1170,7 @@ function FastingSettingsPage({ data, run }: { data: FastingData; run: Run }) {
               }
             />
           </label>
-          <button className={primary}>Save preferences</button>
+          <button className={primary}>Тохиргоо хадгалах</button>
           <p role="status" className="text-sm">
             {saved}
           </p>
@@ -1182,7 +1178,7 @@ function FastingSettingsPage({ data, run }: { data: FastingData; run: Run }) {
       </Surface>
       <div className="space-y-6">
         <Surface>
-          <h2 className="mb-4 text-xl font-semibold">On this device</h2>
+          <h2 className="mb-4 text-xl font-semibold">Энэ төхөөрөмж дээр</h2>
           <label className="mb-3 flex min-h-11 items-center gap-3 text-sm">
             <input
               type="checkbox"
@@ -1195,24 +1191,22 @@ function FastingSettingsPage({ data, run }: { data: FastingData; run: Run }) {
                 );
               }}
             />
-            Remind on this browser
+            Энэ хөтөч дээр сануулаарай
           </label>
           <Muted>
-            In-page alerts work while this page is open. A closed browser cannot
-            reliably notify. Windows tray and Android notifications have
-            separate device controls. Enabled devices may each notify once.
+            Энэ хуудас нээлттэй байх үед хуудасны дотоод сэрэмжлүүлэг ажилладаг. Хаалттай хөтөч найдвартай мэдэгдэж чадахгүй. Windows сав болон Android мэдэгдэл нь тусдаа төхөөрөмжийн хяналттай байдаг. Ажиллагдсан төхөөрөмжүүд тус бүр нэг удаа мэдэгдэж болно.
           </Muted>
         </Surface>
         <Surface>
-          <h2 className="mb-3 text-xl font-semibold">Plan a reminder</h2>
-          <Muted>This will never start a fast automatically.</Muted>
+          <h2 className="mb-3 text-xl font-semibold">Санаалт хийх төлөвлөгөө</h2>
+          <Muted>Энэ нь хэзээ ч автоматаар орогнол эхлүүлэхгүй.</Muted>
           <form
             onSubmit={async (e) => {
               e.preventDefault();
               try {
                 const at = new Date(plan).toISOString();
                 if (Date.parse(at) <= Date.now())
-                  throw new Error("Choose a future reminder.");
+                  throw new Error("Ирээдүйн сануулга сонгоно уу.");
                 await run({
                   action: "plan",
                   reminder: { id: crypto.randomUUID(), at },
@@ -1224,7 +1218,7 @@ function FastingSettingsPage({ data, run }: { data: FastingData; run: Run }) {
             }}
           >
             <label className="block text-sm">
-              Date and time
+              Өдрийн болон цаг
               <input
                 step="1"
                 type="datetime-local"
@@ -1234,28 +1228,26 @@ function FastingSettingsPage({ data, run }: { data: FastingData; run: Run }) {
                 onChange={(e) => setPlan(e.target.value)}
               />
             </label>
-            <button className={`${button} mt-3`}>Save reminder</button>
+            <button className={`${button} mt-3`}>Сануулга хадгалах</button>
           </form>
           {data.futureReminder && (
             <p className="mt-3 text-sm">
-              Planned: {dateLabel(data.futureReminder.at)}{" "}
+              Зорилготой: {dateLabel(data.futureReminder.at)}{" "}
               <button
                 className={button}
                 onClick={() => {
                   void run({ action: "plan", reminder: null }).catch(() => {});
                 }}
               >
-                Cancel
+                Цуцлах
               </button>
             </p>
           )}
         </Surface>
         <Surface>
-          <h2 className="mb-3 text-xl font-semibold">Your private record</h2>
+          <h2 className="mb-3 text-xl font-semibold">Таны хувийн бүртгэл</h2>
           <Muted>
-            No medical profile is collected. Notes and check-ins stay in your
-            authenticated document. Export your history or delete individual
-            sessions in History. Deletions synchronize across devices.
+            Эмнэлгийн профайлыг цуглуулдаггүй. Захидал, бүртгэл таны баталгаажуулсан баримт бичигт үлддэг. Түүхээ экспортлох эсвэл Түүх дэх дараалсан сеансуудыг устгах. Тасалбарууд нь төхөөрөмжүүд хооронд синхронжуулагддаг.
           </Muted>
         </Surface>
       </div>
@@ -1314,14 +1306,14 @@ export function FastingPage({ segments }: ModulePageProps) {
       await fastingAction(action);
       setMessage(
         action.action === "end"
-          ? "Fast recorded. Thank you for checking in."
-          : "Saved.",
+          ? "Мацгийг бүртгэлээ."
+          : "Хадгаллаа.",
       );
     } catch (e) {
       setMessage(
         e instanceof Error
           ? e.message
-          : "Saved on this device · pending synchronization.",
+          : "Энэ төхөөрөмж дээр хадгалагдсан · синхронизацийг хүлээж байна.",
       );
       throw e;
     }
@@ -1342,7 +1334,7 @@ export function FastingPage({ segments }: ModulePageProps) {
         candidates.push({
           key: `${active.id}:goal:${signature}`,
           at: state.plannedEnd,
-          text: "Your planned time is here. Record the actual ending when you are ready.",
+          text: "Таны төлөвлөсөн цаг энд байна. Та бэлэн бол жинхэнэ төгсгөлөө бичээрэй.",
         });
       if (data.settings.milestoneReminders) {
         const c = currentGuide(state.elapsed);
@@ -1352,7 +1344,7 @@ export function FastingPage({ segments }: ModulePageProps) {
             at:
               Date.parse(active.startedAt) +
               c.deliveryCheckpointMinutes * 60000,
-            text: "A reading checkpoint is available in your companion.",
+            text: "Таны хамтрагчдаа унших хяналтын цэг байдаг.",
           });
       }
       if (data.settings.checkInReminders) {
@@ -1361,7 +1353,7 @@ export function FastingPage({ segments }: ModulePageProps) {
           candidates.push({
             key: `${active.id}:check-${checkpoint}:${signature}`,
             at: Date.parse(active.startedAt) + checkpoint * 14400000,
-            text: "A moment to check in, if you would like.",
+            text: "Хэрэв та хүсвэл бүртгүүлэх нэг мөч.",
           });
       }
     }
@@ -1369,7 +1361,7 @@ export function FastingPage({ segments }: ModulePageProps) {
       candidates.push({
         key: `planned:${data.futureReminder.id}`,
         at: Date.parse(data.futureReminder.at),
-        text: "Your planned reminder is here. Decide whether to begin a session.",
+        text: "Таны төлөвлөсөн сануулга энд байна. Сесс эхлэх эсэхийг шийдээрэй.",
       });
     let ledger: string[] = [];
     try {
@@ -1411,13 +1403,13 @@ export function FastingPage({ segments }: ModulePageProps) {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="mb-2 text-xs font-semibold uppercase tracking-[.24em] text-[var(--accent-foreground)]">
-            A LITTLE TIME. A LITTLE AWARENESS.
+            МАЦГИЙН БҮРТГЭЛ
           </p>
           <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-            Fasting
+            Мацаг
           </h1>
           <p className="mt-2 text-sm text-[var(--muted-foreground)]">
-            Your time. Your pace.
+            Мацгийн хугацаа, явц, түүх.
           </p>
         </div>
         <span className="flex items-center gap-2 text-xs text-[var(--muted-foreground)]">
@@ -1425,12 +1417,12 @@ export function FastingPage({ segments }: ModulePageProps) {
             className={`h-2 w-2 rounded-full ${storage.status === "synced" ? "bg-emerald-500" : "bg-amber-500"}`}
           />
           {storage.status === "synced"
-            ? "Synced across your devices"
-            : `${storage.status} · changes may be pending`}
+            ? "Таны төхөөрөмжүүдээр нийлүүлнэ"
+            : `${storage.status} · өөрчлөлтүүд хүлээгдэж байж магадгүй`}
         </span>
       </header>
       <nav
-        aria-label="Fasting"
+        aria-label="Мацаг"
         className="flex flex-wrap gap-2 border-b border-[var(--border)] pb-4"
       >
         {(
@@ -1464,7 +1456,7 @@ export function FastingPage({ segments }: ModulePageProps) {
         >
           {message}
           <button className={button} onClick={() => setMessage("")}>
-            Dismiss
+            Хаах
           </button>
         </div>
       )}
@@ -1472,7 +1464,7 @@ export function FastingPage({ segments }: ModulePageProps) {
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/30 p-4 text-sm">
           <span>
             {storage.error ??
-              "Sync pending. Your timer and recorded times stay available."}
+              "Синхронжуулалт хүлээгдэж байна. Таны таймер болон бүртгэгдсэн цаг бэлэн хэвээр байна."}
           </span>
           <button
             className={button}
@@ -1480,14 +1472,13 @@ export function FastingPage({ segments }: ModulePageProps) {
               void fastingStore.refresh();
             }}
           >
-            Retry sync
+            Синк дахин хийх
           </button>
         </div>
       )}
       {now !== null && clockUncertain() && (
         <p role="alert" className="text-sm text-amber-600">
-          Your device clock changed. Reconnect to confirm the time anchor before
-          relying on alerts.
+          Таны төхөөрөмжийн цаг өөрчлөгдсөн. Уурхайн мэдээлэлд найдахын өмнө цагийн суулгацыг баталгаажуулахын тулд дахин холбогдоорой.
         </p>
       )}
       {unwell && active && (
@@ -1505,16 +1496,15 @@ export function FastingPage({ segments }: ModulePageProps) {
               }).catch(() => {});
             }}
           >
-            End now
+            Одоо дуусгах
           </button>
         </div>
       )}
       {recorded && active?.id === recorded.id && active.endedAt === null && (
         <Surface>
           <p className="mb-3 text-sm">
-            Your recorded ending is still available:{" "}
-            {dateLabel(recorded.endedAt)}. Apply it to the current cloud session
-            after resolving synchronization.
+            Таны бичүүлсэн төгсгөл одоо ч бэлэн байна:{" "}
+            {dateLabel(recorded.endedAt)}. Синхронизацийг шийдсний дараа одоогийн үүлэнгийн сеанст хэрэглэнэ.
           </p>
           <button
             className={button}
@@ -1526,16 +1516,16 @@ export function FastingPage({ segments }: ModulePageProps) {
               }).catch(() => {});
             }}
           >
-            Apply my recorded end to this session
+            Миний бичүүлсэн төгсгөлөө энэ сеансанд хэрэглэнэ үү
           </button>
         </Surface>
       )}
       {tab === "timer" && !active && latest && (
         <Surface>
           <p className="mb-2 text-xs uppercase tracking-wider text-[var(--accent-foreground)]">
-            YOUR MOST RECENT SESSION
+            СҮҮЛИЙН МАЦАГ
           </p>
-          <h2 className="text-xl font-semibold">Fast recorded</h2>
+          <h2 className="text-xl font-semibold">Шуурхай бичлэг</h2>
           <p className="my-3 font-mono text-3xl">
             {durationLabel(timing(latest, 0).elapsed)}
           </p>
@@ -1553,7 +1543,7 @@ export function FastingPage({ segments }: ModulePageProps) {
               setModal("plan");
             }}
           >
-            Plan another session
+            Өөр нэг сеансыг төлөвлө
           </button>
         </Surface>
       )}
@@ -1573,10 +1563,9 @@ export function FastingPage({ segments }: ModulePageProps) {
       ) : tab === "learn" ? (
         <div className="space-y-7">
           <div>
-            <h2 className="text-2xl font-semibold">A little understanding</h2>
+            <h2 className="text-2xl font-semibold">Бага зэрэг ойлголт</h2>
             <Muted>
-              Explore fuel use, ketones and cellular recycling, with sources
-              and practical tips for your routine.
+              Шатахууны хэрэглээ, кетонууд болон эсийн дахин боловсруулалтыг таны өдөр тутмын эх үүсвэр, практик зөвлөмжүүдээр судална уу.
             </Muted>
           </div>
           {[...new Set(catalog.cards.map((c) => c.scope))].map((topic) => (
@@ -1609,7 +1598,7 @@ export function FastingPage({ segments }: ModulePageProps) {
               <div className="flex items-center justify-between text-xs text-[var(--muted-foreground)]">
                 <span className="flex items-center gap-2">
                   <Timer size={15} />
-                  {active ? "YOUR CURRENT FAST" : "A MOMENT FOR YOURSELF"}
+                  {active ? "ОДООГИЙН МАЦАГ" : "МАЦГИЙН ТӨЛӨВЛӨГӨӨ"}
                 </span>
                 <Droplets size={16} />
               </div>
@@ -1646,27 +1635,27 @@ export function FastingPage({ segments }: ModulePageProps) {
                 </svg>
                 <div className="px-6">
                   <p className="mb-3 text-xs uppercase tracking-[.2em] text-[var(--muted-foreground)]">
-                    {active ? "Elapsed time" : "READY WHEN YOU ARE"}
+                    {active ? "Өдсөн хугацаа" : "МАЦАГ ЭХЛҮҮЛЭХ"}
                   </p>
                   <p
                     className="font-mono text-4xl font-medium tracking-tight sm:text-5xl"
-                    aria-label="Elapsed fasting time"
+                    aria-label="Өнгөрсөн мацгийн хугацаа"
                     aria-live="off"
                   >
                     {active
                       ? state
                         ? durationLabel(state.elapsed)
                         : "—"
-                      : "Your pace"}
+                      : "Таны мацаг"}
                   </p>
                   <p className="mt-4 text-sm text-[var(--muted-foreground)]">
                     {active?.plannedDurationSeconds === null
-                      ? "Marathon · no duration"
+                      ? "Марафон · хугацаагүй"
                       : state?.goalReached
-                        ? "Goal time reached"
+                        ? "Зорилготой цаг хүрсэн"
                         : active
-                          ? `${durationLabel(state?.remaining ?? 0)} remaining`
-                          : "Choose a time that fits your plan."}
+                          ? `${durationLabel(state?.remaining ?? 0)} үлдсэн`
+                          : "Таны төлөвлөгөөнд нийцсэн цагийг сонгоорой."}
                   </p>
                 </div>
               </div>
@@ -1675,7 +1664,7 @@ export function FastingPage({ segments }: ModulePageProps) {
                   <div className="mb-6 grid grid-cols-2 gap-4 text-left">
                     <div>
                       <p className="mb-1 text-xs uppercase tracking-wide text-[var(--muted-foreground)]">
-                        Started
+                        Эхэлсэн
                       </p>
                       <p className="text-sm">
                         {now === null ? "—" : dateLabel(active.startedAt)}
@@ -1684,12 +1673,12 @@ export function FastingPage({ segments }: ModulePageProps) {
                     <div>
                       <p className="mb-1 text-xs uppercase tracking-wide text-[var(--muted-foreground)]">
                         {active.plannedDurationSeconds === null
-                          ? "Marathon"
-                          : `Chosen finish · ${durationLabel(active.plannedDurationSeconds)}`}
+                          ? "Марафон"
+                          : `Сонгосон төгсгөл · ${durationLabel(active.plannedDurationSeconds)}`}
                       </p>
                       <p className="text-sm">
                         {active.plannedDurationSeconds === null
-                          ? "Whenever you end your fast"
+                          ? "Та оройгоо дуусгасан бүрт"
                           : state?.plannedEnd != null
                             ? dateLabel(state.plannedEnd)
                             : "—"}
@@ -1699,11 +1688,11 @@ export function FastingPage({ segments }: ModulePageProps) {
                   {state?.goalReached &&
                     active.plannedDurationSeconds !== null && (
                       <p className="mb-4 text-sm text-[var(--accent-foreground)]">
-                        Past planned time:{" "}
+                        Зорилгосон хугацаа өнгөрчээ:{" "}
                         {durationLabel(
                           state.elapsed - active.plannedDurationSeconds,
                         )}
-                        . Record your actual ending.
+                        . Өөрийн жинхэнэ төгсгөлөө бичээрэй.
                       </p>
                     )}
                   <button
@@ -1715,7 +1704,7 @@ export function FastingPage({ segments }: ModulePageProps) {
                     }}
                   >
                     <CircleStop size={17} />
-                    End fast
+                    Мацаг дуусгах
                   </button>
                   <div className="mt-3 flex flex-wrap justify-center gap-2">
                     <button
@@ -1725,7 +1714,7 @@ export function FastingPage({ segments }: ModulePageProps) {
                         setModal("check");
                       }}
                     >
-                      Check in
+                      Бүртгэл хийх
                     </button>
                     <button
                       className={button}
@@ -1734,7 +1723,7 @@ export function FastingPage({ segments }: ModulePageProps) {
                         setModal("edit");
                       }}
                     >
-                      Edit plan
+                      Засварлах төлөвлөгөө
                     </button>
                     <button
                       className={button}
@@ -1743,7 +1732,7 @@ export function FastingPage({ segments }: ModulePageProps) {
                         setModal("note");
                       }}
                     >
-                      Note
+                      Тэмдэглэл
                     </button>
                     <button
                       className={button}
@@ -1756,7 +1745,7 @@ export function FastingPage({ segments }: ModulePageProps) {
                       }}
                     >
                       <Bell size={14} />
-                      {active.remindersMuted ? "Unmute" : "Mute"}
+                      {active.remindersMuted ? "Санамсаргүй болгох" : "Санамсаргүй"}
                     </button>
                   </div>
                 </>
@@ -1781,11 +1770,11 @@ export function FastingPage({ segments }: ModulePageProps) {
                       setModal("plan");
                     }}
                   >
-                    Plan your fast
+                    Уурхайгаа төлөвлөөрэй
                     <ArrowRight size={17} />
                   </button>
                   <p className="mt-4 text-xs text-[var(--muted-foreground)]">
-                    No streaks. No pressure. You can end whenever you need to.
+                    Галзуу байхгүй. Галзуу байхгүй. Та хүссэн үедээ дуусгаж болно.
                   </p>
                 </>
               )}
@@ -1801,15 +1790,14 @@ export function FastingPage({ segments }: ModulePageProps) {
                     className={`${button} mt-5`}
                     onClick={() => setSelected(null)}
                   >
-                    Return to current guidance
+                    Одоогийн удирдамж руу буцах
                   </button>
                 )}
               </Surface>
               <div className="flex items-start gap-3 px-2 text-[var(--muted-foreground)]">
                 <Info size={18} className="mt-1 shrink-0" />
                 <Muted>
-                  Explore fasting science, one topic at a time. Checkpoint times
-                  are approximate reading prompts; your body's timing varies.
+                  Мацгийн талаар сэдэв тус бүрээр уншаарай. Хугацааг баримжаагаар өгсөн бөгөөд хүн бүрд өөр байж болно.
                 </Muted>
               </div>
             </div>
@@ -1818,12 +1806,12 @@ export function FastingPage({ segments }: ModulePageProps) {
             <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
               <div>
                 <p className="mb-1 text-xs uppercase tracking-[.16em] text-[var(--accent-foreground)]">
-                  EXPLORE AT YOUR OWN PACE
+                  МАЦГИЙН ТУХАЙ
                 </p>
-                <h2 className="text-xl font-semibold">Along the way</h2>
+                <h2 className="text-xl font-semibold">Замын дагуу</h2>
               </div>
               <Muted>
-                Preview any checkpoint. Your timer stays where it is.
+                Аливаа хяналтын цэгт урьдчилан үзнэ үү. Таны таймер байгаа байрандаа үлдэнэ.
               </Muted>
             </div>
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -1851,10 +1839,10 @@ export function FastingPage({ segments }: ModulePageProps) {
                       <span className="block text-xs text-[var(--muted-foreground)]">
                         {c.timeRangeLabel} ·{" "}
                         {isCurrent
-                          ? "Current reading"
+                          ? "Одоогийн уншлага"
                           : past
-                            ? "Earlier reading"
-                            : "Upcoming reading"}
+                            ? "Өмнөх уншлага"
+                            : "Ирэх уншлага"}
                       </span>
                       <span className="text-sm font-medium">{c.title}</span>
                     </span>
@@ -1865,8 +1853,7 @@ export function FastingPage({ segments }: ModulePageProps) {
             </div>
             {active && (
               <p className="mt-5 text-sm text-[var(--accent-foreground)]">
-                {plannedDurationLabel(active.plannedDurationSeconds)} ·
-                independent of educational checkpoints.
+                {plannedDurationLabel(active.plannedDurationSeconds)} · боловсролын хяналтын цэгээс хараат бус.
               </p>
             )}
           </Surface>
@@ -1900,19 +1887,19 @@ export function FastingPage({ segments }: ModulePageProps) {
         >
           <DialogTitle className="!text-[var(--foreground)]">
             {modal === "end"
-              ? "Record your ending"
+              ? "Төгсгөлөө бичээрэй"
               : modal === "check"
-                ? "How are you feeling?"
+                ? "Та өөрийгөө хэрхэн мэдэрч байна вэ?"
                 : modal === "note"
-                  ? "A note to yourself"
+                  ? "Өөртөө зориулсан тэмдэглэл"
                   : modal === "edit"
-                    ? "Correct your plan"
-                    : "Make a little space"}
+                    ? "Төлөвлөгөөгөө засварлах"
+                    : "Бага зай гаргаарай"}
           </DialogTitle>
           <DialogDescription className="!text-[var(--muted-foreground)]">
             {modal === "end"
-              ? "Your actual time matters."
-              : "Your record is yours to shape."}
+              ? "Таны бодит цаг чухал."
+              : "Таны амжилтыг өөрчлөх эрх танд байна."}
           </DialogDescription>
           {now !== null && (modal === "plan" || modal === "edit") ? (
             <PlanEditor

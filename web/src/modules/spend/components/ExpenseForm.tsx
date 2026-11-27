@@ -56,19 +56,19 @@ export function ExpenseForm({ initial, onDone, compact }: ExpenseFormProps) {
     setError('')
     const num = Number(amount)
     if (!Number.isFinite(num) || num <= 0) {
-      setError('Enter a valid amount greater than 0')
+      setError('0-ээс их хүчин төгөлдөр хэмжээг оруулна уу')
       return
     }
 
     if (!isEdit && !tracking) {
-      setError('Tracking is off — expenses are not recorded')
+      setError('Бүртгэл унтраалттай тул зарлага хадгалагдахгүй')
       return
     }
 
     try {
       if (isEdit && initial) {
         const chosen = unpaidSchedules(bills).find((bill) => occurrenceId(bill.id, bill.nextDue) === selectedBill)
-        if (selectedBill && category === 'bills' && !chosen) throw new Error('This bill changed. Select it again.')
+        if (selectedBill && category === 'bills' && !chosen) throw new Error('Энэ хуулийн төсөл өөрчлөгдсөн. Үүнийг дахин сонгоно уу.')
         if (chosen && category === 'bills') {
           await linkBill.mutateAsync({ id: initial.id, amount: num, category, note, date, billId: chosen.id, dueDate: chosen.nextDue })
         } else {
@@ -97,7 +97,7 @@ export function ExpenseForm({ initial, onDone, compact }: ExpenseFormProps) {
         onDone?.()
       }
     } catch (error) {
-      setError(error instanceof Error ? error.message : 'Could not save expense')
+      setError(error instanceof Error ? error.message : 'Зардлыг хэмнэж чадаагүй')
     }
   }
 
@@ -115,12 +115,12 @@ export function ExpenseForm({ initial, onDone, compact }: ExpenseFormProps) {
     >
       {!compact && (
         <div className="form-header">
-          <h2>{isEdit ? 'Edit expense' : 'Log spending'}</h2>
+          <h2>{isEdit ? 'Зарлага засах' : 'Хөрөнгийн зардал'}</h2>
         </div>
       )}
 
       <div className="form-row amount-row">
-        <label htmlFor="amount">Amount ({currency})</label>
+        <label htmlFor="amount">Үнийн дүн ({currency})</label>
         <div className="amount-input-wrap">
           <span className="currency-prefix">
             {currency === 'MNT' ? '₮' : currency === 'USD' ? '$' : currency}
@@ -142,7 +142,7 @@ export function ExpenseForm({ initial, onDone, compact }: ExpenseFormProps) {
       </div>
 
       <div className="form-row">
-        <label>Category</label>
+        <label>Ангилал</label>
         <div className="category-grid">
           {getSpendCategories(settings).map((c) => (
             <button
@@ -172,31 +172,31 @@ export function ExpenseForm({ initial, onDone, compact }: ExpenseFormProps) {
 
       {isEdit && category === 'bills' && !linked && (
         <div className="form-row">
-          <label htmlFor="expense-bill">Link to bill (optional)</label>
+          <label htmlFor="expense-bill">Төлбөртэй холбоос (зөвчтэй)</label>
           {!selectedBill && suggestion && currency === 'MNT' && (
             <div>
-              <p>Is this bill what you meant: <strong>{suggestion.name}</strong>?</p>
-              <p className="form-hint">₮{billAmount(suggestion).toLocaleString()} · Due {suggestion.nextDue}
-                {period ? ` · Service ${period.start} – ${period.end}` : ''}</p>
-              <button type="button" className="btn ghost" onClick={() => setSelectedBill(occurrenceId(suggestion.id, suggestion.nextDue))}>Yes, link this bill</button>
-              <button type="button" className="btn ghost" onClick={() => setRejected([...rejected, occurrenceId(suggestion.id, suggestion.nextDue)])}>No, show another</button>
+              <p>Энэ хуулийн төсөл таны хэлснийг хэлээд байна уу: <strong>{suggestion.name}</strong>?</p>
+              <p className="form-hint">₮{billAmount(suggestion).toLocaleString()} · Үр дүнгийн хувьд {suggestion.nextDue}
+                {period ? ` · Үйлчилгээ ${period.start} – ${period.end}` : ''}</p>
+              <button type="button" className="btn ghost" onClick={() => setSelectedBill(occurrenceId(suggestion.id, suggestion.nextDue))}>Тийм ээ, энэ хуулийн төслийг холбоно уу</button>
+              <button type="button" className="btn ghost" onClick={() => setRejected([...rejected, occurrenceId(suggestion.id, suggestion.nextDue)])}>Үгүй ээ, өөр нэг үзүүлээрэй</button>
             </div>
           )}
-          {!selectedBill && (!suggestion || currency !== 'MNT') && <p className="form-hint">No matching bills found. Add a bill, select another bill, or keep as ordinary spending.</p>}
+          {!selectedBill && (!suggestion || currency !== 'MNT') && <p className="form-hint">Үүнтэй нийцсэн төлбөр олдоогүй. Төлбөр нэмэх, өөр төлбөр сонгох эсвэл ердийн зардал болгон хадгалах.</p>}
           <select id="expense-bill" value={selectedBill} disabled={currency !== 'MNT'} onChange={(e) => setSelectedBill(e.target.value)}>
-            <option value="">Keep as ordinary spending</option>
-            {allBills.map((bill) => <option key={occurrenceId(bill.id, bill.nextDue)} value={occurrenceId(bill.id, bill.nextDue)}>{bill.name} · due {bill.nextDue}</option>)}
+            <option value="">Энгийн зардал болгон хадгалах</option>
+            {allBills.map((bill) => <option key={occurrenceId(bill.id, bill.nextDue)} value={occurrenceId(bill.id, bill.nextDue)}>{bill.name} · төлөх хугацаа {bill.nextDue}</option>)}
           </select>
-          {currency !== 'MNT' && <p className="form-hint">Bill linking requires an expense in MNT.</p>}
-          {selectedBill && <p className="form-hint">Saving marks this bill paid. {allBills.find((bill) => occurrenceId(bill.id, bill.nextDue) === selectedBill)?.essential ? 'This expense draws the reserved fund and stays out of your spending limit.' : 'This expense still counts toward your spending limit.'}</p>}
-          <Link to="/$module" params={{ module: 'subscriptions' }}>Add or manage bills</Link>
+          {currency !== 'MNT' && <p className="form-hint">Биллийн холболт нь MNT-ийн зардлыг шаарддаг.</p>}
+          {selectedBill && <p className="form-hint">Энэ төслийг төлсөн үнэгүй тэмдэглэл. {allBills.find((bill) => occurrenceId(bill.id, bill.nextDue) === selectedBill)?.essential ? 'Энэ зардал нь нөөцлөсөн санг татаж, таны зарцуулалтын хязгаарлагдахгүй байна.' : 'Энэ зардал нь таны зарцуулалтын хязгаарт тооцогддог хэвээр байна.'}</p>}
+          <Link to="/$module" params={{ module: 'subscriptions' }}>Төлбөр нэмэх эсвэл удирдах</Link>
         </div>
       )}
-      {linked && <p className="form-hint">Linked bill payment. To change the amount, date, or bill, undo the payment in Bills first.</p>}
+      {linked && <p className="form-hint">Холбогдох төлбөрийн төлбөр. Сум, өдөр эсвэл төлбөрийг өөрчлөхөд эхлээд Төлбөрийн төлбөрийг буцаана уу.</p>}
 
       <div className="form-grid-2">
         <div className="form-row">
-          <label htmlFor="date">Date</label>
+          <label htmlFor="date">Огноо</label>
           <input
             id="date"
             type="date"
@@ -208,11 +208,11 @@ export function ExpenseForm({ initial, onDone, compact }: ExpenseFormProps) {
           />
         </div>
         <div className="form-row">
-          <label htmlFor="note">Note (optional)</label>
+          <label htmlFor="note">Анхааруулга (зөвчлөх боломжгүй)</label>
           <input
             id="note"
             type="text"
-            placeholder="Coffee, Uber, groceries…"
+            placeholder="Кофэй, Uber, хүнсний бүтээгдэхүүн…"
             value={note}
             onChange={(e) => setNote(e.target.value)}
             maxLength={120}
@@ -222,20 +222,20 @@ export function ExpenseForm({ initial, onDone, compact }: ExpenseFormProps) {
 
       {!isEdit && !tracking && (
         <p className="form-hint">
-          Turn on Track expenses to add new expenses.
+          Шинэ зардлуудыг нэмэхийн тулд зардлуудыг дараарай.
         </p>
       )}
       {error && <p className="form-error">{error}</p>}
       {justSaved && !isEdit && (
         <p className="form-success">
-          Saved
+          Хадгаллаа
         </p>
       )}
 
       <div className="form-actions">
         {isEdit && (
           <button type="button" className="btn ghost" onClick={onDone}>
-            <X size={16} /> Cancel
+            <X size={16} /> Цуцлах
           </button>
         )}
         <button
@@ -244,7 +244,7 @@ export function ExpenseForm({ initial, onDone, compact }: ExpenseFormProps) {
           disabled={pending || (!isEdit && !tracking)}
         >
           {isEdit ? <Save size={16} /> : <Plus size={16} />}
-          {pending ? 'Saving…' : isEdit ? 'Save changes' : 'Add expense'}
+          {pending ? 'Хадгалж байна…' : isEdit ? 'Өөрчлөлт хадгалах' : 'Зарлага нэмэх'}
         </button>
       </div>
     </form>

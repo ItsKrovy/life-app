@@ -30,7 +30,7 @@ export function linkExpenseToBill(
   const occurrence = occurrenceId(bill.id, bill.nextDue)
   if (!existing || existing.bet || existing.kind === 'recovery' || existing.refundedAt || existing.billOccurrenceId || isSavingsExpense(existing) || isSelfTaxExpense(existing)
     || data.expenses.some((expense) => expense.billOccurrenceId === occurrence)) {
-    throw new Error('This expense or bill is already linked or cannot be linked.')
+    throw new Error('Энэ зардал эсвэл төлбөр аль хэдийн холбогдсон эсвэл холбож чадахгүй байна.')
   }
   const patched: Expense = { ...existing, ...input, note: input.note.trim(), ...billExpenseFields(bill) }
   return { ...data, expenses: data.expenses.map((expense) => expense.id === input.id ? patched : expense) }

@@ -43,7 +43,7 @@ export function StatGrid({
       className="stat-grid-wrap"
       header={
         <div className="stat-grid-summary">
-          <span className="stat-grid-summary-label">Overview</span>
+          <span className="stat-grid-summary-label">Тойм</span>
           {summary && (
             <div className="stat-grid-summary-detail">{summary}</div>
           )}

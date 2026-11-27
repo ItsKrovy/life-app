@@ -68,12 +68,12 @@ export function RevenueForm({
       setAsking(false)
       setOk(
         willArchive
-          ? `New cycle started — ${formatMoney(saved.dailyLimit, currency)}/day`
-          : `Saved — ${formatMoney(saved.dailyLimit, currency)}/day`,
+          ? `Шинэ тойрог эхэллээ — ${formatMoney(saved.dailyLimit, currency)}/day`
+          : `Хадгаллаа — ${formatMoney(saved.dailyLimit, currency)}/day`,
       )
       onDone?.()
     } catch {
-      setError('Could not save current balance')
+      setError('Одоогийн үлдэгдэл хадгалах боломжгүй боллоо')
     }
   }
 
@@ -83,19 +83,19 @@ export function RevenueForm({
     setOk('')
     const num = Number(amount)
     if (!Number.isFinite(num) || num <= 0) {
-      setError('Enter your current balance')
+      setError('Одоогийн үлдэгдлээ оруулна уу')
       return
     }
     if (income.trim() && (!Number.isFinite(Number(income)) || Number(income) < 0)) {
-      setError('Enter a valid take-home income')
+      setError('Гар дээр авах цалингийн дүнг зөв оруулна уу')
       return
     }
     if (!endDate) {
-      setError('Pick an end date')
+      setError('Эцсийн өдрийг сонгоно уу')
       return
     }
     if (endDate < format(new Date(), 'yyyy-MM-dd')) {
-      setError('End date must be today or later')
+      setError('Төгсөх хугацаа өнөөдөр эсвэл хожим байх ёстой')
       return
     }
     setAsking(true)
@@ -109,12 +109,12 @@ export function RevenueForm({
       >
         {!compact && (
           <div className="form-header">
-            <h2>Current balance</h2>
+            <h2>Одоогийн үлдэгдэл</h2>
           </div>
         )}
 
         <div className="form-row amount-row">
-          <label htmlFor="rev-amount">Current balance ({currency})</label>
+          <label htmlFor="rev-amount">Өнөөгийн тэнцвэр ({currency})</label>
           <div className="amount-input-wrap">
             <span className="currency-prefix">
               {currency === 'MNT' ? '₮' : currency === 'USD' ? '$' : currency}
@@ -134,7 +134,7 @@ export function RevenueForm({
         </div>
 
         <div className="form-row">
-          <label htmlFor="rev-income">Take-home income ({currency}, optional)</label>
+          <label htmlFor="rev-income">Гэртээ авчрах орлого ({currency}, сонголтгүй)</label>
           <input
             id="rev-income"
             type="number"
@@ -144,11 +144,11 @@ export function RevenueForm({
             value={income}
             onChange={(e) => setIncome(e.target.value)}
           />
-          <p className="form-hint">Used for your monthly savings plan. Include only income for this cycle.</p>
+          <p className="form-hint">Сарын хадгаламжийн төлөвлөгөөнд ашиглана. Энэ мөчлөгийн орлогыг оруулна уу.</p>
         </div>
 
         <div className="form-row">
-          <label htmlFor="rev-end">End date</label>
+          <label htmlFor="rev-end">Дуусах огноо</label>
           <input
             id="rev-end"
             type="date"
@@ -161,26 +161,23 @@ export function RevenueForm({
 
         {willArchive ? (
           <p className="form-hint archive-hint">
-            Saving a new balance archives this cycle. Next you&apos;ll be asked
-            about any pending loan. No on the last step cancels
-            everything.
+            Шинэ тэнцлийг хадгалах нь энэ мөчлөгийг архивчлах болно. Дараа нь танаас хүлээгдэж буй зээлийн талаар асууна. Сүүлчийн алхам дээр үгүй бүх зүйлийг цуцална.
           </p>
         ) : (
           <p className="form-hint">
-            Next you&apos;ll be asked about any pending loan. No on the
-            last step cancels everything.
+            Дараа нь танаас хүлээгдэж буй зээлийн талаар асуух болно. Сүүлчийн алхам дээр үгүй бүх зүйлийг цуцлах болно.
           </p>
         )}
 
         {error && <p className="form-error">{error}</p>}
         {ok && <p className="form-success">{ok}{" "}
-          <Link to="/$module/$" params={{ module: "ai", _splat: "savings" }} className="text-link">Plan this cycle’s savings</Link>
+          <Link to="/$module/$" params={{ module: "ai", _splat: "savings" }} className="text-link">Энэ мөчлөгийн хэмнэлтийг төлөвлө</Link>
         </p>}
 
         <div className="form-actions">
           <button type="submit" className="btn primary" disabled={pending}>
             <Banknote size={16} />
-            {pending ? 'Saving…' : 'Save current balance'}
+            {pending ? 'Хадгалж байна…' : 'Одоогийн үлдэгдэл хадгалах'}
           </button>
         </div>
       </form>
@@ -224,16 +221,16 @@ export function DailyDefaultForm({
     setOk('')
     const num = Number(amount)
     if (!Number.isFinite(num) || num <= 0) {
-      setError('Enter a daily amount greater than 0')
+      setError('0-ээс их өдөр тутмын хэмжээг оруулна уу')
       return
     }
     try {
       await setDailyDefault.mutateAsync(num)
       setAmount('')
-      setOk(`Default daily amount set to ${formatMoney(num, currency)}/day`)
+      setOk(`Өдөр тутмын суурь хэмжээг тохируулна ${formatMoney(num, currency)}/day`)
       onDone?.()
     } catch {
-      setError('Could not save daily amount')
+      setError('Өдөр тутмын хэмжээг хадгалах боломжгүй')
     }
   }
 
@@ -246,12 +243,12 @@ export function DailyDefaultForm({
     >
       {!compact && (
         <div className="form-header">
-          <h2>Default daily amount</h2>
+          <h2>Өдөр тутмын дутуу хэмжээ</h2>
         </div>
       )}
 
       <div className="form-row amount-row">
-        <label htmlFor="daily-default">Daily amount ({currency})</label>
+        <label htmlFor="daily-default">Өдөр тутмын хэмжээ ({currency})</label>
         <div className="amount-input-wrap">
           <span className="currency-prefix">
             {currency === 'MNT' ? '₮' : currency === 'USD' ? '$' : currency}
@@ -276,7 +273,7 @@ export function DailyDefaultForm({
       <div className="form-actions">
         <button type="submit" className="btn primary" disabled={pending}>
           <Coins size={16} />
-          {pending ? 'Saving…' : 'Save daily amount'}
+          {pending ? 'Хадгалж байна…' : 'Өдөр тутмын хэмжээг хэмнэх'}
         </button>
       </div>
     </form>

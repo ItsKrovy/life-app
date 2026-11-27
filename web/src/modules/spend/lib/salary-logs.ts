@@ -19,7 +19,7 @@ export const isSalaryAmount = (amount: unknown): amount is number =>
   Number.isSafeInteger(Math.round(amount * 100)) && Math.round(amount * 100) / 100 === amount;
 
 function validateEntry(input: unknown): SalaryLog {
-  if (!input || typeof input !== "object") throw new Error("Invalid salary entry.");
+  if (!input || typeof input !== "object") throw new Error("Төлбөрийн дугаар хүчингүй болсон.");
   const { id, month, grossUsd, incomeRate, receipt } = input as SalaryLog;
   if (typeof id !== "string" || !/^[a-zA-Z0-9_-]{16,100}$/.test(id) ||
       typeof month !== "string" || !isSalaryMonth(month) || !isSalaryAmount(grossUsd) ||
@@ -28,7 +28,7 @@ function validateEntry(input: unknown): SalaryLog {
         !Number.isSafeInteger(estimateSalary(grossUsd, incomeRate).netMnt))) ||
       (receipt !== null && (!receipt || !isSalaryAmount(receipt.amountMnt) ||
         typeof receipt.lockedAt !== "string" || !Number.isFinite(Date.parse(receipt.lockedAt))))) {
-    throw new Error("Invalid salary entry.");
+    throw new Error("Төлбөрийн дугаар хүчингүй болсон.");
   }
   return {
     id, month, grossUsd,
@@ -39,10 +39,10 @@ function validateEntry(input: unknown): SalaryLog {
 
 export function validateSalaryLogs(input: unknown): SalaryLogs {
   const entries = (input as Partial<SalaryLogs> | null)?.entries;
-  if (!Array.isArray(entries)) throw new Error("Invalid salary logs.");
+  if (!Array.isArray(entries)) throw new Error("Ажил цалингийн бүртгэл хүчингүй болсон.");
   const normalized = entries.map(validateEntry);
   if (new Set(normalized.map((entry) => entry.id)).size !== normalized.length) {
-    throw new Error("Duplicate salary entry.");
+    throw new Error("Нийт цалингийн дугаарыг давтах.");
   }
   return { entries: normalized };
 }
@@ -52,9 +52,9 @@ export function validateSalaryTransition(previous: SalaryLogs, next: SalaryLogs)
   for (const entry of previous.entries) {
     const replacement = incoming.get(entry.id);
     if (entry.receipt && JSON.stringify(entry) !== JSON.stringify(replacement)) {
-      throw new Error("Locked salary entries cannot be changed.");
+      throw new Error("Бүртгэгдсэн цалингийн тэмдэглэлийг өөрчлөх боломжгүй.");
     }
-    if (!replacement) throw new Error("Salary entries cannot be removed.");
+    if (!replacement) throw new Error("Төлбөрийн тэмдэглэлийг устгах боломжгүй.");
   }
 }
 

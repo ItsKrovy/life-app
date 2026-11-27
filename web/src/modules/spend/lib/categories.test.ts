@@ -66,7 +66,7 @@ test('bill, transfer, income, tracking and closed-cycle handling retain priority
   assert.equal(applySms(data, sms('OORIIN DANS KHOOR'), now).expense?.category, 'savings')
   assert.equal(applySms(data, sms('to savings'), now).expense?.category, 'savings')
   assert.equal(applySms(data, sms('MONPAPOS'), now).expense?.kind, 'loan')
-  const bill = applySms(data, sms('NOMIN'), now, { billId: 'bill', occurrenceId: 'bill:2026-11-07', name: 'Bill', dueDate: '2026-11-07', essential: true, matchedBy: 'remarks' })
+  const bill = applySms(data, sms('NOMIN'), now, { billId: 'bill', occurrenceId: 'bill:2026-11-07', name: 'Төлбөр', dueDate: '2026-11-07', essential: true, matchedBy: 'remarks' })
   assert.equal(bill.expense?.category, 'bills')
   assert.equal(bill.expense?.kind, 'reserved')
   const credit = applySms(data, sms('NOMIN', true), now)
@@ -92,15 +92,15 @@ test('invalid imported rules cannot create system transfers or unsafe display co
 
 test('category edits validate duplicate names and rules and preserve historical references', () => {
   const data = saveCategory(cycle(), groceries)
-  assert.throws(() => saveCategory(data, { ...groceries, id: 'other-groceries' }), /name already exists/)
-  assert.throws(() => saveCategory(data, { ...groceries, id: 'coffee', label: 'Coffee' }), /already assigned/)
-  assert.throws(() => saveCategory(data, { ...groceries, id: 'savings' }), /cannot be edited/)
-  assert.throws(() => deleteCategory(data, 'food'), /cannot be removed/)
+  assert.throws(() => saveCategory(data, { ...groceries, id: 'other-groceries' }), /нэртэй ангиллын аль хэдийн/)
+  assert.throws(() => saveCategory(data, { ...groceries, id: 'coffee', label: 'Кофе' }), /аль хэдийн оноосон/)
+  assert.throws(() => saveCategory(data, { ...groceries, id: 'savings' }), /засварлах боломжгүй/)
+  assert.throws(() => deleteCategory(data, 'food'), /устгах боломжгүй/)
   assert.equal(getSpendCategories(deleteCategory(data, 'groceries').settings).length, 7)
   const spent = applySms(data, sms('NOMIN'), now).data
-  assert.throws(() => deleteCategory(spent, 'groceries'), /has expenses/)
+  assert.throws(() => deleteCategory(spent, 'groceries'), /зардал/)
   const archived = applyNewBalance(spent, { amount: 1_000_000, endDate: '2026-12-01', saveThisMonth: false, now })
-  assert.throws(() => deleteCategory(archived, 'groceries'), /has expenses/)
+  assert.throws(() => deleteCategory(archived, 'groceries'), /зардал/)
 })
 
 test('concurrent SMS ingestion and settings edits preserve rules, receipts, and unrelated category edits', () => {
@@ -142,5 +142,5 @@ test('category configuration changes appear in the permanent settings action log
   const base = cycle()
   const changed = saveCategory(base, groceries)
   const entries = diffActionLogs(base, changed, { at: now.toISOString(), source: 'ui' })
-  assert.ok(entries.some((entry) => entry.type === 'settings_changed' && entry.detail?.includes('Expense categories')))
+  assert.ok(entries.some((entry) => entry.type === 'settings_changed' && entry.detail?.includes('Зардлын ангиллууд')))
 })

@@ -25,31 +25,31 @@ import { WishlistPage } from "@/modules/spend/pages/wishlist";
 import "@/modules/spend/spend.css";
 
 const subnav = [
-  { href: "/spend", label: "Today", icon: LayoutDashboard, match: "" },
-  { href: "/spend/transactions", label: "Transactions", icon: List, match: "transactions" },
-  { href: "/spend/wishlist", label: "Wishlist", icon: Gift, match: "wishlist" },
-  { href: "/spend/what-if", label: "Playground", icon: Calculator, match: "what-if" },
+  { href: "/spend", label: "Өнөөдөр", icon: LayoutDashboard, match: "" },
+  { href: "/spend/transactions", label: "Гүйлгээ", icon: List, match: "transactions" },
+  { href: "/spend/wishlist", label: "Авах жагсаалт", icon: Gift, match: "wishlist" },
+  { href: "/spend/what-if", label: "Тоглоомын талбай", icon: Calculator, match: "what-if" },
   {
     href: "/spend/summary",
-    label: "Summary",
+    label: "Хураангуй",
     icon: Trophy,
     match: "summary",
   },
   {
     href: "/spend/salary-logs",
-    label: "Salary Logs",
+    label: "Цалингийн бүртгэл",
     icon: CircleDollarSign,
     match: "salary-logs",
   },
   {
     href: "/spend/logs",
-    label: "Logs",
+    label: "Бүртгэл",
     icon: History,
     match: "logs",
   },
   {
     href: "/spend/settings",
-    label: "Settings",
+    label: "Тохиргоо",
     icon: Settings,
     match: "settings",
   },
@@ -60,7 +60,7 @@ export function SpendPage({ segments }: ModulePageProps) {
 
   return (
     <div className="spend-module rounded-2xl">
-      <nav className="v2-subnav" aria-label="Spending">
+      <nav className="v2-subnav" aria-label="Зарлага">
         {subnav.map((item) => {
           const active = item.match === sub || (sub === "expenses" && item.match === "transactions");
           const Icon = item.icon;

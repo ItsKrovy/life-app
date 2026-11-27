@@ -11,16 +11,16 @@ export type HeaterPreset = {
 // Comfort experiments, not temperature targets. Every cycle fits a 24-hour
 // timer, uses 15-minute increments, and keeps each continuous ON run <= 45 min.
 export const HEATER_PRESETS: readonly HeaterPreset[] = [
-  { id: "gentle-baseline", name: "Gentle baseline", onMinutes: 15, offMinutes: 45 },
-  { id: "spring-1", name: "Spring level 1", onMinutes: 15, offMinutes: 345 },
-  { id: "spring-2", name: "Spring level 2", onMinutes: 15, offMinutes: 165 },
-  { id: "spring-3", name: "Spring level 3", onMinutes: 15, offMinutes: 105 },
-  { id: "autumn-1", name: "Autumn level 1", onMinutes: 30, offMinutes: 150 },
-  { id: "autumn-2", name: "Autumn level 2", onMinutes: 30, offMinutes: 90 },
-  { id: "autumn-3", name: "Autumn level 3", onMinutes: 30, offMinutes: 60 },
-  { id: "winter-1", name: "Winter level 1", onMinutes: 30, offMinutes: 30 },
-  { id: "winter-2", name: "Winter level 2", onMinutes: 30, offMinutes: 15 },
-  { id: "winter-3", name: "Winter level 3", onMinutes: 45, offMinutes: 15 },
+  { id: "gentle-baseline", name: "Нам горим", onMinutes: 15, offMinutes: 45 },
+  { id: "spring-1", name: "Хавар · 1-р түвшин", onMinutes: 15, offMinutes: 345 },
+  { id: "spring-2", name: "Хавар · 2-р түвшин", onMinutes: 15, offMinutes: 165 },
+  { id: "spring-3", name: "Хавар · 3-р түвшин", onMinutes: 15, offMinutes: 105 },
+  { id: "autumn-1", name: "Намар · 1-р түвшин", onMinutes: 30, offMinutes: 150 },
+  { id: "autumn-2", name: "Намар · 2-р түвшин", onMinutes: 30, offMinutes: 90 },
+  { id: "autumn-3", name: "Намар · 3-р түвшин", onMinutes: 30, offMinutes: 60 },
+  { id: "winter-1", name: "Өвөл · 1-р түвшин", onMinutes: 30, offMinutes: 30 },
+  { id: "winter-2", name: "Өвөл · 2-р түвшин", onMinutes: 30, offMinutes: 15 },
+  { id: "winter-3", name: "Өвөл · 3-р түвшин", onMinutes: 45, offMinutes: 15 },
 ];
 
 export function presetDailyOnMinutes(preset: HeaterPreset) {

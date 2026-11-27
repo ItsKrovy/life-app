@@ -6,7 +6,7 @@ import { aiStore } from "./lib/store";
 export const aiModule: LifeModule = {
   id: "ai",
   title: "AI",
-  description: "Savings recommendations and finance overviews.",
+  description: "Хадгаламжийн санал, санхүүгийн тойм.",
   href: "/ai",
   icon: Sparkles,
   accent: "violet",

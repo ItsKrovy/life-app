@@ -32,13 +32,13 @@ export function SpendWidget() {
       <p className="text-2xl font-semibold tabular-nums tracking-tight text-foreground">
         {formatMoney(today, currency)}
       </p>
-      <p className="text-xs text-muted-foreground">spent {format(now, "MMM d")}</p>
+      <p className="text-xs text-muted-foreground">зарцуулсан {format(now, "M-'р' 'сарын' d")}</p>
       {!isTrackingEnabled(data.settings) && (
-        <p className="text-xs text-amber-400">tracking off</p>
+        <p className="text-xs text-amber-400">залгах</p>
       )}
       {survival.status === "active" && (
         <p className="text-xs text-muted-foreground">
-          {survival.daysLeft} day{survival.daysLeft === 1 ? "" : "s"} left ·{" "}
+          {survival.daysLeft} өдөр{survival.daysLeft === 1 ? "" : "s"} зүүн ·{" "}
           {formatMoney(survival.dailySurvival, currency)}/day
         </p>
       )}

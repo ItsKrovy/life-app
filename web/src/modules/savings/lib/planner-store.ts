@@ -18,7 +18,7 @@ const TDBM_MIGRATION_KEY = "life:savings-tdbm-compound-v1";
 // envelope while sharing the acknowledgement and operation ordering rules.
 const store = createModuleStore<PlannerSettings>({
   id: "savings",
-  title: "Savings",
+  title: "Хадгаламж",
   blobPath: "state/planner.json",
   localKey: STORAGE_KEY,
   baseKey: "life:savings-base-v1",

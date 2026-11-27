@@ -32,7 +32,7 @@ export function NoteList({ notes, locked }: { notes: Note[]; locked: boolean }) 
     if (!locked && order?.includes(id)) {
       const index = order.indexOf(id);
       moveNote(id, order[index + 1] ?? null);
-      setAnnouncement(`${byId.get(id)?.title.trim() || "Untitled note"} moved to position ${index + 1}.`);
+      setAnnouncement(`${byId.get(id)?.title.trim() || "Untitled note"} байршил руу шилжсэн ${index + 1}.`);
     }
     clearDrag();
   }
@@ -47,23 +47,22 @@ export function NoteList({ notes, locked }: { notes: Note[]; locked: boolean }) 
     if (locked || target === index) return;
     const others = notes.filter((note) => note.id !== id);
     moveNote(id, others[target]?.id ?? null);
-    setAnnouncement(`${byId.get(id)?.title.trim() || "Untitled note"} moved to position ${target + 1}.`);
+    setAnnouncement(`${byId.get(id)?.title.trim() || "Untitled note"} байршил руу шилжсэн ${target + 1}.`);
   }
 
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
-        <p>{notes.length} {notes.length === 1 ? "note" : "notes"}</p>
-        <p>Drag to reorder · highest priority first</p>
+        <p>{notes.length} {notes.length === 1 ? "тэмдэглэл" : "тэмдэглэл"}</p>
+        <p>Захиалгаар татаарай · хамгийн өндөр нэн тэргүүтэй нь эхлээд</p>
       </div>
       <p id={instructionsId} className="sr-only">
-        Drag this handle to reorder. You can also use the Up and Down arrow keys,
-        Home to move to the top, or End to move to the bottom.
+        Энэ гарын авлагаг дахин дараалхын тулд татаж аваарай. Та мөн Үүнээс дээш болон Доор бууны түлхүүрүүд, Дээд хэсэгт шилжих эх хуудас эсвэл Доод хэсэгт шилжих төгсгөлүүдийг ашиглаж болно.
       </p>
       <MotionConfig reducedMotion="user">
         <Reorder.Group
           axis="y"
-          aria-label="Notes by priority"
+          aria-label="Ач холбогдлоор эрэмбэлсэн тэмдэглэл"
           className="space-y-3"
           values={ordered.map((note) => note.id)}
           onReorder={(ids) => {
@@ -127,7 +126,7 @@ function NoteRow({ note, position, locked, instructionsId, onDragStart, onDrop, 
       <button
         type="button"
         disabled={locked}
-        aria-label={`Reorder ${name}`}
+        aria-label={`Дахин захиалгалах ${name}`}
         aria-describedby={instructionsId}
         className="ml-1 inline-flex min-h-11 min-w-11 touch-none items-center justify-center rounded-xl text-muted-foreground active:cursor-grabbing enabled:cursor-grab enabled:hover:bg-amber-500/10 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-30 sm:ml-2"
         onPointerDown={(event) => {
@@ -145,7 +144,7 @@ function NoteRow({ note, position, locked, instructionsId, onDragStart, onDrop, 
       <Link
         to="/$module/$"
         params={{ module: "notes", _splat: note.id }}
-        aria-label={`Open ${name}`}
+        aria-label={`Нээх ${name}`}
         className="flex min-w-0 flex-1 items-center gap-3 rounded-xl py-4 pr-1 focus-visible:outline-2 focus-visible:outline-offset-2 sm:gap-4"
       >
         <span aria-hidden="true" className="hidden size-11 shrink-0 items-center justify-center rounded-xl bg-amber-500/10 text-amber-500 sm:flex">
@@ -156,12 +155,12 @@ function NoteRow({ note, position, locked, instructionsId, onDragStart, onDrop, 
           <p className="truncate text-sm text-muted-foreground">{preview}</p>
           {note.items.length > 0 && (
             <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-              <span>{done} of {note.items.length} checked</span>
-              {totals.priced > 0 && <span>{formatNoteMoney(totals.total, note.currency)} estimated</span>}
+              <span>{done} нь {note.items.length} шалгасан</span>
+              {totals.priced > 0 && <span>{formatNoteMoney(totals.total, note.currency)} тооцоолсон</span>}
             </p>
           )}
         </div>
-        <span className="text-xs tabular-nums text-muted-foreground" aria-label={`Priority ${position}`}>
+        <span className="text-xs tabular-nums text-muted-foreground" aria-label={`Өргөдлөлт ${position}`}>
           {String(position).padStart(2, "0")}
         </span>
         <ChevronRight size={18} className="shrink-0 text-muted-foreground" aria-hidden="true" />

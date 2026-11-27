@@ -1,6 +1,6 @@
-# New My Personal Space module
+# Шинэ Миний хувийн орон зайн модуль
 
-Copy this folder to `src/modules/<id>/`, rename the exports, then register it.
+Энэ хавтасыг `src/modules/<id>/` руу хуулбаруулж, экспортын нэрийг өөрчилж, дараа нь бүртгэ.
 
 ```
 src/modules/<id>/
@@ -12,11 +12,11 @@ src/modules/<id>/
     store.ts    # createModuleStore({ blobPath: "<id>/data.json", ... })
 ```
 
-Then open `src/modules/registry.ts` and append the module to `modules`.
+Дараа нь `src/modules/registry.ts` нээж, модулийг `modules` дээр хавсаргана.
 
-Do **not** add a new file under `src/routes/`. `/<id>` is already routed.
+`src/routes/`-ийн доор шинэ файл нэмэхгүй байх. `/<id>` аль хэдийн чиглүүлэгдсэн байна.
 
-Do **not** write to another module’s storage prefix.
+** өөр модулийн хадгаламжийн префикс рүү бичихгүй байх.
 
 If this module should move money into savings, call
 `applySpendTransfer` / `removeSpendTransfer` from

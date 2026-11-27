@@ -99,7 +99,7 @@ async function verifyNativeCommands(plannedDurationSeconds: number | null) {
     assert.equal(head.revision, 3);
     await assert.rejects(
       changeFasting({ ...command, id: "other-session" }),
-      /reused/,
+      /дахин ашигласан/,
     );
     await assert.rejects(
       changeFasting({ ...command, operationId: crypto.randomUUID() }),

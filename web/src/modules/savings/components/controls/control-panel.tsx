@@ -76,11 +76,11 @@ export function ControlPanel({ state }: Props) {
       <CardHeader className="flex flex-row items-center justify-between space-y-0">
         <CardTitle className="flex items-center gap-2 text-foreground text-base font-semibold">
           <Settings2 className="h-4 w-4 text-muted-foreground" />
-          Control panel
+          Хяналтын талбар
         </CardTitle>
         <Button size="sm" variant="ghost" onClick={resetToReal} className="text-xs">
           <RotateCcw className="h-3.5 w-3.5" />
-          Reset to real
+          Бодит байдалд буцаах
         </Button>
       </CardHeader>
       <CardContent className="space-y-5">
@@ -89,14 +89,12 @@ export function ControlPanel({ state }: Props) {
             {TDBM_COMPOUND.bank} · {TDBM_COMPOUND.productName}
           </p>
           <p className="mt-1">
-            {term}-month term · {channel === "online" ? "TDB Online" : "branch"}{" "}
-            · {rates.monthlyRate}% / mo credited each month ({rates.annualRate}%
-            nominal · {rates.effectiveAnnualRate}% effective). Terms roll until
-            retirement.
+            {term}-сарын хугацаа · {channel === "online" ? "TDB Онлайн" : "салбар"}{" "}
+            · {rates.monthlyRate}Сарын бүр % / сар ({rates.annualRate}% нэр дэвшил · {rates.effectiveAnnualRate}% үр дүнтэй). Тэтгэвэрт гарах хүртэлх хугацаа.
           </p>
         </div>
 
-        <Field label="Current balance (₮)">
+        <Field label="Одоогийн үлдэгдэл (₮)">
           <CommittedInput
             type="number"
             step="0.01"
@@ -107,39 +105,38 @@ export function ControlPanel({ state }: Props) {
 
         <div className="space-y-3 rounded-xl border border-border bg-background/40 p-3">
           <div>
-            <p className="text-sm font-medium text-foreground">Bank interest</p>
+            <p className="text-sm font-medium text-foreground">Банкны хүү</p>
             <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-              Copy the accumulated interest currently shown by TDB. That is the only value you
-              need to enter.
+              TDB-ийн одоогийн байдлаар харуулсан хуримтлуулсан хүүг хуулбарлаж аваарай. Энэ бол таны оруулж өгөх цорын ганц үнэ цэнэ юм.
             </p>
           </div>
-          <Field label="Accumulated interest (₮)">
+          <Field label="Хуримтлагдсан хүү (₮)">
             <CommittedInput
               type="number"
               min="0"
               step="0.01"
-              placeholder="For example, 12402.01"
+              placeholder="Жишээлбэл, 12402.01"
               value={baseline?.amount ?? ""}
               onChange={(e) => saveAccumulatedInterest(Number(e.target.value) || 0)}
             />
           </Field>
           <div className="rounded-lg border border-emerald-500/15 bg-emerald-500/5 px-3 py-2 text-xs text-muted-foreground">
-            <span className="text-muted-foreground">Daily interest:</span>{" "}
+            <span className="text-muted-foreground">Өдөр тутмын хүү:</span>{" "}
             <span className="font-medium tabular-nums text-emerald-300">
               {formatMNT(currentDailyInterest)}
             </span>
-            <span className="text-muted-foreground"> · counts completed bank days; the new month starts at zero</span>
+            <span className="text-muted-foreground"> · дууссан банкны өдрүүдийг тоолдог; шинэ сар нулаас эхэлнэ</span>
           </div>
         </div>
 
-        <Field label="Savings account number">
+        <Field label="Хадгаламжийн дансны дугаар">
           <div className="flex items-center gap-2">
             <CommittedInput
               type="text"
               inputMode="numeric"
               autoComplete="off"
               spellCheck={false}
-              placeholder="Paste from TDB Online"
+              placeholder="TDB Online-аас элсүүлнэ үү"
               className="font-mono tracking-wide"
               value={settings.accountNumber}
               onChange={(e) => update("accountNumber", e.target.value)}
@@ -154,12 +151,11 @@ export function ControlPanel({ state }: Props) {
             ) : null}
           </div>
           <p className="text-[11px] text-muted-foreground">
-            Saved on Important and in Playground so you can copy it when
-            transferring.
+            Та шилжүүлэхдээ хуулбарлаж болохын тулд чухал болон тоглоомын талбай дээр хадгалагдсан.
           </p>
         </Field>
 
-        <Field label="Term">
+        <Field label="Хугацаа">
           <select
             className="flex h-9 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground"
             value={term}
@@ -167,12 +163,12 @@ export function ControlPanel({ state }: Props) {
               applyProduct(Number(e.target.value) === 12 ? 12 : 24, channel)
             }
           >
-            <option value={12}>12 months · {tdbmRates(12, channel).monthlyRate}% / mo</option>
-            <option value={24}>24 months · {tdbmRates(24, channel).monthlyRate}% / mo</option>
+            <option value={12}>12 сар · {tdbmRates(12, channel).monthlyRate}% / сар</option>
+            <option value={24}>24 сар · {tdbmRates(24, channel).monthlyRate}% / сар</option>
           </select>
         </Field>
 
-        <Field label="Opening channel">
+        <Field label="Нээлтийн суваг">
           <select
             className="flex h-9 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground"
             value={channel}
@@ -181,15 +177,15 @@ export function ControlPanel({ state }: Props) {
             }
           >
             <option value="online">
-              TDB Online · {tdbmRates(term, "online").monthlyRate}% / mo
+              TDB Онлайн · {tdbmRates(term, "online").monthlyRate}% / сар
             </option>
             <option value="branch">
-              Branch · {tdbmRates(term, "branch").monthlyRate}% / mo
+              Салбар · {tdbmRates(term, "branch").monthlyRate}% / сар
             </option>
           </select>
         </Field>
 
-        <Field label="Tax rate %">
+        <Field label="Татварын хувь">
           <CommittedInput
             type="number"
             step="0.1"
@@ -198,7 +194,7 @@ export function ControlPanel({ state }: Props) {
           />
         </Field>
 
-        <Field label="Birthday">
+        <Field label="Төрсөн өдөр">
           <CommittedInput
             type="date"
             value={settings.birthday}
@@ -206,7 +202,7 @@ export function ControlPanel({ state }: Props) {
           />
         </Field>
 
-        <Field label="Extra monthly deposit (₮)">
+        <Field label="Сар бүр нэмж хийх орлого (₮)">
           <CommittedInput
             type="number"
             step="any"
@@ -216,7 +212,7 @@ export function ControlPanel({ state }: Props) {
         </Field>
 
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Contribution start">
+          <Field label="Үргэлжлэх эхлэл">
             <CommittedInput
               type="date"
               value={settings.contributionStartDate ?? ""}
@@ -225,7 +221,7 @@ export function ControlPanel({ state }: Props) {
               }
             />
           </Field>
-          <Field label="Contribution ends">
+          <Field label="Нэмэлт дууссан">
             <CommittedInput
               type="date"
               value={settings.contributionEndDate ?? ""}
@@ -237,7 +233,7 @@ export function ControlPanel({ state }: Props) {
           </Field>
         </div>
 
-        <Field label="Inflation rate %">
+        <Field label="Инфляцийн түвшин %">
           <CommittedInput
             type="number"
             step="0.1"

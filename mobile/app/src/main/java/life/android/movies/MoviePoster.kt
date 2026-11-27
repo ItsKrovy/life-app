@@ -42,7 +42,7 @@ private val posterCache = object : LruCache<String, Bitmap>(8 * 1024 * 1024) {
         }
     }
     Box(Modifier.width(74.dp).height(110.dp).clip(RoundedCornerShape(10.dp)).background(lifeColors.elevated), contentAlignment = Alignment.Center) {
-        bitmap?.let { Image(it.asImageBitmap(), "$title poster", contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize()) }
+        bitmap?.let { Image(it.asImageBitmap(), "${title} плакат", contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize()) }
             ?: Text("FILM", color = lifeColors.muted)
     }
 }

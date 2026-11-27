@@ -25,7 +25,7 @@ export function HeaterIndicator() {
   const pending = storage.status === "boot" || storage.status === "loading";
   const unavailable = storage.status === "error" && (!storage.source || storage.source === "default");
   return <Link to="/$module/$" params={{ module: "status", _splat: "electric-heater-schedule" }}
-    title="Based on your saved schedule" className={`heater-indicator ${status.on ? "heater-on" : ""}`}>
-    <Flame size={15} /><span>{pending ? "Loading heater…" : unavailable ? "Heater status unavailable" : status.label}</span>
+    title="Таны хадгалан үлдээсэн хуваарийн дагуу" className={`heater-indicator ${status.on ? "heater-on" : ""}`}>
+    <Flame size={15} /><span>{pending ? "Дулааны төхөөрөмжийг татаж байна…" : unavailable ? "Халаалтны байдал байхгүй байна" : status.label}</span>
   </Link>;
 }

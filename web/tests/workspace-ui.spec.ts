@@ -25,32 +25,32 @@ test.beforeEach(async ({ page, context }) => {
 test("workspace navigation, keyboard search, direct expense entry and mobile menu", async ({ page }) => {
   await page.setViewportSize({ width: 2240, height: 1177 });
   await page.goto("/");
-  await expect(page.getByRole("button", { name: "Collapse sidebar" })).toBeVisible();
-  await page.getByRole("button", { name: "Collapse sidebar" }).click();
+  await expect(page.getByRole("button", { name: "Хажуугийн цэсийг хураах" })).toBeVisible();
+  await page.getByRole("button", { name: "Хажуугийн цэсийг хураах" }).click();
   await expect(page.locator(".v2-app")).toHaveClass(/sidebar-collapsed/);
-  await page.getByRole("button", { name: "Expand sidebar" }).click();
-  await expect(page.locator("aside").getByText("Personal", { exact: true })).toHaveCount(0);
-  await expect(page.locator("aside").getByRole("link", { name: /^(Notes|Korean|Watchlist|Fasting)$/ })).toHaveCount(0);
-  await expect(page.locator("aside").getByRole("link", { name: "Gaming" })).toBeVisible();
+  await page.getByRole("button", { name: "Хажуугийн цэсийг дэлгэх" }).click();
+  await expect(page.locator("aside").getByText("Хувийн", { exact: true })).toHaveCount(0);
+  await expect(page.locator("aside").getByRole("link", { name: /^(Тэмдэглэл|Солонгос хэл|Үзэх жагсаалт|Мацаг)$/ })).toHaveCount(0);
+  await expect(page.locator("aside").getByRole("link", { name: "Тоглоом" })).toBeVisible();
   await page.locator("aside").getByRole("link", { name: "AI", exact: true }).click();
-  await expect(page.getByRole("navigation", { name: "AI", exact: true }).getByRole("link", { name: "Savings", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("navigation", { name: "AI", exact: true }).getByRole("link", { name: "Хадгаламж", exact: true })).toHaveAttribute("aria-current", "page");
   await page.keyboard.press("Control+k");
   await expect(page.getByRole("dialog")).toBeVisible();
-  await page.getByRole("combobox", { name: "Search destinations" }).fill("notes");
+  await page.getByRole("combobox", { name: "Очих хуудас хайх" }).fill("notes");
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/notes$/);
   await expect(page.getByRole("dialog")).not.toBeVisible();
-  await page.getByRole("navigation", { name: "Your spaces", exact: true }).getByRole("link", { name: "Overview", exact: true }).click();
-  await page.getByRole("button", { name: "Add expense", exact: true }).click();
-  await expect(page.getByRole("dialog", { name: "Add expense" })).toBeVisible();
+  await page.getByRole("navigation", { name: "Таны хэсгүүд", exact: true }).getByRole("link", { name: "Тойм", exact: true }).click();
+  await page.getByRole("button", { name: "Зарлага нэмэх", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Зарлага нэмэх" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).not.toBeVisible();
   await page.screenshot({ path: "/tmp/agent-browser/workspace-desktop.png", fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole("navigation", { name: "Mobile primary" }).getByRole("button", { name: "More" }).click();
-  await expect(page.getByRole("dialog", { name: "Your spaces" })).toBeVisible();
-  await page.getByRole("dialog").getByRole("link", { name: "Gaming", exact: true }).click();
+  await page.getByRole("navigation", { name: "Гар утасны үндсэн цэс" }).getByRole("button", { name: "Бусад" }).click();
+  await expect(page.getByRole("dialog", { name: "Таны хэсгүүд" })).toBeVisible();
+  await page.getByRole("dialog").getByRole("link", { name: "Тоглоом", exact: true }).click();
   await expect(page).toHaveURL(/\/gaming$/);
   await expect(page.getByRole("heading", { name: "Rise of Kingdoms" })).toBeVisible();
   await expect(page.getByRole("dialog")).not.toBeVisible();
@@ -60,10 +60,10 @@ test("workspace navigation, keyboard search, direct expense entry and mobile men
 
 test("page search ranks direct destinations and opens them from keyboard and touch", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("button", { name: "Collapse sidebar" })).toBeEnabled();
-  const search = page.getByRole("button", { name: "Search your spaces" });
-  const dialog = page.getByRole("dialog", { name: "Jump to a page" });
-  const query = dialog.getByRole("combobox", { name: "Search destinations" });
+  await expect(page.getByRole("button", { name: "Хажуугийн цэсийг хураах" })).toBeEnabled();
+  const search = page.getByRole("button", { name: "Хэсгүүдээс хайх" });
+  const dialog = page.getByRole("dialog", { name: "Хуудас хайх" });
+  const query = dialog.getByRole("combobox", { name: "Очих хуудас хайх" });
   const results = dialog.getByRole("option");
 
   await page.keyboard.press("Control+k");
@@ -72,7 +72,7 @@ test("page search ranks direct destinations and opens them from keyboard and tou
   await expect(results.first()).toHaveAttribute("href", "/spend/transactions");
   await query.press("Enter");
   await expect(page).toHaveURL(/\/spend\/transactions$/);
-  await expect(page.getByRole("heading", { name: "Transactions", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Гүйлгээ", exact: true })).toBeVisible();
 
   await page.keyboard.press("Control+k");
   await query.fill("payday");
@@ -85,11 +85,11 @@ test("page search ranks direct destinations and opens them from keyboard and tou
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/spend\/salary-logs$/);
-  await expect(page.getByRole("heading", { name: "Salary Logs", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Цалингийн бүртгэл", exact: true })).toBeVisible();
 
   await search.click();
   await query.fill("xyzzy");
-  await expect(dialog.getByRole("status")).toHaveText("No pages found.");
+  await expect(dialog.getByRole("status")).toHaveText("Хуудас олдсонгүй.");
   await query.press("Enter");
   await expect(dialog).toBeVisible();
   await query.press("Escape");
@@ -101,7 +101,7 @@ test("page search ranks direct destinations and opens them from keyboard and tou
   await query.fill("schedule heater");
   await results.first().tap();
   await expect(page).toHaveURL(/\/status\/electric-heater-schedule$/);
-  await expect(page.getByRole("navigation", { name: "Utility", exact: true }).getByRole("link", { name: "Heater" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("navigation", { name: "Хэрэгслүүд", exact: true }).getByRole("link", { name: "Халаагуур" })).toHaveAttribute("aria-current", "page");
 });
 
 test("spending export downloads a backup and keeps feedback above mobile navigation", async ({ page }) => {
@@ -112,31 +112,31 @@ test("spending export downloads a backup and keeps feedback above mobile navigat
   await page.goto("/spend/settings");
   const [download] = await Promise.all([
     page.waitForEvent("download"),
-    page.getByRole("button", { name: "Export data" }).tap(),
+    page.getByRole("button", { name: "Экспортын мэдээлэл" }).tap(),
   ]);
   expect(download.suggestedFilename()).toMatch(/^spendly-backup-\d{4}-\d{2}-\d{2}\.json$/);
   expect(JSON.parse(await readFile((await download.path())!, "utf8"))).toHaveProperty("expenses");
-  const feedback = page.locator("[data-sonner-toast]").filter({ hasText: "Spending backup download started" });
+  const feedback = page.locator("[data-sonner-toast]").filter({ hasText: "Зарлагын нөөц файлыг татаж эхэллээ" });
   await expect(feedback).toBeVisible();
   await expect(feedback).toHaveCSS("transition-duration", "0s");
   const background = () => feedback.evaluate(node => getComputedStyle(node).backgroundColor);
   const darkBackground = await background();
-  await page.getByRole("button", { name: "Use light theme" }).tap();
+  await page.getByRole("button", { name: "Гэрэлтэй горимд шилжих" }).tap();
   expect(await background()).not.toBe(darkBackground);
   const toastBox = (await feedback.boundingBox())!;
-  const navBox = (await page.getByRole("navigation", { name: "Mobile primary" }).boundingBox())!;
+  const navBox = (await page.getByRole("navigation", { name: "Гар утасны үндсэн цэс" }).boundingBox())!;
   expect(toastBox.x).toBeGreaterThanOrEqual(0);
   expect(toastBox.x + toastBox.width).toBeLessThanOrEqual(320);
   expect(toastBox.y + toastBox.height).toBeLessThan(navBox.y);
-  const dismiss = feedback.getByRole("button", { name: "Dismiss notification" });
+  const dismiss = feedback.getByRole("button", { name: "Мэдэгдэл хаах" });
   await expect(dismiss).toHaveCSS("width", "44px");
   await dismiss.tap();
   await expect(feedback).toHaveCount(0);
   await page.evaluate(() => {
     URL.createObjectURL = () => { throw new Error("Download blocked"); };
   });
-  await page.getByRole("button", { name: "Export data" }).tap();
-  await expect(page.getByRole("alert").filter({ hasText: "Couldn’t export the spending backup" })).toBeVisible();
+  await page.getByRole("button", { name: "Экспортын мэдээлэл" }).tap();
+  await expect(page.getByRole("alert").filter({ hasText: "Зарлагын нөөц файлыг татаж чадсангүй" })).toBeVisible();
   await expect(feedback).toHaveCount(0);
   expect(hydrationErrors).toEqual([]);
 });
@@ -170,29 +170,29 @@ test("savings copies the account number and exports files with cloud and local f
 
   await page.goto("/savings/retirement");
   await expect(page.getByText(accountNumber, { exact: true })).toBeVisible();
-  const copy = page.getByRole("button", { name: "Copy", exact: true });
+  const copy = page.getByRole("button", { name: "Хуулах", exact: true });
   await copy.click();
-  await expect(page.getByText("Account number copied to clipboard", { exact: true })).toBeVisible();
+  await expect(page.getByText("Хадгаламж товчоонд хуулбарласан дансны дугаар", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(accountNumber);
-  await page.getByRole("tab", { name: "Files" }).click();
+  await page.getByRole("tab", { name: "Файл" }).click();
   await expect(page.getByRole("tabpanel")).toHaveCount(1);
-  await page.getByRole("button", { name: "Export PNG" }).click();
-  await expect(page.getByText("PNG saved to cloud", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Экспортын PNG" }).click();
+  await expect(page.getByText("PNG файлыг үүлэн санд хадгаллаа", { exact: true })).toBeVisible();
   await expect(page.getByText(file.pathname, { exact: true })).toBeVisible();
 
   const [pdf] = await Promise.all([
     page.waitForEvent("download"),
-    page.getByRole("button", { name: "Export PDF" }).click(),
+    page.getByRole("button", { name: "PDF экспортлох" }).click(),
   ]);
   expect(pdf.suggestedFilename()).toMatch(/\.pdf$/);
   expect((await readFile((await pdf.path())!)).subarray(0, 4).toString()).toBe("%PDF");
-  await expect(page.getByText("Cloud save failed. PDF download started.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Үүлэн санд хадгалж чадсангүй. PDF файлыг татаж эхэллээ.", { exact: true })).toBeVisible();
 
   const [snapshot] = await Promise.all([
     page.waitForEvent("download"),
-    page.getByRole("button", { name: "Save snapshot" }).click(),
+    page.getByRole("button", { name: "Зургийг хадгалах" }).click(),
   ]);
   expect(snapshot.suggestedFilename()).toMatch(/^snapshot-real-balance-.*\.json$/);
   expect(JSON.parse(await readFile((await snapshot.path())!, "utf8")).settings.accountNumber).toBe(accountNumber);
-  await expect(page.getByText("Cloud save failed. Snapshot download started.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Үүлэн санд хадгалж чадсангүй. Нөөц файлыг татаж эхэллээ.", { exact: true })).toBeVisible();
 });

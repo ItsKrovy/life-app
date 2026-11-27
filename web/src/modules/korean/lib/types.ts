@@ -2,16 +2,16 @@ export type Grade = { week: string; score: number; total: number; notes: string 
 export type GradeData = { updatedAt: string; grades: Grade[] };
 export const defaultGrades = (): GradeData => ({ updatedAt: "", grades: [] });
 export function weekStart(value: string): string {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new Error("Choose a valid date.");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new Error("Бодит өдрийг сонгоно уу.");
   const date = new Date(value + "T00:00:00Z");
-  if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0,10) !== value) throw new Error("Choose a valid date.");
+  if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0,10) !== value) throw new Error("Бодит өдрийг сонгоно уу.");
   date.setUTCDate(date.getUTCDate() - (date.getUTCDay() + 6) % 7);
   return date.toISOString().slice(0,10);
 }
 export function validateGrade(grade: Grade): Grade {
   const week = weekStart(grade.week);
-  if (!Number.isFinite(grade.score) || !Number.isFinite(grade.total) || grade.total <= 0 || grade.score < 0 || grade.score > grade.total) throw new Error("Score must be between zero and the maximum score.");
-  if (typeof grade.notes !== "string" || grade.notes.length > 2000) throw new Error("Notes must be under 2,000 characters.");
+  if (!Number.isFinite(grade.score) || !Number.isFinite(grade.total) || grade.total <= 0 || grade.score < 0 || grade.score > grade.total) throw new Error("Үр дүн нь нөлөөс хамгийн их онооны хооронд байх ёстой.");
+  if (typeof grade.notes !== "string" || grade.notes.length > 2000) throw new Error("Захидал нь 2000 тэмдэгтээс доош байх ёстой.");
   return { ...grade, week, notes: grade.notes.trim() };
 }
 export function normalizeGrades(raw: unknown): GradeData {

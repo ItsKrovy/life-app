@@ -7,14 +7,15 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 
-private val DAY = DateTimeFormatter.ofPattern("MMM d", Locale.US)
-private val DAY_LONG = DateTimeFormatter.ofPattern("EEEE, MMMM d", Locale.US)
-private val STAMP = DateTimeFormatter.ofPattern("MMM d, HH:mm", Locale.US)
+internal val MONGOLIAN_LOCALE: Locale = Locale.forLanguageTag("mn-MN")
+private val DAY = DateTimeFormatter.ofPattern("M-р сарын d", MONGOLIAN_LOCALE)
+private val DAY_LONG = DateTimeFormatter.ofPattern("M-р сарын d, EEEE гараг", MONGOLIAN_LOCALE)
+private val STAMP = DateTimeFormatter.ofPattern("M-р сарын d · HH:mm", MONGOLIAN_LOCALE)
 
 fun greeting(hour: Int = java.time.LocalTime.now().hour): String = when {
-    hour < 12 -> "Good morning"
-    hour < 18 -> "Good afternoon"
-    else -> "Good evening"
+    hour < 12 -> "Өглөөний мэнд"
+    hour < 18 -> "Өдрийн мэнд"
+    else -> "Оройн мэнд"
 }
 
 fun todayLong(now: LocalDate = LocalDate.now()): String = now.format(DAY_LONG)
@@ -34,5 +35,5 @@ fun formatStamp(iso: String?): String {
 }
 
 fun weekdayShort(isoDay: String): String = runCatching {
-    LocalDate.parse(isoDay.take(10)).dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.US)
+    LocalDate.parse(isoDay.take(10)).dayOfWeek.getDisplayName(TextStyle.SHORT, MONGOLIAN_LOCALE)
 }.getOrDefault(isoDay)

@@ -80,34 +80,34 @@ test("notes support text, priced checklists, edits, reloads, remote refresh and 
     });
   });
   await page.goto("/notes");
-  await expect(page.getByText("Get it out of your head.")).toBeVisible();
-  const syncSwitch = page.getByRole("switch", { name: "Cloud sync", exact: true });
+  await expect(page.getByText("Үүнийг толгойноосоо гарга.")).toBeVisible();
+  const syncSwitch = page.getByRole("switch", { name: "Үүлэн синк", exact: true });
   await expect(syncSwitch).not.toBeChecked();
-  await expect(page.getByRole("main").getByRole("button", { name: "Retry sync" })).toHaveCount(0);
-  await page.getByRole("button", { name: "New note", exact: true }).click();
-  await page.getByLabel("Note title").fill("Weekend plans");
+  await expect(page.getByRole("main").getByRole("button", { name: "Синк дахин хийх" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Шинэ тэмдэглэл", exact: true }).click();
+  await page.getByLabel("тэмдэглэлийн нэр").fill("Weekend plans");
   await page
-    .getByLabel("Note text")
+    .getByLabel("тэмдэглэлийн текст")
     .fill("Measure the shelf first.\nMaybe visit the hardware store.");
   await page.reload();
-  await expect(page.getByLabel("Note title")).toHaveValue("Weekend plans");
-  await expect(page.getByLabel("Note text")).toHaveValue(/Measure the shelf first/);
+  await expect(page.getByLabel("тэмдэглэлийн нэр")).toHaveValue("Weekend plans");
+  await expect(page.getByLabel("тэмдэглэлийн текст")).toHaveValue(/Measure the shelf first/);
   await expect(syncSwitch).not.toBeChecked();
   expect({ reads, writes }).toEqual({ reads: 0, writes: 0 });
   await syncSwitch.click();
   await expect(
-    page.getByText("All notes synced", { exact: true }),
+    page.getByText("Бүх тэмдэглэлийг синхронижуулсан", { exact: true }),
   ).toBeVisible();
   expect(cloud!.notes[0].body).toContain("Measure the shelf");
   expect(cloud!.notes[0].items).toEqual([]);
-  await page.getByRole("button", { name: "Add checklist item" }).click();
-  await page.getByLabel("Item", { exact: true }).fill("Storage boxes");
-  await page.getByLabel("Quantity (optional)").fill("2.5");
-  await page.getByLabel("Unit price (MNT, optional)").fill("1200");
+  await page.getByRole("button", { name: "Үзэх жагсаалтын элементийг нэмэх" }).click();
+  await page.getByLabel("Бүтээмж", { exact: true }).fill("Storage boxes");
+  await page.getByLabel("Их хэмжээ (зөвхөн сонголттой)").fill("2.5");
+  await page.getByLabel("Нэгжийн үнэ (MNT, заавал бөглөхгүй)").fill("1200");
   await page
-    .getByLabel("Purchase link (optional)")
+    .getByLabel("Худалдан авах холбоос (зөвчтэй)")
     .fill("https://shop.example/boxes?size=large");
-  await page.getByRole("button", { name: "Add item", exact: true }).click();
+  await page.getByRole("button", { name: "Бүтээгдэхүүн нэмэх", exact: true }).click();
   const purchaseLink = page.getByRole("link", {
     name: "Open purchase link for Storage boxes",
   });
@@ -117,43 +117,43 @@ test("notes support text, priced checklists, edits, reloads, remote refresh and 
   );
   await expect(purchaseLink).toHaveAttribute("target", "_blank");
   await expect(purchaseLink).toHaveAttribute("rel", "noopener noreferrer");
-  await expect(page.getByText(/Estimated total:/)).toContainText("3,000");
+  await expect(page.getByText(/Нийт тооцоолсон:/)).toContainText("3,000");
   await page
-    .getByRole("checkbox", { name: "Mark Storage boxes complete" })
+    .getByRole("checkbox", { name: "Mark Storage boxes бүрэн бүтэн" })
     .check();
-  await expect(page.getByText("1 of 1 checked")).toBeVisible();
-  await expect(page.getByText(/Unchecked:/)).toContainText("0.00");
-  await page.getByRole("button", { name: "Edit Storage boxes" }).click();
-  await expect(page.getByLabel("Purchase link (optional)")).toHaveValue(
+  await expect(page.getByText("1 of 1 шалгасан")).toBeVisible();
+  await expect(page.getByText(/Шалгаагүй:/)).toContainText("0.00");
+  await page.getByRole("button", { name: "Засах Storage boxes" }).click();
+  await expect(page.getByLabel("Худалдан авах холбоос (зөвчтэй)")).toHaveValue(
     "https://shop.example/boxes?size=large",
   );
-  await page.getByLabel("Quantity (optional)").fill("3");
+  await page.getByLabel("Их хэмжээ (зөвхөн сонголттой)").fill("3");
   await page
-    .getByLabel("Purchase link (optional)")
+    .getByLabel("Худалдан авах холбоос (зөвчтэй)")
     .fill("https://shop.example/boxes?size=small");
-  await page.getByRole("button", { name: "Save item", exact: true }).click();
-  await expect(page.getByText(/Estimated total:/)).toContainText("3,600");
-  await page.getByRole("button", { name: "Add checklist item" }).click();
-  await page.getByLabel("Item", { exact: true }).fill("Measure the wall");
-  await page.getByRole("button", { name: "Add item", exact: true }).click();
+  await page.getByRole("button", { name: "Бүтээгдэхүүнийг хадгалах", exact: true }).click();
+  await expect(page.getByText(/Нийт тооцоолсон:/)).toContainText("3,600");
+  await page.getByRole("button", { name: "Үзэх жагсаалтын элементийг нэмэх" }).click();
+  await page.getByLabel("Бүтээмж", { exact: true }).fill("Measure the wall");
+  await page.getByRole("button", { name: "Бүтээгдэхүүн нэмэх", exact: true }).click();
   await expect(
-    page.getByText("All notes synced", { exact: true }),
+    page.getByText("Бүх тэмдэглэлийг синхронижуулсан", { exact: true }),
   ).toBeVisible();
   expect(cloud!.notes[0].items[1].unitPrice).toBeNull();
   expect(cloud!.notes[0].items[0].purchaseUrl).toBe(
     "https://shop.example/boxes?size=small",
   );
   await page.reload();
-  await expect(page.getByLabel("Note title")).toHaveValue("Weekend plans");
+  await expect(page.getByLabel("тэмдэглэлийн нэр")).toHaveValue("Weekend plans");
   await expect(purchaseLink).toHaveAttribute(
     "href",
     "https://shop.example/boxes?size=small",
   );
   await expect(
-    page.getByRole("checkbox", { name: "Mark Storage boxes incomplete" }),
+    page.getByRole("checkbox", { name: "Mark Storage boxes бүрэн бус" }),
   ).toBeChecked();
   await expect(
-    page.getByText("All notes synced", { exact: true }),
+    page.getByText("Бүх тэмдэглэлийг синхронижуулсан", { exact: true }),
   ).toBeVisible();
   const beforeRead = writes;
   cloud = {
@@ -161,28 +161,28 @@ test("notes support text, priced checklists, edits, reloads, remote refresh and 
     updatedAt: new Date(Date.now() + 1000).toISOString(),
     notes: [{ ...cloud!.notes[0], body: "Updated on another device" }],
   };
-  await page.getByRole("main").getByRole("button", { name: "Retry sync", exact: true }).click();
-  await expect(page.getByLabel("Note text")).toHaveValue(
+  await page.getByRole("main").getByRole("button", { name: "Синк дахин хийх", exact: true }).click();
+  await expect(page.getByLabel("тэмдэглэлийн текст")).toHaveValue(
     "Updated on another device",
   );
   expect(writes).toBe(beforeRead);
 
   acceptWrites = false;
-  await page.getByLabel("Note text").fill("Keep this offline edit");
+  await page.getByLabel("тэмдэглэлийн текст").fill("Keep this offline edit");
   await expect(
-    page.getByText("Saved on this device · sync unavailable.", { exact: true }),
+    page.getByText("Энэ төхөөрөмж дээр хадгалагдсан · синхронизац байхгүй.", { exact: true }),
   ).toBeVisible();
   await page.reload();
-  await expect(page.getByLabel("Note text")).toHaveValue(
+  await expect(page.getByLabel("тэмдэглэлийн текст")).toHaveValue(
     "Keep this offline edit",
   );
   acceptWrites = true;
   await page
-    .getByRole("button", { name: "Retry sync", exact: true })
+    .getByRole("button", { name: "Синк дахин хийх", exact: true })
     .last()
     .click();
   await expect(
-    page.getByText("All notes synced", { exact: true }),
+    page.getByText("Бүх тэмдэглэлийг синхронижуулсан", { exact: true }),
   ).toBeVisible();
   expect(cloud!.notes[0].body).toBe("Keep this offline edit");
   await page.setViewportSize({ width: 390, height: 844 });
@@ -192,50 +192,50 @@ test("notes support text, priced checklists, edits, reloads, remote refresh and 
     ),
   ).toBe(true);
   await page.screenshot({ path: "/tmp/life-notes-mobile.png", fullPage: true });
-  await page.getByRole("button", { name: "Remove Measure the wall" }).click();
-  await page.getByRole("button", { name: "Edit Storage boxes" }).click();
-  await page.getByLabel("Purchase link (optional)").fill("");
-  await page.getByRole("button", { name: "Save item", exact: true }).click();
+  await page.getByRole("button", { name: "Хасах Measure the wall" }).click();
+  await page.getByRole("button", { name: "Засах Storage boxes" }).click();
+  await page.getByLabel("Худалдан авах холбоос (зөвчтэй)").fill("");
+  await page.getByRole("button", { name: "Бүтээгдэхүүнийг хадгалах", exact: true }).click();
   await expect(purchaseLink).toHaveCount(0);
   await expect(
-    page.getByText("All notes synced", { exact: true }),
+    page.getByText("Бүх тэмдэглэлийг синхронижуулсан", { exact: true }),
   ).toBeVisible();
   expect(cloud!.notes[0].items[0].purchaseUrl).toBe("");
-  await expect(page.getByText("1 of 1 checked")).toBeVisible();
+  await expect(page.getByText("1 of 1 шалгасан")).toBeVisible();
   await syncSwitch.click();
   const beforeLocalEdit = { reads, writes };
-  await page.getByLabel("Note text").fill("Measure a second shelf");
+  await page.getByLabel("тэмдэглэлийн текст").fill("Measure a second shelf");
   await page.reload();
   await expect(syncSwitch).not.toBeChecked();
-  await expect(page.getByLabel("Note text")).toHaveValue("Measure a second shelf");
+  await expect(page.getByLabel("тэмдэглэлийн текст")).toHaveValue("Measure a second shelf");
   expect({ reads, writes }).toEqual(beforeLocalEdit);
   expect(cloud!.notes[0].body).toBe("Keep this offline edit");
   const previousCloud = cloud!;
   cloud = { ...previousCloud, notes: [{ ...previousCloud.notes[0], body: "Cloud-only edit" }] };
   await syncSwitch.click();
-  const conflict = page.getByRole("dialog", { name: "Different Notes copies" });
-  await conflict.getByRole("button", { name: "Turn off cloud sync", exact: true }).click();
+  const conflict = page.getByRole("dialog", { name: "Зөрүүтэй Notes copies" });
+  await conflict.getByRole("button", { name: "Үүлэн синкийг унтраах", exact: true }).click();
   await expect(conflict).toBeHidden();
   await expect(syncSwitch).not.toBeChecked();
-  await expect(page.getByLabel("Note text")).toHaveValue("Measure a second shelf");
+  await expect(page.getByLabel("тэмдэглэлийн текст")).toHaveValue("Measure a second shelf");
   expect(cloud.notes[0].body).toBe("Cloud-only edit");
   expect(writes).toBe(beforeLocalEdit.writes);
   cloud = previousCloud;
   await syncSwitch.click();
-  await expect(page.getByText("All notes synced", { exact: true })).toBeVisible();
+  await expect(page.getByText("Бүх тэмдэглэлийг синхронижуулсан", { exact: true })).toBeVisible();
   expect(cloud!.notes[0].body).toBe("Measure a second shelf");
-  await page.getByRole("button", { name: "Delete Weekend plans" }).click();
-  await page.getByRole("button", { name: "Keep note", exact: true }).click();
-  await expect(page.getByLabel("Note title")).toHaveValue("Weekend plans");
-  await page.getByRole("button", { name: "Delete Weekend plans" }).click();
-  await page.getByRole("button", { name: "Delete note", exact: true }).click();
-  await expect(page.getByText("Get it out of your head.")).toBeVisible();
+  await page.getByRole("button", { name: "Устгах Weekend plans" }).click();
+  await page.getByRole("button", { name: "Санах тэмдэглэл", exact: true }).click();
+  await expect(page.getByLabel("тэмдэглэлийн нэр")).toHaveValue("Weekend plans");
+  await page.getByRole("button", { name: "Устгах Weekend plans" }).click();
+  await page.getByRole("button", { name: "Тэмдэглэл устгах", exact: true }).click();
+  await expect(page.getByText("Үүнийг толгойноосоо гарга.")).toBeVisible();
   await expect(
-    page.getByText("All notes synced", { exact: true }),
+    page.getByText("Бүх тэмдэглэлийг синхронижуулсан", { exact: true }),
   ).toBeVisible();
   expect(cloud!.notes).toEqual([]);
   await page.goto("/");
   await expect(
-    page.getByRole("link", { name: "Open Notes & thoughts", exact: true }),
+    page.getByRole("link", { name: "Нээх Тэмдэглэл", exact: true }),
   ).toBeVisible();
 });

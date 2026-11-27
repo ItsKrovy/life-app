@@ -1,28 +1,18 @@
-# Life for Windows
+# Windows-ийн Life
 
-A Tauri 2 desktop window for the existing Life website, plus a native background
-worker for heater transitions and live change notifications. The website, Android
-app, and desktop app use the same backend. No additional server or database is
-required.
+Одоо байгаа Life вэбсайтад зориулсан Tauri 2 ширээний цонх, халаалтны шилжилт болон шууд өөрчлөлтийн мэдэгдэлд зориулсан уугуул фон ажилтан. Вебсайт, Android апп, ширээний апп нь ижил бэкендийг ашигладаг. Нэмэлт сервер эсвэл мэдээллийн сан шаардлагагүй.
 
-## Install and connect
+## Суулгана, холбоно
 
-1. Install `Life_<version>_x64-setup.exe` from the Windows release or Actions artifact.
-2. Open **Desktop settings**, enter the same `MOBILE_SECRET` used on Android, and
-   choose **Connect notifications**. It is validated before saving and stored in
-   Windows Credential Manager. The hosted Life window uses the usual website login.
-3. Choose the notification types and optionally **Start with Windows**.
-4. Use **Test notification** to check your Windows notification settings.
-5. For automatic update checks from this private repository, add a fine-grained
-   GitHub token with **Contents: Read-only** access to `adiyakhuu67/life-app` in
-   **Desktop updates**. The token is kept in Windows Credential Manager and never
-   embedded in an installer. Replace it if it expires or is revoked.
+1. `Life_<version>_x64-setup.exe`-ийг Windows-ийн хувилбар эсвэл Actions артефактаас суулгана уу.
+2. **Төрийн ширээний тохиргоог** нээж, Android дээр ашигласан ижил `MOBILE_SECRET`-ийг оруулж, **Билдирлүүд холбох**-ийг сонгоно. Энэ нь хадгалахын өмнө баталгаажуулж, Windows Итгэмжлэлийн менежерт хадгалагдана. Хостлогдсон Life цонх нь хэвийн вэбсайтын бүртгэлийг ашигладаг.
+3. Мэдээллийн төрөлүүдийг сонгож, сонголттойгоор **Windows-оор эхлээрэй**.
+4. Windows мэдэгдлийн тохиргоог шалгахын тулд **Шалгалтын мэдэгдэл** ашиглана уу.
+5. Энэхүү хувийн хадгаламжийн автомат шинэчлэл шалгахын тулд `adiyakhuu67/life-app`-д **Дэсктопын шинэчлэлүүд**-д **Мазмун: Зөвхөн унших** хандалттай нарийн жимстэй GitHub токен нэмнэ үү. Токен нь Windows Credential Manager-д хадгалагдаж, хэзээ ч суулгагчдад суулгадаггүй. Хэрэв хугацаа нь дууссан эсвэл хүчингүй болсонд нь солиорой.
 
-Closing a window hides it. The tray icon remains. Left-click opens Life; right-click
-offers Life, Desktop settings, Refresh now, and Quit Life. Startup launches quietly
-with `--background`. A second launch opens the running instance.
+Цонхны хаалтыг хаах нь үүнийг нууж байна. Тэйлийн икон хэвээр байна. Зүүн товчлуураар Life-г нээж, баруун товчлуураар Life, Desktop тохиргоо, Одоо шинэчлэгдэх, Life-г зогсоох боломжийг олгодог. Старт `--background`-ээр чимээгүй эхлэнэ. Хоёр дахь эхлүүлэх нь ажиллаж байгаа инстанцыг нээдэг.
 
-The first local installer is also copied to `desktop/dist/Life-setup.exe`.
+Эхний орон нутгийн суулгагч мөн `desktop/dist/Life-setup.exe` руу хуулбарлана.
 
 In **Desktop settings → Open Life shortcut**, record or type a key combination,
 then choose **Save shortcut**. It opens or focuses Life while the app is running
@@ -33,47 +23,22 @@ Windows reserves some combinations; a rejected replacement keeps the current
 shortcut. **Disable shortcut** releases it. The setting stays on this PC and
 restores at startup; an activation conflict appears in Desktop settings for retry.
 
-## Background behavior
+## Бүрэн байдал
 
-- A Rust timer checks heater transitions independently of the webview and HTTP.
-  The tray tooltip shows the current scheduled status. Daily ranges use
-  Asia/Ulaanbaatar; repeating cycles use the saved absolute start time. Overlapping
-  and overnight ranges match the web app.
-- Heater notifications say **scheduled ON/OFF**. There is no hardware sensor or
-  power control. The last synchronized schedule is cached and works offline.
-- Initial launch and edits to a schedule establish the current state without
-  inventing a transition. After sleep, only the current changed state is reported;
-  missed transitions are not replayed. A sleeping or shut-down PC cannot deliver
-  live alerts.
-- The existing `GET /api/kotlin` contract validates `x-mobile-secret`. Full snapshots
-  load on saved changes, successful Pusher subscription/reconnection, app startup,
-  manual refresh, and resume after a long clock gap. Native networking disables redirects on authenticated requests.
-- Pusher `spend / expense-added` events produce expense alerts. ID tracking merges
-  full refreshes and live events, grouping catch-up entries into one notification.
-  Existing history and duplicate/replayed events do not notify.
-- Existing `document-changed` events notify about heater schedules, savings,
-  bills, movies, and document-backed Korean data. All accepted document changes have durable
-  notification delivery. Snapshot-relevant edits trigger a debounced refresh;
-  disconnected channels reconnect with backoff and re-subscription fetches current
-  state. There is no periodic storage polling. Its web interface subscribes to the
-  same document events and refreshes affected stores.
-- The snapshot cache contains the heater schedule, generation timestamp, and
-  expense IDs only. Full financial snapshots, credentials, and update tokens are
-  not written there. Disconnecting clears the heater/ID cache and mobile secret.
-- Windows settings, Focus/Do Not Disturb, and notification permissions control
-  whether banners and sounds appear. Tauri notifications work after installation.
+- Rust таймер нь вэб үзэгдэл болон HTTP-ээс хараат бус байдлаар халааны шилжилтийг шалгадаг. Тэйний хэрэгслийн зөвлөмж нь одоогийн төлөвлөсөн байдлыг харуулдаг. Өдөр тутмын хүрээ нь Ази/Улаанбаатар ашигладаг; давтагдах мөчлөг нь хадгалагдсан төгс эхлэх цагийг ашигладаг. Өвөршсөн болон шөнөжин хүрээ нь вэб аппликейшнтэй нийцдэг.
+- Халаалтны мэдэгдэл дээр ** төлөвлөсөн АРХАЛТАН/ТӨХСЭГТЭЙ** гэж бичдэг. Хяналтын тоног төхөөрөмжийн мэдрэгч эсвэл эрчим хүчний хяналт байхгүй. Сүүлчийн синхронжуулсан хуваарь нь кэшинд хадгалагдаж, офлайн ажилладаг.
+- Эхний эхлүүлэх болон хуваарийн өөрчлөлтүүд нь шилжилтийг санаачлахгүйгээр одоогийн байдлыг тогтоодог. Унтаж дууссаны дараа зөвхөн одоогийн өөрчилсөн байдлыг мэдээлдэг; алдсан шилжилтүүд давтагдахгүй. Унтаж байгаа эсвэл хаасан компьютер нь шууд сэрэмжлүүлэг өгч чадахгүй.
+- Одоо байгаа `GET /api/kotlin` гэрээ нь `x-mobile-secret`-ийг баталгаажуулдаг. Сахиулсан өөрчлөлтүүд, амжилттай Pusher захиалгат / дахин холболт, аппликейшнийг эхлүүлэх, гарын авлагаар шинэчлэх, удаан цагийн хоорондын дараа дахин эхлүүлэхэд бүрэн зургуудыг ачаалах. Үндэсний сүлжээ нь баталгаажуулсан хүсэлтэд чиглүүлэлтийг зогсоодог.
+- Pusher `spend / expense-added` үйл явдлууд нь зардлын сэрэмжлүүлэг үүсгэдэг. ID-ийн хяналт нь бүрэн шинэчлэл, шууд үйл явдлуудыг нэгтгэж, хяналтын оруулгыг нэг мэдэгдэлд бүлэглэдэг. Оршин буй түүх болон давтагдсан/ дахин тоглосон үйл явдлууд мэдэгдэл өгөхгүй.
+- Одоо байгаа `document-changed` үйл явдлууд нь халаалтын хуваарь, хэмнэлт, төлбөр, кино болон баримт бичгийн дэмжлэгтэй Солонгосын мэдээллийн талаар мэдэгддэг. Бүх хүлээн зөвшөөрөгдсөн баримт бичгийн өөрчлөлтүүд нь удаан хугацааны туршид мэдэгдэл хүргэх боломжтой. Зураг авалтын холбогдох засвар нь шинэчлэлтийг идэвхжүүлдэг; холбогдсон сувгууд нь буцаан шилжүүлэлтээр дахин холбогдож, дахин бүртгэл нь өнөөгийн байдлыг авдаг. Цаг хугацаагаар хадгалах санал асуулга байхгүй. Түүний вэб интерфейс нь ижил баримт бичгийн үйл явдлуудыг бүртгэж, нөлөөлсөн дэлгүүрийг шинэчлэнэ.
+- Снэпшот кеш нь зөвхөн халаалтны хуваарь, үүсгэх цаг тэмдэг, зардлын ID-г агуулдаг. Санхүүгийн бүрэн хэмжээний снэпшот, итгэмжлэл, шинэчлэлийн токенүүд тэнд бичигддэггүй. Холбоог тасалснаар халаалтны / ID-ийн кеш болон гар утасны нууцыг арилгана.
+- Windows тохиргоо, Focus/Do Not Disturb болон мэдэгдлийн зөвшөөрлүүд нь баннер болон дуу гардаг эсэхийг хянадаг. Tauri мэдэгдэл суулгасны дараа ажилладаг.
 
-## Automatic GitHub releases
+## Автомат GitHub хувилбарууд
 
-`.github/workflows/desktop-release.yml` runs on pushes to `master` that change
-`desktop/**` or the desktop workflow itself, plus manual dispatch. Web-only,
-Android-only, and coordinator-only pushes do not build the Windows installer.
+`.github/workflows/desktop-release.yml` нь `desktop/**` эсвэл ширээний ажлын урсгалыг өөрчлөх `master` руу түрүүлэлтээр, мөн гарын шилжүүлэлтээр ажилладаг. Зөвхөн вэб, зөвхөн Android, зөвхөн зохицуулагчийн түрүүлэлт нь Windows суулгацыг бүтээдэггүй.
 
-The first release uses `1.0.0`. Subsequent releases increment the highest successful
-`desktop-vMAJOR.MINOR.PATCH` release's patch version. Android versions are separate.
-A higher source version or manual `version_name` can start a minor/major release.
-All package, Tauri, Cargo, and lockfile versions are updated in the CI checkout;
-there are no automated version commits or workflow loops.
+Эхний хувилбар нь `1.0.0` ашигладаг. Дараагийн хувилбарууд нь `desktop-vMAJOR.MINOR.PATCH`-ийн хамгийн амжилттай хувилбарын шинжилгээний хувилбарыг нэмэгдүүлдэг. Android хувилбарууд нь тусдаа байдаг. Дээд эх үүсвэрийн хувилбар эсвэл гарын авлага `version_name` нь бага / том хувилбарыг эхлүүлж болно. Бүх багц, Tauri, Cargo, болон lockfile хувилбарууд нь CI шалгалтад шинэчлэгддэг; автомат хувилбарын commit эсвэл ажлын урсгалын шугам байхгүй.
 
 Tests, formatting, Clippy, settings UI checks, and installer signing must pass.
 The workflow uploads the installer, its updater signature, and `latest.json` to a
@@ -82,51 +47,37 @@ are retried without advancing the successful version. The updater selects only
 published stable `desktop-v…` releases, independent of Android releases and the
 repository's general “latest release.”
 
-Before uploading anything, the workflow also verifies the installer and its
-signature against the public key embedded in the app. A mismatched signing
-secret or damaged installer cannot become a published update.
+Аливаа зүйл дээшлүүлэхээс өмнө ажлын урсгал нь суулгагч болон түүний гарын үсэгт аппликейшн дотор суурилуулсан олон нийтийн түлхүүртэй харьцуулахад баталгаажуулдаг. Гарын үсэг зурах нууц нь тохирохгүй эсвэл гэмтсэн суулгагч нь нийтлэгдсэн шинэчлэл болж чадахгүй.
 
-### One-time signing setup
+### Нэг удаагийн гарын үсэг зурах тохируулга
 
-Before the first workflow run, add this repository Actions secret:
+Эхний ажлын урсгалыг ажиллуулахын өмнө энэ хадгаламжийн үйлдлийн нууцыг нэмнэ үү:
 
-- `TAURI_SIGNING_PRIVATE_KEY`: the **contents** of the private updater signing key.
-- `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`: only required if the key has a password.
+- `TAURI_SIGNING_PRIVATE_KEY`: хувийн шинэчлүүлэгчийн гарын үсэг зурах түлхүүрний **байгууллага**.
+- `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`: зөвхөн түлхүүр нь нууц үгтэй бол шаардлагатай.
 
-The key for this first installer was generated outside the repository at:
+Энэ анхны суулгацын түлхүүр нь хадгаламжийн гадна дараах хаягаар үүссэн:
 
 `/home/adiya/.local/share/life-desktop-build/keys/life-desktop.key`
 
-Its public key is already in `src-tauri/tauri.conf.json`. Use that same private key
-for CI so installed copies can trust future releases. Back it up; never commit it.
-With GitHub CLI authenticated, configure it from WSL without printing its value:
+Түүний олон нийтийн түлхүүр нь аль хэдийн `src-tauri/tauri.conf.json` дээр байдаг. Санах хувилбарууд ирээдүйн хувилбаруудад итгэх боломжтой болохын тулд CI-д ижил хувийн түлхүүр ашиглана уу. Үүнийг буцааж аваарай; хэзээ ч хүлээлгэн өгөхгүй. GitHub CLI баталгаажуулсан тохиолдолд үнэ цэнийг нь хэвлэхгүйгээр WSL-ээс тохируулна уу:
 
 ```bash
 gh secret set TAURI_SIGNING_PRIVATE_KEY --repo adiyakhuu67/life-app \
   < /home/adiya/.local/share/life-desktop-build/keys/life-desktop.key
 ```
 
-Updater signatures verify installers before installation. They are separate from
-Windows Authenticode certificates: this installer is not Authenticode-signed and
-Windows can show an unknown-publisher warning.
+Шинэчлүүлэгчийн гарын үсэг нь суулгахын өмнө суулгуулагчдыг баталгаажуулдаг. Тэд Windows Authenticode гэрчилгээгээс тусдаа байдаг: энэ суулгуулагч нь Authenticode-ээр гарын үсэг зурсангүй бөгөөд Windows нь мэдэгдэхүйц хэвлэгчийн анхааруулга үзүүлж болно.
 
-### Desktop updates
+### Ажлын байрны шинэчлэл
 
-Life checks on startup (after 30 seconds) and every six hours when an update token
-is configured. A new release produces one update notification per running app
-session. **Desktop settings → Install update & restart** downloads the private
-GitHub asset, verifies the signature with the embedded public key, then starts the
-installer. Save any pending website edits first. Installing is an explicit action;
-checks do not close the app or install silently.
+Life нь эхлэх үед (30 секундын дараа) болон шинэчлэлийн токен тохируулсны дараа зургаан цаг тутамд шалгадаг. Шинэ хувилбар нь ажиллуулж буй аппликейшний нэг сеансанд нэг шинэчлэлийн мэдэгдэл гаргадаг. **Төрийн ширээний тохируулга → Шинэчлэлийг суулгаж, дахин эхлүүлэх** хувийн GitHub хөрөнгийг татаж авах, суулгасан олон нийтийн түлхүүрээр гарын үсэг зургийг баталж, дараа нь суулгагч эхлүүлнэ. Сайтын хүлээгдэж буй өөрчлөлтийг эхлээд хадгалах. Суулгалт нь тодорхой үйлдэл юм; шалгалтууд нь аппликейшнийг хаадаггүй эсвэл чимээгүй суулгадаггүй.
 
-The updater uses the GitHub release asset API for both the manifest and installer.
-It refuses manifest-selected download URLs outside this repository's asset API,
-so the token cannot be sent to an arbitrary download host.
+Шинэчлүүлэгч нь манифест болон суулгагч хоёуланд нь GitHub-ийн хувилбарын актив API-ийг ашигладаг. Энэ нь уг хадгаламжийн API-ийн активээс гадна манифестээр сонгосон татаж авах URL-ууудаас татгалзадаг тул токенээ сонгосон татаж авах хост руу илгээж чадахгүй.
 
-## Development and validation
+## Хөгжлийн болон баталгаажуулалт
 
-On Windows, install Rust stable with MSVC, Microsoft C++ Build Tools (Desktop
-development with C++), Node 24, and WebView2. Then:
+Windows дээр MSVC, Microsoft C ++ Build Tools (C ++-ээр ширээний хөгжүүлэлт), Node 24, WebView2 зэрэгтэй Rust-ийг суулгана. Дараа нь:
 
 ```powershell
 cd desktop
@@ -142,66 +93,24 @@ $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = ''
 npm run build -- -- --locked
 ```
 
-Installer: `src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/`.
-`npm run desktop:dev`, `desktop:build`, and `desktop:test` are also available at
-the repository root.
+Суулгагч: `src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/`. `npm run desktop:dev`, `desktop:build`, `desktop:test` нь хадгаламжийн суурь дээр бас байдаг.
 
-The Rust core tests run on Linux as well. Cross-builds require `cargo-xwin`, the
-MSVC target, LLVM tools (`clang-cl`, `lld-link`, `llvm-rc`), and NSIS, then
-`npm run build:cross -- -- --locked`. Tauri's Linux cross-bundler also looks up
-AppIndicator through pkg-config even for a Windows target. Native Windows builds
-in Actions avoid those cross-bundling dependencies.
+Rust цөмний туршилтууд Linux дээр ч гэсэн ажилладаг. Хажуугийн бүтээн байгуулалт нь `cargo-xwin`, MSVC зорилт, LLVM хэрэгсэл (`clang-cl`, `lld-link`, `llvm-rc`), дараа нь NSIS, дараа нь `npm run build:cross -- -- --locked`-ийг шаарддаг. Tauri-ийн Linux хажуугийн багтаагч нь Windows зорилтын хувьд ч гэсэн pkg-config-ээр дамжуулан AppIndicator-г хайдаг. Actions-д үндэсний Windows-ийн бүтээн байгуулалт нь эдгээр хажуугийн багтаалын хамааралтаас зайлсхийдэг.
 
-The settings UI tests use disposable fixtures and mocked native commands. They
-cover connection settings, secret clearing, error retention, unsaved edits during
-status refresh, and update controls. They do not authenticate to production or
-write real financial data. Native code is compiled and checked for Windows; live
-Windows notification delivery and tray interactions require a Windows desktop
-check. The Computer Use tool cannot currently resolve this WSL workspace.
+Тохиргооны UI туршилтууд нь нэг удаагийн тоног төхөөрөмжүүд болон инээдтэй уугуул командлуудыг ашигладаг. Тэд холбооны тохиргоо, нууц цэвэрлэгээ, алдааг хадгалах, байдалд шинэчлэх үед хадгалагдаагүй засварлах, шинэчлэх хяналтыг хамардаг. Тэд үйлдвэрлэл болон бодит санхүүгийн өгөгдлийг баталгаажуулахгүй. Байгууллагын кодыг боловсруулж, Windows-д хянах; амьд Windows мэдэгдэл хүргэх болон савны харилцан үйлчлэл нь Windows ширээний шалгалтыг шаарддаг. Компьютер ашиглах хэрэгсэл нь одоогоор энэ WSL ажлын хэсгийг шийдэж чадахгүй байна.
 
-## Native access
+## Эх оронч хандалт
 
-Only the bundled `settings` window can invoke native commands. The hosted Life
-window has no Tauri capability grants and cannot access saved secrets, startup
-settings, update installation, or native HTTP requests. Every command additionally
-checks the calling window's label and local origin. The website window remains on
-its configured origin.
+Зөвхөн багтаамжтай `settings` цонх нь уугуул тушаалуудыг дуудаж болно. Хостлогдох Life цонх нь Tauri чадвар олгодоггүй бөгөөд хадгалагдсан нууц, эхлүүлэх тохиргоо, шинэчлэлийн суулгалт эсвэл уугуул HTTP хүсэлтэд хандаж чадахгүй. Бүх тушаал нь дуудлагын цонхны тэмдэглэл болон орон нутгийн гарал үүсвэрийг нэмэлтээр шалгадаг. Вебсайт цонх нь тохируулсан гарал үүсвэрийг нь хадгалдаг.
 
-## Shut down this PC from Android
+## Android-аас энэ PC-ийг хаах
 
-After connecting notifications, open **Desktop settings → Remote PC shutdown**,
-enter a recognizable PC name, and choose **Enable remote shutdown**. It is off
-by default and uses a separate random PC credential in Windows Credential Manager.
-In the updated Android app, open **Settings → Remote PC shutdown → Refresh PCs**,
-choose the PC and confirm **Shut down PC**. Mobile data works; no inbound Windows
-ports, VPN, or router forwarding are needed.
+Мэдээлэлүүдийг холбосны дараа **Дэсктопын тохиргоо → Алсын PC-ийг хаах** нээж, таних боломжтой PC нэрийг оруулж, **Алсын зогсоолыг идэвхжүүлээрэй** сонгоно. Энэ нь үл тохирсон байдлаар унтраасан бөгөөд Windows Credential Manager-д тусдаа санамсаргүй PC-ийн итгэмжлэлийг ашигладаг. Шинэчилсэн Android аппликейшн дээр **Сэтгэлүүд → Алсын PC-ийг хаах → PC-ийг шинэчлэх** нээж, PC-ийг сонгож, **PC-ийг хаах** баталгаажуулна уу. Гар утасны өгөгдөл ажилладаг; орж ирэх Windows порт, VPN эсвэл маршрутизарын дамжуулалт шаардлагагүй.
 
-Life shows Desktop settings and a notification with a 30-second countdown.
-Cancel in Desktop settings, the Life tray menu, or Android before the PC authorizes
-shutdown. The Windows call does not force applications closed; unsaved work can
-block shutdown. Android reports that Windows accepted the request, not proof of
-power-off. The last acknowledgment may be unavailable if Windows exits Life first.
+Life нь ширээний тохиргоо болон 30 секундын сүүлчийн тооцлоор мэдэгдлийг харуулдаг. Компьютер хаахыг зөвшөөрөхөөс өмнө ширээний тохиргоо, Life савны меню эсвэл Android-д цуцал. Windows дуудлага нь програмыг хаахыг албадахгүй; хадгаламжгүй ажил нь хаахыг хориглох боломжтой. Android нь Windows-ийг цахилгаан унтрах нотолгоо биш, хүсэлтийг хүлээн авсан гэж мэдээлдэг. Windows хамгийн түрүүнд Life-г орхивол сүүлийн хүлээн зөвшөөрөл байхгүй байж болно.
 
-The PC must be awake, online, signed in, and running Life in the tray. Requests
-expire after one minute. Sleep, clock gaps, disconnect, changing the server or
-notification connection, and local cancellation stop a running countdown. A
-restarted app never resumes an old countdown. Disabling takes effect locally even
-if the server is unavailable. Disconnecting notifications requires enabling remote
-shutdown again after reconnecting. Expired requests are never replayed on resume.
+PC нь сэрсэн, онлайн, бүртгэгдсэн, Life-ийг сав дээр ажиллуулж байх ёстой. Шаардлага нэг минутын дараа дуусгавар болно. Унтах, цагийн хоорондол, холболт тасалгаа, сервер эсвэл мэдэгдлийн холболт өөрчлөх, орон нутгийн цуцалтыг зогсоох. Шинээр эхлүүлсэн аппликейшн хуучин тоог хэзээ ч дахин эхлүүлэхгүй. Сервер ашиглагдахгүй байсан ч зогсоох нь орон нутгийн хэмжээнд хүчин төгөлдөр болно. Мэдээллийг тасалгаанаас тасалснаар дахин холбогдсны дараа алсын хаалтыг дахин идэвхжүүлэх шаардлагатай. Хугацаа дууссан хүсэлтүүдийг дахин эхлүүлэхэд хэзээ ч дахин эхлүүлэхгүй.
 
-Deploy both the web backend and storage coordinator before installing the new
-Windows/Android builds: the shared allowed paths now include `desktop/data.json`.
-No extra server, environment secret, or manual database migration is required.
-Registration, requests, claims, and results use authenticated
-`POST /api/kotlin?module=desktop`. Claims, final execution authorization, and result
-reports also require the PC credential. Storage contains its hash only. Commands
-are fixed shutdown actions, never shell text.
+Шинэ Windows/Android build-ийг суулгахын өмнө вэб бэкенд болон хадгаламжийн зохицуулагчийг нэвтрүүлнэ үү: хуваалцсан зөвшөөрөгдсөн замнууд нь одоо `desktop/data.json`-ийг багтаасан болно. Нэмэлт сервер, орчны нууц, эсвэл өгөгдлийн сангийн нүүлгэн шилжилт шаардлагагүй. Бүртгэл, хүсэлт, нэхэмжлэл, үр дүн нь баталгаажуулсан `POST /api/kotlin?module=desktop`-ийг ашигладаг. Нэхэмжлэл, эцсийн гүйцэтгэлийн зөвшөөрөл, үр дүнгийн тайланд мөн PC-ийн итгэмжлэлийг шаарддаг. Хадгаламж нь зөвхөн хэшийг нь агуулдаг. Команд нь тогтмол хасагдах үйлдэл бөгөөд хэзээ ч shell текст биш.
 
-The coordinator persists each state change before its durable `document-changed`
-effect, retaining failed Pusher delivery for retry. Clients fetch authoritative
-state on startup, resume, reconnection, and manual refresh. Reads never broadcast
-or create command writes. Command events refresh remote controls without fetching
-financial snapshots. The PC persists consumed IDs before showing a countdown and
-obtains a single-use server authorization immediately before its Windows call.
-A lost authorization response fails closed. Result reports remain on disk for
-retry on refresh/reconnect; there is no command/storage polling.
+Координатор `document-changed`-ийн удаан эдэлгээтэй нөлөө үзүүлэхээс өмнө төлөв байдлын өөрчлөлтийг үргэлжлүүлж, Pusher-ийн хүргэлтийн бүтэлгүйтлийг дахин туршиж үзэхэд хадгалдаг. Клиентууд эхлүүлэх, үргэлжлүүлэх, дахин холбох, гарын авлага хийхэд эрх мэдэлт байдлыг авдаг. Хэлэлцүүлэг хэзээ ч цацахгүй эсвэл захиалга бичихгүй. Командны үйл явдлууд санхүүгийн зургийг авахгүйгээр алсын хяналтыг сэргээдэг. PC нь тооцол үзүүлэхийн өмнө хэрэглэсэн ID-ийг үргэлжлүүлж, Windows дуудлагынхаа өмнө нэг удаагийн серверийн зөвшөөрөл авдаг. Алдагдсан зөвшөөрлийн хариу хаагдахгүй байна. Үр дүнгийн тайлан нь сэргээх/ дахин холбохэд дахин туршихын тулд диск дээр үлддэг; команд/хадгалах санал асуулга байхгүй.

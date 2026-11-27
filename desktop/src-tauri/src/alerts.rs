@@ -33,14 +33,19 @@ impl HeaterTracker {
                     .is_some_and(|last| now < last || now - last > 90_000);
                 Some(Alert {
                     title: if resumed {
-                        "Heater schedule resumed".into()
+                        "Халаагуурын хуваарь дахин идэвхжлээ".into()
+                    } else if current.on {
+                        "Хуваарийн дагуу халаагуур аслаа".into()
                     } else {
-                        format!("Heater scheduled {}", if current.on { "ON" } else { "OFF" })
+                        "Хуваарийн дагуу халаагуур унтарлаа".into()
                     },
                     body: format!(
-                        "{}{}. Based on your saved timer schedule; actual power is not measured.",
-                        if resumed { "Current status: " } else { "" },
-                        if current.on { "ON" } else { "OFF" }
+                        "Хуваарьт төлөв: {}. Халаагуурын бодит төлөвийг хэмждэггүй.",
+                        if current.on {
+                            "асаалттай"
+                        } else {
+                            "унтарсан"
+                        }
                     ),
                 })
             }
@@ -134,9 +139,9 @@ impl ExpenseTracker {
         };
         Some(Alert {
             title: if added.len() == 1 {
-                "New expense".into()
+                "Шинэ зарлага".into()
             } else {
-                "New expenses".into()
+                format!("{} шинэ зарлага", added.len())
             },
             body,
         })
@@ -145,12 +150,12 @@ impl ExpenseTracker {
 
 pub fn document_label(path: &str) -> Option<&'static str> {
     match path {
-        "status/data.json" => Some("Heater schedule"),
-        "state/planner.json" => Some("Savings"),
-        "subscriptions/data.json" => Some("Bills"),
-        "movies/data.json" => Some("Movies"),
-        "notes/data.json" => Some("Notes"),
-        "korean/data.json" => Some("Korean learning"),
+        "status/data.json" => Some("Халаагуурын хуваарь"),
+        "state/planner.json" => Some("Хадгаламж"),
+        "subscriptions/data.json" => Some("Төлбөрүүд"),
+        "movies/data.json" => Some("Кино"),
+        "notes/data.json" => Some("Тэмдэглэл"),
+        "korean/data.json" => Some("Солонгос хэлний суралцах"),
         _ => None,
     }
 }
@@ -172,7 +177,7 @@ mod tests {
         assert!(t.tick(Some(&s), 1_799_000).is_none());
         assert_eq!(
             t.tick(Some(&s), 1_800_000).unwrap().title,
-            "Heater scheduled OFF"
+            "Хуваарийн дагуу халаагуур унтарлаа"
         );
         assert!(t.tick(Some(&s), 1_805_000).is_none());
     }
@@ -183,7 +188,7 @@ mod tests {
         t.reset(Some(&s), 0);
         assert_eq!(
             t.tick(Some(&s), 6 * 10_800_000 + 1_800_000).unwrap().title,
-            "Heater schedule resumed"
+            "Халаагуурын хуваарь дахин идэвхжлээ"
         );
         assert!(t.tick(Some(&s), 6 * 10_800_000 + 1_805_000).is_none());
     }
@@ -203,7 +208,7 @@ mod tests {
             id: id.into(),
             created_at: at.into(),
             amount: 1200.0,
-            note: "Coffee".into(),
+            note: "Кофе".into(),
             category: "food".into(),
         }
     }
@@ -216,7 +221,7 @@ mod tests {
         assert!(t.accept(std::slice::from_ref(&old), "MNT", &[]).is_none());
         assert_eq!(
             t.accept(&[old, new.clone()], "MNT", &[]).unwrap().title,
-            "New expense"
+            "Шинэ зарлага"
         );
         assert!(t.accept(&[new], "MNT", &[]).is_none());
         assert!(t

@@ -54,7 +54,7 @@ async function runCron(instant = new Date()) {
         calendarDate: calendarDateInTimeZone(DEFAULT_TIME_ZONE, instant),
         cycleId: null,
         outcome: "skipped",
-        detail: "Outside 08:00–08:59 Mongolia window",
+        detail: "08:00-08:59 Монголын цонхны гадна",
       }),
     );
     return json({ error: "outside cron window" }, 403);
@@ -129,17 +129,17 @@ async function runCron(instant = new Date()) {
         cycleId: liveCycleId(spend),
         outcome: failed ? "failed" : "ok",
         detail: failed
-          ? `${maintenanceErrors.join(" ")} Morning summary was still updated${cleanupDetail ? `; ${cleanupDetail}` : ""}.`
-          : `${earnedCount} achievements earned; FX refreshed; ${cleanupDetail}; savings interest ${savingsInterest?.status ?? "unavailable"}; bank balance ${balanceStatus}; Steam wishlist checked ${steam?.checked ?? 0}`,
+          ? `${maintenanceErrors.join(" ")} Өглөөний товч мэдээ шинэчлэгдсэн хэвээр байна${cleanupDetail ? `; ${cleanupDetail}` : ""}.`
+          : `${earnedCount} олсон амжилт; FX шинэчилсэн; ${cleanupDetail}; хадгаламжийн хүү ${savingsInterest?.status ?? "unavailable"}; банкны үлдэгдэл ${balanceStatus}; Steam хүсэлт жагсаалтыг шалгасан ${steam?.checked ?? 0}`,
         title:
           fxError && cleanupError
-            ? "Morning exchange-rate maintenance failed"
+            ? "Өглөөний валютын ханшийг хадгалах ажил бүтэлгүйтлээ"
             : fxError
-              ? "Exchange rate refresh failed"
+              ? "Валютын ханшийн шинэчлэл бүтэлгүйтлээ"
               : cleanupError
-                ? "Exchange rate cleanup failed"
+                ? "Валютын ханшийн цэвэрлэгээ бүтэлгүйтсэн"
                 : balanceError
-                  ? "Daily bank balance snapshot failed"
+                  ? "Өдөр тутмын банкны тэнцлийн зураг бүтэлгүйтсэн"
                 : undefined,
         achievementCount: cache.summary.achievements.length,
         earnedCount,
@@ -169,7 +169,7 @@ async function runCron(instant = new Date()) {
     );
   } catch (error) {
     const message =
-      error instanceof Error ? error.message : "Failed to save summary";
+      error instanceof Error ? error.message : "Дүгнэлтийг хадгалах боломжгүй боллоо";
     await logCron(
       cronActionLog({
         at: instant.toISOString(),

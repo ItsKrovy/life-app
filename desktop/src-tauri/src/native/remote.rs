@@ -35,9 +35,9 @@ pub struct RemoteView {
 impl Remote {
     pub fn new(settings: RemoteSettings) -> Self {
         let status = if settings.enabled {
-            "Ready · waiting for connection."
+            "бэлэн · холболт хүлээж байна."
         } else {
-            "Enable remote shutdown to connect this PC."
+            "Энэ PC-ийг холбохын тулд алсын хаалтыг идэвхжүүлээрэй."
         }
         .into();
         Self {
@@ -80,12 +80,12 @@ async fn request(config: &WorkerConfig, token: &str, body: Value) -> Result<Valu
     let secret = config
         .secret
         .as_deref()
-        .ok_or("Connect notifications first.")?;
+        .ok_or("Анх мэдэгдлийг холбоно уу.")?;
     let client = reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())
         .timeout(Duration::from_secs(15))
         .build()
-        .map_err(|_| "Could not connect remote control.")?;
+        .map_err(|_| "Алсын хяналтыг холбож чадаагүй.")?;
     let response = client
         .post(format!(
             "{}/api/kotlin?module=desktop",
@@ -96,16 +96,16 @@ async fn request(config: &WorkerConfig, token: &str, body: Value) -> Result<Valu
         .json(&body)
         .send()
         .await
-        .map_err(|_| "Remote control unavailable. Refresh to retry.")?;
+        .map_err(|_| "Алсын хяналт ашиглагдахгүй байна. Дахин туршихын тулд сэргээх.")?;
     let status = response.status();
     let value: Value = response
         .json()
         .await
-        .map_err(|_| "Update the Life backend to enable remote shutdown.")?;
+        .map_err(|_| "Алсын хаалтыг идэвхжүүлэхийн тулд Life бэкендийг шинэчлээрэй.")?;
     if !status.is_success() || value["ok"] != true {
         return Err(value["error"]
             .as_str()
-            .unwrap_or("Remote control request failed.")
+            .unwrap_or("Алсын хяналтын хүсэлт бүтэлгүйтсэн.")
             .to_owned());
     }
     Ok(value)
@@ -121,7 +121,7 @@ pub async fn save_remote_settings(
     // Stop local work before waiting for any network/configuration lock.
     if !enabled {
         let mut remote = state.remote.lock().unwrap();
-        remote.cancel("Remote shutdown disabled on this PC.");
+        remote.cancel("Энэ PC дээр алсын хаалтыг зогсоосон.");
         remote.settings.enabled = false;
         persist(&state, &remote.settings)?;
     }
@@ -130,19 +130,19 @@ pub async fn save_remote_settings(
     let config = state.config_tx.borrow().clone();
     {
         let mut remote = state.remote.lock().unwrap();
-        remote.cancel("Remote settings changed. Any countdown was canceled.");
+        remote.cancel("Алсын тохиргоо өөрчлөгдсөн. Ямар ч тоолуулалтыг цуцалсан.");
         persist(&state, &remote.settings)?;
     }
     if !config.preferences.connected || config.secret.is_none() {
         return if enabled {
-            Err("Connect notifications first.".into())
+            Err("Анх мэдэгдлийг холбоно уу.".into())
         } else {
             Ok(())
         };
     }
     let mut settings = state.remote.lock().unwrap().settings.clone();
     if name.trim().is_empty() || name.len() > 80 {
-        return Err("Enter a PC name (up to 80 characters).".into());
+        return Err("PC нэрийг оруул (80 хүртэлх тэмдэгт).".into());
     }
     if settings.device_id.is_empty() || settings.server != config.preferences.server {
         settings = RemoteSettings {
@@ -170,9 +170,9 @@ pub async fn save_remote_settings(
     let mut remote = state.remote.lock().unwrap();
     remote.settings = settings;
     remote.status = if enabled {
-        "Ready · listening for requests from your phone."
+        "бэлэн · таны утсаас хүсэлтийг сонсох."
     } else {
-        "Remote shutdown disabled on this PC."
+        "Энэ PC дээр алсын хаалтыг зогсоосон."
     }
     .into();
     drop(remote);
@@ -190,13 +190,13 @@ pub fn cancel_remote_shutdown(
 }
 pub fn cancel(shared: &Shared) {
     let mut remote = shared.remote.lock().unwrap();
-    remote.cancel("Shutdown canceled on this PC.");
+    remote.cancel("Энэ PC дээр зогсоолыг цуцалсан.");
     let _ = persist(shared, &remote.settings);
     shared.refresh.notify_one();
 }
 pub fn suspend(shared: &Shared) {
     let mut remote = shared.remote.lock().unwrap();
-    remote.cancel("Remote shutdown disabled. Re-enable after connecting notifications.");
+    remote.cancel("Алсын хаалтыг зогсоосон. Мэдээлэл холбосны дараа дахин идэвхжүүлнэ.");
     remote.settings.enabled = false;
     let _ = persist(shared, &remote.settings);
 }
@@ -222,17 +222,17 @@ pub async fn synchronize(app: &tauri::AppHandle, shared: &Shared, config: &Worke
         }
         let started = Instant::now();
         let result = request(config, &token, json!({"action":"sync", "deviceId":settings.device_id})).await?;
-        let commands = result["devices"][0]["commands"].as_array().ok_or("Invalid remote control response.")?;
+        let commands = result["devices"][0]["commands"].as_array().ok_or("Алсын хяналтын хариу хүчингүй болсон.")?;
         {
             let mut remote = shared.remote.lock().unwrap();
             if !remote.settings.enabled { return Ok(()); }
             if result["devices"][0]["enabled"] != true {
-                remote.cancel("Remote shutdown disabled.");
+                remote.cancel("Алсын хаалтыг зогсоосон.");
                 return Ok(());
             }
             if let Some(c) = &remote.countdown {
                 if !commands.iter().any(|v| v["id"] == c.id && v["status"] == "countdown") {
-                    remote.cancel("Shutdown canceled or expired.");
+                    remote.cancel("Тасалбарыг цуцалсан эсвэл хугацаа нь дууссан.");
                 }
             }
         }
@@ -247,10 +247,10 @@ pub async fn synchronize(app: &tauri::AppHandle, shared: &Shared, config: &Worke
             persist(shared, &remote.settings)?; // Fail closed before any power action.
             let budget = expires.saturating_sub(now).max(0) as u64;
             remote.countdown = Some(Countdown { id:id.into(), due:Instant::now() + Duration::from_secs(30), valid_until:started + Duration::from_millis(budget), generation:config.generation, config:config.clone(), token:token.clone() });
-            remote.status = "Shutdown requested from your phone. Cancel here or from the tray.".into();
+            remote.status = "Гар утаснаас хаахыг хүслээ. Энд эсвэл савнаас цуцал.".into();
             drop(remote);
             windows::show_settings(app);
-            super::notify(app, shared, crate::alerts::Alert { title:"PC shutdown in 30 seconds".into(), body:"Requested from your phone. Open Desktop settings or right-click Life in the tray to cancel. Unsaved work may prevent shutdown.".into() });
+            super::notify(app, shared, crate::alerts::Alert { title:"PC 30 секундын дотор хаагдана".into(), body:"Гар утаснаас хүсэлт. Desktop тохиргоог нээж эсвэл тасалбарт Life-г баруун дараарай. Санахгүй ажил нь хаахаас сэргийлж болно.".into() });
             break;
         }
         Ok(())
@@ -278,7 +278,9 @@ pub async fn run(shared: Arc<Shared>) {
                     config.preferences.connected,
                 )
             }) {
-                remote.cancel("Shutdown canceled after sleep, a connection change, or expiry.");
+                remote.cancel(
+                    "Нойр, холбооны өөрчлөлт эсвэл хугацаа дууссаны дараа зогсоолыг цуцалсан.",
+                );
                 let _ = persist(&shared, &remote.settings);
                 shared.refresh.notify_one();
             }
@@ -315,7 +317,7 @@ pub async fn run(shared: Arc<Shared>) {
                     remote.settings.reports.push(Report {
                         command_id: id.clone(),
                         action: "failed".into(),
-                        message: "Shutdown canceled locally during authorization.".into(),
+                        message: "Тушаал олгох явцад орон нутагт зогсоолыг цуцалсан.".into(),
                     });
                     let _ = persist(&shared, &remote.settings);
                     shared.refresh.notify_one();
@@ -330,13 +332,13 @@ pub async fn run(shared: Arc<Shared>) {
                 && shared.config_tx.borrow().generation == config.generation;
             let outcome = match result {
                 Ok(v) if v["execute"] == true && valid => shutdown_windows(),
-                _ => Err("Shutdown canceled: authorization failed, request expired, or connection was interrupted.".into()),
+                _ => Err("Тасалбарыг цуцалсан: зөвшөөрөл бүтэлгүйтсэн, хүсэлтийн хугацаа дууссан эсвэл холбогдол тасалсан.".into()),
             };
             remote.countdown = None;
             let (action, message) = match &outcome {
                 Ok(()) => (
                     "accepted",
-                    "Windows accepted shutdown. Applications with unsaved work may block it."
+                    "Windows зогсоолыг хүлээн авсан. Санахгүй ажилтай програмууд үүнийг хааж магадгүй юм."
                         .to_owned(),
                 ),
                 Err(error) => ("failed", error.clone()),
@@ -378,13 +380,13 @@ fn shutdown_windows() -> Result<(), String> {
             &mut token,
         ) == 0
         {
-            return Err("Windows denied access to the shutdown privilege.".into());
+            return Err("Windows нь хаах эрх авахыг хориглосон.".into());
         }
         let result = (|| {
             let name: Vec<u16> = "SeShutdownPrivilege\0".encode_utf16().collect();
             let mut luid: LUID = std::mem::zeroed();
             if LookupPrivilegeValueW(std::ptr::null(), name.as_ptr(), &mut luid) == 0 {
-                return Err("Windows shutdown privilege is unavailable.".into());
+                return Err("Windows хаах эрх олдохгүй байна.".into());
             }
             let privileges = TOKEN_PRIVILEGES {
                 PrivilegeCount: 1,
@@ -405,7 +407,7 @@ fn shutdown_windows() -> Result<(), String> {
             ) == 0
                 || GetLastError() == ERROR_NOT_ALL_ASSIGNED
             {
-                return Err("Your Windows account is not allowed to shut down this PC.".into());
+                return Err("Таны Windows дансыг энэ PC-г хаах зөвшөөрөлгүй.".into());
             }
             let accepted = InitiateSystemShutdownExW(
                 std::ptr::null(),
@@ -425,7 +427,7 @@ fn shutdown_windows() -> Result<(), String> {
                 std::ptr::null_mut(),
             );
             if accepted == 0 {
-                Err(format!("Windows rejected shutdown (error {error})."))
+                Err(format!("Windows зогсоолыг татгалзсан ({error} алдаа)."))
             } else {
                 Ok(())
             }

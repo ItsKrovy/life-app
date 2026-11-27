@@ -55,7 +55,7 @@ class SteamReminders(private val context: Context) {
     }
 
     private fun deliver(wishlist: SteamWishlist, now: Instant) {
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, "Steam sale reminders", NotificationManager.IMPORTANCE_HIGH))
+        manager.createNotificationChannel(NotificationChannel(CHANNEL, "Steam борлуулалтын сануулга", NotificationManager.IMPORTANCE_HIGH))
         val due = SteamReminderPlan.due(wishlist, now)
         clearObsolete(due.map { TAG + it.first.id }.toSet())
         if (!NotificationManagerCompat.from(context).areNotificationsEnabled() ||
@@ -83,7 +83,7 @@ class SteamReminders(private val context: Context) {
 
             val notification = NotificationCompat.Builder(context, CHANNEL)
                 .setSmallIcon(R.drawable.ic_stat_life)
-                .setContentTitle("${item.name} - ${sale.percent}% off")
+                .setContentTitle("${item.name} - ${sale.percent}% хямд")
                 .setContentText(body)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(body))
                 .setContentIntent(open)

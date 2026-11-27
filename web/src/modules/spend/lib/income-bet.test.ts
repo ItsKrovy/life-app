@@ -31,7 +31,7 @@ test('bet income is a reversible label with no financial, recovery, or bet-resul
   assert.equal('incomeBetFlags' in buildRealtimePayload(buildMobileSnapshot({ spend: flagged, now })).spend, false)
   const cleared = setIncomeBetFlag(flagged, 'income', false, now)
   assert.equal(transactionRows([], cleared.bankTransactions!, cleared.incomeBetFlags)[0].betIncome, false)
-  assert.equal(diffActionLogs(base, flagged, { source: 'ui' })[0].title, 'Income flagged as bet')
+  assert.equal(diffActionLogs(base, flagged, { source: 'ui' })[0].title, 'Тоглоом гэж тэмдэглэгдсэн орлого')
   assert.equal(diffActionLogs(base, flagged, { source: 'ui' })[0].amounts, undefined)
 })
 

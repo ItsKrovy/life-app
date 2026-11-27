@@ -5,8 +5,8 @@ import { FastingWidget } from "./widget";
 import { fastingStore } from "./lib/store";
 export const fastingModule: LifeModule = {
   id: "fasting",
-  title: "Fasting",
-  description: "A little time, a little awareness. Your fasting companion.",
+  title: "Мацаг",
+  description: "Багахан цаг хугацаа, багахан ухамсар. Танд оройтон хамтрагч.",
   href: "/fasting",
   icon: Timer,
   accent: "violet",
@@ -15,9 +15,9 @@ export const fastingModule: LifeModule = {
   Widget: FastingWidget,
   hydrate: () => fastingStore.hydrate(),
   nav: [
-    { href: "/fasting", label: "Your fast", icon: Timer },
-    { href: "/fasting/history", label: "History", icon: History },
-    { href: "/fasting/learn", label: "Learn", icon: BookOpen },
-    { href: "/fasting/settings", label: "Settings", icon: Settings },
+    { href: "/fasting", label: "Таны хурдан", icon: Timer },
+    { href: "/fasting/history", label: "Түүх", icon: History },
+    { href: "/fasting/learn", label: "Суралцах", icon: BookOpen },
+    { href: "/fasting/settings", label: "Тохиргоо", icon: Settings },
   ],
 };

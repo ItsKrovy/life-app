@@ -155,7 +155,7 @@ test("staleness uses rate date and successful refresh; successful refresh clears
   const rates = parseRates(page(), day, "2026-09-18T16:00:00Z");
   assert.equal(
     warningText(fxStatus(rates, ["USD"], now)),
-    "Exchange rates · Last Updated: 2 days ago",
+    "Валютын ханш · Хамгийн сүүлд шинэчилсэн: 2 хоногийн өмнө",
   );
   const f = fixture(async () => new Response(page("2026-09-21")));
   await f.repo.save(rates);
@@ -165,7 +165,7 @@ test("staleness uses rate date and successful refresh; successful refresh clears
       fxStatus(await f.repo.latest("2026-09-21"), ["USD"], now),
       now,
     ),
-    "Exchange rates · Last Updated: less than a minute ago",
+    "Валютын ханш · Хамгийн сүүлд шинэчилсэн: минут хүрэхгүй хугацааны өмнө",
   );
   assert.equal(
     fxStatus(rates, ["USD", "JPY"], now).lastSuccessfulRefreshAt,
@@ -182,7 +182,7 @@ test("fresh status uses date-fns relative time", () => {
       },
       new Date("2026-09-21T00:05:00.000Z"),
     ),
-    "Exchange rates · Last Updated: 5 minutes ago",
+    "Валютын ханш · Хамгийн сүүлд шинэчилсэн: 5 минутын өмнө",
   );
 });
 test("bill originals and payment history remain stable when FX changes", () => {

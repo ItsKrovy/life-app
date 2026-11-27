@@ -17,8 +17,8 @@ export async function changeMovies(expected: string, change: MovieAction | { act
     if (previous.updatedAt !== expected) throw new RevisionConflict();
     const data = change.action === "replace" ? normalizeMovies(change.data) : applyMovieAction(previous, change,
       new Date(Math.max(Date.now(), (Date.parse(previous.updatedAt) || 0) + 1)).toISOString());
-    if (!data.updatedAt || !Number.isFinite(Date.parse(data.updatedAt))) throw new Error("Invalid watchlist timestamp.");
-    if (JSON.stringify(data).length > 1_000_000) throw new Error("Watchlist is too large.");
+    if (!data.updatedAt || !Number.isFinite(Date.parse(data.updatedAt))) throw new Error("Санах жагсаалтын хугацааны тамга хүчингүй.");
+    if (JSON.stringify(data).length > 1_000_000) throw new Error("Санах жагсаалт хэт том байна.");
     return { save: { payload: { updatedAt: data.updatedAt, data }, updatedAt: new Date(data.updatedAt) }, value: data };
   });
 }

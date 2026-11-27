@@ -27,17 +27,17 @@ test("weather retains negative temperatures and converts Unix seconds to absolut
 test("missing and non-numeric readings never turn into zero-degree weather", () => {
   for (const value of [null, undefined, "0", NaN, Infinity]) {
     const raw = response();
-    assert.throws(() => parseWeather({ ...raw, current: { ...raw.current, temperature_2m: value } }), /Incomplete weather data/);
+    assert.throws(() => parseWeather({ ...raw, current: { ...raw.current, temperature_2m: value } }), /Цаг агаарын бүрэн бус мэдээлэл/);
   }
-  assert.throws(() => parseWeather(null), /Incomplete weather data/);
-  assert.throws(() => parseWeather({ error: true }), /Incomplete weather data/);
+  assert.throws(() => parseWeather(null), /Цаг агаарын бүрэн бус мэдээлэл/);
+  assert.throws(() => parseWeather({ error: true }), /Цаг агаарын бүрэн бус мэдээлэл/);
   const raw = response();
-  assert.throws(() => parseWeather({ ...raw, daily: { ...raw.daily, temperature_2m_min: [-12] } }), /Incomplete weather data/);
+  assert.throws(() => parseWeather({ ...raw, daily: { ...raw.daily, temperature_2m_min: [-12] } }), /Цаг агаарын бүрэн бус мэдээлэл/);
 });
 
 test("conditions distinguish snow, freezing rain, fog, thunderstorms and unknown codes", () => {
   for (const [code, kind] of [[0, "clear"], [2, "cloud"], [48, "fog"], [57, "rain"], [67, "rain"], [77, "snow"], [86, "snow"], [97, "storm"], [99, "storm"]] as const) {
     assert.equal(weatherCondition(code).kind, kind);
   }
-  assert.equal(weatherCondition(999).label, "Conditions unavailable");
+  assert.equal(weatherCondition(999).label, "Цаг агаарын төлөв тодорхойгүй");
 });

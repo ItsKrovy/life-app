@@ -55,20 +55,20 @@ function ReminderRow({
         setPending(true);
         setError("");
         try {
-          if (!amount.trim()) throw new Error("Enter the actual amount first.");
+          if (!amount.trim()) throw new Error("Анх бодит хэмжээг оруулна уу.");
           await completeSavingsReminder(
             reminder,
             recordedAmount,
             creditDate,
           );
           onComplete(
-            `Interest recorded in Savings: ${formatMoney(recordedAmount, currency, { precise: true })}.`,
+            `Хадгаламжид бүртгэгдсэн хүү: ${formatMoney(recordedAmount, currency, { precise: true })}.`,
           );
         } catch (err) {
           setError(
             err instanceof Error
               ? err.message
-              : "Could not save. Please try again.",
+              : "Сахиж чадаагүй. Дахин туршаарай.",
           );
         } finally {
           setPending(false);
@@ -80,26 +80,26 @@ function ReminderRow({
       </span>
       <div className="v2-reminder-copy">
         <div>
-          <strong>Hey, it’s a new month!</strong>
+          <strong>Өнгөрсөн сарын хадгаламжийн хүү</strong>
           <span className="v2-reminder-period">{reminder.label}</span>
         </div>
         <p>
-          {`Enter last month’s interest as shown by your bank, before or after tax. Earning period ${reminder.earningMonth}. Estimated before tax ${formatMoney(reminder.estimatedGross ?? 0, currency)} · estimated tax ${formatMoney(reminder.estimatedTax ?? 0, currency)} · expected net credit ${formatMoney(reminder.estimatedNet ?? 0, currency)}.`}
+          {`Банкны мэдээлсэн хүүг оруулна уу. Татварын өмнөх тооцоо ${formatMoney(reminder.estimatedGross ?? 0, currency)} · тооцоолсон татвар ${formatMoney(reminder.estimatedTax ?? 0, currency)} · цэвэр хүүгийн тооцоо ${formatMoney(reminder.estimatedNet ?? 0, currency)}.`}
         </p>
       </div>
       <div className="v2-reminder-entry">
         <select
           className="v2-interest-basis"
-          aria-label={`Interest amount basis for ${reminder.label}`}
+          aria-label={`Хүүгийн дүнгийн төрөл ${reminder.label}`}
           value={amountBasis}
           onChange={(event) => setAmountBasis(event.target.value === "gross" ? "gross" : "net")}
           disabled={pending}
         >
-          <option value="gross">Before tax</option>
-          <option value="net">After tax</option>
+          <option value="gross">Татварын өмнө</option>
+          <option value="net">Татварын дараа</option>
         </select>
         <label className="sr-only" htmlFor={reminder.id}>
-          {`Interest ${basis === "gross" ? "before" : "after"} tax`} for{" "}
+          Хүүгийн дүн ({basis === "gross" ? "татварын өмнө" : "татварын дараа"}){" "}
           {reminder.label}
         </label>
         <div className="v2-money-input">
@@ -123,7 +123,7 @@ function ReminderRow({
         </div>
         <input
             type="date"
-            aria-label={`Actual credit date for ${reminder.label}`}
+            aria-label={`Хүү орсон огноо ${reminder.label}`}
             value={creditDate}
             onChange={(event) => setCreditDate(event.target.value)}
             required
@@ -134,19 +134,19 @@ function ReminderRow({
           ) : (
             <Check size={15} />
           )}
-          Confirm and apply to Savings
+          Бүртгэлд баталгаажуулж хэрэглэх
         </button>
         <p id={`${reminder.id}-preview`} className="v2-interest-preview" aria-live="polite">
           {validPreview ? (
             <>
               {basis === "gross"
-                ? `${taxRate}% tax: ${formatMoney(round2(enteredAmount - recordedAmount), currency, { precise: true })} · `
-                : "Tax already deducted · "}
-              Add to Savings: <strong>{formatMoney(recordedAmount, currency, { precise: true })}</strong>
+                ? `${taxRate}% татвар: ${formatMoney(round2(enteredAmount - recordedAmount), currency, { precise: true })} · `
+                : "Татварыг аль хэдийн хассан · "}
+              Хадгаламжид нэмэх: <strong>{formatMoney(recordedAmount, currency, { precise: true })}</strong>
             </>
           ) : basis === "gross"
-            ? `Enter the amount before tax. We’ll deduct ${taxRate}% automatically.`
-            : "Enter the amount after tax. We’ll save it as entered."}
+            ? `Татварын өмнөх дүнг оруулна уу. ${taxRate}%-ийн татварыг автоматаар хасна.`
+            : "Татвар хассан дүнг оруулна уу. Оруулсан дүнг бүртгэнэ."}
         </p>
       </div>
       {error && (
@@ -196,19 +196,19 @@ export function SavingsReminders() {
             {message}{" "}
             {storageInfo.status === "synced"
               ? ""
-              : "Saved locally; cloud sync is pending."}
+              : "Орон нутагт хадгалагдсан; үүлэн синхронижуулалт хүлээгдэж байна."}
           </>
         )}
       </div>
       {reminders.length > 0 && (
-        <section className="v2-action-center" aria-label="Savings reminders">
+        <section className="v2-action-center" aria-label="Санхүүжилтийн сануулга">
           <header>
             <div>
               <Bell size={15} />
-              <span>A MOMENT FOR YOUR MONEY</span>
+              <span>ХАДГАЛАМЖИЙН САНУУЛГА</span>
               <b>{reminders.length}</b>
             </div>
-            <span>Stays here until recorded</span>
+            <span>Бүртгэгдэх хүртэл энд үлдэнэ</span>
           </header>
           {reminders.map((reminder) => (
             <ReminderRow
@@ -220,8 +220,7 @@ export function SavingsReminders() {
             />
           ))}
           <footer>
-            Record only interest already received. This updates your
-            Savings balance.
+            Зөвхөн аль хэдийн авсан хүүг бүртгэнэ. Энэ нь таны хадгаламжийн тэнцлийг шинэчлэнэ.
           </footer>
         </section>
       )}

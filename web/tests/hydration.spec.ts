@@ -44,16 +44,16 @@ test("home hydrates with a different browser clock and updates at local midnight
   await page.clock.install({ time: new Date("2030-01-01T15:59:30Z") });
   await page.goto("/");
   const header = page.locator(".v2-home > .life-page-header");
-  await expect(header).toContainText("Tuesday, January 1");
-  await expect(header.getByRole("heading", { level: 1 })).toHaveText("Good evening.");
+  await expect(header).toContainText("1-р сарын 1, мягмар гараг");
+  await expect(header.getByRole("heading", { level: 1 })).toHaveText("Оройн мэнд.");
   expect(hydrationErrors).toEqual([]);
 
   await page.clock.runFor(60_000);
-  await expect(header).toContainText("Wednesday, January 2");
-  await expect(header.getByRole("heading", { level: 1 })).toHaveText("Good morning.");
+  await expect(header).toContainText("1-р сарын 2, лхагва гараг");
+  await expect(header.getByRole("heading", { level: 1 })).toHaveText("Өглөөний мэнд.");
 
   await page.reload();
-  await expect(header).toContainText("Wednesday, January 2");
-  await expect(header.getByRole("heading", { level: 1 })).toHaveText("Good morning.");
+  await expect(header).toContainText("1-р сарын 2, лхагва гараг");
+  await expect(header.getByRole("heading", { level: 1 })).toHaveText("Өглөөний мэнд.");
   expect(hydrationErrors).toEqual([]);
 });

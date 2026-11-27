@@ -1,86 +1,86 @@
 <!doctype html>
-<html lang="en">
+<html lang="mn">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Life · Desktop settings</title>
+  <title>Life · Ажлын байрны тохиргоо</title>
   <link rel="stylesheet" href="styles.css">
   <script type="module" src="settings.js"></script>
 </head>
 <body>
   <main>
     <header>
-      <div class="identity"><img src="icon.png" alt="" width="44" height="44"><div><h1>Life for Windows</h1><p>Your space, always close by.</p></div></div>
+      <div class="identity"><img src="icon.png" alt="" width="44" height="44"><div><h1>Life for Windows</h1><p>Таны орон зай, үргэлж ойрхон.</p></div></div>
       <button id="open-life" class="primary" type="button">Open Life ↗</button>
     </header>
-    <p class="intro">Close the window to keep Life in your system tray. Right-click its tray icon to reopen settings or quit.</p>
+    <p class="intro">Life-г системний хавтан дээрээ хадгалахын тулд цонхны хаалтыг хаана уу. Танхимуудыг дахин нээх эсвэл зогсоохын тулд хавтангийн тэмдгийг баруун дараарай.</p>
     <p id="message" role="status" aria-live="polite"></p>
 
     <section class="card status-card" aria-labelledby="background-heading">
-      <div class="section-heading"><h2 id="background-heading">Background status</h2><span id="connection-badge" class="badge">Loading</span></div>
-      <p id="heater-status" class="heater">Loading heater schedule…</p>
+      <div class="section-heading"><h2 id="background-heading">Бондын байдал</h2><span id="connection-badge" class="badge">Ачаалж байна</span></div>
+      <p id="heater-status" class="heater">Дулааны төхөөрөмжийн ачааллын хуваарь…</p>
       <p id="heater-next" class="muted"></p>
-      <p class="small muted">Heater alerts follow your saved timer schedule. They do not measure or control actual power.</p>
-      <dl><dt>Synchronization</dt><dd id="sync-status">—</dd><dt>Live events</dt><dd id="realtime-status">—</dd><dt>Last refresh</dt><dd id="last-sync">—</dd></dl>
+      <p class="small muted">Дулааны анхааруулга нь таны хадгалагдсан цагийн хуваарийг дагадаг. Тэд бодит хүчийг хэмждэг эсвэл хянахгүй.</p>
+      <dl><dt>Синхронизац</dt><dd id="sync-status">—</dd><dt>Амьд арга хэмжээ</dt><dd id="realtime-status">—</dd><dt>Сүүлчийн шинэчлэлт</dt><dd id="last-sync">—</dd></dl>
       <p id="notification-error" class="error" hidden></p>
-      <div class="actions"><button id="refresh" type="button">Refresh now</button><button id="test-notification" type="button">Test notification</button></div>
+      <div class="actions"><button id="refresh" type="button">Одоо сэргээх</button><button id="test-notification" type="button">Туршилтын мэдэгдэл</button></div>
     </section>
 
     <section class="card" aria-labelledby="shortcut-heading">
-      <h2 id="shortcut-heading">Open Life shortcut</h2>
-      <p class="small muted">Open or focus Life from any app while it is running in the tray. This shortcut is saved on this PC.</p>
-      <p id="shortcut-status" role="status">Loading shortcut…</p>
+      <h2 id="shortcut-heading">Life товч замыг нээх</h2>
+      <p class="small muted">Тэй дээр ажиллаж байх үед ямар ч аппликейшнээс Life-г нээх эсвэл төвлөрүүлэх. Энэ товч замыг энэ PC дээр хадгалдаг.</p>
+      <p id="shortcut-status" role="status">Татаж авах товч зам…</p>
       <form id="shortcut-form">
-        <label class="field" for="shortcut">Key combination</label>
-        <input id="shortcut" type="text" spellcheck="false" autocomplete="off" placeholder="Ctrl+Alt+L or F16" aria-describedby="shortcut-hint recording-status">
+        <label class="field" for="shortcut">Гол хослол</label>
+        <input id="shortcut" type="text" spellcheck="false" autocomplete="off" placeholder="Ctrl+Alt+L эсвэл F16" aria-describedby="shortcut-hint recording-status">
         <p id="shortcut-hint" class="small muted">Type a combination or record it. Supports letters, numbers, punctuation, navigation, numpad and F1–F24 keys, including F16. Use Ctrl, Alt, Shift or Super (Windows key) as modifiers. Windows may reserve some combinations.</p>
         <p id="recording-status" class="small" role="status" aria-live="polite"></p>
-        <div class="actions"><button id="record-shortcut" type="button" aria-pressed="false">Record shortcut</button><button id="save-shortcut" type="submit" class="primary">Save shortcut</button><button id="clear-shortcut" type="button">Disable shortcut</button></div>
+        <div class="actions"><button id="record-shortcut" type="button" aria-pressed="false">Бүртгэлийн товч зам</button><button id="save-shortcut" type="submit" class="primary">Удас замыг хадгалах</button><button id="clear-shortcut" type="button">Удас замыг идэвхгүй болгох</button></div>
       </form>
     </section>
 
     <section class="card" aria-labelledby="notifications-heading">
-      <h2 id="notifications-heading">Notifications</h2>
-      <p class="muted small">Connect once with the mobile secret you use on Android. Sign into the Life window separately with your usual website password.</p>
+      <h2 id="notifications-heading">Мэдэгдэл</h2>
+      <p class="muted small">Android дээр ашигладаг гар утасны нууцаар нэг удаа холбогдоорой. Life цонх руу өөрийн ердийн вэбсайтын нууц үгээр тусдаа нэвтрээрэй.</p>
       <form id="settings-form">
-        <label class="field">Life server<input name="server" id="server" type="url" required placeholder="https://glpzghoo.vercel.app" spellcheck="false" autocomplete="url"></label>
-        <label class="field"><span id="secret-label">Mobile secret</span><input name="secret" id="secret" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your MOBILE_SECRET"><span class="small muted" id="secret-hint">Saved securely in Windows Credential Manager.</span></label>
+        <label class="field">Life сервер<input name="server" id="server" type="url" required placeholder="https://glpzghoo.vercel.app" spellcheck="false" autocomplete="url"></label>
+        <label class="field"><span id="secret-label">Гар утасны нууц түлхүүр</span><input name="secret" id="secret" type="password" autocomplete="off" spellcheck="false" placeholder="MOBILE_SECRET-ээ хавсаргана уу"><span class="small muted" id="secret-hint">Windows Credential Manager дээр аюулгүй хадгалагдсан.</span></label>
         <div class="options">
-          <label><input name="heaterAlerts" id="heaterAlerts" type="checkbox"><span><strong>Heater ON / OFF</strong><span class="small muted">One alert per transition, including when offline.</span></span></label>
-          <label><input name="fastingAlerts" id="fastingAlerts" type="checkbox"><span><strong>Fasting planned time</strong><span class="small muted">Remind on this device while Life runs in the tray. Shared quiet hours apply.</span></span></label>
-          <label><input name="expenseAlerts" id="expenseAlerts" type="checkbox"><span><strong>New expenses</strong><span class="small muted">Receive live expense alerts without repeats.</span></span></label>
-          <label><input name="changeAlerts" id="changeAlerts" type="checkbox"><span><strong>Saved changes</strong><span class="small muted">Heater schedule, savings, bills, movies, and document updates sent by Life.</span></span></label>
-          <label><input name="startWithWindows" id="startWithWindows" type="checkbox"><span><strong>Start with Windows</strong><span class="small muted">Start quietly in the tray when you sign in.</span></span></label>
+          <label><input name="heaterAlerts" id="heaterAlerts" type="checkbox"><span><strong>Дулаан онгоц АЖЛАХ / АЖЛАХ</strong><span class="small muted">Онлайн үедээ ч гэсэн шилжилт тутамд нэг сэрэмжлүүлэг.</span></span></label>
+          <label><input name="fastingAlerts" id="fastingAlerts" type="checkbox"><span><strong>Өндөр хоолны төлөвлөсөн цаг хугацаа</strong><span class="small muted">Life хавтан дээр ажиллаж байх үед энэ төхөөрөмжийг санагдуулна уу. Нийтэлсэн чимээгүй цаг мөрдөгдөж байна.</span></span></label>
+          <label><input name="expenseAlerts" id="expenseAlerts" type="checkbox"><span><strong>Шинэ зарлага</strong><span class="small muted">Давтагдалгүйгээр шууд зардлын сэрэмжлүүлэг хүлээн авна уу.</span></span></label>
+          <label><input name="changeAlerts" id="changeAlerts" type="checkbox"><span><strong>Санах хувилбарууд</strong><span class="small muted">Life-ийн илгээсэн дулааны хуваарь, хэмнэлт, төлбөр, кино, баримтын шинэчлэл.</span></span></label>
+          <label><input name="startWithWindows" id="startWithWindows" type="checkbox"><span><strong>Windows асахад эхлүүлэх</strong><span class="small muted">Бүртгэл хийхдээ тасалбарт чимээгүй эхлээрэй.</span></span></label>
         </div>
-        <div class="actions"><button class="primary" id="save" type="submit">Connect notifications</button><button id="disconnect" type="button" hidden>Disconnect</button></div>
+        <div class="actions"><button class="primary" id="save" type="submit">Мэдээлэл холбох</button><button id="disconnect" type="button" hidden>Холбоог салгах</button></div>
       </form>
-      <p class="small muted footnote">Life syncs on saved changes, reconnect, and manual refresh. Heater timing runs locally. Alerts pause when the PC sleeps and resume with the current status.</p>
+      <p class="small muted footnote">Life нь хадгалагдсан өөрчлөлтүүд, дахин холболт, гарын авлагаар сэргээх зэрэгт нийцдэг. Халаалтны цаг хугацаа орон нутагт ажилладаг. PC унтаж байх үед сэрэмжлүүлэг зогсож, одоогийн байдалд нь үргэлжлэнэ.</p>
     </section>
 
     <section class="card" aria-labelledby="remote-heading">
-      <h2 id="remote-heading">Remote PC shutdown</h2>
-      <p class="small muted">Allow your Android app to shut down this PC over the internet while Life is running in the tray. Requests expire after one minute. A 30-second countdown lets you cancel here or from the tray. Applications with unsaved work may prevent shutdown.</p>
-      <p id="remote-status" role="status" aria-live="polite">Remote shutdown is disabled.</p>
+      <h2 id="remote-heading">Алсын зайн PC зогсоолт</h2>
+      <p class="small muted">Android хэрэглээнийхээ PC-ийг интернэтээр хаахыг зөвшөөрөхөд Life хавтан дээр ажиллаж байна. Шаардлага нь нэг минутын дараа дуусгавар болно. 30 секундын сүүлчийн тоолт нь энд эсвэл хавтан дээрээс цуцлах боломжийг олгодог. Санахгүй ажилтай програмууд хаахаас сэргийлж болно.</p>
+      <p id="remote-status" role="status" aria-live="polite">Алсын залгалт идэвхгүй байна.</p>
       <form id="remote-form">
-        <label class="field" for="remote-name">PC name</label>
-        <input id="remote-name" type="text" maxlength="80" required autocomplete="off" placeholder="My PC">
-        <div class="actions"><button id="enable-remote" type="submit">Enable remote shutdown</button><button id="disable-remote" type="button" hidden>Disable remote shutdown</button><button id="cancel-shutdown" type="button" hidden>Cancel shutdown</button></div>
+        <label class="field" for="remote-name">PC нэр</label>
+        <input id="remote-name" type="text" maxlength="80" required autocomplete="off" placeholder="Миний PC">
+        <div class="actions"><button id="enable-remote" type="submit">Алсын хаалтыг идэвхжүүлнэ</button><button id="disable-remote" type="button" hidden>Алсын хаалтыг зогсооно</button><button id="cancel-shutdown" type="button" hidden>Тасалбарыг цуцлах</button></div>
       </form>
     </section>
 
     <section class="card" aria-labelledby="updates-heading">
-      <div class="section-heading"><h2 id="updates-heading">Desktop updates</h2><span id="version" class="badge">—</span></div>
-      <p class="small muted">Life checks for desktop updates automatically every six hours. Website updates appear as soon as they are published.</p>
-      <p id="update-status" role="status">Loading update settings…</p>
+      <div class="section-heading"><h2 id="updates-heading">Ажлын байрны шинэчлэл</h2><span id="version" class="badge">—</span></div>
+      <p class="small muted">Life зургаан цаг тутамд автоматаар ширээний шинэчлэлийг шалгадаг. Вебсайтын шинэчлэлүүд нийтлэгдсэн даруйдаа гарч ирдэг.</p>
+      <p id="update-status" role="status">Шинэчлэлийн тохиргоог ачаалал…</p>
       <form id="token-form">
-        <label class="field">GitHub update token<input id="update-token" type="password" spellcheck="false" autocomplete="off" placeholder="Token for private releases"></label>
-        <p class="small muted">Create a fine-grained token in GitHub → Settings → Developer settings. Select only <strong>adiyakhuu67/life-app</strong> and grant <strong>Contents: Read-only</strong>. It is saved securely on this PC.</p>
-        <div class="actions"><button id="save-token" type="submit">Connect updates</button><button id="forget-token" type="button" hidden>Remove token</button></div>
+        <label class="field">GitHub шинэчлэлийн тэмдэгт<input id="update-token" type="password" spellcheck="false" autocomplete="off" placeholder="Хувийн хэвлэлийн тэмдэгт"></label>
+        <p class="small muted">GitHub-д → Тохиргоо → Хөгжүүлэгчдийн тохиргоо дээр нарийн жимстэй тэмдэгт үүсгэ. Зөвхөн сонгоно уу <strong>adiyakhuu67/life-app</strong> болон олгох <strong>Байгууллага: Зөвхөн унших боломжтой</strong>. Энэ PC дээр аюулгүй хадгалагдаж байна.</p>
+        <div class="actions"><button id="save-token" type="submit">Шинэчлэлийг холбох</button><button id="forget-token" type="button" hidden>Токен устгах</button></div>
       </form>
-      <div class="actions update-actions"><button id="check-updates" type="button" disabled>Check for updates</button><button id="install-update" class="primary" type="button" hidden>Install update & restart</button></div>
-      <p class="small muted footnote">Install only after saving your work in Life. The downloaded installer is verified before it runs.</p>
+      <div class="actions update-actions"><button id="check-updates" type="button" disabled>Шинэчлэл шалгах</button><button id="install-update" class="primary" type="button" hidden>Шинэчлэлийг суулгаж, дахин эхлүүлнэ</button></div>
+      <p class="small muted footnote">Ажлаа Life дээр хадгалсны дараа л суулгана. Татаж авсан суулгагч ажиллуулахын өмнө баталгаажуулагддаг.</p>
     </section>
-    <footer>Life stays in the tray until you choose Quit Life. Windows notification settings control banners and sounds.</footer>
+    <footer>Life нь Quit Life сонгогдохоосоо өмнө тасалбарт үлдэнэ. Windows мэдэгдлийн тохиргоо нь баннер, дууг хянадаг.</footer>
   </main>
 </body>
 </html>

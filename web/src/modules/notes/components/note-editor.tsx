@@ -40,8 +40,8 @@ export function NoteEditor({
         <legend className="sr-only">{name}</legend>
         <div className="flex items-start gap-2">
           <input
-            aria-label="Note title"
-            placeholder="Untitled note"
+            aria-label="тэмдэглэлийн нэр"
+            placeholder="Нэргүй тэмдэглэл"
             autoFocus={!note.title && !note.body && note.items.length === 0}
             value={note.title}
             className={cn(field, "border-transparent bg-transparent text-2xl font-semibold")}
@@ -54,7 +54,7 @@ export function NoteEditor({
           />
           <button
             className={quietButton}
-            aria-label={`Delete ${name}`}
+            aria-label={`Устгах ${name}`}
             onClick={() => setDeleting(true)}
           >
             <Trash2 size={16} />
@@ -62,7 +62,7 @@ export function NoteEditor({
         </div>
         {deleting && (
           <div className="flex flex-wrap items-center gap-3 rounded-xl border border-destructive/40 p-3 text-sm">
-            <span>Delete this note and its items?</span>
+            <span>Энэ тэмдэглэл болон түүний зүйлсийг устгах уу?</span>
             <button
               className="text-destructive underline"
               onClick={() => {
@@ -74,10 +74,10 @@ export function NoteEditor({
                 if (!next.notes.some((value) => value.id === note.id)) onDelete();
               }}
             >
-              Delete note
+              Тэмдэглэл устгах
             </button>
             <button className="underline" onClick={() => setDeleting(false)}>
-              Keep note
+              Санах тэмдэглэл
             </button>
           </div>
         )}
@@ -99,12 +99,12 @@ export function NoteEditor({
         ) : (
           <button className={quietButton} onClick={() => setAdding(true)}>
             <Plus size={15} />
-            Add checklist item
+            Үзэх жагсаалтын элементийг нэмэх
           </button>
         )}
         <textarea
-          aria-label="Note text"
-          placeholder="Write anything…"
+          aria-label="тэмдэглэлийн текст"
+          placeholder="Юу ч бичих…"
           rows={8}
           value={note.body}
           className={`${field} resize-y leading-relaxed`}
@@ -116,7 +116,7 @@ export function NoteEditor({
           }
         />
         {note.items.length > 0 && (
-          <ul aria-label="Checklist items" className="divide-y">
+          <ul aria-label="Үзэх жагсаалтын зүйлүүд" className="divide-y">
             {sortNoteItems(note.items).map((item) => (
               <li key={item.id} className="py-3">
                 {editing === item.id ? (
@@ -138,7 +138,7 @@ export function NoteEditor({
                   <div className="flex items-start gap-3">
                     <input
                       type="checkbox"
-                      aria-label={`Mark ${item.text} ${item.checked ? "incomplete" : "complete"}`}
+                      aria-label={`Марк ${item.text} ${item.checked ? "бүрэн бус" : "бүрэн бүтэн"}`}
                       checked={item.checked}
                       className="mt-1 size-5 shrink-0 accent-amber-500"
                       onChange={(e) =>
@@ -161,7 +161,7 @@ export function NoteEditor({
                       {(item.quantity !== null || item.unitPrice !== null) && (
                         <p className="mt-1 text-xs text-muted-foreground">
                           {item.unitPrice === null
-                            ? `Qty ${item.quantity}`
+                            ? `Тоо ${item.quantity}`
                             : `${item.quantity ?? 1} × ${formatNoteMoney(item.unitPrice, note.currency)} = ${itemTotal(item) === null ? "—" : formatNoteMoney(itemTotal(item)!, note.currency)}`}
                         </p>
                       )}
@@ -170,10 +170,10 @@ export function NoteEditor({
                           href={item.purchaseUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          aria-label={`Open purchase link for ${item.text}`}
+                          aria-label={`Худалдан авах холбоосыг нээх ${item.text}`}
                           className="mt-2 inline-block text-xs underline underline-offset-4"
                         >
-                          Open purchase link
+                          Худалдан авах холбоосыг нээх
                         </a>
                       )}
                       <label
@@ -184,7 +184,7 @@ export function NoteEditor({
                       >
                         <input
                           type="checkbox"
-                          aria-label={`Priority for ${item.text}`}
+                          aria-label={`Нэн тэргүүнд ${item.text}`}
                           checked={item.priority}
                           className="size-4 accent-amber-500"
                           onChange={(e) =>
@@ -198,19 +198,19 @@ export function NoteEditor({
                             }))
                           }
                         />
-                        Priority
+                        Өргөдлөлт
                       </label>
                     </div>
                     <button
                       className={quietButton}
-                      aria-label={`Edit ${item.text}`}
+                      aria-label={`Засах ${item.text}`}
                       onClick={() => setEditing(item.id)}
                     >
                       <Pencil size={14} />
                     </button>
                     <button
                       className={quietButton}
-                      aria-label={`Remove ${item.text}`}
+                      aria-label={`Хасах ${item.text}`}
                       onClick={() =>
                         updateNote(note.id, (current) => ({
                           ...current,
@@ -231,10 +231,10 @@ export function NoteEditor({
         {note.items.length > 0 && (
           <footer className="flex flex-wrap items-center justify-between gap-3 border-t pt-4 text-xs text-muted-foreground">
             <span>
-              {done} of {note.items.length} checked
+              {done} нь {note.items.length} шалгасан
             </span>
             <label className="flex items-center gap-2">
-              Currency
+              Валют
               <select
                 className="rounded-lg border bg-background p-2"
                 value={note.currency}
@@ -253,13 +253,13 @@ export function NoteEditor({
             {totals.priced > 0 && (
               <div className="space-y-1 text-right">
                 <p className="font-medium text-foreground">
-                  Estimated total:{" "}
+                  Нийт тооцоолсон:{" "}
                   {formatNoteMoney(totals.total, note.currency)}
                 </p>
                 <p>
-                  Unchecked: {formatNoteMoney(totals.remaining, note.currency)}{" "}
-                  · {totals.priced} priced{" "}
-                  {totals.priced === 1 ? "item" : "items"}
+                  Шалгаагүй: {formatNoteMoney(totals.remaining, note.currency)}{" "}
+                  · {totals.priced} үнэтэй{" "}
+                  {totals.priced === 1 ? "зүйл" : "зүйлүүд"}
                 </p>
               </div>
             )}
@@ -304,14 +304,14 @@ function ItemForm({
           !Number.isFinite((qty ?? 1) * (unitPrice ?? 0))
         ) {
           setError(
-            "Add an item name, a quantity above zero, and a price of zero or more. Numbers are optional.",
+            "Бүтээгдэхүүний нэр, нөлөөс дээш тоо хэмжээ, мөн нөлөө эсвэл түүнээс дээш үнийг нэмнэ. Тоо нь сонголттой.",
           );
           return;
         }
         const purchaseUrl = normalizePurchaseUrl(link);
         if (link.trim() && !purchaseUrl) {
           setError(
-            "Enter a valid purchase link starting with https:// or http://.",
+            "https:// эсвэл http://.-оос эхлэх хүчин төгөлдөр худалдан авах холбоосыг оруулна уу",
           );
           return;
         }
@@ -319,11 +319,11 @@ function ItemForm({
       }}
     >
       <label className="block space-y-1 text-xs">
-        Item
+        Бүтээмж
         <input
           autoFocus
           className={field}
-          placeholder="Something to do or buy"
+          placeholder="Хийх эсвэл худалдаж авах зүйл"
           required
           value={text}
           onChange={(e) => setText(e.target.value)}
@@ -331,7 +331,7 @@ function ItemForm({
       </label>
       <div className="grid grid-cols-2 gap-3">
         <label className="block space-y-1 text-xs">
-          Quantity (optional)
+          Их хэмжээ (зөвхөн сонголттой)
           <input
             className={field}
             type="number"
@@ -344,21 +344,21 @@ function ItemForm({
           />
         </label>
         <label className="block space-y-1 text-xs">
-          Unit price ({currency}, optional)
+          Нэгжийн үнэ ({currency}, заавал бөглөхгүй)
           <input
             className={field}
             type="number"
             inputMode="decimal"
             min="0"
             step="any"
-            placeholder="Unknown"
+            placeholder="Тодорхойгүй"
             value={price}
             onChange={(e) => setPrice(e.target.value)}
           />
         </label>
       </div>
       <label className="block space-y-1 text-xs">
-        Purchase link (optional)
+        Худалдан авах холбоос (зөвчтэй)
         <input
           className={field}
           type="url"
@@ -375,7 +375,7 @@ function ItemForm({
           className="size-4 accent-amber-500"
           onChange={(e) => setPriority(e.target.checked)}
         />
-        Priority
+        Өргөдлөлт
       </label>
       {error && (
         <p role="alert" className="text-sm text-destructive">
@@ -384,10 +384,10 @@ function ItemForm({
       )}
       <div className="flex gap-2">
         <button type="submit" className="v2-primary-button">
-          {item ? "Save item" : "Add item"}
+          {item ? "Бүтээгдэхүүнийг хадгалах" : "Бүтээгдэхүүн нэмэх"}
         </button>
         <button type="button" className={quietButton} onClick={onCancel}>
-          Cancel
+          Цуцлах
         </button>
       </div>
     </form>

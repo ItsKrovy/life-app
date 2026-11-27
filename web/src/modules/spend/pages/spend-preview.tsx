@@ -27,9 +27,9 @@ export function SpendPreviewPage() {
     <div className="page">
       <header className="page-header">
         <div>
-          <p className="eyebrow">Spending planner</p>
-          <h1>Playground</h1>
-          <p className="v2-page-description">Explore spending plans, review daily balances, and estimate your take-home salary.</p>
+          <p className="eyebrow">Зардлын төлөвлөх систем</p>
+          <h1>Тоглоомын талбай</h1>
+          <p className="v2-page-description">Зардлын төлөвлөгөөг судалж, өдөр тутмын тэнцлийг хянаж, гэртээ авчрах цалингаа тооцоол.</p>
         </div>
       </header>
       <BetTracker overview />

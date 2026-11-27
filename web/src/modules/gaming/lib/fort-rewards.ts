@@ -3,10 +3,10 @@ export type FortRally = { id: string; recordedAt: number; chests: number };
 // The sample shows 90k wood, 45k stone, 30k food and 10k gold. Each
 // chest grants one resource, so dividing by the payouts gives 20 drops.
 export const FORT_REWARDS = [
-  { id: "wood", label: "Wood", payout: 10_000, sampleDrops: 9 },
-  { id: "stone", label: "Stone", payout: 7_500, sampleDrops: 6 },
-  { id: "food", label: "Food", payout: 10_000, sampleDrops: 3 },
-  { id: "gold", label: "Gold", payout: 5_000, sampleDrops: 2 },
+  { id: "wood", label: "Мод", payout: 10_000, sampleDrops: 9 },
+  { id: "stone", label: "Чулуун", payout: 7_500, sampleDrops: 6 },
+  { id: "food", label: "Хоол", payout: 10_000, sampleDrops: 3 },
+  { id: "gold", label: "Алт", payout: 5_000, sampleDrops: 2 },
 ] as const;
 
 export const FORT_REWARD_SAMPLE_SIZE = FORT_REWARDS.reduce((sum, reward) => sum + reward.sampleDrops, 0);

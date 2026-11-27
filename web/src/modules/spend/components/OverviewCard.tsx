@@ -28,8 +28,8 @@ export function OverviewCard({ metrics, action, notice, forecast }: Props) {
             <Eye size={18} />
           </div>
           <div>
-            <p className="eyebrow">At a glance</p>
-            <h2 id="spend-overview-title">The everyday numbers</h2>
+            <p className="eyebrow">Нэг харахад</p>
+            <h2 id="spend-overview-title">Өдөр тутмын тоо</h2>
           </div>
         </div>
         {action}

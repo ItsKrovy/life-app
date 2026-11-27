@@ -146,7 +146,7 @@ function logTone(type: ActionLogType): "good" | "warn" | "bad" | "accent" | unde
 function formatLogTime(iso: string): string {
   const d = parseISO(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return format(d, "MMM d, yyyy · HH:mm");
+  return format(d, "yyyy.MM.dd · HH:mm");
 }
 
 function amountParts(
@@ -195,17 +195,17 @@ export function LogsPage() {
   const header = (
     <header className="page-header">
       <div>
-        <p className="eyebrow">Permanent</p>
-        <h1>Action log</h1>
+        <p className="eyebrow">Байнгын</p>
+        <h1>Үйлдлийн бүртгэл</h1>
       </div>
       <div className="header-stats">
         <div className="header-stat">
-          <span className="muted">Events</span>
+          <span className="muted">Үйл явдлууд</span>
           <strong>{doc.entries.length}</strong>
         </div>
         <div className="header-stat">
-          <span className="muted">Retention</span>
-          <strong>Forever</strong>
+          <span className="muted">Санах</span>
+          <strong>Мөнхөд</strong>
         </div>
       </div>
     </header>
@@ -216,7 +216,7 @@ export function LogsPage() {
       <div className="page">
         {header}
         <section className="card">
-          <p className="muted">Loading action log…</p>
+          <p className="muted">Тавигдах үйлдлийн бүртгэл…</p>
         </section>
       </div>
     );
@@ -227,7 +227,7 @@ export function LogsPage() {
       <div className="page">
         {header}
         <section className="card">
-          <p className="muted">{error || "Could not load the action log."}</p>
+          <p className="muted">{error || "Үйл ажиллагааны журмыг ачаалаж чадаагүй."}</p>
         </section>
       </div>
     );
@@ -239,9 +239,7 @@ export function LogsPage() {
         {header}
         <section className="card">
           <p className="muted">
-            Nothing logged yet. From here on, expenses, cycles, cron,
-            and bank SMS stay in this list — even after a new cycle or Clear all
-            data.
+            Одоохондоо нэг ч зүйл бүртгэгдээгүй. Эндээс хойш зардал, цикл, cron, банк SMS нь шинэ циклийн дараа эсвэл бүх өгөгдлийг устгасны дараа ч энэ жагсаалтад үлдэнэ.
           </p>
         </section>
       </div>
@@ -253,7 +251,7 @@ export function LogsPage() {
       {header}
 
       <p className="muted settings-desc">
-        New cycles archive spend, not this log. There is no delete.
+        Шинэ циклүүд нь архивын зардал, энэ журмыг биш. Утгах зүйл байхгүй.
       </p>
 
       {groups.map((group) => {
@@ -270,11 +268,11 @@ export function LogsPage() {
                   <History size={16} />
                   <strong>
                     {group.label}
-                    {group.live ? " · live" : ""}
+                    {group.live ? " · амьд" : ""}
                   </strong>
                 </div>
                 <span className="muted">
-                  {group.entries.length} event
+                  {group.entries.length} үйл явдал
                   {group.entries.length === 1 ? "" : "s"}
                   {summary.length ? ` · ${summary.join(" · ")}` : ""}
                 </span>

@@ -27,13 +27,13 @@ class KoreanRepository(private val secrets: SecretStore, private val prefs: Pref
         mutable.value = mutable.value.copy(busy = true, error = null)
         val result = withContext(Dispatchers.IO) {
             runCatching {
-                val secret = secrets.get() ?: error("Sign in again.")
+                val secret = secrets.get() ?: error("Дахиад нэвтрээрэй.")
                 val body = LifeJson.encodeToString(KoreanOperation.serializer(), op)
                 val request = Request.Builder().url(prefs.baseUrl.trimEnd('/') + "/api/korean/operation").header("x-mobile-secret", secret).post(body.toRequestBody("application/json".toMediaType())).build()
                 client.newCall(request).execute().use { response -> LifeJson.decodeFromString(KoreanResult.serializer(), response.body?.string().orEmpty()) }
-            }.getOrElse { KoreanResult(error = "Unable to sync grades. Check your connection and retry.") }
+            }.getOrElse { KoreanResult(error = "Шалбарыг нийлүүлж чадахгүй байна. Холбоог шалгаж, дахин туршаарай.") }
         }
         if (ticket != epoch) return@withLock
-        mutable.value = if (result.ok && result.data != null) KoreanState(data = result.data, loaded = true) else mutable.value.copy(busy = false, error = result.error ?: "Unable to save grades.")
+        mutable.value = if (result.ok && result.data != null) KoreanState(data = result.data, loaded = true) else mutable.value.copy(busy = false, error = result.error ?: "Шалбарыг хадгалах боломжгүй.")
     }
 }

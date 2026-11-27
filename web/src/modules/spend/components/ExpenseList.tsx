@@ -102,8 +102,8 @@ export function ExpenseList({
       list = list.filter(
         (e) =>
           e.note.toLowerCase().includes(q) ||
-          (e.bank?.direction === 'income' ? `income${e.betIncome ? ' bet betting' : ''}`
-            : e.bankOnly && !e.bankCategorized ? 'bank payment' : getCategory(e.category, appData?.settings).label.toLowerCase()).includes(q),
+          (e.bank?.direction === 'income' ? `income${e.betIncome ? ' боодол боодол' : ''}`
+            : e.bankOnly && !e.bankCategorized ? 'банкны төлбөр' : getCategory(e.category, appData?.settings).label.toLowerCase()).includes(q),
       )
     }
     if (limit) list = list.slice(0, limit)
@@ -117,40 +117,40 @@ export function ExpenseList({
         <div className="list-filters">
           <input
             type="search"
-            aria-label="Search transactions"
-            placeholder="Search notes…"
+            aria-label="Хайлтын гүйлгээ"
+            placeholder="Хайлтын тэмдэглэл…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
           <select
-            aria-label="Filter transactions"
+            aria-label="Гүйлгээний ангилал"
             value={category}
             onChange={(e) => setCategory(e.target.value)}
           >
-            <option value="all">All categories</option>
-            {transactions && <option value="income">Income</option>}
-            {transactions && <option value="outgoing">Money out</option>}
+            <option value="all">Бүх ангилал</option>
+            {transactions && <option value="income">Орлого</option>}
+            {transactions && <option value="outgoing">Мөнгө гарсан</option>}
             {!(readOnly && transactions) && getCategories(appData?.settings).map((category) => <option key={category.id} value={category.id}>{category.label}</option>)}
           </select>
         </div>
       )}
       {showFilters && !readOnly && (
         <p className="muted expense-refund-help">
-          Turn on Recover for incoming money to offset spending and shorten recovery. Refund adds returned cash manually.
+          Зардлыг нөхөж, нөхөн сэргээх хугацааг богино болгохын тулд орж ирэх мөнгөний нөхөн сэргээх функцийг асаана уу. Буцаах нь буцаасан бэлэн мөнгийг гар аргаар нэмнэ.
         </p>
       )}
 
       {filtered.length === 0 ? (
         <div className="empty-state">
-          <p>{transactions ? 'No transactions found.' : 'No expenses yet.'}</p>
+          <p>{transactions ? 'Арилжаа олдоогүй.' : 'Одоохондоо зардал байхгүй.'}</p>
         </div>
       ) : (
         <ul className="expense-list">
           {filtered.map((e) => {
             const income = e.bank?.direction === 'income' || isRecoveryIncome(e)
             const category = getCategory(e.category, appData?.settings)
-            const cat = income ? { label: 'Income', emoji: '↙', color: '#22c55e' }
-              : e.bankOnly && !e.bankCategorized ? { ...category, label: 'Bank payment' } : category
+            const cat = income ? { label: 'Орлого', emoji: '↙', color: '#22c55e' }
+              : e.bankOnly && !e.bankCategorized ? { ...category, label: 'Банкны төлбөр' } : category
             const rowReadOnly = readOnly || e.bankOnly || (editableIds && !editableIds.has(e.id))
             const reserved = isReservedExpense(e)
             const savings = isSavingsExpense(e)
@@ -181,44 +181,44 @@ export function ExpenseList({
                 <div className="expense-meta">
                   <div className="expense-title">
                     {e.note || cat.label}
-                    {e.betIncome && <span className="self-tax-badge">Bet income</span>}
-                    {e.bet && <span className="self-tax-badge">Bet · {e.bet.status} · {e.bet.odds}</span>}
-                    {income && <span className="savings-badge">Income</span>}
-                    {refunded && <span className="refund-badge">Refunded</span>}
-                    {recovered && <span className="recovery-badge">Recover · Offsets spending</span>}
-                    {reserved && <span className="savings-badge">Essential bill · Not spending</span>}
-                    {e.billOccurrenceId && !reserved && <span className="self-tax-badge">Bill payment</span>}
+                    {e.betIncome && <span className="self-tax-badge">Тоглолтын орлого</span>}
+                    {e.bet && <span className="self-tax-badge">Тоглоом · {e.bet.status} · {e.bet.odds}</span>}
+                    {income && <span className="savings-badge">Орлого</span>}
+                    {refunded && <span className="refund-badge">Буцаасан</span>}
+                    {recovered && <span className="recovery-badge">Боломж авах · Зардлыг нөхөх</span>}
+                    {reserved && <span className="savings-badge">Шаардлагатай төлбөр · зарцуулалтгүй</span>}
+                    {e.billOccurrenceId && !reserved && <span className="self-tax-badge">Төлбөр төлөлт</span>}
                     {savings && (
-                      <span className="savings-badge">Not spending</span>
+                      <span className="savings-badge">Хэрэглээгүй</span>
                     )}
                     {selfTax && (
-                      <span className="savings-badge">Not spending</span>
+                      <span className="savings-badge">Хэрэглээгүй</span>
                     )}
-                    {loanPayment && <span className="savings-badge">Loan payment · Not spending</span>}
+                    {loanPayment && <span className="savings-badge">Зээлийн төлбөр · зарцуулалт биш</span>}
                   </div>
                   <div className="expense-sub">
                     {e.bet
-                      ? `Bet · ${e.bet.status === 'lost' ? 'lost stake counts as spending' : 'excluded from spending; cash remains deducted'}`
+                      ? `Тоглоом · ${e.bet.status === 'lost' ? 'алдагдсан хувьцаа нь зардал гэж тооцогддог' : 'зарцуулалтаас хасагдсан; бэлэн мөнгө нь хасагдсан хэвээр байна'}`
                       : recovered
-                      ? 'Income · reduces spending and recovery days'
+                      ? 'Орлого · зардал, нөхөн сэргээх өдрүүдийг бууруулдаг'
                       : refunded
-                      ? `${cat.label} · excluded from spending totals`
+                      ? `${cat.label} · зарцуулалтын нийт дүнгээс хасагдсан`
                       : loanPayment
-                      ? 'Loan repayment · excluded from spending totals'
+                      ? 'Зээлийн нөхөн төлбөр · зардал нийлбэрээс хасагдсан'
                       : reserved
-                      ? 'Reserved Fund · excluded from spending totals'
+                      ? 'Нөөц сан · зарцуулалтын нийт дүнгээс хасагдсан'
                       : selfTax
-                      ? 'Self-tax · sent to savings'
+                      ? 'Өөрийгөө татваруулж · хадгаламжид илгээсэн'
                       : savings
-                        ? 'Savings transfer · excluded from spending totals'
+                        ? 'Санхүүжилтийн шилжүүлэлт · зарлагын нийт дүнгээс хасагдсан'
                         : cat.label}{' '}
-                    · {format(parseISO(e.date), 'MMM d, yyyy')}
+                    · {format(parseISO(e.date), "yyyy.MM.dd")}
                     {e.bank && <>
                       {' · '}<time dateTime={e.bank.occurredAt}>{bankTime.format(new Date(e.bank.occurredAt))}</time>
-                      <span className="expense-refund-receipt">Bank balance after: {formatMoney(e.bank.balance, currency, { precise: true })}</span>
+                      <span className="expense-refund-receipt">Банкны үлдэгдэл дараа: {formatMoney(e.bank.balance, currency, { precise: true })}</span>
                     </>}
                     {refunded && e.refundAmount != null && (
-                      <span className="expense-refund-receipt">Received {formatMoney(e.refundAmount, currency)} · added to balance</span>
+                      <span className="expense-refund-receipt">хүлээн авсан {formatMoney(e.refundAmount, currency)} · тэнцвэрт нэмсэн</span>
                     )}
                   </div>
                 </div>
@@ -228,23 +228,23 @@ export function ExpenseList({
                 {(!rowReadOnly || recoveryEditable || incomeBetEditable) && (
                   <ExpenseActionsMenu label={e.note || cat.label} open={openActionsId === e.id}
                     onOpenChange={(open) => setOpenActionsId(open ? e.id : null)}>
-                    {!rowReadOnly && canFlagBet(e) && <button type="button" onClick={() => setBetExpenseId(e.id)}>{e.bet ? 'Edit bet / outcome' : 'Flag as bet'}</button>}
+                    {!rowReadOnly && canFlagBet(e) && <button type="button" onClick={() => setBetExpenseId(e.id)}>{e.bet ? 'Тоглолт / үр дүнг засварлах' : 'Туг бооцоо болгон'}</button>}
                     {incomeBetEditable && e.bank && <button type="button" role="switch" aria-checked={Boolean(e.betIncome)}
                       disabled={setIncomeBetFlag.isPending}
-                      title="Label this income for reference only. Does not change any totals or bet outcomes."
+                      title="Энэ орлогыг зөвхөн тодорхойлолт болгон тэмдэглэ. Нийт дүн эсвэл бооцооны үр дүнг өөрчлөхгүй."
                       onClick={() => {
                         setIncomeBetError('')
                         void setIncomeBetFlag.mutateAsync({ transactionId: e.bank!.id, flagged: !e.betIncome })
-                          .catch((err) => setIncomeBetError(err instanceof Error ? err.message : 'Unable to save income label.'))
-                      }}>{e.betIncome ? 'Remove bet income flag' : 'Flag as bet income'}</button>}
+                          .catch((err) => setIncomeBetError(err instanceof Error ? err.message : 'Орлогын тэмдэгтийг хадгалах боломжгүй.'))
+                      }}>{e.betIncome ? 'Тоглолтын орлогын далбааг хасах' : 'Тоглолтын орлого болгон туг'}</button>}
                     {recoveryEditable && e.bank && (
                       <button type="button" role="switch" aria-checked={recovered}
-                        aria-label="Recover" className="expense-recover-action"
+                        aria-label="Боломж авах" className="expense-recover-action"
                         disabled={setRecovered.isPending}
-                        title="Use this income to offset spending and recovery days. Your bank balance stays the same."
+                        title="Энэ орлогыг зардал, нөхөн сэргээх өдрүүдийг нөхөн төлөхөд ашигла. Таны банкны үлдэгдэл хэвээр үлдэнэ."
                         onClick={() => { void setRecovered.mutateAsync({ transactionId: e.bank!.id, recovered: !recovered }) }}>
                         <ArrowDownLeft size={16} />
-                        <span>Recover</span>
+                        <span>Боломж авах</span>
                         <span className={clsx('expense-recover-switch', recovered && 'active')} aria-hidden="true"><i /></span>
                       </button>
                     )}
@@ -252,13 +252,13 @@ export function ExpenseList({
                       <button
                         type="button"
                         className={clsx('refund-action', refunded && 'active')}
-                        aria-label={`${refunded ? 'Edit refund' : 'Refund'}: ${e.note || cat.label}`}
-                        title={refunded ? 'Edit or undo refund' : 'Record returned cash'}
+                        aria-label={`${refunded ? 'Саналах буцалт' : 'Буцаалт'}: ${e.note || cat.label}`}
+                        title={refunded ? 'Буцаан төлбөрийг засварлах эсвэл буцаах' : 'Буцаасан бэлэн мөнгөний бүртгэл'}
                         disabled={setRefunded.isPending}
                         onClick={() => setRefundExpenseId(e.id)}
                       >
                         <RotateCcw size={15} />
-                        <span>{refunded ? 'Edit or undo refund' : 'Refund'}</span>
+                        <span>{refunded ? 'Буцаан төлбөрийг засварлах эсвэл буцаах' : 'Буцаалт'}</span>
                       </button>
                     )}
                     {!income && !savings && !selfTax && !loanPayment && !refunded && !recovered && !e.bet && (
@@ -266,13 +266,13 @@ export function ExpenseList({
                         <button
                           type="button"
                           className="savings-action"
-                          aria-label="Mark as savings"
-                          title="Mark as savings"
+                          aria-label="Санхүүжилт гэж тэмдэглэ"
+                          title="Санхүүжилт гэж тэмдэглэ"
                           disabled={markAsSavings.isPending || Boolean(e.billOccurrenceId)}
                           onClick={() => {
                             if (
                               confirm(
-                                `Mark ${formatMoney(e.amount, listCurrency)} as savings? It will no longer count as spending.`,
+                                `Марк ${formatMoney(e.amount, listCurrency)} хэмнэлтийн хувьд? Энэ нь цаашид зардал гэж тооцогдохгүй болно.`,
                               )
                             ) {
                               void markAsSavings.mutateAsync(e.id)
@@ -280,32 +280,32 @@ export function ExpenseList({
                           }}
                         >
                           <PiggyBank size={15} />
-                          <span>Mark as savings</span>
+                          <span>Санхүүжилт гэж тэмдэглэ</span>
                         </button>
                         <button
                           type="button"
-                          aria-label="Edit"
-                          title="Edit"
+                          aria-label="Засах"
+                          title="Засах"
                           onClick={() => setEditing(e)}
                         >
                           <Pencil size={15} />
-                          <span>Edit</span>
+                          <span>Засах</span>
                         </button>
                       </>
                     )}
                     {!income && <button
                       type="button"
                       className="danger"
-                      aria-label="Delete"
+                      aria-label="Устгах"
                       disabled={Boolean(e.billOccurrenceId)}
-                      title={e.billOccurrenceId ? "Undo the payment in Bills before deleting this expense" : "Delete"}
+                      title={e.billOccurrenceId ? "Энэ зардлыг устгахын өмнө Төлбөрийн төлбөрийг буцаах" : "Устгах"}
                       onClick={() => {
                         setDeleteError('')
                         setPendingDelete(e)
                       }}
                     >
                       <Trash2 size={15} />
-                      <span>Delete</span>
+                      <span>Устгах</span>
                     </button>}
                   </ExpenseActionsMenu>
                 )}
@@ -326,8 +326,8 @@ export function ExpenseList({
             editReturnFocus.current?.focus({ preventScroll: true })
           }}>
           <DialogHeader>
-            <DialogTitle>Edit expense</DialogTitle>
-            <DialogDescription>Update this expense without leaving your place in the list.</DialogDescription>
+            <DialogTitle>Зарлага засах</DialogTitle>
+            <DialogDescription>Энэ зардлыг жагсаалтад байрлаа орхихгүйгээр шинэчлээрэй.</DialogDescription>
           </DialogHeader>
           {editing && <ExpenseForm key={editing.id} initial={editing} compact onDone={() => setEditing(null)} />}
         </DialogContent>
@@ -357,23 +357,23 @@ export function ExpenseList({
           }}>
           {pendingDelete && <>
             <DialogHeader>
-              <DialogTitle>{isSavingsExpense(pendingDelete) ? 'Remove savings reminder?' : isSelfTaxExpense(pendingDelete) ? 'Delete historical transfer?' : 'Delete expense?'}</DialogTitle>
+              <DialogTitle>{isSavingsExpense(pendingDelete) ? 'Санхүүжилтийн сануулгаг устгах уу?' : isSelfTaxExpense(pendingDelete) ? 'Түүхэн шилжүүлэлтийг устгах уу?' : 'Зардлыг устгах уу?'}</DialogTitle>
               <DialogDescription>
                 {formatMoney(pendingDelete.amount, listCurrency)}{pendingDelete.note ? ` · ${pendingDelete.note}` : ''}.
-                {isSavingsExpense(pendingDelete) && ' For the current cycle, this turns off the savings transfer.'}
-                {pendingDelete.smsKey && ' The original SMS will remain under Bank receipts.'}
+                {isSavingsExpense(pendingDelete) && ' Одоогийн циклийн хувьд энэ нь хадгаламжийн шилжүүлэлтийг зогсоодог.'}
+                {pendingDelete.smsKey && ' Анхны SMS нь Банкийн хүлээн авалтын дор үлдэх болно.'}
               </DialogDescription>
             </DialogHeader>
             {deleteError && <p className="form-error" role="alert">{deleteError}</p>}
             <DialogFooter>
-              <Button type="button" variant="outline" disabled={del.isPending} onClick={() => setPendingDelete(null)}>Cancel</Button>
+              <Button type="button" variant="outline" disabled={del.isPending} onClick={() => setPendingDelete(null)}>Цуцлах</Button>
               <Button type="button" variant="destructive" disabled={del.isPending} onClick={() => {
                 setDeleteError('')
                 void del.mutateAsync({ id: pendingDelete.id })
                   .then(() => setPendingDelete(null))
-                  .catch((error: unknown) => setDeleteError(error instanceof Error ? error.message : 'Could not delete expense.'))
+                  .catch((error: unknown) => setDeleteError(error instanceof Error ? error.message : 'Зардлыг устгаж чадаагүй.'))
               }}>
-                {del.isPending ? 'Deleting…' : 'Delete'}
+                {del.isPending ? 'Санах…' : 'Устгах'}
               </Button>
             </DialogFooter>
           </>}

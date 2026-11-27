@@ -14,7 +14,7 @@ function title(v: Record<string, unknown>, mediaType: "movie" | "tv"): Title | n
 async function request(path: string, query?: string): Promise<Record<string, unknown>> {
   const token = process.env.TMDB_READ_ACCESS_TOKEN?.trim();
   const key = process.env.TMDB_API_KEY?.trim();
-  if (!token && !key) throw new Error("Movie search is not configured yet. Add TMDB_READ_ACCESS_TOKEN or TMDB_API_KEY to the web server environment.");
+  if (!token && !key) throw new Error("Кино хайлтыг одоог хүртэл тохируулаагүй байна. Вэб серверийн орчинд TMDB_READ_ACCESS_TOKEN эсвэл TMDB_API_KEY нэмнэ үү.");
   const url = new URL(`https://api.themoviedb.org/3/${path}`);
   url.searchParams.set("language", "en-US");
   if (query) { url.searchParams.set("query", query); url.searchParams.set("include_adult", "false"); }
@@ -23,7 +23,7 @@ async function request(path: string, query?: string): Promise<Record<string, unk
   if (cached && cached.until > Date.now()) return cached.value;
   if (!token) url.searchParams.set("api_key", key!);
   const response = await fetch(url, { headers: token ? { Authorization: `Bearer ${token}` } : {}, signal: AbortSignal.timeout(12000), redirect: "error" });
-  if (!response.ok) throw new Error(response.status === 429 ? "Movie data is busy. Please try again shortly." : response.status === 401 || response.status === 403 ? "The server's TMDB credential was rejected. Check its configuration." : "Movie information is temporarily unavailable. Please retry.");
+  if (!response.ok) throw new Error(response.status === 429 ? "Киноны өгөгдөл завгүй байна. Удахгүй дахин туршаарай." : response.status === 401 || response.status === 403 ? "Серверийн TMDB итгэмжлэлийг татгалзсан. Түүний конфигурацийг шалгаарай." : "Киноны мэдээлэл түр хугацаагаар ашиглагдахгүй байна. Та дахин туршаарай.");
   const value = await response.json() as Record<string, unknown>;
   if (cache.size >= 100) cache.delete(cache.keys().next().value!);
   cache.set(cacheKey, { until: Date.now() + (query ? 60000 : 3600000), value });

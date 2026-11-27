@@ -1,4 +1,5 @@
 import { formatDistance } from "date-fns";
+import { mn } from "date-fns/locale/mn";
 
 export const currencies = [
   "MNT",
@@ -56,14 +57,14 @@ export type FxDailyChange = {
   amount: number;
 };
 export function warningText(status?: FxStatus, now = new Date()): string | null {
-  if (!status) return "Exchange rates · Checking last update…";
+  if (!status) return "Валютын ханш · Сүүлийн шинэчлэлийг шалгаж байна…";
   if (!status.lastSuccessfulRefreshAt)
-    return "Exchange rates unavailable. Foreign bill estimates are unavailable.";
+    return "Валютын ханш алга. Гадаад валютаарх төлбөрийн дүнг тооцох боломжгүй.";
   return status.isStale
-    ? `Exchange rates · Last Updated: ${status.staleDays} day${status.staleDays === 1 ? "" : "s"} ago`
-    : `Exchange rates · Last Updated: ${formatDistance(
+    ? `Валютын ханш · Хамгийн сүүлд шинэчилсэн: ${status.staleDays} хоногийн өмнө`
+    : `Валютын ханш · Хамгийн сүүлд шинэчилсэн: ${formatDistance(
         new Date(status.lastSuccessfulRefreshAt),
         now,
-        { addSuffix: true },
+        { addSuffix: true, locale: mn },
       )}`;
 }

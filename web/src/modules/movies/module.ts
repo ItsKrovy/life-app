@@ -5,7 +5,7 @@ import { MoviesWidget } from "./widget";
 import { movieStore } from "./lib/store";
 
 export const moviesModule: LifeModule = {
-  id: "movies", title: "Movie Tracking", shortTitle: "Movies", description: "Your watchlist, your order, your place in every story.",
+  id: "movies", title: "Үзэх жагсаалт", shortTitle: "Кино", description: "Үзэх кино, цувралын жагсаалт, үзэлтийн явц.",
   href: "/movies", icon: Clapperboard, accent: "violet", blobPrefix: "movies/",
   Page: MoviesPage, Widget: MoviesWidget, hydrate: () => movieStore.hydrate(),
 };

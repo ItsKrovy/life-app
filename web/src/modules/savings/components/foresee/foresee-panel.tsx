@@ -50,20 +50,20 @@ export function ForeseePanel({ state }: Props) {
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-foreground text-base font-semibold">
           <Eye className="h-4 w-4 text-sky-400" />
-          Foresee simulator
+          Урьдчилан таамаглах симулятор
         </CardTitle>
         <p className="text-xs text-muted-foreground">
-          Play with deposits without changing your real balance. Apply only when ready.
+          Бодит үлдэгдлээ өөрчлөхгүйгээр хадгаламжтай тоглоорой. Зүгээр л бэлэн бол хэрэглээрэй.
         </p>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="grid sm:grid-cols-2 gap-3">
           <div className="space-y-1.5">
-            <Label>Scenario name</Label>
-            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Name" />
+            <Label>Сценарийн нэр</Label>
+            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Нэр" />
           </div>
           <div className="space-y-1.5">
-            <Label>Amount (₮)</Label>
+            <Label>Дүн (₮)</Label>
             <Input
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
@@ -80,7 +80,7 @@ export function ForeseePanel({ state }: Props) {
             variant={type === "one-time" ? "default" : "secondary"}
             onClick={() => setType("one-time")}
           >
-            One-time
+            Нэг удаа
           </Button>
           <Button
             type="button"
@@ -88,18 +88,18 @@ export function ForeseePanel({ state }: Props) {
             variant={type === "monthly" ? "default" : "secondary"}
             onClick={() => setType("monthly")}
           >
-            Monthly recurring
+            Сар бүр давтагдах
           </Button>
           <Button type="button" size="sm" variant="secondary" className="ml-auto" onClick={handleAdd}>
             <Plus className="h-4 w-4" />
-            Add scenario
+            Сценарийг нэмэх
           </Button>
         </div>
 
         <AnimatePresence mode="popLayout">
           {foreseeComparison.results.length === 0 && (
             <p className="text-sm text-muted-foreground py-4 text-center border border-dashed border-border rounded-xl">
-              No scenarios yet. Add a deposit to see age 50 / 55 / 60 impact.
+              Сценарий байхгүй байна. 50 / 55 / 60 насны нөлөөг харахын тулд хадгаламж нэмнэ үү.
             </p>
           )}
 
@@ -120,12 +120,12 @@ export function ForeseePanel({ state }: Props) {
                       {scenario.name}
                       {meta?.applied && (
                         <span className="text-[10px] uppercase tracking-wide text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded">
-                          Applied
+                          Хэрэглэгдсэн
                         </span>
                       )}
                     </p>
                     <p className="text-xs text-muted-foreground mt-0.5">
-                      {scenario.type === "one-time" ? "One-time" : "Monthly"} ·{" "}
+                      {scenario.type === "one-time" ? "Нэг удаа" : "Сар бүр"} ·{" "}
                       {formatMNT(scenario.amount)}
                     </p>
                   </div>
@@ -140,10 +140,10 @@ export function ForeseePanel({ state }: Props) {
                 </div>
 
                 <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  <Impact label="+ at 50" value={extraAt50} />
-                  <Impact label="+ at 55" value={extraAt55} />
-                  <Impact label="+ at 60" value={extraAt60} />
-                  <Impact label="Extra interest" value={extraInterest} />
+                  <Impact label="+ 50 дээр" value={extraAt50} />
+                  <Impact label="+ 55 насандаа" value={extraAt55} />
+                  <Impact label="+ 60 дээр" value={extraAt60} />
+                  <Impact label="Нэмэлт хүү" value={extraInterest} />
                 </div>
 
                 <Button
@@ -154,7 +154,7 @@ export function ForeseePanel({ state }: Props) {
                   onClick={() => setConfirmId(scenario.id)}
                 >
                   <CheckCircle2 className="h-4 w-4" />
-                  Apply to real account
+                  Бодит дансанд хандана уу
                 </Button>
               </motion.div>
             );
@@ -165,20 +165,19 @@ export function ForeseePanel({ state }: Props) {
       <Dialog open={!!confirmId} onOpenChange={(o) => !o && setConfirmId(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Apply deposit to real balance?</DialogTitle>
+            <DialogTitle>Бодит тэнцвэрт хадгаламж оруулах уу?</DialogTitle>
             <DialogDescription>
               {applyTarget?.type === "one-time" ? (
                 <>
-                  This will add{" "}
+                  Энэ нь нэмэх болно{" "}
                   <strong className="text-emerald-400">
                     {formatMNT(applyTarget?.amount ?? 0)}
                   </strong>{" "}
-                  to your current balance and log it in deposit history. This cannot be undone
-                  automatically.
+                  одоогийн тэнцвэрт хангаж, хадгаламжийн түүхэнд бүртгэнэ. Үүнийг автоматаар буцааж болохгүй.
                 </>
               ) : (
                 <>
-                  This will increase your monthly contribution by{" "}
+                  Энэ нь таны сар бүр төлөгдсөн хөрөнгийг нэмэгдүүлнэ{" "}
                   <strong className="text-emerald-400">
                     {formatMNT(applyTarget?.amount ?? 0)}
                   </strong>
@@ -189,7 +188,7 @@ export function ForeseePanel({ state }: Props) {
           </DialogHeader>
           <DialogFooter>
             <Button variant="secondary" onClick={() => setConfirmId(null)}>
-              Cancel
+              Цуцлах
             </Button>
             <Button
               onClick={() => {
@@ -197,7 +196,7 @@ export function ForeseePanel({ state }: Props) {
                 setConfirmId(null);
               }}
             >
-              Confirm apply
+              Санаж баталгаажуулна уу
             </Button>
           </DialogFooter>
         </DialogContent>

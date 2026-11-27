@@ -93,7 +93,7 @@ export function formatSyncTime(iso: string | null): string {
   if (!iso) return "Unknown";
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "Unknown";
-  return new Intl.DateTimeFormat(undefined, {
+  return new Intl.DateTimeFormat("mn-MN", {
     day: "numeric",
     month: "short",
     year: "numeric",

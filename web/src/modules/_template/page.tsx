@@ -15,16 +15,15 @@ export function TemplatePage({}: ModulePageProps) {
     <div className="space-y-4">
       <header>
         <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-          Template
+          Шүлэг
         </p>
-        <h1 className="text-2xl font-semibold tracking-tight">New module</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Шинэ модуль</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Replace this page. Persist with <code>templateStore.set</code>.
+          Энэ хуудсыг соль. Дахин үргэлжлүүлээрэй <code>загварStore.set</code>.
         </p>
       </header>
       <p className="text-sm text-muted-foreground">
-        {data.items.length} item{data.items.length === 1 ? "" : "s"} in the
-        local document.
+        {data.items.length} зүйл{data.items.length === 1 ? "" : "s"} орон нутгийн баримтад.
       </p>
     </div>
   );

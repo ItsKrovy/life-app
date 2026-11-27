@@ -4,7 +4,7 @@ import type { StorageInfo } from "@/lib/module-store";
 
 export type LoadingLayout = "dashboard" | "list" | "editor" | "posters";
 
-export function DataLoading({ label = "Loading your data…", compact = false, layout = "dashboard" }: { label?: string; compact?: boolean; layout?: LoadingLayout }) {
+export function DataLoading({ label = "Өгөгдөл ачаалж байна…", compact = false, layout = "dashboard" }: { label?: string; compact?: boolean; layout?: LoadingLayout }) {
   return (
     <div className={`data-loading ${compact ? "data-loading-compact" : ""}`} role="status" aria-live="polite" aria-busy="true">
       <p className="data-loading-label"><span className="data-loading-spinner" aria-hidden="true" />{label}</p>
@@ -36,8 +36,8 @@ export function DataBoundary({ source, label, compact, layout, children }: {
   }
   if ((storage.status === "error" || storage.status === "local-only") && (!storage.source || storage.source === "default")) {
     return <div className="data-loading" role="status">
-      <p>Couldn’t load your data. Check your connection and try again.</p>
-      <button className="v2-primary-button mt-3" onClick={() => void source.refresh()}>Try again</button>
+      <p>Өгөгдлийг ачаалж чадсангүй. Холболтоо шалгаад дахин оролдоно уу.</p>
+      <button className="v2-primary-button mt-3" onClick={() => void source.refresh()}>Дахин оролдох</button>
     </div>;
   }
   return children;

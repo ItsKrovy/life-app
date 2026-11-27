@@ -5,7 +5,7 @@ import { emptySteamWishlist, normalizeSteamWishlist } from "./steam-wishlist";
 
 export const steamWishlistStore = createModuleStore({
   id: "steam-wishlist",
-  title: "Steam wishlist",
+  title: "Steam-ийн авах жагсаалт",
   blobPath: SPEND_STEAM_WISHLIST_PATH,
   localKey: "life:steam-wishlist-v1",
   defaultValue: emptySteamWishlist,

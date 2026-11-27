@@ -15,16 +15,16 @@ export function FastingWidget() {
   return (
     <div className="space-y-2">
       <Timer className="text-[var(--accent-foreground)]" size={24} />
-      <h3 className="text-lg font-semibold">Fasting</h3>
+      <h3 className="text-lg font-semibold">Мацаг</h3>
       <p className="text-sm text-[var(--muted-foreground)]">
         {active
-          ? `${plannedDurationLabel(active.plannedDurationSeconds)} · session active`
+          ? `${plannedDurationLabel(active.plannedDurationSeconds)} · мацаг үргэлжилж байна`
           : latest
-            ? `Last recorded · ${durationLabel((Date.parse(latest.endedAt!) - Date.parse(latest.startedAt)) / 1000)}`
-            : "Your time. Your pace. A thoughtful fasting companion."}
+            ? `Сүүлд бүртгэсэн мацаг · ${durationLabel((Date.parse(latest.endedAt!) - Date.parse(latest.startedAt)) / 1000)}`
+            : "Мацгийн үргэлжлэх хугацаагаа сонгож бүртгээрэй."}
       </p>
       <span className="text-sm text-[var(--accent-foreground)]">
-        {active ? "Open your fast →" : "Explore Fasting →"}
+        {active ? "Мацгаа харах →" : "Мацаг бүртгэх →"}
       </span>
     </div>
   );

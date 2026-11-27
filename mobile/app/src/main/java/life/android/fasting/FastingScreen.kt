@@ -78,24 +78,24 @@ private fun GuideCard(card: FastingCard, catalog: FastingCatalog) {
         card.highlights.forEach { FastingText("• $it", 14) }
         if (card.evidenceRows.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
-            Eyebrow("AUTOPHAGY: CLAIMS AND EVIDENCE")
+            Eyebrow("АУТОФАГИ: ИТГЭЛГИЙН СҮНЭЛГЭЛ")
             card.evidenceRows.forEach { row ->
                 FastingText(row.duration, 14)
                 Muted(row.evidence)
             }
         }
         Spacer(Modifier.height(8.dp))
-        Eyebrow("TRY THIS")
+        Eyebrow("ХИЙЖ ҮЗЭХ ЗҮЙЛ")
         Muted(card.tryThis)
         Spacer(Modifier.height(8.dp))
-        Eyebrow("DID YOU KNOW?")
+        Eyebrow("Та мэдсэн үү?")
         Muted(card.fact)
         TextButton(onClick = { sources = !sources }) {
-            Text(if (sources) "Hide sources" else "Sources & context", color = lifeColors.accent)
+            Text(if (sources) "Эх сурвалжийг нуух" else "Эх сурвалж болон орчин нөхцөл", color = lifeColors.accent)
         }
         if (sources) {
             Muted(
-                "${card.evidenceNote} Editorial check ${card.reviewedOn} · v${card.contentVersion}."
+                "${card.evidenceNote} Редакцийн шалгалт ${card.reviewedOn} · v${card.contentVersion}."
             )
             card.sourceIds.forEach { id ->
                 catalog.sources
@@ -134,7 +134,7 @@ private fun HistoryCalendar(sessions: List<FastingSession>) {
                     selected = null
                 }
             ) {
-                Text("Previous")
+                Text("Өмнөх")
             }
             FastingText(month.toString())
             TextButton(
@@ -143,7 +143,7 @@ private fun HistoryCalendar(sessions: List<FastingSession>) {
                     selected = null
                 }
             ) {
-                Text("Next")
+                Text("Дараах")
             }
         }
         Row(Modifier.fillMaxWidth()) {
@@ -206,7 +206,7 @@ fun FastingScreen(vm: LifeViewModel) {
             }
         }
     }
-    var tab by rememberSaveable { mutableStateOf("Your fast") }
+    var tab by rememberSaveable { mutableStateOf("Таны мацаг") }
     var preview by rememberSaveable { mutableStateOf<String?>(null) }
     var modal by rememberSaveable { mutableStateOf<String?>(null) }
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -233,14 +233,14 @@ fun FastingScreen(vm: LifeViewModel) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Eyebrow("A LITTLE TIME. A LITTLE AWARENESS.")
-        FastingText("Fasting", 32)
-        Muted("Your time. Your pace.")
+        Eyebrow("МАЦГИЙН БҮРТГЭЛ")
+        FastingText("Мацаг", 32)
+        Muted("Таны цаг хугацаа. Таны хурд.")
         Row(
             Modifier.horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            listOf("Your fast", "History", "Learn", "Settings").forEach { name ->
+            listOf("Таны мацаг", "Түүх", "Суралцах", "Тохиргоо").forEach { name ->
                 FilterChip(selected = tab == name, onClick = { tab = name }, label = { Text(name) })
             }
         }
@@ -249,17 +249,17 @@ fun FastingScreen(vm: LifeViewModel) {
                 Muted(
                     state.error
                         ?: if (state.pending)
-                            "Pending synchronization · recorded times remain on this device."
-                        else "Synchronizing…"
+                            "Синхронизацийг хүлээгээд байна · бүртгэгдсэн цаг хугацаа энэ төхөөрөмж дээр хэвээр байна."
+                        else "Синхронизац…"
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = vm::refreshFasting, enabled = !state.busy) {
-                        Text("Retry sync")
+                        Text("Синк дахин хийх")
                     }
                 }
                 if (state.conflict) {
                     Muted(
-                        "A remote change conflicts with your saved draft. Load the cloud copy to compare. Your recorded End remains available separately."
+                        "Алсын зайн өөрчлөлт нь таны хадгалагдсан төсөлтэй зөрчилдөж байна. Санахын тулд үүлэн хуулбарыг ачаалах. Таны бүртгүүлсэн төгсгөл нь тусдаа хэвээр байна."
                     )
                     vm.fasting.draftDescriptions().forEach { Muted(it) }
                     state.remote
@@ -268,30 +268,30 @@ fun FastingScreen(vm: LifeViewModel) {
                         ?.takeLast(3)
                         ?.forEach { s ->
                             Muted(
-                                "Cloud record: ${s.startedAt} · goal ${fastingPlanLabel(s.plannedDurationSeconds)} · ending ${s.endedAt ?: "not recorded"}${if(s.note.isNotBlank()) " · ${s.note}" else ""}"
+                                "Сүлдний дээд амжилт: ${s.startedAt} · зорилго ${fastingPlanLabel(s.plannedDurationSeconds)} · төгсгөл ${s.endedAt ?: "not recorded"}${if(s.note.isNotBlank()) " · ${s.note}" else ""}"
                             )
                         }
                     TextButton(onClick = vm::fastingKeepDraft) {
-                        Text("Apply my changes to the cloud copy")
+                        Text("Миний өөрчлөлтүүдийг үүлэн хуулбарт дагаж мөрдөх")
                     }
-                    TextButton(onClick = vm::fastingCloud) { Text("Use cloud copy") }
+                    TextButton(onClick = vm::fastingCloud) { Text("Үүлэн хуулбар ашиглах") }
                 }
             }
         if (vm.fasting.clockUncertain())
             Muted(
-                "Your device clock changed. Reconnect to confirm elapsed time before relying on alerts."
+                "Таны төхөөрөмжийн цаг өөрчлөгдсөн. Уурхайн мэдээлэлд найдахын өмнө өнгөрсөн цагийг баталгаажуулахын тулд дахин холбоорой."
             )
         if (state.recordedEnd != null && active != null && !state.pending)
             LifeCard {
                 Muted(
-                    "Your recorded ending is still available. Apply it to this session after checking the current cloud copy."
+                    "Таны бичүүлсэн төгсгөл одоо ч бэлэн байна. Одоогийн үүлдрийн хувилбарыг шалгасны дараа энэ сеансанд хэрэглэнэ үү."
                 )
-                TextButton(onClick = vm::fastingRecordedEnd) { Text("Apply my recorded end") }
+                TextButton(onClick = vm::fastingRecordedEnd) { Text("Миний бичүүлсэн төгсгөлөө хэрэглэнэ") }
             }
         if (unwell && active != null)
             LifeCard {
                 Muted(catalog.cards.first { it.id == "unwell" }.tryThis)
-                Action("End now") {
+                Action("Одоо дуусгах") {
                     operation("end", active.id) {
                         put("endedAt", Instant.ofEpochMilli(now).toString())
                     }
@@ -299,12 +299,12 @@ fun FastingScreen(vm: LifeViewModel) {
             }
         if (tab == "Your fast" && active == null && latest != null)
             LifeCard {
-                Eyebrow("YOUR MOST RECENT SESSION")
-                FastingText("Fast recorded", 22)
+                Eyebrow("СҮҮЛИЙН МАЦАГ")
+                FastingText("Шуурхай бичлэг", 22)
                 FastingText(fastingDuration(latest.elapsed(now)), 28)
                 Muted("${fastingPlanLabel(latest.plannedDurationSeconds)} · ${latest.startDate()}")
                 if (latest.note.isNotBlank()) FastingText(latest.note)
-                Action("Plan another session") {
+                Action("Өөр нэг сеансыг төлөвлө") {
                     editingId = null
                     modal = "start"
                 }
@@ -341,9 +341,9 @@ fun FastingScreen(vm: LifeViewModel) {
                             )
                         }
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Eyebrow(if (active == null) "READY WHEN YOU ARE" else "ELAPSED TIME")
+                            Eyebrow(if (active == null) "МАЦАГ ЭХЛҮҮЛЭХ" else "ӨНГӨРСӨН ХУГАЦАА")
                             Text(
-                                active?.let { fastingDuration(it.elapsed(now)) } ?: "Your pace",
+                                active?.let { fastingDuration(it.elapsed(now)) } ?: "Таны хурд",
                                 color = lifeColors.text,
                                 fontFamily = FontFamily.Monospace,
                                 fontSize = 34.sp,
@@ -351,23 +351,23 @@ fun FastingScreen(vm: LifeViewModel) {
                             if (active != null)
                                 Muted(
                                     if (active.plannedDurationSeconds == null)
-                                        "Marathon · no duration"
+                                        "Марафон · хугацаагүй"
                                     else if (active.elapsed(now) >= active.plannedDurationSeconds)
-                                        "Goal time reached"
+                                        "Зорилготой цаг хүрсэн"
                                     else
-                                        "${fastingDuration(active.plannedDurationSeconds-active.elapsed(now))} remaining"
+                                        "${fastingDuration(active.plannedDurationSeconds-active.elapsed(now))} үлдсэн"
                                 )
                         }
                     }
                     if (active == null) {
                         Action(
-                            "Plan your fast",
+                            "Уурхайгаа төлөвлөөрэй",
                             enabled = state.loaded && !state.pending && !state.conflict,
                         ) {
                             editingId = null
                             modal = "start"
                         }
-                        Muted("No streaks. No pressure. You can end whenever you need to.")
+                        Muted("Галзуу байхгүй. Галзуу байхгүй. Та хүссэн үедээ дуусгаж болно.")
                     } else {
                         Muted(
                             "Started ${localTime(Instant.parse(active.startedAt).toEpochMilli())}\n${active.plannedEnd()?.let { "Chosen finish ${localTime(it)}" } ?: "Marathon · no fixed end time"} · ${ZoneId.systemDefault().id}"
@@ -377,9 +377,9 @@ fun FastingScreen(vm: LifeViewModel) {
                                 active.elapsed(now) >= active.plannedDurationSeconds
                         )
                             Muted(
-                                "Past planned time: ${fastingDuration(active.elapsed(now)-active.plannedDurationSeconds)}. Record your actual ending."
+                                "Зорилгосон хугацаа өнгөрчээ: ${fastingDuration(active.elapsed(now)-active.plannedDurationSeconds)}. Үнэн төгсгөлөө бичээрэй."
                             )
-                        Action("End fast") {
+                        Action("Мацаг дуусгах") {
                             editingId = null
                             modal = "end"
                         }
@@ -390,7 +390,7 @@ fun FastingScreen(vm: LifeViewModel) {
                                     modal = "check"
                                 }
                             ) {
-                                Text("Check in")
+                                Text("Бүртгэл хийх")
                             }
                             TextButton(
                                 onClick = {
@@ -398,7 +398,7 @@ fun FastingScreen(vm: LifeViewModel) {
                                     modal = "edit"
                                 }
                             ) {
-                                Text("Edit plan")
+                                Text("Засварлах төлөвлөгөө")
                             }
                             TextButton(
                                 onClick = {
@@ -406,7 +406,7 @@ fun FastingScreen(vm: LifeViewModel) {
                                     modal = "note"
                                 }
                             ) {
-                                Text("Note")
+                                Text("Тэмдэглэл")
                             }
                             TextButton(
                                 onClick = {
@@ -415,43 +415,43 @@ fun FastingScreen(vm: LifeViewModel) {
                                     }
                                 }
                             ) {
-                                Text(if (active.remindersMuted) "Unmute" else "Mute")
+                                Text(if (active.remindersMuted) "Санамсаргүй болгох" else "Санамсаргүй")
                             }
                         }
                     }
                 }
                 GuideCard(catalog.cards.first { it.id == (preview ?: companion.id) }, catalog)
                 if (preview != null)
-                    TextButton(onClick = { preview = null }) { Text("Return to current guidance") }
+                    TextButton(onClick = { preview = null }) { Text("Одоогийн удирдамж руу буцах") }
                 Muted(
-                    "Explore fasting science, one topic at a time. Checkpoint times are approximate reading prompts; your body's timing varies."
+                    "Өндөр хоолны шинжлэх ухааныг нэг дор нэг сэдвээр судална уу. Хяналтын цэгний цаг нь ойролцоогоор унших заавар; таны биеийн цаг хугацаа өөр өөр байдаг."
                 )
                 LifeCard {
-                    FastingText("Along the way", 22)
+                    FastingText("Замын дагуу", 22)
                     catalog.timeline().forEach { card ->
                         TextButton(onClick = { preview = card.id }) {
                             Text(
-                                "${card.timeRangeLabel ?: "${card.deliveryCheckpointMinutes/60}h"} · ${card.title}${if(card.id==current.id) " · current reading" else ""}",
+                                "${card.timeRangeLabel ?: "${card.deliveryCheckpointMinutes/60} цаг"} · ${card.title}${if(card.id==current.id) " · Одоо унших" else ""}",
                                 color = lifeColors.accent,
                             )
                         }
                     }
                     if (active != null)
                         Muted(
-                            "Your chosen goal: ${fastingPlanLabel(active.plannedDurationSeconds)} · independent of reading checkpoints."
+                            "Таны сонгосон зорилго: ${fastingPlanLabel(active.plannedDurationSeconds)} · унших хяналтын цэгээс хараат бус."
                         )
                 }
                 GuideCard(catalog.cards.first { it.id == "duration" }, catalog)
             }
             "History" -> {
                 var calendar by rememberSaveable { mutableStateOf(false) }
-                FastingText("Your recorded time", 24)
+                FastingText("Таны бүртгүүлсэн цаг", 24)
                 Row {
-                    FilterChip(!calendar, { calendar = false }, label = { Text("List") })
+                    FilterChip(!calendar, { calendar = false }, label = { Text("Жагсаалт") })
                     Spacer(Modifier.width(8.dp))
-                    FilterChip(calendar, { calendar = true }, label = { Text("Calendar") })
+                    FilterChip(calendar, { calendar = true }, label = { Text("Цаг хугацаа") })
                 }
-                Muted("Grouped by start date in the original timezone. Every honest record counts.")
+                Muted("Анхны цагийн бүс дэх эхлэх өдрийн дагуу бүлэглэглэгдсэн. Шударга бүртгэл бүр чухал.")
                 if (undo != null)
                     TextButton(
                         onClick = {
@@ -459,7 +459,7 @@ fun FastingScreen(vm: LifeViewModel) {
                             undo = null
                         }
                     ) {
-                        Text("Undo deletion")
+                        Text("Санахыг буцаах")
                     }
                 val sessions =
                     state.data.sessions
@@ -468,21 +468,21 @@ fun FastingScreen(vm: LifeViewModel) {
                 if (calendar && sessions.isNotEmpty()) HistoryCalendar(sessions)
                 if (sessions.isEmpty())
                     LifeCard {
-                        FastingText("A fresh page", 22)
-                        Muted("Record an ending to see your history here.")
+                        FastingText("Шинэ хуудас", 22)
+                        Muted("Танай түүхийг энд харахын тулд төгсгөлөө бичээрэй.")
                     }
                 sessions.forEach { s ->
                     LifeCard {
                         Eyebrow("${s.startDate()} · ${s.startTimeZone}")
                         FastingText(fastingDuration(s.elapsed(now)), 26)
-                        Muted("Fast recorded · ${fastingPlanLabel(s.plannedDurationSeconds)}")
+                        Muted("Шуурхай бичлэг · ${fastingPlanLabel(s.plannedDurationSeconds)}")
                         Muted(
                             "${localTime(Instant.parse(s.startedAt).toEpochMilli())} → ${localTime(Instant.parse(s.endedAt).toEpochMilli())}"
                         )
                         if (s.note.isNotBlank()) FastingText(s.note)
                         s.checkIns.forEach { c ->
                             Muted(
-                                "${localTime(Instant.parse(c.at).toEpochMilli())} · hunger ${c.hunger?:"—"}/5 · energy ${c.energy?:"—"}/5 · ${c.mood?:""}"
+                                "${localTime(Instant.parse(c.at).toEpochMilli())} · өлсгөлөн ${c.hunger?:"—"}/5 · эрчим хүч ${c.energy?:"—"}/5 · ${c.mood?:""}"
                             )
                         }
                         Row {
@@ -492,7 +492,7 @@ fun FastingScreen(vm: LifeViewModel) {
                                     modal = "edit"
                                 }
                             ) {
-                                Text("Edit")
+                                Text("Засах")
                             }
                             TextButton(
                                 onClick = {
@@ -500,7 +500,7 @@ fun FastingScreen(vm: LifeViewModel) {
                                     modal = "note"
                                 }
                             ) {
-                                Text("Note")
+                                Text("Тэмдэглэл")
                             }
                             TextButton(
                                 onClick = {
@@ -508,13 +508,13 @@ fun FastingScreen(vm: LifeViewModel) {
                                     undo = s.id
                                 }
                             ) {
-                                Text("Delete")
+                                Text("Устгах")
                             }
                         }
                     }
                 }
                 LifeCard {
-                    FastingText("Duration by week", 22)
+                    FastingText("Долоо хоногийн хугацаа", 22)
                     sessions
                         .groupBy {
                             Instant.parse(it.startedAt)
@@ -526,12 +526,12 @@ fun FastingScreen(vm: LifeViewModel) {
                         .forEach { (week, rows) ->
                             Muted("$week · ${fastingDuration(rows.sumOf { it.elapsed(now) })}")
                         }
-                    Muted("Personal observations do not establish cause and effect.")
+                    Muted("Хувийн ажиглалт нь шалтгаан, үр дагаврыг тогтоодоггүй.")
                 }
             }
             "Learn" -> {
-                FastingText("A little understanding", 24)
-                Muted("All reading is available without starting a fast.")
+                FastingText("Бага зэрэг ойлголт", 24)
+                Muted("Бүх уншилт нь орогнол эхлэхгүйгээр боломжтой.")
                 catalog.cards.forEach { GuideCard(it, catalog) }
             }
             "Settings" -> {
@@ -548,7 +548,7 @@ fun FastingScreen(vm: LifeViewModel) {
                 var plan by rememberSaveable { mutableStateOf("") }
                 var error by rememberSaveable { mutableStateOf("") }
                 LifeCard {
-                    FastingText("On this device", 22)
+                    FastingText("Энэ төхөөрөмж дээр", 22)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Switch(
                             checked = enabled,
@@ -557,68 +557,68 @@ fun FastingScreen(vm: LifeViewModel) {
                                 vm.fastingReminders.enabled = it
                             },
                         )
-                        FastingText("Remind on this device")
+                        FastingText("Энэ төхөөрөмж дээр сануулаарай")
                     }
                     val allowed =
                         androidx.core.app.NotificationManagerCompat.from(context)
                             .areNotificationsEnabled()
                     Muted(
-                        if (allowed) "Notifications permitted. OS alert timing is approximate."
-                        else "Notifications are blocked in Android settings."
+                        if (allowed) "Мэдээлэл өгөхийг зөвшөөрсөн. OS-ийн сэрэмжлүүлэх цаг хугацаа ойролцоогоор байна."
+                        else "Мэдээлэлүүдийг Android тохиргоо дээр хориглоно."
                     )
                     Muted(
-                        "Each enabled device may notify once. Offline or sleeping devices may miss alerts. Quiet hours are honored."
+                        "Үйлчилсэн төхөөрөмж бүр нэг удаа мэдэгдэж болно. Онлайн эсвэл унтаж байгаа төхөөрөмжүүд сэрэмжлүүлгийг орхиж магадгүй юм. Энх тайвны цагийг хүндэтгэдэг."
                     )
                 }
                 LifeCard {
-                    FastingText("Shared preferences", 22)
+                    FastingText("Хамтарсан сонголтууд", 22)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(
                             settings.goalReminder,
                             { settings = settings.copy(goalReminder = it) },
                         )
-                        FastingText("Goal time")
+                        FastingText("Зоогийн цаг")
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(
                             settings.milestoneReminders,
                             { settings = settings.copy(milestoneReminders = it) },
                         )
-                        FastingText("Educational checkpoints")
+                        FastingText("Боловсролын хяналтын цэгүүд")
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(
                             settings.checkInReminders,
                             { settings = settings.copy(checkInReminders = it) },
                         )
-                        FastingText("Optional check-ins")
+                        FastingText("Сонголтын бүртгэл")
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(
                             settings.lockScreenDetails,
                             { settings = settings.copy(lockScreenDetails = it) },
                         )
-                        FastingText("Detailed lock-screen wording")
+                        FastingText("Бээлий дэлгэцийн нарийвчилсан үг")
                     }
                     OutlinedTextField(
                         quietStart,
                         { quietStart = it },
-                        label = { Text("Quiet from · HH:mm") },
+                        label = { Text("· HH:mm-ээс чимээгүй") },
                         modifier = Modifier.fillMaxWidth(),
                     )
                     OutlinedTextField(
                         quietEnd,
                         { quietEnd = it },
-                        label = { Text("Until · HH:mm") },
+                        label = { Text("· HH:mm хүртэл") },
                         modifier = Modifier.fillMaxWidth(),
                     )
                     OutlinedTextField(
                         defaultHours,
                         { defaultHours = it },
-                        label = { Text("Default hours · optional") },
+                        label = { Text("Урьдчилсан цаг · сонголттой") },
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    Action("Save preferences") {
+                    Action("Тохиргоо хадгалах") {
                         runCatching {
                                 java.time.LocalTime.parse(quietStart)
                                 java.time.LocalTime.parse(quietEnd)
@@ -648,19 +648,19 @@ fun FastingScreen(vm: LifeViewModel) {
                                     )
                                 }
                             }
-                            .onFailure { error = "Check the quiet times and duration." }
+                            .onFailure { error = "Энх тайван цаг хугацаа болон хугацааг шалгана уу." }
                     }
                 }
                 LifeCard {
-                    FastingText("Plan a reminder", 22)
-                    Muted("A reminder never starts a fast automatically.")
+                    FastingText("Санаалт хийх төлөвлөгөө", 22)
+                    Muted("Санамж санамж хэзээ ч автоматаар орогнол эхлүүлэхгүй.")
                     OutlinedTextField(
                         plan,
                         { plan = it },
-                        label = { Text("yyyy-MM-ddTHH:mm · local time") },
+                        label = { Text("yyyy-MM-ddTHH:mm · орон нутгийн цаг") },
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    Action("Save reminder") {
+                    Action("Сануулга хадгалах") {
                         runCatching {
                                 val at = parseTime(plan)
                                 require(at.isAfter(Instant.ofEpochMilli(now)))
@@ -674,22 +674,22 @@ fun FastingScreen(vm: LifeViewModel) {
                                     )
                                 }
                             }
-                            .onFailure { error = "Choose a future local date and time." }
+                            .onFailure { error = "Ирээдүйн орон нутгийн өдөр, цагийг сонгоно уу." }
                     }
                     if (state.data.futureReminder != null)
                         TextButton(onClick = { operation("plan") { put("reminder", JsonNull) } }) {
-                            Text("Cancel reminder")
+                            Text("Санах сануулга цуцлах")
                         }
                 }
                 if (error.isNotBlank()) Muted(error)
                 Muted(
-                    "No medical profile is collected. Delete individual sessions in History. Your private record is synchronized through authenticated storage."
+                    "Эмнэлгийн профайлыг цуглуулдаггүй. Түүх дэх бие даасан сеансуудыг устга. Таны хувийн бүртгэл нь баталгаажуулсан хадгаламж дамжуулан синхронижуулагддаг."
                 )
             }
         }
         if (state.catalogVersion > catalog.version)
             Muted(
-                "Newer guidance is available. Update Life to read it; your timer continues to work."
+                "Шинэ удирдамж байгаа. Үүнийг уншихын тулд Life-г шинэчлээрэй; таны таймер үргэлжлүүлэн ажиллаж байна."
             )
         Spacer(Modifier.height(20.dp))
     }
@@ -705,10 +705,10 @@ fun FastingScreen(vm: LifeViewModel) {
                 ) {
                     FastingText(
                         when (modal) {
-                            "end" -> "Record your ending"
-                            "note" -> "A note to yourself"
-                            "check" -> "How are you feeling?"
-                            else -> "Make a little space"
+                            "end" -> "Төгсгөлөө бичээрэй"
+                            "note" -> "Өөртөө зориулсан тэмдэглэл"
+                            "check" -> "Та өөрийгөө хэрхэн мэдэрч байна вэ?"
+                            else -> "Бага зай гаргаарай"
                         },
                         24,
                     )
@@ -787,7 +787,7 @@ fun FastingScreen(vm: LifeViewModel) {
                                     confirm = false
                                 },
                             )
-                            FastingText("Marathon · no duration")
+                            FastingText("Марафон · хугацаагүй")
                         }
                         if (!marathon) {
                             OutlinedTextField(
@@ -796,7 +796,7 @@ fun FastingScreen(vm: LifeViewModel) {
                                     amount = it
                                     confirm = false
                                 },
-                                label = { Text("Duration") },
+                                label = { Text("Үргэлжлэх хугацаа") },
                                 modifier = Modifier.fillMaxWidth(),
                             )
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -807,7 +807,7 @@ fun FastingScreen(vm: LifeViewModel) {
                                         confirm = false
                                     },
                                 )
-                                FastingText(if (days) "Days · 24 elapsed hours" else "Hours")
+                                FastingText(if (days) "Өдөр · 24 цаг өнгөрчээ" else "Цаг")
                             }
                             OutlinedTextField(
                                 extraHours,
@@ -815,7 +815,7 @@ fun FastingScreen(vm: LifeViewModel) {
                                     extraHours = it
                                     confirm = false
                                 },
-                                label = { Text("Extra hours") },
+                                label = { Text("Нэмэлт цагийн хугацаа") },
                                 modifier = Modifier.fillMaxWidth(),
                             )
                             OutlinedTextField(
@@ -824,7 +824,7 @@ fun FastingScreen(vm: LifeViewModel) {
                                     extraMinutes = it
                                     confirm = false
                                 },
-                                label = { Text("Extra minutes") },
+                                label = { Text("Нэмэлт минут") },
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         }
@@ -834,8 +834,8 @@ fun FastingScreen(vm: LifeViewModel) {
                                 start = it
                                 confirm = false
                             },
-                            label = { Text("Last calories · yyyy-MM-ddTHH:mm") },
-                            placeholder = { Text("Blank means now") },
+                            label = { Text("Сүүлийн калори · yyyy-MM-ddTHH:mm") },
+                            placeholder = { Text("Цэвэр нь одоо гэсэн үг юм") },
                             modifier = Modifier.fillMaxWidth(),
                         )
                         if (modal == "edit" && editing?.endedAt != null)
@@ -845,18 +845,18 @@ fun FastingScreen(vm: LifeViewModel) {
                                     end = it
                                     confirm = false
                                 },
-                                label = { Text("Actual ending") },
+                                label = { Text("Бодит төгсгөл") },
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         if (modal == "start") {
                             val c = catalog.cards.first { it.id == "suitability" }
                             Muted(c.body + " " + c.tryThis)
                             Muted(
-                                "Water-permitted fasting only. Follow your own care instructions."
+                                "Зөвхөн усанд оройтохыг зөвшөөрдөг. Өөрийнх нь асрамжийн зааварчилгааг дагаж мөрдөх."
                             )
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Checkbox(ack, { ack = it })
-                                FastingText("I have read this guidance.")
+                                FastingText("Би энэ зааварчилгааг уншсан.")
                             }
                         }
                         val seconds: Long? =
@@ -872,15 +872,15 @@ fun FastingScreen(vm: LifeViewModel) {
                         if (modal == "start" && !marathon)
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Checkbox(remind, { remind = it })
-                                FastingText("Goal reminder on enabled devices")
+                                FastingText("Ашигласан төхөөрөмжүүдэд зорилгын сануулга")
                             }
                         if (seconds != null && seconds >= 86400) {
                             Muted(
-                                "Longer fasting can be risky. Seek individual clinical advice before an extended fast. Shorter fasts are not guaranteed safe."
+                                "Урт хугацаагаар оройтох нь эрсдэлтэй байж болно. Урт хугацаагаар оройтохоос өмнө бие даасан клиникийн зөвлөгөө аваарай. Богино хугацаанд оройтох нь аюулгүй эсэх нь баталгаагүй."
                             )
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Checkbox(extended, { extended = it })
-                                FastingText("I understand this notice.")
+                                FastingText("Би энэ мэдэгдлийг ойлгож байна.")
                             }
                         }
                         if (confirm)
@@ -888,8 +888,8 @@ fun FastingScreen(vm: LifeViewModel) {
                                 "${fastingPlanLabel(seconds)}\nStart ${if(start.isBlank())localTime(now) else start}\n${seconds?.let { duration -> "Intended end ${runCatching{localTime((if(start.isBlank())now else parseTime(start).toEpochMilli())+duration*1000)}.getOrDefault("—")}" } ?: "No fixed end time"}"
                             )
                         Action(
-                            if (confirm) if (modal == "start") "Start fast" else "Save correction"
-                            else "Review plan",
+                            if (confirm) if (modal == "start") "Мацаг эхлүүлэх" else "Засахыг хадгалах"
+                            else "Шинжилгээний төлөвлөгөө",
                             enabled =
                                 (modal != "start" || ack) &&
                                     (seconds == null || seconds < 86400 || extended),
@@ -938,21 +938,21 @@ fun FastingScreen(vm: LifeViewModel) {
                                 }
                                 .onFailure {
                                     error =
-                                        "Check the duration and timestamps. Actual starts cannot be in the future."
+                                        "Цаг хугацаа болон цаг мөрийг шалгана уу. Бодит эхлэл ирээдүйд байж болохгүй."
                                 }
                         }
                     } else if (modal == "end") {
-                        Muted("Ending earlier is a normal outcome. Record when you actually ended.")
+                        Muted("Урьд нь дуусах нь хэвийн үр дүн юм. Та яг хэзээ дууссан бэ гэдгийг бичээрэй.")
                         OutlinedTextField(
                             end,
                             { end = it },
-                            label = { Text("Actual end · yyyy-MM-ddTHH:mm") },
+                            label = { Text("Бодит төгсгөл · yyyy-MM-ddTHH:mm") },
                             modifier = Modifier.fillMaxWidth(),
                         )
                         OutlinedTextField(
                             note,
                             { note = it },
-                            label = { Text("Optional note") },
+                            label = { Text("Сонголтын тэмдэглэл") },
                             modifier = Modifier.fillMaxWidth(),
                         )
                         val ending =
@@ -964,7 +964,7 @@ fun FastingScreen(vm: LifeViewModel) {
                                 .first { it.id == ending }
                                 .let { it.body + " " + it.tryThis }
                         )
-                        Action("End & record fast") {
+                        Action("Мацаг дуусгаж бүртгэх") {
                             runCatching {
                                     val at = parseTime(end)
                                     require(
@@ -978,54 +978,54 @@ fun FastingScreen(vm: LifeViewModel) {
                                     modal = null
                                 }
                                 .onFailure {
-                                    error = "End must be after start and cannot be in the future."
+                                    error = "Эцэст нь эхлэхээс хойш байх ёстой бөгөөд ирээдүйд байж болохгүй."
                                 }
                         }
                     } else if (modal == "note") {
                         OutlinedTextField(
                             note,
                             { note = it.take(10000) },
-                            label = { Text("Your note") },
+                            label = { Text("Таны тэмдэглэл") },
                             minLines = 4,
                             modifier = Modifier.fillMaxWidth(),
                         )
-                        Action("Save note") {
+                        Action("Санах тэмдэглэл") {
                             operation("note", editing!!.id) { put("note", note) }
                             modal = null
                         }
                     } else {
-                        Muted("Optional observations. Scores run from 1 (low) to 5 (high).")
+                        Muted("Сонголтын ажиглалтууд. Үр дүн нь 1 (доод) -аас 5 (дээд) хүртэлх байна.")
                         OutlinedTextField(
                             hunger,
                             { hunger = it },
-                            label = { Text("Hunger · 1–5 or blank") },
+                            label = { Text("Өлсгөлөн · 1–5 эсвэл хоосон") },
                             modifier = Modifier.fillMaxWidth(),
                         )
                         OutlinedTextField(
                             energy,
                             { energy = it },
-                            label = { Text("Energy · 1–5 or blank") },
+                            label = { Text("Эрч хүч · 1–5 эсвэл хоосон") },
                             modifier = Modifier.fillMaxWidth(),
                         )
                         OutlinedTextField(
                             mood,
                             { mood = it.take(100) },
-                            label = { Text("Mood · optional") },
+                            label = { Text("Сэтгэл · сонголттой") },
                             modifier = Modifier.fillMaxWidth(),
                         )
-                        TextButton(onClick = { mood = "I don't feel well" }) {
-                            Text("I don't feel well")
+                        TextButton(onClick = { mood = "Би сайн биш байна" }) {
+                            Text("Би сайн биш байна")
                         }
                         if (mood == "I don't feel well") {
                             Muted(catalog.cards.first { it.id == "unwell" }.tryThis)
-                            Action("End now") {
+                            Action("Одоо дуусгах") {
                                 operation("end", editing!!.id) {
                                     put("endedAt", Instant.ofEpochMilli(now).toString())
                                 }
                                 modal = null
                             }
                         }
-                        Action("Save check-in") {
+                        Action("Бүртгэлийг хадгалах") {
                             runCatching {
                                     require(
                                         listOf(hunger, energy).all {
@@ -1048,11 +1048,11 @@ fun FastingScreen(vm: LifeViewModel) {
                                     }
                                     modal = null
                                 }
-                                .onFailure { error = "Scores must be 1–5 or blank." }
+                                .onFailure { error = "Үнэлгээг 1–5 хооронд оруулах эсвэл хоосон үлдээнэ үү." }
                         }
                     }
                     if (error.isNotBlank()) Muted(error)
-                    TextButton(onClick = { modal = null }) { Text("Close") }
+                    TextButton(onClick = { modal = null }) { Text("Хаах") }
                 }
             }
         }

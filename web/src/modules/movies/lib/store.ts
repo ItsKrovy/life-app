@@ -5,7 +5,7 @@ import { emptyMovies, normalizeMovies, type MovieData } from "./types";
 
 let expected = "";
 export const movieStore = createModuleStore<MovieData>({
-  id: "movies", title: "Movie Tracking", blobPath: "movies/data.json", localKey: "life:movies-v1",
+  id: "movies", title: "Үзэх жагсаалт", blobPath: "movies/data.json", localKey: "life:movies-v1",
   defaultValue: emptyMovies, normalize: normalizeMovies, getUpdatedAt: data => data.updatedAt,
   transport: {
     status: getDocumentStorageStatus,

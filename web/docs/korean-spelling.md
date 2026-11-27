@@ -1,41 +1,20 @@
-# Korean practice spelling
+# Солонгос хэлний үсэглэлийн дадлага
 
-The `/korean` scratch sheet checks individual Hangul words with Hunspell in a
-page-owned Web Worker. It does not evaluate sentence grammar, call a spelling
-service, suggest replacements, or change answers. The existing local practice
-store and copy output retain the exact text. Weekly grades and Pusher are not
-involved. The desktop webview uses this same page; the native Android Korean
-screen currently contains weekly grades, not the scratch sheet.
+`/korean` скрач хуудас нь хуудасны эзэмшлийн Web Worker-д Hunspell-ээр хангулын бие даасан үгийг шалгадаг. Энэ нь өгүүлбэрийн хэл зүйг үнэлдэггүй, бичгийн үйлчилгээг дууддаг, орлох, эсвэл хариултыг өөрчлөх санал өгдөггүй. Байнгын орон нутгийн практикийн дэлгүүр болон хуулбар хуулбар нь яг бичгийг хадгалдаг. Долоо хоног бүрийн үнэлгээ болон Pusher оролцоогүй. Ажлын байрны вэб үзлэг нь энэ хуудсыг ашигладаг; үндсэн Android Солонгос дэлгэц нь одоогоор скрач хуудас биш, долоо хоног бүрийн үнэлгээг агуулдаг.
 
-Checks debounce for 250 ms and pause during IME composition. Results from old
-values are discarded. A transparent, non-interactive mirror draws red wavy
-underlines over the native textarea and tracks its wrapping, scrolling, and
-resizing. A screen-reader description lists possible misspellings. Dictionary
-failures leave editing available and expose a retry button.
+IME-ийн бүрэлдэхүүнд хяналт 250 мс-ийн турш зогсож, зогсоно. Хуучин үнэлгээний үр дүнг хаядаг. Ил тод, интерактив бус тоосго нь уугуул текстийн бүсэд улаан долгион сэлбэг сэлбэг сэлбэг сэлбэг сэлбэг сэлбэг сэлбэг сэлбэг сэлбэг сэлбэг сэлбэг сэлбэг сэлбэг сэлбэг сэлбэг сэлбэг сэлбэг сэлбэг сэлбэг сэлбэг сэлбэг сэлбэг сэлбэг сэлбэг сэлбэг сэлбэг сэлбэг сэлбэг сэлбэг сэлбэг сэлбэг сэлбэг сэлбэг сэлбэг сэлбэг.
 
-The dictionary understands attached particles and conjugations. An invalid
-word form may be flagged; a real word used incorrectly in a sentence will pass.
-Names can produce false positives. Mixed-script tokens, digits, incomplete
-jamo, and tokens longer than 64 syllables are skipped.
+Толь бичиг нь хавсаргасан цүнхүүд болон конъюгацийг ойлгодог. Үгийн хүчин төгөлдөр бус хэлбэрийг тэмдэглэж болно; өгүүлбэрт буруу ашигласан бодит үг өнгөрөх болно. Нэрүүд нь хуурамч эерэг үр дүнг бий болгож болно. Холимог бичгийн тэмдэгт, тоо толгой, бүрэн бус jamo, 64 өнцгөөс урт тэмдэгтүүдийг орхино.
 
-`npm run dev` and `npm run build` prepare versioned, gzip-compressed static
-dictionary files from the pinned `dictionary-ko` dependency (about 830 KiB).
-Generated files are ignored by Git. The worker handles both gzip bytes and
-responses already decompressed by HTTP. The service worker caches these static
-assets for subsequent offline visits. No answer text is sent in a request.
+`npm run dev` болон `npm run build` нь суулгасан `dictionary-ko` хамаарал (830 орчим КиБ)-аас хувилбар бүхий, gzip-загалзсан статик толь бичиг файлуудыг бэлтгэдэг. Бүтээгдсэн файлуудыг Git үл тоомсорлодог. Үйлдвэрлэгч gzip байт болон HTTP-аас аль хэдийн эвдэрсэн хариу хоёулаа зохицуулдаг. Үйлчилгээний ажилтан эдгээр статик активүүдийг дараагийн оффлайн айлчлалын тулд хадгалдаг. Хариулалтын текстийг хүсэлтээр илгээдэггүй.
 
-Vite selects the CommonJS builds of `hunspell-asm` and its loader because their
-legacy ESM builds call namespace imports as functions. The engine stays out of
-the main page bundle and loads only while the practice page is mounted.
+Vite нь `hunspell-asm` болон түүний ачаалагчдын CommonJS хувилбаруудыг сонгодог, учир нь тэдний өв ESM нь нэр орон зайн импортыг функц болгон дууддаг. Хөдөлгүүр нь үндсэн хуудасны багцаас гадуур байж, зөвхөн дадлага хуудсыг суурилуулсан үед ачаалагддаг.
 
-Licenses and upstream source links are served at
-`/licenses/korean-spelling/README.txt`. Keep those notices and the worker's
-versioned URLs in sync when updating the dictionary dependency.
+Лицензүүд болон дээд урсгалын эх сурвалжийн холбоосуудыг `/licenses/korean-spelling/README.txt` дээр үйлчлүүлдэг. Товчооны хамаарал шинэчлэх үед эдгээр мэдэгдэл болон ажилтны хувилбарын URL-ийг синхронжуулж байлгана уу.
 
-Checks:
+Шалгалт:
 
-- `npm run typecheck` and `npm run build`
+- `npm run typecheck` болон `npm run build`
 - `node --import tsx --test src/modules/korean/lib/spelling.test.ts`
 - `npx playwright test tests/korean-practice-ui.spec.ts`
-- Production browser smoke: underlines at desktop and phone widths, then reload
-  offline after the service worker has cached the worker and dictionary files.
+- Үйлдвэрлэлийн хөтөчийн тамхи: ширээний болон утасны өргөнд онцолж, дараа нь үйлчилгээний ажилтан ажилтан болон толь бичгийн файлуудыг хадгалсны дараа офлайн дахин ачаалал хийх.

@@ -7,7 +7,7 @@ function reply(message: SpellingResponse) {
 
 async function dictionaryFile(url: string) {
   const response = await fetch(url, { cache: "force-cache" });
-  if (!response.ok) throw new Error("Unable to load the spelling dictionary");
+  if (!response.ok) throw new Error("Гэгээрлийн толь бичиг ачаалалгүй байна");
   return decodeDictionary(await response.arrayBuffer());
 }
 

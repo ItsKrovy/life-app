@@ -131,7 +131,7 @@ export function useAddExpense() {
       let result!: { expense: Expense };
       await updateAppData((d) => {
         if (!isTrackingEnabled(d.settings)) {
-          throw new Error("Tracking is off — expenses are not recorded");
+          throw new Error("Бүртгэл унтраалттай тул зарлага хадгалагдахгүй");
         }
         const added = addExpense(d, {
           amount: input.amount,
@@ -158,10 +158,10 @@ export function useLinkExpenseToBill() {
     const bills = subscriptionsStore.get();
     const bill = bills.bills.find((b) => b.id === input.billId);
     if (!bill || bill.paused || bill.nextDue !== input.dueDate) {
-      throw new Error("This bill changed. Select it again.");
+      throw new Error("Энэ хуулийн төсөл өөрчлөгдсөн. Үүнийг дахин сонгоно уу.");
     }
     const nextBills = recordPayment(bills, bill.id, input.amount, input.date, input.dueDate, bill.conversion);
-    if (nextBills === bills) throw new Error("This bill is already paid.");
+    if (nextBills === bills) throw new Error("Энэ төлбөрийг аль хэдийн төлсөн.");
     await updateAppData((data) => linkExpenseToBill(data, input, bill));
     subscriptionsStore.set(nextBills);
     return input.id;

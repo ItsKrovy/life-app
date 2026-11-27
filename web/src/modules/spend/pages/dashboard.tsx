@@ -23,6 +23,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { format } from "date-fns";
+import { mn } from "date-fns/locale/mn";
 import { useState, useSyncExternalStore } from "react";
 import { subscriptionsStore } from "@/modules/subscriptions/lib/store";
 import { billAdvice } from "@/modules/subscriptions/lib/advice";
@@ -187,19 +188,19 @@ export function DashboardPage() {
 
   const metrics: OverviewMetric[] = [
     {
-      label: "Missing amounts",
+      label: "Бүртгэлгүй дүн",
       value: formatMoney(appData?.missingAmounts ?? 0, currency),
-      detail: "Accumulated unlogged deductions found in bank balances, including fees and purchases below the ₮8,000 SMS alert threshold. Kept across cycles.",
+      detail: "8000 SMS сэрэмжлүүлгийн хязгаараас доогуур төлбөр, худалдан авалт зэрэг банкны тэнцвэрт олсон хуримтлагдаагүй хөнгөлөлтүүд. Цувралаар хадгалагдсан.",
       icon: CircleHelp,
     },
     {
-      label: isForeseeMode ? "Projected daily average" : "Spent today",
+      label: isForeseeMode ? "Өдөр тутмын дундаж төлөвлөгөө" : "Өнөөдрийн зарлага",
       value: formatMoney(isForeseeMode ? displayAverage : todayTotal, currency),
       detail: isForeseeMode
-        ? `Average after ${selectedForeseeDay - 1} no-spend day${selectedForeseeDay === 2 ? "" : "s"}.`
+        ? `Дараагийн дундаж ${selectedForeseeDay - 1} no-spend day${selectedForeseeDay === 2 ? "" : "s"}.`
         : hasHardLimit
-          ? `${formatMoney(Math.max(0, dailyLimit - todayTotal), currency)} remains under today's survive-on budget.`
-          : "Today's recorded expenses.",
+          ? `${formatMoney(Math.max(0, dailyLimit - todayTotal), currency)} өнөөгийн оршин тогтнох төсвийн доор хэвээр байна.`
+          : "Өнөөдрийн бүртгэгдсэн зардал.",
       icon: Wallet,
       tone:
         !hasHardLimit || muteWarnings
@@ -209,19 +210,19 @@ export function DashboardPage() {
             : "good",
     },
     {
-      label: "Reserved Fund",
+      label: "Хадгаламжийн сан",
       value:
         bills.reservedFund.required === null
           ? "—"
           : formatMoney(bills.reservedFund.required, currency),
       detail:
         bills.reservedFund.status === "no_cycle"
-          ? "Start a financial cycle to hold essential bills out of this balance."
+          ? "Энэ тэнцвэрээс зайлшгүй шаардлагатай төлбөрүүдийг гаргахын тулд санхүүгийн цикл эхлүүлнэ."
           : bills.reservedFund.status === "incomplete"
-            ? "Some essential bill estimates are unavailable, so the hold is incomplete."
+            ? "Зарим чухал төлбөрийн тооцоо байхгүй тул хадгаламж бүрэн биш байна."
             : bills.reservedFund.funded === null
-              ? "Set an active MNT balance to see how much of the hold is funded."
-              : `${formatMoney(bills.reservedFund.funded, currency)} still held from your balance${(bills.reservedFund.drawn ?? 0) > 0 ? ` · ${formatMoney(bills.reservedFund.drawn ?? 0, currency)} drawn` : ""}${(bills.reservedFund.shortfall ?? 0) > 0 ? ` · ${formatMoney(bills.reservedFund.shortfall ?? 0, currency)} short` : ""}.`,
+              ? "Хадгаламжийн хэсгийг хэр их санхүүжүүлж байгааг харахын тулд MNT-ийн идэвхтэй тэнцлийг тохируулах."
+              : `${formatMoney(bills.reservedFund.funded, currency)} тэнцвэрээс нь хэвээр байна${(bills.reservedFund.drawn ?? 0) > 0 ? ` · ${formatMoney(bills.reservedFund.drawn ?? 0, currency)} drawn` : ""}${(bills.reservedFund.shortfall ?? 0) > 0 ? ` · ${formatMoney(bills.reservedFund.shortfall ?? 0, currency)} short` : ""}.`,
       icon: CalendarClock,
       tone:
         (bills.reservedFund.shortfall ?? 0) > 0
@@ -232,17 +233,17 @@ export function DashboardPage() {
     },
     {
       label:
-        survival.status === "active" ? "Survive on per day" : "Daily average",
+        survival.status === "active" ? "Өдөрт амьд үлдэх" : "Өдрийн дундаж",
       value:
         survival.status === "active"
           ? formatMoney(Math.max(0, displaySurvival), currency)
           : formatMoney(displayAverage, currency),
       detail:
         survival.status === "active"
-          ? `${formatMoney(displayRemaining, currency)} in the cycle budget across ${pluralDays(displayDaysLeft)}.`
+          ? `${formatMoney(displayRemaining, currency)} циклийн төсөвт бүхэлдээ ${pluralDays(displayDaysLeft)}.`
           : pace.days > 0
-            ? `Average across ${pluralDays(pace.days)}.`
-            : "No spending pace is available yet.",
+            ? `Дундаж түвшинд ${pluralDays(pace.days)}.`
+            : "Зардлын хурд одоогоор тодорхойгүй байна.",
       icon: Scale,
       tone:
         survival.status === "active" && displayRemaining <= 0
@@ -250,27 +251,27 @@ export function DashboardPage() {
           : "default",
     },
     {
-      label: "Spendable after commitments",
+      label: "Зорилго гарсны дараа зарцуулах боломжтой",
       value: afterBills === null ? "—" : formatMoney(afterBills, currency),
       detail:
         bills.markedCount > 0
-          ? `${formatMoney(bills.markedTotal ?? 0, currency)} committed across ${bills.markedCount} bill occurrence${bills.markedCount === 1 ? "" : "s"}.`
+          ? `${formatMoney(bills.markedTotal ?? 0, currency)} даяар үйлдсэн ${bills.markedCount} төлбөрийн тохиолдол${bills.markedCount === 1 ? "" : "s"}.`
           : isForeseeMode
-            ? `Projected leftover on ${foreseePoint?.label}.`
-            : "Unused planned spending available now.",
+            ? `Төсөөлж буй үлдэгдэл ${foreseePoint?.label}.`
+            : "Хэрэглээгүй төлөвлөсөн зардал одоо бэлэн байна.",
       icon: HandCoins,
       tone: afterBills != null && afterBills > 0 ? "good" : "default",
     },
     {
-      label: "Remaining balance",
+      label: "Үлдсэн тэнцвэр",
       value:
         survival.status === "active"
           ? formatMoney(displayRemaining, currency)
           : "—",
       detail:
         survival.status === "active"
-          ? `${formatMoney(survival.spentThisCycle, currency)} spent from ${formatMoney(survival.spendable, currency)} this window.`
-          : "Set a current balance to track the remaining window amount.",
+          ? `${formatMoney(survival.spentThisCycle, currency)} зарцуулсан ${formatMoney(survival.spendable, currency)} энэ цонх.`
+          : "Үлдсэн цонхны хэмжээг хянахын тулд одоогийн тэнцлийг тохируулах.",
       icon: PiggyBank,
       tone:
         survival.status === "active" && displayRemaining <= 0
@@ -278,24 +279,24 @@ export function DashboardPage() {
           : "default",
     },
     {
-      label: "This week",
+      label: "Энэ долоо хоног",
       value: formatMoney(weekTotal, currency),
-      detail: `${formatMoney(weekTotal / 7, currency)} per calendar day this week.`,
+      detail: `${formatMoney(weekTotal / 7, currency)} энэ долоо хоногийн календарь өдөрт.`,
       icon: CalendarDays,
     },
     {
-      label: "This month",
+      label: "Энэ сар",
       value: formatMoney(monthTotal, currency),
-      detail: "All recorded expenses in the current calendar month.",
+      detail: "Өнөөгийн тооллын сард бүртгэгдсэн бүх зардал.",
       icon: CalendarRange,
     },
     {
-      label: "Days left",
+      label: "Үлдсэн хоног",
       value: survival.status === "active" ? String(displayDaysLeft) : "—",
       detail:
         survival.status === "active" && survival.endDate
-          ? `Balance must last through ${format(survival.endDate, "MMMM d")}.`
-          : "Set a balance end date to start a spending window.",
+          ? `Тогтвортой байдал үргэлжлэх ёстой ${format(survival.endDate, "M-'р' 'сарын' d")}.`
+          : "Зардлын цонхыг эхлүүлэхээр тэнцлийн төгсгөлийн өдрийг тохируулах.",
       icon: Hourglass,
       tone:
         survival.status === "active" && displayDaysLeft <= 3
@@ -306,22 +307,22 @@ export function DashboardPage() {
 
   if (nextLoan) {
     metrics.push({
-      label: "Next loan payment",
+      label: "Дараагийн зээлийн төлбөр",
       value: formatShortAmount(nextLoan.amount),
-      detail: `Due ${format(new Date(`${nextLoan.dueDate}T12:00:00`), "MMMM d")}.`,
+      detail: `Төлөх хугацаа ${format(new Date(`${nextLoan.dueDate}T12:00:00`), "M-'р' 'сарын' d")}.`,
       icon: Landmark,
       tone: "warn",
     });
   }
   if (nextWish) {
     metrics.push({
-      label: `Saving for ${wishLabel(nextWish)}`,
+      label: `Хуримтлуулж байгаа зүйл ${wishLabel(nextWish)}`,
       value: formatShortAmount(nextWish.amount),
       detail: leftoverAdvice?.leftoverCovers
-        ? "Your available leftover covers this goal."
+        ? "Таны үлдсэн үлдэгдэл энэ зорилгыг хамардаг."
         : leftoverAdvice?.daysToCover != null
-          ? `About ${pluralDays(leftoverAdvice.daysToCover)} away at the current pace.`
-          : "Tracked savings goal.",
+          ? `Тухай ${pluralDays(leftoverAdvice.daysToCover)} одоогийн хурдтайгаар холдоо.`
+          : "Хадгаламжийн зорилтыг дагаж мөрдсөн.",
       icon: Gift,
     });
   }
@@ -329,25 +330,25 @@ export function DashboardPage() {
   const overviewNotice =
     survival.status === "awaiting_balance" ? (
       <>
-        This balance window has ended. Add a new current balance in{" "}
+        Энэ тэнцлийн цонх дууссан. Шинэ одоогийн тэнцлийг нэмнэ үү{" "}
         <Link
           to="/$module/$"
           params={{ module: "spend", _splat: "settings" }}
           className="text-link"
         >
-          Settings
+          Тохиргоо
         </Link>
         .
       </>
     ) : survival.status === "no_setup" ? (
       <>
-        Add a current balance or default daily amount in{" "}
+        Одоогийн үлдэгдэл эсвэл гадаад өдөр тутмын хэмжээг нэмнэ үү{" "}
         <Link
           to="/$module/$"
           params={{ module: "spend", _splat: "settings" }}
           className="text-link"
         >
-          Settings
+          Тохиргоо
         </Link>
         .
       </>
@@ -358,12 +359,12 @@ export function DashboardPage() {
       <header className="page-header">
         <div>
           <p className="eyebrow">
-            {format(viewDate, "EEEE, MMMM d")}
-            {isForeseeMode ? " · no-spend forecast" : ""}
+            {format(viewDate, "M-'р' 'сарын' d, EEEE 'гараг'", { locale: mn })}
+            {isForeseeMode ? " · зарцуулалтгүй урьдчилсан мэдээ" : ""}
           </p>
-          <h1>{isForeseeMode ? "Projected pace" : "Make today count."}</h1>
+          <h1>{isForeseeMode ? "Зарлагын төсөөлөл" : "Зарлагын тойм"}</h1>
           <p className="v2-page-description">
-            Your money, a little more intentional.
+            Таны мөнгө, арай илүү санаатай.
           </p>
         </div>
         <div className="page-header-actions">
@@ -375,7 +376,7 @@ export function DashboardPage() {
             className="btn primary v2-add-expense"
             onClick={() => setExpenseOpen(true)}
           >
-            <Plus size={17} /> Add expense
+            <Plus size={17} /> Зарлага нэмэх
           </button>
         </div>
       </header>
@@ -411,15 +412,15 @@ export function DashboardPage() {
       {isForeseeMode && foreseePoint && (
         <div className="foresee-mode-banner" role="status">
           <span>
-            <strong>Foresee mode is on</strong> · Showing the page as of{" "}
-            {foreseePoint.label}, assuming no new spending.
+            <strong>Урьдчилан таамаглах режим нээгдсэн</strong> · Хуудсыг харуулж байна{" "}
+            {foreseePoint.label}, шинэ зардал байхгүй гэж үзвэл.
             {foreseePoint.cashDeficit > 0
-              ? ` Cash is still ${formatMoney(foreseePoint.cashDeficit, currency)} short of funding future planned days.`
-              : " Leftover keeps future planned days funded and cannot exceed your remaining cash."}
+              ? ` Мөнгө хэвээр байна ${formatMoney(foreseePoint.cashDeficit, currency)} Ирээдүйн төлөвлөсөн өдрүүдэд санхүүжилт хангалтгүй байна.`
+              : " Үлдсэн мөнгө нь ирээдүйн төлөвлөсөн өдрүүдэд санхүүжилтийг хадгалдаг бөгөөд үлдсэн бэлэн мөнгөөрөө давж чадахгүй."}
           </span>
           <button type="button" onClick={() => setForeseeDay(1)}>
             <RotateCcw size={14} aria-hidden="true" />
-            Reset
+            Шинээр тохируулах
           </button>
         </div>
       )}
@@ -441,14 +442,14 @@ export function DashboardPage() {
           openReset && !isForeseeMode ? (
             <>
               <button type="button" className="btn ghost" onClick={openReset}>
-                Reset window
+                Цонхныг буцаан тогтооно
               </button>
               {appData && canRestoreSpendWindow(appData) && (
                 <button
                   type="button"
                   className="btn ghost"
                   disabled={restoreWindow.isPending || resetWindow.isPending}
-                  title="Count spending from the beginning of the cycle through the same end date"
+                  title="Цувралын эхэн үеэс ижил төгсгөлөн хүртэлх зардлыг тоолно"
                   onClick={() => { void restoreWindow.mutateAsync(); }}
                 >
                   {restoreWindow.isPending ? "Restoring…" : "Restore full cycle"}
@@ -478,15 +479,15 @@ export function DashboardPage() {
         pendingWishes.length > 0) && (
         <div className="v2-section-title">
           <div>
-            <p className="v2-eyebrow">LOOKING AHEAD</p>
-            <h2>Your commitments & goals</h2>
+            <p className="v2-eyebrow">ИРЭХ ӨДРҮҮД</p>
+            <h2>Таны үүрэг, зорилтууд</h2>
           </div>
-          <span>A place for every priority</span>
+          <span>Яам бүрд зориулсан газар</span>
         </div>
       )}
       <div className="dashboard-card-stack">
-        <DataBoundary source={subscriptionsStore} label="Loading bills…" compact>
-          {estimatesLoading ? <DataLoading label="Loading bill estimates…" compact /> : <BillSpendCard advice={bills} />}
+        <DataBoundary source={subscriptionsStore} label="Төлбөр тавих…" compact>
+          {estimatesLoading ? <DataLoading label="Төлбөрийн тооцоо…" compact /> : <BillSpendCard advice={bills} />}
         </DataBoundary>
         <LoanCard
           loans={pendingLoans}

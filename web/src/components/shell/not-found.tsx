@@ -8,13 +8,13 @@ export function NotFound() {
         404
       </p>
       <h1 className="text-xl font-semibold tracking-tight text-foreground">
-        That page is not here
+        Хуудас олдсонгүй
       </h1>
       <p className="max-w-sm text-sm text-muted-foreground">
-        The route does not match a hub page or a registered module.
+        Ийм хаягтай хуудас байхгүй байна.
       </p>
       <Button asChild>
-        <Link to="/">Back home</Link>
+        <Link to="/">Нүүр рүү буцах</Link>
       </Button>
     </div>
   );

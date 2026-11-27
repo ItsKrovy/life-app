@@ -33,7 +33,7 @@ async function fixture(context: BrowserContext, page: Page) {
   });
   await page.clock.install({ time: new Date("2026-09-29T04:00:00Z") });
   await page.goto("/status/electric-heater-schedule");
-  await expect(page.getByText("Schedule synced", { exact: true })).toBeVisible();
+  await expect(page.getByText("Хуваарийг синк хийлээ", { exact: true })).toBeVisible();
   return { get cloud() { return cloud; }, get writes() { return writes; } };
 }
 
@@ -42,7 +42,7 @@ test.describe("heater grid with a mouse", () => {
 
   test("hover preserves slot colors and the green marker follows scheduled heating", async ({ context, page }) => {
     const state = await fixture(context, page);
-    const slots = page.getByRole("group", { name: "15-minute heating slots" });
+    const slots = page.getByRole("group", { name: "Халаагуурын 15 минутын нүднүүд" });
     const partial = slots.getByRole("button", { name: /^07:00–/ });
     const on = slots.getByRole("button", { name: "07:15–07:30" });
     const off = slots.getByRole("button", { name: "06:45–07:00" });
@@ -52,7 +52,7 @@ test.describe("heater grid with a mouse", () => {
     });
 
     for (const theme of ["dark", "light"]) {
-      if (theme === "light") await page.getByRole("button", { name: "Use light theme", exact: true }).click();
+      if (theme === "light") await page.getByRole("button", { name: "Гэрэлтэй горимд шилжих", exact: true }).click();
       for (const slot of [partial, on, off]) {
         await page.mouse.move(0, 0);
         const resting = await colors(slot);
@@ -84,14 +84,14 @@ test("daily grid toggles with touch and keyboard, preserves exact times, and sav
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
   const state = await fixture(context, page);
-  const plan = page.getByRole("region", { name: "Daily heating plan" });
-  const slots = plan.getByRole("group", { name: "15-minute heating slots" });
+  const plan = page.getByRole("region", { name: "Өдрийн халаагуурын хуваарь" });
+  const slots = plan.getByRole("group", { name: "Халаагуурын 15 минутын нүднүүд" });
   const slot = (start: string) => slots.getByRole("button", { name: new RegExp(`^${start}–`) });
-  const save = page.getByRole("button", { name: "Save schedule", exact: true });
+  const save = page.getByRole("button", { name: "Хуваарь хадгалах", exact: true });
   await expect(slots.getByRole("button")).toHaveCount(96);
   await expect(slots.locator('[aria-current="time"]')).toHaveAccessibleName("12:00–12:15");
-  await expect(plan).toContainText("1h 40min");
-  await expect(page.getByLabel("Schedule type")).toBeHidden();
+  await expect(plan).toContainText("1 цаг 40 мин");
+  await expect(page.getByLabel("Хуваарийн төрөл")).toBeHidden();
   await expect(save).toBeDisabled();
 
   for (const [width, columns] of [[320, 2], [390, 3], [1024, 6], [1440, 8]]) {
@@ -100,7 +100,7 @@ test("daily grid toggles with touch and keyboard, preserves exact times, and sav
     expect(await slots.evaluate(grid => getComputedStyle(grid).gridTemplateColumns.split(" ").length)).toBe(columns);
     await page.screenshot({ path: testInfo.outputPath(`heater-grid-${width}.png`), fullPage: true });
   }
-  const card = page.getByRole("heading", { name: "Electric heater schedule" }).locator("xpath=ancestor::section[1]");
+  const card = page.getByRole("heading", { name: "Халаагуурын хуваарь" }).locator("xpath=ancestor::section[1]");
   const cardWidth = await card.evaluate(section => section.getBoundingClientRect().width);
   const contentWidth = await page.getByRole("main").evaluate(main => {
     const style = getComputedStyle(main);
@@ -111,7 +111,7 @@ test("daily grid toggles with touch and keyboard, preserves exact times, and sav
   await slot("00:00").focus();
   await page.keyboard.press("ArrowDown");
   await expect(slot("08:00")).toBeFocused();
-  await page.getByRole("button", { name: "Use light theme", exact: true }).click();
+  await page.getByRole("button", { name: "Гэрэлтэй горимд шилжих", exact: true }).click();
   await page.screenshot({ path: testInfo.outputPath("heater-grid-light.png"), fullPage: true, animations: "disabled" });
   await page.setViewportSize({ width: 390, height: 900 });
   await expect(slot("23:45")).toHaveAttribute("aria-pressed", "true");
@@ -130,7 +130,7 @@ test("daily grid toggles with touch and keyboard, preserves exact times, and sav
   await page.keyboard.press("Enter");
   await expect(slot("10:15")).toHaveAttribute("aria-pressed", "true");
   await expect(slot("08:00")).toHaveAttribute("aria-pressed", "mixed");
-  await expect(plan).toContainText("1h 50min");
+  await expect(plan).toContainText("1 цаг 50 мин");
   expect(state.writes).toBe(0);
 
   await save.click();
@@ -140,12 +140,12 @@ test("daily grid toggles with touch and keyboard, preserves exact times, and sav
     { start: "00:00", end: "00:30" }, { start: "07:00", end: "08:05" }, { start: "10:15", end: "10:30" },
   ]);
   await page.reload();
-  await expect(plan).toContainText("1h 50min");
-  await page.getByRole("button", { name: "Clear all", exact: true }).click();
-  await expect(plan).toContainText("0 periods");
+  await expect(plan).toContainText("1 цаг 50 мин");
+  await page.getByRole("button", { name: "Бүгдийг арилгах", exact: true }).click();
+  await expect(plan).toContainText("0 хугацаа");
   await expect(slot("00:00")).toHaveAttribute("aria-pressed", "false");
-  await page.getByRole("button", { name: "Reset", exact: true }).click();
-  await expect(plan).toContainText("1h 50min");
+  await page.getByRole("button", { name: "Өөрчлөлт буцаах", exact: true }).click();
+  await expect(plan).toContainText("1 цаг 50 мин");
   await expect(save).toBeDisabled();
   expect(state.writes).toBe(1);
   expect(errors).toEqual([]);
@@ -155,32 +155,32 @@ test("advanced heater rows show inline OFF gaps and a live current period across
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
   const state = await fixture(context, page);
-  await page.getByText("Advanced settings", { exact: true }).click();
-  const summary = page.getByRole("region", { name: "Daily heater summary" });
-  await expect(summary).toContainText("1h 40min");
-  await expect(summary).toContainText("22h 20min");
+  await page.getByText("Нарийвчилсан тохиргоо", { exact: true }).click();
+  const summary = page.getByRole("region", { name: "Өдрийн хуваарийн тойм" });
+  await expect(summary).toContainText("1 цаг 40 мин");
+  await expect(summary).toContainText("22 цаг 20 мин");
   await expect(summary.getByRole("list")).toHaveCount(0);
-  const timetable = page.getByRole("list", { name: "Daily heater schedule" });
+  const timetable = page.getByRole("list", { name: "Халаагуурын өдрийн хуваарь" });
   await expect(timetable.getByRole("listitem")).toHaveCount(3);
-  await expect(timetable.getByRole("group", { name: "OFF gap" })).toHaveCount(2);
-  await expect(timetable.getByRole("listitem").first().getByRole("group", { name: "OFF gap" })).toHaveText("OFF00:30–07:106h 40min");
+  await expect(timetable.getByRole("group", { name: "Унтраалттай хугацаа" })).toHaveCount(2);
+  await expect(timetable.getByRole("listitem").first().getByRole("group", { name: "Унтраалттай хугацаа" })).toHaveText("Унтраах00:30–07:106 цаг 40 мин");
   const active = page.locator('details [aria-current="time"]');
   await expect(active).toHaveCount(1);
   await expect(active).toContainText("08:05–23:45");
-  await expect(active).toContainText("Right now");
+  await expect(active).toContainText("Яг одоо");
   const progress = page.getByRole("progressbar");
-  await expect(progress).toHaveAccessibleName("Current OFF gap");
+  await expect(progress).toHaveAccessibleName("Халаагуур унтрах хугацаа");
   await expect(progress).toHaveAttribute("aria-valuenow", "25");
   expect(state.writes).toBe(0);
   // The local clock moves the marker at the exact ON/OFF boundary without saving.
   await page.clock.setSystemTime(new Date("2026-09-29T07:09:59+08:00"));
   await page.clock.runFor(1000);
   await expect(active).toHaveCount(1);
-  await expect(active.getByLabel("Range 2 ON time")).toHaveValue("07:10");
+  await expect(active.getByLabel("2-р мужийн асаах цаг")).toHaveValue("07:10");
   await expect(progress).toHaveAttribute("aria-valuenow", "0");
   await page.clock.setSystemTime(new Date("2026-09-29T07:37:29+08:00"));
   await page.clock.runFor(1000);
-  await expect(progress).toHaveAccessibleName("Current ON period");
+  await expect(progress).toHaveAccessibleName("Халаагуур асах хугацаа");
   await expect(progress).toHaveAttribute("aria-valuenow", "50");
   await active.screenshot({ path: testInfo.outputPath("heater-on-progress.png"), animations: "disabled" });
   await page.clock.setSystemTime(new Date("2026-09-29T08:04:59+08:00"));
@@ -191,26 +191,26 @@ test("advanced heater rows show inline OFF gaps and a live current period across
   await page.clock.runFor(1000);
   expect(state.writes).toBe(0);
 
-  await page.getByLabel("Range 2 OFF time").fill("08:35");
-  await expect(summary).toContainText("1h 40min");
+  await page.getByLabel("2-р мужийн унтраах цаг").fill("08:35");
+  await expect(summary).toContainText("1 цаг 40 мин");
   await expect(active).toHaveCount(0);
   await expect(progress).toHaveCount(0);
-  await expect(timetable.getByRole("group", { name: "OFF gap" }).last()).toContainText("08:35–23:45");
-  await page.getByRole("button", { name: "Save schedule", exact: true }).click();
-  await expect(summary).toContainText("2h 10min");
+  await expect(timetable.getByRole("group", { name: "Унтраалттай хугацаа" }).last()).toContainText("08:35–23:45");
+  await page.getByRole("button", { name: "Хуваарь хадгалах", exact: true }).click();
+  await expect(summary).toContainText("2 цаг 10 мин");
   await expect(active).toContainText("08:35–23:45");
   await page.clock.runFor(600);
   await expect.poll(() => state.writes).toBe(1);
   await page.reload();
-  await page.getByText("Advanced settings", { exact: true }).click();
-  await expect(summary).toContainText("2h 10min");
+  await page.getByText("Нарийвчилсан тохиргоо", { exact: true }).click();
+  await expect(summary).toContainText("2 цаг 10 мин");
 
   // One remaining run has a single continuous OFF gap through midnight.
-  await page.getByRole("button", { name: "Remove range 3", exact: true }).click();
-  await page.getByRole("button", { name: "Remove range 1", exact: true }).click();
-  await expect(timetable.getByRole("group", { name: "OFF gap" })).toHaveText("OFF08:35–07:10 (next day)22h 35min");
-  await page.getByRole("button", { name: "Save schedule", exact: true }).click();
-  await expect(active).toContainText("08:35–07:10 (next day)");
+  await page.getByRole("button", { name: "Цагийн муж хасах 3", exact: true }).click();
+  await page.getByRole("button", { name: "Цагийн муж хасах 1", exact: true }).click();
+  await expect(timetable.getByRole("group", { name: "Унтраалттай хугацаа" })).toHaveText("Унтраах08:35–07:10 (маргааш)22 цаг 35 мин");
+  await page.getByRole("button", { name: "Хуваарь хадгалах", exact: true }).click();
+  await expect(active).toContainText("08:35–07:10 (маргааш)");
   await page.clock.runFor(600);
   await expect.poll(() => state.writes).toBe(2);
 
@@ -222,28 +222,28 @@ test("advanced heater rows show inline OFF gaps and a live current period across
   await page.clock.runFor(1000);
 
   // A new repeating cycle starts at 23:45 Ulaanbaatar, 11:45 on this device.
-  await page.getByLabel("Schedule type").selectOption("repeat");
-  await page.getByLabel(/Known ON start time/).fill("2026-09-29T11:45");
-  await page.getByRole("button", { name: "Save schedule", exact: true }).click();
-  await expect(summary.locator("dd").first()).toHaveText("15min");
-  const cycles = page.getByRole("list", { name: "Today's heater timetable" });
+  await page.getByLabel("Хуваарийн төрөл").selectOption("repeat");
+  await page.getByLabel(/Эхлэх цаг/).fill("2026-09-29T11:45");
+  await page.getByRole("button", { name: "Хуваарь хадгалах", exact: true }).click();
+  await expect(summary.locator("dd").first()).toHaveText("15 мин");
+  const cycles = page.getByRole("list", { name: "Өнөөдрийн халаагуурын хуваарь" });
   await expect(cycles).toContainText("23:45–24:00");
-  await expect(active).toContainText("OFF");
+  await expect(active).toContainText("Унтраалттай");
   await page.clock.runFor(600);
   await expect.poll(() => state.writes).toBe(3);
   await page.clock.fastForward(12 * 60 * 60 * 1000);
-  await expect(summary.locator("dd").first()).toHaveText("4h");
-  await expect(summary).toContainText("Sep 30, 2026");
-  await expect(active).toContainText("ON");
+  await expect(summary.locator("dd").first()).toHaveText("4 цаг");
+  await expect(summary).toContainText("2026 оны 9-р сарын 30");
+  await expect(active).toContainText("Асаалттай");
   await expect(active).toContainText("00:00–00:15");
   await expect(progress).toHaveAttribute("aria-valuenow", "50");
   expect(state.writes).toBe(3);
 
-  await page.getByLabel("Enable schedule").uncheck();
-  await page.getByRole("button", { name: "Save schedule", exact: true }).click();
+  await page.getByLabel("Хуваарийг идэвхжүүлэх").uncheck();
+  await page.getByRole("button", { name: "Хуваарь хадгалах", exact: true }).click();
   await expect(active).toHaveCount(0);
   await expect(progress).toHaveCount(0);
-  await expect(summary.locator("dd").first()).toHaveText("0min");
+  await expect(summary.locator("dd").first()).toHaveText("0 мин");
   await page.clock.runFor(600);
   await expect.poll(() => state.writes).toBe(4);
   expect(errors).toEqual([]);

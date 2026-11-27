@@ -34,7 +34,7 @@ internal static class Credentials
     {
         var bytes = Encoding.UTF8.GetBytes(value);
         if (bytes.Length > 2560)
-            throw new ArgumentException("The credential is too long for Windows Credential Manager.");
+            throw new ArgumentException("Нэвтрэх мэдээллийн урт Windows-ийн хязгаараас хэтэрсэн байна.");
         var ptr = Marshal.AllocHGlobal(bytes.Length);
         try
         {

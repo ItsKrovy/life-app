@@ -10,8 +10,8 @@ import { EmailOverview } from "./email-overview";
 import { LatestOverview } from "./latest-overview";
 
 const tabs = [
-  { segment: "savings", label: "Savings", icon: PiggyBank },
-  { segment: "finance-overview", label: "Finance Overview", icon: Wallet },
+  { segment: "savings", label: "Хадгаламж", icon: PiggyBank },
+  { segment: "finance-overview", label: "Санхүүгийн тойм", icon: Wallet },
 ];
 
 export function AiPage({ segments }: ModulePageProps) {
@@ -34,10 +34,10 @@ export function AiPage({ segments }: ModulePageProps) {
         })}
       </nav>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-xl font-semibold">{finance ? "Finance Overview" : "Savings recommendations"}</h2>
+        <h2 className="text-xl font-semibold">{finance ? "Санхүүгийн тойм" : "Хадгаламжийн зөвлөмж"}</h2>
         <Button asChild variant="outline">
           <Link to="/$module" params={{ module: finance ? "finance" : "savings" }}>
-            {finance ? "Open Finance" : "Open Savings"}<ArrowUpRight aria-hidden="true" />
+            {finance ? "Санхүү рүү очих" : "Хадгаламж руу очих"}<ArrowUpRight aria-hidden="true" />
           </Link>
         </Button>
       </div>

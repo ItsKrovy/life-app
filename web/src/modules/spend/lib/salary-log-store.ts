@@ -8,7 +8,7 @@ import {
 
 export const salaryLogStore = createModuleStore({
   id: "salary-logs",
-  title: "Salary logs",
+  title: "Цалингийн бүртгэл",
   blobPath: SALARY_LOGS_PATH,
   localKey: "life:salary-logs-v1",
   defaultValue: emptySalaryLogs,

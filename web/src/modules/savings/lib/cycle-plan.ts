@@ -128,10 +128,10 @@ export function savingsRecommendationInput(
   futureSalary?: number,
 ) {
   if (futureSalary !== undefined && (!isSavingsAmount(futureSalary) || futureSalary <= 0))
-    throw new Error("Enter a valid take-home salary greater than zero.");
+    throw new Error("Нутаас дээш хүчин төгөлдөр цалингаа оруулна уу.");
 
   const cycle = savingsCycle(spend, subscriptions, now, futureSalary);
-  if (!cycle) throw new Error("Start a current spending cycle first.");
+  if (!cycle) throw new Error("Одоогийн зарцуулалтын мөчлөгийг эхлүүлнэ үү.");
   const today = format(now, "yyyy-MM-dd");
   const plan = validatePlanRequest({
     cycleId: cycle.id,

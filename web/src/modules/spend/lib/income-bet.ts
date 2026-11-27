@@ -3,7 +3,7 @@ import type { AppData } from '../types'
 /** Annotation only: never modify the immutable receipt or any financial calculation. */
 export function setIncomeBetFlag(data: AppData, transactionId: string, flagged: boolean, now = new Date()): AppData {
   if (!data.bankTransactions?.some((row) => row.id === transactionId && row.direction === 'income')) {
-    throw new Error('Only bank income can receive a bet income label.')
+    throw new Error('Зөвхөн банкны орлого л бооцооны орлогын тамга авах боломжтой.')
   }
   const flags = data.incomeBetFlags ?? []
   if (Boolean(flags.find((flag) => flag.id === transactionId)?.flagged) === flagged) return data

@@ -65,11 +65,11 @@ function WishlistGoals() {
 export function WishlistPage() {
   return (
     <div className="page">
-      <header className="page-header"><h1>Wishlist</h1></header>
+      <header className="page-header"><h1>Авах жагсаалт</h1></header>
       <Tabs defaultValue="steam">
-        <TabsList aria-label="Wishlist">
+        <TabsList aria-label="Авах жагсаалт">
           <TabsTrigger value="steam">Steam</TabsTrigger>
-          <TabsTrigger value="goals">Savings goals</TabsTrigger>
+          <TabsTrigger value="goals">Хадгаламжийн зорилго</TabsTrigger>
         </TabsList>
         <TabsContent value="steam"><SteamWishlistTab /></TabsContent>
         <TabsContent value="goals"><WishlistGoals /></TabsContent>

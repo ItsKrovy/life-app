@@ -16,7 +16,7 @@ export function BudgetBar({
   spent,
   limit,
   currency = 'MNT',
-  label = 'Daily limit',
+  label = 'Өдрийн хязгаар',
   remainingLabel,
   overLabel,
   footerLeft,
@@ -34,13 +34,13 @@ export function BudgetBar({
         <div>
           <h3>{label}</h3>
           <p>
-            {formatMoney(spent, currency)} of {formatMoney(limit, currency)}
+            {formatMoney(spent, currency)} нь {formatMoney(limit, currency)}
           </p>
         </div>
         <div className={clsx('budget-remaining', `tone-${tone}`)}>
           {over
-            ? overLabel ?? `${formatMoney(Math.abs(remaining), currency)} over`
-            : remainingLabel ?? `${formatMoney(remaining, currency)} left`}
+            ? overLabel ?? `${formatMoney(Math.abs(remaining), currency)} давсан`
+            : remainingLabel ?? `${formatMoney(remaining, currency)} зүүн`}
         </div>
       </div>
       <div className="progress-track">
@@ -50,7 +50,7 @@ export function BudgetBar({
         />
       </div>
       <div className="budget-meta">
-        <span>{footerLeft ?? `${rawPct.toFixed(0)}% of daily limit`}</span>
+        <span>{footerLeft ?? `${rawPct.toFixed(0)}Өдрийн хязгаарын %`}</span>
         {footerRight && <span>{footerRight}</span>}
       </div>
     </div>

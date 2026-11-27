@@ -12,26 +12,26 @@ test("watchlist can be reordered, edited, and restored locally without a TMDB ke
     ] }));
   });
   await page.goto("/movies");
-  await expect(page.getByRole("heading", { name: "Movie Tracking", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Move Second Film up" }).click();
+  await expect(page.getByRole("heading", { name: "Үзэх жагсаалт", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Second Film · Дээш шилжүүлэх" }).click();
   await expect(page.getByRole("article").first()).toContainText("Second Film");
   await page.getByRole("button", { name: "Second Film", exact: true }).click();
-  await page.getByRole("combobox", { name: "Status", exact: true }).selectOption("watching");
-  await page.getByLabel("Your notes / where you stopped").fill("Stopped at 24:30");
-  await page.getByRole("button", { name: "Save notes", exact: true }).click();
+  await page.getByRole("combobox", { name: "Төлөв", exact: true }).selectOption("watching");
+  await page.getByLabel("Таны тэмдэглэл / хаана зогсоосон").fill("Stopped at 24:30");
+  await page.getByRole("button", { name: "тэмдэглэлийг хадгалах", exact: true }).click();
   await page.reload();
   await page.getByRole("button", { name: "Second Film", exact: true }).click();
-  await expect(page.getByLabel("Your notes / where you stopped")).toHaveValue("Stopped at 24:30");
-  await expect(page.getByRole("combobox", { name: "Status", exact: true })).toHaveValue("watching");
-  await page.getByRole("button", { name: "Back to watchlist", exact: false }).click();
+  await expect(page.getByLabel("Таны тэмдэглэл / хаана зогсоосон")).toHaveValue("Stopped at 24:30");
+  await expect(page.getByRole("combobox", { name: "Төлөв", exact: true })).toHaveValue("watching");
+  await page.getByRole("button", { name: "Үзэх жагсаалтад буцах", exact: false }).click();
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole("button", { name: "Second Film", exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  expect((await page.getByRole("navigation", { name: "Mobile primary" }).boundingBox())!.height).toBeLessThan(100);
+  expect((await page.getByRole("navigation", { name: "Гар утасны үндсэн цэс" }).boundingBox())!.height).toBeLessThan(100);
   await page.screenshot({ path: "/tmp/movies-mobile-web.png", fullPage: true });
-  await page.getByLabel("Find a movie or TV show").fill("A missing key test");
-  await page.getByRole("button", { name: "Search", exact: true }).click();
-  await expect(page.getByRole("alert")).toContainText("not configured");
+  await page.getByLabel("Кино, цуврал хайх").fill("A missing key test");
+  await page.getByRole("button", { name: "Хайх", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText("тохируулаагүй");
 });
 
 
@@ -42,5 +42,5 @@ test("Android movie endpoint requires mobile credentials and rejects browser-ori
   expect((await request.post(url, { headers: { "x-mobile-secret": "fixture-mobile", origin: "https://example.com" }, data: { action: "read" } })).status()).toBe(401);
   const search = await request.post(url, { headers: { "x-mobile-secret": "fixture-mobile" }, data: { action: "search", query: "A movie" } });
   expect(search.status()).toBe(400);
-  expect((await search.json()).error).toContain("not configured");
+  expect((await search.json()).error).toContain("тохируулаагүй");
 });

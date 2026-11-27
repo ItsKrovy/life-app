@@ -134,7 +134,7 @@ test("finance jobs use real Postgres leases, checkpoints, frozen payloads and we
         } });
         assert.equal(result?.deliveryStatus, "pending");
         assert.equal(commits[0]?.operationId, `finance-overview-${newer.id}`);
-        assert.match(savedOverview()?.reportText ?? "", /Finance overview/);
+        assert.match(savedOverview()?.reportText ?? "", /Санхүүгийн тойм/);
         await processReport(repo, newer.id, true, reportDeps);
         await processReport(repo, older.id, true, reportDeps);
         assert.equal(commits.length, 1);
@@ -155,7 +155,7 @@ test("finance jobs use real Postgres leases, checkpoints, frozen payloads and we
       instant = new Date(instant.getTime() + 25 * 3600000);
       const result = await processReport(repo, job.id, true, failAi);
       assert.equal(result!.generationStatus, "factual_only"); assert.equal(result!.deliveryStatus, "accepted");
-      assert.ok(result!.rendered!.text.includes("AI overview unavailable"));
+      assert.ok(result!.rendered!.text.includes("AI-ийн ерөнхий мэдээ байхгүй"));
     });
     await t.test("retention preserves delivery dedupe identities and request limits are durable", async () => {
       const job = await repo.manual(config, "retention-request-0001", instant);
@@ -174,7 +174,7 @@ test("finance jobs use real Postgres leases, checkpoints, frozen payloads and we
       const repeated = await repo.corrected(config, original.id, "correction-request-0001", instant);
       assert.equal(repeated!.id, revision.id);
       const sent = await processReport(repo, revision.id, true, deps);
-      assert.ok(sent!.rendered!.subject.startsWith("Corrected ·"));
+      assert.ok(sent!.rendered!.subject.startsWith("Засварласан ·"));
       assert.equal((await repo.get(original.id))!.revision, 1);
     });
     await t.test("monthly AI reservations prevent concurrent overspend and retain uncertain costs", async () => {

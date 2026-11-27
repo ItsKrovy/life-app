@@ -7,10 +7,10 @@ import { formatPeriod } from "./lib/period";
 import { AUTO_COVER_HORIZON_DAYS, type BillAdvice } from "./lib/advice";
 
 export function dueText(days: number) {
-  if (days < 0) return `${-days} day${days === -1 ? "" : "s"} overdue`;
-  if (days === 0) return "due today";
-  if (days === 1) return "due tomorrow";
-  return `due in ${days} days`;
+  if (days < 0) return `Хугацаа ${-days} хоног хэтэрсэн`;
+  if (days === 0) return "Өнөөдөр төлнө";
+  if (days === 1) return "Маргааш төлнө";
+  return `${days} хоногийн дараа төлнө`;
 }
 
 export function billCoveragePercent(amount: number, allocated: number | null) {
@@ -36,39 +36,39 @@ function coverageStyle(percent: number | null): CoverageStyle | undefined {
 
 export function billGuidance(advice: BillAdvice) {
   const first = advice.marked[0];
+  const fundShort = advice.reservedFund.shortfall ?? 0;
+  const required = advice.reservedFund.required;
   if (!first) {
     if (advice.reservedFund.status === "no_cycle") {
-      return "Start a financial cycle to hold essential bills out of your balance.";
+      return "Үлдэгдлээс зайлшгүй төлбөрийн мөнгө нөөцлөхийн тулд төсвийн мөчлөг эхлүүлнэ үү.";
     }
     if (advice.reservedFund.status === "incomplete") {
-      return "Some essential bill estimates are unavailable, so the hold is incomplete.";
+      return "Зарим зайлшгүй төлбөрийн дүнг тооцоолоогүй тул нөөцийн тооцоо дутуу байна.";
     }
-    const fundShort = advice.reservedFund.shortfall ?? 0;
-    if (fundShort > 0 && advice.reservedFund.required != null) {
-      return `Essential bills hold ${formatMoney(advice.reservedFund.required, "MNT")} from your balance, and the fund is short by ${formatMoney(fundShort, "MNT")}. No other bills need cover.`;
+    if (fundShort > 0 && required != null) {
+      return `Зайлшгүй төлбөрт ${formatMoney(required, "MNT")} нөөцлөх шаардлагатай. ${formatMoney(fundShort, "MNT")} дутуу байна. Бусад төлбөр байхгүй.`;
     }
-    if ((advice.reservedFund.required ?? 0) > 0) {
-      return "Essential bills are already held in the Reserved Fund. Bill commitments track the other bills.";
+    if ((required ?? 0) > 0) {
+      return "Зайлшгүй төлбөрийн мөнгийг нөөцөлсөн. Тэмдэглэсэн бусад төлбөрийг энд харуулна.";
     }
-    return "No bills to cover in this cycle.";
+    return "Энэ мөчлөгт төлөх төлбөр алга.";
   }
-  const fundShort = advice.reservedFund.shortfall ?? 0;
-  if (fundShort > 0 && (advice.shortfall ?? 0) === 0 && advice.reservedFund.required != null) {
-    return `Essential bills hold ${formatMoney(advice.reservedFund.required, "MNT")} from your balance, and the fund is short by ${formatMoney(fundShort, "MNT")}.`;
+  if (fundShort > 0 && (advice.shortfall ?? 0) === 0 && required != null) {
+    return `Зайлшгүй төлбөрт ${formatMoney(required, "MNT")} нөөцлөх шаардлагатай. ${formatMoney(fundShort, "MNT")} дутуу байна.`;
   }
-  const when = dueText(first.daysUntil);
-  if (advice.shortfall === null || advice.marked.some((bill) => bill.coverage === "unknown")) return `Your bill is ${when}. Set or update the MNT spending balance and FX estimate to check coverage.`;
-  if (advice.shortfall === 0 && advice.spendableAfterBills === 0) return `Your bill is ${when} — commitments are covered exactly and spendable after commitments is ${formatMoney(0, "MNT")}.`;
-  if (advice.shortfall === 0) return `Your bill is ${when} — spendable after commitments is ${formatMoney(advice.spendableAfterBills ?? 0, "MNT")}.`;
+  const due = dueText(first.daysUntil);
+  if (advice.shortfall === null || advice.marked.some((bill) => bill.coverage === "unknown")) return `${due}. Төлбөрт хүрэлцэх эсэхийг тооцохын тулд төгрөгийн үлдэгдэл, валютын ханшаа шинэчилнэ үү.`;
+  if (advice.shortfall === 0 && advice.spendableAfterBills === 0) return `${due}. Төлбөрт яг хүрэлцэнэ. Төлсний дараа зарцуулж болох дүн ${formatMoney(0, "MNT")}.`;
+  if (advice.shortfall === 0) return `${due}. Төлбөрийг хасвал ${formatMoney(advice.spendableAfterBills ?? 0, "MNT")} зарцуулж болно.`;
   const unfunded = advice.marked.filter((bill) => (bill.shortfall ?? 0) > 0);
   const missed = unfunded.find((bill) => bill.achievableByDue === false);
-  if (missed) return `${missed.name} is ${dueText(missed.daysUntil)} — the current zero-spend pace cannot fund it alongside earlier commitments within the recorded funding window. Total shortfall: ${formatMoney(advice.shortfall ?? 0, "MNT")}.`;
+  if (missed) return `${missed.name} · ${dueText(missed.daysUntil)}. Нэмэлт зарлага гаргахгүй байсан ч өмнөх төлбөрүүдтэй нь хамт хугацаанд нь төлөхөд хүрэлцэхгүй. Нийт ${formatMoney(advice.shortfall ?? 0, "MNT")} дутуу.`;
   if (advice.zeroSpendDays !== null && unfunded.every((bill) => bill.achievableByDue === true)) {
-    const target = advice.marked.length === 1 ? "it" : "all marked bills by their deadlines";
-    return `Your bill is ${when} — ${advice.zeroSpendDays} zero-spend day${advice.zeroSpendDays === 1 ? "" : "s"} will cover ${target}, assuming a constant daily plan and no additional discretionary spending through ${advice.fundingEnd}.`;
+    const target = advice.marked.length === 1 ? "энэ төлбөрийг" : "тэмдэглэсэн бүх төлбөрийг";
+    return `${due}. Өдрийн төсөв хэвээр, ${advice.fundingEnd} хүртэл нэмэлт зарлага гаргахгүй гэж үзвэл ${advice.zeroSpendDays} хоног зарлагагүй байхад ${target} хугацаанд нь төлөх боломжтой.`;
   }
-  if (advice.dailyPlan !== null) return "Recovery coverage is unknown. Set an active balance and cycle end to establish the funding window; future income is not assumed.";
-  return `Marked bills are short by ${formatMoney(advice.shortfall ?? 0, "MNT")}. Set a daily spending plan to estimate recovery time.`;
+  if (advice.dailyPlan !== null) return "Төлбөрт хүрэлцэх эсэхийг тогтоохын тулд мөчлөгийн үлдэгдэл, дуусах огноог оруулна уу. Тооцоонд ирээдүйн орлого ороогүй.";
+  return `Тэмдэглэсэн төлбөрүүдэд ${formatMoney(advice.shortfall ?? 0, "MNT")} дутуу. Хэдэн хоног шаардлагатайг тооцохын тулд өдрийн төсөв тогтооно уу.`;
 }
 
 export function BillSpendCard({ advice }: { advice: BillAdvice }) {
@@ -83,7 +83,7 @@ export function BillSpendCard({ advice }: { advice: BillAdvice }) {
   return (
     <section
       className={`v2-bill-card p-5 ${urgent ? "critical" : actionable ? "warning" : ""}`}
-      aria-label="Marked bill commitments"
+      aria-label="Тэмдэглэсэн төлбөрүүд"
       role={urgent ? "alert" : "region"}
     >
       <div className="flex items-start gap-3">
@@ -91,18 +91,18 @@ export function BillSpendCard({ advice }: { advice: BillAdvice }) {
           <CalendarClock className="h-4.5 w-4.5" />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="life-eyebrow">Reserved Fund</p>
-          <h2 className="mt-1 font-semibold">{first ? "Bill commitments" : "No other bills to cover"}</h2>
+          <p className="life-eyebrow">Төлбөрийн нөөц</p>
+          <h2 className="mt-1 font-semibold">{first ? "Тэмдэглэсэн төлбөрүүд" : "Бусад төлбөр байхгүй"}</h2>
         </div>
         <Link to="/$module" params={{ module: "subscriptions" }} className="inline-flex items-center gap-1 text-sm font-medium text-accent-foreground">
-          Manage <ChevronRight className="h-3.5 w-3.5" />
+          Удирдах <ChevronRight className="h-3.5 w-3.5" />
         </Link>
       </div>
       {first && (
         <div className="mt-4 space-y-3 border-t border-border pt-4">
           {advice.marked.map((bill) => {
             const covered = billCoveragePercent(bill.amount, bill.allocated);
-            const coverageLabel = covered === null ? "Coverage unavailable" : `${Math.round(covered)}% covered`;
+            const coverageLabel = covered === null ? "Хүрэлцэх эсэх нь тодорхойгүй" : `${Math.round(covered)}% нөөцөлсөн`;
             return (
               <div
                 key={bill.occurrenceId}
@@ -113,9 +113,9 @@ export function BillSpendCard({ advice }: { advice: BillAdvice }) {
                 <div className="relative z-1 flex flex-wrap items-baseline justify-between gap-2">
                   <div className="min-w-0">
                     <p className="text-sm font-medium">{bill.name}</p>
-                    <p className="text-xs text-muted-foreground">{dueText(bill.daysUntil)}{bill.inReservedFund ? " · essential, estimate still open" : bill.essential ? " · essential, not in this cycle's fund" : " · counts toward your spending limit"}</p>
+                    <p className="text-xs text-muted-foreground">{dueText(bill.daysUntil)}{bill.inReservedFund ? " · зайлшгүй, мөнгийг нөөцөлсөн" : bill.essential ? " · зайлшгүй, энэ мөчлөгийн нөөцөд ороогүй" : " · зарлагын хязгаарт тооцно"}</p>
                     {bill.periodStart && bill.periodEnd && (
-                      <p className="text-xs text-muted-foreground">Covers {formatPeriod(bill.periodStart, bill.periodEnd)}</p>
+                      <p className="text-xs text-muted-foreground">Үйлчилгээний хугацаа {formatPeriod(bill.periodStart, bill.periodEnd)}</p>
                     )}
                     <span className="sr-only">{coverageLabel}</span>
                   </div>
@@ -125,18 +125,18 @@ export function BillSpendCard({ advice }: { advice: BillAdvice }) {
             );
           })}
           <p className="text-sm text-foreground">{guidance}</p>
-          {advice.markedCount > 1 && <p className="text-xs text-muted-foreground">Combined commitment: {advice.markedTotal === null ? "unavailable" : formatMoney(advice.markedTotal, "MNT")}.</p>}
+          {advice.markedCount > 1 && <p className="text-xs text-muted-foreground">Төлөх нийт дүн: {advice.markedTotal === null ? "байхгүй" : formatMoney(advice.markedTotal, "MNT")}.</p>}
         </div>
       )}
       {!first && <p className="mt-3 text-sm text-muted-foreground">{guidance}</p>}
       {advice.reservedFund.required != null && (
         <p className="mt-3 text-xs text-muted-foreground">
-          Reserved Fund: {formatMoney(advice.reservedFund.required, "MNT")} still held{advice.reservedFund.funded === null
-            ? " · funding unavailable."
-            : ` · ${formatMoney(advice.reservedFund.funded, "MNT")} funded from your balance${(advice.reservedFund.drawn ?? 0) > 0 ? ` · ${formatMoney(advice.reservedFund.drawn ?? 0, "MNT")} drawn` : ""} · ${formatMoney(advice.reservedFund.shortfall ?? 0, "MNT")} short.`}
+          Төлбөрийн нөөц: {formatMoney(advice.reservedFund.required, "MNT")} хэвээр байна{advice.reservedFund.funded === null
+            ? " · санхүүжилт байхгүй."
+            : ` · ${formatMoney(advice.reservedFund.funded, "MNT")} үлдэгдлээс нөөцөлсөн${(advice.reservedFund.drawn ?? 0) > 0 ? ` · ${formatMoney(advice.reservedFund.drawn ?? 0, "MNT")} ашигласан` : ""} · ${formatMoney(advice.reservedFund.shortfall ?? 0, "MNT")} дутуу.`}
         </p>
       )}
-      <p className="mt-3 text-xs text-muted-foreground">Essential charges draw the Reserved Fund and stay out of the daily spending limit. Bill commitments track the other bills, and those charges count toward the limit.</p>
+      <p className="mt-3 text-xs text-muted-foreground">Зайлшгүй төлбөрийг нөөцөөс төлөх бөгөөд өдрийн зарлагын хязгаарт тооцохгүй. Тэмдэглэсэн бусад төлбөр зарлагын хязгаарт орно.</p>
     </section>
   );
 }

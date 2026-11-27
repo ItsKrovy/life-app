@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useRefreshBalance, useSettings } from '../hooks/useFinance'
 
 export function RefreshBalanceButton({
-  className = 'btn secondary',
+  className = 'btn хоёрдогч',
 }: {
   className?: string
 }) {
@@ -26,18 +26,18 @@ export function RefreshBalanceButton({
             .mutateAsync()
             .then(() => setNote('Requested the latest bank SMS from your phone. The balance updates when the receipt syncs.'))
             .catch((e: unknown) =>
-              setError(e instanceof Error ? e.message : 'Refresh failed'),
+              setError(e instanceof Error ? e.message : 'Шинэчлэлт бүтэлгүйтлээ'),
             )
         }}
       >
         <RefreshCw size={16} className={refresh.isPending ? 'spin' : undefined} />
-        {refresh.isPending ? 'Refreshing…' : 'Refresh balance'}
+        {refresh.isPending ? 'Шинэчилж байна…' : 'Үлдэгдэл шинэчлэх'}
       </button>
       {error ? <p className="form-error" role="alert">{error}</p> : null}
       {!error && refresh.isPending ? (
         <p className="muted form-hint">
-          Asking the phone for the latest
-          {sender ? ` ${sender}` : ' bank'} SMS…
+          Утаснаас хамгийн сүүлийн үеийн мэдээллийг асууж байна
+          {sender ? ` ${sender}` : ' банк'} SMS…
         </p>
       ) : null}
       {!error && !refresh.isPending && note ? (

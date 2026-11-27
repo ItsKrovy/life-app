@@ -101,7 +101,7 @@ fun DailyBars(
                 }
             }
         }
-        Muted("Dashed feel · cap ${Money.format(points.lastOrNull()?.limit ?: 0.0, currency)}")
+        Muted("Дашсан мэдрэмж · хаалт ${Money.format(points.lastOrNull()?.limit ?: 0.0, currency)}")
     }
 }
 
@@ -112,7 +112,7 @@ fun CategoryBars(
     modifier: Modifier = Modifier,
 ) {
     if (rows.isEmpty()) {
-        Muted("No spends this month yet")
+        Muted("Энэ сард хараахан зарцуулалт байхгүй байна")
         return
     }
     val max = rows.maxOf { it.total }.coerceAtLeast(1.0)

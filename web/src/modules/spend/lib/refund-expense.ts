@@ -33,7 +33,7 @@ export function setExpenseRefunded(
 /** Record the cash actually received; changing an amount applies only its delta. */
 export function recordExpenseRefund(data: AppData, id: string, receivedAmount: number, now = new Date()): AppData {
   const amount = Math.round(receivedAmount * 100) / 100
-  if (!Number.isFinite(amount) || amount <= 0) throw new Error('Enter a refund amount greater than zero.')
+  if (!Number.isFinite(amount) || amount <= 0) throw new Error('Тэгээс их буцаалтын дүн оруулна уу.')
   const existing = data.expenses.find((expense) => expense.id === id)
   if (!existing || !canRefundExpense(existing)) return data
   if (isRefundedExpense(existing) && existing.refundAmount === amount && existing.refundReceivedOn) return data

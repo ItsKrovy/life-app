@@ -15,7 +15,7 @@
         "elapsed": 0,
         "remaining": 57600,
         "goalReached": false,
-        "label": "00h 00m",
+        "label": "00 цаг 00 мин",
         "guideId": "starting"
       }
     },
@@ -33,7 +33,7 @@
         "elapsed": 14399,
         "remaining": 43201,
         "goalReached": false,
-        "label": "03h 59m",
+        "label": "03 цаг 59 мин",
         "guideId": "starting"
       }
     },
@@ -51,7 +51,7 @@
         "elapsed": 14400,
         "remaining": 43200,
         "goalReached": false,
-        "label": "04h 00m",
+        "label": "04 цаг 00 мин",
         "guideId": "digestion"
       }
     },
@@ -69,7 +69,7 @@
         "elapsed": 54000,
         "remaining": 0,
         "goalReached": true,
-        "label": "15h 00m",
+        "label": "15 цаг 00 мин",
         "guideId": "gradual"
       }
     },
@@ -87,7 +87,7 @@
         "elapsed": 60000,
         "remaining": 0,
         "goalReached": true,
-        "label": "16h 40m",
+        "label": "16 цаг 40 мин",
         "guideId": "gradual"
       }
     },
@@ -105,7 +105,7 @@
         "elapsed": 108000,
         "remaining": 0,
         "goalReached": true,
-        "label": "1d 06h 00m",
+        "label": "1 хоног 06 цаг 00 мин",
         "guideId": "extended"
       }
     },
@@ -123,7 +123,7 @@
         "elapsed": 604800,
         "remaining": 0,
         "goalReached": true,
-        "label": "7d 00h 00m",
+        "label": "7 хоног 00 цаг 00 мин",
         "guideId": "long-ending"
       }
     },
@@ -141,7 +141,7 @@
         "elapsed": 36000,
         "remaining": 21600,
         "goalReached": false,
-        "label": "10h 00m",
+        "label": "10 цаг 00 мин",
         "guideId": "digestion"
       }
     },
@@ -159,7 +159,7 @@
         "elapsed": 54000,
         "remaining": 3600,
         "goalReached": false,
-        "label": "15h 00m",
+        "label": "15 цаг 00 мин",
         "guideId": "gradual"
       }
     },
@@ -177,7 +177,7 @@
         "elapsed": 108000,
         "remaining": 0,
         "goalReached": true,
-        "label": "1d 06h 00m",
+        "label": "1 хоног 06 цаг 00 мин",
         "guideId": "extended"
       }
     },
@@ -195,7 +195,7 @@
         "elapsed": 604800,
         "remaining": null,
         "goalReached": false,
-        "label": "7d 00h 00m",
+        "label": "7 хоног 00 цаг 00 мин",
         "guideId": "long-ending"
       }
     },
@@ -213,7 +213,7 @@
         "elapsed": 108000,
         "remaining": null,
         "goalReached": false,
-        "label": "1d 06h 00m",
+        "label": "1 хоног 06 цаг 00 мин",
         "guideId": "extended"
       }
     }

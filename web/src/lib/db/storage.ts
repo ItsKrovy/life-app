@@ -48,7 +48,7 @@ export async function pingDatabase(): Promise<
       fileCount: Number(docRow?.n ?? 0) + Number(fileRow?.n ?? 0),
     };
   } catch (e) {
-    const message = e instanceof Error ? e.message : "Database connection failed";
+    const message = e instanceof Error ? e.message : "Мэдээллийн сангийн холболт бүтэлгүйтэв";
     return { ok: false, error: message };
   }
 }

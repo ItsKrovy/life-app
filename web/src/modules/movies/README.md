@@ -1,62 +1,40 @@
-# Movie Tracking
+# Киноны хяналт
 
-Movies and TV shows share an ordered personal watchlist at `/movies`. The Android
-Movies tab reads and updates the same `movies/data.json` document.
+Кино, телевизийн шоу `/movies` дээр дараалсан хувийн хяналтын жагсаалтыг хуваалцдаг. Android Киноны товчоо нь ижил `movies/data.json` баримтыг уншиж, шинэчлдэг.
 
-## Setup
+## Тохиргоо
 
-1. Request a developer API credential at https://www.themoviedb.org/settings/api.
-2. In the existing **web application's Vercel environment variables**, set either:
-   - `TMDB_READ_ACCESS_TOKEN` — the API Read Access Token (recommended), or
-   - `TMDB_API_KEY` — the v3 API key.
-3. Redeploy the web app. For local development, put the variable in the ignored
-   `web/.env` file. Do not prefix it with `VITE_`, commit it, or put it in Android.
-4. Deploy the updated storage coordinator **before** using Movies in coordinator
-   mode. It imports the document allowlist from `web/src/lib/storage-protocol.ts`.
-   The new namespace initializes safely on first use; no existing data migration
-   is needed. Existing storage credentials are reused.
-5. Build/install Android using the existing Firebase distribution workflow.
+1. https://www.themoviedb.org/settings/api. дээр хөгжүүлэгч API-ийн үнэмлэх хүснэ үү
+2. Одоо байгаа ** вэб аппликейшний Vercel хүрээлэн буй орчны хувьсагчдад**:
+   - `TMDB_READ_ACCESS_TOKEN` — API унших эрхийн токен (зөвлөдөг), эсвэл
+   - `TMDB_API_KEY` — TMDB-ийн v3 API түлхүүр.
+3. Веб аппликейшнийг дахин байршуулах. Орон нутгийн хөгжлийн хувьд үл тоомсорлогдсон `web/.env` файлд хувьсагчийг оруулна уу. Үүнийг `VITE_`-ээр урьдчилгаа оруулж, үүрэг болгохгүй эсвэл Android-д оруулж болохгүй.
+4. Киног зохицуулагчийн хэлбэрээр ашиглан шинэчилсэн хадгаламжийн зохицуулагчийг ** өмнө** байршуулах. Энэ нь `web/src/lib/storage-protocol.ts`-ээс баримтын зөвшөөрлийн жагсаалтыг импортолж байна. Шинэ нэрний орон зай нь анх ашиглахад аюулгүй эхлэнэ; одоо байгаа өгөгдлийн шилжилт шаардлагагүй. Одоо байгаа хадгаламжийн итгэмжлэлийн мэдээллийг дахин ашигладаг.
+5. Одоо байгаа Firebase хуваарилалтын ажлын урсгалыг ашиглан Android-ийг бүтээх/улгах.
 
-The API is free for noncommercial use with TMDB attribution. Both interfaces show
-the approved logo and notice. Commercial use requires reviewing TMDB's licensing.
-TMDB supplies metadata and images, not playable movies or automatic watch detection.
+API нь TMDB-ийн онцлогтойгоор арилжааны бус хэрэглээний хувьд үнэгүй байдаг. Хоёр интерфэйс нь зөвшөөрөгдсөн лого, мэдэгдлийг харуулдаг. Арилжааны хэрэглээний хувьд TMDB-ийн тусгай зөвшөөрлийг хянаж үзэх шаардлагатай. TMDB нь тоглох кино эсвэл автомат цагийн илрүүлэлтийг биш мета өгөгдөл, зургийг хангадаг.
 
-## Behavior
+## Явц байдал
 
-- Search movies and TV, add once per media type + TMDB ID, and reorder with up/down.
-- Set planning/watching/paused/dropped/completed, and save notes or a time position.
-- Track each episode as unwatched/watched/skipped; undo by selecting unwatched.
-- “Watched through here” marks earlier episodes **in that season only**, keeping
-  explicit skips. Specials are season 0 and remain separate.
-- Opening a season fetches its episodes. “Refresh title information” updates
-  season/episode totals without replacing personal progress. Metadata caches for
-  up to one hour; search caches for one minute. Future and missing dates are shown.
-- Unwatched/skipped episode descriptions are hidden until explicitly revealed.
-- Completion is manual; a newly announced season does not overwrite your status.
-- Web uses `createModuleStore` for local cache, offline changes and conflict UI,
-  and immediately attempts to sync edits. Android keeps the last loaded list in
-  memory and requires a successful server response before accepting an edit.
-  Refresh/retry is required after an uncertain Android save; failed edits are not
-  silently replayed. Android offline persistence is not part of this change.
-- Watchlist timestamps are checked inside a transaction/coordinator CAS retry so
-  stale clients cannot overwrite newer changes. A conflict requires refresh on
-  Android, or choosing the appropriate copy through the web's existing sync UI.
+- Кино, телевизээр хайж, хэвлэл мэдээллийн төрөл бүрт нэг удаа нэмээрэй + TMDB ID, дээш/доор дахин дараарай.
+- Зохион байгуулалт/хэрэглэх/хаалттай/хэлсэн/төгссөн гэж тохируулж, тэмдэглэл эсвэл цагийн байрлалыг хадгална уу.
+- Эпизод бүрийг үзээгүй/ үзсэн/ орхисон гэж дараарай; үзээгүйг сонгоод буцаах.
+- "Тэндээс үзэв" нь өмнөх ангиудыг ** зөвхөн тухайн улиралд** тэмдэглэж, тодорхой үсрэлтийг хадгалдаг. Тусгай ангиуд нь 0 улирал бөгөөд тусдаа хэвээр байна.
+- Цувралыг нээх нь эпизодуудыг нь авдаг. "Нэрний мэдээллийг шинэчлэх" нь хувийн хөгжлийг орлуулахгүйгээр улирал/эпизодын нийт дүнг шинэчилдэг. Мета өгөгдлийг нэг цаг хүртэл хадгалдаг; хайлтын дансыг нэг минут хадгалдаг. Ирээдүйн болон алга болсон өдрүүдийг харуулдаг.
+- Үзээгүй/алдах ангиудын тодорхойлолт нь тодорхой илрэх хүртэл нуугддаг.
+- Төгсгөл нь гар аргаар хийгддэг; шинээр зарлагдсан улирал таны статусыг хэтрүүлэхгүй.
+- Вэб нь `createModuleStore`-г орон нутгийн кеш, оффлайн өөрчлөлтүүд болон зөрчилтэй хэрэглэгчийн интерфейст ашигладаг бөгөөд шууд засварлахыг оролддог. Android нь хамгийн сүүлд ачаалагдсан жагсаалтыг санах ойд хадгалдаг бөгөөд засварлахыг хүлээн авахын өмнө серверийн амжилттай хариу өгөх шаардлагатай. Android-ийн тодорхой бус хадгалахын дараа сэргээх/ дахин турших шаардлагатай; бүтэлгүйтсэн засварлуудыг чимээгүйгээр дахин тоглодоггүй. Android оффлайн тогтвортой байдал нь энэ өөрчлөлтийн нэг хэсэг биш юм.
+- Нүдэлтийн жагсаалтын цаг мөрийг гүйлгээ/координаторын CAS-ийн дахин туршилт дотор шалгаж байгаа тул хуучирсан үйлчлүүлэгчид шинэ өөрчлөлтүүдийг гацааж чадахгүй. Бэлэгдэл Android дээр шинэчлэх эсвэл вэб хуудасны одоо байгаа синхронижуулалтын хэрэглэгчийн интерфейсээр дамжуулан тохиромжтой хуулбарыг сонгох шаардлагатай.
 
-## Integration
+## Холбоожилт
 
-The web catalog server function uses the existing session-auth middleware. Android
-uses authenticated `POST /api/kotlin?module=movies` with `x-mobile-secret`; requests
-with an Origin header are rejected. Existing snapshot and bank-SMS handlers retain
-their original behavior. Metadata operations do not need document storage.
+Вэб каталогийн серверийн функц нь одоо байгаа сеанс-авторизацийн дунд програм хангамжийг ашигладаг. Android нь `x-mobile-secret`-тэй баталгаажуулсан `POST /api/kotlin?module=movies`-г ашигладаг; Origin толгой бүхий хүсэлтийг татгалздаг. Одоо байгаа snapshot болон банк-SMS хэндлерүүд нь анхны зан үйлийг нь хадгалж үлддэг. Мета өгөгдлийн үйлдлүүдэд баримт бичиг хадгалах шаардлагагүй.
 
-The `movies/` namespace is independent of finance and Korean data. No new deploy,
-database table, client secret or package dependency is introduced.
+`movies/` нэр орон зай нь санхүү болон Солонгосын өгөгдөлөөс хараат бус байдаг. Шинэ нэвтрүүлэг, мэдээллийн сангийн хүснэгт, үйлчлүүлэгчийн нууц эсвэл багцын хамаарал оруулахгүй.
 
-TMDB reference: https://developer.themoviedb.org/docs/getting-started
-Logo source (unmodified SVG and equivalent Android vector):
-https://www.themoviedb.org/assets/v4/logos/v2/blue_short-8e7b30f73a4020692ccca9c88bafe5dcb6f8a62a4c6bc55cd9ba82bb2cd95f6c.svg
+TMDB-ийн эх сурвалж: https://developer.themoviedb.org/docs/getting-started Лого эх сурвалж (шилжүүлэгдээгүй SVG болон тэнцэх Android вектор): https://www.themoviedb.org/assets/v4/logos/v2/blue_short-8e7b30f73a4020692ccca9c88bafe5dcb6f8a62a4c6bc55cd9ba82bb2cd95f6c.svg
 
-## Verification
+## Үнэлгээ
 
 ```sh
 cd web
@@ -72,4 +50,4 @@ cd mobile
 ./gradlew :app:compileFirebaseDebugKotlin :app:testFirebaseDebugUnitTest
 ```
 
-Live TMDB requests require your credential. Automated catalog tests use fixtures.
+Амьд TMDB хүсэлтэд таны үнэмлэх шаардлагатай. Автомат каталогийн туршилтууд нь тоног төхөөрөмжийг ашигладаг.

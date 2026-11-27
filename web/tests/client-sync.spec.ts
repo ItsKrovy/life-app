@@ -46,10 +46,10 @@ test("open, reload, manual refresh, and quarter-hours sync; edits and navigation
   });
 
   const badge = page.getByRole("button", { name: /Blob:.*Supabase:.*Coordinator:/ });
-  const enabled = page.getByRole("checkbox", { name: "Enable schedule" });
+  const enabled = page.getByRole("checkbox", { name: "Хуваарийг идэвхжүүлэх" });
   await page.clock.install({ time: new Date("2026-10-05T00:09:00Z") });
   await page.goto("/status");
-  await expect(badge).toContainText("Coordinator: Online");
+  await expect(badge).toContainText("Coordinator: Холбогдсон");
   await expect(enabled).toBeChecked();
   expect(checks).toBeGreaterThan(0);
   expect(reads).toBeGreaterThan(0);
@@ -79,16 +79,16 @@ test("open, reload, manual refresh, and quarter-hours sync; edits and navigation
 
   previousChecks = checks;
   await enabled.uncheck();
-  await page.getByRole("button", { name: "Save schedule", exact: true }).click();
+  await page.getByRole("button", { name: "Хуваарь хадгалах", exact: true }).click();
   await page.clock.runFor(30_000);
   expect(writes).toBe(0);
   expect(checks).toBe(previousChecks);
   await badge.click();
   await expect.poll(() => writes).toBe(1);
-  await expect(page.getByText("Schedule synced", { exact: true })).toBeVisible();
+  await expect(page.getByText("Хуваарийг синк хийлээ", { exact: true })).toBeVisible();
 
   previousChecks = checks;
-  await page.getByRole("link", { name: "Home", exact: true }).first().click();
+  await page.getByRole("link", { name: "Нүүр", exact: true }).first().click();
   await page.clock.runFor(30_000);
   expect(checks).toBe(previousChecks);
   const untilQuarter = await page.evaluate(() => 15 * 60_000 - Date.now() % (15 * 60_000));
@@ -156,21 +156,21 @@ test("a cached 3600 expense survives failed saves and retries with Supabase onli
       body: JSON.stringify(toCrossJSON({ result, error: undefined, context: {} })) });
   });
   await page.goto("/spend/expenses");
-  await expect(page.locator(".sync-badge")).toHaveText("Sync error");
-  await expect(page.locator(".sync-badge")).toHaveAttribute("title", /Your changes are saved on this device/);
+  await expect(page.locator(".sync-badge")).toHaveText("Синк алдаатай");
+  await expect(page.locator(".sync-badge")).toHaveAttribute("title", /Өөрчлөлт энэ төхөөрөмжид хадгалагдсан/);
   await expect(page.locator(".v2-tools .sync-badge")).toBeVisible();
   await expect(page.getByText("Recovery fixture", { exact: true })).toBeVisible();
   expect(cloud.expenses).toHaveLength(0);
   expect(attempts.length).toBeGreaterThan(0);
   acceptWrites = true;
-  await page.getByRole("button", { name: "Retry sync", exact: true }).click();
-  await expect(page.locator(".sync-badge")).toHaveText("Cloud synced");
+  await page.getByRole("button", { name: "Синк дахин хийх", exact: true }).click();
+  await expect(page.locator(".sync-badge")).toHaveText("Үүлэнд хадгалсан");
   expect(cloud.expenses).toHaveLength(1);
   expect(cloud.expenses[0].amount).toBe(3600);
   expect(attempts.at(-1)?.context).toEqual(attempts[0].context);
   const saves = attempts.length;
   await page.reload();
-  await expect(page.locator(".sync-badge")).toHaveText("Cloud synced");
+  await expect(page.locator(".sync-badge")).toHaveText("Үүлэнд хадгалсан");
   await expect(page.getByText("Recovery fixture", { exact: true })).toBeVisible();
   expect(attempts).toHaveLength(saves);
   expect(await page.evaluate(() => localStorage.getItem("life:spend-v1:pending"))).toBeNull();

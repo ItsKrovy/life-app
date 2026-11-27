@@ -183,7 +183,7 @@ export function CycleStartDialog({
       <button
         type="button"
         className="cycle-dialog-backdrop"
-        aria-label="Cancel"
+        aria-label="Цуцлах"
         disabled={pending}
         onClick={() => {
           if (!pending) onCancel()
@@ -197,10 +197,10 @@ export function CycleStartDialog({
         tabIndex={-1}
         className="cycle-dialog"
       >
-        <p className="eyebrow">New cycle</p>
+        <p className="eyebrow">Шинэ мөчлөг</p>
         <h2 id={titleId}>
-          {step === 'loans' && 'Loans'}
-          {step === 'confirm' && 'Start this cycle'}
+          {step === 'loans' && 'Зээл'}
+          {step === 'confirm' && 'Энэ мөчлөгийг эхлүүлнэ үү'}
         </h2>
         <p className="muted cycle-dialog-step">{stepLabel}</p>
 
@@ -252,7 +252,7 @@ function YesNo({
   disabled,
   onYes,
   onNo,
-  yesLabel = 'Yes',
+  yesLabel = 'Тийм',
   noLabel = 'No',
 }: {
   disabled?: boolean
@@ -300,7 +300,7 @@ function BackRow({
         disabled={disabled}
         onClick={onBack}
       >
-        Back
+        Буцах
       </button>
       {children}
     </div>
@@ -349,12 +349,11 @@ function LoanStep({
       <div className="cycle-dialog-icon">
         <HandCoins size={22} />
       </div>
-      <p className="cycle-dialog-question">Do you have loans pending?</p>
+      <p className="cycle-dialog-question">Та зээл хүлээгээд байна уу?</p>
       {pendingCount > 0 && (
         <p className="muted">
-          {pendingCount} pending from the last cycle{' '}
-          {pendingCount === 1 ? 'is' : 'are'} archived — add again if still
-          due.
+          {pendingCount} сүүлчийн циклээс хүлээгдэж буй{' '}
+          {pendingCount === 1 ? 'байна' : 'байна'} архивлагдана. Төлөх хугацаа нь болоогүй бол дахин нэмнэ үү.
         </p>
       )}
       {!hasLoan ? (
@@ -384,7 +383,7 @@ function LoanStep({
               disabled={disabled}
               onClick={onNo}
             >
-              No loan
+              Зээлгүй
             </button>
             <button
               type="button"
@@ -392,7 +391,7 @@ function LoanStep({
               disabled={disabled}
               onClick={onContinue}
             >
-              Continue
+              Үргэлжлүүлэх
             </button>
           </BackRow>
         </>
@@ -434,48 +433,46 @@ function ConfirmStep({
         <Wallet size={22} />
       </div>
       <p className="cycle-dialog-question">
-        Your final balance to start this cycle —{' '}
-        <strong>{formatMoney(preview.finalBalance, currency)}</strong>. Start
-        the cycle?
+        Мөчлөг эхлэх эцсийн үлдэгдэл —{' '}
+        <strong>{formatMoney(preview.finalBalance, currency)}</strong>. Цувралыг эхлүүлэх үү?
       </p>
       <ul className="cycle-dialog-breakdown">
         <li>
-          <span>Entered</span>
+          <span>Орогдсон</span>
           <span>{formatMoney(amount, currency)}</span>
         </li>
         {preview.savingsAmount > 0 && (
           <li>
-            <span>Savings {preview.savePercent}%</span>
+            <span>Хадгаламж {preview.savePercent}%</span>
             <span>−{formatMoney(preview.savingsAmount, currency)}</span>
           </li>
         )}
         <li className="total">
-          <span>Start with</span>
+          <span>Эдгээрийг эхлүүлээрэй</span>
           <span>{formatMoney(preview.finalBalance, currency)}</span>
         </li>
       </ul>
       {dailyLimit > 0 && (
         <p className="form-hint">
-          Survive on:{' '}
+          Амьдрах:{' '}
           <strong>{formatMoney(dailyLimit, currency)}</strong>/day
         </p>
       )}
       {hasLoan && loanAmount > 0 && (
         <p className="muted">
-          Pending loan reminder: {formatMoney(loanAmount, currency)} (not
-          deducted).
+          Зээлийн хүлээгдэж буй сануулга: {formatMoney(loanAmount, currency)} (зөвчлэгдээгүй).
         </p>
       )}
       {willArchive && (
         <p className="muted">
-          This archives the current cycle
+          Энэ нь одоогийн циклийг архивчилдаг
           {impact.expenseCount > 0
-            ? ` (${impact.expenseCount} expense${impact.expenseCount === 1 ? '' : 's'} → Past cycles)`
+            ? ` (${impact.expenseCount} зардал${impact.expenseCount === 1 ? '' : 's'} → Өнгөрсөн циклүүд)`
             : ''}
-          . Daily spending and leftover reset.
+          . Өдөр тутмын зардал болон үлдсэн хэсгийг сэргээх.
         </p>
       )}
-      <p className="muted">No cancels the whole process — nothing is saved.</p>
+      <p className="muted">Үгүй нь бүхэл бүтэн үйл явцыг цуцалдаг - юу ч хадгалагдахгүй.</p>
       <YesNo
         disabled={disabled}
         onYes={onYes}

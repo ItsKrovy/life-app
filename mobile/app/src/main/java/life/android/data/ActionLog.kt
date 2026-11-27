@@ -49,10 +49,10 @@ object ActionLog {
                 kind = "cycle",
                 live = live,
                 label = when {
-                    live -> "This cycle"
+                    live -> "Энэ тойрог"
                     !ended?.detail.isNullOrBlank() -> ended!!.detail!!
                     !started?.detail.isNullOrBlank() -> started!!.detail!!
-                    else -> "Cycle"
+                    else -> "Мөчлөг"
                 },
                 amounts = runningAmounts(rows),
                 entries = rows,
@@ -67,7 +67,7 @@ object ActionLog {
             id = "ungrouped",
             kind = "other",
             live = false,
-            label = "Other",
+            label = "Бусад",
             amounts = ActionLogAmounts(),
             entries = ungrouped,
         )
@@ -75,10 +75,10 @@ object ActionLog {
 
     fun sourceLabel(source: String): String = when (source) {
         "sms" -> "SMS"
-        "cron" -> "Cron"
+        "cron" -> "Крон"
         "api" -> "API"
-        "system" -> "System"
-        else -> "App"
+        "system" -> "Систем"
+        else -> "Апп"
     }
 
     fun typeEmoji(type: String): String = when (type) {

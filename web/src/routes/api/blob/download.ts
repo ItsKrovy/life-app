@@ -67,7 +67,7 @@ export const Route = createFileRoute("/api/blob/download")({
             },
           });
         } catch (e) {
-          const message = e instanceof Error ? e.message : "Download failed";
+          const message = e instanceof Error ? e.message : "Татаж аваагүй";
           return Response.json({ error: message }, { status: 500 });
         }
       },

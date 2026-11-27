@@ -58,8 +58,8 @@ export function GoalAccounts({ state }: { state: PlannerState }) {
     <div className="space-y-5">
       <div className="grid gap-3 sm:grid-cols-3">
         {[
-          { label: "All savings", value: state.settings.balance + goalTotal },
-          { label: "Goal accounts", value: goalTotal },
+          { label: "Бүх хэмнэлт", value: state.settings.balance + goalTotal },
+          { label: "Зорилго бүртгэл", value: goalTotal },
           { label: goals.retirementName, value: state.settings.balance },
         ].map((item, index) => (
           <Card key={index}>
@@ -75,9 +75,9 @@ export function GoalAccounts({ state }: { state: PlannerState }) {
         ))}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-xl font-semibold">Savings accounts</h2>
+        <h2 className="text-xl font-semibold">Хадгаламжийн данс</h2>
         <Button onClick={() => setDialog({ kind: "account" })}>
-          <Plus className="size-4" /> Add account
+          <Plus className="size-4" /> Хадгаламж нэмэх
         </Button>
       </div>
       <div className="grid gap-4 md:grid-cols-2">
@@ -88,7 +88,7 @@ export function GoalAccounts({ state }: { state: PlannerState }) {
               {goals.retirementName}
             </CardTitle>
             <p className="text-sm text-muted-foreground">
-              Compound savings · Deadline at age {targetRetirementAge}
+              Хамтарсан хэмнэлт · Насандаа эцсийн хугацаа {targetRetirementAge}
               {retirementDate && <> · <time dateTime={retirementDate}>{retirementDate}</time></>}
             </p>
           </CardHeader>
@@ -101,7 +101,7 @@ export function GoalAccounts({ state }: { state: PlannerState }) {
                 to="/$module/$"
                 params={{ module: "savings", _splat: "retirement" }}
               >
-                Open retirement planner
+                Нээлттэй тэтгэврийн төлөвлөх систем
               </Link>
             </Button>
           </CardContent>
@@ -121,16 +121,16 @@ export function GoalAccounts({ state }: { state: PlannerState }) {
                   <p className="mt-1 text-sm text-muted-foreground">
                     {account.priority[0].toUpperCase() +
                       account.priority.slice(1)}{" "}
-                    priority
+                    тэргүүлэх байдал
                     {account.targetDate
-                      ? ` · Target ${account.targetDate}`
-                      : " · At your pace"}
+                      ? ` · Зорилго ${account.targetDate}`
+                      : " · Таны хурдтайгаар"}
                   </p>
                 </div>
                 <Button
                   variant="ghost"
                   size="icon"
-                  aria-label={`Edit ${account.name}`}
+                  aria-label={`Засах ${account.name}`}
                   onClick={() => setDialog({ kind: "account", account })}
                 >
                   <Pencil className="size-4" />
@@ -141,7 +141,7 @@ export function GoalAccounts({ state }: { state: PlannerState }) {
                   {formatMNT(balance)}{" "}
                   {target !== null && (
                     <span className="text-sm font-normal text-muted-foreground">
-                      of {formatMNT(target)}
+                      нь {formatMNT(target)}
                     </span>
                   )}
                 </p>
@@ -149,7 +149,7 @@ export function GoalAccounts({ state }: { state: PlannerState }) {
                   <>
                     <div
                       role="progressbar"
-                      aria-label={`${account.name} progress`}
+                      aria-label={`${account.name} дэвшил`}
                       aria-valuenow={Math.round(progress)}
                       aria-valuemin={0}
                       aria-valuemax={100}
@@ -162,8 +162,8 @@ export function GoalAccounts({ state }: { state: PlannerState }) {
                     </div>
                     <p className="text-sm text-muted-foreground">
                       {balance >= target
-                        ? "Goal reached"
-                        : `${formatMNT(target - balance)} to go`}
+                        ? "Зорилго хүрсэн"
+                        : `${formatMNT(target - balance)} явах`}
                     </p>
                   </>
                 )}
@@ -180,7 +180,7 @@ export function GoalAccounts({ state }: { state: PlannerState }) {
                     onClick={() => setDialog({ kind: "deposit", account })}
                   >
                     <ArrowDownLeft className="size-4" />
-                    Record deposit
+                    Бүртгэлийн хадгаламж
                   </Button>
                   <Button
                     variant="ghost"
@@ -188,7 +188,7 @@ export function GoalAccounts({ state }: { state: PlannerState }) {
                     onClick={() => setDialog({ kind: "withdraw", account })}
                   >
                     <ArrowUpRight className="size-4" />
-                    Withdraw
+                    Тасалбаруулна
                   </Button>
                 </div>
               </CardContent>
@@ -199,16 +199,15 @@ export function GoalAccounts({ state }: { state: PlannerState }) {
           <Card className="border-dashed">
             <CardContent className="flex h-full flex-col items-start justify-center gap-3 py-8">
               <Target className="size-8 text-sky-500" />
-              <h3 className="font-semibold">Make your first goal</h3>
+              <h3 className="font-semibold">Эхний зорилгоо тавь</h3>
               <p className="text-sm text-muted-foreground">
-                Set money aside for a car, a console, or anything else. Add a
-                target if you have one.
+                Машин, консоль эсвэл өөр юу ч худалдаж авахаар мөнгө гарга. Хэрэв танд байгаа бол зорилт нэмээрэй.
               </p>
               <Button
                 variant="outline"
                 onClick={() => setDialog({ kind: "account" })}
               >
-                Create a savings account
+                Хадгаламжийн данс үүсгэх
               </Button>
             </CardContent>
           </Card>
@@ -217,7 +216,7 @@ export function GoalAccounts({ state }: { state: PlannerState }) {
       {goals.accounts.some((a) => a.archived) && (
         <details className="rounded-xl border p-4">
           <summary className="cursor-pointer text-sm font-medium">
-            Archived accounts
+            Архивчилсан данс
           </summary>
           <div className="mt-3 space-y-2">
             {goals.accounts
@@ -246,7 +245,7 @@ export function GoalAccounts({ state }: { state: PlannerState }) {
                       }))
                     }
                   >
-                    Restore
+                    Санах
                   </Button>
                 </div>
               ))}
@@ -256,7 +255,7 @@ export function GoalAccounts({ state }: { state: PlannerState }) {
       {goals.transactions.length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle>Recent goal activity</CardTitle>
+            <CardTitle>Сүүлийн үеийн зорилгын үйл ажиллагаа</CardTitle>
           </CardHeader>
           <CardContent className="divide-y">
             {[...goals.transactions]
@@ -270,7 +269,7 @@ export function GoalAccounts({ state }: { state: PlannerState }) {
                   <div className="min-w-0">
                     <p className="break-words font-medium">
                       {goals.accounts.find((a) => a.id === t.accountId)?.name ??
-                        "Savings account"}
+                        "Хадгаламжийн данс"}
                     </p>
                     <p className="break-words text-muted-foreground">
                       {t.date}
@@ -342,7 +341,7 @@ function AccountEditor({
           (!account && !isSavingsAmount(Number(opening)))
         )
           throw new Error(
-            "Enter a name, a valid opening balance, and a positive target if you set one.",
+            "Нэр, хүчин төгөлдөр нээлтийн тэнцвэр, тодорхойлсон тохиолдолд эерэг зорилтыг оруулна уу.",
           );
         const fields = {
           name: name.trim(),
@@ -377,7 +376,7 @@ function AccountEditor({
         }));
       } else {
         if (!isSavingsAmount(Number(amount)) || Number(amount) <= 0)
-          throw new Error("Enter an amount greater than zero.");
+          throw new Error("Зуунаас илүү их хэмжээг оруулна уу.");
         const transaction = {
           id: crypto.randomUUID(),
           accountId: account!.id,
@@ -392,7 +391,7 @@ function AccountEditor({
       }
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save.");
+      setError(err instanceof Error ? err.message : "Сахиж чадаагүй.");
     }
   }
 
@@ -402,34 +401,34 @@ function AccountEditor({
         <DialogTitle>
           {editing
             ? account
-              ? "Edit savings account"
-              : "New savings account"
+              ? "Хадгаламжийн дансыг засварлах"
+              : "Шинэ хадгаламжийн данс"
             : dialog.kind === "deposit"
-              ? `Deposit into ${account!.name}`
-              : `Withdraw from ${account!.name}`}
+              ? `Хадгалах ${account!.name}`
+              : `Урьдчилан сэргийлэх ${account!.name}`}
         </DialogTitle>
         <DialogDescription>
           {editing
-            ? "A simple savings goal, in MNT. No interest calculations required."
-            : "Record a transfer you made at your bank. This updates your savings tracker."}
+            ? "MNT-д зориулсан энгийн хэмнэлтийн зорилт. Зээлийн тооцоо хийх шаардлагагүй."
+            : "Банкдаа хийсэн шилжүүлэлтийг бүртгэнэ. Энэ нь таны хадгаламжийн хяналтын системээ шинэчлэнэ."}
         </DialogDescription>
       </DialogHeader>
       <form onSubmit={submit} className="space-y-4">
         {editing ? (
           <>
             <div className="space-y-2">
-              <Label htmlFor="goal-name">Account name</Label>
+              <Label htmlFor="goal-name">Хадгаламжийн нэр</Label>
               <Input
                 id="goal-name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 maxLength={80}
-                placeholder="New GPU"
+                placeholder="Шинэ GPU"
                 required
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="goal-target">Target amount (MNT, optional)</Label>
+              <Label htmlFor="goal-target">Зорилтот хэмжээ (MNT, сонголтгүй)</Label>
               <Input
                 id="goal-target"
                 type="number"
@@ -441,7 +440,7 @@ function AccountEditor({
             </div>
             {!account && (
               <div className="space-y-2">
-                <Label htmlFor="goal-opening">Already saved (MNT)</Label>
+                <Label htmlFor="goal-opening">Өмнө нь хадгалсан (MNT)</Label>
                 <Input
                   id="goal-opening"
                   type="number"
@@ -454,7 +453,7 @@ function AccountEditor({
               </div>
             )}
             <div className="space-y-2">
-              <Label htmlFor="goal-priority">Priority</Label>
+              <Label htmlFor="goal-priority">Өргөдлөлт</Label>
               <Select
                 value={priority}
                 onValueChange={(v) =>
@@ -465,16 +464,16 @@ function AccountEditor({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="high">High · most important</SelectItem>
+                  <SelectItem value="high">Өндөр · хамгийн чухал</SelectItem>
                   <SelectItem value="medium">
-                    Medium · steady progress
+                    Дундаж · тогтвортой хөгжил
                   </SelectItem>
-                  <SelectItem value="low">Low · when there is room</SelectItem>
+                  <SelectItem value="low">Нутаг байх үед бага</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="goal-date">Target date (optional)</Label>
+              <Label htmlFor="goal-date">Зорилготой өдөр (зөвчлөх боломжтой)</Label>
               <Input
                 id="goal-date"
                 type="date"
@@ -484,7 +483,7 @@ function AccountEditor({
             </div>
             <div className="space-y-2">
               <Label htmlFor="goal-number">
-                Bank account number (optional)
+                Банкны дансны дугаар (зөвхөн сонголттой)
               </Label>
               <Input
                 id="goal-number"
@@ -497,7 +496,7 @@ function AccountEditor({
         ) : (
           <>
             <div className="space-y-2">
-              <Label htmlFor="transfer-amount">Amount (MNT)</Label>
+              <Label htmlFor="transfer-amount">хэмжээ (MNT)</Label>
               <Input
                 id="transfer-amount"
                 type="number"
@@ -509,7 +508,7 @@ function AccountEditor({
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="transfer-date">Transfer date</Label>
+              <Label htmlFor="transfer-date">Хөдөлгөөнт өдөр</Label>
               <Input
                 id="transfer-date"
                 type="date"
@@ -519,7 +518,7 @@ function AccountEditor({
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="transfer-note">Note (optional)</Label>
+              <Label htmlFor="transfer-note">Анхааруулга (зөвчлөх боломжгүй)</Label>
               <Input
                 id="transfer-note"
                 value={note}
@@ -554,14 +553,14 @@ function AccountEditor({
               }}
             >
               <Archive className="size-4" />
-              Archive
+              Архивлах
             </Button>
           )}
           <Button type="button" variant="outline" onClick={onClose}>
-            Cancel
+            Цуцлах
           </Button>
           <Button type="submit">
-            {editing ? "Save account" : "Record transfer"}
+            {editing ? "Санах данс" : "Бүртгэлийн шилжүүлэлт"}
           </Button>
         </div>
       </form>

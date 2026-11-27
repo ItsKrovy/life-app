@@ -29,7 +29,7 @@ export function TrendChart({
   if (data.every((d) => d.total === 0)) {
     return (
       <div className="chart-empty">
-        No spending in this period yet. Add an expense to see the trend.
+        Энэ хугацаанд хараахан зардал байхгүй. Тенденцийг харахын тулд зардал нэмнэ үү.
       </div>
     )
   }

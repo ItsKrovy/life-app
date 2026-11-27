@@ -92,7 +92,7 @@ pub fn notify(app: &tauri::AppHandle, shared: &Shared, alert: Alert) {
         .show()
         .is_err()
     {
-        shared.inner.lock().unwrap().notification_error = Some("Windows could not show a notification. Install Life and enable notifications in Windows settings.".into());
+        shared.inner.lock().unwrap().notification_error = Some("Windows мэдэгдэл үзүүлж чадаагүй. Life-г суулгаж, Windows тохиргоодоо мэдэгдлийг идэвхжүүлнэ үү.".into());
     }
 }
 
@@ -159,8 +159,8 @@ pub fn run() {
                     cache,
                     heater_tracker,
                     seeded: false,
-                    sync_status: "Waiting to connect".into(),
-                    realtime_status: "Disconnected".into(),
+                    sync_status: "Холбохыг хүлээж байна".into(),
+                    realtime_status: "Холболт тасарсан".into(),
                     realtime: Realtime::default(),
                     last_sync: None,
                     fasting_anchor: None,
@@ -179,15 +179,15 @@ pub fn run() {
             });
             app.manage(shared.clone());
             shortcuts::restore(app.handle(), &shared);
-            let show = MenuItem::with_id(app, "show", "Open Life", true, None::<&str>)?;
+            let show = MenuItem::with_id(app, "show", "Life-ийг нээх", true, None::<&str>)?;
             let settings =
-                MenuItem::with_id(app, "settings", "Desktop settings…", true, None::<&str>)?;
-            let refresh = MenuItem::with_id(app, "refresh", "Refresh now", true, None::<&str>)?;
-            let quit = MenuItem::with_id(app, "quit", "Quit Life", true, None::<&str>)?;
+                MenuItem::with_id(app, "settings", "Аппын тохиргоо…", true, None::<&str>)?;
+            let refresh = MenuItem::with_id(app, "refresh", "Одоо шинэчлэх", true, None::<&str>)?;
+            let quit = MenuItem::with_id(app, "quit", "Life-ийг хаах", true, None::<&str>)?;
             let cancel = MenuItem::with_id(
                 app,
                 "cancel-shutdown",
-                "Cancel remote shutdown",
+                "Алсын хаалтыг цуцлах",
                 true,
                 None::<&str>,
             )?;
@@ -201,7 +201,7 @@ pub fn run() {
             app.set_menu(Menu::with_items(app, &[&submenu])?)?;
             TrayIconBuilder::with_id("life")
                 .icon(app.default_window_icon().unwrap().clone())
-                .tooltip("Life · Background notifications")
+                .tooltip("Life · Бяцгийн мэдэгдэл")
                 .menu(&menu)
                 .show_menu_on_left_click(false)
                 .on_tray_icon_event(|tray, event| {
@@ -245,5 +245,5 @@ pub fn run() {
             }
         })
         .run(tauri::generate_context!())
-        .expect("Could not start Life desktop");
+        .expect("Life ширээг эхлүүлэхгүй байна");
 }

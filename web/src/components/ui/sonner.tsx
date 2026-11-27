@@ -7,8 +7,8 @@ export function Toaster() {
       position="bottom-right"
       dir="ltr"
       closeButton
-      containerAriaLabel="Action feedback"
-      toastOptions={{ closeButtonAriaLabel: "Dismiss notification" }}
+      containerAriaLabel="Үйлдлийн мэдэгдэл"
+      toastOptions={{ closeButtonAriaLabel: "Мэдэгдэл хаах" }}
     />
   );
 }

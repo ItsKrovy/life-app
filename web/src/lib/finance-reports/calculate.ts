@@ -195,29 +195,29 @@ export function calculateReport(s: ReportSources, period: ReportPeriod, generate
   const metrics = (prefix: string, label: string, values: Totals) => Object.entries(values).filter(([, v]) => typeof v === "number" || v === null).map(([key, value]) => ({ id: `${prefix}.${key}`, label: `${label}: ${key}`, value: value === null ? "unavailable" : money(value as number, facts.currency) }));
   const comparisonEvidence = (c: Comparison) => !c.available ? c.reason! : `${c.range!.start} through ${shiftDate(c.range!.endExclusive, -1)}: ${money(c.totals!.spending, facts.currency)} in purchases; change ${money(c.change!, facts.currency)}${c.percent === null ? ` (${c.baseline === "new_spending" ? "new spending" : "no change"})` : ` (${c.percent}%)`}.`;
   const comparisonMetrics = (id: string, c: Comparison) => [
-    { id: `${id}.spending`, label: `${id}: recorded comparison purchases`, value: c.available ? money(c.totals!.spending, facts.currency) : "unavailable" },
-    { id: `${id}.change`, label: `${id}: signed change in completed-day purchases`, value: c.available ? money(c.change!, facts.currency) : "unavailable" },
-    { id: `${id}.absoluteChange`, label: `${id}: magnitude of change in completed-day purchases`, value: c.available ? money(Math.abs(c.change!), facts.currency) : "unavailable" },
-    { id: `${id}.percent`, label: `${id}: signed percentage change`, value: c.percent === null ? "unavailable" : `${c.percent}%` },
-    { id: `${id}.absolutePercent`, label: `${id}: magnitude of percentage change`, value: c.percent === null ? "unavailable" : `${Math.abs(c.percent)}%` },
+    { id: `${id}.spending`, label: `${id}: бүртгэгдсэн харьцуулах худалдан авалт`, value: c.available ? money(c.totals!.spending, facts.currency) : "unavailable" },
+    { id: `${id}.change`, label: `${id}: бүтсэн өдрийн худалдан авалтын гарын үсэг зурсан өөрчлөлт`, value: c.available ? money(c.change!, facts.currency) : "unavailable" },
+    { id: `${id}.absoluteChange`, label: `${id}: бүтсэн өдрийн худалдан авалтын өөрчлөлтийн хэмжээ`, value: c.available ? money(Math.abs(c.change!), facts.currency) : "unavailable" },
+    { id: `${id}.percent`, label: `${id}: гарын үсэг зурсан хувь хэмжээний өөрчлөлт`, value: c.percent === null ? "unavailable" : `${c.percent}%` },
+    { id: `${id}.absolutePercent`, label: `${id}: хувиарсан өөрчлөлтийн хэмжээ`, value: c.percent === null ? "unavailable" : `${Math.abs(c.percent)}%` },
   ];
   facts.evidence = [
     ...metrics("completed", "Seven completed days", completed),
     ...metrics("range", "Whole requested range", totals),
-    ...Object.entries(totals.categories).map(([key, value]) => ({ id: `category.${key}`, label: `Range category: ${reportCategoryLabel(facts, key)}`, value: money(value, facts.currency) })),
+    ...Object.entries(totals.categories).map(([key, value]) => ({ id: `category.${key}`, label: `Хүрээний ангилал: ${reportCategoryLabel(facts, key)}`, value: money(value, facts.currency) })),
     ...(comparisons.previous.available ? [...comparisonCategoryIds].map(key => ({
-      id: `categoryChange.${key}`, label: `Completed days category ${reportCategoryLabel(facts, key)}, versus preceding completed days`,
+      id: `categoryChange.${key}`, label: `Төгссөн өдрүүдийн ангилал ${reportCategoryLabel(facts, key)}, өмнөх дууссан өдрүүдийн эсрэг`,
       value: `${money(completed.categories[key] ?? 0, facts.currency)} versus ${money(comparisons.previous.totals!.categories[key] ?? 0, facts.currency)}; change ${money((completed.categories[key] ?? 0) - (comparisons.previous.totals!.categories[key] ?? 0), facts.currency)}`,
       insertable: false,
     })) : []),
     ...comparisonMetrics("previous", comparisons.previous), ...comparisonMetrics("month", comparisons.month),
-    { id: "comparison.previous", label: "Previous completed days", value: comparisonEvidence(comparisons.previous), insertable: false },
-    { id: "comparison.month", label: "Previous month completed days", value: comparisonEvidence(comparisons.month), insertable: false },
-    { id: "current.obligations", label: "Bill obligations (as of generation)", value: bills === null ? "unavailable" : `${bills.length} listed unpaid obligations; known amounts total ${money(reserve, facts.currency)}. ${bills.some(b => b.amount === null) ? "Unconverted foreign bills excluded." : ""}`, insertable: false },
-    { id: "current.runway", label: "Current runway estimate after listed bills", value: current.runwayDays === null ? "unavailable" : `${current.runwayDays} days` },
-    { id: "savings.estimatedInterest", label: "Period estimated gross accrued interest", value: estimatedGrossInterest === null ? "unavailable" : money(estimatedGrossInterest, facts.currency) },
-    { id: "quality", label: "Limitations", value: warnings.join(" "), insertable: false },
-    { id: "assessment", label: "Assessment", value: `${assessment}: ${signals.join(" ")}`, insertable: false },
+    { id: "comparison.previous", label: "Өмнөх бүтэн өдрүүд", value: comparisonEvidence(comparisons.previous), insertable: false },
+    { id: "comparison.month", label: "Өмнөх сарын дууссан өдрүүд", value: comparisonEvidence(comparisons.month), insertable: false },
+    { id: "current.obligations", label: "Төлбөрийн үүрэг (үйлдвэрлэлтийн байдлаар)", value: bills === null ? "unavailable" : `${bills.length} listed unpaid obligations; known amounts total ${money(reserve, facts.currency)}. ${bills.some(b => b.amount === null) ? "Unconverted foreign bills excluded." : ""}`, insertable: false },
+    { id: "current.runway", label: "Бүртгэгдсэн төлбөрийн дараах одоогийн нисэх онгоцны буудлын тооцоо", value: current.runwayDays === null ? "unavailable" : `${current.runwayDays} days` },
+    { id: "savings.estimatedInterest", label: "Цаг хугацааны тооцоолсон нийт ногдох хүү", value: estimatedGrossInterest === null ? "unavailable" : money(estimatedGrossInterest, facts.currency) },
+    { id: "quality", label: "Хязгаарлалт", value: warnings.join(" "), insertable: false },
+    { id: "assessment", label: "Үнэлгээ", value: `${assessment}: ${signals.join(" ")}`, insertable: false },
     ...(facts.today ? metrics("today", "Today through cutoff (partial)", facts.today) : []),
   ];
   return facts;

@@ -6,8 +6,8 @@ import { notesStore } from "./lib/store";
 
 export const notesModule: LifeModule = {
   id: "notes",
-  title: "Notes",
-  description: "A little space for plans, lists, and things to remember.",
+  title: "Тэмдэглэл",
+  description: "Зорилго, жагсаалт, санах зүйлсийн багахан зай.",
   href: "/notes",
   icon: NotebookPen,
   accent: "amber",

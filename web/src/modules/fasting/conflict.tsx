@@ -38,7 +38,7 @@ export function FastingConflictDetails({
   );
   return (
     <div className="space-y-4 rounded-xl border border-border p-4 text-sm text-foreground">
-      <p className="font-medium">Compare the affected values</p>
+      <p className="font-medium">нөлөөлсөн үнэ цэнийг харьцуулах</p>
       <div className="grid gap-4 sm:grid-cols-2">
         {[
           ["This device", left],
@@ -53,28 +53,26 @@ export function FastingConflictDetails({
                 .slice(-5)
                 .map((s) => (
                   <div key={s.id} className="space-y-1 break-words">
-                    <p>Start: {s.startedAt}</p>
-                    <p>Goal: {plannedDurationLabel(s.plannedDurationSeconds)}</p>
+                    <p>Эхлэл: {s.startedAt}</p>
+                    <p>Зорилго: {plannedDurationLabel(s.plannedDurationSeconds)}</p>
                     <p>
-                      End: {s.endedAt ?? "Not recorded"}
-                      {s.deletedAt ? " · deleted" : ""}
+                      Эцэст: {s.endedAt ?? "Бичлэгдээгүй"}
+                      {s.deletedAt ? " · устгагдсан" : ""}
                     </p>
                     {s.note && (
-                      <p className="whitespace-pre-wrap">Note: {s.note}</p>
+                      <p className="whitespace-pre-wrap">Анхааруулга: {s.note}</p>
                     )}
-                    <p>{s.checkIns.length} check-ins</p>
+                    <p>{s.checkIns.length} явцын тэмдэглэл</p>
                   </div>
                 ))}
               {JSON.stringify(left.settings) !==
                 JSON.stringify(right.settings) && (
                 <p>
-                  Reminders: goal {d.settings.goalReminder ? "on" : "off"},
-                  checkpoints {d.settings.milestoneReminders ? "on" : "off"},
-                  check-ins {d.settings.checkInReminders ? "on" : "off"}. Quiet:{" "}
-                  {d.settings.quietStart}–{d.settings.quietEnd}. Default:{" "}
+                  Санамжуулалт: гол {d.settings.goalReminder ? "дээр" : "унтраах"}, хяналтын цэгүүд {d.settings.milestoneReminders ? "дээр" : "унтраах"}, бүртгэл {d.settings.checkInReminders ? "дээр" : "унтраах"}. Энх тайван:{" "}
+                  {d.settings.quietStart}–{d.settings.quietEnd}. Тодорхойлолт:{" "}
                   {d.settings.defaultDurationSeconds
                     ? durationLabel(d.settings.defaultDurationSeconds)
-                    : "not selected"}
+                    : "сонгосонгүй"}
                   .
                 </p>
               )}
@@ -84,9 +82,9 @@ export function FastingConflictDetails({
       </div>
       {session && (
         <div className="space-y-2 border-t border-border pt-4">
-          <p>You can record an ending while resolving synchronization.</p>
+          <p>Синхронизацыг шийдэх үед та төгсгөлөө бичдэг болно.</p>
           <label className="block">
-            Actual ending
+            Бодит төгсгөл
             <input
               className="mt-2 w-full rounded-lg bg-card p-3"
               type="datetime-local"
@@ -105,7 +103,7 @@ export function FastingConflictDetails({
                   Date.parse(endedAt) > now
                 )
                   throw new Error(
-                    "End must be after start and cannot be in the future.",
+                    "Эцэст нь эхлэхээс хойш байх ёстой бөгөөд ирээдүйд байж болохгүй.",
                   );
                 const current = fastingStore.get();
                 const change = {
@@ -130,17 +128,16 @@ export function FastingConflictDetails({
                 setError("");
               } catch (e) {
                 setError(
-                  e instanceof Error ? e.message : "Check the ending time.",
+                  e instanceof Error ? e.message : "Эцсийн цагийг шалгана уу.",
                 );
               }
             }}
           >
-            Record ending on this device
+            Энэ төхөөрөмж дээр бичлэг дуусах
           </button>
           {recorded && (
             <p role="status">
-              Ending recorded at {recorded}. After choosing a copy, apply this
-              ending to the same session if needed.
+              Төгсгөл нь: {recorded}. Хуулбар сонгосны дараа шаардлагатай бол энэ төгсгөлөө ижил сеанст хэрэглэнэ.
             </p>
           )}
           {error && (

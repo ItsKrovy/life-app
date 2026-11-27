@@ -30,15 +30,15 @@ export function WishManager({
   return (
     <div className="loan-manager">
       {paused && (
-        <p className="form-hint">Paused on home while a loan is due.</p>
+        <p className="form-hint">Зээлийн хугацаа дуусах үед гэртээ зогсоосон.</p>
       )}
 
       <p className="form-hint">
-        Check Priority for goals that matter most right now. Priority goals are tracked first.
+        Яг одоо хамгийн чухал зорилтуудыг нэн түрүүнд шалгаарай. Нэн түрүүнд зорилтуудыг дагаж мөрдөж байна.
       </p>
 
       {pending.length > 0 && (
-        <ul className="loan-list" aria-label="Wishlist goals">
+        <ul className="loan-list" aria-label="Авах жагсаалтын зорилтууд">
           {pending.map((wish) => {
             const advice = adviseWish(wish, { leftover, dailyPlan })
             const saved = leftover ?? 0
@@ -47,14 +47,14 @@ export function WishManager({
                 <div className="loan-item-main">
                   <strong>{wishLabel(wish)}</strong>
                   <span className="muted">
-                    {formatMoney(Math.max(0, saved), currency)} leftover of{' '}
+                    {formatMoney(Math.max(0, saved), currency)} үлдэгдэл{' '}
                     {formatMoney(wish.amount, currency)}
                     {advice.leftoverCovers
-                      ? ' · ready'
+                      ? ' · бэлэн байна'
                       : advice.daysToCover != null
                         ? ` · ~${pluralDays(advice.daysToCover)}`
                         : advice.stillNeeded > 0
-                          ? ` · ${formatMoney(advice.stillNeeded, currency)} more`
+                          ? ` · ${formatMoney(advice.stillNeeded, currency)} илүү`
                           : ''}
                   </span>
                 </div>
@@ -65,22 +65,22 @@ export function WishManager({
                     className="btn ghost"
                     disabled={markBought.isPending}
                     onClick={() => {
-                      if (confirm(`Mark ${wishLabel(wish)} as bought?`)) {
+                      if (confirm(`Марк ${wishLabel(wish)} худалдан авсан шиг?`)) {
                         void markBought.mutateAsync(wish.id).then(() => {
                           onMessage?.('Goal marked bought')
                         })
                       }
                     }}
                   >
-                    Mark bought
+                    Марк худалдан авсан
                   </button>
                   <button
                     type="button"
                     className="icon-btn danger"
-                    aria-label={`Delete ${wishLabel(wish)}`}
+                    aria-label={`Устгах ${wishLabel(wish)}`}
                     disabled={deleteWish.isPending}
                     onClick={() => {
-                      if (confirm(`Delete ${wishLabel(wish)}?`)) {
+                      if (confirm(`Устгах ${wishLabel(wish)}?`)) {
                         void deleteWish.mutateAsync(wish.id)
                       }
                     }}

@@ -72,48 +72,48 @@ test("Utility groups everyday tools, shares weather and fasting, and keeps modul
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
   await page.goto("/status");
-  const tabs = page.getByRole("navigation", { name: "Utility", exact: true });
-  await expect(tabs.getByRole("link")).toHaveText(["Heater", "Weather", "Fasting", "Korean", "Movies", "Notes"]);
-  await expect(tabs.getByRole("link", { name: "Heater" })).toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("heading", { name: "Electric heater schedule" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Finance status" })).toHaveCount(0);
+  const tabs = page.getByRole("navigation", { name: "Хэрэгслүүд", exact: true });
+  await expect(tabs.getByRole("link")).toHaveText(["Халаагуур", "Цаг агаар", "Мацаг", "Солонгос хэл", "Кино", "Тэмдэглэл"]);
+  await expect(tabs.getByRole("link", { name: "Халаагуур" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("heading", { name: "Халаагуурын хуваарь" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Санхүүгийн байдал" })).toHaveCount(0);
   const primary = page.getByRole("navigation", { name: "Primary", exact: true, includeHidden: true });
-  const mobile = page.getByRole("navigation", { name: "Mobile primary", exact: true, includeHidden: true });
+  const mobile = page.getByRole("navigation", { name: "Гар утасны үндсэн цэс", exact: true, includeHidden: true });
   for (const nav of [primary, mobile]) {
-    await expect(nav.locator(".v2-nav-link")).toHaveText(["Home", "Finance", "Utility"]);
-    await expect(nav.getByRole("link", { name: "Utility", exact: true, includeHidden: true })).toHaveAttribute("aria-current", "page");
+    await expect(nav.locator(".v2-nav-link")).toHaveText(["Нүүр", "Санхүү", "Үйлчилгээ"]);
+    await expect(nav.getByRole("link", { name: "Хэрэгслүүд", exact: true, includeHidden: true })).toHaveAttribute("aria-current", "page");
   }
   for (const width of [320, 1024, 1440]) {
     await page.setViewportSize({ width, height: 1000 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
   await page.screenshot({ path: test.info().outputPath("utility-heater.png"), fullPage: true });
-  const indicator = page.locator(".v2-statusbar").getByRole("link", { name: /Weather in Ulaanbaatar/ });
+  const indicator = page.locator(".v2-statusbar").getByRole("link", { name: /Цаг агаарын байдал Улаанбаатар/ });
   await expect(indicator).toHaveText("-12°C · Low -18°C");
   await expect(indicator).toHaveAccessibleName(/feels like -12°C, today’s low -18°C/);
   await indicator.hover();
   await expect(indicator).toHaveAttribute("title", /Feels like now: -12°C\nReported now: -7°C\nToday’s high: -2°C\nToday’s low: -18°C/);
   await indicator.click();
   await expect(page).toHaveURL(/\/status\/weather$/);
-  await expect(tabs.getByRole("link", { name: "Weather" })).toHaveAttribute("aria-current", "page");
-  const forecast = page.getByRole("region", { name: "Five-day forecast" });
+  await expect(tabs.getByRole("link", { name: "Цаг агаар" })).toHaveAttribute("aria-current", "page");
+  const forecast = page.getByRole("region", { name: "Таван өдрийн урьдчилсан мэдээ" });
   await expect(forecast.getByRole("listitem")).toHaveCount(5);
-  await expect(page.getByRole("region", { name: "Weather in Ulaanbaatar" })).toContainText("18 km/h");
+  await expect(page.getByRole("region", { name: "Цаг агаарын байдал Улаанбаатар" })).toContainText("18 км/цаг");
   expect(counts.weather).toBe(1);
   for (const width of [320, 390, 1024, 1440]) {
     await page.setViewportSize({ width, height: 1000 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.screenshot({ path: test.info().outputPath(`status-weather-${width}.png`), fullPage: true });
   }
-  await page.getByRole("button", { name: "Use light theme", exact: true }).click();
+  await page.getByRole("button", { name: "Гэрэлтэй горимд шилжих", exact: true }).click();
   await page.screenshot({ path: test.info().outputPath("status-weather-light.png"), fullPage: true });
-  await tabs.getByRole("link", { name: "Heater", exact: true }).click();
+  await tabs.getByRole("link", { name: "Халаагуур", exact: true }).click();
   await expect(page).toHaveURL(/\/status\/electric-heater-schedule$/);
-  await expect(page.getByRole("heading", { name: "Electric heater schedule" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Save schedule", exact: true })).toBeVisible();
-  await tabs.getByRole("link", { name: "Fasting", exact: true }).click();
-  const fasting = page.getByRole("region", { name: "Fasting status" });
-  await expect(fasting).toContainText("Fast in progress");
+  await expect(page.getByRole("heading", { name: "Халаагуурын хуваарь" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Хуваарь хадгалах", exact: true })).toBeVisible();
+  await tabs.getByRole("link", { name: "Мацаг", exact: true }).click();
+  const fasting = page.getByRole("region", { name: "Өндөр хоолны байдал" });
+  await expect(fasting).toContainText("Хурдан хөгжиж байна");
   await expect(fasting.getByRole("timer")).toHaveText("00:11:00");
   const reads = counts.reads;
   await page.clock.fastForward(15 * 60 * 1000);
@@ -121,9 +121,9 @@ test("Utility groups everyday tools, shares weather and fasting, and keeps modul
   expect(counts.reads).toBe(reads);
   expect(counts.writes).toBe(0);
 
-  await page.getByRole("link", { name: "Open Fasting", exact: true }).click();
+  await page.getByRole("link", { name: "Нээлттэй оройтон", exact: true }).click();
   await expect(page).toHaveURL(/\/fasting$/);
-  await expect(tabs.getByRole("link", { name: "Fasting", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(tabs.getByRole("link", { name: "Мацаг", exact: true })).toHaveAttribute("aria-current", "page");
   for (const [label, path, heading] of [
     ["Korean", "korean", "Your lesson, in one place."],
     ["Movies", "movies", "Movie Tracking"],
@@ -133,47 +133,47 @@ test("Utility groups everyday tools, shares weather and fasting, and keeps modul
     await expect(page).toHaveURL(new RegExp(`/${path}$`));
     await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
     await expect(tabs.getByRole("link", { name: label, exact: true })).toHaveAttribute("aria-current", "page");
-    await expect(mobile.getByRole("link", { name: "Utility", exact: true, includeHidden: true })).toHaveAttribute("aria-current", "page");
-    await expect(page.locator(".v2-breadcrumb")).toContainText("Utility");
+    await expect(mobile.getByRole("link", { name: "Хэрэгслүүд", exact: true, includeHidden: true })).toHaveAttribute("aria-current", "page");
+    await expect(page.locator(".v2-breadcrumb")).toContainText("Үйлчилгээ");
   }
-  await page.getByRole("link", { name: /Utility note/ }).click();
+  await page.getByRole("link", { name: /Үйлчилгээ note/ }).click();
   await expect(page).toHaveURL(/\/notes\/utility-note$/);
-  await expect(tabs.getByRole("link", { name: "Notes", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(tabs.getByRole("link", { name: "Тэмдэглэл", exact: true })).toHaveAttribute("aria-current", "page");
   await page.reload();
-  await expect(tabs.getByRole("link", { name: "Notes", exact: true })).toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("link", { name: "Back to notes", exact: true })).toBeVisible();
-  await tabs.getByRole("link", { name: "Heater", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Electric heater schedule" })).toBeVisible();
+  await expect(tabs.getByRole("link", { name: "Тэмдэглэл", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("link", { name: "тэмдэглэл рүү буцах", exact: true })).toBeVisible();
+  await tabs.getByRole("link", { name: "Халаагуур", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Халаагуурын хуваарь" })).toBeVisible();
   expect(counts.writes).toBe(0);
 
-  await primary.getByRole("link", { name: "Finance", exact: true }).hover();
-  const financeMenu = page.getByRole("navigation", { name: "Finance tabs", exact: true });
-  await expect(financeMenu.getByRole("link")).toHaveText(["Spend", "Saving", "Bill"]);
-  await financeMenu.getByRole("link", { name: "Spend", exact: true }).click();
+  await primary.getByRole("link", { name: "Санхүү", exact: true }).hover();
+  const financeMenu = page.getByRole("navigation", { name: "Санхүү tabs", exact: true });
+  await expect(financeMenu.getByRole("link")).toHaveText(["Зарлага", "Санах", "Төлбөр"]);
+  await financeMenu.getByRole("link", { name: "Зарлага", exact: true }).click();
   await expect(page).toHaveURL(/\/spend$/);
-  await expect(primary.getByRole("link", { name: "Finance", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(primary.getByRole("link", { name: "Санхүү", exact: true })).toHaveAttribute("aria-current", "page");
 
-  const utilityMenu = page.getByRole("navigation", { name: "Utility tabs", exact: true });
-  await primary.getByRole("link", { name: "Utility", exact: true }).focus();
-  await expect(utilityMenu.getByRole("link")).toHaveText(["Heater", "Weather", "Fasting", "Korean", "Movies", "Notes"]);
+  const utilityMenu = page.getByRole("navigation", { name: "Үйлчилгээ tabs", exact: true });
+  await primary.getByRole("link", { name: "Хэрэгслүүд", exact: true }).focus();
+  await expect(utilityMenu.getByRole("link")).toHaveText(["Халаагуур", "Цаг агаар", "Мацаг", "Солонгос хэл", "Кино", "Тэмдэглэл"]);
   await page.keyboard.press("Tab");
-  await expect(utilityMenu.getByRole("link", { name: "Heater", exact: true })).toBeFocused();
-  await primary.getByRole("link", { name: "Utility", exact: true }).hover();
-  await utilityMenu.getByRole("link", { name: "Notes", exact: true }).hover();
+  await expect(utilityMenu.getByRole("link", { name: "Халаагуур", exact: true })).toBeFocused();
+  await primary.getByRole("link", { name: "Хэрэгслүүд", exact: true }).hover();
+  await utilityMenu.getByRole("link", { name: "Тэмдэглэл", exact: true }).hover();
   await page.screenshot({ path: test.info().outputPath("utility-hover-menu.png"), fullPage: true });
-  await utilityMenu.getByRole("link", { name: "Notes", exact: true }).click();
+  await utilityMenu.getByRole("link", { name: "Тэмдэглэл", exact: true }).click();
   await expect(page).toHaveURL(/\/notes$/);
-  await expect(tabs.getByRole("link", { name: "Notes", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(tabs.getByRole("link", { name: "Тэмдэглэл", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(utilityMenu).toBeHidden();
-  await primary.getByRole("link", { name: "Utility", exact: true }).hover();
+  await primary.getByRole("link", { name: "Хэрэгслүүд", exact: true }).hover();
   await expect(utilityMenu).toBeVisible();
   await page.mouse.move(800, 100);
   await expect(utilityMenu).toBeHidden();
-  await primary.getByRole("link", { name: "Utility", exact: true }).focus();
+  await primary.getByRole("link", { name: "Хэрэгслүүд", exact: true }).focus();
   await expect(utilityMenu).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(utilityMenu).toBeHidden();
-  await expect(primary.getByRole("link", { name: "Utility", exact: true })).toBeFocused();
+  await expect(primary.getByRole("link", { name: "Хэрэгслүүд", exact: true })).toBeFocused();
   expect(errors).toEqual([]);
 });
 
@@ -185,16 +185,16 @@ test("weather handles first-load errors, preserves readings on failure, and reco
     await route.fulfill(fail ? { status: 429, json: { error: true } } : { json: weather });
   });
   await page.goto("/status/weather");
-  const status = page.getByRole("region", { name: "Weather in Ulaanbaatar" });
-  await expect(status).toContainText("Weather is unavailable.");
-  await expect(page.locator(".v2-statusbar")).toContainText("Weather unavailable");
+  const status = page.getByRole("region", { name: "Цаг агаарын байдал Улаанбаатар" });
+  await expect(status).toContainText("Цаг агаарын нөхцөл байдал бэлэн биш байна.");
+  await expect(page.locator(".v2-statusbar")).toContainText("Цаг агаарын нөхцөл байдал байхгүй");
   await expect(status).not.toContainText("0°C");
   fail = false;
-  await page.getByRole("button", { name: "Refresh weather" }).click();
+  await page.getByRole("button", { name: "Цаг агаарын шинэчлэл" }).click();
   await expect(status).toContainText("-7°C");
-  await expect(status).not.toContainText("Weather is unavailable.");
+  await expect(status).not.toContainText("Цаг агаарын нөхцөл байдал бэлэн биш байна.");
   fail = true;
-  await page.getByRole("button", { name: "Refresh weather" }).click();
+  await page.getByRole("button", { name: "Цаг агаарын шинэчлэл" }).click();
   await expect(status).toContainText("Showing the last reading");
   await expect(status).toContainText("-7°C");
   await expect(page.locator(".v2-statusbar")).toContainText("last reading");

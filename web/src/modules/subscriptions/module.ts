@@ -5,9 +5,9 @@ import { SubscriptionsWidget } from "./widget";
 import { subscriptionsStore } from "./lib/store";
 export const subscriptionsModule: LifeModule = {
   id: "subscriptions",
-  title: "Bills & subscriptions",
-  shortTitle: "Bills",
-  description: "Your recurring costs, under control.",
+  title: "Төлбөр, захиалга",
+  shortTitle: "Төлбөрүүд",
+  description: "Таны давтагдашгүй зардал хяналтад байна.",
   href: "/subscriptions",
   icon: CalendarClock,
   accent: "violet",

@@ -24,9 +24,9 @@ export function DefaultCatchBoundary({ error }: ErrorComponentProps) {
     <div className="flex min-h-[40vh] flex-col items-center justify-center gap-4 text-center">
       {moduleLoadFailed ? (
         <div className="max-w-md space-y-2 px-4">
-          <h1 className="text-xl font-semibold">This page couldn’t load</h1>
+          <h1 className="text-xl font-semibold">Хуудсыг ачаалж чадсангүй</h1>
           <p className="text-sm text-muted-foreground">
-            A required app file could not be loaded. Reload the app to try again with the latest version.
+            Аппын шаардлагатай файлыг ачаалж чадсангүй. Хуудсаа дахин ачаалж, шинэ хувилбараар оролдоно уу.
           </p>
         </div>
       ) : <ErrorComponent error={error} />}
@@ -39,11 +39,11 @@ export function DefaultCatchBoundary({ error }: ErrorComponentProps) {
             else void router.invalidate();
           }}
         >
-          {moduleLoadFailed ? "Reload app" : "Try again"}
+          {moduleLoadFailed ? "Дахин ачаалах" : "Дахин оролдох"}
         </Button>
         {isRoot ? (
           <Button asChild>
-            <Link to="/">Home</Link>
+            <Link to="/">Нүүр</Link>
           </Button>
         ) : (
           <Button
@@ -52,7 +52,7 @@ export function DefaultCatchBoundary({ error }: ErrorComponentProps) {
               window.history.back();
             }}
           >
-            Go back
+            Буцах
           </Button>
         )}
       </div>

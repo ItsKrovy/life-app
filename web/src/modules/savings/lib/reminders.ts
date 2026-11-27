@@ -48,7 +48,7 @@ export function pendingSavingsReminders(
       id: `reminder:interest:${month}`,
       kind: "interest",
       dueDate: format(addMonths(cursor, 1), "yyyy-MM-01"),
-      label: format(cursor, "MMMM yyyy"),
+      label: format(cursor, "yyyy 'оны' M-'р' 'сар'"),
       suggestedAmount: estimate.projectedNet ?? estimate.netAccrued ?? 0,
       earningMonth: month,
       estimatedGross: estimate.projectedGross ?? estimate.grossAccrued,
@@ -69,13 +69,13 @@ export function recordSavingsReminder(
   amount: number,
   date: string,
 ): PlannerSettings {
-  if (reminder.kind !== "interest") throw new Error("This reminder is no longer available.");
+  if (reminder.kind !== "interest") throw new Error("Энэ сануулга одоо ашиглагдахгүй байна.");
   if (
     !Number.isFinite(amount) ||
     amount > Number.MAX_SAFE_INTEGER / 100 ||
     amount < 0
   ) {
-    throw new Error("Enter a valid interest amount, including 0 if none was received.");
+    throw new Error("Хэрэв ямар ч ашиг аваагүй бол 0-ийг багтаасан хүчин төгөлдөр хүүгийн хэмжээг оруулна уу.");
   }
   const rounded = Math.round((amount + Number.EPSILON) * 100) / 100;
   const existing = settings.depositHistory.find((row) => row.sourceId === reminder.id);

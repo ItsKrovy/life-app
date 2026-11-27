@@ -59,7 +59,7 @@ function RootComponent() {
 function RootDocument({ children }: { children: ReactNode }) {
   return (
     <html
-      lang="en"
+      lang="mn"
       className="dark h-full antialiased"
       suppressHydrationWarning
     >

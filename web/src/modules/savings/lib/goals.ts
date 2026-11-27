@@ -134,10 +134,10 @@ export function savingsPlanRetirementDeadline(
   const timeRemaining = !asOfDate
     ? null
     : asOfDate === targetDate
-      ? "Due today"
+      ? "Өнөөдөр"
       : duration
-        ? `${formatCalendarDuration(duration)} remaining`
-        : "Deadline reached";
+        ? `${formatCalendarDuration(duration)} үлдсэн`
+        : "Зорилтот хугацаа өнгөрсөн";
   return { age: RETIREMENT_AGE, targetDate, timeRemaining };
 }
 
@@ -258,12 +258,12 @@ export function recordSavingsTransaction(
     amount === 0 ||
     Math.abs(transaction.amount) > MAX_SAVINGS_AMOUNT
   )
-    throw new Error("Check the account, date, and amount.");
+    throw new Error("Нягтлан бодох бүртгэл, өдөр, мөнгийг шалгана уу.");
   if (
     savingsMoney(savingsAccountBalance(account, goals.transactions) + amount) <
     0
   )
-    throw new Error("You cannot withdraw more than this account's balance.");
+    throw new Error("Та энэ дансны үлдэгдлээс илүү мөнгө гаргаж чадахгүй.");
   return {
     ...goals,
     transactions: [
@@ -296,7 +296,7 @@ export function savingsPlanBudget(
 
 export function validatePlanRequest(raw: unknown): SavingsPlanRequest {
   if (!raw || typeof raw !== "object")
-    throw new Error("Your spending cycle is unavailable.");
+    throw new Error("Таны зарцуулалтын цикл ашиглагдахгүй байна.");
   const data = raw as SavingsPlanRequest;
   if (
     !validId(data.cycleId) ||
@@ -304,11 +304,11 @@ export function validatePlanRequest(raw: unknown): SavingsPlanRequest {
     !isSavingsDate(data.endDate) ||
     data.endDate < data.startDate
   )
-    throw new Error("Start a current spending cycle first.");
+    throw new Error("Одоогийн зарцуулалтын мөчлөгийг эхлүүлнэ үү.");
   if (data.asOfDate !== undefined && !isSavingsDate(data.asOfDate))
-    throw new Error("Your recommendation date is invalid.");
+    throw new Error("Таны зөвлөмжийн өдөр хүчингүй байна.");
   if (data.income !== null && !isSavingsAmount(data.income))
-    throw new Error("Your saved income is invalid.");
+    throw new Error("Хадгалсан орлогын дүн буруу байна.");
   for (const key of [
     "availableCash",
     "commitments",
@@ -316,7 +316,7 @@ export function validatePlanRequest(raw: unknown): SavingsPlanRequest {
     "buffer",
   ] as const) {
     if (!isSavingsAmount(data[key]))
-      throw new Error("Your saved budget amounts are invalid.");
+      throw new Error("Таны хадгаламжтай төсвийн хэмжээ хүчин төгөлдөр бус байна.");
   }
   if (
     !Array.isArray(data.accounts) ||
@@ -324,7 +324,7 @@ export function validatePlanRequest(raw: unknown): SavingsPlanRequest {
     data.accounts.length > 50 ||
     new Set(data.accounts.map((a) => a?.id)).size !== data.accounts.length
   )
-    throw new Error("The savings planner supports up to fifty accounts.");
+    throw new Error("Хадгаламжийн төлөвлөх систем нь таван хүртэлх дансыг дэмждэг.");
   for (const a of data.accounts) {
     if (
       !a ||
@@ -337,7 +337,7 @@ export function validatePlanRequest(raw: unknown): SavingsPlanRequest {
       !["high", "medium", "low"].includes(a.priority) ||
       (a.targetDate !== null && !isSavingsDate(a.targetDate))
     )
-      throw new Error("Check your savings account details.");
+      throw new Error("Хадгаламжийн дансныхаа мэдээллийг шалгана уу.");
   }
   // Only aggregate planning fields reach the AI; account numbers and notes stay out.
   return {
@@ -366,7 +366,7 @@ export function validateSavingsAllocations(
   input: SavingsPlanRequest,
 ): { summary: string; allocations: SavingsAllocation[] } {
   if (!raw || typeof raw !== "object")
-    throw new Error("The recommendation was incomplete. Please retry.");
+    throw new Error("Зөвлөмж бүрэн биш байсан. Зүгээр дахин туршаарай.");
   const data = raw as { summary: string; allocations: SavingsAllocation[] };
   if (
     typeof data.summary !== "string" ||
@@ -375,7 +375,7 @@ export function validateSavingsAllocations(
     !Array.isArray(data.allocations) ||
     data.allocations.length !== input.accounts.length
   )
-    throw new Error("The recommendation was incomplete. Please retry.");
+    throw new Error("Зөвлөмж бүрэн биш байсан. Зүгээр дахин туршаарай.");
   const seen = new Set<string>();
   let totalCents = 0;
   for (const row of data.allocations) {
@@ -392,14 +392,14 @@ export function validateSavingsAllocations(
         Math.round(row.amount * 100) > Math.round(account.remaining * 100))
     )
       throw new Error(
-        "The recommendation has invalid account amounts. Please retry.",
+        "Зөвлөмж нь хүчин төгөлдөр бус дансны хэмжээтэй байна. Дахин туршаарай.",
       );
     totalCents += Math.round(row.amount * 100);
     seen.add(row.accountId);
   }
   if (totalCents > Math.round(savingsPlanBudget(input) * 100))
     throw new Error(
-      "The recommendation exceeds your available savings budget. Please retry.",
+      "Зөвлөмж нь таны хадгаламжийн төсвөөс хэтэрсэн байна. Дахин туршаарай.",
     );
   return {
     summary: data.summary,

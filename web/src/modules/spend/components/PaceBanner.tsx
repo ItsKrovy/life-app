@@ -58,8 +58,8 @@ function resolvePace(props: {
     return {
       tone: "neutral",
       icon: <Target size={22} />,
-      title: "No survive-on budget yet",
-      sub: "Set a current balance + end date, or a default daily amount.",
+      title: "Өдрийн төсөв тохируулаагүй",
+      sub: "Одоогийн үлдэгдэл, дуусах огноо эсвэл өдрийн тогтмол төсөв оруулна уу.",
     };
   }
 
@@ -67,8 +67,8 @@ function resolvePace(props: {
     return {
       tone: "neutral",
       icon: <PauseCircle size={22} />,
-      title: "Recovery warnings paused",
-      sub: "End date has passed. Set a new current balance and end date.",
+      title: "Төсвийн анхааруулга түр зогссон",
+      sub: "Мөчлөг дууссан. Шинэ үлдэгдэл, дуусах огноо оруулна уу.",
     };
   }
 
@@ -76,8 +76,8 @@ function resolvePace(props: {
     return {
       tone: "bad",
       icon: <AlertTriangle size={22} />,
-      title: "Spending budget depleted",
-      sub: "Update your budget in Settings when more money arrives.",
+      title: "Зарлагын төсөв дууссан",
+      sub: "Дахин орлого орсны дараа төсвөө Тохиргооноос шинэчилнэ үү.",
     };
   }
 
@@ -100,29 +100,8 @@ function resolvePace(props: {
     return {
       tone: "warn",
       icon: <HeartPulse size={22} />,
-      title: "You spent over the survive-on budget, but quieter days cover it",
-      sub: (
-        <>
-          Today is {formatMoney(todaySpend - dailyLimit, currency)} over the{" "}
-          {formatMoney(dailyLimit, currency)} cap
-          {priorDays > 0 ? (
-            <>
-              , but you spent little or nothing across the previous{" "}
-              {pluralDays(priorDays)}
-            </>
-          ) : null}
-          . Average is still{" "}
-          {formatMoney(
-            windowDays > 0 ? windowSpent / windowDays : todaySpend,
-            currency,
-          )}
-          /day
-          {leftover > 0 ? (
-            <> · {formatMoney(leftover, currency)} leftover</>
-          ) : null}
-          .
-        </>
-      ),
+      title: "Өнөөдрийн хэтрэлтийг өмнөх өдрүүдийн илүүдэл нөхөж байна",
+      sub: `Өнөөдөр ${formatMoney(dailyLimit, currency)}-ийн төсвөөс ${formatMoney(todaySpend - dailyLimit, currency)}-өөр хэтэрсэн.${priorDays > 0 ? ` Өмнөх ${priorDays} хоногт бага зарцуулсан тул дундаж нь` : " Дундаж нь"} өдөрт ${formatMoney(windowDays > 0 ? windowSpent / windowDays : todaySpend, currency)}.${leftover > 0 ? ` Илүүдэл ${formatMoney(leftover, currency)}.` : ""}`,
     };
   }
 
@@ -131,32 +110,19 @@ function resolvePace(props: {
     return {
       tone: overToday ? "bad" : "warn",
       icon: overToday ? <AlertTriangle size={22} /> : <HeartPulse size={22} />,
-      title: cashLimited ? (
+      title: (
         <>
-          Need <strong>{pluralDays(overallRecover)}</strong> at {formatMoney(0, currency)} to cover the remaining plan
-        </>
-      ) : (
-        <>
-          Average is {formatMoney(window.average, currency)}/day — need{" "}
-          <strong>{pluralDays(overallRecover)}</strong> at {formatMoney(0, currency)} to recover
+          {cashLimited ? "Үлдсэн өдрүүдийн төсвийг хангахад" : `Дундаж ${formatMoney(window.average, currency)}/өдөр · Төсвөө нөхөхөд`}{" "}
+          <strong>{pluralDays(overallRecover)}</strong> {formatMoney(0, currency)} зарцуулах шаардлагатай
         </>
       ),
       sub: (
         <>
-          {cashLimited ? (
-            <>
-              Cash is {formatMoney(window.cashDeficit, currency)} short of funding future days at the{" "}
-              {formatMoney(window.dailyPlan, currency)}/day plan. Assumes no further spending; waiting does not add money.
-            </>
-          ) : (
-            <>
-              {formatMoney(windowSpent, currency)} over {pluralDays(windowDays)} ·{" "}
-              {formatMoney(window.deficit, currency)} above the{" "}
-              {formatMoney(window.dailyPlan, currency)}/day plan. Assumes no further spending.
-            </>
-          )}
+          {cashLimited
+            ? `Өдөрт ${formatMoney(window.dailyPlan, currency)} зарцуулах төлөвлөгөөг хангахад ${formatMoney(window.cashDeficit, currency)} дутуу. Тооцоонд нэмэлт зарлага ороогүй. Хүлээснээр үлдэгдэл нэмэгдэхгүй.`
+            : `${windowDays} хоногт ${formatMoney(windowSpent, currency)} зарцуулсан. Энэ нь ${formatMoney(window.dailyPlan, currency)}/өдрийн төсвөөс ${formatMoney(window.deficit, currency)}-өөр их. Тооцоонд нэмэлт зарлага ороогүй.`}
           {daysLeft !== undefined && overallRecover >= daysLeft
-            ? " Recovery extends beyond this balance window."
+            ? " Төсвөө нөхөх хугацаа энэ мөчлөгөөс хэтэрнэ."
             : null}
         </>
       ),
@@ -168,21 +134,15 @@ function resolvePace(props: {
     return {
       tone: overToday ? "warn" : "good",
       icon: overToday ? <HeartPulse size={22} /> : <CheckCircle2 size={22} />,
-      title: `You're averaging ${formatMoney(window.average, currency)}/day`,
-      sub: (
-        <>
-          {formatMoney(headroom, currency)} under{" "}
-          {formatMoney(window.dailyPlan, currency)}/day plan over {pluralDays(windowDays)}.
-          {overToday ? <> Today is {formatMoney(todaySpend - dailyLimit, currency)} above the live survive-on budget.</> : null}
-        </>
-      ),
+      title: `Өдрийн дундаж зарлага ${formatMoney(window.average, currency)}`,
+      sub: `${windowDays} хоногийн дундаж зарлага ${formatMoney(window.dailyPlan, currency)}/өдрийн төсвөөс ${formatMoney(headroom, currency)}-өөр бага.${overToday ? ` Өнөөдрийн зарлага төсвөөс ${formatMoney(todaySpend - dailyLimit, currency)}-өөр хэтэрсэн.` : ""}`,
     };
   }
 
   return {
     tone: "neutral",
     icon: <Target size={22} />,
-    title: `Survive on: ${formatMoney(dailyLimit, currency)}`,
+    title: `Амьдрах: ${formatMoney(dailyLimit, currency)}`,
     sub: "",
   };
 }
@@ -239,7 +199,7 @@ export function PaceBanner({
             className="btn secondary pace-banner-action"
             onClick={onResetWindow}
           >
-            Reset from remaining
+            үлдсэнээс сэргээх
           </button>
         ) : null}
       </div>

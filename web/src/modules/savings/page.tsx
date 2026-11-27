@@ -30,7 +30,7 @@ export function SavingsPage({ segments }: ModulePageProps) {
   }
 
   if (!state.hydrated) {
-    return <DataLoading label="Loading your planner…" layout="dashboard" />;
+    return <DataLoading label="Зохицуулагчаа ачаалах…" layout="dashboard" />;
   }
 
   return (
@@ -38,20 +38,20 @@ export function SavingsPage({ segments }: ModulePageProps) {
       <header className="life-page-header">
         <div>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight">
-            {retirement ? "Retirement planner" : "Savings"}
+            {retirement ? "Тэтгэврийн төлөвлөх" : "Хадгаламж"}
           </h1>
         </div>
         <div className="flex flex-wrap gap-2">
           {retirement && (
             <Button asChild variant="outline">
               <Link to="/$module" params={{ module: "savings" }}>
-                <ArrowLeft aria-hidden="true" />Back to savings accounts
+                <ArrowLeft aria-hidden="true" />Хадгаламжийн дансанд буцах
               </Link>
             </Button>
           )}
           <Button asChild variant="outline">
             <Link to="/$module/$" params={{ module: "ai", _splat: "savings" }}>
-              <Sparkles aria-hidden="true" />AI Savings
+              <Sparkles aria-hidden="true" />AI хэмнэлт
             </Link>
           </Button>
         </div>
@@ -93,16 +93,16 @@ function RetirementPlanner({
       <Tabs value={tab} onValueChange={setTab} className="relative w-full">
         <TabsList className="flex w-full justify-start overflow-x-auto sm:w-auto">
           <TabsTrigger value="overview" className="flex-1 sm:flex-none">
-            Overview
+            Тойм
           </TabsTrigger>
           <TabsTrigger value="foresee" className="flex-1 sm:flex-none">
-            Forecast
+            Урьдчилсан мэдээ
           </TabsTrigger>
           <TabsTrigger value="controls" className="flex-1 sm:flex-none">
-            Setup
+            Тохиргоо
           </TabsTrigger>
-          <TabsTrigger value="play">Playground</TabsTrigger>
-          <TabsTrigger value="files">Files</TabsTrigger>
+          <TabsTrigger value="play">Тоглоомын талбай</TabsTrigger>
+          <TabsTrigger value="files">Файл</TabsTrigger>
         </TabsList>
         {/* Keep the chart measurable for image and PDF exports in Files. */}
         <TabsContent
@@ -148,11 +148,11 @@ function RetirementPlanner({
 
       <p className="pb-6 text-center text-[11px] text-muted-foreground">
         {state.settings.monthlyRate > 0
-          ? `${state.settings.productName} · ${state.settings.termMonths}-month term · ${state.settings.monthlyRate}% / mo compound`
+          ? `${state.settings.productName} · ${state.settings.termMonths}-сарын хугацаа · ${state.settings.monthlyRate}% / мо нэгдэл`
           : state.settings.termMonths > 0
-            ? `${state.settings.productName} · ${state.settings.termMonths}-month term · interest at maturity`
-            : "Daily compound · monthly credit"}{" "}
-        after {state.settings.taxRate}% interest tax
+            ? `${state.settings.productName} · ${state.settings.termMonths}-сарын хугацаа · хугацааны хүү`
+            : "Өдөр тутмын нэгдмэл · сар бүр олгодог"}{" "}
+        дараа {state.settings.taxRate}%-ийн хүүгийн татвар
       </p>
     </>
   );
@@ -174,7 +174,7 @@ function RetirementNameEditor({ name }: { name: string }) {
         setDraft(undefined);
       }}
     >
-      <Label htmlFor="retirement-account-name">Savings account name</Label>
+      <Label htmlFor="retirement-account-name">Хадгаламжийн дансны нэр</Label>
       <div className="flex gap-2">
         <Input
           id="retirement-account-name"
@@ -188,7 +188,7 @@ function RetirementNameEditor({ name }: { name: string }) {
           variant="outline"
           disabled={!nextName || nextName === name}
         >
-          Save name
+          Нэрээ хадгалах
         </Button>
       </div>
     </form>

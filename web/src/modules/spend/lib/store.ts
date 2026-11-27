@@ -8,7 +8,7 @@ export { SPEND_BLOB_PATH };
 
 export const spendStore = createModuleStore<AppData>({
   id: "spend",
-  title: "Spend",
+  title: "Зарлага",
   blobPath: SPEND_BLOB_PATH,
   localKey: "life:spend-v1",
   defaultValue: createDefaultAppData,

@@ -85,17 +85,17 @@ export function MonthlySavingsPlan({ state }: { state: PlannerState }) {
       ) : (
         <Card>
           <CardHeader>
-            <CardTitle>Plan your next payday</CardTitle>
+            <CardTitle>Дараагийн цалингийнхаа өдрийг төлөвлө</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4 text-sm">
             <p className="text-muted-foreground">
               {spend.settings.currency === "MNT"
-                ? "Start a spending cycle to get a recommendation for the cash you have now."
-                : "Savings accounts and recommendations are in MNT."}
+                ? "Одоо байгаа бэлэн мөнгөнийхээ талаар зөвлөгөө авахын тулд зарцуулалтын цикл эхлүүлнэ үү."
+                : "Хадгаламжийн данс болон зөвлөмж MNT хэлбэрээр байна."}
             </p>
             <Button asChild variant="outline">
               <Link to="/$module/$" params={{ module: "spend", _splat: "settings" }}>
-                Open Spend settings
+                Хэрэглэх тохиргоог нээх
               </Link>
             </Button>
           </CardContent>
@@ -106,7 +106,7 @@ export function MonthlySavingsPlan({ state }: { state: PlannerState }) {
       )}
       {previous.length > 0 && (
         <details className="space-y-3 rounded-xl border p-4">
-          <summary className="cursor-pointer font-medium">Past cycles</summary>
+          <summary className="cursor-pointer font-medium">Өнгөрсөн циклүүд</summary>
           {previous.map((plan) => (
             <CyclePlanCard key={plan.id} period={plan} plan={plan} accountNumbers={accountNumbers} />
           ))}
@@ -135,11 +135,11 @@ async function prepareRecommendation(futureSalary?: number, cycleId?: string) {
 
   const basis = readBasis();
   if (cycleId && basis.input.plan.cycleId !== cycleId)
-    throw new Error("The active cycle changed. Try again.");
+    throw new Error("Үйл ажиллагааны мөч өөрчлөгдсөн. Дахин туршаарай.");
   const result = await requestSavingsRecommendation({ data: basis.input });
   if (!result.ok) throw new Error(result.error);
   if (!sameJson(basis, readBasis()))
-    throw new Error("Your finances changed. Get a fresh recommendation.");
+    throw new Error("Таны санхүү өөрчлөгдсөн. Шинэ зөвлөгөө аваарай.");
 
   return { recommendation: withRetirementImpact(result.recommendation, basis), basis, readBasis };
 }
@@ -156,7 +156,7 @@ function useRecommendation() {
     try {
       setDraft(await prepareRecommendation(futureSalary, cycleId));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not prepare your plan.");
+      setError(cause instanceof Error ? cause.message : "Таны төлөвлөгөөг бэлтгэж чадаагүй.");
     } finally {
       setPending(false);
     }
@@ -183,7 +183,7 @@ function CurrentPlan({
     setError("");
     try {
       if (!sameJson(draft.basis, draft.readBasis()))
-        throw new Error("Your finances changed. Get a fresh recommendation before saving.");
+        throw new Error("Таны санхүү өөрчлөгдсөн. Хадгалахын өмнө шинэ зөвлөмж аваарай.");
       const result = draft.recommendation;
       const content = validateSavingsAllocations(result, result);
       const plan: SavingsPlan = {
@@ -199,7 +199,7 @@ function CurrentPlan({
       }));
       setDraft(undefined);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not save your plan.");
+      setError(cause instanceof Error ? cause.message : "Таны төлөвлөгөөг хадгалж чадаагүй.");
     }
   }
 
@@ -213,8 +213,8 @@ function CurrentPlan({
           variant="ghost"
           size="icon"
           className={planActionClassName}
-          aria-label={pending ? "Preparing plan…" : "Get AI recommendation"}
-          title={pending ? "Preparing plan…" : "Get AI recommendation"}
+          aria-label={pending ? "Засвар бэлтгэж байна…" : "AI-ийн зөвлөмжийг аваарай"}
+          title={pending ? "Засвар бэлтгэж байна…" : "AI-ийн зөвлөмжийг аваарай"}
           onClick={() => void generate(undefined, cycle.id)}
           disabled={loading || pending}
         >
@@ -228,7 +228,7 @@ function CurrentPlan({
           {draft && (
             <div className="space-y-3 border-y py-4" aria-live="polite">
               <Recommendation plan={draft.recommendation} accountNumbers={accountNumbers} />
-              <Button onClick={save}>Save plan</Button>
+              <Button onClick={save}>Зорилго хадгалах</Button>
             </div>
           )}
         </CardContent>
@@ -260,11 +260,11 @@ function FutureSalary({ loading, accountNumbers }: { loading: boolean; accountNu
     const plan = draft.recommendation;
     try {
       if (!sameJson(draft.basis, draft.readBasis()))
-        throw new Error("Your finances changed. Get a fresh recommendation before saving.");
+        throw new Error("Таны санхүү өөрчлөгдсөн. Хадгалахын өмнө шинэ зөвлөмж аваарай.");
       window.localStorage.setItem(FUTURE_SALARY_PLAN_KEY, JSON.stringify(plan));
     } catch (cause) {
       setError(cause instanceof DOMException || !(cause instanceof Error)
-        ? "Could not save the plan. Browser storage is unavailable or full."
+        ? "Зорилго хадгалах боломжгүй болсон. Шилжлэгчийн хадгаламж ашиглагдахгүй эсвэл дүүрсэн."
         : cause.message);
       return;
     }
@@ -280,14 +280,14 @@ function FutureSalary({ loading, accountNumbers }: { loading: boolean; accountNu
       <Card role="region" aria-labelledby="future-salary-plan-title">
         <CardHeader>
           <div className="flex items-center justify-between gap-3">
-            <CardTitle id="future-salary-plan-title">Future salary plan</CardTitle>
+            <CardTitle id="future-salary-plan-title">Ирээдүйн цалингийн төлөвлөгөө</CardTitle>
             <DialogTrigger asChild>
               <Button
                 variant="ghost"
                 size="icon"
                 className={planActionClassName}
-                aria-label="Plan with a future salary"
-                title="Plan with a future salary"
+                aria-label="Ирээдүйн цалинтай төлөвлөгөө"
+                title="Ирээдүйн цалинтай төлөвлөгөө"
               >
                 <Sparkles aria-hidden="true" />
               </Button>
@@ -296,9 +296,9 @@ function FutureSalary({ loading, accountNumbers }: { loading: boolean; accountNu
           {savedPlan && (
             <>
               <p className="text-sm text-muted-foreground">
-                {savedPlan.startDate} through {savedPlan.endDate} · Saved in this browser
+                {savedPlan.startDate} дамжуулан {savedPlan.endDate} · Энэ хөтөчд хадгалагдсан
               </p>
-              <p className="text-sm">Expected take-home salary {money(savedPlan.availableCash)}</p>
+              <p className="text-sm">Гэртээ авч явах хүлээгдэж буй цалин {money(savedPlan.availableCash)}</p>
             </>
           )}
         </CardHeader>
@@ -310,8 +310,8 @@ function FutureSalary({ loading, accountNumbers }: { loading: boolean; accountNu
       </Card>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Plan with a future salary</DialogTitle>
-          <DialogDescription>Preview how to split your next paycheck.</DialogDescription>
+          <DialogTitle>Ирээдүйн цалинтай төлөвлөгөө</DialogTitle>
+          <DialogDescription>Дараагийн цалингаа хэрхэн хуваах талаар урьдчилан үзнэ үү.</DialogDescription>
         </DialogHeader>
         <form
           className="space-y-3"
@@ -322,7 +322,7 @@ function FutureSalary({ loading, accountNumbers }: { loading: boolean; accountNu
           }}
         >
           <div className="space-y-2">
-            <Label htmlFor="future-take-home">Expected take-home salary (MNT)</Label>
+            <Label htmlFor="future-take-home">Гэртээ авчрах цалин (MNT)</Label>
             <Input
               id="future-take-home"
               type="number"
@@ -343,16 +343,16 @@ function FutureSalary({ loading, accountNumbers }: { loading: boolean; accountNu
           </div>
           <Button type="submit" disabled={loading || pending}>
             <Sparkles className="size-4" />
-            {pending ? "Preparing plan…" : "Get future AI recommendation"}
+            {pending ? "Засвар бэлтгэж байна…" : "Ирээдүйн AI зөвлөмжийг авна уу"}
           </Button>
         </form>
         {draft && (
           <div className="space-y-3 border-t pt-4" aria-live="polite">
             <p className="text-muted-foreground">
-              {draft.recommendation.startDate} through {draft.recommendation.endDate}
+              {draft.recommendation.startDate} дамжуулан {draft.recommendation.endDate}
             </p>
             <Recommendation plan={draft.recommendation} accountNumbers={accountNumbers} />
-            <Button onClick={save}>Save in this browser</Button>
+            <Button onClick={save}>Энэ хөтөчд хадгалах</Button>
           </div>
         )}
         {error && <PlanError error={error} />}
@@ -378,9 +378,9 @@ function Recommendation({ plan, accountNumbers }: {
   const total = transferTotal(plan);
   return (
     <>
-      <h3 className="font-semibold">{money(total)} in suggested transfers</h3>
+      <h3 className="font-semibold">{money(total)} санал болгосон шилжүүлэлтээр</h3>
       <p className="text-sm text-muted-foreground">
-        {money(plan.availableCash - total)} left from your available cash
+        {money(plan.availableCash - total)} бэлэн мөнгөөрөө үлдсэн
       </p>
       <TransferList plan={plan} accountNumbers={accountNumbers} />
     </>
@@ -418,7 +418,7 @@ function TransferList({ plan, accountNumbers }: {
               </div>
               {row.accountId === RETIREMENT_ACCOUNT_ID && retirementDeadline && (
                 <p className="text-muted-foreground">
-                  Deadline at age {retirementDeadline.age} ·{" "}
+                  Насандаа эцсийн хугацаа {retirementDeadline.age} ·{" "}
                   <time dateTime={retirementDeadline.targetDate}>{retirementDeadline.targetDate}</time>
                   {retirementDeadline.timeRemaining && ` · ${retirementDeadline.timeRemaining}`}
                 </p>
@@ -426,9 +426,9 @@ function TransferList({ plan, accountNumbers }: {
               <p className="break-words text-muted-foreground">{row.reason}</p>
               {row.accountId === RETIREMENT_ACCOUNT_ID && retirementDeadline && retirementImpact && (
                 <p className="mt-1 text-muted-foreground">
-                  Projected at age {retirementDeadline.age} with this transfer{" "}
+                  Насанд тооцоолсон {retirementDeadline.age} энэ шилжүүлэлтээр{" "}
                   <strong className="text-foreground">{money(retirementImpact.balanceWithTransfer)}</strong>
-                  {" "}({money(savingsMoney(retirementImpact.balanceWithTransfer - retirementImpact.balanceWithoutTransfer))} more).
+                  {" "}({money(savingsMoney(retirementImpact.balanceWithTransfer - retirementImpact.balanceWithoutTransfer))} илүү).
                 </p>
               )}
             </li>
@@ -450,12 +450,12 @@ function CyclePlanCard({ period, plan, accountNumbers, action, children }: {
     <Card>
       <CardHeader>
         <div className="flex items-center justify-between gap-3">
-          <CardTitle>{plan ? `${money(transferTotal(plan))} planned` : "Plan this cycle"}</CardTitle>
+          <CardTitle>{plan ? `${money(transferTotal(plan))} төлөвлөсөн` : "Энэ мөчлөгийг төлөвлө"}</CardTitle>
           {action}
         </div>
         <p className="text-sm text-muted-foreground">
-          {period.startDate} through {period.endDate}
-          {plan && (plan.source === "ai" ? " · AI recommendation" : " · Manual plan")}
+          {period.startDate} дамжуулан {period.endDate}
+          {plan && (plan.source === "ai" ? " · ШУА-ийн зөвлөмж" : " · Гар төлөвлөгөө")}
         </p>
       </CardHeader>
       {children}
@@ -463,7 +463,7 @@ function CyclePlanCard({ period, plan, accountNumbers, action, children }: {
         <CardContent className="space-y-3 text-sm">
           <TransferList plan={plan} accountNumbers={accountNumbers} />
           <p className="text-muted-foreground">
-            Transfer at your bank, then record deposits in Savings to update your balances.
+            Банкдаа шилжүүлээд, дараа нь хадгаламждаа шинэчлэхийн тулд Хадгаламжид хадгаламж бүртгэнэ.
           </p>
         </CardContent>
       )}

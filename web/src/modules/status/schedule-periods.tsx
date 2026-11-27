@@ -4,7 +4,7 @@ import { defaultSchedule, heaterDayStart, heaterDaySummary, type HeaterSchedule 
 function duration(minutes: number) {
   const rounded = Math.round(minutes);
   const hours = Math.floor(rounded / 60), remaining = rounded % 60;
-  return hours ? `${hours}h${remaining ? ` ${remaining}min` : ""}` : `${remaining}min`;
+  return hours ? `${hours} цаг${remaining ? ` ${remaining} мин` : ""}` : `${remaining} мин`;
 }
 
 function time(minutes: number) {
@@ -28,9 +28,9 @@ function PeriodProgress({ start, end, current, label }: { start: number; end: nu
   const remaining = duration(Math.ceil(total - elapsed));
   return <div className="basis-full space-y-2">
     <div className="flex items-center justify-between gap-3 text-xs font-medium text-emerald-400">
-      <span>Right now</span><span className="tabular-nums">{remaining} left</span>
+      <span>Яг одоо</span><span className="tabular-nums">{remaining} үлдсэн</span>
     </div>
-    <div role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(percent)} aria-valuetext={`${Math.round(percent)}% elapsed, ${remaining} left`} className="h-2 overflow-hidden rounded-full bg-emerald-500/15">
+    <div role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(percent)} aria-valuetext={`${Math.round(percent)}% өнгөрсөн, ${remaining} үлдсэн`} className="h-2 overflow-hidden rounded-full bg-emerald-500/15">
       <div className="h-full rounded-full bg-emerald-500 transition-[width] duration-700 motion-reduce:transition-none" style={{ width: `${percent}%` }} />
     </div>
   </div>;
@@ -58,7 +58,7 @@ export function DailySchedulePeriods({ periods, now, live, onChange }: {
     }));
   }, [periods]);
   const current = live && now !== null ? (now - heaterDayStart(now)) / 60000 : null;
-  return <ol aria-label="Daily heater schedule" className="space-y-3">
+  return <ol aria-label="Халаагуурын өдрийн хуваарь" className="space-y-3">
     {periods.map((period, index) => {
       const start = minuteOf(period.start), end = minuteOf(period.end);
       const valid = Number.isFinite(start) && Number.isFinite(end) && start !== end;
@@ -68,21 +68,21 @@ export function DailySchedulePeriods({ periods, now, live, onChange }: {
       return <li key={index} className="space-y-3">
         <div aria-current={active ? "time" : undefined} className={`space-y-3 rounded-xl border p-3 ${active ? activeClass : ""}`}>
           <div className="flex flex-wrap items-center gap-2 text-sm">
-            <span className="font-semibold text-amber-600 dark:text-amber-400">ON</span>
-            {valid && <span className="text-muted-foreground tabular-nums">{duration((end - start + 1440) % 1440)}{end < start ? " · overnight" : ""}</span>}
-            <button type="button" className="ml-auto px-2 py-2 text-sm" aria-label={`Remove range ${index + 1}`} onClick={() => onChange(periods.filter((_, i) => i !== index))}>Remove</button>
+            <span className="font-semibold text-amber-600 dark:text-amber-400">Асаах</span>
+            {valid && <span className="text-muted-foreground tabular-nums">{duration((end - start + 1440) % 1440)}{end < start ? " · шөнөжин" : ""}</span>}
+            <button type="button" className="ml-auto px-2 py-2 text-sm" aria-label={`Цагийн муж хасах ${index + 1}`} onClick={() => onChange(periods.filter((_, i) => i !== index))}>Хасах</button>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <label className="min-w-0">ON<input aria-label={`Range ${index + 1} ON time`} className="heater-input" type="time" required value={period.start} onChange={e => onChange(periods.map((p, i) => i === index ? { ...p, start: e.target.value } : p))} /></label>
-            <label className="min-w-0">OFF<input aria-label={`Range ${index + 1} OFF time`} className="heater-input" type="time" required value={period.end} onChange={e => onChange(periods.map((p, i) => i === index ? { ...p, end: e.target.value } : p))} /></label>
+            <label className="min-w-0">Асаах<input aria-label={`${index + 1}-р мужийн асаах цаг`} className="heater-input" type="time" required value={period.start} onChange={e => onChange(periods.map((p, i) => i === index ? { ...p, start: e.target.value } : p))} /></label>
+            <label className="min-w-0">Унтраах<input aria-label={`${index + 1}-р мужийн унтраах цаг`} className="heater-input" type="time" required value={period.end} onChange={e => onChange(periods.map((p, i) => i === index ? { ...p, end: e.target.value } : p))} /></label>
           </div>
-          {active && current !== null && <PeriodProgress start={start} end={end} current={current} label="Current ON period" />}
+          {active && current !== null && <PeriodProgress start={start} end={end} current={current} label="Халаагуур асах хугацаа" />}
         </div>
-        {gap && <div role="group" aria-label="OFF gap" aria-current={gapActive ? "time" : undefined} className={`flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border px-3 py-2 text-sm ${gapActive ? activeClass : "border-dashed text-muted-foreground"}`}>
-          <span className="font-semibold">OFF</span>
-          <span className="tabular-nums">{time(gap.start)}–{time(gap.end % 1440)}{gap.end >= 1440 ? " (next day)" : ""}</span>
+        {gap && <div role="group" aria-label="Унтраалттай хугацаа" aria-current={gapActive ? "time" : undefined} className={`flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border px-3 py-2 text-sm ${gapActive ? activeClass : "border-dashed text-muted-foreground"}`}>
+          <span className="font-semibold">Унтраах</span>
+          <span className="tabular-nums">{time(gap.start)}–{time(gap.end % 1440)}{gap.end >= 1440 ? " (маргааш)" : ""}</span>
           <span className="ml-auto tabular-nums">{duration(gap.end - gap.start)}</span>
-          {gapActive && current !== null && <PeriodProgress start={gap.start} end={gap.end} current={current} label="Current OFF gap" />}
+          {gapActive && current !== null && <PeriodProgress start={gap.start} end={gap.end} current={current} label="Халаагуур унтрах хугацаа" />}
         </div>}
       </li>;
     })}
@@ -96,18 +96,18 @@ export function RepeatingSchedulePeriods({ schedule, now, live }: { schedule: He
   const current = live ? (now - summary.dayStart) / 60000 : null;
   const elapsed = (now - Date.parse(schedule.startsAt!)) / 60000;
   const phase = elapsed >= 0 ? elapsed % schedule.intervalMinutes : null;
-  return <ol aria-label="Today's heater timetable" className="space-y-2">
+  return <ol aria-label="Өнөөдрийн халаагуурын хуваарь" className="space-y-2">
     {summary.periods.map(period => {
       const active = containsMinute(period.start, period.end, current);
       return <li key={period.start} aria-current={active ? "time" : undefined} className={`flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border px-3 py-2 text-sm ${active ? activeClass : ""}`}>
-        <span className={`w-9 font-semibold ${period.on ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground"}`}>{period.on ? "ON" : "OFF"}</span>
+        <span className={`font-semibold ${period.on ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground"}`}>{period.on ? "Асаалттай" : "Унтраалттай"}</span>
         <span className="tabular-nums">{time(period.start)}–{time(period.end)}</span>
         <span className="ml-auto text-muted-foreground tabular-nums">{duration(period.end - period.start)}</span>
         {active && current !== null && <PeriodProgress
           start={phase === null ? period.start : period.on ? 0 : schedule.onMinutes}
           end={phase === null ? period.end : period.on ? schedule.onMinutes : schedule.intervalMinutes}
           current={phase ?? current}
-          label={period.on ? "Current ON period" : "Current OFF gap"}
+          label={period.on ? "Халаагуур асах хугацаа" : "Халаагуур унтрах хугацаа"}
         />}
       </li>;
     })}

@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "Life \u2014 Your personal space",
+  "name": "Life — Таны хувийн орон зай",
   "short_name": "Life",
-  "description": "Personal hub for spending, savings, and whatever you add next.",
+  "description": "Зарлага, хадгаламж, өдөр тутмын бүртгэлээ нэг дор хөтөлнө.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
@@ -27,5 +27,6 @@
       "type": "image/png",
       "purpose": "any maskable"
     }
-  ]
+  ],
+  "lang": "mn"
 }

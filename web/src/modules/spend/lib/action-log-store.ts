@@ -15,7 +15,7 @@ export const ACTION_LOG_LOCAL_KEY = "life:spend-logs-v1";
 
 export const actionLogStore = createModuleStore<ActionLogDoc>({
   id: "spend-logs",
-  title: "Spend logs",
+  title: "Зардлын бүртгэл",
   blobPath: SPEND_LOGS_PATH,
   localKey: ACTION_LOG_LOCAL_KEY,
   defaultValue: emptyActionLogDoc,

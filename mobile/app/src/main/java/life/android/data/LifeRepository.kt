@@ -127,7 +127,7 @@ class LifeRepository(
             startListeningIfEnabled()
         } catch (t: Throwable) {
             _state.value = LifeState.Failed(
-                message = t.message?.takeIf { it.isNotBlank() } ?: "Could not start",
+                message = t.message?.takeIf { it.isNotBlank() } ?: "Эхлэх боломжгүй боллоо",
                 cached = _state.value.snapshotOrNull(),
                 unauthorized = false,
                 serverDown = false,
@@ -138,7 +138,7 @@ class LifeRepository(
     suspend fun unlock(secret: String): Boolean {
         val trimmed = secret.trim()
         if (trimmed.isEmpty()) {
-            _state.value = LifeState.UnlockFailed("Paste the mobile secret", wrongSecret = false)
+            _state.value = LifeState.UnlockFailed("Гар утасны нууцыг хавсаргана уу", wrongSecret = false)
             return false
         }
         _state.value = LifeState.Unlocking
@@ -155,13 +155,13 @@ class LifeRepository(
                 }
                 is ApiResult.HttpError -> {
                     val wrong = result.unauthorized
-                    val message = if (wrong) "Wrong secret" else result.message
+                    val message = if (wrong) "Гэмт нууц" else result.message
                     _state.value = LifeState.UnlockFailed(message, wrongSecret = wrong)
                     false
                 }
                 is ApiResult.BadVersion -> {
                     _state.value = LifeState.UnlockFailed(
-                        "This app speaks snapshot v$SNAPSHOT_VERSION, server sent v${result.version}",
+                        "Энэ аппликейшн нь snapshot v\$SNAPSHOT_VERSION, сервер v${result.version} илгээсэн гэж ярьдаг",
                         wrongSecret = false,
                     )
                     false
@@ -173,7 +173,7 @@ class LifeRepository(
             }
         } catch (t: Throwable) {
             _state.value = LifeState.UnlockFailed(
-                t.message?.takeIf { it.isNotBlank() } ?: "Could not unlock",
+                t.message?.takeIf { it.isNotBlank() } ?: "Бээлийг нээхгүй байна",
                 wrongSecret = false,
             )
             false
@@ -271,7 +271,7 @@ class LifeRepository(
                     onCredentialsCleared()
                     billReminders.cancel()
                     steamReminders.cancel()
-                    _state.value = LifeState.UnlockFailed("Wrong secret", wrongSecret = true)
+                    _state.value = LifeState.UnlockFailed("Гэмт нууц", wrongSecret = true)
                     false
                 } else {
                     val cached = _state.value.snapshotOrNull()
@@ -295,7 +295,7 @@ class LifeRepository(
             }
             is ApiResult.BadVersion -> {
                 _state.value = LifeState.Failed(
-                    message = "Unsupported snapshot version ${result.version}",
+                    message = "дэмжлэггүй snapshot хувилбар ${result.version}",
                     cached = _state.value.snapshotOrNull(),
                     unauthorized = false,
                     serverDown = false,
@@ -390,19 +390,19 @@ class LifeRepository(
             _state.value.snapshotOrNull()?.spend?.settings?.smsSender.orEmpty()
         }
         if (!smsInbox.hasReadPermission()) {
-            markRefreshError("Grant SMS read so the phone can refresh the balance")
+            markRefreshError("Гар утас тэнцлийг сэргээх боломжтой болохын тулд SMS уншихыг зөвшөөрнө")
             return
         }
         val payload = withContext(io) { smsInbox.latestMatching(sender, prefs.smsAllowedSenders) }
         if (payload == null) {
             markRefreshError(
-                "No matching SMS from an allowed sender. Check Settings → Bank SMS relay → Allowed senders.",
+                "зөвшөөрөгдсөн илгээгчийн SMS-тэй нийцээгүй. Тодорхойлолт → Банк SMS реле → зөвшөөрөгдсөн илгээгчид шалгана уу.",
             )
             return
         }
         val secret = secrets.get()
         if (secret.isNullOrBlank()) {
-            markRefreshError("Mobile secret is missing")
+            markRefreshError("Гар утасны нууц алга байна")
             return
         }
         val result = withContext(io) {
@@ -412,7 +412,7 @@ class LifeRepository(
             } else null
         }
         when (result) {
-            null -> markRefreshError("SMS sender is no longer allowed on this phone")
+            null -> markRefreshError("SMS илгээгчийг энэ утсанд зөвшөөрөөгүй байна")
             is SmsSubmitter.Result.Accepted -> refreshInternal(fromUser = false)
             is SmsSubmitter.Result.Rejected -> markRefreshError(result.message)
             is SmsSubmitter.Result.Network -> markRefreshError(result.message)

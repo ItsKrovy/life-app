@@ -40,20 +40,20 @@ export function StorageIndicator() {
   }, [online]);
 
   const reasonFor = (key: typeof services[number][0]) => {
-    if (!online) return "This device is offline; service reachability cannot be checked.";
-    if (!status) return "Checking storage connection…";
+    if (!online) return "Төхөөрөмж сүлжээгүй тул үйлчилгээнд холбогдох боломжтой эсэхийг шалгаж чадсангүй.";
+    if (!status) return "Хадгалах сантай холболтыг шалгаж байна…";
     if (status.reasons?.[key]) return status.reasons[key];
     const service = status[key];
-    if (!service) return "No health result was returned.";
-    if (!service.configured) return "Service credentials or endpoint are not configured.";
-    return service.connected ? "The latest health check succeeded. Checked during sync, at most hourly; click to check now."
-      : "The health check failed. The service may be unavailable or its credentials may be invalid.";
+    if (!service) return "Үйлчилгээний төлөвийн хариу ирсэнгүй.";
+    if (!service.configured) return "Үйлчилгээний хаяг эсвэл нэвтрэх мэдээллийг тохируулаагүй байна.";
+    return service.connected ? "Үйлчилгээ хэвийн байна. Синк хийх үед цагт нэг хүртэл удаа шалгадаг. Одоо шалгах бол дарна уу."
+      : "Үйлчилгээний төлөвийг шалгаж чадсангүй. Үйлчилгээ тасарсан эсвэл нэвтрэх мэдээлэл буруу байж магадгүй.";
   };
 
   return (
     <button
       type="button"
-      title="Storage connection status. Click to read the database now and retry pending sync."
+      title="Сантай холболтын төлөв. Санг шалгаж, хүлээгдэж буй синкийг дахин оролдох бол дарна уу."
       onClick={() => {
         if (!online) return;
         void refreshDocuments(undefined, { forceChecks: true });
@@ -62,12 +62,12 @@ export function StorageIndicator() {
     >
       {services.map(([key, name]) => {
         const service = status?.[key];
-        const label = !online ? "Offline" : !status ? "Checking…" : !service ? "Unknown"
-          : !service.configured ? "Not configured" : service.connected ? "Online" : "Offline";
+        const label = !online ? "Сүлжээгүй" : !status ? "Шалгаж байна…" : !service ? "Тодорхойгүй"
+          : !service.configured ? "Тохируулаагүй" : service.connected ? "Холбогдсон" : "Сүлжээгүй";
         return (
           <span key={key} title={reasonFor(key)} className="inline-flex items-center gap-1.5 whitespace-nowrap">
             <span aria-hidden="true" className={cn("h-1.5 w-1.5 shrink-0 rounded-full",
-              label === "Online" ? "bg-emerald-500" : label === "Offline" ? "bg-red-400"
+              online && service?.connected ? "bg-emerald-500" : !online || (service?.configured && !service.connected) ? "bg-red-400"
                 : "bg-input")} />
             <span>{name}: <span className="text-muted-foreground">{label}</span></span>
           </span>
@@ -75,8 +75,8 @@ export function StorageIndicator() {
       })}
       {conflicts.length > 0 && (
         <span className="inline-flex items-center gap-1 text-amber-500"
-          title={`${conflicts.map((item) => item.title).join(", ")}: this device and the cloud differ`}>
-          <TriangleAlert className="h-3.5 w-3.5" /> Choose copy
+          title={`${conflicts.map((item) => item.title).join(", ")}: энэ төхөөрөмж болон үүл ялгаатай`}>
+          <TriangleAlert className="h-3.5 w-3.5" /> Хувилбар сонгох
         </span>
       )}
     </button>

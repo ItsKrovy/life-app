@@ -1,90 +1,69 @@
-# Electricity balance checks with MacroDroid
+# MacroDroid-ээр цахилгаан эрчим хүчний тэнцлийн шалгалт
 
-Send `2162264` to `137004` once daily from the 15th until a positive outstanding
-balance arrives. Stop requests for that month, and start again on the next 15th.
-Upload replies independently so a temporary internet outage does not require
-another paid SMS inquiry. The phone needs SMS access and permission to send to
-this short code; allow MacroDroid background operation in Android battery settings.
+15-р өдрөөс эхлэн эерэг үлдэгдэл ирэх хүртэл өдөрт нэг удаа `2162264`-ийг `137004` руу илгээх. Тухайн сарын хүсэлтээ зогсоож, дараагийн 15-нд дахин эхлээрэй. Цаг хугацааны интернетийн гацсан тохиолдолд SMS-ийн өөр төлбөртэй асуултыг шаарддаггүй тул хариуг бие даан суулгана. Утасны хувьд SMS-д хандах, энэ богино кодоор илгээх зөвшөөрөл хэрэгтэй; Android батарейн тохиргоодод MacroDroid-ийн фоноор ажиллахыг зөвшөөрнө үү.
 
-The backend changes must be deployed before setting up the bill linkage. No new
-secret or Android APK is required. Menu labels can differ between MacroDroid versions.
+Төлбөрийн холбоог тохируулахын өмнө бэкендийн өөрчлөлтүүдийг сурталчлах ёстой. Шинэ нууц эсвэл Android APK шаардлагагүй. Менюгийн тэмдэгт MacroDroid хувилбаруудын хооронд ялгаатай байж болно.
 
-## 1. Link the existing bill
+## 1. Байнгын хуулийн төслийг холбоно
 
-1. Open **Bills & subscriptions** (`/subscriptions`) and edit Electricity.
-2. Set currency **MNT**, recurrence **Monthly**, and next unpaid due date to the
-   appropriate **25th**. Keep the usual estimated amount until the real balance arrives.
-3. Enter **2162264** in **Electricity account code (optional)**.
-4. Keep **Essential bill** on if you want the estimate held in the Reserved Fund.
-   Set **Autopay** if your bank/provider already pays it automatically.
-5. Save. Only one bill may use this account code.
+1. **Хууль болон захиалгыг** (`/subscriptions`) нээж, Цахилгаан орчинг засварлах.
+2. Мөнгөн тэмдэгт **MNT**, давтагдал **Сарын**, дараагийн төлбөргүй хугацааг зохих **25-р өдөр** хүртэл тохируул. Бодит тэнцвэрт хүрэх хүртэл ердийн тооцоолсон хэмжээг хадгалах.
+3. **Цахилгааны дансны код (зөвлөлдөх боломжгүй) ** хэсэгт **2162264** бичнэ үү.
+4. Хадгаламжийн санд хадгалагдах тооцоог хүсвэл **Тэмцэт хураамж**-ийг хадгалах. Хэрэв таны банк/үйлчилгээ үзүүлэгч үүнийг автоматаар төлж байгаа бол **Autopay**-ийг тохируулах.
+5. Сахиулах. Зөвхөн нэг төлбөр энэ дансны кодыг ашиглаж болно.
 
-The electricity code links balance inquiries. **Remarks** is separate: it matches
-the actual debit SMS from your bank and can automatically mark a bill paid. Keep
-your existing bank matching configuration, or enter a distinctive part of the
-electricity payment's bank remarks after inspecting a real debit.
+Цахилгаан эрчим хүчний код нь тэнцлийн асуултуудыг холбодог. **Сэтгэмжлэл** нь тусдаа байдаг: энэ нь таны банкнаас авсан бодит дебит SMS-тэй нийцэж, төлөгдсөн төлбөрийг автоматаар тэмдэглэж болно. Таны одоо байгаа банктай нийцсэн конфигурацийг хадгалах эсвэл бодит дебитийг шалгасны дараа цахилгаан эрчим хүчний төлбөрийн банкны тэмдэглэлийн онцлог хэсгийг оруулна уу.
 
-## 2. Create global variables
+## 2. Глобал хувьсагчдыг бий болгох
 
-Open MacroDroid → **Variables** → **+** and create:
+MacroDroid-г нээж → **Үлчлэлтүүд** → **+** барих:
 
-| Name | Type | Initial value |
+| Нэр | Түр нь | Анхны үнэ цэнэ |
 | --- | --- | --- |
-| `electricityBillMonth` | String | Empty |
-| `electricityPendingPayload` | String | Empty |
-| `electricityPending` | Dictionary | Empty |
+| `electricityBillMonth` | Сүлжээ | Бусдаа |
+| `electricityPendingPayload` | Сүлжээ | Бусдаа |
+| `electricityPending` | Толь бичиг | Бусдаа |
 
-Use global variables so the macros share them. The month key is
-`{year}-{month_digit}` (for example, `2026-11`). Insert Magic Text using the
-**…** picker; square brackets also work when that is your chosen bracket style.
-There is no monthly reset macro: the year/month comparison restarts requests
-automatically even if the phone was off on the first day of the month.
+Макро хуваалцахын тулд глобал хувьсагчдыг ашигла. Сарын түлхүүр нь `{year}-{month_digit}` (жишээ нь, `2026-11`) юм. **...** сонгогч ашиглан Magic Text-ийг оруулна уу; дөрвөлжин хашаа нь таны сонгосон хашааны хэв маяг байх үед ажилладаг. Сарын дахин тохируулах макро байхгүй: жил/сарын харьцуулалт нь сарын эхний өдөр утсыг унтраасан ч гэсэн хүсэлтүүдийг автоматаар дахин эхлэнэ.
 
 ## 3. Macro: Electricity — request
 
 1. **Add macro** and name it **Electricity — request**.
-2. **Trigger → Date/Time → Day/Time Trigger**: every day, **10:00**.
-3. Add two conditions, joined with **AND**. Use **Compare Values** constraints
-   (or an If block around the Send SMS action):
-   - Integer: Magic Text **Day of month**, `{dayofmonth}`, is **greater than or equal to 15**.
-   - String: global `electricityBillMonth` is **not equal** to `{year}-{month_digit}`.
-4. **Action → Send SMS**:
-   - Number: `137004`.
-   - Message: `2162264`.
-   - If you use two SIMs, select the SIM you use for this electricity account.
-5. Save and enable the macro. Do not require internet for this macro: SMS uses
-   the cellular service independently of the upload.
+2. **Триггер → Сана/Цаг → Өдөр/Цаг Триггер**: өдөр бүр, **10:00**.
+3. ** AND**-тэй нэгдсэн хоёр нөхцөл нэмнэ үү. **Үүнийг харьцуулах** хязгаарлалтыг ашигла (эсвэл Send SMS үйлдлийн эргэн тойронд If блок):
+   - Бүрэн тоо: Магик текст **Сарын өдөр**, `{dayofmonth}`, нь **15-аас их эсвэл тэнцүү** юм.
+   - Үг: дэлхийн `electricityBillMonth` нь `{year}-{month_digit}`-тэй ** тэнцүү биш** юм.
+4. **Үйл ажиллагаа → SMS илгээх**:
+   - Тоо: `137004`.
+   - Мэдээ: `2162264`.
+   - Хэрэв та хоёр SIM ашигладаг бол энэ цахилгааны дансанд ашиглаж буй SIM-ийг сонгоно уу.
+5. Макрог хадгалж, идэвхжүүлнэ үү. Энэ макрогийн хувьд интернэт шаардлагагүй: SMS нь татаж авахаас хамааралгүйгээр гар утасны үйлчилгээг ашигладаг.
 
-It sends at most one scheduled inquiry per day, starting on the 15th. No reply,
-or a no-balance reply, leaves the conditions unchanged for tomorrow. Once a
-positive reply is received, the receive macro records this month and requests stop.
+Энэ нь 15-р өдрөөс эхлэн өдөрт хамгийн ихдээ нэг төлөвлөсөн асуултыг илгээдэг. Хариулт байхгүй эсвэл тэнцвэргүй хариулт ирээдүйн нөхцөл байдлыг өөрчлөгдөөгүй үлдээдэг. Эерэг хариулт ирсний дараа энэ сард хүлээн авах макро бүртгэл хийгдэж, хүсэлтийг зогсоодог.
 
 ## 4. Macro: Electricity — receive
 
 1. Add another macro named **Electricity — receive**.
-2. **Trigger → Call/SMS → SMS Received**:
-   - Sender/number: `137004`.
-   - Content: enable regular expression matching and use:
+2. **Триггер → Дуудлага/SMS → SMS хүлээн авсан**:
+   - Илгээгч/нуур: `137004`.
+   - Байгууллага: тогтмол илэрхийллийн нийцүүлэлтийг идэвхжүүлж, ашиглах:
 
    ```regex
    (?is)^KOD:\s*2162264\s*,
    ```
 
-3. Add **Set Variable** actions to populate four **String** entries in the
-   global `electricityPending` dictionary:
+3. Дэлхий нийтийн `electricityPending` толь бичигт дөрвөн **Сэрэг** бичлэгт **Үрчлэлийг тохируулах** үйлдлийг нэмнэ:
 
-   | Entry/key | Value |
+   | Хаалга / түлхүүр | Үнэ цэнэ |
    | --- | --- |
    | `sender` | `137004` |
    | `number` | `137004` |
-   | `message` | Magic Text → SMS received → SMS message (`{sms_message}`) |
-   | `timestamp` | Magic Text → System time (`{system_time}`), captured now |
+   | `message` | Magic Text → SMS хүлээн авсан → SMS мессеж (`{sms_message}`) |
+   | `timestamp` | Магик текст → Системийн цаг (`{system_time}`), одоо авсан |
 
-   System time is Unix seconds; System time (ms) is also accepted. Store the
-   value as a String. Capture it when receiving the message and retain that
-   exact value for retries. The server also accepts ISO 8601 with a timezone.
+   Системийн цаг нь Unix секундууд; Системийн цаг (ms) мөн хүлээн зөвшөөрөгддөг. Үнэнийг String хэлбэрээр хадгалах. Хэвлэл хүлээн авахдаа түүнийг барьж, дахин туршихдаа яг энэ үнэ цэнийг хадгалах. Сервер нь цагийн бүс бүхий ISO 8601-ийг хүлээн зөвшөөрдөг.
 
-4. Set global `electricityPendingPayload` to the dictionary's JSON:
+4. Дэлхий нийтийн `electricityPendingPayload`-ийг толь бичгийн JSON болгон тохируулах:
 
    ```text
    {vjson=electricityPending}
@@ -94,101 +73,72 @@ positive reply is received, the receive macro records this month and requests st
    serializes quotes and line breaks correctly; avoid inserting raw SMS text
    into a hand-built JSON string.
 
-5. Add an **If** with **Compare Values → String**, using the received SMS
-   message as the first value and enabling regex matching against:
+5. **Цавшрыг харьцуулах → Үгтэй харьцуулах**-тэй **Хэрэв**-ийг нэмж, хүлээн авсан SMS мессежийг анхны үнэ цэнэ болгон ашиглаж, regex-ийг дараахьтэй нийлүүлэх боломжийг олгоно:
 
    ```regex
    (?is)^KOD:\s*2162264\s*,\s*uldegdel:\s*(?=[\d,.]*[1-9])[\d,]+(?:\.\d{1,2})?\s*MNT\s+baina\.
    ```
 
-6. Inside that If: **Set Variable → electricityBillMonth** to
-   `{year}-{month_digit}`. End If.
-7. Save and enable the macro. Do not add an internet constraint here: it must
-   remember the positive balance and pending upload while offline.
+6. Үүний дотор Хэрэв: **Үлчлэлийг тохируул → цахилгаан станцын төлбөрМонгол** `{year}-{month_digit}` хүртэл. Хэрэв төгсгөл.
+7. Макрог хадгалж, идэвхжүүлнэ үү. Энд интернетийн хязгаарлалтыг нэмэхгүй: оффлайн байх үед эерэг тэнцвэр, хүлээгдэж буй татаж авахыг санах ёстой.
 
-This regex checks for a positive amount in the balance field. The no-balance
-reply does not stop requests. The uploader is independent of the month marker,
-so stopping inquiries does not stop retries of a bill awaiting upload.
+Энэ regex нь тэнцвэрт талбайд эерэг хэмжээ байгаа эсэхийг шалгадаг. тэнцвэргүй хариу нь хүсэлтийг зогсоодоггүй. Өргөтөгч нь сарын тэмдэглэгээс хараат бус байдаг тул асуултыг зогсоох нь өргөнөхийг хүлээж буй хуулийн төслийг дахин туршихыг зогсоодоггүй.
 
 ## 5. Macro: Electricity — upload pending
 
 1. Add a macro named **Electricity — upload pending**.
-2. Add two triggers (MacroDroid treats multiple triggers as **OR**):
-   - **MacroDroid Variable Change**: `electricityPendingPayload` changes.
-   - **Regular Interval**: every **15 minutes**, to retry a failed upload.
-3. Conditions, joined with AND:
-   - `electricityPendingPayload` is not empty.
-   - Internet/network connectivity is available.
-4. Create these **local** variables in this macro:
-   - `uploadPayload`: String.
-   - `httpCode`: Integer.
-   - `httpResponse`: String.
-5. Set local `uploadPayload` to `{v=electricityPendingPayload}` and `httpCode`
-   to `0`. This freezes the message being uploaded and avoids reusing an old
-   success code after a timeout.
-6. Add **HTTP Request**:
-   - Method: **POST**.
-   - URL: `https://glpzghoo.vercel.app/api` (or the same server URL as your bank macro).
-   - Header: `x-sms-secret` = **the same secret your existing bank macro uses**.
-   - Content type: `application/json`.
-   - Body: `{lv=uploadPayload}`.
-   - Save HTTP status/return code to local `httpCode`.
-   - Save response body to local `httpResponse`.
-   - Enable **Block next actions until complete**; choose a timeout such as 30 seconds.
-7. Add an If with both conditions:
+2. Хоёр хөдөлгөгч нэмнэ үү (MacroDroid нь олон удаагийн хөдөлгөгчүүдийг **ЖИ** гэж үздэг):
+   - **MacroDroid хувьсагч өөрчлөлт**: `electricityPendingPayload` өөрчлөлт.
+   - **Төрийн интервал**: **15 минут тутам** бүрт, бүтэлгүйтсэн борлуулалтыг дахин туршиж үзнэ.
+3. AND-тэй нэгдсэн нөхцөлүүд:
+   - `electricityPendingPayload` хоосон биш.
+   - Интернет / сүлжээний холболт боломжтой.
+4. Энэ макрод эдгээр ** орон нутгийн** хувьсагчдыг бий болгоно:
+   - `uploadPayload`: Сүлжээ.
+   - `httpCode`: Бүрэн тоо.
+   - `httpResponse`: Сүлжээ.
+5. Орон нутгийн `uploadPayload`-ийг `{v=electricityPendingPayload}` болон `httpCode`-ийг `0` болгон тохируулах. Ингэснээр тавигдаж буй мессежийг мөхүүлж, хугацаа дууссаны дараа хуучин амжилтын кодыг дахин ашиглахаас зайлсхийх болно.
+6. **HTTP хүсэлтийг нэмэх**:
+   - арга: **POST**.
+   - URL: `https://glpzghoo.vercel.app/api` (эсвэл банкны макротой адил URL сервер).
+   - Үргэлж: `x-sms-secret` = ** таны одоо байгаа банкны макро ашиглаж буй ижил нууц**.
+   - Агуулгын төрөл: `application/json`.
+   - Бие: `{lv=uploadPayload}`.
+   - HTTP байдалд / буцаах кодыг орон нутгийн `httpCode` дээр хадгалах.
+   - Хариуцлагын биеийг орон нутгийн `httpResponse` дээр хадгалах.
+   - **Төгсгөл хүртэл дараагийн үйлдлийг хориглоно**; 30 секунд гэх мэт хугацааг сонгоно.
+7. Хоёр нөхцөлтэй хэрэв нэмэх:
    - `httpCode = 200`.
-   - Global `electricityPendingPayload` equals local `uploadPayload`.
-8. Inside the If: clear `electricityPendingPayload` to an empty String.
-9. On failure, leave the pending payload untouched. The interval will retry.
-   Inspect `httpCode`/`httpResponse` or add a notification when diagnosing errors.
-10. Save and enable the macro.
+   - Дэлхийн `electricityPendingPayload` нь орон нутгийн `uploadPayload`-тэй тэнцүү.
+8. Хэрэв дотор: `electricityPendingPayload`-ийг хоосон String болгон цэвэрлэнэ.
+9. Хүлэгдэл гарсан тохиолдолд хүлээгдэж буй ачааг гараагүй үлдээгээрэй. Интервал дахин туршиж үзэх болно. `httpCode`/`httpResponse`-ийг шалгах эсвэл алдаа оношлох үед мэдэгдэл нэмэх.
+10. Макрог хадгалж, идэвхжүүлнэ.
 
-The equality check prevents an older upload from erasing a newer pending reply.
-The pending slot intentionally keeps the latest balance observation, rather than
-an audit history of every no-balance reply. The 15-minute trigger performs no
-HTTP request when the slot is empty. It never sends an SMS.
+Төлбөрийн тэгш байдлын шалгалт нь хуучин татаж оруулах нь шинэ хүлээгдэж буй хариултыг устгахаас урьдчилан сэргийлнэ. хүлээгдэж буй слот нь тэнцвэргүй хариултын бүртгэлийн түүхийг биш, харин хамгийн сүүлийн тэнцвэрт байдлыг ажиглахыг санаатайгаар хадгалдаг. 15 минутын триггер нь орон зай хоосон үед HTTP хүсэлт гаргахгүй. Энэ нь хэзээ ч SMS илгээхгүй.
 
-## 6. Test once
+## 6. Нэг удаа туршиж үзээрэй
 
-1. Manually send `2162264` to `137004` from the configured SIM.
-2. On a no-balance reply, the app should show **No outstanding balance** with
-   the date, preserve its estimate, and leave `electricityBillMonth` unchanged.
-3. On a positive reply, `electricityBillMonth` should become the current
-   year/month. The matching unpaid month's amount should update in the app,
-   without advancing the 25th or adding a payment or spending transaction.
-4. Confirm `httpCode = 200` and `electricityPendingPayload` becomes empty.
-5. Turn off internet briefly for a real reply: the pending payload should
-   remain until connectivity returns and the uploader runs successfully.
-6. Refresh another device to confirm the same bill amount. Connected clients
-   also refresh on the existing Pusher document invalidation.
+1. Тохирсон SIM-ээс `2162264`-ийг `137004` руу гар гаргаар илгээх.
+2. Баланс байхгүй хариултад аппликейшн нь **Үргэлжлэх үлдэгдэл байхгүй** өдрийг харуулж, тооцоог нь хадгалж, `electricityBillMonth`-ийг өөрчлөгдөөгүй үлдээх ёстой.
+3. Эерэг хариултын дараа `electricityBillMonth` нь одоогийн жил/сарын тоо болох ёстой. Төлбөргүй сарын нийцсэн хэмжээг 25-р өдрийг урагшлуулах, төлбөр тооцоо, зарцуулалтын гүйлгээг нэмэхгүйгээр аппликейшн дээр шинэчлэх ёстой.
+4. `httpCode = 200`-ийг баталгаажуулж, `electricityPendingPayload` хоосон болно.
+5. Бодит хариулт авахын тулд интернетийг богино хугацаанд зогсооно: холболт сэргэж, татаж авагч амжилттай ажиллана хүртэл хүлээгдэж буй ачаалал хэвээр байх ёстой.
+6. Үүнтэй ижил төслийн хэмжээг баталгаажуулахын тулд өөр төхөөрөмжийг шинэчлээрэй. Холбогдсон үйлчлүүлэгчид мөн одоо байгаа Pusher баримт бичгийн хүчингүй байдлыг шинэчлэнэ.
 
-Do not use **Test Actions** on the request macro to check its constraints:
-running actions directly can bypass them and send a real SMS.
+Хэрэглэлийн макрогийн хязгаарлалтыг шалгахын тулд **Тестийн үйлдлүүд**-ийг бүү ашигла: шууд үйлдлүүдийг гүйцэтгэх нь тэднийг тойрч, бодит SMS илгээх боломжтой.
 
-## Backend behavior and troubleshooting
+## Бэкендийн зан байдал болон алдааны шийдэл
 
-- Both `POST /api` (`x-sms-secret`) and the Android relay's `POST /api/kotlin`
-  (`x-mobile-secret`) dispatch electricity replies to the same implementation.
-- Positive replies update only the explicitly linked active monthly MNT bill
-  whose oldest unpaid due date is in the received SMS's month, in Mongolia time.
-  The date, recurrence, and autopay settings stay as configured. The last known
-  amount remains the estimate for later months until another positive reply.
-- A utility balance is total outstanding debt; the reply does not identify an
-  invoice/service period. It cannot prove a payment occurred or split arrears.
-  An inquiry never marks a bill paid. The existing bank debit flow can do that.
-- A delayed reply from October cannot reprice November after October is paid.
-  Retried or older observations do not rewrite the document or broadcast another
-  invalidation. Identical message text in a later month is a new observation.
-- Saves use the existing locked/CAS document mutation and persist before Pusher
-  invalidation. Coordinator delivery failures remain queued for retry. No utility
-  details, account code, or long SMS body are added to compact public events.
-- `400`: malformed reply, wrong sender, or missing/invalid receive timestamp.
-- `401`: wrong `x-sms-secret`.
-- `422`: the code has no unique linked active monthly MNT bill. Fix the bill
-  configuration and run the pending uploader again.
-- `503`: server storage or SMS authentication has not been configured.
-- `200` with `updatedBill: false`: the observation was accepted but did not
-  change the amount (for example, no balance, a duplicate, or a different month).
+- `POST /api` (`x-sms-secret`) болон Android релегийн `POST /api/kotlin` (`x-mobile-secret`) хоёулаа цахилгаан эрчим хүчний хариултыг ижил хэрэгжилтээр илгээдэг.
+- Эерэг хариулт нь зөвхөн тодорхой холбогдсон идэвхтэй сарын MNT тооллыг шинэчлэх бөгөөд хамгийн эртний төлбөргүй хугацаа нь Монгол цагаар хүлээн авсан SMS-ийн сард байна. Санал, давтагдал, авто төлбөрийн тохируулга нь тохируулсан хэвээр үлдэнэ. Хамгийн сүүлд мэдэгдэж буй хэмжээ нь дараагийн эерэг хариултын хүртлээ дараагийн саруудын тооцоо хэвээр байна.
+- Үйлчилгээний тэнцвэр гэдэг нь нийт үлдэгдэл өр юм; хариулт нь төлбөр/хэрэглэлийн хугацааг тодорхойлохгүй. Энэ нь төлбөр гарсан эсвэл үлдэгдлийг хуваасан болохыг нотолдоггүй. Судалгаа нь хэзээ ч төлсөн төлбөрийг тэмдэглэдэггүй. Байнгын банкны дебит урсгал үүнийг хийж чадна.
+- 10-р сараас хойшлогдох хариулт 10-р сарын төлбөр төлсний дараа 11-р сарын үнийг дахин тогтоож чадахгүй. Дахин туршиж үзсэн эсвэл хуучин ажиглалтууд нь баримт бичгийг дахин бичихгүй эсвэл өөр хүчингүйдэл гаргахгүй. Хожим сард ижил мессежийн текст бол шинэ ажиглалт юм.
+- Санах нь одоо байгаа хаагдсан/CAS баримт бичгийн өөрчлөлтийг ашигладаг бөгөөд Pusher хүчингүй болохоос өмнө үргэлжилнэ. Үйлчилгчийн хүргэх алдаа нь дахин туршихын тулд дарааллаар үлддэг. Нийтлэг үйл явдлуудад хэрэглээний дэлгэрэнгүй мэдээлэл, дансны код эсвэл урт SMS бодисыг нэмдэггүй.
+- `400`: буруу хариулт, буруу илгээгч эсвэл алга болсон/буцагдсан хүлээн авах цагийн тамга.
+- `401`: буруу `x-sms-secret`.
+- `422`: кодонд өвөрмөц холбогдсон идэвхтэй сарын MNT төлбөр байхгүй. Төлбөрийн конфигурацийг засварлаж, хүлээгдэж буй татаж авагчийг дахин ажиллуул.
+- `503`: серверийн хадгаламж эсвэл SMS баталгаажуулалтыг тохируулсангүй.
+- `200` `updatedBill: false`-тэй: ажиглалтыг хүлээн авсан боловч хэмжээгээ өөрчилөөгүй (жишээ нь, үлдэгдэл байхгүй, давтагдал эсвэл өөр сар).
 
 References: [MacroDroid variables and JSON output](https://macrodroidforum.com/wiki/index.php?mobileaction=toggle_view_desktop&title=Variables),
 [SMS Received](https://macrodroidforum.com/wiki/index.php?mobileaction=toggle_view_desktop&title=Trigger%3A_SMS_Received),

@@ -105,7 +105,7 @@ export async function recommendSavings(
   );
   const budget = value as { livingCosts?: unknown; extraCommitments?: unknown } | null;
   if (!isSavingsAmount(budget?.livingCosts) || !isSavingsAmount(budget?.extraCommitments))
-    throw new Error("The recommendation did not include valid spending reserves.");
+    throw new Error("Тус зөвлөмжид зарцуулах хүчин төгөлдөр нөөц багтсангүй.");
 
   const plan = validatePlanRequest({
     ...input.plan,
@@ -116,7 +116,7 @@ export async function recommendSavings(
   const hasUnpricedBills = input.finances.unpaidBills.some((bill) => bill.amountMnt === null);
   if (recommendation.allocations.some((row) => row.amount > 0) &&
       (plan.livingCosts === 0 || (hasUnpricedBills && plan.commitments === input.plan.commitments))) {
-    throw new Error("The recommendation did not leave cash for remaining costs.");
+    throw new Error("Тус зөвлөмж нь үлдсэн зардлыг хангах бэлэн мөнгө үлдээсэнгүй.");
   }
   return { ...plan, ...recommendation, extraCommitments: savingsMoney(budget.extraCommitments) };
 }

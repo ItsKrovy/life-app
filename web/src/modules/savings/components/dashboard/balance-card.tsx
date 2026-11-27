@@ -48,7 +48,7 @@ export function BalanceCard({
           <div>
             <p className="text-sm font-medium text-accent-foreground flex items-center gap-1.5">
               <Sparkles className="h-3.5 w-3.5" />
-              Current balance
+              Одоогийн үлдэгдэл
             </p>
             <motion.p
               key={balance}
@@ -61,9 +61,9 @@ export function BalanceCard({
             <p className="mt-2 text-sm text-muted-foreground">
               {productName ? `${productName} · ` : ""}
               {compound
-                ? `${formatPercent(monthlyRate)} / mo · ${formatPercent(annualRate)} nominal · ${formatPercent(effectiveAnnualRate)} effective`
+                ? `${formatPercent(monthlyRate)} / мо · ${formatPercent(annualRate)} нэр томъёо · ${formatPercent(effectiveAnnualRate)} үр дүнтэй`
                 : `${formatPercent(annualRate)} APR`}{" "}
-              · after 10% interest tax
+              · 10% хүүгийн татварын дараа
             </p>
           </div>
           <div className="rounded-2xl bg-accent border border-border p-3">
@@ -79,17 +79,17 @@ export function BalanceCard({
           {compound ? (
             <>
               <Stat
-                label="Daily interest"
+                label="Өдрийн хүү"
                 value={formatMNT(projection.dailyInterestNow)}
                 accent
               />
               <Stat
-                label="Accrued this month (net est.)"
+                label="Энэ сард хуримтлагдсан (чистай төгрөг.)"
                 value={accrual.netAccrued == null ? "Needs opening balance" : formatMNT(accrual.netAccrued)}
                 accent
               />
               <Stat
-                label="This term payout"
+                label="Энэ хугацааны төлбөр"
                 value={
                   projection.termPayout != null
                     ? formatMNT(projection.termPayout, { compact: true })
@@ -98,7 +98,7 @@ export function BalanceCard({
                 accent
               />
               <Stat
-                label="Term ends"
+                label="Хөдөлмөрийн хугацаа дуусна"
                 value={
                   projection.termEndDate
                     ? projection.termEndDate.slice(0, 7)
@@ -109,23 +109,23 @@ export function BalanceCard({
           ) : (
             <>
               <Stat
-                label="Daily interest"
+                label="Өдрийн хүү"
                 value={formatMNT(projection.dailyInterestNow)}
                 accent
               />
               <Stat
-                label="Accrued this month (net est.)"
+                label="Энэ сард хуримтлагдсан (чистай төгрөг.)"
                 value={accrual.netAccrued == null ? "Needs opening balance" : formatMNT(accrual.netAccrued)}
                 accent
               />
               <Stat
-                label="Projected month-end payout"
+                label="Сарын эцсийн төлбөрийн төлөвлөгөө"
                 value={accrual.projectedNet == null ? "—" : formatMNT(accrual.projectedNet)}
               />
             </>
           )}
           <Stat
-            label={`Age → ${targetAge}`}
+            label={`Нас → ${targetAge}`}
             value={Number.isFinite(age) ? age.toFixed(1) : "Set birthday"}
             icon={<Calendar className="h-3 w-3" />}
           />
@@ -133,9 +133,8 @@ export function BalanceCard({
         <CountdownDetail countdown={countdown} timeZone={timeZone} />
         {compound && monthlyContribution > 0 && (
           <p className="mt-3 text-xs text-muted-foreground">
-            Extra monthly deposit{" "}
-            {formatMNT(monthlyContribution, { decimals: 0 })} is added before
-            each month’s interest.
+            Сарын нэмэлт хадгаламж{" "}
+            {formatMNT(monthlyContribution, { decimals: 0 })} сар бүрийн хүүгийн өмнө нэмдэг.
           </p>
         )}
       </CardContent>
@@ -153,9 +152,9 @@ function CountdownDetail({
   if (countdown.status === "missing") {
     return (
       <div className="mt-3 rounded-xl border border-amber-500/20 bg-amber-500/5 px-4 py-3">
-        <p className="font-semibold text-amber-200">Retirement date not available</p>
+        <p className="font-semibold text-amber-200">Тэтгэвэрт гарах өдөр байхгүй</p>
         <p className="mt-1 text-xs text-muted-foreground">
-          Set a valid birthday to calculate the countdown.
+          Урьдчилсан тоог тооцоолохын тулд хүчин төгөлдөр төрсөн өдрийг тохируулна уу.
         </p>
       </div>
     );
@@ -164,8 +163,8 @@ function CountdownDetail({
   if (countdown.status === "reached") {
     return (
       <div className="mt-3 rounded-xl border border-emerald-500/20 bg-emerald-500/5 px-4 py-3">
-        <p className="text-lg font-semibold text-emerald-200">🎯 Retirement target is today</p>
-        <p className="mt-1 text-xs text-muted-foreground">Target date: {countdown.targetDate}.</p>
+        <p className="text-lg font-semibold text-emerald-200">🎯 Тэтгэврийн зорилтот өдөр өнөөдөр</p>
+        <p className="mt-1 text-xs text-muted-foreground">Зорилтот өдөр: {countdown.targetDate}.</p>
       </div>
     );
   }
@@ -173,9 +172,9 @@ function CountdownDetail({
   if (countdown.status === "past") {
     return (
       <div className="mt-3 rounded-xl border border-emerald-500/20 bg-emerald-500/5 px-4 py-3">
-        <p className="text-lg font-semibold text-emerald-200">✓ Retirement target reached</p>
+        <p className="text-lg font-semibold text-emerald-200">✓ Тэтгэврийн зорилт биеллээ</p>
         <p className="mt-1 text-xs text-muted-foreground">
-          The target date was {countdown.targetDate}. The countdown stops at zero.
+          Зорилтот өдөр нь {countdown.targetDate}. Урьдчилан тооцол нулаар зогсоно.
         </p>
       </div>
     );
@@ -184,14 +183,13 @@ function CountdownDetail({
   return (
     <div className="mt-3 rounded-xl border border-border bg-accent px-4 py-3">
       <p className="text-lg font-semibold tabular-nums text-accent-foreground sm:text-xl">
-        ⏳ {countdown.daysRemaining.toLocaleString("en-US")} days remaining
+        ⏳ {countdown.daysRemaining.toLocaleString("en-US")} үлдсэн өдрүүд
       </p>
       <p className="mt-1 text-sm text-foreground">
-        That’s approximately <strong>{formatCalendarDuration(countdown.duration)}</strong>.
+        Энэ бол ойролцоогоор <strong>{formatCalendarDuration(countdown.duration)}</strong>.
       </p>
       <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-        Today is day zero in {timeZone}. Calendar-day calculations account for varying month
-        lengths and leap years. Target date: {countdown.targetDate}.
+        Өнөөдөр нөлөөний өдөр {timeZone}. Цагаан сарын өдрийн тооцоолол нь сарын урт, давхар жилүүдийн ялгааг харгалзан үздэг. Зорилтот өдөр: {countdown.targetDate}.
       </p>
     </div>
   );

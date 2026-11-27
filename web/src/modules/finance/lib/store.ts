@@ -12,7 +12,7 @@ function defaultValue(): FinanceData {
 
 export const financeStore = createModuleStore<FinanceData>({
   id: "finance",
-  title: "Salary estimate",
+  title: "Цалингийн тооцоо",
   blobPath: "finance/data.json",
   localKey: "life:finance-v1",
   defaultValue,

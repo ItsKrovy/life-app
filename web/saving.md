@@ -1,90 +1,90 @@
-# Trade and Development Bank of Mongolia (TDBM)
+# Монголын Худалдаа, Хөгжлийн Банк (TDBM)
 
-## Compound Interest Term Deposit (Хүүгээс хүү боддог нийлмэл хүүт хадгаламж)
-
----
-
-## Executive Summary
-
-The **Compound Interest Term Deposit** offered by Trade and Development Bank of Mongolia (TDBM) is designed for individual retail clients seeking to maximize long-term capital growth. Unlike standard term deposits that pay simple interest at maturity or on a scheduled payout basis, this financial product reinvests earned interest back into the principal balance on a monthly frequency. This compounding mechanism accelerates asset growth, resulting in an effective annual yield higher than the nominal interest rate.
+## Нэмэгдсэн хүүгийн хугацаатай хадгаламж (Хүүгээс хүү боддог нийлмэл хүүт хадгаламж)
 
 ---
 
-## Key Features & Benefits
+## Гүйцэтгэх дүгнэлт
 
-- **Monthly Interest Compounding**: Earned interest is calculated and added to the principal balance every month, continuously increasing the baseline for subsequent interest calculations.
-- **Higher Yielding Returns**: Offers competitive effective annual interest rates up to **13.35%**, providing superior earnings compared to simple term deposits.
-- **Flexible Opening Channels**: Available for opening either digitally via **TDB Online** (Internet Banking / Mobile App) or in person at any TDB branch/settlement center.
-- **Digital Convenience Bonus**: Opening through TDB Online yields a higher interest rate (an extra 0.10% per annum) compared to branch-based account opening.
-- **Collateral Liquidity**: Account holders can use their compound interest savings as collateral to secure bank loans without prematurely liquidating the deposit.
-- **Zero Account Fees**: No opening fees or deposit transaction fees (for both cash and non-cash deposits).
+Монголын Худалдаа, Хөгжлийн Банк (TDBM)-ийн санал болгодог **Иргэн төлбөрийн хугацаатай хадгаламж** нь урт хугацааны хөрөнгийн өсөлтийг хамгийн ихээр нэмэгдүүлэхийг эрмэлзэж буй жижиглэнгийн харилцагчдад зориулагдсан. Төгсөх хугацаатай эсвэл хуваарьтай төлбөрийн үндсэн дээр энгийн хүү төлдөг стандарт хугацааны хадгаламжгаас ялгаатай нь энэ санхүүгийн бүтээгдэхүүн нь олсон хүүг сар бүр үндсэн тэнцвэрт дахин хөрөнгө оруулдаг. Энэхүү нийлүүлэлтийн механизм нь хөрөнгийн өсөлтийг хурдасгах бөгөөд үр дүнд нь номиналын хүүгээс өндөр үр дүнтэй жилийн өгөөжтэй байдаг.
 
 ---
 
-## Interest Rate Structure
+## Гол онцлог, давуу тал
 
-Interest rates vary depending on the chosen account tenure (12 or 24 months) and the opening channel:
+- **Сарын хүүгийн нийлбэрлэл**: Тэмдэгдсэн хүүг сар бүр тооцож, үндсэн тэнцвэрт нэмдэг бөгөөд дараагийн хүүгийн тооцооны үндсэн үзүүлэлтийг тасралтгүй нэмэгдүүлдэг.
+- **Дээд өгөөжтэй өгөөж**: **13.35%** хүртэлх жил бүрийн өрсөлдөх чадвартай үр ашигтай хүүг санал болгож, энгийн хугацаатай хадгаламжтай харьцуулахад илүү өндөр ашиг олох боломжтой.
+- **Уян хатан нээлтийн суваг**: **TDB Online** (Интернэт Банк / Гар утасны апп) ашиглан цахим хэлбэрээр эсвэл TDB-ийн аливаа салбар/төлбөрийн төвд биечлэн нээх боломжтой.
+- **Цахим тохиромжтой бонус**: TDB Online-аар дамжуулан нээх нь салбар дээр суурилсан данс нээхтэй харьцуулахад өндөр хүүтэй (жилд 0.10% нэмэлт) болно.
+- **Тэмцээт бэлэн мөнгө**: Хадгаламжийн эзэмшигчид хадгаламжийг хугацаанаас нь алдахгүйгээр банкны зээлийг баталгаажуулахын тулд бүрэлдэхүүн хүүгийн хэмнэлтийг нь баталгаажуулалтаар ашиглаж болно.
+- **Сайны төлбөргүй**: Нээлтийн төлбөр эсвэл хадгаламжийн гүйлгээний төлбөр байхгүй (энэ мөнгө болон бэлэн бус хадгаламжийн аль алинд нь).
 
-| Term          | Opening Channel | Monthly Interest Rate | Nominal Annual Rate | Effective Annual Rate* |
+---
+
+## Зээлийн хүүгийн бүтэц
+
+Зээлийн хүү нь сонгосон дансны хугацаа (12 эсвэл 24 сар) болон нээлтийн сувгаас хамаарч өөр өөр байдаг:
+
+| Хугацаа          | Каналыг нээх | Сарын хүү | Жилийн нэр дэвшилтэт хүү | Жилийн үр дүнтэй хувь* |
 | :------------ | :-------------- | :-------------------: | :-----------------: | :--------------------: |
-| **12 Months** | TDB Online      |         1.03%         |       12.30%        |       **12.91%**       |
-|               | Branch          |         1.02%         |       12.20%        |       **12.80%**       |
-| **24 Months** | TDB Online      |         1.06%         |       12.70%        |       **13.35%**       |
-|               | Branch          |         1.05%         |       12.60%        |       **13.24%**       |
+| **12 сар** | TDB Онлайн      |         1.03%         |       12.30%        |       **12.91%**       |
+|               | Салбар          |         1.02%         |       12.20%        |       **12.80%**       |
+| **24 сар** | TDB Онлайн      |         1.06%         |       12.70%        |       **13.35%**       |
+|               | Салбар          |         1.05%         |       12.60%        |       **13.24%**       |
 
-_\*Note: The **Effective Annual Rate** reflects the actual yield achieved after 1 year of continuous monthly compounding._
-
----
-
-## Technical Specifications & Account Terms
-
-- **Currency**: Mongolian Tögrög (MNT)
-- **Tenure Options**: 12 Months (1 Year) or 24 Months (2 Years)
-- **Compounding Frequency**: Monthly
-- **Service Fees**:
-  - **Account Opening**: Free
-  - **Non-Cash Deposit Transaction**: Free
-  - **Cash Deposit Transaction**: Free
-- **Additional Feature**: Minimum initial deposit threshold may be waived when registered under TDB's _Easy Savings_ automated program.
+_\*Зөв тэмдэглэл: **Эффектив жилийн хувь** нь сар бүр тасралтгүй нэгтгэсний дараах 1 жилийн дараах бодит өгөөжийг тусгадаг._
 
 ---
 
-## Required Documentation
+## Техникийн тодорхойлолт ба дансны нөхцөл
 
-### Mongolian Citizens:
-
-1. Valid National Identification Card (Иргэний үнэмлэх) or Citizen Registration Certificate.
-
-### Foreign Citizens:
-
-1. Valid Foreign Passport.
-2. Certificate of Alien Registration / Residence Permit in Mongolia (if applicable/required).
-
----
-
-## How to Open & Manage the Account
-
-### 1. Digital Account Opening (TDB Online):
-
-1. Log in to the **TDB Online** mobile app or web portal.
-2. Navigate to the **Savings / Deposits** section.
-3. Select **Compound Interest Term Deposit** (Хүүгээс хүү боддог нийлмэл хүүт хадгаламж).
-4. Choose the desired term (12 or 24 months), enter the deposit amount, and confirm the opening to instantly lock in the higher online rate.
-
-### 2. In-Branch Opening:
-
-1. Visit any nearby TDB branch or settlement center with identification documents.
-2. Meet with a customer service officer to complete and sign the deposit agreement.
-
-### 3. Term Extension & Early Cancellation:
-
-- **Account Extension**: Account holders can automatically extend their deposit term upon maturity through the TDB Online administration section or by visiting a branch.
-- **Early Termination**: Early cancellation is permitted, with interest recalculated based on the specific early withdrawal conditions defined in the deposit agreement.
+- **Ард мөнгөн тэмдэгт**: Монголын Тогрог (MNT)
+- **Төрийн хугацааны сонголтууд**: 12 сар (1 жил) эсвэл 24 сар (2 жил)
+- **Хамталсан давтамж**: Сар бүр
+- **Үйлчилгээний төлбөр**:
+  - **Хийслэлт нээх**: үнэгүй
+  - **Цахим бус хадгаламжийн гүйлгээ**: Бэлэг
+  - **Цахим хадгаламжийн гүйлгээ**: үнэгүй
+- **Нэмэлт онцлог**: TDB-ийн _Easy Savings_ автоматчилсан хөтөлбөрийн дагуу бүртгүүлэхэд хамгийн бага анхны хадгаламжийн хязгаарыг татгалзаж болно.
 
 ---
 
-## References & Official Sources
+## Шаардлагатай баримт бичиг
 
-- **Official Product Page**: [TDB Compound Interest Term Deposit](https://www.tdbm.mn/mn/retail/savings/hugatsaatai/huunees-huu-boddog-niilmel-huut-hadgalamj)
-- **TDB Savings Overview**: [TDB Retail Savings Accounts](https://www.tdbm.mn/en/retail/savings)
+### Монголын иргэд:
+
+1. Үндэсний үнэмлэх (Иргэний үнэмлэх) эсвэл Иргэний бүртгэлийн гэрчилгээ.
+
+### Гадаадын иргэд:
+
+1. Үндсэн гадаадын паспорт.
+2. Монгол Улсад гадаадын бүртгэлийн гэрчилгээ / оршин суух зөвшөөрөл (хэрэв шаардлагатай / шаардлагатай бол).
+
+---
+
+## Хэрхэн дансаа нээх, удирдах вэ
+
+### 1. Дижитал данс нээх (TDB Online):
+
+1. **TDB Online** гар утасны аппликейшн эсвэл вэб порталд нэвтрээрэй.
+2. **Дөлгөөн / хадгаламж** хэсэг рүү шилжинэ үү.
+3. **Хүүгээс хүү боддог нийлмэл хүүт хадгаламж** (Хүүгээс хүү боддог нийлмэл хүүт хадгаламж) сонгоно.
+4. Хүссэн хугацаагаа (12 эсвэл 24 сар) сонгож, хадгаламжийн хэмжээг оруулж, нээлтээ баталгаажуулж, онлайн өндөр ханшийг шууд хаана уу.
+
+### 2. Салбар дотор нээлт:
+
+1. Ойролцоох TDB-ийн салбар эсвэл суурьшлын төвд таних бичиг баримтаар очиж үзээрэй.
+2. Хадгаламжийн гэрээг дуусгах, гарын үсэг зурахын тулд хэрэглэгчийн үйлчилгээний албан тушаалтантай уулзаарай.
+
+### 3. Цаг хугацаа сунгах болон эрт цуцлах:
+
+- **Хууль өргөтгөх**: Хадгаламжийн эзэмшигч TDB Online захиргааны хэсгээр дамжуулан эсвэл салбарт зочлох замаар хадгаламжийн хугацааг нь дуусгасны дараа автоматаар сунгаж болно.
+- **Өргөтгөсөн хугацааны өмнө цуцлах**: Өргөтгөсөн хугацааны өмнө цуцлахыг зөвшөөрдөг бөгөөд хадгаламжийн гэрээгээр тодорхойлсон түргэн хугацааны өмнө цуцлах нөхцөлд үндэслэн хүүг дахин тооцоолно.
+
+---
+
+## Суудал болон албан ёсны эх сурвалжууд
+
+- **Үндэсний бүтээгдэхүүний хуудас**: [TDB нийлмэл хүүтэй хугацаатай хадгаламж](https://www.tdbm.mn/mn/retail/savings/hugatsaatai/huunees-huu-boddog-niilmel-huut-hadgalamj)
+- **TDB-ийн хэмнэлтийн ерөнхий мэдээлэл**: [TDB-ийн жижиглэнгийн хэмнэлтийн данс](https://www.tdbm.mn/en/retail/savings)
 - **Customer Care / Contact**: 1800-1977 | `info@tdbm.mn`

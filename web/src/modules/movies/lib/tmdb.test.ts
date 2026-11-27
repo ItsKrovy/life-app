@@ -6,7 +6,7 @@ test("TMDB proxy validates requests, hides credentials and maps movie/TV/episode
   const token = process.env.TMDB_READ_ACCESS_TOKEN, key = process.env.TMDB_API_KEY;
   delete process.env.TMDB_READ_ACCESS_TOKEN; delete process.env.TMDB_API_KEY;
   try {
-    assert.match(JSON.stringify(await catalog({ action: "search", query: "test" })), /not configured/);
+    assert.match(JSON.stringify(await catalog({ action: "search", query: "test" })), /тохируулаагүй/);
     process.env.TMDB_READ_ACCESS_TOKEN = "fixture-token";
     let requests = 0;
     globalThis.fetch = async (url, init) => {
@@ -19,7 +19,7 @@ test("TMDB proxy validates requests, hides credentials and maps movie/TV/episode
         { media_type: "movie", id: 3, title: "Film", release_date: "2025-04-01", poster_path: "/film.jpg" },
       ] });
       if (String(url).includes("/season/")) return Response.json({ episodes: [{ id: 21, episode_number: 1, name: "Pilot", overview: "Spoiler", air_date: "2026-01-01", still_path: null }] });
-      return Response.json({ id: 2, name: "Show", number_of_episodes: 20, seasons: [{ season_number: 1, name: "Season 1", episode_count: 20 }] });
+      return Response.json({ id: 2, name: "Үзүүлэг", number_of_episodes: 20, seasons: [{ season_number: 1, name: "Цаг үе 1", episode_count: 20 }] });
     };
     const search = await catalog({ action: "search", query: "film and show fixture" });
     assert.equal(search.ok, true);

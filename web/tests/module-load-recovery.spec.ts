@@ -29,7 +29,7 @@ async function openHub(page: Page, context: BrowserContext) {
   await expect(page.locator(".v2-home")).toBeVisible();
   // The SSR page is visible before React hydrates its links. Wait for a
   // client-only health result before testing client-side route navigation.
-  await expect(page.getByRole("button", { name: "Blob: Not configured Supabase: Not configured Coordinator: Not configured", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Blob: Тохируулаагүй Supabase: Тохируулаагүй Coordinator: Тохируулаагүй", exact: true })).toBeVisible();
 }
 
 async function injectPageLoader(page: Page, body: string) {
@@ -60,14 +60,14 @@ test("reload recovers a failed lazy page import without clearing cached edits", 
   const pendingEdit = JSON.stringify({ text: "Keep this unsynced edit.", pending: true });
   await page.evaluate(value => localStorage.setItem("life:test-pending-edit", value), pendingEdit);
 
-  await page.getByRole("navigation", { name: "Your spaces" }).getByRole("link", { name: "Gaming", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "This page couldn’t load", exact: true })).toBeVisible();
+  await page.getByRole("navigation", { name: "Таны хэсгүүд" }).getByRole("link", { name: "Тоглоом", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Хуудсыг ачаалж чадсангүй", exact: true })).toBeVisible();
   expect(moduleRequests).toBe(1);
-  await expect(page.getByRole("button", { name: "Try again", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Дахин оролдох", exact: true })).toHaveCount(0);
   moduleAvailable = true;
   await Promise.all([
     page.waitForEvent("request", request => request.isNavigationRequest() && request.frame() === page.mainFrame()),
-    page.getByRole("button", { name: "Reload app", exact: true }).click(),
+    page.getByRole("button", { name: "Дахин ачаалах", exact: true }).click(),
   ]);
   await expect(page.getByRole("heading", { name: "Rise of Kingdoms", exact: true })).toBeVisible();
   await expect(page).toHaveURL(/\/gaming$/);
@@ -82,11 +82,11 @@ test("ordinary page errors retry the route without reloading the app", async ({ 
   page.on("request", request => {
     if (request.isNavigationRequest() && request.frame() === page.mainFrame()) documentRequests++;
   });
-  await page.getByRole("navigation", { name: "Your spaces" }).getByRole("link", { name: "Gaming", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Try again", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Reload app", exact: true })).toHaveCount(0);
+  await page.getByRole("navigation", { name: "Таны хэсгүүд" }).getByRole("link", { name: "Тоглоом", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Дахин оролдох", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Дахин ачаалах", exact: true })).toHaveCount(0);
   await page.evaluate(() => Object.assign(window, { __lifeRetryReady: true }));
-  await page.getByRole("button", { name: "Try again", exact: true }).click();
+  await page.getByRole("button", { name: "Дахин оролдох", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Rise of Kingdoms", exact: true })).toBeVisible();
   expect(documentRequests).toBe(0);
 });

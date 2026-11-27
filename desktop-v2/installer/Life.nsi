@@ -22,7 +22,7 @@ OutFile "${OUTPUT_EXE}"
 InstallDir "$LOCALAPPDATA\Programs\Life WPF"
 VIProductVersion "${LIFE_VERSION}.0"
 VIAddVersionKey "ProductName" "${PRODUCT}"
-VIAddVersionKey "FileDescription" "Life WPF setup"
+VIAddVersionKey "FileDescription" "Life WPF суулгагч"
 VIAddVersionKey "FileVersion" "${LIFE_VERSION}"
 VIAddVersionKey "ProductVersion" "${LIFE_VERSION}"
 VIAddVersionKey "LegalCopyright" "Life"
@@ -40,7 +40,7 @@ VIAddVersionKey "LegalCopyright" "Life"
         ExecWait '"$INSTDIR\Life.exe" --installer-status' $0
         ${If} ${Errors}
         ${OrIf} $0 != 0
-            MessageBox MB_OK|MB_ICONEXCLAMATION "Use Quit Life in the tray, then run setup again." /SD IDOK
+            MessageBox MB_OK|MB_ICONEXCLAMATION "Мэдэгдлийн хэсгээс Life-ийг хаагаад суулгагчийг дахин ажиллуулна уу." /SD IDOK
             SetErrorLevel 2
             Abort
         ${EndIf}
@@ -104,7 +104,7 @@ Section "Life"
         ${EndIf}
     failed:
         Delete "$INSTDIR\Life.exe.new"
-        MessageBox MB_OK|MB_ICONSTOP "Setup could not replace Life. Close Life and try again." /SD IDOK
+        MessageBox MB_OK|MB_ICONSTOP "Life-ийг шинэчилж чадсангүй. Life-ийг хаагаад дахин оролдоно уу." /SD IDOK
         SetErrorLevel 3
         Abort
     done:

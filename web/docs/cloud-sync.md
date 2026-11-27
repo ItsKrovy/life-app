@@ -1,62 +1,25 @@
-# Client synchronization guarantees
+# Клиентийн синхронизацийн баталгаа
 
-Priority 2 implemented locally on 2026-09-26.
+2-р тэргүүлэх чиглэлийг 2026-09-26-нд орон нутагт хэрэгжүүлэв.
 
-`module-store-core.ts` serializes cloud operations for each store instance.
-`module-store.ts` supplies the authenticated JSON transport. Savings uses this
-same engine with its existing planner transport, cache keys, metadata, migration
-marker, and `{ updatedAt, settings }` cloud format.
+`module-store-core.ts` нь дэлгүүрийн бүрт үйл ажиллагааг цувралаар зохион байгуулдаг. `module-store.ts` нь баталгаажуулсан JSON тээвэрлэлтийг хангадаг. Savings нь энэ хөдөлгүүрийг одоо байгаа төлөвлөнгийн тээвэрлэлт, хадгаламжийн түлхүүр, мета өгөгдөл, шилжилтийн тэмдэглэгээ, `{ updatedAt, settings }` үүлдрийн форматтайгаар ашигладаг.
 
-Local edits still commit immediately. Each actual outgoing request is a detached
-JSON snapshot with its local revision captured. Its acknowledgement updates the
-base from that snapshot, or the canonical server result. Newer edits remain in
-localStorage and dirty; canonical server additions are rebased onto them using
-the module's merge rules. Modules without a merge function retain both copies
-and ask for conflict resolution if this cannot be reconciled automatically.
-`afterSave` receives the accepted snapshot, not the later cache.
+Орон нутгийн засвар нь шууд үүрэг гүйцэтгэдэг хэвээр байна. Захиалга гарч байгаа бүр нь орон нутгийн засвар авсан тусгаарлагдсан JSON snapshot юм. Түүний хүлээн зөвшөөрөл нь тухайн snapshot эсвэл каноникийн серверийн үр дүнг шинэчилж байна. Шинэ засвар нь localStorage-д үлдэж, бохир хэвээр байна; каноникийн серверийн нэмэлтүүдийг модулийн нэгдлийн дүрмийг ашиглан тэдгээрт нь дахин суурилуулдаг. нэгдлийн функцгүй модулууд хоёр хуулбарыг хадгалдаг бөгөөд хэрэв үүнийг автоматаар тохируулж чадахгүй бол зөрчил шийдэхийг хүснэ. `afterSave` хүлээн зөвшөөрөгдсөн snapshot-ийг хүлээн авдаг, дараагийн кешийг биш.
 
-Hydration, refresh, pull, pushes, and conflict choices use the same queue. After
-a remote read, merging uses the current local cache. Edits stay on the device
-until open/resume, reload, manual refresh, or a quarter-hour sync; that sync
-saves the latest complete document, including deletions.
-A pull now reconciles just like refresh. Explicitly choosing the cloud copy in
-the conflict dialog still replaces the local copy.
+Усалгаажуулах, шинэчлэх, татах, түлхүүлэх, зөрчилтэй сонголт нь ижил дарааллыг ашигладаг. Алсын хотоос уншилт хийсний дараа нэгтгэх нь одоогийн орон нутгийн кешийг ашигладаг. Зохицуулалт нь нээлттэй / дахин эхлэх, дахин ачааллах, гарын авлагаар шинэчлэх эсвэл дөрөвдүгээр цагийн синхронижуулалт хүртэл төхөөрөмж дээр үлддэг; энэ синхронижуулалт нь устгах зэрэг сүүлийн үеийн бүрэн баримт бичгийг хадгалдаг. Татаж авах нь одоо шинэчлэх шиг тохируулдаг. зөрчилтэй ярианы хэсэгт үүлдрийн хувилбарыг тодорхой сонгох нь орон нутгийн хувилбарыг орлож байна.
 
-## Cache and recovery
+## Кэш болон сэргээх
 
-Existing local/base/sync keys remain valid. An additional `<localKey>:pending`
-key stores the exact attempted document before the request. The accepted base
-and current local document are separate, so a reload can detect unsaved edits.
-A merge checkpoints the observed remote base so that a retry does not add its
-balance changes again. A remote snapshot equal to an uncertain pending write
-recognizes a committed request whose acknowledgement was lost. If remote changed
-again and acceptance cannot be established, the store preserves both copies and
-asks for reconciliation rather than replaying an uncertain financial delta.
-Successful acceptance or choosing the cloud copy clears pending metadata.
+Одоогоор байгаа орон нутгийн / үндэсний / синхронизацлын түлхүүрүүд хүчин төгөлдөр хэвээр байна. Нэмэлт `<localKey>:pending` түлхүүр нь хүсэлтээс өмнө оролдсон баримтыг хадгалдаг. хүлээн зөвшөөрөгдсөн үндэсний болон одоогийн орон нутгийн баримт нь тусдаа байдаг тул дахин ачаалал нь хадгалагдаагүй засваруудыг илрүүлэх боломжтой. Хамрах нь ажиглагдсан алсын баазыг хяналтын цэгт оруулдаг тул дахин оролдоод тэнцвэрт байдал нь өөрчлөгдөхгүй. тодорхойгүй хүлээгдэж буй бичлэгтэй тэнцэх алсын зураг нь хүлээн зөвшөөрөгдөх нь алга болсон үүрэглэсэн хүсэлтээ хүлээн зөвшөөрдөг. Хэрэв алсын хэсгийг дахин өөрчилж, хүлээн зөвшөөрөлтийг тогтоож чадахгүй бол дэлгүүр хоёр хуулбарыг хадгалж, санхүүгийн тодорхойгүй дельтаг дахин тоглохын оронд тохиролцоог хүснэ. Амжилттай хүлээн авах эсвэл үүлдрийн хуулбарыг сонгох нь хүлээгдэж буй мета өгөгдлийг арилгадаг.
 
-No database schema, provider configuration, scheduler, or deployment is changed
-by this work. Clearing browser storage still discards local-only edits. Metadata
-uses ordinary localStorage writes, not a multi-key transactional database.
+Энэ ажил нь өгөгдлийн сангийн схем, хангамжийн конфигураци, хуваарьлагч эсвэл сурталчилгааг өөрчлөхгүй. Браузерын хадгаламжийг цэвэрлэх нь зөвхөн орон нутгийн засваруудыг хаядаг хэвээр байна. Мета мэдээлэл нь олон түлхүүртэй гүйлгээний өгөгдлийн сан биш, ердийн localStorage бичлэгүүдийг ашигладаг.
 
-## Boundary with Priority 3
+## 3-р тэргүүлэх зэрэгтэй хязгаар
 
-This queue orders operations in one store instance. It cannot serialize other
-tabs, devices, SMS handlers, cron workers, or server processes. Current generic
-server saves still lack revision comparisons. `updatedAt` is display/merge
-metadata, not a server concurrency token. Recognizing equal pending content is
-not a replacement for durable operation receipts after arbitrary remote edits.
+Энэ мөр нь нэг дэлгүүрийн жишээн дэх үйлдлүүдийг захиалдаг. Энэ нь бусад товчоо, төхөөрөмж, SMS хянагч, cron ажилчид эсвэл серверийн процессуудыг дараалж чадахгүй. Одоогийн нийтлэг серверийн хадгаламж нь шинэчилсэн хувилбарын харьцуулалт байхгүй хэвээр байна. `updatedAt` бол серверийн зэрэгцэх тэмдэг биш, дэлгэц / нэгдэх мета өгөгдөл юм. Харилцан адил хүлээгдэж буй агуулгыг таних нь санамсаргүй алсын зайн засваруулалтын дараа тогтвортой ажиллагааны хүлээн авахуудтай харьцуулахад орлогч биш юм.
 
-Priority 3's proposed expected-revision checks, durable operation IDs, canonical
-receipts, fencing and atomic replication obligations are documented in
-`storage-architecture.md`. They are not implemented by these client fixes.
+3-р тэргүүний санал болгож буй хүлээгдэж буй шинэчлэлийн хяналт шалгалтууд, удаан эдэлгээтэй үйл ажиллагааны ID, хууль ёсны хүлээн авах бичиг, хаалттай хамгаалалт болон атомын давтагдалтай үүрэгт заалтуудыг `storage-architecture.md`-д баримтжуулсан байдаг. Тэдгээрийг эдгээр үйлчлүүлэгчийн засварууд хэрэгжүүлээгүй.
 
-## Validation
+## Үнэлгээ
 
-13 regression cases in `src/lib/module-store.test.ts` cover acknowledgement of
-revision 10 while revision 11 remains dirty, serialized writes/refresh, edits
-during reads, first hydration with and without a remote document, canonical
-server merging, failed-save reload/retry, Savings additive balance recovery,
-protected pull, deferred edits/deletion, ambiguous remote changes, and conflict choice.
-The full web test runner, TypeScript checks, and production build pass. The ESLint
-configuration currently supplies no TypeScript rules, so its ignored-file output
-is not evidence of TypeScript lint coverage.
+`src/lib/module-store.test.ts`-д байгаа 13 регрессийн тохиолдол нь 10-р хувилбарыг хүлээн зөвшөөрч байгаа бол 11-р хувилбар нь бохир хэвээр байгаа, дараалсан бичлэг / шинэчлэлт, уншилт хийх үед өөрчлөлт оруулах, алсын баримт бичигтэй болон түүнээс гадна анхны усны хангамж, албан ёсны серверийн нэгдэл, засварлахгүй дахин ачаалал / дахин туршилт, хэмнэлтийн нэмэлт тэнцлийг сэргээх, хамгаалалттай таталт, хойшлуулсан засварлалтууд / устгах, ойлгомжгүй алсын өөрчлөлтүүд, зөрчил сонголт зэргийг хамардаг. Бүхэл бүтэн вэб туршилтын гүйгч, TypeScript шалгалт, үйлдвэрлэлийн бүтээн байгуулалтын хувилбар. ESLint тохирдол нь одоогоор TypeScript дүрмийг хангаагүй тул түүний үл тоомсорлогдсон файлын гаралт нь TypeScript lint-ийн хамрах байдлын нотолгоо биш юм.

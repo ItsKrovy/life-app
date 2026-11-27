@@ -19,40 +19,40 @@ fun DesktopControls(vm: LifeViewModel) {
     var confirm by remember { mutableStateOf<DesktopDevice?>(null) }
     LaunchedEffect(Unit) { vm.refreshDesktop() }
     LifeCard {
-        Eyebrow("Remote PC shutdown")
+        Eyebrow("Алсын зайн PC зогсоолт")
         Spacer(Modifier.height(8.dp))
-        Muted("Enable remote shutdown in Life's Desktop settings on your PC. The PC must be awake, online, and running Life in the tray.")
-        if (state.loaded && state.devices.isEmpty()) Muted("No PCs registered yet.")
+        Muted("PC дээр Life-ийн ширээний тохиргоонд алсын хаалтыг идэвхжүүлнэ. PC сэрүүн, онлайн байх ёстой бөгөөд тасалбарт Life ажиллуулж байх ёстой.")
+        if (state.loaded && state.devices.isEmpty()) Muted("Одоогоор бүртгэлтэй PC байхгүй.")
         for (device in state.devices) {
             Spacer(Modifier.height(12.dp))
             Text(device.name, color = lifeColors.text, fontWeight = FontWeight.SemiBold)
             val latest = device.commands.lastOrNull()
             val active = latest?.status in listOf("pending", "countdown")
-            Muted(if (!device.enabled) "Remote shutdown disabled" else when (latest?.status) {
-                "pending" -> "Waiting for PC · request expires after one minute"
-                "countdown" -> "PC received request · 30-second countdown"
-                "executing" -> "PC authorized to shut down · final result may be unavailable"
-                "accepted" -> "Windows accepted shutdown · unsaved work may block it"
-                "failed" -> latest.message ?: "PC could not shut down"
-                "canceled" -> "Shutdown canceled"
-                "expired" -> "Request expired · PC may be offline"
-                else -> "Enabled · connection status is checked when the PC responds"
+            Muted(if (!device.enabled) "Алсын залгалт идэвхгүй болсон" else when (latest?.status) {
+                "pending" -> "PC-г хүлээж байна · хүсэлтийн хугацаа нэг минутын дараа дуусгавар болно"
+                "countdown" -> "PC хүсэлтийг хүлээн авсан · 30 секундын тооцол"
+                "executing" -> "PC зогсоох зөвшөөрөлтэй · эцсийн үр дүн нь олдохгүй байж магадгүй"
+                "accepted" -> "Windows зогсоол хүлээн зөвшөөрөгдсөн · хадгаламжгүй ажил үүнийг хааж магадгүй"
+                "failed" -> latest.message ?: "PC зогсож чадаагүй"
+                "canceled" -> "Тасалбарыг цуцлав"
+                "expired" -> "Үргэлжлэх хугацаа дууссан · PC офлайн байж магадгүй"
+                else -> "PC хариулах үед холбооны байдал идэвхтэй · шалгагдаж байна"
             })
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { confirm = device }, enabled = !state.busy && device.enabled && !active) { Text("Shut down PC") }
-                if (active && latest != null) OutlinedButton(onClick = { vm.cancelDesktop(device.id, latest.id) }, enabled = !state.busy) { Text("Cancel") }
+                OutlinedButton(onClick = { confirm = device }, enabled = !state.busy && device.enabled && !active) { Text("PC-г хаах") }
+                if (active && latest != null) OutlinedButton(onClick = { vm.cancelDesktop(device.id, latest.id) }, enabled = !state.busy) { Text("Цуцлах") }
             }
         }
         state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        OutlinedButton(onClick = vm::refreshDesktop, enabled = !state.busy) { Text(if (state.busy) "Working…" else "Refresh PCs") }
+        OutlinedButton(onClick = vm::refreshDesktop, enabled = !state.busy) { Text(if (state.busy) "Ажиллах…" else "PC-ийг шинэчлэх") }
     }
     confirm?.let { device ->
         AlertDialog(
             onDismissRequest = { confirm = null },
-            title = { Text("Shut down ${device.name}?") },
-            text = { Text("The PC will show a 30-second countdown with a Cancel option. Applications with unsaved work may prevent shutdown. A request expires after one minute if the PC cannot act on it.") },
-            confirmButton = { TextButton(onClick = { confirm = null; vm.shutdownDesktop(device.id) }) { Text("Shut down PC") } },
-            dismissButton = { TextButton(onClick = { confirm = null }) { Text("Keep PC on") } },
+            title = { Text("${device.name}-г хаах уу?") },
+            text = { Text("PC нь Хүлээнэ гэсэн сонголтоор 30 секундын сүүлчийн тоог харуулна. Сахиулагдаагүй ажилтай програмууд хаахаас урьдчилан сэргийлж болно. PC хариу үйлдэл хийж чадахгүй бол хүсэлт нэг минутын дараа дуусгавар болно.") },
+            confirmButton = { TextButton(onClick = { confirm = null; vm.shutdownDesktop(device.id) }) { Text("PC-г хаах") } },
+            dismissButton = { TextButton(onClick = { confirm = null }) { Text("PC-г унтраагаад бай") } },
         )
     }
 }

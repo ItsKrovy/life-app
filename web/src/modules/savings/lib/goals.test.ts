@@ -131,7 +131,7 @@ test("request only planning aggregates from the existing AI service and reject u
     );
     await assert.rejects(
       recommendSavings(input, "English", response(350_000.01)),
-      /exceeds/,
+      /хэтэрсэн/,
     );
     await assert.rejects(
       recommendSavings(
@@ -139,11 +139,11 @@ test("request only planning aggregates from the existing AI service and reject u
         "English",
         response(100, "unknown"),
       ),
-      /invalid account/,
+      /хүчин төгөлдөр бус дансны/,
     );
     await assert.rejects(
       recommendSavings(input, "English", response(100.123)),
-      /invalid account/,
+      /хүчин төгөлдөр бус дансны/,
     );
     await assert.rejects(
       recommendSavings(
@@ -151,11 +151,11 @@ test("request only planning aggregates from the existing AI service and reject u
         "English",
         response(100),
       ),
-      /invalid account/,
+      /хүчин төгөлдөр бус дансны/,
     );
     await assert.rejects(
       recommendSavings(input, "English", response(100, account.id, 0)),
-      /remaining costs/,
+      /үлдсэн зардл/,
     );
   } finally {
     if (previousKey === undefined) delete process.env.OPENAI_API_KEY;
@@ -185,7 +185,7 @@ test("fill the plan from saved finance records and use only the entered salary f
   assert.equal(current.plan.commitments, 230_000);
   assert.equal(savingsPlanBudget(current.plan), 1_695_000);
   assert.deepEqual(current.plan.accounts.map(({ id }) => id), ["retirement", "gpu"]);
-  assert.deepEqual(current.finances.recentSpending.byCategory, [{ category: "Food & Drink", amount: 25_000 }]);
+  assert.deepEqual(current.finances.recentSpending.byCategory, [{ category: "Хоол, ундаа", amount: 25_000 }]);
   assert.equal(current.finances.unpaidBills[0].amountMnt, 30_000);
   assert.doesNotMatch(JSON.stringify(current), /private/);
 
@@ -203,7 +203,7 @@ test("fill the plan from saved finance records and use only the entered salary f
     assert.deepEqual(context.retirementDeadline, {
       age: 60,
       targetDate: "2058-11-23",
-      timeRemaining: "32 years and 18 days remaining",
+      timeRemaining: "32 жил 18 хоног үлдсэн",
     });
     const transferDate: string = input === current ? date : future.plan.startDate;
     const projectionInput = retirementProjectionInput(settings, date);
@@ -240,8 +240,8 @@ test("age 60 remains the deadline for older settings and handles missing or elap
   assert.equal(settings.targetRetirementAge, 60);
   const accounts = savingsPlanAccounts(settings, true);
   assert.equal(accounts[0].targetDate, "2100-02-28");
-  assert.equal(savingsPlanRetirementDeadline({ accounts, asOfDate: "2100-02-28" })?.timeRemaining, "Due today");
-  assert.equal(savingsPlanRetirementDeadline({ accounts, asOfDate: "2100-03-01" })?.timeRemaining, "Deadline reached");
+  assert.equal(savingsPlanRetirementDeadline({ accounts, asOfDate: "2100-02-28" })?.timeRemaining, "Өнөөдөр");
+  assert.equal(savingsPlanRetirementDeadline({ accounts, asOfDate: "2100-03-01" })?.timeRemaining, "Зорилтот хугацаа өнгөрсөн");
   assert.equal(savingsPlanRetirementDeadline({
     accounts: savingsPlanAccounts({ ...settings, birthday: "" }, true),
     asOfDate: date,
@@ -294,7 +294,7 @@ test("an older retirement planner loads, and concurrent account edits and transa
         id: "c",
         amount: -140_001,
       }),
-    /withdraw more/,
+    /үлдэгдлээс илүү/,
   );
 });
 
@@ -326,7 +326,7 @@ test("Android gets the current plan in full snapshots and compact expense events
   assert.deepEqual(snapshot.savings?.goals?.currentPlan?.retirementDeadline, {
     age: 60,
     targetDate: "2058-11-23",
-    timeRemaining: "32 years and 18 days remaining",
+    timeRemaining: "32 жил 18 хоног үлдсэн",
   });
   assert.deepEqual(snapshot.savings?.goals?.currentPlan?.retirementImpact, savings.goals.plans[0].retirementImpact);
   assert.equal(

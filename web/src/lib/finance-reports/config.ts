@@ -12,7 +12,7 @@ export function reportConfig(env = process.env): ReportConfig {
     scheduledEnabled: env.FINANCE_REPORTS_SCHEDULED_ENABLED !== "false",
     recipient: env.FINANCE_REPORT_TO?.trim() || "my.as.glpzghoo@gmail.com",
     sender: env.FINANCE_REPORT_FROM?.trim() || "finance@glpzghoo.space",
-    timezone, language: env.FINANCE_REPORT_LANGUAGE?.trim() || "English",
+    timezone, language: env.FINANCE_REPORT_LANGUAGE?.trim() || "Mongolian",
     retentionDays: Math.min(365, Math.max(7, Number(env.FINANCE_REPORT_RETENTION_DAYS) || 90)),
   };
 }

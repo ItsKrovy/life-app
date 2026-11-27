@@ -50,7 +50,7 @@
                     </StackPanel>
                 </Grid>
                 <Label Content="_Ангилал" Target="{Binding ElementName=Category}" Margin="0,8,0,0"/>
-                <ComboBox x:Name="Category"/>
+                <ComboBox x:Name="Category" DisplayMemberPath="Value" SelectedValuePath="Key"/>
                 <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
                     <CheckBox x:Name="Autopay" Content="Автомат төлөлт" Margin="0,0,16,0"/>
                     <CheckBox x:Name="Essential" Content="Зайлшгүй төлбөр"/>

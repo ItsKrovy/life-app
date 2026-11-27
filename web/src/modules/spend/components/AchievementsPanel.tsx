@@ -12,7 +12,7 @@ type Filter = 'all' | 'earned' | 'locked'
 
 function Stars({ n }: { n: 1 | 2 | 3 }) {
   return (
-    <span className="achievement-stars" aria-label={`${n} star${n === 1 ? '' : 's'}`}>
+    <span className="achievement-stars" aria-label={`${n} од${n === 1 ? '' : 's'}`}>
       {'★'.repeat(n)}
       {'☆'.repeat(3 - n)}
     </span>
@@ -34,7 +34,7 @@ function AchievementCard({ item }: { item: Achievement }) {
       </div>
       <Stars n={item.stars} />
       <h3>{secretLocked ? '???' : item.title}</h3>
-      <p>{secretLocked ? 'Secret challenge' : item.description}</p>
+      <p>{secretLocked ? 'Нууц сорилт' : item.description}</p>
     </article>
   )
 }
@@ -67,12 +67,12 @@ export function AchievementsPanel({
   return (
     <section className="card">
       <div className="card-header">
-        <h2>Achievements</h2>
+        <h2>Амжилт</h2>
         <span className="muted">
           {earned.length}/{achievements.length}
         </span>
       </div>
-      <div className="achievement-toolbar" role="tablist" aria-label="Achievement filter">
+      <div className="achievement-toolbar" role="tablist" aria-label="Амжилтын филтр">
         {(
           [
             ['all', 'All'],

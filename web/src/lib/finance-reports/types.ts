@@ -36,6 +36,12 @@ export type Comparison = {
   baseline: "comparable" | "new_spending" | "no_change" | "unavailable";
 };
 export type Assessment = "improved" | "mixed" | "worse" | "insufficient_data";
+export const assessmentLabels: Record<Assessment, string> = {
+  improved: "Сайжирсан",
+  mixed: "Холимог үр дүн",
+  worse: "Муудсан",
+  insufficient_data: "Өгөгдөл хүрэлцэхгүй",
+};
 export type Evidence = { id: string; label: string; value: string; insertable?: boolean };
 export type ReportFacts = {
   version: 1;

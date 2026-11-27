@@ -1,4 +1,4 @@
-export const WEATHER_LOCATION = "Ulaanbaatar";
+export const WEATHER_LOCATION = "Улаанбаатар";
 export const WEATHER_TIMEZONE = "Asia/Ulaanbaatar";
 export const WEATHER_REFRESH_MS = 15 * 60_000;
 
@@ -27,16 +27,16 @@ type WeatherResponse = {
 };
 
 function numeric(value: unknown): number {
-  if (typeof value !== "number" || !Number.isFinite(value)) throw new Error("Incomplete weather data");
+  if (typeof value !== "number" || !Number.isFinite(value)) throw new Error("Цаг агаарын бүрэн бус мэдээлэл");
   return value;
 }
 
 export function parseWeather(raw: unknown): Weather {
   const { current, daily } = (raw ?? {}) as WeatherResponse;
-  if (!current || !daily || !Array.isArray(daily.time) || daily.time.length === 0) throw new Error("Incomplete weather data");
+  if (!current || !daily || !Array.isArray(daily.time) || daily.time.length === 0) throw new Error("Цаг агаарын бүрэн бус мэдээлэл");
   const column = (key: string, index: number) => {
     const values = daily[key];
-    if (!Array.isArray(values)) throw new Error("Incomplete weather data");
+    if (!Array.isArray(values)) throw new Error("Цаг агаарын бүрэн бус мэдээлэл");
     return numeric(values[index]);
   };
   return {
@@ -53,16 +53,16 @@ export function parseWeather(raw: unknown): Weather {
 }
 
 export function weatherCondition(code: number) {
-  if (code === 0) return { label: "Clear sky", kind: "clear" } as const;
-  if (code === 1) return { label: "Mainly clear", kind: "clear" } as const;
-  if (code === 2) return { label: "Partly cloudy", kind: "cloud" } as const;
-  if (code === 3) return { label: "Overcast", kind: "cloud" } as const;
-  if (code === 45 || code === 48) return { label: "Fog", kind: "fog" } as const;
-  if ([51, 53, 55, 56, 57].includes(code)) return { label: "Drizzle", kind: "rain" } as const;
-  if ([61, 63, 65, 66, 67, 80, 81, 82].includes(code)) return { label: "Rain", kind: "rain" } as const;
-  if ([71, 73, 75, 77, 85, 86].includes(code)) return { label: "Snow", kind: "snow" } as const;
-  if ([95, 96, 97, 99].includes(code)) return { label: "Thunderstorm", kind: "storm" } as const;
-  return { label: "Conditions unavailable", kind: "cloud" } as const;
+  if (code === 0) return { label: "Цэлмэг", kind: "clear" } as const;
+  if (code === 1) return { label: "Багавтар үүлтэй", kind: "clear" } as const;
+  if (code === 2) return { label: "Үүлшинэ", kind: "cloud" } as const;
+  if (code === 3) return { label: "Бүрхэг", kind: "cloud" } as const;
+  if (code === 45 || code === 48) return { label: "Манан", kind: "fog" } as const;
+  if ([51, 53, 55, 56, 57].includes(code)) return { label: "Шиврээ бороо", kind: "rain" } as const;
+  if ([61, 63, 65, 66, 67, 80, 81, 82].includes(code)) return { label: "Бороо", kind: "rain" } as const;
+  if ([71, 73, 75, 77, 85, 86].includes(code)) return { label: "Цас", kind: "snow" } as const;
+  if ([95, 96, 97, 99].includes(code)) return { label: "Аянга цахилгаантай", kind: "storm" } as const;
+  return { label: "Цаг агаарын төлөв тодорхойгүй", kind: "cloud" } as const;
 }
 
 export function temperatureLabel(value: number) {

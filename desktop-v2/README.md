@@ -1,6 +1,6 @@
-# Life for Windows
+# Windows-ийн Life
 
-Build and run with the .NET 10 SDK on Windows.
+.NET 10 SDK-ийг Windows дээр барьж ажиллуулаарай.
 
 ```powershell
 dotnet build desktop-v2/desktop-v2.slnx -c Release
@@ -8,56 +8,33 @@ dotnet run --project desktop-v2/Tests/Life.Tests.csproj -c Release --no-build
 dotnet run --project desktop-v2/desktop-v2.csproj -c Release --no-build
 ```
 
-Open Settings and enter the Life server origin and the same mobile secret used on
-Android. A connection must pass the snapshot request before being saved in
-Windows Credential Manager. The dashboard uses the Asia/Ulaanbaatar calendar.
-Use Refresh to retry a failed sync. Only the background schedule and deduplication
-state are stored on disk.
+Settings-ийг нээж, Life серверийн гарал үүсэл болон Android дээр ашигласан мөн адил гар утасны нууцыг оруулна уу. Холбоо нь Windows Credential Manager-д хадгалахын өмнө snapshot хүсэлтээр дамжин өнгөрөх ёстой. Тоног төхөөрөмж нь Ази/Улаанбаатарын тооллогыг ашигладаг. Үргэлзсэн синхронизацийг дахин туршихын тулд Refresh-ийг ашиглана уу. Зөвхөн фон хуваарь, давхарчлалын байдал нь диск дээр хадгалагддаг.
 
-The window closes to the tray. Use Quit Life in the tray to exit. Windows startup,
-the global shortcut and notification filters are in Settings. To check quiet
-startup manually, run the built `Life.exe --background`, then launch it again
-without the flag.
+Цонх нь хавтан дээр хаагдана. Хасахын тулд хавтан дээр Quit Life-г ашигла. Windows эхлүүлэх, дэлхийн товч зам, мэдэгдлийн филтрүүд тохируулалтад байдаг. Хаалттай эхлүүлэхээ гарын авлагаар шалгахын тулд бүтээсэн `Life.exe --background`-г ажиллуулж, дараа нь далбаагүйгээр дахин эхлүүлнэ.
 
-The Heater screen reads and saves through `/api/kotlin?module=status`. Deploy
-the compatible web backend before checking edits across devices. Local heater
-state uses the accepted schedule. During a conflict, **Use latest** loads the
-other device's version, and **Keep my edits** prepares a new save against it.
+Heater дэлгэц нь `/api/kotlin?module=status`-ээр дамжуулан уншиж, хадгалдаг. Улаан хэрэгслээр хийсэн засваруудыг шалгахын өмнө нийцсэн вэб бэкендийг байршуулах. Орон нутгийн халаагч байдал нь хүлээн зөвшөөрөгдсөн хуваарийг ашигладаг. зөрчил үүсэх үед ** Use latest ** нь нөгөө төхөөрөмжийн хувилбарыг ачаалан, ** Keep my edits ** нь түүний эсрэг шинэ засвар бэлтгэдэг.
 
 [Workflow inventory and acceptance checks](WORKFLOWS.md)
 
-## Local installer and migration
+## Орон нутгийн суулгагч болон нүүлгэн шилжилт
 
-Run these commands from the repository root on Windows.
+Эдгээр тушаалуудыг Windows дээр хадгаламжийн үндсээс ажиллуулаарай.
 
 ```powershell
 ./desktop-v2/installer/package.ps1
 ./desktop-v2/installer/test-update.ps1
 ```
 
-The package script restores the pinned Velopack tool and creates a self-contained
-x64 setup, its SHA-256 file, and a full update package in `desktop-v2/dist`.
-It chooses the next local patch when you omit `-Version`. A local installer built
-without the production public signing key has automatic updates disabled.
+Барааны скрипт нь хавсаргасан Velopack хэрэгслийг сэргээж, бие даасан x64 тохиргоо, түүний SHA-256 файл, `desktop-v2/dist`-д бүрэн шинэчлэлийн багц үүсгэдэг. `-Version`-г орхиход дараагийн орон нутгийн засварыг сонгодог. Үйлдвэрлэлийн олон нийтийн гарын үсэг зурах түлхүүргүйгээр бүтээсэн орон нутгийн суулгагч нь автомат шинэчлэлийг зогсоодог.
 
-To move from the earlier WPF NSIS installer, disable **Start with Windows**, use
-**Quit Life** in the tray, and uninstall the old WPF entry through Windows Settings.
-Install the published Velopack setup and re-enable startup from its Settings.
-The WPF credential in Windows Credential Manager and settings under
-`%LOCALAPPDATA%\Life\Windows` carry over.
+Өмнөх WPF NSIS суулгагчнаас нүүхийн тулд **Windows-оор эхлээрэй**-ийг зогсоож, хавтан дээр **Life-аас гарах**-г ашиглаж, Windows-ийн тохируулалтаар дамжуулан хуучин WPF-ийн нэвтрүүлгийг тасалгаагүй болгоно. Зарласан Velopack-ийн тохируулалтыг суулгаж, тохируулалтаас нь дахин эхлүүлэх боломжийг олгоно. Windows-ийн Итгэмжлэлийн менежерийн WPF-ийн итгэмжлэл болон `%LOCALAPPDATA%\Life\Windows`-ийн доорх тохируулалтууд шилжүүлнэ.
 
-To move from the Tauri app, disable its startup option and exit it first. Use
-**Import settings from previous Life** in the WPF app. Review and save the
-preferences and shortcut, then validate the connection with your mobile secret.
+Tauri аппликейшнээс нүүхийн тулд эхлүүлэх хувилбараа идэвхгүй болгож, эхлээд түүнээс гарах хэрэгтэй. WPF аппликейшнд **Өнгөрсөн Life**-ийн тохиргоог импортолж аваарай. Урьдчилсан тохируулга болон товч замыг хянаж, хадгалж, дараа нь гар утасны нууцаар холболт баталгаажуулна уу.
 
-[Release setup, verification and recovery](release/README.md)
+[Хуурамчлах, баталгаажуулах, сэргээх](release/README.md)
 
-## Remote PC shutdown
+## PC-ийг алсын зайнаас хаах
 
-Remote shutdown starts off. To use it, connect Life, give the PC a name, and
-enable the registration in WPF Settings. Android uses the existing Remote PC
-shutdown screen. Disable the old app's PC registration before enabling WPF.
-While a request is pending, Settings and the tray offer Cancel shutdown.
+Алсын засах нь эхлэх болно. Үүнийг ашиглахын тулд Life-ийг холбож, PC-д нэр өгч, WPF-ийн тохируулалтад бүртгэлийг идэвхжүүлнэ. Android нь одоо байгаа Алсын PC-ийн хаах дэлгэцийг ашигладаг. WPF-ийг идэвхжүүлэхийн өмнө хуучин аппликейшны PC бүртгэлийг идэвхжүүлнэ. Шаардлага хүлээгдэж байх үед тохируулалт болон сав нь хаахыг цуцал.
 
-The automated Windows fixtures use a fake executor. The actual shutdown and
-rollback of the Android registration need a designated Windows test PC.
+Автоматжуулсан Windows тоног төхөөрөмжүүд нь хуурамч гүйцэтгэгчийг ашигладаг. Android бүртгэлийн бодит зогсоолт болон буцалт хийхэд тодорхойлогдсон Windows туршилтын компьютер шаардлагатай.

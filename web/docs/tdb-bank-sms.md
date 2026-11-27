@@ -1,58 +1,24 @@
-# Switching Spend to TDB SMS
+# Зардлыг TDB SMS руу шилжүүлнэ
 
-Spend supports TDB's Latin-script MNT receipts with `dansand … orlogo` for income
-and `dansnaas -… zarlaga` for outgoing money. The trailing date is `MM.DD.YY`
-(`11.15.26` means November 15, 2026). Movement amounts are stored as positive
-numbers with a separate direction; bank history retains cents and the exact
-reported available balance. No account number is hardcoded.
+Төлбөрөө хийх нь TDB-ийн Латин бичигтэй MNT-ийн хүлээн авалтыг дэмждэг бөгөөд орлого нь `dansand … orlogo`, гадаад мөнгө нь `dansnaas -… zarlaga` гэсэн үг юм. Төлбөрийн эцсийн өдөр нь `MM.DD.YY` (`11.15.26` нь 2026 оны 11-р сарын 15-ныг хэлнэ). Хөдөлгөөний хэмжээг тусдаа чиглэлтэй эерэг тоо болгон хадгалдаг; банкны түүхэнд цент болон мэдэгдсэн бэлэн үлдэгдэл хадгалагддаг. Хадгаламжийн дугаар хатуу кодлогддаггүй.
 
-## Account cutover
+## Нягтлан бодох бүртгэлийн хязгаарлалт
 
-Spend currently tracks one bank balance. Before relaying new TDB messages:
+Төлбөрөө одоогийн байдлаар нэг банкны үлдэгдлийг хянаж байна. Шинэ TDB мессежийг дамжуулахын өмнө:
 
-1. In Android **Settings → Bank SMS relay → Allowed senders**, replace the old
-   bank sender entries with `TDB` and save. Keep any separately desired utility
-   sender such as `137004`. Upgrades preserve an explicitly saved sender list;
-   the default for an unset list is now `TDB`.
-2. If MacroDroid also forwards bank messages, switch its sender filter to `TDB`.
-   Forward the complete message and its original receive timestamp to the existing
-   `POST /api` endpoint using the existing `x-sms-secret` header. Do not substitute
-   upload/retry time for receive time. Use the same timestamp for every retry and
-   across both relays if both are enabled.
-3. Set **Spend → Settings → Refresh balance → Bank SMS sender** to `TDB`. This
-   preference syncs through the existing document/Pusher path, but cannot change
-   the phone's local allowlist.
-4. Manually start a balance cycle using the current TDB available balance and
-   your chosen cycle end date. This archives the prior budget while retaining
-   bank receipts, daily balance history, and action logs. Do this before forwarding
-   TDB receipts so the switch is not reconciled as missing money in the old
-   account. The screenshot's balance is an observation, not a migration command.
+1. Android **Settings → Bank SMS relay → зөвшөөрөгдсөн илгээгчид**-д хуучин банк илгээгчийн оруулгыг `TDB`-ээр сольж, хадгална уу. `137004` гэх мэт тусдаа хүссэн хэрэглээний илгээгчийг хадгална. Өргөтгөх нь илгээгчийн жагсаалтыг тодорхой хадгална; тогтоогдоогүй жагсаалтын тохиргоо нь одоо `TDB` болно.
+2. Хэрэв MacroDroid мөн банкны мессежийг дамжуулдаг бол илгээгчийн цэцэгээ `TDB` болгон өөрчлөх хэрэгтэй. Бүрэн мессежийг болон анхны хүлээн авах цаг мөрийг одоо байгаа `POST /api` төгсгөлийн цэг рүү одоо байгаа `x-sms-secret` толгой ашиглан дамжуулаарай. Татаж авах / дахин турших цагийг хүлээн авах цаг хугацаагаар орлуулах хэрэггүй. Хэрэв хоёулаа идэвхжүүлсэн бол дахин турших бүрт болон хоёр реле хоёуланд нь ижил цаг мөрийг ашиглаарай.
+3. **Худалдан зарцуулах → Тохиргоо → Балансыг шинэчлэх → Банк SMS илгээгч **-ийг `TDB` руу тохируулна. Энэ сонголтыг одоо байгаа баримт/Pusher замгаар дамжуулан синхронижуулдаг боловч утасны орон нутгийн зөвшөөрлийн жагсаалтыг өөрчлөх боломжгүй.
+4. Одоогийн TDB-ийн бэлэн үлдэгдэл болон сонгосон мөчлөгийн төгсгөлийн өдрийг ашиглан тэнцлийн мөчлөгийг гар аргаар эхлүүлнэ. Энэ нь өмнөх төсвийг архивчлах бөгөөд банкны хүлээн авах бичиг, өдөр тутмын тэнцлийн түүх, үйл ажиллагааны журмыг хадгална. TDB-ийн хүлээн авах бичиг илгээхийн өмнө үүнийг хий, ингэснээр шилжүүлэлт нь хуучин дансанд мөнгө алга болсон гэж тохирохгүй. Скриншотын тэнцэл нь ажиглалт биш, шилжилтийн тушаал юм.
 
-Old Golomt receipts remain readable. Do not keep relaying both accounts into this
-single-balance budget: the latest SMS sets the observed balance rather than
-summing accounts. Existing data and live settings are not migrated by this code
-change.
+Хуучин Golomt-ийн хүлээнүүд уншиж болно. Хоёр дансыг энэ нэг тэнцвэрт төсөвт үргэлжлүүлэн дамжуулах хэрэггүй: хамгийн сүүлийн SMS нь дансыг нийлүүлэхээс илүү ажиглагдсан тэнцвэрт байдлыг тогтоодог. Энэ кодын өөрчлөлтөөр одоо байгаа өгөгдөл болон амьд тохиргоо шилжихгүй.
 
-## Classification and cycles
+## Санах болон циклүүд
 
-These TDB receipts contain no transaction remarks. Debits enter the `other`
-category for manual classification; existing spending rules still apply
-while tracking is on. Income never counts as spending. A bank credit of at least
-₮2,500,000 dated the 22nd through the 26th opens the monthly Spend cycle if it
-hasn't already started. Spend uses the balance reported in the receipt and the
-following month's payday, moved to Monday if it falls on a weekend. You can also
-start cycles manually, reclassify savings and loan transfers, and confirm bill
-payments manually. Remark-free receipts require manual confirmation even when
-the amount matches a bill or a reserved payment.
+Эдгээр TDB-ийн хүлээнүүд нь гүйлгээний тэмдэглэлгүй. Дебит нь гарын авлагаар ангилахын тулд `other` ангилалд орж ирдэг; хяналт тавих үед одоо байгаа зарцуулалтын дүрэм хүчин төгөлдөр хэвээр байна. Орлого хэзээ ч зарцуулалт гэж тооцогддоггүй. 22-аас 26-ны хооронд хамгийн багадаа 2,500,000 фунт стерлингийн банкны зээл нь сар бүр зарцуулалтын циклийг нээдэг, хэрэв аль хэдийн эхлээгүй бол. Зардлага нь хүлээн болон дараагийн сарын цалингийн өдөрт дурдсан үлдэгдлийг ашигладаг бөгөөд амралтын өдрөөр тохирох тохиолдолд Баасан гарагт шилжүүлнэ. Та мөн циклүүдийг гарын авлагаар эхлүүлж, хадгаламж, зээлийн шилжүүлгээ дахин ангилжүүлж, төлбөрийг гарын авлагаар баталж болно. тэмдэглэлгүй хүлээнүүд нь төлбөрийн бичиг эсвэл захиалсан төлбөрийн хэмжээтэй нийцсэн ч гарын авлагаар баталгаа шаарддаг.
 
-The original receive timestamp distinguishes otherwise identical TDB receipts
-on the same day, while repeat deliveries with the same timestamp remain
-idempotent. Without a timestamp, deduplication falls back to message text, so
-identical receipts can collapse. Existing Golomt receipt keys are unchanged.
+Анхны хүлээн авах цагийн тамга нь өөрөөр хэлбэл ижил өдрийн TDB хүлээн авалтыг ялгадаг бол ижил цагийн тамгатай давтагдсан хүргэлт нь ижил хүчин чадалтай хэвээр байдаг. Цагийн тамга байхгүй бол давтагдал нь мессежийн текст руу буцаж ирдэг тул ижил хэмжээний хүлээн авалт эвдэрч болно. Одоо байгаа Golomt хүлээн авалтын түлхүүрүүд өөрчлөгдөөгүй байна.
 
-## Sync
+## Синк хийх
 
-TDB uses the existing authenticated ingest, durable document writes, action logs,
-and Pusher invalidations/compact expense events. Web, Android, and desktop read
-the same saved history. Full mobile snapshots include receipts; compact Pusher
-events omit history. There is no added polling or separate account document.
+TDB нь одоо байгаа баталгаажуулсан нэвтрүүлэг, удаан эдэлгээтэй баримт бичгийн бичлэг, үйлдлийн бүртгэл, Pusher хүчингүй болгох/байгальцсан зардлын үйл явдлуудыг ашигладаг. Веб, Android, ширээний компьютер нь хадгалагдсан түүхийг ижил уншдаг. Бүрэн гар утасны зургуудад хүлээнүүд багтдаг; Бага хэмжээний Pusher үйл явдлууд түүхийг орхидог. Санал асуулга нэмэх эсвэл тусдаа дансны баримт байхгүй.

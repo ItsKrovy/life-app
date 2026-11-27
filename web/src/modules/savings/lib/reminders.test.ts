@@ -67,7 +67,7 @@ test("interest completion updates real balance and earned interest exactly once,
 });
 test("retired transfer reminders cannot create deposits; interest validates amounts", () => {
   const transfer = { ...interest, id: "reminder:transfer:2026-09-22", kind: "transfer" } as unknown as SavingsReminder;
-  assert.throws(() => recordSavingsReminder(settings, transfer, 163000, "2026-09-22"), /no longer available/);
+  assert.throws(() => recordSavingsReminder(settings, transfer, 163000, "2026-09-22"), /ашиглагдахгүй/);
   assert.equal(recordSavingsReminder(settings, interest, 0, "2026-09-22").depositHistory.length, 1);
   for (const amount of [NaN, Infinity, -1])
     assert.throws(() => recordSavingsReminder(settings, interest, amount, "2026-09-22"));

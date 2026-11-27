@@ -130,7 +130,7 @@ export async function changeSteamWishlist(change: SteamWishChange) {
   if (change.action === "remove") return updateWishlist((items) => items.filter((item) => item.id !== change.id), now);
   if (change.action === "discount") {
     return updateWishlist((items) => {
-      if (!items.some((item) => item.id === change.id)) throw new Error("This game was removed from your wishlist.");
+      if (!items.some((item) => item.id === change.id)) throw new Error("Энэ тоглоомыг таны хүсэлтээс хассан.");
       return items.map((item) => item.id === change.id ? { ...item, manualSale: change.sale } : item);
     }, now);
   }
@@ -144,11 +144,11 @@ export async function changeSteamWishlist(change: SteamWishChange) {
     }
   }
   const name = change.name || game?.name.slice(0, 160);
-  if (!name) throw new Error("Steam couldn’t find this game. Check the link or enter a game name.");
+  if (!name) throw new Error("Steam энэ тоглоомыг олж чадаагүй. Холбоог шалгана уу эсвэл тоглоомын нэрийг оруулна уу.");
   return updateWishlist((items) => {
     if (items.some((item) => item.id === change.id)) return items;
     if (change.appId !== null && items.some((item) => item.appId === change.appId)) {
-      throw new Error("This game is already on your wishlist.");
+      throw new Error("Энэ тоглоом аль хэдийн таны хүсэлт жагсаалтад байна.");
     }
     return [...items, {
       id: change.id,

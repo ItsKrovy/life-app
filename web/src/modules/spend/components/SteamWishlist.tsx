@@ -17,7 +17,7 @@ import { updateSteamWish } from "../lib/steam-wishlist.functions";
 
 const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 const mnt = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
-const deadline = new Intl.DateTimeFormat("en-GB", {
+const deadline = new Intl.DateTimeFormat("mn-MN", {
   timeZone: DEFAULT_TIME_ZONE, dateStyle: "medium", timeStyle: "short",
 });
 
@@ -27,14 +27,14 @@ function SteamWishDialog({ action, item, trigger }: {
   trigger: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
-  const title = action === "add" ? "Add a Steam game" : action === "remove" ? "Remove game" : "Set a discount";
+  const title = action === "add" ? "Steam тоглоом нэмнэ үү" : action === "remove" ? "Тоглоомыг устгах" : "Хямдрал тогтооно";
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent>
         <DialogTitle>{title}</DialogTitle>
         <DialogDescription>
-          {action === "add" ? "Paste a Steam store link or enter a game name." : item?.name}
+          {action === "add" ? "Steam дэлгүүрийн холбоосыг хавсаргана эсвэл тоглоомын нэрийг оруулна уу." : item?.name}
         </DialogDescription>
         <SteamWishForm action={action} item={item} onSaved={() => setOpen(false)} />
       </DialogContent>
@@ -65,7 +65,7 @@ function SteamWishForm({ action, item, onSaved }: {
       await steamWishlistStore.refresh();
       onSaved();
     } catch (error) {
-      setError(error instanceof Error ? error.message : "Couldn’t save the wishlist.");
+      setError(error instanceof Error ? error.message : "Авах жагсаалтыг хадгалж чадаагүй.");
     } finally {
       setPending(false);
     }
@@ -80,13 +80,13 @@ function SteamWishForm({ action, item, onSaved }: {
       const link = String(fields.get("link") ?? "").trim();
       const appId = link ? parseSteamAppId(link) : null;
       const name = String(fields.get("name") ?? "").trim();
-      if (link && !appId) setError("Enter a Steam store game link or numeric app ID.");
-      else if (!name && !appId) setError("Enter a Steam store link or a game name.");
+      if (link && !appId) setError("Steam дэлгүүрийн тоглоомын холбоосыг эсвэл тооны аппликейшний ID-ийг оруулна уу.");
+      else if (!name && !appId) setError("Steam дэлгүүрийн холбоосыг эсвэл тоглоомын нэрийг оруулна уу.");
       else void save({ action, id, name, appId });
     } else {
       const endsAt = manualSteamDeadline(String(fields.get("deadline") ?? ""));
       if (!endsAt) {
-        setError("Enter the last day of the sale.");
+        setError("Борлуулалтын сүүлчийн өдрийг оруулна уу.");
         return;
       }
       void save({ action, id, sale: {
@@ -101,25 +101,25 @@ function SteamWishForm({ action, item, onSaved }: {
     <form onSubmit={submit} className="grid gap-4">
       {action === "add" && <>
         <div className="grid gap-2">
-          <Label htmlFor={fieldId + "-link"}>Steam store link or app ID</Label>
+          <Label htmlFor={fieldId + "-link"}>Steam дэлгүүрийн холбоос эсвэл аппликейшний ID</Label>
           <Input id={fieldId + "-link"} name="link" maxLength={400} />
         </div>
         <div className="grid gap-2">
-          <Label htmlFor={fieldId + "-name"}>Game name</Label>
+          <Label htmlFor={fieldId + "-name"}>Тоглоомын нэр</Label>
           <Input id={fieldId + "-name"} name="name" maxLength={160} />
         </div>
       </>}
       {action === "discount" && <>
         <div className="grid gap-2">
-          <Label htmlFor={fieldId + "-percent"}>Discount (%)</Label>
+          <Label htmlFor={fieldId + "-percent"}>Хямрал (%)</Label>
           <Input id={fieldId + "-percent"} name="percent" type="number" min="1" max="100" step="1" defaultValue={sale?.percent} required />
         </div>
         <div className="grid gap-2">
-          <Label htmlFor={fieldId + "-price"}>Sale price (USD)</Label>
+          <Label htmlFor={fieldId + "-price"}>Борлуулалтын үнэ (USD)</Label>
           <Input id={fieldId + "-price"} name="price" type="number" min="0" step="0.01" defaultValue={sale ? (sale.priceUsdCents / 100).toFixed(2) : undefined} required />
         </div>
         <div className="grid gap-2">
-          <Label htmlFor={fieldId + "-deadline"}>Last day of sale (Ulaanbaatar)</Label>
+          <Label htmlFor={fieldId + "-deadline"}>Борлуулалтын сүүлийн өдөр (Улаанбаатар)</Label>
           <Input id={fieldId + "-deadline"} name="deadline" type="date" min={calendarDateInTimeZone()} defaultValue={sale?.endsAt ? steamSaleLastDay(sale.endsAt) : undefined} required />
         </div>
       </>}
@@ -127,11 +127,11 @@ function SteamWishForm({ action, item, onSaved }: {
       <div className="flex flex-wrap justify-end gap-2">
         {action === "discount" && item?.manualSale && (
           <Button type="button" variant="outline" disabled={pending} onClick={() => void save({ action, id, sale: null })}>
-            Clear manual discount
+            Уулзсан гарын үнийн хөнгөлөлт
           </Button>
         )}
         <Button type="submit" variant={action === "remove" ? "destructive" : "default"} disabled={pending}>
-          {pending ? "Saving…" : action === "add" ? "Add game" : action === "remove" ? "Remove game" : "Save discount"}
+          {pending ? "Хадгалж байна…" : action === "add" ? "Тоглоом нэмэх" : action === "remove" ? "Тоглоомыг устгах" : "Хямдралыг хадгалах"}
         </Button>
       </div>
     </form>
@@ -179,13 +179,13 @@ function SteamGames({ leftoverMnt, usdRate, now }: SteamBudget) {
   });
 
   return (
-    <section aria-label="Steam wishlist" className="grid gap-4 px-0.5 py-2">
+    <section aria-label="Steam-ийн авах жагсаалт" className="grid gap-4 px-0.5 py-2">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">Android reminders start 7 days before a sale ends.</p>
-        <SteamWishDialog action="add" trigger={<Button type="button"><Plus /> Add game</Button>} />
+        <p className="text-sm text-muted-foreground">Android сануулга нь борлуулалт дуусахаас 7 хоногийн өмнө эхэлнэ.</p>
+        <SteamWishDialog action="add" trigger={<Button type="button"><Plus /> Тоглоом нэмэх</Button>} />
       </div>
       {wishlist.items.length === 0 ? <p className="rounded-xl border border-dashed p-5 text-sm text-muted-foreground">
-        Your Steam wishlist is empty.
+        Таны Steam хүсэлт жагсаалт хоосон байна.
       </p> : (
         <ul className="grid gap-3">
           {estimates.map(({ item, offer, amount, converted, coverage }) => {
@@ -201,30 +201,30 @@ function SteamGames({ leftoverMnt, usdRate, now }: SteamBudget) {
                     >{item.name} <ExternalLink aria-hidden className="inline size-3" /></a> : item.name}
                   </h2>
                   {amount === null ? <p className="text-sm text-muted-foreground">
-                    {checkingPrices && needsSteamPriceCheck(item) ? "Checking Steam price…"
-                      : item.appId && !item.checkedAt ? "Waiting for Steam check" : "Price unavailable"}
+                    {checkingPrices && needsSteamPriceCheck(item) ? "Steam үнийг шалгаж байна…"
+                      : item.appId && !item.checkedAt ? "Steam шалгалтыг хүлээж байна" : "Үнийн мэдээлэл алга"}
                   </p> : (
                     <p className="text-sm text-muted-foreground">
-                      {sale && <><span className="font-medium text-foreground">{sale.percent}% off</span>{" · "}</>}
+                      {sale && <><span className="font-medium text-foreground">{sale.percent}% хямд</span>{" · "}</>}
                       {usd.format(amount)} USD
                       {converted !== null && <> <strong className="text-foreground">≈ {mnt.format(converted)}₮</strong></>}
                     </p>
                   )}
                   {offer && <p className="text-sm text-muted-foreground">
-                    {days === null ? "Steam hasn’t provided an end date" : <strong className="text-foreground">
-                      {days === 0 ? "Ends today" : `${days} ${days === 1 ? "day" : "days"} left`}
+                    {days === null ? "Дуусах огноо тодорхойгүй" : <strong className="text-foreground">
+                      {days === 0 ? "Өнөөдөр дуусна" : `${days} хоног үлдлээ`}
                     </strong>}
                     {offer.sale.endsAt && <time dateTime={offer.sale.endsAt}>
-                      {" · "}{offer.source === "manual" ? `Through ${steamSaleLastDay(offer.sale.endsAt)}` : deadline.format(new Date(offer.sale.endsAt))}
+                      {" · "}{offer.source === "manual" ? `Дуусах өдөр ${steamSaleLastDay(offer.sale.endsAt)}` : deadline.format(new Date(offer.sale.endsAt))}
                     </time>}
-                    {offer.source === "manual" && " · Manual"}
+                    {offer.source === "manual" && " · Гараар бүртгэсэн"}
                   </p>}
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <SteamWishDialog action="discount" item={item} trigger={<Button type="button" variant="outline" size="sm">
-                    {item.manualSale ? "Edit discount" : "Add discount"}
+                    {item.manualSale ? "Хямдрал засах" : "Хямдрал нэмэх"}
                   </Button>} />
-                  <SteamWishDialog action="remove" item={item} trigger={<Button type="button" variant="ghost" size="icon-sm" aria-label={`Remove ${item.name}`}>
+                  <SteamWishDialog action="remove" item={item} trigger={<Button type="button" variant="ghost" size="icon-sm" aria-label={`Хасах ${item.name}`}>
                     <Trash2 />
                   </Button>} />
                 </div>
@@ -232,7 +232,7 @@ function SteamGames({ leftoverMnt, usdRate, now }: SteamBudget) {
                   <div
                     className="h-2 w-full overflow-hidden rounded-full bg-muted/40"
                     role="progressbar"
-                    aria-label={`Leftover coverage for ${item.name}`}
+                    aria-label={`Үлдсэн даатгал ${item.name}`}
                     aria-valuenow={Math.floor(coverage)}
                   >
                     <div className="h-full rounded-full bg-green-600 dark:bg-green-500" style={{ width: `${coverage}%` }} />
@@ -248,7 +248,7 @@ function SteamGames({ leftoverMnt, usdRate, now }: SteamBudget) {
 }
 
 export function SteamWishlist(budget: SteamBudget) {
-  return <DataBoundary source={steamWishlistStore} label="Loading Steam wishlist…" layout="list">
+  return <DataBoundary source={steamWishlistStore} label="Steam хүсэлт жагсаалтыг ачаалал…" layout="list">
     <SteamGames {...budget} />
   </DataBoundary>;
 }

@@ -53,12 +53,12 @@ test("banner uses one window for average, totals, allowance, and recovery", () =
   const html = renderToStaticMarkup(createElement(PaceBanner, {
     todaySpend: 0, dailyLimit: view.dailyLimit, pace, buffer: view.leftover, daysLeft: 8,
   }));
-  assert.match(html, /₮94,824\/day/);
-  assert.match(html, /<strong>2 days<\/strong>/);
-  assert.match(html, /over 20 days/);
-  assert.match(html, /₮86,882\/day plan/);
-  assert.match(html, /Assumes no further spending/);
-  assert.doesNotMatch(html, /23 days|14 days|extends beyond/);
+  assert.match(html, /₮94,824\/өдөр/);
+  assert.match(html, /<strong>2 хоног<\/strong>/);
+  assert.match(html, /20 хоногт/);
+  assert.match(html, /₮86,882\/өдрийн төсвөөс/);
+  assert.match(html, /Тооцоонд нэмэлт зарлага ороогүй/);
+  assert.doesNotMatch(html, /23 хоног|14 хоног|extends beyond/);
 });
 
 test("a clean reset clears recovery and later spending starts from the new plan", () => {
@@ -76,8 +76,8 @@ test("a quieter tracking window cannot hide a deficit in the balance window", ()
   const html = renderToStaticMarkup(createElement(PaceBanner, {
     todaySpend: 120000, dailyLimit: 100000, pace: quietPace, buffer, daysLeft: 1,
   }));
-  assert.match(html, /<strong>1 day<\/strong>/);
-  assert.match(html, /extends beyond this balance window/);
+  assert.match(html, /<strong>1 хоног<\/strong>/);
+  assert.match(html, /энэ мөчлөгөөс хэтэрнэ/);
 });
 
 test("default daily budgets retain fixed-allowance recovery without a recorded balance", () => {
@@ -92,7 +92,7 @@ test("default daily budgets retain fixed-allowance recovery without a recorded b
   const html = renderToStaticMarkup(createElement(PaceBanner, {
     todaySpend: 0, dailyLimit: 0, pace: view.pace, buffer: view.leftover,
   }));
-  assert.match(html, /Spending budget depleted/);
+  assert.match(html, /Зарлагын төсөв дууссан/);
 });
 
 function cashLimitedFixture() {
@@ -129,9 +129,9 @@ test("64k over 11 remaining days cannot recover in five days against a 67,407/da
   const html = renderToStaticMarkup(createElement(PaceBanner, {
     todaySpend: 0, dailyLimit: view.dailyLimit, pace: view.pace, buffer, daysLeft: 11,
   }));
-  assert.match(html, /<strong>10 days<\/strong>/);
-  assert.match(html, /Cash is ₮610,065 short/);
-  assert.match(html, /waiting does not add money/);
+  assert.match(html, /<strong>10 хоног<\/strong>/);
+  assert.match(html, /₮610,065 дутуу/);
+  assert.match(html, /Хүлээснээр үлдэгдэл нэмэгдэхгүй/);
 });
 
 test("Foresee reserves future planned cash and agrees with each fresh daily snapshot", () => {

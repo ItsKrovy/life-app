@@ -1,228 +1,118 @@
-# Priority 3 storage architecture checkpoint
+# 3-р чиглэлийн хадгаламжийн архитектурын хяналтын цэг
 
-> Implementation update (2026-09-27): the independent Durable Object coordinator,
-> app integration, replica endpoint, alarms, and guarded migration CLI now exist.
-> Use [storage-setup.md](storage-setup.md) for the current protocol operations and
-> exact cutover commands. The design checkpoint below is historical; statements
-> that implementation has not begun no longer describe the code. Production
-> migration, deployed benchmarks, and full Blob catch-up remain rollout gates.
+> Үйл ажиллагааны шинэчлэлт (2026-09-27): бие даасан Тогтвортой объектын зохицуулагч,
+> аппликейшн интеграц, реплика төгсгөлийн цэг, сэрэмжлүүлэг, хамгаалалттай нүүлгэн шилжих CLI одоо байдаг.
+> Одоогийн протоколын үйл ажиллагаанд [хадгаламжийн тохируулга.md](storage-setup.md) ашиглах ба
+> нарийн cutover команд. Доорх дизайны хяналтын цэг нь түүхэн; мэдэгдэл
+> хэрэгжилт эхлээгүй бол кодыг тайлбарлах хэрэггүй. Үйлдвэрлэл
+> нүүлгэн шилжилт, сурталчилгааны үзүүлэлтүүд, Блобын бүрэн гүйцэтгэл нь сурталчилгааны хаалга хэвээр байна.
 
-> Optimization update (2026-10-14): verified current heads are served directly
-> from durable coordinator storage, with replica rechecks on the first read after
-> 24 hours. Writes remain Blob-first with read-back verification. All document
-> commits durably deliver Pusher invalidations; clients sync on changes and
-> reconnection instead of quarter-hour polling. See [client-sync.md](client-sync.md).
+> Оптимизацийн шинэчлэлт (2026-10-14): баталгаажуулсан одоогийн толгойнуудыг шууд үйлчлүүлдэг
+> удаан эдэлгээтэй зохицуулагчийн хадгаламжаас, дараах эхний уншилт дээр давтагдахуйц шалгалттай
+> 24 цаг. Зохиолтууд нь дахин унших баталгаажуулалтаар Blob-first хэвээр байна. Бүх баримт бичиг
+> commit нь Pusher хүчингүйдлийг тогтвортой хүргэдэг; үйлчлүүлэгчид өөрчлөлтүүд болон
+> хагас цагийн санал асуулгын оронд дахин холболт. [client-sync.md](client-sync.md)-г харна уу.
 
-Date: 2026-09-26. Status: proposed, not implemented or deployed.
+Өдрийн тухай: 2026-09-26. Тодорхойлолт: санал болгож байна, хэрэгжүүлээгүй эсвэл ашиглаагүй.
 
-## Decision to make
+## Шийдэх шийдвэр
 
-The requested behavior is Blob-first document storage, automatic replication to
-Supabase, and safe fallback when either provider is unavailable. Neither a browser
-queue nor two independent conditional writes can establish a single commit order
-across those providers during a partition.
+Хүссэн зан чанар нь Blob-first баримт бичгийн хадгалалт, Supabase-д автоматаар давтагдах, аль нэг хангамжлагч ашиглагдахгүй бол аюулгүй сэргээх явдал юм. Браузерын дараалл эсвэл хоёр бие даасан нөхцөлт бичлэг нь хуваагдалтын үеэр эдгээр хангамжлагчдын хооронд ганц нэг commit дарааллыг тогтоож чадахгүй.
 
-Choose one of these explicit alternatives before routing production traffic:
+Үйлдвэрлэлийн хөдөлгөөнийг чиглүүлэхээс өмнө эдгээр тодорхой хувилбаруудын аль нэгийг сонгоно уу:
 
-| Alternative | Normal write | Supabase outage | Blob outage | Consequence |
+| Өөр сонголт | Энгийн бичлэг | Supabase гацсан байдал | Блобын гацсан байдал | Үр дагавар |
 | --- | --- | --- | --- | --- |
-| A. Independent durable commit coordinator | Stage an immutable object in Blob, then commit its revision and recoverable payload/intent through the coordinator | Continue through coordinator + Blob | Continue through coordinator + Supabase | Preserves the requested provider preference but adds a third durable service, operating cost, latency, and its own availability dependency |
-| B. Supabase commit authority, Blob read replica | Commit document and replication outbox in one Postgres transaction | Retain local edits; no new remote commits; cached reads must be labelled stale unless freshness can be proven | Continue through Supabase | Simplest extension of current transactions, but **changes the requested Blob-first write and independent-failover goals** |
-| C. Blob authority with conditional writes | Commit using Blob ETag conditions | Continue in Blob with durable repair intent | No promotion unless the old authority can be fenced and latest state recovered | Two providers alone do not deliver the requested automatic write failover |
+| А. Байнгын тогтвортой үүрэг гүйцэтгэх зохицуулагч | Blob-д өөрчлөх боломжгүй объектыг тайлагнаж, дараа нь зохицуулагчаар дамжуулан түүний шинэчлэл, сэргээх боломжтой ашигтай ачаалал / санаачлагыг шилжүүлнэ | Үйлчилгэгч + Блоб дамжуулан үргэлжлүүлнэ | Үйлчлүүлэгч + Supabase-ээр дамжуулан үргэлжлүүлнэ | Хүссэн үйлчилгээ үзүүлэгчийн сонголтыг хадгалсан боловч гурав дахь удаан эдэлгээтэй үйлчилгээ, үйл ажиллагааны зардал, хоцрох хугацаа, өөрийн бэлэн байдлаас хамааралтай байдлыг нэмэгдүүлдэг |
+| B. Supabase үүрэг гүйцэтгэх эрх мэдэл, Blob унших реплика | Нэг Postgres гүйлгээгээр баримт бичиг болон давтагдалтын гадаад хайрцаг | Орон нутгийн засварлуулалтыг хадгалах; шинэ алсын зайн коммит байхгүй; хадгалагдсан уншлыг шинэлэг байдлыг нотлох боломжгүй бол хуучирсан гэж тэмдэглэх ёстой | Supabase-ээр үргэлжлүүлнэ | Өнөөгийн гүйлгээний хамгийн энгийн өргөтгөл, гэхдээ ** хүсэлт гаргасан Blob-first бичиж, бие даасан алдааны зорилтуудыг өөрчилдөг** |
+| C. Шартын бичлэгтэй блоб эрх мэдэл | Blob ETag нөхцөлийг ашиглан үүрэг гүйцэтгэх | Тогтвортой засвар хийх санаатайгаар Blob дээр үргэлжлүүлнэ үү | Хуучин эрх мэдлийг хаалттай болгож, сүүлийн үеийн байдлыг сэргээхгүй бол дэвшилгүй болно | Зөвхөн хоёр ханган нийлүүлэгч хүссэн автомат бичгийн алдааг хүргэхгүй байна |
 
-For this personal app, B is the lower-complexity recommendation if its reduced
-availability is acceptable. A is the candidate when independent provider outage
-writes are required. No additional service has been selected, provisioned, or
-priced; selecting A requires validating a service that can atomically commit a
-head, operation receipt, recoverable payload, and retry obligation independently
-of both providers. Do not turn a volatile distributed lock into that authority.
+Энэ хувийн аппликейшний хувьд, хэрэв түүний багассан хүртээмж хүлээн зөвшөөрөгдөх боломжтой бол B нь нарийн төвөгтэй зөвлөмж юм. А бол бие даасан үйлчилгээ үзүүлэгчийн зогсолт бичиж байх шаардлагатай үед нэр дэвшигч юм. Нэмэлт үйлчилгээ сонгогдсон, хангасан, эсвэл үнэгүй биш; А сонгох нь толгой, үйл ажиллагааны хүлээн авах бичиг, сэргээх боломжтой ачаа, хоёр үйлчилгээ үзүүлэгчээс хамааралгүйгээр дахин туршиж үзэх үүрэг хүлээдэг үйлчилгээг баталгаажуулах шаардлагатай. Уурхай хуваарилагдсан хаалтыг тухайн эрх мэдэлд бүү хувиргаарай.
 
-## Repository inventory
+## Сангийн нөөц
 
-All paths below are relative to `web`. This inventories source, not production
-records or deployed credentials. Current authoritative documents are in Postgres;
-legacy function names and `source: "blob"` do not indicate Vercel Blob access.
+Доорх бүх зам нь `web`-тэй холбоотой. Энэ нөөцийн эх үүсвэр нь үйлдвэрлэлийн бүртгэл эсвэл сурталчилгааны баримт биш юм. Одоогийн эрх бүхий баримтууд нь Postgres-д байдаг; хуучин функцийн нэрүүд болон `source: "blob"` нь Vercel Blob-д хандах боломжийг илэрхийлдэггүй.
 
-| Reader/writer | Documents or storage | Required protocol participation |
+| Уншигч/шилдэг зохиолч | Санамж бичиг эсвэл хадгалалт | Протоколын шаардлагатай оролцоо |
 | --- | --- | --- |
-| `src/lib/module-store.ts`, `blob.functions.ts` | Spend, subscriptions, logs, summary; template/future module documents | Web reads and conditional writes; canonical accepted snapshot returned |
-| `src/modules/savings/lib/planner-store.ts`, `blob.functions.ts` | `state/planner.json`, legacy `{ updatedAt, settings }` envelope | Same protocol while preserving planner envelope and normalization |
-| `src/modules/spend/lib/spend-blob.ts` | `spend/data.json` | Direct load and save helper must route through authority even if a save helper currently has no caller |
-| `src/modules/spend/lib/sms-ingest.ts`, routes `api/index.ts`, `api/kotlin.ts` | Spend mutations; savings reads; log appends | Preserve locked SMS deduplication; operation receipt and effects must survive retries |
-| `src/modules/spend/lib/action-log-blob.ts` | `spend/logs.json` | Both whole-document saves and locked appends participate; preserve append-only union |
-| `src/modules/spend/lib/summary-blob.ts`, `src/routes/api/cj.ts` | `spend/summary.json`, logs; spend reads | Conditional summary writes, stable scheduled-operation identity, durable effects |
-| `src/routes/api/kotlin.ts`, `src/modules/spend/lib/realtime.ts` | Spend, savings, subscriptions, summary/log snapshots | Read only current revisions; document consistency is not a transaction spanning all modules |
-| `src/modules/spend/lib/refresh-balance.functions.ts` | Spend reads and log append | Participate in current reads and idempotent effects |
-| `src/modules/savings/lib/planner-blob.ts`, `src/modules/subscriptions/lib/blob.ts` | Planner and subscriptions | Replace direct database-only reads with authority-aware reads |
-| `src/lib/blob.functions.ts`, `src/routes/api/blob/download.ts` | Uploaded files, JSON snapshots, exports, list/download/delete | Excluded from first document phase; remain Postgres-backed |
-| `src/lib/fx/repository.ts` | `exchange_rates` SQL table | Excluded initially; mobile calculations/cron can still depend on Postgres availability |
-| `src/lib/db/storage.ts`, `src/lib/db/client.ts`, `src/lib/db/schema.ts` | All persistence primitives/schema | Prevent unconditional write bypass; migration updates must include bootstrap SQL as well as Drizzle schema |
-| `scripts/migrate-blob-to-supabase.ts` | All legacy Blob documents/files; optional Blob deletion | Maintenance-only bypass must be disabled during cutover; never run its delete mode for this rollout |
+| `src/lib/module-store.ts`, `blob.functions.ts` | Зардлууд, захидал, бүртгэл, товчлон; загвар/ирээдүйн модулийн баримт бичиг | Вэб уншиж, нөхцөлд бичиж байна; хуулийн дагуу хүлээн зөвшөөрөгдсөн ялгавар буцаасан |
+| `src/modules/savings/lib/planner-store.ts`, `blob.functions.ts` | `state/planner.json`, хуучин `{ updatedAt, settings }` хавтан | Зохицуулагчийн бүрэлдэхүүн болон хэвийнжилтийг хадгалсан ижил протокол |
+| `src/modules/spend/lib/spend-blob.ts` | `spend/data.json` | Шууд ачаалах, хадгалах туслах нь одоохондоо дуудлага авагчгүй байсан ч эрх мэдэлээр дамжуулан чиглүүлэх ёстой |
+| `src/modules/spend/lib/sms-ingest.ts`, `api/index.ts`, `api/kotlin.ts` маршрутууд | Зардлын өөрчлөлт; хэмнэлт уншдаг; бүртгэл хавсаргадаг | Бүртгэгдсэн SMS дублицийг хадгалах; үйл ажиллагааны хүлээн авах бичиг болон үр нөлөө нь дахин туршилт хийхэд амьд үлдэх ёстой |
+| `src/modules/spend/lib/action-log-blob.ts` | `spend/logs.json` | Бүхэл бүтэн баримт бичгийг хадгалах болон хаагдсан хавсралт хоёулаа оролцоно; зөвхөн хавсралтын холбоог хадгалах |
+| `src/modules/spend/lib/summary-blob.ts`, `src/routes/api/cj.ts` | `spend/summary.json`, бүртгэл; зарцуулах нь уншдаг | Урьдчилсан товч бичлэг, тогтвортой төлөвлөсөн үйл ажиллагааны шинж чанар, удаан эдэлгээтэй үр нөлөө |
+| `src/routes/api/kotlin.ts`, `src/modules/spend/lib/realtime.ts` | Хэрэглээ, хэмнэлт, захиалгат, товчхон/жургалтын зургууд | Зөвхөн одоогийн шинэчилсэн хувилбаруудыг уншина уу; баримт бичгийн тогтвортой байдал нь бүх модулийг хамарсан гүйлгээ биш |
+| `src/modules/spend/lib/refresh-balance.functions.ts` | Уншигчдыг зарцуулж, журмыг хавсаргах | Одоогийн уншилт болон идэмпотент үр нөлөөнд оролцох |
+| `src/modules/savings/lib/planner-blob.ts`, `src/modules/subscriptions/lib/blob.ts` | Зохицуулагч болон захиалга | Зөвхөн унших боломжтой мэдээллийн сангийн шууд уншигчдыг эрх мэдлийн мэдлэгтэй уншигчдад солих |
+| `src/lib/blob.functions.ts`, `src/routes/api/blob/download.ts` | Татаж авсан файлууд, JSON snapshots, экспортлолт, жагсаалт/засварлах/числах | Анхны баримтын үе шатаас хасагдсан; Postgres-ээр дэмжигдсэн хэвээр байна |
+| `src/lib/fx/repository.ts` | `exchange_rates` SQL хүснэгт | Эхэндээ хориглосон; гар утасны тооцоо/cron нь Postgres-ийн бэлэн байдлаас хамаарч байж болно |
+| `src/lib/db/storage.ts`, `src/lib/db/client.ts`, `src/lib/db/schema.ts` | Бүх тогтвортой байдлын примитив/схема | Шаардлагагүй бичгийн тойрог замыг урьдчилан сэргийлэх; нүүлгэн шилжих шинэчлэлтэд эхлүүлэх SQL болон Drizzle схем багтсан байх ёстой |
+| `scripts/migrate-blob-to-supabase.ts` | Бүх хуучин Blob баримт бичиг/файл; сонголттой Blob устгах | Зөвхөн засвар үйлчилгээний тойрог замын хөдөлгөөнийг тасалгааны үеэр идэвхгүй болгох ёстой; энэ хэрэглээнд хэзээ ч устгах режимийг нь ажиллуулж болохгүй |
 
-Initial implementation scope: the five active documents (`spend/data.json`,
-`spend/summary.json`, `spend/logs.json`, `state/planner.json`,
-`subscriptions/data.json`) plus documents from registered future modules.
-Document tombstones are in scope; binary files and FX history are not. This is
-**document failover**, not full-backend failover. Keep module path allowlists and
-session/SMS/mobile/cron authentication in front of storage routing. A user-level
-401/403 must never trigger alternate-provider access.
+Анхан шатны хэрэгжилтийн хүрээ: таван идэвхтэй баримт бичиг (`spend/data.json`, `spend/summary.json`, `spend/logs.json`, `state/planner.json`, `subscriptions/data.json`) болон бүртгэлтэй ирээдүйн модулиудын баримт бичиг. Документийн булшны чулуу хамрагдаж байна; бинар файлууд болон FX түүх хамаарахгүй байна. Энэ бол ** баримт бичгийн алдаа**, бүрэн бэкендийн алдаа биш юм. Хадгаламжийн чиглэлийн өмнө модулийн замын хуваарилалтын жагсаалт болон сеанс/SMS/утасгүй/cron баталгаажуулалтыг хадгалах. Хэрэглэгчийн түвшний 401/403 нь хэзээ ч өөр үйлчилгээ үзүүлэгчээс хандах боломжийг идэвхжүүлэхгүй байх ёстой.
 
-Scope settled during implementation preparation on 2026-09-26: uploaded files,
-snapshots and exports continue using the existing Postgres file table; FX history
-continues using `exchange_rates`. They are not replicated by this phase. Future
-module documents must explicitly join the protocol before their replicas can be
-served. Existing envelope formats remain unchanged. This scope decision does not
-select A or B; the commit-authority decision is still required before implementation.
+2026-09-2-ийн хэрэгжилтийн бэлтгэл ажлын үеэр зохицуулсан хүрээ: тавигдсан файлууд, snapshots болон экспорт нь одоо байгаа Postgres файлын хүснэгтийг ашигласаар байна; FX түүх `exchange_rates`-ийг ашигласаар байна. Тэднийг энэ үе шатанд давтахгүй байна. Ирээдүйн модулийн баримт бичгүүд нь давтагдахаасаа өмнө протоколд тодорхой нэгдэх ёстой. Одоогоор байгаа хавтангийн формат өөрчлөгдөөгүй хэвээр байна. Энэ хүрээний шийдвэр нь A эсвэл B-г сонгодоггүй; хэрэгжилтээс өмнө үүрэг гүйцэтгэх эрх мэдлийн шийдвэр шаардлагатай хэвээр байна.
 
-## Verified capabilities and remaining checks
+## Бодлогдсон чадвар ба үлдсэн хяналт
 
-- Official [Blob documentation](https://vercel.com/docs/vercel-blob) describes
-  ETag `ifMatch` conditional writes. These protect one Blob object, not a commit
-  spanning Blob and Postgres.
-- The [SDK reference](https://vercel.com/docs/vercel-blob/using-blob-sdk) describes
-  private reads with `useCache: false`, and conditional-operation failures.
-  The locally installed SDK types expose `ifMatch`, `etag`, and
-  `BlobPreconditionFailedError`. Use immutable revision objects for replicas and
-  origin reads when resolving mutable metadata. Do not infer freshness from a CDN
-  response, object timestamp, or a successful health probe.
-- [Blob usage and pricing](https://vercel.com/docs/vercel-blob/usage-and-pricing)
-  distinguishes operation classes and plan limits. Limits can make access
-  unavailable. Read and write capability must be tracked separately. Account
-  plan, region, quota headroom, and actual error behavior remain unverified.
-- [Supabase connection guidance](https://supabase.com/docs/guides/database/connecting-to-postgres)
-  explains transaction pooling constraints. Current `modifyDocument` uses a
-  transaction advisory lock, while generic `saveDocument` bypasses that lock.
-  All writes must use the same transactional revision protocol. Keep lock scope
-  inside the transaction; no network calls while holding the lock.
-- Vercel Cron calls `/api/cj` once daily via `web/vercel.json` (`0 0 * * *` UTC),
-  within its 08:00–08:59 Asia/Ulaanbaatar window. Disable the old external scheduler
-  during cutover; see [morning cron rollout](morning-cron-rollout.md).
-  Replication needs a separate authenticated worker endpoint and external schedule;
-  do not reuse this once-daily maintenance window. Provider cron limits are
-  documented in [Vercel's scheduler reference](https://vercel.com/docs/cron-jobs/usage-and-pricing).
+- Албан ёсны [Blob баримт бичиг](https://vercel.com/docs/vercel-blob) нь ETag `ifMatch` нөхцөлийн бичлэгүүдийг тодорхойлдог. Эдгээр нь Blob болон Postgres-ийг хамарсан commit биш, нэг Blob объектыг хамгаалдаг.
+- [SDK reference](https://vercel.com/docs/vercel-blob/using-blob-sdk) нь `useCache: false`-тэй хувийн уншилт болон нөхцөлтэй үйлдлийн алдааг тодорхойлдог. Орон нутагт суулгасан SDK төрөл нь `ifMatch`, `etag`, `BlobPreconditionFailedError`-ийг илрүүлдэг. Хувьсгалт мета өгөгдлийг шийдэх үед хувьсах боломжгүй шинэчлэлийн объект болон гарал үүслийн уншилт ашигла. CDN хариу, объектын цаг тэмдэг эсвэл амжилттай эрүүл мэндийн шинжилгээгээс шинэлгээг бүү дүгнэ.
+- [Blob ашиглалт ба үнэ](https://vercel.com/docs/vercel-blob/usage-and-pricing) нь үйл ажиллагааны ангиллууд болон төлөвлөгөөний хязгаарыг ялгаруулдаг. Хязгаарлалт нь хандалтыг боломжгүй болгож болно. Унших, бичих чадварыг тусдаа хянаж байх ёстой. Нягтлан бодох бүртгэлийн төлөвлөгөө, бүс нутаг, квот, бодит алдааны зан үйлийг шалгаж чадаагүй хэвээр байна.
+- [Supabase холбооны удирдамж](https://supabase.com/docs/guides/database/connecting-to-postgres) нь гүйлгээний багтаамжийн хязгаарлалтыг тайлбарладаг. Одоогийн `modifyDocument` нь гүйлгээний зөвлөгөөний түлхүүр ашигладаг бол ерөнхий `saveDocument` нь түлхүүрг тойрон өнгөрдөг. Бүх бичлэгүүд нь ижил гүйлгээний шинэчлэлийн протоколыг ашиглах ёстой. Тээврийн дотор түлхүүрний хүрээг хадгалах; түлхүүр барьж байх үед сүлжээний дуудлага байхгүй.
+- Vercel Cron нь `/api/cj`-ийг өдөрт нэг удаа `web/vercel.json` (`0 0 * * *` UTC) замаар Ази/Улаанбаатарын цонхны дотор 08:00-08:59 цагт дуудаж байна. Хугацааны үеэр хуучин гадаад хуваарийг хүчингүй болгох; [өглөөний cron rollout](morning-cron-rollout.md)-ийг харна уу. Дахин хувилбар хийхэд тусдаа баталгаажуулсан ажилтны төгсгөлийн цэг болон гадаад хуваарийг шаарддаг; энэ өдөрт нэг удаагийн засвар үйлчилгээний цонхыг дахин ашиглахгүй байх хэрэгтэй. Үйлчлүүлэгчийн cron хязгаарлалтыг [Vercel-ийн хуваарийн заавар](https://vercel.com/docs/cron-jobs/usage-and-pricing)-д баримтжуулсан болно.
 
-Live provider latency, private-store mode, credential health, data counts,
-replication state, runtime limits, and scheduler reachability have not been
-verified. No production financial payloads were inspected for this checkpoint.
+Байнгын үйлчилгээ үзүүлэгчдийн хоцрох хугацаа, хувийн дэлгүүрний режим, итгэмжлэлийн эрүүл мэнд, өгөгдлийн тоо, давтагдалтын байдал, гүйлтийн хугацааны хязгаарлалт, хуваарийн зохицуулагчийн хүртээмжтэй байдлыг шалгаж чадаагүй. Энэ шалгалтын цэгт үйлдвэрлэлийн санхүүгийн ашигтай ачааллыг шалгаж чадаагүй.
 
-## Proposed protocol (A, with B substitution stated explicitly)
+## Санал болгож буй протокол (А, B орлуулалтыг тодорхой заасан)
 
-Use one authoritative record per document:
+Документ тутамд нэг эрх бүхий бүртгэлийг ашиглана:
 
 ```
 pathname, authorityGeneration, revision, payloadHash, deleted,
 canonicalPayloadOrDurableRecoveryReference, lastOperationId
 ```
 
-Maintain operation receipts keyed by `(pathname, operationId)` with a request hash
-and the canonical accepted result; and durable provider obligations with target
-revision/hash, status, attempts, nextAttemptAt, and lease fencing token. The
-operation receipt, head, recovery data, and obligations commit atomically.
-For B these records and the document live in one Postgres transaction. For A they
-live in the independently selected coordinator. A pointer only to an unavailable
-provider cannot satisfy recovery; store the payload or a recovery copy outside
-that failed provider.
+`(pathname, operationId)`-ийн түлхүүртэй үйлдлийн хүлээн авах бичиг баримтыг хүсэлт хэш болон хууль ёсны хүлээн зөвшөөрөгдсөн үр дүнгээр хадгалах; мөн зорилтот шинэчлэл / хэш, байдал, оролдлого, nextAttemptAt болон түрээсийн хашааны тэмдэгт бүхий удаан эдэлгээтэй үйлчилгээ үзүүлэгчдийн үүрэг даалгаврыг хадгалах. Үйл ажиллагааны хүлээн авах бичиг баримт, толгой, сэргээх өгөгдөл, үүрэг даалгаврууд нь атомын хэлбэрээр үүрэг гүйцэтгэдэг. B-ийн хувьд эдгээр бүртгэлүүд болон баримт бичиг нь нэг Postgres гүйлгээнд амьдардаг. A-ийн хувьд тэдгээр нь бие даасан сонгосон зохицуулагчаар амьдардаг. Зөвхөн бэлэн бус үйлчилгээ үзүүлэгч рүү чиглүүлэх нь сэргээлтийг хангаж чадахгүй; ашигтай ачаалал эсвэл сэргээлтийн хуулбарыг тухайн үйлчилгээ үзүүлэгчээс гадна хадгалах.
 
-1. Clients persist a stable operation ID and exact outgoing request before sending.
-   Include expected revision/generation. On retry, the same ID and request hash
-   return the existing receipt. Reusing an ID for different content is rejected.
-2. The server authenticates and validates ownership/path. A stale expected revision
-   produces a typed conflict containing the current authorized snapshot/revision.
-   The client rebases with its three-way merge and submits a new operation; retain
-   subsequent edits as dirty. Never overwrite unconditionally on conflict.
-3. For A, stage an immutable Blob object identified by document/generation/revision
-   and operation ID. If Blob cannot accept a write, stage in Supabase instead.
-   Staging is not a commit and must not be served as current.
-4. Atomically compare the authority's expected generation/revision, record the
-   canonical payload and receipt, advance the head, and enqueue provider repairs.
-   A rejected compare leaves an orphan staged object eligible for later cleanup.
-   Old workers can write immutable objects but cannot advance the authoritative
-   head or report an acknowledgement with an obsolete generation.
-5. Return `durablyAccepted` only after this atomic commit. Return `replicated` only
-   when both verified copies match that committed revision/hash. `savedLocally`
-   remains the browser's status before remote acceptance. Include the canonical
-   document, revision, generation, and operation ID in the response.
-6. For B replace steps 3–4 with one Postgres document/receipt/outbox transaction;
-   upload the Blob replica afterwards. This does not provide Blob-first writes.
-7. The worker claims due obligations with an expiring fenced lease, copies immutable
-   revisions, verifies hashes, and advances replica metadata only if its revision
-   is still applicable. Older worker completion must never regress the replica
-   watermark. A lost response repeats the same obligation safely.
-8. Readers obtain the current head from the authority, then prefer the verified
-   Blob object for exactly that revision. If absent/unavailable, use a verified
-   Supabase copy or reconstruct from the authority's recovery payload. If none is
-   provably current, return unavailable or explicitly stale read-only content.
+1. Клиентууд илгээхээс өмнө тогтвортой үйл ажиллагааны ID болон яг гарах хүсэлтийг хэвээр үлдээдэг. Боловсролтой шинэчлэл / үйлдвэрлэлийг оруулна уу. Дахин оролдлого хийхэд ижил ID болон хүсэлтийн хэш нь одоо байгаа хүлээн буцааж өгдөг. Өөр контентэд ID-ийг дахин ашиглахыг үгүйсгэдэг.
+2. Сервер эзэмшил/замын үнэмлэхийг баталгаажуулж, баталгаажуулдаг. Хугацаагүй хүлээгдэж буй шинэчлэл нь одоогийн зөвшөөрөгдсөн цэгц/үнчлэлийг агуулдаг бичлэгтэй зөрчил үүсгэдэг. Клиент гурван-замын нэгдэлээр дахин суурийг нь өөрчилж, шинэ үйлдэл илгээдэг; дараагийн засваруудыг бохир гэж хадгална. зөрчил дээр хэзээ ч нөхцөлийн бус бичиж болохгүй.
+3. A-ийн хувьд баримт бичиг/буулган/шинэчлэлт болон үйлдлийн ID-ээр тодорхойлогдсон өөрчлөгдөөгүй Blob объектыг тайлах. Хэрэв Blob бичлэг хүлээн авахгүй бол Supabase-д тайлах. Тайлах нь баталгаажуулалт биш бөгөөд одоогийн байдлаар үйлчлэх ёсгүй.
+4. Эрх мэдлийн хүлээгдэж буй үйлдвэрлэл / шинэчлэлийг атомын байдлаар харьцуулж, хууль ёсны ачаалал, хүлээн аваачийг тэмдэглэж, толгойг дэвшүүлж, үйлчилгээ үзүүлэгчдийн засвар үйлчилгээг дараалдаг. Буцаасан харьцуулалт нь ядуу болсон объектыг хожим цэвэрлэх боломжтой болгодог. Хуучин ажилчид өөрчлөгдөөгүй объектуудыг бичиж болно, гэхдээ эрх мэдлийн толгойг дэвшүүлэхгүй эсвэл хуучирсан үеийн хүлээн зөвшөөрлийг мэдэгдэж чадахгүй.
+5. `durablyAccepted`-ийг зөвхөн энэ атомын үүрэг гүйцэтгэсний дараа буцаах. `replicated`-ийг зөвхөн баталгаажуулсан хоёр хуулбар нь үүрэг гүйцэтгэсэн шинэчлэл/хаштай нийцсэн тохиолдолд буцаах. `savedLocally` нь алсын зөвшөөрөл авахын өмнө хөтөчийн статустай хэвээр байна. Хариуддаа хуулийн баримт бичиг, шинэчлэл, үүсвэрлэл, үйлдлийн ID-ийг оруулна уу.
+6. B-ийн хувьд 3-р ба 4-р алхмуудыг нэг Postgres баримт бичиг / хүлээн авах бичиг / гадаад хайрцаг гүйлгээгээр соль; дараа нь Blob-ийн репликийг татаж аваарай. Энэ нь Blob-first бичлэгүүдийг хангахгүй.
+7. Ажилтан хугацаа нь дуусч буй хаалттай түрээсийн гэрээтэй холбоотой хүлээсэн үүргээ шаардаж, өөрчлөх боломжгүй шинэчлэлийг хуулбарлаж, хэшийг баталгаажуулж, шинэчлэл нь хэрэгжиж байгаа тохиолдолд л репликийн мета өгөгдлийг дэвшүүлнэ. Насанд хүрсэн ажилтны гүйцэтгэл нь репликийн усан тэмдэгтийг хэзээ ч буцааж болохгүй. Алдагдсан хариу нь ижил үүргийг аюулгүй давтадаг.
+8. Уншигч нар эрх мэдэлээс одоогийн толгойг авах бөгөөд дараа нь яг тэр шинэчлэлд баталгаажуулсан Blob объектыг илүүд үздэг. Хэрэв байхгүй / ашиглах боломжгүй бол баталгаажуулсан Supabase хуулбарыг ашиглах эсвэл эрх мэдлийн нөхөн сэргээх ачаалалаас сэргээн босгох. Хэрэв ямар ч баталгаажуулагдсан шинэчлэл байхгүй бол ашиглах боломжгүй эсвэл илт хуучирсан зөвхөн унших контентыг буцаана уу.
 
-Initially, every current read consults the authority. Removing that lookup needs
-an independently proven invalidation/lease protocol and is not part of this
-proposal. In B that means a Supabase metadata read, so a Blob latency benefit is
-unproven. Immutable payload caching can reduce bytes without proving currentness.
+Эхэндээ одоогийн уншлага бүр эрх мэдэлтэй зөвшилцдөг. Энэ хайлтыг устгах нь бие даасан ноцтойгоор батлагдсан хүчингүй болгох / түрээсийн протокол хэрэгтэй бөгөөд энэ саналын нэг хэсэг биш юм. B дээр энэ нь Supabase мета өгөгдлийг унших гэсэн үг бөгөөд тиймээс Blob хоцрох хугацааны давуу тал батлагдаагүй байна. Өөрчлөлшгүй ашигтай ачааны кэшинг нь одоогийн байдлыг нотлохгүйгээр байтыг бууруулж болно.
 
-Post-commit logs, Pusher notifications, and other effects must be represented by
-durable effect intents with stable IDs. An effect failure must not turn an
-already committed financial write into an ambiguous failure or duplicate effect.
-Operation-receipt retention must cover the supported offline retry horizon;
-expired IDs are explicitly rejected for reconciliation rather than treated as
-new writes. Versioned deletion tombstones remain until every replica and supported
-client generation has crossed their retention boundary.
+Зохион байгуулалтын дараах журмууд, Pusher мэдэгдэл болон бусад үр дагаврыг тогтвортой ID-тэй тогтвортой үр нөлөөний санаачилгаар илэрхийлэх ёстой. Эффектийн алдаа нь аль хэдийн батлагдсан санхүүгийн бичлэгт тодорхойгүй алдаа эсвэл давтагдалтай үр нөлөөг бий болгохгүй байх ёстой. Үйл ажиллагааны хүлээн хадгалах нь дэмжлэгтэй офлайн дахин туршилтын хүрээг хамарсан байх ёстой; дууссан ID-г шинэ бичлэг болгон авч үзэхээс илүүтэйгээр эвлэрүүлэхийн тулд тодорхой татгалздаг. Верзионы устгасан булшны чулуу нь давтагдал, дэмжлэгтэй үйлчлүүлэгчийн үе бүр хадгалах хязгаарыг давсан хүртэл үлддэг.
 
-## Failure examples and retry policy
+## Гэлээний жишээ болон дахин турших бодлого
 
-| Event | Required outcome |
+| Үйл явдал | Шаардлагатай үр дүн |
 | --- | --- |
-| Blob holds revision 43; Supabase only 42 | Blob outage cannot serve 42 as current. Recover 43 from the independent authority or report unavailable. B already has accepted revision 43 in Supabase. |
-| Two devices submit expected revision 42 | One commit becomes 43; the other gets a revision conflict and rebases. |
-| Write committed but response lost | Retry operation ID returns its canonical receipt, even after another operation becomes 44. |
-| Old worker finishes revision 42 after 43 | Immutable 42 may exist, but current head/watermark cannot regress. |
-| Blob returns quota/rate-limit/service errors | Back off appropriately, track read/write capability independently, and use the current authorized fallback. |
-| Blob credentials invalid | Record provider configuration failure; do not loop or bypass application authorization. |
-| Coordinator unavailable | No new commits or authority promotion. Preserve browser edits. Never elect another authority based on a timeout. |
-| Blob healthy again | Drain repairs, verify current revision/hash and tombstones, then restore preference. |
-| Worker crashes after upload but before acknowledgement | Lease expires; next worker verifies/repeats the same immutable upload and completes the obligation. |
+| Blob нь 43-р хувилбарыг хадгалсан; Supabase зөвхөн 42 | Блобын зогсолт нь 42-ийг одоогийн байдлаар үйлчлэх боломжгүй. бие даасан байгууллагаас 43-ийг сэргээх эсвэл бэлэн биш гэж тайлагнах. B нь Supabase-д 43-р шинэчлэлийг аль хэдийн хүлээн зөвшөөрсөн. |
+| Хоёр төхөөрөмж хүлээгдэж буй шинэчилсэн хувилбарыг илгээжээ 42 | Нэг commit нь 43 болж хувирна; нөгөө нь шинэчлэлийн зөрчил үүсч, шинэчлэгдэнэ. |
+| Зохиосон боловч хариу алга болсон бичих | Дахин үйлдлийн ID нь өөр нэг үйлдэл 44 болсны дараа ч гэсэн хуулийн дагуух хүлээн аваачийг буцааж өгдөг. |
+| Хуучин ажилтан 43-ийн дараа 42-р шинэчлэлийг дуусгасан | Хувьсгалгүй 42 байж болох ч одоогийн толгой/суурын тэмдэг регресж чадахгүй. |
+| Блоб нь квота/тайврын хязгаарлалт/хэрэглэлийн алдааг буцааж өгдөг | Тохирсон байдлаар буцах, унших/ бичэх чадварыг бие даан хянаж, одоогийн зөвшөөрөгдсөн буцалтгүй ашиглах. |
+| Блобын итгэмжлэлийн мэдээлэл хүчин төгөлдөр биш | Бичлэгийн үйлчилгээ үзүүлэгчийн тохируулалтын алдаа; програм хангамжийн зөвшөөрлийг дарахгүй эсвэл тойрохгүй байх. |
+| Үйлчлүүлэгч байхгүй байна | Шинэ үүрэг хүлээлгэх эсвэл эрх мэдлийг сурталчлахгүй. Шалгалтын засваруудыг хадгалах. Цаг хугацааны хугацааны үндсэн дээр өөр эрх мэдлийг хэзээ ч сонгохгүй. |
+| Блоб дахин эрүүл болсон | Засварлахыг арилгаж, одоогийн шинэчилсэн хувилбар/хаш болон булшны чулууг шалгаж, дараа нь илүүдэл байдлыг сэргээ. |
+| Ажилтан суулгасны дараа, гэхдээ хүлээн зөвшөөрөхөөс өмнө гацсан | түрээсийн хугацаа дууссан; дараагийн ажилтан ижил өөрчлөх боломжгүй ачааг баталгаажуулж / давтаж, үүргээ биелүүлнэ. |
 
-Proposed healthy-operation target: 99% of accepted documents replicated within
-60 seconds; alert when oldest pending work exceeds five minutes. These are design
-targets, not measured guarantees. Run the external worker at least every 30
-seconds, with a bounded request budget and batch size. Retry transient failures
-at approximately 5s, 15s, 30s, then exponential delays capped at five minutes,
-with jitter and provider `Retry-After` where available. Schedule coarseness limits
-actual timing. After immediate attempts are exhausted, leave the obligation
-pending durably. Credential/quota failures need operator visibility and slower
-probes. Request completion hooks may accelerate work but cannot replace polling.
+Эрүүл үйл ажиллагааны санал болгож буй зорилт: хүлээн зөвшөөрөгдсөн баримтуудын 99% нь 60 секундын дотор давтагдана; хамгийн эртний хүлээгдэж буй ажил таван минутаас хэтэрвэл сэрэмжлүүлэх. Эдгээр нь дизайны зорилтууд, хэмжигдсэн баталгаа биш. Гадаад ажилчдыг хязгаарлагдмал хүсэлт төсөв, хэсгийн хэмжээгээр дор хаяж 30 секунд тутамд ажиллуул. Удаан хугацааны алдааг ойролцоогоор 5, 15, 30 секундээр дахин туршиж, дараа нь экспоненциал хугацааг таван минутанд хязгаарлаж, эргэлзэх байдал, ханган нийлүүлэгч `Retry-After`-ийг боломжтой тохиолдолд хязгаарла. Тодорхойлолт хийх нь бодит хугацааг хязгаарладаг. Яаралтай оролдлого дууссаны дараа үүргийг удаан хугацаанд хүлээгдэж үлдээх хэрэгтэй. Итгэмжлэл/квотагийн алдаа нь операторын харагдах байдал болон илүү удааширсан шинжилгээг шаарддаг. Үүнд хүсэлт хуруу нь ажлыг хурдасгах боловч санал асуулгыг орлож чадахгүй.
 
-Log operation ID, path, generation/revision, provider, failure category, retry
-count and lag; omit payloads and credentials. Ordinary successful fallback stays
-quiet; failed saving, unprovable currentness, and conflicts need UI feedback.
+Тогтоолын үйл ажиллагааны ID, зам, үүсвэрлэл/шинэчлэлт, ханган нийлүүлэгч, алдааны ангилал, дахин турших тоо, хоцрогдол; ашигтай ачаалал болон итгэмжлэлийн мэдээллийг орхино. Энгийн амжилттай сэргээлт чимээгүй хэвээр байна; хадгалах бүтэлгүйтэл, батлагдашгүй өнөөгийн байдал, зөрчилүүд нь хэрэглэгчийн интерфейсийн санал бодлыг шаарддаг.
 
-## Migration, validation, and rollback gates
+## Цагаачлал, баталгаажуулалт, буцаах хаалга
 
-1. Add version/operation/effect metadata with compatibility reads while retaining
-   Postgres as authority. Backfill existing rows as revision zero transactionally.
-   Keep financial envelopes unchanged. Audit every inventory writer before enabling
-   rejection of legacy unversioned writes. Upgrade Android mutation requests to
-   stable operation IDs; do not silently accept bypassing old writers.
-2. Verify protocol with concurrent browser/SMS/cron requests, repeated IDs,
-   ambiguous timeout receipts, stale authority generations, and worker leases.
-3. In a separate staging namespace, seed synthetic small/medium/large documents
-   and measure p50/p95/p99 reads and writes from the deployed app region, including
-   authority lookup, private Blob origin/CDN behavior, serialization, and replication.
-   Compare request counts/cost and warm/cold latency. Do not use localhost timing
-   or public static-file latency to select the production architecture.
-4. Inventory production stores read-only; establish the authoritative baseline.
-   Backfill into new replica keys, recording revisions, hashes and tombstones.
-   Capture all writes through the durable backlog during backfill; recheck counts,
-   hashes, pending effects, and lag before read routing changes.
-5. Shadow-read and compare canonical hashes without replacing user responses.
-   Inject outages, stale caches, divergent equal revisions, corrupt responses,
-   missing replicas, and failures at every commit/replication boundary in staging.
-6. Enable document reads gradually, then test the chosen outage contract. Keep FX,
-   file downloads and excluded endpoints visibly outside that contract.
-7. Rollback changes provider preference only after verifying the destination's
-   current revisions. Retain receipts, tombstones and obligations; do not revert
-   to old unconditional writers or delete Blob data. Changing authority requires
-   a fenced generation transition and reconciliation, not an environment toggle.
+1. Postgres-ийг эрх мэдэл болгон хадгалж байх зэрэгцээ нийцтэй уншдаг хувилбар/хөдөлгөөн/эффектийн мета өгөгдлийг нэмнэ. Оршин буй дарагуудыг шинэчилсэн хувилбар нөлөөтэй болгон гүйлгээгээр нөхөж байна. Санхүүгийн бүрэлдэхүүнийг өөрчлөгдөөгүй байлгана. Уламжлалт хувилбаргүй бичлэгүүдийг үгүйсгэхээс өмнө нөөцийн зохиолч бүрт хяналт шалгалт хий. Android шилжилтийн хүсэлтүүдийг тогтвортой үйлдлийн ID-үүд болгон шинэчлэх; хуучин зохиолчдыг тойрч орхиод чимээгүйгээр хүлээн авахгүй байх.
+2. Нэг зэрэгцсэн хөтөч/SMS/cron хүсэлтүүд, давтагдсан таних бичиг, ойлгомжгүй хугацааны хүлээн авах бичиг, хуучирсан эрх мэдлийн үе, ажилчдын түрээсийн гэрээгээр протоколыг шалгана уу.
+3. Тусгай тайлангийн нэр орон зайд, үр тарианы синтетик жижиг/урт/буурь баримт бичиг болон p50/p95/p99 хэмжүүр нь байршуулсан аппликейшний бүс нутгаас уншиж, бичдэг бөгөөд энэ нь эрх мэдлийн хайлт, хувийн Blob үүсэл/CDN зан үйлийг, цувралжилт, давталт зэрэг юм. Даалгаврын тоо / өртөг болон халуун/хүйтэн хоцрох хугацааг харьцуулаарай. Үйлдвэрлэлийн архитектурыг сонгохын тулд localhost цаг хугацаа эсвэл олон нийтийн статик файлын хоцрох хугацааг бүү ашигла.
+4. Тоног төхөөрөмжийн үйлдвэрлэлийг зөвхөн унших боломжтой болгон хадгална; эрх мэдэлтэй суурь шугамыг тогтооно. Шинэ реплика түлхүүрүүд, шинэчилсэн хувилбаруудыг бүртгэх, хэшүүд, булшны чулуудад буцааж илгээх. Буцааж илгээх явцад удаан эдэлгээтэй буцааж илгээх явцад бүх бичлэгүүдийг олж авах; тооцол, хэш, хүлээгдэж буй эффектүүдийг дахин шалгаж, маршрутын өөрчлөлтийг уншихын өмнө хоцрогдох.
+5. Хэрэглэгчийн хариуг орлуулахгүйгээр хуурамч хэшийг сүүдэр уншиж, харьцуулах. Бэлгийн хорио цээвэрлэлт, хуучирсан хадгаламж, ялгаатай тэнцүү шинэчлэл, гэмтсэн хариу, дутагдаж буй давтагдал, үе шатны бүрт бүртгэл/давтагдал хил хязгаарлахад бүтэлгүйтэл.
+6. Документ аажмаар уншихыг идэвхжүүлж, дараа нь сонгосон гацсан гэрээг туршиж үзээрэй. FX, файлын татаж авах болон хасагдсан төгсгөлийн цэгүүдийг тухайн гэрээний гадна харагдана.
+7. Rollback нь зөвхөн чиглэлийн одоогийн шинэчлэлийг шалгасны дараа үйлчилгээ үзүүлэгчдийн сонголтыг өөрчлөх болно. Төлөвлөгөө, булш, үүрэг даалгаврыг хадгалах; хуучин нөхцөлийн бус бичлэгчид рүү буцаж орохгүй эсвэл Blob өгөгдлийг устгахгүй байх. Эрх мэдлийг өөрчлөх нь хүрээлэн буй орчны солилцоо биш, хашаатай үеийн шилжилт, эвлэрлийг шаарддаг.
 
-The design is ready for the A/B decision. Provider integration, production
-benchmarks, coordinator selection (A), external worker setup, data migration,
-shadow validation, and rollout remain open. No full storage migration or safe
-automatic failover is claimed by this document.
+Дизайн нь A/B шийдвэр гаргахад бэлэн байна. Үйлдвэрлэгчийн интеграц, үйлдвэрлэлийн шалгуур үзүүлэлт, зохицуулагчийн сонгон шалгаруулалт (A), гадаад ажилтны тохируулалт, өгөгдлийн шилжилт, сүүдэр баталгаажуулалт, нэвтрүүлэг нээлттэй хэвээр байна. Энэ баримт бичигт бүрэн хадгаламжийн шилжилт эсвэл аюулгүй автомат алдааны шилжилт гэж байхгүй.

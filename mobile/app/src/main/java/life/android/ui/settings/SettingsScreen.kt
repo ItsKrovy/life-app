@@ -130,37 +130,37 @@ fun SettingsScreen(
             .padding(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Text("Settings", color = colors.text, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Text("Тохиргоо", color = colors.text, fontSize = 28.sp, fontWeight = FontWeight.Bold)
         life.android.desktop.DesktopControls(vm)
 
         LifeCard {
-            Eyebrow("Connection")
+            Eyebrow("Холболт")
             Spacer(Modifier.height(8.dp))
             Text(
                 when (ready?.live) {
-                    LiveStatus.Live -> "Realtime · Pusher connected"
-                    LiveStatus.Connecting -> "Connecting to Pusher…"
-                    LiveStatus.Manual -> "Live updates unavailable · refresh to sync"
-                    LiveStatus.Offline -> "Offline"
-                    null -> "Not connected"
+                    LiveStatus.Live -> "Бодит цаг · Pusher холбогдсон"
+                    LiveStatus.Connecting -> "Pusher-т холбогдож байна…"
+                    LiveStatus.Manual -> "Амьд шинэчлэл байхгүй · синхронизацид шинэчлэх"
+                    LiveStatus.Offline -> "Сүлжээгүй"
+                    null -> "Холбогдоогүй"
                 },
                 color = colors.text,
                 fontWeight = FontWeight.SemiBold,
             )
             snapshot?.let {
-                Muted("Last snapshot ${formatStamp(it.generatedAt)}")
-                Muted("Channel ${it.realtime.channel} · event ${it.realtime.event}")
+                Muted("Сүүлийн зураг ${formatStamp(it.generatedAt)}")
+                Muted("Канал ${it.realtime.channel} · үйл явдал ${it.realtime.event}")
             }
         }
 
         LifeCard {
-            Eyebrow("Server")
+            Eyebrow("Сервер")
             Spacer(Modifier.height(10.dp))
             OutlinedTextField(
                 value = url,
                 onValueChange = { url = it },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("Base URL") },
+                label = { Text("Үндсэн URL") },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
                 colors = OutlinedTextFieldDefaults.colors(
@@ -173,10 +173,10 @@ fun SettingsScreen(
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { url = DEFAULT_BASE_URL }) {
-                    Text("Production")
+                    Text("Үндсэн сервер")
                 }
                 OutlinedButton(onClick = { url = LOCAL_EMULATOR_URL }) {
-                    Text("Emulator (local)")
+                    Text("Эмулятор (дотоод)")
                 }
             }
             Spacer(Modifier.height(8.dp))
@@ -186,71 +186,71 @@ fun SettingsScreen(
                     vm.refresh()
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = colors.accentStrong, contentColor = androidx.compose.ui.graphics.Color.White),
-            ) { Text("Save & refresh") }
+            ) { Text("Хадгалж шинэчлэх") }
             Spacer(Modifier.height(6.dp))
-            Muted("Production is the normal server. Emulator is for Android emulator development on a computer. Changing servers takes effect when you save and requires signing in again.")
+            Muted("Үйлдвэрлэл бол ердийн сервер юм. Emulator нь компьютер дээр Android эмулятор хөгжүүлэхэд зориулагдсан. Серверийг өөрчлөх нь хадгалах үед хүчин төгөлдөр болно бөгөөд дахин гарын үсэг зурах шаардлагатай болно.")
         }
 
         LifeCard {
-            ToggleRow("Dark theme", "Matches the web hub’s night look", dark) { vm.setDark(it) }
+            ToggleRow("Бараан горим", "Веб хабарын шөнийн дүр төрхтэй нийцсэн", dark) { vm.setDark(it) }
             ToggleRow(
-                "In-app expense banner",
-                "Show new expenses in the app for 3 seconds. Live totals update silently.",
+                "Аппликейшн доторх зардлын баннер",
+                "Аппликейшн дээр шинэ зардлыг 3 секундын турш харуулах. Амьд нийт дүнг чимээгүйгээр шинэчлэх.",
                 notifs,
             ) {
                 notifs = it
                 vm.setNotifications(it)
             }
-            ToggleRow("Bill reminders", "8:00 AM the day before, using your phone’s timezone", billReminders) {
+            ToggleRow("Төлбөрийн сануулга", "8:00 AM the day before, using your phone’s timezone", billReminders) {
                 billReminders = it
                 vm.setBillReminders(it)
             }
             if (billReminders) {
-                Muted("Bills sync in the background. Reminders also work from the last synced copy while offline.")
+                Muted("Төлбөрүүд фондоо синхронижуулагддаг. Санамж санамжуулалт нь оффлайн үед хамгийн сүүлд синхронижуулсан хуулбараас ажиллах болно.")
                 if (Build.VERSION.SDK_INT >= 31) {
                     val alarmManager = context.getSystemService(android.app.AlarmManager::class.java)
-                    Muted(if (alarmManager.canScheduleExactAlarms()) "Exact reminder timing is allowed." else "Allow Alarms & reminders for 8:00 AM delivery. Otherwise Android may delay reminders.")
+                    Muted(if (alarmManager.canScheduleExactAlarms()) "Санамж санамжийн цаг хугацааг тодорхойлоход зөвшөөрөгдсөн." else "Өглөөний 8:00 цагт хүргэхэд сэрэмжлүүлэг, сануулгаг зөвшөөрнө. Үгүй бол Android сануулгаг хойшлуулж магадгүй юм.")
                     OutlinedButton(onClick = {
                         context.startActivity(android.content.Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
                             android.net.Uri.parse("package:${context.packageName}")))
-                    }) { Text("Alarms & reminders") }
+                    }) { Text("Сэрүүлэг, сануулга") }
                 }
                 OutlinedButton(onClick = {
                     context.startActivity(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                         .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName))
-                }) { Text("Notification permissions") }
+                }) { Text("Мэдэгдлийн зөвшөөрөл") }
             }
             ToggleRow(
-                "Keep listening",
-                "Status notification with live totals so you don’t have to open the app",
+                "Цаашид сонсоорой",
+                "Аппликейшнийг нээх шаардлагагүй байхын тулд амьд нийт дүн бүхий статусын мэдэгдэл",
                 listen,
             ) {
                 listen = it
                 vm.setKeepListening(it)
             }
             if (unrestricted) {
-                Muted("Unrestricted battery use is on.")
+                Muted("Батарейны хязгааргүй хэрэглээ идэвхтэй.")
             } else {
-                Muted("Android can still sleep this app. Allow unrestricted battery so listening stays up.")
+                Muted("Android энэ аппликейшнийг унтах боломжтой хэвээр байна. Сонсох нь зогсохгүй байхын тулд хязгаарлалтгүй батарей ашиглахыг зөвшөөрнө.")
                 OutlinedButton(onClick = {
                     runCatching { batteryPrompt.launch(BatteryExemption.requestIntent(context)) }
-                }) { Text("Allow unrestricted battery") }
+                }) { Text("Батарейн хязгаарлалтыг арилгах") }
             }
             if (Build.VERSION.SDK_INT >= 33 && !vm.notifier.canPost()) {
-                Muted("Notification permission is off — enable it in system settings.")
+                Muted("Мэдэгдлийн зөвшөөрөл хаалттай байна. Утасны тохиргооноос зөвшөөрнө үү.")
             }
         }
 
         LifeCard {
-            Eyebrow("Bank SMS relay")
+            Eyebrow("Банк SMS реле")
             Spacer(Modifier.height(8.dp))
-            Muted("Automatically forwards SMS from your allowed senders. Off by default; requires both secrets. Refresh balance on the web also needs inbox read.")
+            Muted("Таны зөвшөөрөгдсөн илгээгчдээс SMS-ийг автоматаар дамжуулна. Урьдчилсан байдлаар унтраасан; хоёр нууцыг шаарддаг. Вэб дээрх тэнцлийг шинэчлэх нь мөн захиалгын санг унших шаардлагатай.")
             ToggleRow(
-                "Relay bank SMS",
+                "Реле банк SMS",
                 when {
-                    smsGranted && smsReadGranted -> "Listening + inbox read"
-                    smsGranted -> "Listening — grant Read SMS for Refresh balance"
-                    else -> "SMS permission not granted"
+                    smsGranted && smsReadGranted -> "Сонсох + хүлээн авах хайрцаг унших"
+                    smsGranted -> "Дамжуулалт идэвхтэй. Үлдэгдэл шинэчлэхийн тулд SMS унших эрх өгнө үү."
+                    else -> "SMS зөвшөөрөл олгоогүй"
                 },
                 smsToggle,
             ) {
@@ -263,14 +263,14 @@ fun SettingsScreen(
                 }
             }
             if (!smsGranted || !smsReadGranted) {
-                Muted("Grant SMS access so the relay can receive messages and Refresh balance can read the latest bank SMS.")
+                Muted("Реле мессежийг хүлээн авах боломжтой болохын тулд SMS-д хандах боломжийг олгож, тэнцлийг шинэчлэх нь хамгийн сүүлийн үеийн банкны SMS-г унших боломжтой болно.")
             }
             Spacer(Modifier.height(10.dp))
             OutlinedTextField(
                 value = smsSenders,
                 onValueChange = { smsSenders = it },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("Allowed senders") },
+                label = { Text("Зөвшөөрсөн илгээгчид") },
                 placeholder = { Text("TDB") },
                 minLines = 2,
                 maxLines = 4,
@@ -282,7 +282,7 @@ fun SettingsScreen(
                     unfocusedTextColor = colors.text,
                 ),
             )
-            Muted("Separate numbers or sender names with commas or new lines. Matches the full sender, ignoring case, spaces and punctuation. An empty list blocks all SMS uploads.")
+            Muted("Бэлэг тэмдэг эсвэл шинэ шугамуудтайгаар дугаар эсвэл илгээгчийн нэрийг тусгаарлах. Бэлэг тэмдэгт, орон зай, тэмдэглэгээг үл тоомсорлож илгээгчийг бүрэн нийцүүлнэ. Бусдсан жагсаалт нь бүх SMS-ийн ачааллыг хаадаг.")
             Button(
                 onClick = {
                     vm.setSmsAllowedSenders(smsSenders)
@@ -294,17 +294,17 @@ fun SettingsScreen(
                     containerColor = colors.accentStrong,
                     contentColor = androidx.compose.ui.graphics.Color.White,
                 ),
-            ) { Text(if (smsSenders.trim() == savedSmsSenders) "Senders saved" else "Save senders") }
-            Muted("This list stays on this phone and also limits Refresh balance. For electricity replies, add 137004.")
+            ) { Text(if (smsSenders.trim() == savedSmsSenders) "Илгээгчдийг хадгаллаа" else "Илгээгчдийг хадгалах") }
+            Muted("Энэ жагсаалт энэ утсанд үлдэж, мөн шинэчлэлийн тэнцлийг хязгаарладаг. Цахилгаан эрчим хүчний хариултанд 137004-ийг нэмнэ үү.")
             snapshot?.spend?.settings?.smsSender?.takeIf { it.isNotBlank() }?.let { sender ->
-                Muted("Preferred sender for web balance refresh: $sender. It must also be allowed above.")
+                Muted("Вэб тэнцвэрийг шинэчлэх илгээгч: ${sender}. Энэ нь дээр зөвшөөрөгдөх ёстой.")
             }
             Spacer(Modifier.height(10.dp))
             OutlinedTextField(
                 value = smsSecret,
                 onValueChange = { smsSecret = it },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text(if (smsSaved) "SMS secret · saved" else "SMS secret") },
+                label = { Text(if (smsSaved) "SMS нууц · хадгалагдсан" else "SMS нууц") },
                 placeholder = { Text("SMS_SECRET") },
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
@@ -338,41 +338,41 @@ fun SettingsScreen(
                         containerColor = colors.accentStrong,
                         contentColor = androidx.compose.ui.graphics.Color.White,
                     ),
-                ) { Text("Save secret") }
+                ) { Text("Нууц түлхүүр хадгалах") }
                 OutlinedButton(
                     onClick = {
                         vm.clearSmsSecret()
                         smsSaved = false
                     },
                     enabled = smsSaved,
-                ) { Text("Clear") }
+                ) { Text("Арилгах") }
             }
             Spacer(Modifier.height(6.dp))
-            Muted("Requires SMS_SECRET and a completed MOBILE_SECRET setup. The server dedups identical messages, so MacroDroid can stay on as a backup.")
+            Muted("SMS_SECRET болон MOBILE_SECRET тохиргоог дуусгасан байх шаардлагатай. Сервер ижил мессежийг устгадаг тул MacroDroid нь нөөцөөр ажиллах боломжтой.")
         }
 
         LifeCard {
-            Eyebrow("Secret")
+            Eyebrow("Нууц түлхүүр")
             Spacer(Modifier.height(8.dp))
-            Muted("If the server rotates MOBILE_SECRET, clear it here and paste the new value.")
+            Muted("Хэрэв сервер MOBILE_SECRET-ийг эргүүлвэл энд цэвэрлэж, шинэ үнэ цэнийг хавсаргана уу.")
             Spacer(Modifier.height(10.dp))
             Button(
                 onClick = { vm.clearSecret() },
                 colors = ButtonDefaults.buttonColors(containerColor = colors.bad, contentColor = androidx.compose.ui.graphics.Color.White),
-            ) { Text("Clear secret") }
+            ) { Text("Нууц түлхүүр арилгах") }
         }
 
         LifeCard {
-            Eyebrow("About")
+            Eyebrow("Тухай")
             Spacer(Modifier.height(8.dp))
             Image(
                 painterResource(R.drawable.brand_photo),
-                contentDescription = "My Personal Space logo",
+                contentDescription = "Миний хувийн орон зайн лого",
                 modifier = Modifier.size(56.dp).clip(RoundedCornerShape(14.dp)),
             )
-            Text("My Personal Space ${BuildConfig.VERSION_NAME}", color = colors.text, fontWeight = FontWeight.SemiBold)
-            Muted("Android client for My Personal Space. Currency ₮ · snapshot v1.")
-            snapshot?.spend?.archives?.size?.let { Muted("$it archived cycle${if (it == 1) "" else "s"} on the server") }
+            Text("Миний хувийн орон зай ${BuildConfig.VERSION_NAME}", color = colors.text, fontWeight = FontWeight.SemiBold)
+            Muted("Life-ийн Android апп. Үндсэн валют ₮.")
+            snapshot?.spend?.archives?.size?.let { Muted("Сервер дээр ${it} архивчилсан цикл${if (it == 1) "" else "s"}") }
         }
         Spacer(Modifier.height(28.dp))
     }

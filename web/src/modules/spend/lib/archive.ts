@@ -204,7 +204,7 @@ export function archivePeriodLabel(archive: CycleArchive): string {
   const fmt = (iso: string) => {
     const d = parseISO(iso.length === 10 ? `${iso}T12:00:00` : iso)
     if (Number.isNaN(d.getTime())) return iso
-    return format(d, 'MMM d, yyyy')
+    return format(d, "yyyy.MM.dd")
   }
   if (from && end) return `${fmt(from)} – ${fmt(end)}`
   if (end) return `Through ${fmt(end)}`

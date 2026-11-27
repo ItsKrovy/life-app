@@ -150,7 +150,7 @@ class FastingReminders(
             .createNotificationChannel(
                 NotificationChannel(
                     "fasting",
-                    "Planned time",
+                    "Төлөвлөсөн цаг",
                     NotificationManager.IMPORTANCE_DEFAULT,
                 )
             )
@@ -163,18 +163,18 @@ class FastingReminders(
             )
         val detail =
             when (due.kind) {
-                "goal" -> "Your planned time is here"
-                "plan" -> "Your planned reminder is here"
-                "check-in" -> "A moment to check in"
-                else -> "A reading checkpoint is available"
+                "goal" -> "Мацгийн зорилтот цаг боллоо"
+                "plan" -> "Сануулгын цаг боллоо"
+                "check-in" -> "Бүртгэх цаг"
+                else -> "Мацгийн үе шатны мэдээлэл бэлэн боллоо"
             }
         val notification =
             NotificationCompat.Builder(context, "fasting")
                 .setSmallIcon(R.drawable.ic_stat_life)
                 .setContentTitle(detail)
                 .setContentText(
-                    if (p.lockScreenDetails) "Open your fasting companion when you are ready."
-                    else "Open Life when you are ready."
+                    if (p.lockScreenDetails) "Дэлгэрэнгүйг мацгийн бүртгэлээс хараарай."
+                    else "Бэлэн болсон үедээ Life-ийг нээнэ үү."
                 )
                 .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
                 .setAutoCancel(true)

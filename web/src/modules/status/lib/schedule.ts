@@ -26,9 +26,9 @@ export function normalizeSchedule(raw: unknown): HeaterSchedule {
   };
 }
 export function heaterStatus(schedule: HeaterSchedule, now = Date.now()) {
-  if (!schedule.enabled) return { on: false, label: "Heater schedule paused", nextAt: null };
+  if (!schedule.enabled) return { on: false, label: "Халаагуурын хуваарь түр зогссон", nextAt: null };
   if (schedule.mode === "daily") return dailyStatus(schedule, now);
-  if (!schedule.startsAt) return { on: false, label: "Set heater start time", nextAt: null };
+  if (!schedule.startsAt) return { on: false, label: "Халаагуурын эхлэх цагийг тохируулна уу", nextAt: null };
   const start = Date.parse(schedule.startsAt);
   const interval = schedule.intervalMinutes * 60000;
   const duration = schedule.onMinutes * 60000;
@@ -36,7 +36,7 @@ export function heaterStatus(schedule: HeaterSchedule, now = Date.now()) {
   const phase = elapsed < 0 ? -1 : elapsed % interval;
   const on = phase >= 0 && phase < duration;
   const nextAt = elapsed < 0 ? start : now + (on ? duration - phase : interval - phase);
-  return { on, nextAt, label: on ? "Heater is on" : `Heater will be on in ${Math.ceil((nextAt - now) / 60000)}min` };
+  return { on, nextAt, label: on ? "Халаагуур асаалттай" : `${Math.ceil((nextAt - now) / 60000)} минутын дараа халаагуур асна` };
 }
 
 const validTime = (value: unknown): value is string => typeof value === "string" && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
@@ -103,7 +103,7 @@ export function heaterDaySummary(schedule: HeaterSchedule, now = Date.now()) {
 }
 
 function dailyStatus(schedule: HeaterSchedule, now: number) {
-  if (!schedule.periods.length) return { on: false, label: "Set heater time ranges", nextAt: null };
+  if (!schedule.periods.length) return { on: false, label: "Халаагуур асах цагийн мужийг тохируулна уу", nextAt: null };
   const current = minuteOf(dayTimeFormatter.format(new Date(now)));
   const periods = schedule.periods.map(p => ({ start: minuteOf(p.start), end: minuteOf(p.end) }));
   const isOn = (minute: number) => periods.some(p => p.start < p.end ? minute >= p.start && minute < p.end : minute >= p.start || minute < p.end);
@@ -112,5 +112,5 @@ function dailyStatus(schedule: HeaterSchedule, now: number) {
   let minutes = 1;
   while (minutes <= 1440 && isOn((current + minutes) % 1440) === on) minutes++;
   const nextAt = minutes > 1440 ? null : Math.floor(now / 60000) * 60000 + minutes * 60000;
-  return { on, nextAt, label: on ? "Heater is on" : nextAt === null ? "Heater is off" : `Heater will be on in ${Math.ceil((nextAt - now) / 60000)}min` };
+  return { on, nextAt, label: on ? "Халаагуур асаалттай" : nextAt === null ? "Халаагуур унтарсан" : `${Math.ceil((nextAt - now) / 60000)} минутын дараа халаагуур асна` };
 }

@@ -124,7 +124,7 @@ internal sealed class DesktopUpdates : INotifyPropertyChanged, IDisposable
         catch (OperationCanceledException) when (disposed) { }
         catch (Exception error)
         {
-            Trace.TraceWarning("Desktop update check failed: {0}", error.Message);
+            Trace.TraceWarning("Компьютерын аппын шинэчлэлийг шалгаж чадсангүй: {0}", error.Message);
             Message = ready is { } prior && automaticRestartPending ? ReadyMessage(prior)
                 : "Шинэчлэлтийг бэлтгэж чадсангүй. Холболтоо шалгаад дахин оролдоно уу.";
         }
@@ -177,7 +177,7 @@ internal sealed class DesktopUpdates : INotifyPropertyChanged, IDisposable
         }
         catch (Exception error)
         {
-            Trace.TraceWarning("Desktop update installation could not start: {0}", error.Message);
+            Trace.TraceWarning("Компьютерын аппын шинэчлэлийг суулгаж эхэлж чадсангүй: {0}", error.Message);
             Message = "Шинэчлэлтийг эхлүүлж чадсангүй. Шинэчлэлт шалгаад дахин оролдоно уу.";
             return false;
         }
@@ -219,7 +219,7 @@ internal sealed class DesktopUpdates : INotifyPropertyChanged, IDisposable
             {
                 if (file.Length != asset.Size ||
                     Convert.ToHexString(await SHA256.HashDataAsync(file, token)) != asset.SHA256)
-                    throw new InvalidDataException("The staged desktop update failed its SHA-256 check.");
+                    throw new InvalidDataException("Татсан шинэчлэлийн SHA-256 шалгалт амжилтгүй боллоо.");
                 return file;
             }
             catch

@@ -278,7 +278,7 @@ test('manual receipts merge once by purchase id, including different simultaneou
 
 test('invalid receipts are rejected; legacy refunds and malformed cached fields never invent cash', () => {
   for (const value of [0, -1, NaN, Infinity, 0.001]) {
-    assert.throws(() => recordExpenseRefund(fixture(), 'game', value, now), /greater than zero/)
+    assert.throws(() => recordExpenseRefund(fixture(), 'game', value, now), /Тэгээс их/)
   }
   const legacy = setExpenseRefunded(fixture(), 'game', true, now)
   assert.equal(remaining(normalizeAppData(legacy)), 900_000)
@@ -301,7 +301,7 @@ test('action logs describe actual returned cash, edits and reversals without los
   assert.equal(created.amounts?.remaining, undefined)
   assert.equal(created.amounts?.spent, -100_000)
   const edited = recordExpenseRefund(refunded, 'game', 85_000, now)
-  const changed = diffActionLogs(refunded, edited, { source: 'ui' }).find(row => row.title === 'Refund amount updated')!
+  const changed = diffActionLogs(refunded, edited, { source: 'ui' }).find(row => row.title === 'Буцаан төлбөрийн хэмжээ шинэчилсэн')!
   assert.equal(changed.meta?.balanceChange, -5_000)
   assert.equal(changed.meta?.refundAmount, 85_000)
   const undone = setExpenseRefunded(edited, 'game', false, now)
@@ -310,9 +310,9 @@ test('action logs describe actual returned cash, edits and reversals without los
   assert.equal(reversed.amounts?.spent, 100_000)
   const laterEdit = recordExpenseRefund(edited, 'game', 90_000, new Date(now.getTime() + 1000))
   const repeatEdit = recordExpenseRefund(laterEdit, 'game', 85_000, new Date(now.getTime() + 2000))
-  const repeated = diffActionLogs(laterEdit, repeatEdit, { source: 'ui' }).find(row => row.title === 'Refund amount updated')!
+  const repeated = diffActionLogs(laterEdit, repeatEdit, { source: 'ui' }).find(row => row.title === 'Буцаан төлбөрийн хэмжээ шинэчилсэн')!
   assert.notEqual(repeated.id, changed.id)
   const serverCopy = diffActionLogs(laterEdit, repeatEdit, { source: 'ui', at: '2026-10-24T13:00:00Z' })
-    .find(row => row.title === 'Refund amount updated')!
+    .find(row => row.title === 'Буцаан төлбөрийн хэмжээ шинэчилсэн')!
   assert.equal(serverCopy.id, repeated.id)
 })

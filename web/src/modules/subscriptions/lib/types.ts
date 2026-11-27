@@ -8,6 +8,18 @@ export const categories = [
   "Other",
 ] as const;
 export type Category = (typeof categories)[number];
+export const billCategoryLabels: Record<Category, string> = {
+  Utilities: "Ахуйн үйлчилгээ",
+  "Internet & phone": "Интернэт, утас",
+  Entertainment: "Үзвэр үйлчилгээ",
+  Software: "Программ хангамж",
+  Home: "Гэр ахуй",
+  Other: "Бусад",
+};
+export const billFrequencyLabels: Record<Bill["frequency"], string> = {
+  monthly: "Сар бүр",
+  yearly: "Жил бүр",
+};
 export type ServiceWindow =
   | { kind: "prepaid" | "postpaid" | "calendar" | "previous-calendar" }
   | { kind: "custom"; start: string; end: string; startDay: number; endDay: number };

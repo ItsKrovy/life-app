@@ -28,7 +28,7 @@ const unpack = (s: Snapshot) =>
     : normalizeFasting((s.payload as { data?: unknown })?.data);
 export async function readFasting() {
   if (!coordinatorEnabled())
-    throw new Error("Fasting requires the updated storage coordinator.");
+    throw new Error("Мацгийн бүртгэл ашиглахын тулд хадгалалтын зохицуулагчийг шинэчилнэ үү.");
   const snapshot = await readCoordinated(FASTING_PATH);
   return {
     data: unpack(snapshot),
@@ -86,7 +86,7 @@ type NativeMutation = {
 };
 export async function changeFasting(input: NativeMutation) {
   if (!coordinatorEnabled())
-    throw new Error("Update the backend to enable Fasting.");
+    throw new Error("Бэлчээрийг идэвхжүүлэхийн тулд бэкендийг шинэчлээрэй.");
   if (
     !input ||
     !/^[a-zA-Z0-9_-]{16,100}$/.test(input.operationId) ||
@@ -95,7 +95,7 @@ export async function changeFasting(input: NativeMutation) {
     typeof input.expected.generation !== "string" ||
     !Number.isInteger(input.expected.revision)
   )
-    throw new Error("Invalid fasting command.");
+    throw new Error("Хурдлын команд хүчингүй болсон.");
   const { operationId, at, expected, ...change } = input;
   const commandHash = await hash({ change, at, expected });
   const { receipt } = await coordinatorRequest<{ receipt: Receipt | null }>(
@@ -106,7 +106,7 @@ export async function changeFasting(input: NativeMutation) {
       (receipt.snapshot.payload as { commandHash?: string }).commandHash !==
       commandHash
     )
-      throw new Error("Operation ID was reused.");
+      throw new Error("Үйл ажиллагааны ID-г дахин ашигласан.");
     return readFasting(); // Acknowledges the command without rewinding later device edits.
   }
   const previous = await readCoordinated(FASTING_PATH);
@@ -124,7 +124,7 @@ export async function changeFasting(input: NativeMutation) {
       "plan",
     ].includes(String(change.action))
   )
-    throw new Error("Unsupported fasting action.");
+    throw new Error("дэмжлэггүй оройн үйл ажиллагаа.");
   const data = applyFastingAction(
     unpack(previous),
     change as FastingAction,
@@ -155,7 +155,7 @@ export async function handleFastingMobile(request: Request) {
       return reply({ ok: false, error: "Request too large." }, 413);
     const input = JSON.parse(text);
     if (!input || typeof input !== "object")
-      throw new Error("Invalid request.");
+      throw new Error("Хууль бус хүсэлт.");
     return reply({
       ok: true,
       ...(input.action === "read"

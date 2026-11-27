@@ -64,24 +64,24 @@ fun SavingsScreen(
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text("Savings", color = colors.text, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+            Text("Хадгаламж", color = colors.text, fontSize = 28.sp, fontWeight = FontWeight.Bold)
             if (savings == null) {
                 LifeCard {
-                    Muted("No savings snapshot yet. Open the savings module on the web hub.")
+                    Muted("Сэтгэлтийн дүрс хараахан байхгүй. Вэб төв дээр сэтгэлтийн модулийг нээ.")
                 }
                 return@Column
             }
             SegmentedTabs(
-                items = listOf("accounts" to "Accounts", "plan" to "Plan", "overview" to "Retirement", "history" to "History"),
+                items = listOf("accounts" to "Данс", "plan" to "Төлөвлөгөө", "overview" to "Тэтгэвэр", "history" to "Түүх"),
                 selected = pane,
                 onSelect = { pane = it },
             )
             if (pane == "accounts" || pane == "plan") {
                 if (pane == "accounts") {
                     LifeCard {
-                        Eyebrow(savings.goals?.retirementName ?: "Retirement")
+                        Eyebrow(savings.goals?.retirementName ?: "Тэтгэвэр")
                         MoneyText(Money.format(savings.balance, currency, precise = true), size = 28.sp)
-                        Muted(savings.productName.ifBlank { "Compound account" })
+                        Muted(savings.productName.ifBlank { "Нийлмэл хүүтэй данс" })
                         RetirementDeadline(savings.goals?.retirementDeadline)
                     }
                 }
@@ -95,9 +95,9 @@ fun SavingsScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     IconBadge(colors.accent) { Icon(Icons.Outlined.Savings, null, tint = colors.accent) }
                     Column {
-                        Eyebrow("Current balance")
+                        Eyebrow("Одоогийн үлдэгдэл")
                         Text(
-                            savings.productName.ifBlank { "Compound account" },
+                            savings.productName.ifBlank { "Нийлмэл хүүтэй данс" },
                             color = colors.muted,
                             fontSize = 13.sp,
                         )
@@ -108,8 +108,8 @@ fun SavingsScreen(
                 Spacer(Modifier.height(6.dp))
                 Muted(
                     "${Money.rate(savings.effectiveRate)} " +
-                        if (savings.termMonths > 0) "if bonus earned · after ${Money.rate(savings.taxRate, 0)} interest tax"
-                        else "APR · after ${Money.rate(savings.taxRate, 0)} interest tax",
+                        if (savings.termMonths > 0) "хэрэв бонус олсон бол · ${Money.rate(savings.taxRate, 0)} хүүгийн татвараас хойш"
+                        else "APR · ${Money.rate(savings.taxRate, 0)} хүүгийн татварын дараа",
                 )
             }
             if (pane == "overview") {
@@ -118,13 +118,13 @@ fun SavingsScreen(
                 }
                 TwoCol {
                     StatTile(
-                        "Daily interest",
+                        "Өдрийн хүү",
                         Money.format(savings.dailyInterest, currency),
                         modifier = Modifier.weight(1f),
                         tone = Tone.Good,
                     )
                     StatTile(
-                        "This month (net)",
+                        "Энэ сарын цэвэр дүн",
                         Money.format(savings.monthlyNetInterest, currency),
                         modifier = Modifier.weight(1f),
                         tone = Tone.Good,
@@ -132,28 +132,28 @@ fun SavingsScreen(
                 }
                 TwoCol {
                     StatTile(
-                        "Monthly term",
+                        "Сарын хугацаа",
                         Money.format(savings.monthlyContribution, currency),
                         modifier = Modifier.weight(1f),
                     )
                     StatTile(
-                        "Term",
+                        "Хугацаа",
                         if (savings.termMonths > 0) "${savings.termMonths} mo" else "—",
                         modifier = Modifier.weight(1f),
-                        hint = savings.termStartDate?.let { "Started ${formatDay(it)}" },
+                        hint = savings.termStartDate?.let { "${formatDay(it)} эхлэв" },
                     )
                 }
                 TwoCol {
-                    StatTile("Effective rate", Money.rate(savings.effectiveRate), modifier = Modifier.weight(1f))
-                    StatTile("Base rate", Money.rate(savings.baseRate), modifier = Modifier.weight(1f))
+                    StatTile("Бодит хүүгийн хувь", Money.rate(savings.effectiveRate), modifier = Modifier.weight(1f))
+                    StatTile("Суурь хүүгийн хувь", Money.rate(savings.baseRate), modifier = Modifier.weight(1f))
                 }
             } else {
                 LifeCard {
-                    Eyebrow("Deposits")
+                    Eyebrow("Орлого")
                     Spacer(Modifier.height(10.dp))
                     val history = savings.depositHistory.sortedByDescending { it.date }
                     if (history.isEmpty()) {
-                        Muted("No deposit history in this snapshot.")
+                        Muted("Энэ зураг дээр хадгаламжийн түүх байхгүй.")
                     } else {
                         history.take(30).forEach { row ->
                             Row(
@@ -184,13 +184,13 @@ private fun GoalSavingsDetails(goals: GoalSavingsSnapshot?, showPlan: Boolean, o
     val colors = lifeColors
     if (showPlan) {
         LifeCard {
-            Eyebrow("Monthly savings plan")
+            Eyebrow("Сарын хадгаламжийн төлөвлөгөө")
             val plan = goals?.currentPlan
             if (plan == null) {
-                Muted("No saved plan for this cycle.")
+                Muted("Энэ тойрогт хадгалагдсан төлөвлөгөө байхгүй.")
             } else {
                 MoneyText(Money.format(plan.allocations.sumOf { it.amount }, precise = true), size = 28.sp)
-                Muted("${formatDay(plan.startDate)} through ${formatDay(plan.endDate)}")
+                Muted("${formatDay(plan.startDate)}-аас ${formatDay(plan.endDate)} хүртэл")
                 Spacer(Modifier.height(8.dp))
                 Muted(plan.summary)
                 RetirementDeadline(plan.retirementDeadline)
@@ -210,25 +210,25 @@ private fun GoalSavingsDetails(goals: GoalSavingsSnapshot?, showPlan: Boolean, o
                                     retirementImpact.balanceWithTransfer - retirementImpact.balanceWithoutTransfer,
                                     precise = true,
                                 )
-                                Muted("Projected at age ${retirementDeadline.age} with this transfer $projected ($increase more).")
+                                Muted("${retirementDeadline.age} насны үед ${projected} (${increase} илүү) шилжүүлснээр төлөвлөсөн.")
                             }
                         }
                         MoneyText(Money.format(allocation.amount, precise = true), size = 15.sp)
                     }
                 }
             }
-            TextButton(onClick = onOpenWeb) { Text("Open plan on web") }
+            TextButton(onClick = onOpenWeb) { Text("Вэб дээрх нээлттэй төлөвлөгөө") }
         }
     } else {
         goals?.accounts.orEmpty().forEach { account ->
             LifeCard {
                 Eyebrow(account.name)
                 MoneyText(Money.format(account.balance, precise = true), size = 24.sp)
-                account.targetAmount?.let { Muted("Target ${Money.format(it, precise = true)}") }
-                account.targetDate?.let { Muted("By ${formatDay(it)}") }
+                account.targetAmount?.let { Muted("Зорилго ${Money.format(it, precise = true)}") }
+                account.targetDate?.let { Muted("${formatDay(it)}-ийн захиалгаар") }
             }
         }
-        TextButton(onClick = onOpenWeb) { Text("Manage accounts on web") }
+        TextButton(onClick = onOpenWeb) { Text("Вэб дээр дансыг удирдах") }
     }
 }
 
@@ -236,14 +236,14 @@ private fun GoalSavingsDetails(goals: GoalSavingsSnapshot?, showPlan: Boolean, o
 private fun RetirementDeadline(deadline: GoalSavingsRetirementDeadline?) {
     if (deadline == null) return
     Muted(
-        listOfNotNull("Deadline at age ${deadline.age}", deadline.targetDate, deadline.timeRemaining)
+        listOfNotNull("${deadline.age} насны эцсийн хугацаа", deadline.targetDate, deadline.timeRemaining)
             .joinToString(" · "),
     )
 }
 
 private fun sourceLabel(source: String?): String = when (source) {
-    "spend" -> "From spend"
-    "foresee" -> "Foresee"
-    "manual" -> "Manual"
-    else -> "Deposit"
+    "spend" -> "Зарлагын бүртгэлээс"
+    "foresee" -> "Ирээдүйн тооцоо"
+    "manual" -> "Гараар"
+    else -> "Орлого"
 }

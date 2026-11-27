@@ -4,14 +4,14 @@ export function PlannerSyncStatus({ status }: { status: StorageSyncStatus }) {
   return (
     <p role="status" className="pb-6 text-center text-xs text-muted-foreground">
       {status === "conflict"
-        ? "Waiting for you to choose this device or the cloud"
+        ? "Та энэ төхөөрөмж эсвэл үүл сонгохыг хүлээж байна"
         : status === "syncing"
-          ? "Saving changes to cloud…"
+          ? "Үүлд өөрчлөлтийг хадгалах…"
           : status === "synced"
-            ? "Saved to your cloud account"
+            ? "Таны үүлдрийн дансанд хадгалагдсан"
             : status === "cached"
-              ? "Saved on this device · checking cloud for updates"
-              : "Saved on this device · waiting for cloud connection"}
+              ? "Энэ төхөөрөмж дээр хадгалагдсан · шинэчлэл байгаа эсэхийг шалгах"
+              : "Энэ төхөөрөмж дээр хадгалагдсан · үүлэн холболт хүлээж байна"}
     </p>
   );
 }

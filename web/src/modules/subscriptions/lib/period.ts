@@ -1,7 +1,7 @@
 import type { Bill, Category, ServiceWindow } from "./types";
 import { validDate } from "./types";
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTHS = Array.from({ length: 12 }, (_, index) => `${index + 1}-р сарын`);
 
 export function suggestedServiceWindow(category: Category): ServiceWindow {
   if (category === "Utilities" || category === "Internet & phone") return { kind: "previous-calendar" };
@@ -10,38 +10,31 @@ export function suggestedServiceWindow(category: Category): ServiceWindow {
 }
 
 export function serviceWindowChoices(frequency: Bill["frequency"]) {
-  const unit = frequency === "yearly" ? "year" : "month";
+  const unit = frequency === "yearly" ? "жил" : "сар";
   return [
-    { kind: "", label: "No service period" },
-    { kind: "prepaid", label: "Starts on the due date" },
-    { kind: "postpaid", label: "Ends the day before the due date" },
-    { kind: "calendar", label: `Calendar ${unit} of the due date` },
-    { kind: "previous-calendar", label: `Previous calendar ${unit}` },
-    { kind: "custom", label: "Custom dates" },
+    { kind: "", label: "Үйлчилгээний хугацаагүй" },
+    { kind: "prepaid", label: "Төлөх өдрөөс эхэлнэ" },
+    { kind: "postpaid", label: "Төлөх өдрийн өмнөх өдөр дуусна" },
+    { kind: "calendar", label: `Төлөх ${unit}` },
+    { kind: "previous-calendar", label: `Өмнөх ${unit}` },
+    { kind: "custom", label: "Хугацааг өөрөө сонгох" },
   ] as const;
 }
 
 export function serviceWindowHint(window: ServiceWindow | undefined, frequency: Bill["frequency"]): string {
-  if (!window) return "Add one when a commitment should say what the payment buys. Held money still follows the due date.";
-  if (window.kind === "prepaid") return "This payment buys the next cycle, starting on the due date.";
-  if (window.kind === "postpaid") return "This payment covers the cycle that ends the day before it’s due.";
-  if (window.kind === "calendar") {
-    return frequency === "yearly"
-      ? "This payment covers the calendar year of the due date."
-      : "This payment covers the calendar month of the due date.";
-  }
-  if (window.kind === "previous-calendar") {
-    return frequency === "yearly"
-      ? "This payment covers the calendar year before the due date."
-      : "This payment covers the calendar month before the due date.";
-  }
-  return "These dates describe this payment. The same days of the month repeat on the next cycle.";
+  if (!window) return "Төлбөр ямар хугацааны үйлчилгээг хамрахыг энд сонгоно. Мөнгийг төлөх огноогоор нөөцөлнө.";
+  if (window.kind === "prepaid") return "Энэ төлбөр төлөх өдрөөс эхлэх дараагийн мөчлөгийг хамарна.";
+  if (window.kind === "postpaid") return "Энэ төлбөр төлөх өдрийн өмнөх өдөр дуусах мөчлөгийг хамарна.";
+  const unit = frequency === "yearly" ? "жилийг" : "сарыг";
+  if (window.kind === "calendar") return `Энэ төлбөр төлөх огноо багтсан ${unit} бүтнээр нь хамарна.`;
+  if (window.kind === "previous-calendar") return `Энэ төлбөр төлөх огнооны өмнөх ${unit} бүтнээр нь хамарна.`;
+  return "Энэ хугацаа одоогийн төлбөрт хамаарна. Дараагийн мөчлөгт сарын ижил өдрүүдээр давтагдана.";
 }
 
 export function serviceWindowError(window: ServiceWindow | undefined): string | null {
   if (!window || window.kind !== "custom") return null;
-  if (!validDate(window.start) || !validDate(window.end)) return "Enter the start and end of this service period.";
-  if (window.start > window.end) return "The service period starts after it ends.";
+  if (!validDate(window.start) || !validDate(window.end)) return "Үйлчилгээний эхлэх, дуусах огноог оруулна уу.";
+  if (window.start > window.end) return "Үйлчилгээний эхлэх огноо дуусах огнооноос хойш байна.";
   return null;
 }
 
@@ -116,5 +109,5 @@ export function formatPeriod(start: string, end: string): string {
   if (!MONTHS[ms - 1] || !MONTHS[me - 1]) return `${start} – ${end}`;
   const left = `${MONTHS[ms - 1]} ${ds}`;
   const right = `${MONTHS[me - 1]} ${de}`;
-  return ys === ye ? `${left} – ${right}, ${ys}` : `${left}, ${ys} – ${right}, ${ye}`;
+  return ys === ye ? `${ys} оны ${left} – ${right}` : `${ys} оны ${left} – ${ye} оны ${right}`;
 }

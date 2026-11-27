@@ -44,7 +44,7 @@ test('old documents lose unpaid obligations while preserving paid transfers and 
 test('manual purchases and SMS never accrue self-tax or publish it to mobile', () => {
   assert.throws(() => addExpense(cycle(), {
     amount: 10_000, category: 'self_tax', note: '', date,
-  }, now), /retired/)
+  }, now), /ашиглах боломжгүй болсон/)
   const manual = addExpense(cycle(), { amount: 10_000, category: 'food', note: 'Lunch', date }, now)
   const bank = applySms(manual.data, sms(20_000, 'POS SHOP', 970_000), now)
   assert.deepEqual(bank.data.selfTax, { accrued: 0, rate: 0 })
@@ -110,5 +110,5 @@ test('loan payments retain SMS deduplication, bank reconciliation, and non-spend
   assert.equal(applySms(result.data, message, now).duplicate, true)
   assert.equal(liveCycleLogAmounts(result.data).spent ?? 0, 0)
   assert.ok(diffActionLogs(base, result.data, { source: 'sms', at: now.toISOString() })
-    .some(log => log.title === 'Loan payment recorded' && !log.amounts?.spent))
+    .some(log => log.title === 'Зээлийн төлбөрийг бүртгэсэн' && !log.amounts?.spent))
 })

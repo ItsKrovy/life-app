@@ -54,7 +54,7 @@ export function ProjectionChart({
         age: m.age,
         base: bal,
         foresee: bal,
-        label: `Age ${m.age.toFixed(1)}`,
+        label: `Нас ${m.age.toFixed(1)}`,
       });
     }
 
@@ -70,7 +70,7 @@ export function ProjectionChart({
             age: m.age,
             base: bal,
             foresee: bal,
-            label: `Age ${m.age.toFixed(1)}`,
+            label: `Нас ${m.age.toFixed(1)}`,
           });
         }
       }
@@ -89,10 +89,10 @@ export function ProjectionChart({
       <CardHeader className="flex flex-row items-center justify-between gap-4 space-y-0">
         <div>
           <CardTitle className="text-foreground text-base font-semibold">
-            Retirement projection
+            Тэтгэвэрт гарах төлөвлөгөө
           </CardTitle>
           <p className="text-xs text-muted-foreground mt-1">
-            Day-accurate compound · tax on interest each month
+            Өдрийн үнэн зөв хослол · сарын хүүгийн албан татвар
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -102,7 +102,7 @@ export function ProjectionChart({
             onCheckedChange={onInflationChange}
           />
           <Label htmlFor="inflation" className="text-xs cursor-pointer">
-            Real (inflation)
+            Реал (инфляци)
           </Label>
         </div>
       </CardHeader>
@@ -148,7 +148,7 @@ export function ProjectionChart({
                 }}
                 labelFormatter={(_, payload) => {
                   const p = payload?.[0]?.payload;
-                  return p ? `Age ${Number(p.age).toFixed(1)} · ${p.date}` : "";
+                  return p ? `Нас ${Number(p.age).toFixed(1)} · ${p.date}` : "";
                 }}
                 formatter={(value, name) => [
                   formatMNT(Number(value)),
@@ -158,7 +158,7 @@ export function ProjectionChart({
               <Legend
                 wrapperStyle={{ fontSize: 12, paddingTop: 8 }}
                 formatter={(value) =>
-                  value === "base" ? "Current path" : "With Foresee"
+                  value === "base" ? "Одоогийн зам" : "Foresee-тэй хамт"
                 }
               />
               <ReferenceLine
@@ -201,18 +201,18 @@ export function ProjectionChart({
 
         <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-3 text-center">
           <MiniStat
-            label="At retirement"
+            label="Тэтгэвэрт гарсан үед"
             value={formatMNT(withInflation ? base.finalBalanceReal : base.finalBalance, {
               compact: true,
             })}
           />
           <MiniStat
-            label="Total interest"
+            label="Нийт хүү"
             value={formatMNT(base.totalInterest, { compact: true })}
           />
           {hasForesee && (
             <MiniStat
-              label="Foresee boost"
+              label="Хөгжилтийг урьдчилан таамаглах"
               value={
                 "+" +
                 formatMNT(

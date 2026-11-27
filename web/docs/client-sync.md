@@ -1,21 +1,10 @@
-# Client synchronization
+# Клиентийн синхронизаци
 
-Web, Android, and desktop use Pusher document events instead of periodic storage
-polling. Fetch current data on open/resume, explicit refresh, and successful
-subscription/reconnection to recover changes missed while disconnected. Local
-heater, calendar, and notification timers continue without storage requests.
+Вэб, Android, ширээний компьютерүүд нь тогтмол хадгалах санал асуулгын оронд Pusher баримтын үйл явдлуудыг ашигладаг. Холбоггүй байх үед алдаасан өөрчлөлтийг сэргээхийн тулд нээлттэй / дахин эхлэх, тодорхой шинэчлэх, амжилттай захиалгат / дахин холбох талаарх одоогийн мэдээллийг аваарай. Орон нутгийн дулааны систем, цагийн тэмдэглэл, мэдэгдлийн таймерүүд хадгалах хүсэлтгүйгээр үргэлжилнэ.
 
-Web edits update localStorage immediately and save after a 500 ms debounce.
-Unchanged values do not save. Edits made during a write receive a trailing save;
-failed writes retain their operation IDs and local edits for reconnect or manual
-retry. Conflict choices still require reconciliation rather than overwriting.
+Вэб засвар нь localStorage-г шууд шинэчилж, 500 мс-ийн дараа хадгалдаг. Хувьцагдаагүй үнэ цэнийг хадгалахгүй. Бичих явцад хийсэн засвар нь дараагийн хадгалах болно; бүтэлгүйтсэн бичлэгүүд нь үйл ажиллагааны ID-үүд болон орон нутгийн засварнуудаа дахин холбох эсвэл гарын авлагаар дахин туршихын тулд хадгалдаг. Бэлчээрийн сонголтууд нь дахин бичихийн оронд эвлэрүүлэх шаардлагатай хэвээр байна.
 
-Each accepted coordinator commit durably enqueues its effects, including document
-invalidations, deletions, settings, schedules, summaries, logs, grades, and movies.
-Notification failures retry through the existing alarm backlog. Spend effects
-retain idempotent action-log appends and compact expense notification payloads.
-Reads never publish an invalidation. Pusher carries pathname and operation ID;
-authenticated endpoints return document contents.
+хүлээн зөвшөөрөгдсөн зохицуулагчийн бүртгэл бүр баримт бичгийн хүчингүйчлэл, устгах, тохиргоо, хуваарь, товчлолт, бүртгэл, үнэлгээ, кино зэрэг үр дагаврыг нь тогтвортой байлгадаг. Мэдээллийн алдаа нь одоо байгаа сэрэмжлэлийн тайлангаар дахин оролдож байна. Зардлын үр нөлөө нь идэвхтэй үйлдлийн бүртгэлийн хавсралт, зардлын мэдэгдлийн ашигтай ачааг хадгалдаг. Үүнд хүчингүйчлэл хэзээ ч хэвлэгддэггүй. Pusher нь зам нэр, үйлдлийн ID-ийг агуулдаг; баталгаажуулсан төгсгөлийн цэгүүд нь баримтын агуулгыг буцаадаг.
 
 Clients debounce bursts and deduplicate operation IDs. Web refreshes only named
 stores. Android refreshes the main snapshot for relevant document changes and
@@ -27,25 +16,10 @@ missed events. There is no quarter-hour schedule or disconnected polling fallbac
 Android cancels old WorkManager refresh jobs on upgrade; the old worker class is
 retained only to retire already-persisted jobs without fetching.
 
-A connected desktop tray process or Android Keep listening service can receive
-background events. Suspended/closed clients fetch current state when resumed;
-Pusher is not a persistent event history. If live updates are unavailable, cached
-data remains usable and open/resume/manual refresh still fetch current data.
+Холбогдсон ширээний савны процесс эсвэл Android Сонсох үйлчилгээ нь фон үйл явдлуудыг хүлээн авах боломжтой. Саатуулсан/хаалсан үйлчлүүлэгчид дахин эхлүүлэх үед одоогийн байдлыг авдаг; Pusher нь байнгын үйл явдлын түүх биш юм. Хэрэв амьд шинэчлэлт байхгүй бол хадгалагдан үлдээсэн өгөгдлийг ашиглах боломжтой хэвээр үлдэж, нээлттэй/ дахин эхлүүлэх/галж шинэчлэл нь одоогийн өгөгдлийг авдаг.
 
-Document writes still stage and verify Blob first, with Supabase fallback and
-independent durable replication. For reads, the coordinator serves its current
-accepted head after verifying that revision. This is not an old document cached
-for a day: every request reads the latest authoritative head, and every commit
-records the new revision's successful read-back verification atomically.
-Verification survives eviction. After 24 hours, the next read rechecks the current
-replica and retains existing fallback/repair behavior. Overlapping checks share
-one read; a commit during a check cannot return or mark an obsolete revision.
+Зохиолт нь Supabase-ийн буцалтгүй болон бие даасан тогтвортой давтагдалтайгаар эхлээд хэвээр байгаа үеийг бичиж, Blob-ийг баталгаажуулдаг. Уншихын хувьд зохицуулагч уг шинэчлэлийг баталгаажуулсны дараа одоогийн хүлээн зөвшөөрөгдсөн толгойгоо үйлчлүүлдэг. Энэ нь нэг өдрийн турш хадгалагдсан хуучин баримт бичиг биш юм: хүсэлт бүр хамгийн сүүлийн үеийн эрх бүхий толгойг уншиж, commit бүр шинэ шинэчлэлийн амжилттай давтагдалтай баталгаажуулалтыг атомын хэлбэрээр бүртгэдэг. Үнэлгээ нь нүүлгэн шилжүүлэлтээс амьд үлддэг. 24 цагийн дараа дараагийн уншилт нь одоогийн давтагдалтай давтагдалыг шалгаж, одоогийн буцалтгүй / засварын зан үйлийг хадгалж үлддэг. Өгөгдсөн хяналтууд нэг уншилттай хуваалдаг; хяналтын үеэр commit-ийг буцааж эсвэл хуучирсан шинэчлэлийг тэмдэглэж чадахгүй.
 
-The provider badge checks during synchronization at most once per hour; manual
-retry forces an immediate health check. Simultaneous module hydration shares its
-coordinator preflight. There are no health-only polling timers.
+Үйлчлүүлэгчийн тэмдэг нь синхронизацийн үеэр хамгийн ихдээ цагт нэг удаа шалгадаг; гар аргаар дахин турших нь эрүүл мэндийн яаралтай шалгалтыг шаарддаг. Нэг зэрэгцээ модулийн усан хангамж нь нислэгийн өмнөх зохицуулагчаараа хуваалцдаг. Зөвхөн эрүүл мэндийн санал асуулгын таймер байхгүй.
 
-Client comparisons ignore object key order because Postgres jsonb reorders keys.
-Array order and actual values still matter, preserving expense deduplication,
-acknowledgement recovery, and deletions. Deploy both web and coordinator changes
-and install rebuilt Android/Windows clients for the complete behavior change.
+Клиентийн харьцуулалт нь объектын түлхэгийн дарааллыг үл тоомсорлодог, учир нь Postgres jsonb түлхэгийг дахин дараалдаг. Сүлжээний дараалл, бодит үнэ цэнийг хадгалах нь хэвээр байгаа бөгөөд зардлыг давтах, хүлээн зөвшөөрөх нөхөн сэргээх, устгах зардлыг хадгалдаг. Бэлгийн болон зохицуулагчийн өөрчлөлтүүдийг нэвтрүүлж, бүрэн зан үйлийн өөрчлөлтөд зориулан дахин бүтээсэн Android/Windows клиентүүдийг суулгах.

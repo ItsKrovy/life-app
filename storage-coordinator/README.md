@@ -1,19 +1,12 @@
-# Life storage coordinator
+# Life хадгаламжийн зохицуулагч
 
-Priority 3 uses a Cloudflare Durable Object per document for revision ordering,
-operation receipts, recovery payloads, and durable replication alarms. Normal
-writes stage immutable private Vercel Blob snapshots first and fall back to an
-authenticated Vercel endpoint backed by Supabase. Only accepted heads are served.
-The five application documents participate; files and FX remain in Postgres.
+3-р байр суурь нь шинэчлэлийн захиалга, үйл ажиллагааны хүлээн авах бичиг, сэргээх ачаалал, удаан эдэлгээтэй давтагдахуйц сэрэмжлүүлэгт зориулан баримт бүрт Cloudflare удаан эдэлгээтэй объектыг ашигладаг. Normal нь шатны өөрчлөх боломжгүй хувийн Vercel Blob snapshots-уудыг эхлээд бичдэг бөгөөд Supabase-ийн дэмжлэгтэй баталгаажуулсан Vercel төгсгөлийн цэг рүү буцаж ирдэг. Зөвхөн хүлээн зөвшөөрөгдсөн толгойнууд л үйлчлдэг. Таван аппликейшний баримт бичиг оролцоно; файлууд болон FX нь Postgres-д үлддэг.
 
-**Setup, diagnosis, migration, cutover and rollback commands:**
-[storage-setup.md](../web/docs/storage-setup.md).
+**Тохируулалт, оношилгоо, нүүлгэн шилжилт, cutover болон rollback тушаалууд:** [хадгалах-setup.md](../web/docs/storage-setup.md).
 
-The previous README incorrectly described already implemented components as a
-non-deployable draft and suggested seeding before freezing legacy writers. Follow
-the new runbook. Deployment and production cutover are separate from local tests.
+Өмнөх README нь аль хэдийн хэрэгжүүлсэн бүрэлдэхүүн хэсгүүдийг суулгах боломжгүй төсөл гэж буруу тодорхойлсон бөгөөд хуучин бичгэгчдийг хүйтэхээс өмнө үржүүлэхийг санал болгосон. Шинэ гүйлтийн номыг дагаж мөрдөх. Суулгах болон үйлдвэрлэлийн хязгаарлалт нь орон нутгийн туршилтаас тусдаа байдаг.
 
-Use Node 24 (Wrangler requires at least Node 22), then:
+24-р талыг ашигла (Wrangler-д дор хаяж 22-р талыг шаарддаг), дараа нь:
 
 ```bash
 npm ci
@@ -23,101 +16,51 @@ npm test
 npm run build
 ```
 
-`build` is a dry run; `deploy` changes the deployed Worker. Secrets belong in
-Wrangler secrets, never the JSON config. Test bindings are isolated from the
-production URL and namespaces; providers are mocked in the DO runtime tests.
+`build` нь цэвэр гүйлт юм; `deploy` нь байршуулсан ажилтныг өөрчилдөг. Нууц нь Wrangler нууцлалд багтдаг, хэзээ ч JSON конфигурацид хамаарахгүй. Туршилтын холболт нь үйлдвэрлэлийн URL болон нэрний орон зайгаас тусгаарлагдсан байдаг; DO гүйлтийн туршилтын үеэр хандивлагчдыг инээдэг.
 
-## Automatic deployment
+## Автомат байршуулалт
 
-The `Deploy storage coordinator` GitHub Actions workflow runs on pushes to
-`master` that change `storage-coordinator/**`, the shared
-`web/src/lib/storage-protocol.ts`, the shared fasting validator
-`web/src/modules/fasting/lib/types.ts`, or the deployment workflow. It installs locked dependencies with Node 24, runs typechecking,
-tests, and a deployment dry run, then deploys `life-storage-coordinator` using
-the checked-in Wrangler configuration. Deployments run one at a time.
+`Deploy storage coordinator` GitHub үйлдлийн ажлын урсгал нь `storage-coordinator/**`, хуваалцсан `web/src/lib/storage-protocol.ts`, хуваалцсан оройн баталгаажуулагч `web/src/modules/fasting/lib/types.ts` эсвэл сурталчилгааны ажлын урсгалыг өөрчлөх `master` руу түрүүлснээр ажиллана. Энэ нь 24-р цэгтэй хаалттай хамааралтуудыг суулгадаг, хувилбарыг шалгах, турших, сурталчилгааны хуурай гүйлтийг хийдэг, дараа нь Wrangler-ийн бүртгэгдсэн конфигурациар `life-storage-coordinator`-ийг сурталчилгаа хийдэг. Сурталчилгаа нь нэг нэгээр ажиллана.
 
-You can also run it manually from **Actions → Deploy storage coordinator → Run
-workflow**, selecting `master`, to redeploy the current backend without another
-code change.
+Та мөн одоогийн бэкендийг өөр кодын өөрчлөлтгүйгээр дахин байршуулахын тулд `master`-г сонгож **Үйл ажиллагаа → Хадгаламжийн зохицуулагчийг байршуулах → Ажлын урсгалыг ажиллуулах**-ээс гарын авлагаар ажиллуулж болно.
 
-If Marathon reports `400: Choose a valid start in the past and a positive
-duration.`, the coordinator still has the validator from before Marathon support.
-Deploy the current coordinator, then retry synchronization on the affected device.
-Both web and coordinator must accept `plannedDurationSeconds: null`; deploying
-only web leaves the older Worker rejecting otherwise valid Marathon saves.
+Хэрэв Марафон `400: Choose a valid start in the past and a positive duration.`-ийг мэдээлвэл зохицуулагч нь Марафон дэмжлэгийн өмнөх үеийн баталгаажуулагчаар хэвээр байна. Одоогийн зохицуулагчийг байршуулан, дараа нь нөлөөлсөн төхөөрөмж дээр синхронижуулалтыг дахин туршаарай. Веб болон зохицуулагч аль аль нь `plannedDurationSeconds: null`-ийг хүлээн зөвшөөрөх ёстой; зөвхөн вэбээ байршуулах нь хуучин ажилтныг өөрөөр хэлбэл хүчин төгөлдөр болох Марафон хадгаламжийг үгүйсгэхэд хүргэдэг.
 
-Set these repository secrets in GitHub Actions before the first deployment:
+Эхний суулгахын өмнө GitHub Ажиллагуудад эдгээр хадгаламжийн нууцуудыг тохируулах:
 
-- `CLOUDFLARE_API_TOKEN`: a token authorized to deploy Workers in the target account.
-- `CLOUDFLARE_ACCOUNT_ID`: the account containing `life-storage-coordinator`.
+- `CLOUDFLARE_API_TOKEN`: зорилтот дансанд Workers-г байршуулах зөвшөөрөлтэй тэмдэгт.
+- `CLOUDFLARE_ACCOUNT_ID`: `life-storage-coordinator`-г агуулдаг данс.
 
-See [Cloudflare's GitHub Actions authentication guide](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/#1-authentication)
-for token setup. Runtime Worker secrets must already be configured in Cloudflare
-as described in the storage setup runbook.
+Токен тохируулахын тулд [Cloudflare-ийн GitHub үйлдлийн баталгаажуулалтын гарын авлага](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/#1-authentication)-ийг үзнэ үү. Хадгаламжийн тохируулалтын гүйлтийн номонд тодорхойлсноор Runtime Worker нууцыг Cloudflare-д аль хэдийн тохируулж байх ёстой.
 
-The checked-in production configuration uses `STORAGE_MODE=live` and
-`BOOTSTRAP_PROVIDER=supabase`. A new migration must first use
-`STORAGE_MODE=bootstrap`, which rejects normal app writes. The
-Supabase option avoids Blob operations for bootstrap snapshots and retains
-pending Blob repair jobs durably. It does not mean both providers are replicated.
-After verified activation set `STORAGE_MODE=live`. Live mode always tries Blob
-first and repairs initial replicas, even with `BOOTSTRAP_PROVIDER=supabase`.
-That setting only defers Blob access while `STORAGE_MODE=bootstrap`.
+Бүртгэгдсэн үйлдвэрлэлийн конфигураци нь `STORAGE_MODE=live` болон `BOOTSTRAP_PROVIDER=supabase` ашигладаг. Шинэ нүүлгэн шилжүүлэлт нь эхлээд `STORAGE_MODE=bootstrap` ашиглах ёстой бөгөөд энэ нь хэвийн аппликейшний бичлэгийг үгүйсгэдэг. Supabase хувилбар нь эхлүүлэх хувилбарын Blob үйлдлээс зайлсхийж, хүлээгдэж буй Blob засварын ажлуудыг удаан хугацаагаар хадгалдаг. Энэ нь хоёр үйлчилгээ үзүүлэгч давтагдсан гэсэн үг биш юм. Хүндэтгэгдсэн идэвхжүүлэлтийн дараа `STORAGE_MODE=live`-г тохируулна. Live режим нь `BOOTSTRAP_PROVIDER=supabase`-тай ч гэсэн үргэлж эхлээд Blob-г туршиж, анхны давталуудыг засварладаг. Энэ тохируулга нь `STORAGE_MODE=bootstrap`-ийн үед зөвхөн Blob-д хандах боломжийг хойшлуулдаг.
 
-`GET /health?check=providers` authenticates to the replica endpoint and checks
-namespace/table readiness without writing a document. Failed commits report
-`no_provider_accepted` with safe per-provider error codes. All routes require the
-coordinator shared secret. Accepted heads include their complete durable payload.
-Reads reuse that current head while its revision's verification is under 24 hours
-old, without calling either replica. Commits already verify uploads and record the
-new head's verification atomically; this cache survives eviction and never delays
-visibility of a new revision. The next read after expiry checks replicas Blob-first,
-repairs missing copies, and can recover from the accepted payload if both fail.
-Concurrent checks share one request and cannot return a superseded revision.
+`GET /health?check=providers` нь давтагдал төгсгөлийн цэг рүү баталгаажуулж, баримт бичиг бичихгүйгээр нэр орон зай / хүснэгтийн бэлэн байдлыг шалгадаг. Гэмтэл гарсан тохиолдолд `no_provider_accepted` тайланг ханган нийлүүлэгч бүрт зориулсан аюулгүй алдааны кодоор илгээдэг. Бүх маршрутууд нь зохицуулагчийн хуваалцах нууцыг шаарддаг. хүлээн зөвшөөрөгдсөн толгой нь тэдний бүрэн удаан эдэлгээтэй ачаалалтай байдаг. Шинэчилсэн хувилбарыг дуудахгүйгээр 24 цагаас доош хугацаатай байх үед одоогийн толгойг дахин ашиглаж уншдаг. Commits нь аль хэдийн суулгалыг баталгаажуулж, шинэ толгойн баталгааг атомын хэлбэрээр бүртгэдэг; энэ кэш нь нүүлгэн шилжүүлэлтээс амьд үлдэж, шинэ шинэчилсэн хувилбарын харагдахыг хэзээ ч хойшлуулдаггүй. Үдэх хугацаа дууссны дараагийн уншилт нь давтагдалтыг Blob-first-ээр шалгаж, алга болсон хувилбаруудыг засварлаж, хоёулаа бүтэлгүй бол хүлээн зөвшөөрсөн ачаалалаас сэргээж болно. Хамтгасан шалгалт нь нэг хүсэлт хуваалж чадахгүй бөгөөд шинэчилсэн хувилбарыг орлож болно.
 
-Every non-bootstrap commit also retains a durable effects job. The Vercel effects
-endpoint publishes Pusher document invalidations for all document paths, and keeps
-Spend's action-log/expense effects. Failed notifications retry automatically.
-Deploy the matching web backend before the coordinator so the generalized effects
-handler is ready. Old clients may continue their existing refresh schedules until
-rebuilt/reloaded. See [client-sync.md](../web/docs/client-sync.md).
+Бутстрап бус commit бүр нь удаан эдэлгээтэй эффектүүдийн ажлыг хадгалдаг. Vercel эффектүүдийн төгсгөлийн цэг нь бүх баримтын замын Pusher баримтын хүчингүй байдлыг нийтэлдэг бөгөөд Spend-ийн үйлдлийн тэмдэглэл / зардлын эффектүүдийг хадгалдаг. Удахгүй мэдэгдэлүүд автоматаар дахин туршиж үзнэ. Нийтлэгдсэн эффектүүдийн хянагч бэлэн болтол зохицуулагчаас өмнө нийцсэн вэб бэкендийг байршуулах. Хуучин үйлчлүүлэгчид одоо байгаа шинэчлэлийн хуваарийг нь дахин бүтээн байгуулах / дахин ачаалах хүртэл үргэлжлүүлж болно. [client-sync.md](../web/docs/client-sync.md)-г үзнэ үү.
 
-See [storage architecture](../web/docs/storage-architecture.md) for the original
-design and rollout gates still requiring production evidence.
+Үйлдвэрлэлийн нотлох баримт хэрэгтэй хэвээр байгаа анхны зураг төсөл, нэвтрүүлэх хаалгуудын талаар [хадгалах архитектур](../web/docs/storage-architecture.md)-г үзнэ үү.
 
-## Blob alone reports offline
+## Блоб ганцаараа офлайн тайлан гаргадаг
 
-The badge probes Blob from the Worker, using the Worker's `BLOB_READ_WRITE_TOKEN`.
-A working Vercel deployment or a successful local Blob request does not verify
-that Worker secret. Deploy both coordinator and web diagnostics to see the safe
-failure code in the badge tooltip; replication failures also include the code
-in `replication_pending` logs.
+Тэмдэг тэмдэг нь ажилтны `BLOB_READ_WRITE_TOKEN`-ийг ашиглан ажилтны Blob-ийг шалгадаг. Ажиллаж буй Vercel байршуулалт эсвэл амжилттай орон нутгийн Blob хүсэлт нь ажилтны нууцыг баталгаажуулахгүй. Тэмдэг тэмдэгний хэрэгслийн зөвлөмжид аюулгүй алдааны кодыг харахын тулд зохицуулагч болон вэб оношилгоо хоёулаа байршуулах; давтагдал алдаа нь `replication_pending` бүртгэлийн кодыг мөн хамардаг.
 
-- `blob_access_denied`: update the Worker's token for the intended private store.
-- `blob_store_not_found`: verify the token belongs to an existing store.
-- `blob_store_suspended`: check the store's usage and billing status.
-- `blob_rate_limited`: check request limits; durable repair jobs already retry.
-- `timeout` or `blob_service_unavailable`: check Worker-to-Blob availability.
+- `blob_access_denied`: зориулалттай хувийн дэлгүүрийн Хөдөлмөрийн тэмдэгтийг шинэчлэх.
+- `blob_store_not_found`: тэмдэгт нь одоо байгаа дэлгүүртэй холбоотой эсэхийг шалгаарай.
+- `blob_store_suspended`: дэлгүүрийн хэрэглээ, төлбөрийн байдлыг шалгана уу.
+- `blob_rate_limited`: хүсэлтийн хязгаарыг шалгана; удаан эдэлгээтэй засварын ажил аль хэдийн дахин туршиж байна.
+- `timeout` эсвэл `blob_service_unavailable`: Worker-to-Blob боломжийг шалгаарай.
 
-After confirming `web/.env` contains the intended private-store token, synchronize
-only that secret from the repository root (requires Cloudflare authentication):
+`web/.env` нь зориулагдсан хувийн дэлгүүрийн тэмдэгт агуулгатай гэдгийг баталгаажуулсны дараа зөвхөн нууцыг хадгаламжийн үндсээс синхронижуулна (Cloudflare баталгаажуулалтыг шаарддаг):
 
 ```bash
 node --env-file=web/.env -e 'const token = process.env.BLOB_READ_WRITE_TOKEN; if (!token) throw Error("Missing Blob token"); process.stdout.write(token)' | (cd storage-coordinator && npx wrangler secret put BLOB_READ_WRITE_TOKEN)
 ```
 
-Recheck using the storage badge. Accepted document replicas are immutable,
-versioned snapshots under `production/`; legacy Blob JSON paths are not updated.
-Pending repairs retry automatically without remigrating or deleting documents.
+Хадгаламжийн тэмдгийг ашиглан дахин шалгаарай. хүлээн зөвшөөрөгдсөн баримтын хувилбарууд нь `production/`-ийн дор өөрчлөгдөөгүй, хувилбарын зургийг авах боломжтой; хуучин Blob JSON зам шинэчлэгдээгүй. Засах засвар нь баримтуудыг дахин нүүлгэн шилжүүлэхгүй эсвэл устгахгүйгээр автоматаар дахин туршиж үзнэ.
 
-## Adding a module document
+## Модулийн баримтыг нэмэх
 
-The coordinator imports its allowed document paths from
-`web/src/lib/storage-protocol.ts`. Deploy the coordinator whenever that list
-changes; deploying only the web app leaves the live Worker rejecting new paths
-with `400 invalid_path`.
+Координатор `web/src/lib/storage-protocol.ts`-аас зөвшөөрөгдсөн баримт бичгийн замыг импортолж байна. Энэ жагсаалт өөрчлөгдөх бүрт координаторыг байршуулах; зөвхөн вэб аппликейшнийг байршуулах нь амьд Worker-ийг `400 invalid_path`-тай шинэ замыг үгүйсгэхэд хүргэдэг.
 
-Korean grades use `korean/data.json`. No new secrets, database tables, or manual
-migration are needed. The web backend initializes the absent document through a
-conditional coordinator commit on its first read. Deploy both the updated web
-backend and coordinator, then refresh the recorder on web and Android.
+Солонгосын ангиуд `korean/data.json` ашигладаг. Шинэ нууц, өгөгдлийн сангийн хүснэгт эсвэл гарын шилжилт шаардлагагүй. Вэб бэкенд нь алга болсон баримтыг эхний уншилтдаа нөхцөлтэй зохицуулагчийн дамжуулан эхлүүлнэ. Шинэчилсэн вэб бэкенд болон зохицуулагчийг нэвтрүүлж, дараа нь вэб болон Android дээр бичлэгчийг шинэчлээрэй.

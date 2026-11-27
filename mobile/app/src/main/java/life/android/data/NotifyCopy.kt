@@ -99,10 +99,10 @@ object NotifyCopy {
         over: Boolean,
         covered: Boolean,
     ): String? = when {
-        spend.muteWarnings -> "Set a new current balance"
+        spend.muteWarnings -> "Одоогийн үлдэгдлээ шинэчилнэ үү"
         !spend.hasHardLimit -> null
-        over && covered -> "-${Money.format(spend.todayTotal - spend.dailyLimit, currency)} overspent · leftover covers it"
-        over -> "-${Money.format(spend.todayTotal - spend.dailyLimit, currency)} overspent"
-        else -> "${Money.format(spend.dailyLimit - spend.todayTotal, currency)} left"
+        over && covered -> "-${Money.format(spend.todayTotal - spend.dailyLimit, currency)} хэтэрсэн · илүүдэл нөхнө"
+        over -> "-${Money.format(spend.todayTotal - spend.dailyLimit, currency)} хэтэрсэн"
+        else -> "${Money.format(spend.dailyLimit - spend.todayTotal, currency)} зүүн"
     }
 }

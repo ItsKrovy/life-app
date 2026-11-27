@@ -23,9 +23,8 @@ function RateChange({ change }: { change: NonNullable<FxStatus["dailyChanges"]>[
     <p className={`mt-2 flex items-start gap-1.5 text-xs ${cheaper ? "text-emerald-300" : "text-red-300"}`}>
       <Icon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
       <span>
-        {change.currency} value is {change.direction} {changeNumber.format(change.amount)} MNT
-        {cheaper ? " · Good for you: lower bill cost" : " · Bad for you: higher bill cost"}
-        {" compared with yesterday."}
+        {change.currency}-ийн ханш өчигдрөөс {changeNumber.format(change.amount)} ₮-өөр {cheaper ? "буурсан" : "өссөн"}.
+        {cheaper ? " Төлбөрийн төгрөгөөрх дүн багассан." : " Төлбөрийн төгрөгөөрх дүн өссөн."}
       </span>
     </p>
   );
@@ -47,7 +46,7 @@ export function FxWarning({ status }: { status?: FxStatus }) {
       }
       cacheBillRates(result.rates);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Refresh failed");
+      setError(cause instanceof Error ? cause.message : "Шинэчлэлт бүтэлгүйтлээ");
     } finally {
       setRefreshing(false);
     }
@@ -67,19 +66,18 @@ export function FxWarning({ status }: { status?: FxStatus }) {
           <DialogTrigger asChild>
             <Button type="button" variant="outline" size="sm">
               <Info className="h-3.5 w-3.5" />
-              Rate info
+              Ханшийн мэдээлэл
             </Button>
           </DialogTrigger>
           <DialogContent>
-            <DialogTitle>Current exchange rates</DialogTitle>
+            <DialogTitle>Одоогийн валютын ханш</DialogTitle>
             <DialogDescription>
-              Saved TDB non-cash sell rates used to estimate your foreign
-              bills in Mongolian tögrög (MNT). Actual card charges may differ.
+              Гадаад валютаарх төлбөрийг төгрөгөөр тооцохдоо ХХБ-ны бэлэн бус зарах ханшийг ашиглана. Картаас суутгах бодит дүн өөр байж болно.
             </DialogDescription>
             <p className={`text-sm ${healthy ? "text-emerald-300" : "text-amber-300"}`}>
               {text}
               {status?.isStale && status.lastSuccessfulRefreshAt
-                ? ". Estimates use the last saved rates."
+                ? ". Тойм нь хамгийн сүүлд хадгалагдсан ханшийг ашигладаг."
                 : ""}
             </p>
             {status?.rates?.length ? (
@@ -89,31 +87,29 @@ export function FxWarning({ status }: { status?: FxStatus }) {
                     <p className="font-medium text-foreground">
                       1 {rate.baseCurrency} = {changeNumber.format(Number(rate.rate))} MNT
                     </p>
-                    <p className="mt-1 text-xs text-muted-foreground">Rate date: {rate.rateDate}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">Ханшийн огноо: {rate.rateDate}</p>
                     {status.dailyChanges?.find((change) => change.currency === rate.baseCurrency) ? (
                       <RateChange change={status.dailyChanges.find((change) => change.currency === rate.baseCurrency)!} />
                     ) : (
-                      <p className="mt-2 text-xs text-muted-foreground">No up or down movement reported for today.</p>
+                      <p className="mt-2 text-xs text-muted-foreground">Өнөөдрийн байдлаар дээш болон доош хөдөлгөөн бүртгэгдээгүй.</p>
                     )}
                     <p className="mt-1 text-xs text-muted-foreground">
-                      Last refreshed: {new Date(rate.fetchedAt).toLocaleString("en-GB", {
+                      Сүүлд шинэчилсэн: {new Date(rate.fetchedAt).toLocaleString("mn-MN", {
                         timeZone: "Asia/Ulaanbaatar",
                         dateStyle: "medium",
                         timeStyle: "short",
-                      })} (Ulaanbaatar)
+                      })} (Улаанбаатар)
                     </p>
                   </div>
                 ))}
               </div>
             ) : (
               <p className="text-sm text-muted-foreground">
-                No saved rates are available. Use “Update now” to fetch rates.
+                Хадгалсан ханш алга. Ханш татах бол «Одоо шинэчлэх» товчийг дарна уу.
               </p>
             )}
             <p className="text-xs text-muted-foreground">
-              Rates shown cover your foreign bill currencies, or USD when all bills
-              are in MNT. Scheduled refresh runs during the 08:00–08:59 Ulaanbaatar
-              morning window. You can also refresh using “Update now”.
+              Гадаад төлбөрийн валютын ханшийг энд харуулна. Бүх төлбөр төгрөгөөр бол ам.долларын ханшийг харуулна. Автомат шинэчлэл Улаанбаатарын цагаар 08:00–08:59-д хийгддэг. Ханшийг гараар шинэчилж болно.
             </p>
           </DialogContent>
         </Dialog>
@@ -130,7 +126,7 @@ export function FxWarning({ status }: { status?: FxStatus }) {
           onClick={refresh}
         >
           <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
-          {refreshing ? "Updating…" : "Update now"}
+          {refreshing ? "Шинэчлэлт…" : "Одоо шинэчлэх"}
         </Button>
       </div>
       {status?.dailyChanges?.map((change) => (

@@ -142,12 +142,12 @@ data class FastingCatalog(
 fun fastingDuration(seconds: Long): String {
     val m = seconds.coerceAtLeast(0) / 60
     val h = m / 60
-    return if (h >= 24) String.format(Locale.ROOT, "%dd %02dh %02dm", h / 24, h % 24, m % 60)
-    else String.format(Locale.ROOT, "%02dh %02dm", h, m % 60)
+    return if (h >= 24) String.format(Locale.ROOT, "%d хоног %02d цаг %02d мин", h / 24, h % 24, m % 60)
+    else String.format(Locale.ROOT, "%02d цаг %02d мин", h, m % 60)
 }
 
 fun fastingPlanLabel(seconds: Long?): String =
-    seconds?.let { "${fastingDuration(it)} planned" } ?: "Marathon · no duration"
+    seconds?.let { "${fastingDuration(it)} · төлөвлөсөн" } ?: "Марафон · хугацаагүй"
 
 fun fastingCountdown(session: FastingSession?, now: Long): String? {
     if (session == null || session.endedAt != null || session.deletedAt != null) return null

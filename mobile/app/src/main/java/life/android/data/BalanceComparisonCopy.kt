@@ -2,10 +2,9 @@ package life.android.data
 
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 object BalanceComparisonCopy {
-    private val dayFormat = DateTimeFormatter.ofPattern("MMMM d, yyyy", Locale.US)
+    private val dayFormat = DateTimeFormatter.ofPattern("yyyy.MM.dd", MONGOLIAN_LOCALE)
 
     fun date(value: String?): String = value?.let {
         runCatching { LocalDate.parse(it).format(dayFormat) }.getOrDefault(it)
@@ -17,32 +16,32 @@ object BalanceComparisonCopy {
         val gap = point.gap
         if (point.status != "available" || balance == null || current == null || gap == null) {
             return when (point.status) {
-                "no_active_cycle" -> "Start a balance cycle to compare today with your history."
-                "shorter_cycle" -> "The previous cycle ended before day ${point.cycleDay}. There is no matching cycle day to compare."
-                "before_reset" -> "This date is before a planning-window reset. Its balance was not retained."
-                else -> if (cycle) "No balance history for the matching day of a previous cycle yet."
-                    else "No recorded bank balance for ${date(point.date)} yet."
+                "no_active_cycle" -> "Өнөөнийг өөрийн түүхтэй харьцуулах тэнцлийн цикл эхлүүлнэ үү."
+                "shorter_cycle" -> "Өмнөх цикл ${point.cycleDay} өдрөөс өмнө дууссан. Санах циклийн тохирох өдөр байхгүй."
+                "before_reset" -> "Энэ өдөр бол төлөвлөлтийн цонхны дахин тохируулгын өмнөх өдөр юм. Түүний тэнцвэрт байдал хадгалагдаагүй."
+                else -> if (cycle) "Өмнөх мөчлөгийн нийцсэн өдрийн тэнцлийн түүх одоогоор байхгүй."
+                    else "${date(point.date)}-ийн хувьд банкны үлдэгдэл бүртгэгдээгүй байна."
             }
         }
         if (point.source == "bank") {
-            return "Your last reported bank balance on ${date(point.date)} was ${Money.format(balance, currency, precise = true)}."
+            return "Таны ${date(point.date)} дээр хамгийн сүүлд мэдээлсэн банкны үлдэгдэл нь ${Money.format(balance, currency, precise = true)} байсан."
         }
         val relation = when {
-            gap > 0 -> "higher than"
-            gap < 0 -> "lower than"
-            else -> "the same as"
+            gap > 0 -> "илүү өндөр"
+            gap < 0 -> "түүнээс бага"
+            else -> "адил"
         }
-        return "Your estimated spending balance on ${date(point.date)} was ${Money.format(balance, currency)}, which is $relation today’s estimate of ${Money.format(current, currency)}."
+        return "Таны ${date(point.date)}-ийн зарцуулалтын тооцоолол ${Money.format(balance, currency)} байсан бөгөөд энэ нь ${relation} буюу ${Money.format(current, currency)}-ийн өнөөгийн тооцоо юм."
     }
 
     fun potential(comparison: BalanceComparison, point: BalanceComparisonPoint, currency: String): String? {
         if (point.status != "available" || (point.gap ?: 0.0) <= 0) return null
-        val days = point.zeroSpendDays ?: return "A zero-spend estimate needs a positive daily plan."
-        val limit = if (point.exceedsCycle) " That exceeds the ${pluralDays(comparison.fullDaysLeft)} fully remaining in this cycle." else ""
-        return "That gap equals about ${pluralDays(days)} of zero spending at your current ${Money.format(comparison.dailyPlan, currency)}/day plan.$limit Zero-spend days preserve cash; they don’t increase your current balance."
+        val days = point.zeroSpendDays ?: return "Нутгийн зардалтай тооцооллогод өдөр тутмын эерэг төлөвлөгөө хэрэгтэй."
+        val limit = if (point.exceedsCycle) " Энэ нь энэ мөчлөгийн бүрэн үлдсэн ${pluralDays(comparison.fullDaysLeft)}-г давсан үзүүлэлт юм." else ""
+        return "Энэ зөрүү нь таны одоогийн ${Money.format(comparison.dailyPlan, currency)} / өдрийн төлөвлөгөөний хувьд ${pluralDays(days)}-ийн нөлөөний зардалтай тэнцүү юм.${limit}-ийн нөлөөний зардалтай өдрүүд нь бэлэн мөнгө хадгалагддаг; тэд таны одоогийн тэнцлийг нэмэгдүүлэхгүй."
     }
 
     fun note(comparison: BalanceComparison): String = if (comparison.basis == "bank")
-        "Bank balances come from SMS. Transactions below your SMS threshold may be missing until the next balance report."
-        else "Older spending balances are estimates reconstructed from saved cycles and can change with edits. Recorded bank history starts with new SMS; the morning job saves daily records."
+        "Банкны үлдэгдэл нь SMS-ээс ирдэг. Таны SMS-ийн хязгаараас доош гүйлгээ дараагийн үлдэгдлийн тайланг хүртэл алга байж болно."
+        else "Хуучин зарцуулалтын тэнцэл нь хадгалагдсан циклээс сэргээн босгосон тооцоо бөгөөд засварлалтаар өөрчлөгдөж болно. Засварлагдсан банкны түүх шинэ SMS-ээс эхэлдэг; өглөөний ажил нь өдөр тутмын бүртгэлийг хадгалдаг."
 }

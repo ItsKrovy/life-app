@@ -79,17 +79,17 @@ fun HomeScreen(
             LifeCard(onClick = onOpenFasting) {
                 Eyebrow("FASTING")
                 val fast = snapshot.fasting?.active
-                Text(if (fast != null) "${life.android.fasting.fastingPlanLabel(fast.plannedDurationSeconds)} · session active" else snapshot.fasting?.latest?.let { "Last recorded · ${life.android.fasting.fastingDuration(it.elapsed(0))}" } ?: "Your time. Your pace.", color = colors.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                Muted("Open your fasting companion →")
+                Text(if (fast != null) "${life.android.fasting.fastingPlanLabel(fast.plannedDurationSeconds)} · сеанс идэвхтэй" else snapshot.fasting?.latest?.let { "Сүүлийн бүртгэгдсэн · ${life.android.fasting.fastingDuration(it.elapsed(0))}" } ?: "Таны цаг хугацаа. Таны хурд.", color = colors.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                Muted("Өвчтэй хамтлагтаа нээ →")
             }
             if (lastError != null) {
                 LifeCard(tone = Tone.Warn) {
-                    Eyebrow("Couldn’t refresh")
+                    Eyebrow("Сэргээж чадаагүй")
                     Spacer(Modifier.height(4.dp))
                     Muted(lastError)
                 }
             } else if (fromCache) {
-                Muted("Showing last snapshot · pull to refresh")
+                Muted("Сүүлийн зургийг харуулж байна · шинэчлэхийн тулд татаарай")
             }
 
             LifeCard(glow = true, onClick = onOpenSpend) {
@@ -99,8 +99,8 @@ fun HomeScreen(
                             Icon(Icons.Outlined.AccountBalanceWallet, null, tint = colors.accent)
                         }
                         Column {
-                            Text("Spend", color = colors.text, fontWeight = FontWeight.SemiBold)
-                            Muted("Today vs the pot")
+                            Text("Зарлага", color = colors.text, fontWeight = FontWeight.SemiBold)
+                            Muted("Өнөөдөр болон сав")
                         }
                     }
                     Icon(Icons.Outlined.ArrowOutward, null, tint = colors.soft)
@@ -108,10 +108,10 @@ fun HomeScreen(
                 Spacer(Modifier.height(16.dp))
                 MoneyText(Money.format(spend.todayTotal, currency), size = 32.sp)
                 Spacer(Modifier.height(4.dp))
-                Muted("spent today")
+                Muted("өнөөдөр зарцуулсан")
                 if (spend.survival.status == "active") {
                     Spacer(Modifier.height(8.dp))
-                    Muted("${pluralDays(spend.survival.daysLeft)} left · ${Money.format(kotlin.math.max(0.0, spend.survival.dailySurvival), currency)}/day")
+                    Muted("${pluralDays(spend.survival.daysLeft)} зүүн · ${Money.format(kotlin.math.max(0.0, spend.survival.dailySurvival), currency)}/ өдөр")
                 }
             }
 
@@ -126,8 +126,8 @@ fun HomeScreen(
                                 Icon(Icons.Outlined.Savings, null, tint = colors.good)
                             }
                             Column {
-                                Text("Savings", color = colors.text, fontWeight = FontWeight.SemiBold)
-                                Muted(savings.productName.ifBlank { "Compound account" })
+                                Text("Хадгаламж", color = colors.text, fontWeight = FontWeight.SemiBold)
+                                Muted(savings.productName.ifBlank { "Нийлмэл хүүтэй данс" })
                             }
                         }
                         Icon(Icons.Outlined.ArrowOutward, null, tint = colors.soft)
@@ -138,9 +138,9 @@ fun HomeScreen(
                     val term = savings.termMonths > 0
                     Muted(
                         if (term) {
-                            "${Money.format(savings.monthlyContribution, currency)} / mo · ${life.android.data.Money.rate(savings.effectiveRate)} · ${savings.termMonths}-month term"
+                            "${Money.format(savings.monthlyContribution, currency)} / mo · ${life.android.data.Money.rate(savings.effectiveRate)} · ${savings.termMonths}-сарын хугацаа"
                         } else {
-                            "+${Money.format(savings.dailyInterest, currency)} today · ${Money.rate(savings.effectiveRate)}"
+                            "+${Money.format(savings.dailyInterest, currency)} өнөөдөр · ${Money.rate(savings.effectiveRate)}"
                         },
                     )
                 }
@@ -149,7 +149,7 @@ fun HomeScreen(
             val loanAdvice = spend.loans.advice.firstOrNull()
             if (loanAdvice != null) {
                 LifeCard(tone = Copy.loanTone(loanAdvice.tone)) {
-                    Eyebrow("Loan")
+                    Eyebrow("Зээл")
                     Spacer(Modifier.height(6.dp))
                     Text(Copy.loanTitle(loanAdvice), color = colors.text, fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
                     Spacer(Modifier.height(4.dp))
@@ -160,7 +160,7 @@ fun HomeScreen(
                 if (wish != null) {
                     val advice = spend.wishes.advice
                     LifeCard {
-                        Eyebrow("Saving for", color = Wish)
+                        Eyebrow("Хуримтлуулж байгаа зүйл", color = Wish)
                         Spacer(Modifier.height(6.dp))
                         Text(wish.name, color = colors.text, fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
                         Spacer(Modifier.height(4.dp))
@@ -173,7 +173,7 @@ fun HomeScreen(
             if (latest != null) {
                 val cat = spend.categories.findCategory(latest.category)
                 LifeCard(onClick = onOpenActivity) {
-                    Eyebrow("Latest expense")
+                    Eyebrow("Сүүлийн зардал")
                     Spacer(Modifier.height(10.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Column(Modifier.weight(1f)) {

@@ -26,32 +26,32 @@ import java.time.DayOfWeek
     LaunchedEffect(Unit) { vm.refreshKorean() }
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { LifeCard {
-            Text("Korean weekly grades", color = lifeColors.text, style = MaterialTheme.typography.headlineSmall)
-            Muted("Enter one score per week. Weeks run Monday to Sunday.")
-            OutlinedTextField(value = date, onValueChange = { date = it }, label = { Text("Date (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(value = score, onValueChange = { score = it }, label = { Text("Score") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(value = total, onValueChange = { total = it }, label = { Text("Maximum score") }, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(value = notes, onValueChange = { notes = it.take(2000) }, label = { Text("Notes (optional)") }, modifier = Modifier.fillMaxWidth())
+            Text("Солонгосын долоо хоногийн үнэлгээ", color = lifeColors.text, style = MaterialTheme.typography.headlineSmall)
+            Muted("Долоо хоногт нэг оноо оруулна уу. Долоо хоног нь Даваа гарагаас Ням гараг хүртэл үргэлжилдэг.")
+            OutlinedTextField(value = date, onValueChange = { date = it }, label = { Text("Өдрийн тэмдэглэл (YYYY-MM-DD)") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = score, onValueChange = { score = it }, label = { Text("Оноо") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = total, onValueChange = { total = it }, label = { Text("Дээд оноо") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = notes, onValueChange = { notes = it.take(2000) }, label = { Text("Санамж бичиг (зөвчлөх боломжгүй)") }, modifier = Modifier.fillMaxWidth())
             val week = runCatching { LocalDate.parse(date).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).toString() }.getOrNull()
             val existing = state.data.grades.find { it.week == week }
-            if (existing != null) Muted("Saving replaces this week's ${existing.score} / ${existing.total}.")
+            if (existing != null) Muted("Хадгалах нь энэ долоо хоногийн ${existing.score} / ${existing.total}-г орлож байна.")
             Button(enabled = !state.busy && state.loaded, onClick = {
                 val s = score.toDoubleOrNull(); val t = total.toDoubleOrNull()
-                if (week == null || s == null || t == null || !s.isFinite() || !t.isFinite() || t <= 0 || s < 0 || s > t) error = "Enter a valid date and a score between zero and the maximum."
+                if (week == null || s == null || t == null || !s.isFinite() || !t.isFinite() || t <= 0 || s < 0 || s > t) error = "Саналтай өдөр болон нөлөөс дээд зэргийн хоорондох оноог оруулна уу."
                 else { error = ""; vm.koreanAction(KoreanOperation("save", grade = KoreanGrade(week, s, t, notes))) }
-            }) { Text(if (existing == null) "Save score" else "Update score") }
-            TextButton(enabled = !state.busy, onClick = vm::refreshKorean) { Text(if (state.busy) "Syncing…" else "Refresh grades") }
+            }) { Text(if (existing == null) "Оноо хадгалах" else "Шинэчлэлийн оноо") }
+            TextButton(enabled = !state.busy, onClick = vm::refreshKorean) { Text(if (state.busy) "Синк хийж байна…" else "Дүнг шинэчлэх") }
             if (error.isNotEmpty()) Text(error, color = lifeColors.bad)
             state.error?.let { Text(it, color = lifeColors.bad) }
         } }
-        item { Text("Grade history", color = lifeColors.text, style = MaterialTheme.typography.titleLarge) }
-        if (state.loaded && state.data.grades.isEmpty()) item { Muted("No grades yet. Add your first score above.") }
+        item { Text("Сургуулийн түүх", color = lifeColors.text, style = MaterialTheme.typography.titleLarge) }
+        if (state.loaded && state.data.grades.isEmpty()) item { Muted("Одоогоор үнэлгээ байхгүй. Дээрх эхний оноогоо нэмээрэй.") }
         items(state.data.grades, key = { it.week }) { g -> LifeCard {
-            Text("Week of ${g.week}", color = lifeColors.text)
+            Text("${g.week} долоо хоног", color = lifeColors.text)
             Text("${g.score} / ${g.total} (${kotlin.math.round(g.score / g.total * 100).toInt()}%)", color = lifeColors.text)
             if (g.notes.isNotBlank()) Muted(g.notes)
-            Row { TextButton(onClick = { date = g.week; score = g.score.toString(); total = g.total.toString(); notes = g.notes }) { Text("Edit") }; TextButton(enabled = !state.busy, onClick = { deleting = g }) { Text("Delete") } }
+            Row { TextButton(onClick = { date = g.week; score = g.score.toString(); total = g.total.toString(); notes = g.notes }) { Text("Засах") }; TextButton(enabled = !state.busy, onClick = { deleting = g }) { Text("Устгах") } }
         } }
     }
-    deleting?.let { g -> AlertDialog(onDismissRequest = { deleting = null }, title = { Text("Delete weekly score?") }, text = { Text("Week of ${g.week}") }, confirmButton = { TextButton(onClick = { vm.koreanAction(KoreanOperation("delete", grade = g)); deleting = null }) { Text("Delete") } }, dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } }) }
+    deleting?.let { g -> AlertDialog(onDismissRequest = { deleting = null }, title = { Text("Долоо хоногийн оноог устгах уу?") }, text = { Text("${g.week} долоо хоног") }, confirmButton = { TextButton(onClick = { vm.koreanAction(KoreanOperation("delete", grade = g)); deleting = null }) { Text("Устгах") } }, dismissButton = { TextButton(onClick = { deleting = null }) { Text("Цуцлах") } }) }
 }

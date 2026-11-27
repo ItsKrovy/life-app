@@ -23,7 +23,7 @@ interface CategoryChartProps {
 export function CategoryChart({
   data,
   currency = 'MNT',
-  empty = 'Category breakdown appears once you log expenses this month.',
+  empty = 'Энэ сард зардал бүртгүүлэхэд ангилал бүлэглэл гарч ирнэ.',
 }: CategoryChartProps) {
   const { data: settings } = useSettings()
   if (data.length === 0) {

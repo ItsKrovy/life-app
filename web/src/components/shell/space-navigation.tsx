@@ -2,28 +2,31 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { Home, Wallet, PiggyBank, ReceiptText, NotebookPen, Languages, Clapperboard, Timer, CloudSun, Gamepad2, Settings, Sparkles, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export const spaceDestinations: { id: string; title: string; description: string; group: string; icon: LucideIcon }[] = [
-  { id: "finance", title: "Spending", description: "Budget, transactions & insights", group: "Finance", icon: Wallet },
-  { id: "savings", title: "Savings", description: "Build your future, one deposit at a time", group: "Finance", icon: PiggyBank },
-  { id: "subscriptions", title: "Bills", description: "Subscriptions & upcoming payments", group: "Finance", icon: ReceiptText },
-  { id: "notes", title: "Notes", description: "A little space for your thoughts", group: "Personal", icon: NotebookPen },
-  { id: "korean", title: "Korean", description: "Practice & weekly progress", group: "Personal", icon: Languages },
-  { id: "movies", title: "Watchlist", description: "Movies & shows worth your time", group: "Personal", icon: Clapperboard },
-  { id: "fasting", title: "Fasting", description: "Find your daily rhythm", group: "Personal", icon: Timer },
-  { id: "ai", title: "AI", description: "Savings recommendations and finance overviews", group: "Utilities", icon: Sparkles },
-  { id: "status", title: "Utilities", description: "Weather & heater schedules", group: "Utilities", icon: CloudSun },
-  { id: "gaming", title: "Gaming", description: "Rise of Kingdoms commanders, gear, and speedups", group: "Utilities", icon: Gamepad2 },
+export const spaceGroupLabels = { finance: "Санхүү", personal: "Хувийн", utilities: "Хэрэгслүүд" } as const;
+export type SpaceGroup = keyof typeof spaceGroupLabels;
+
+export const spaceDestinations: { id: string; title: string; description: string; group: SpaceGroup; icon: LucideIcon }[] = [
+  { id: "finance", title: "Зарлага", description: "Төсөв, гүйлгээ, дүн шинжилгээ", group: "finance", icon: Wallet },
+  { id: "savings", title: "Хадгаламж", description: "Хадгаламж, хүү, хуримтлалын зорилго", group: "finance", icon: PiggyBank },
+  { id: "subscriptions", title: "Төлбөрүүд", description: "Захиалга, удахгүй төлөх төлбөр", group: "finance", icon: ReceiptText },
+  { id: "notes", title: "Тэмдэглэл", description: "Хувийн тэмдэглэл, хийх ажлын жагсаалт", group: "personal", icon: NotebookPen },
+  { id: "korean", title: "Солонгос хэл", description: "Дасгал, долоо хоногийн дүн", group: "personal", icon: Languages },
+  { id: "movies", title: "Үзэх жагсаалт", description: "Үзэх кино, цувралын жагсаалт", group: "personal", icon: Clapperboard },
+  { id: "fasting", title: "Мацаг", description: "Мацгийн хугацаа, зорилго, түүх", group: "personal", icon: Timer },
+  { id: "ai", title: "AI", description: "Хадгаламжийн санал, санхүүгийн тойм", group: "utilities", icon: Sparkles },
+  { id: "status", title: "Хэрэгслүүд", description: "Цаг агаар, халаагуурын хуваарь", group: "utilities", icon: CloudSun },
+  { id: "gaming", title: "Тоглоом", description: "Rise of Kingdoms-ийн жанжин, хэрэгсэл, хурдасгуур", group: "utilities", icon: Gamepad2 },
 ];
 
 export function SpaceNavigation({ collapsed = false, onNavigate }: { collapsed?: boolean; onNavigate?: () => void }) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const current = pathname.split("/")[1];
-  return <nav aria-label="Your spaces" className="space-navigation">
-    <Link to="/" className={cn("v2-nav-link", pathname === "/" && "active")} aria-current={pathname === "/" ? "page" : undefined} title={collapsed ? "Overview" : undefined} onClick={onNavigate}>
-      <Home size={18} /><span className="space-nav-label">Overview</span>
+  return <nav aria-label="Таны хэсгүүд" className="space-navigation">
+    <Link to="/" className={cn("v2-nav-link", pathname === "/" && "active")} aria-current={pathname === "/" ? "page" : undefined} title={collapsed ? "Тойм" : undefined} onClick={onNavigate}>
+      <Home size={18} /><span className="space-nav-label">Тойм</span>
     </Link>
-    {["Finance", "Utilities"].map(group => <div className="space-nav-group" key={group}>
-      <p className="v2-nav-label">{group}</p>
+    {(["finance", "utilities"] as const).map(group => <div className="space-nav-group" key={group}>
+      <p className="v2-nav-label">{spaceGroupLabels[group]}</p>
       {spaceDestinations.filter(item => item.group === group).map(item => {
         const active = current === item.id || (item.id === "finance" && current === "spend");
         return <Link key={item.id} to="/$module" params={{ module: item.id }} onClick={onNavigate} title={collapsed ? item.title : undefined} className={cn("v2-nav-link", active && "active")} aria-current={active ? "page" : undefined}>
@@ -31,6 +34,6 @@ export function SpaceNavigation({ collapsed = false, onNavigate }: { collapsed?:
         </Link>;
       })}
     </div>)}
-    <Link to="/$module/$" params={{ module: "spend", _splat: "settings" }} onClick={onNavigate} className="v2-nav-link space-settings" title={collapsed ? "Settings" : undefined}><Settings size={18} /><span className="space-nav-label">Settings</span></Link>
+    <Link to="/$module/$" params={{ module: "spend", _splat: "settings" }} onClick={onNavigate} className="v2-nav-link space-settings" title={collapsed ? "Тохиргоо" : undefined}><Settings size={18} /><span className="space-nav-label">Тохиргоо</span></Link>
   </nav>;
 }

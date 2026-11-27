@@ -13,7 +13,7 @@ export const SUMMARY_LOCAL_KEY = "life:spend-summary-v1";
 
 export const summaryStore = createModuleStore<LifetimeCache>({
   id: "spend-summary",
-  title: "Spend summary",
+  title: "Зардлын товч мэдээлэл",
   blobPath: SPEND_SUMMARY_PATH,
   localKey: SUMMARY_LOCAL_KEY,
   defaultValue: emptyLifetimeCache,

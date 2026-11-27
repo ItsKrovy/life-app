@@ -60,6 +60,6 @@ export function SpellingTextarea({ id, value, onChange, checker }: {
       onChange={event => onChange(event.target.value)} onScroll={alignMirror}
       onCompositionStart={() => setComposing(true)} onCompositionEnd={() => setComposing(false)} />
     <div className="korean-spelling-overlay" aria-hidden="true"><div ref={mirrorRef} className="korean-spelling-mirror" lang="ko">{content}</div></div>
-    <span id={`${id}-spelling`} className="sr-only">{ranges.length ? `${ranges.length} possible spelling ${ranges.length === 1 ? "error" : "errors"}: ${ranges.map(range => value.slice(range.start, range.end)).join(", ")}.` : "Spelling only; sentence grammar is not checked."}</span>
+    <span id={`${id}-spelling`} className="sr-only">{ranges.length ? `${ranges.length} боломжтой бичлэг ${ranges.length === 1 ? "алдаа" : "алдаа"}: ${ranges.map(range => value.slice(range.start, range.end)).join(", ")}.` : "Үгийн зөв бичлэгийг шалгана. Өгүүлбэрийн дүрмийг шалгахгүй."}</span>
   </div>;
 }

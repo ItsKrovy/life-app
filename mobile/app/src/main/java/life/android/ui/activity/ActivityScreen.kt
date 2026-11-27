@@ -101,9 +101,9 @@ fun ActivityScreen(
             item {
                 Text(
                     when (pane) {
-                        "logs" -> "Logs"
-                        "salary" -> "Salary Logs"
-                        else -> "Activity"
+                        "logs" -> "Бүртгэл"
+                        "salary" -> "Цалингийн бүртгэл"
+                        else -> "Үйл ажиллагаа"
                     },
                     color = colors.text,
                     fontSize = 28.sp,
@@ -112,16 +112,16 @@ fun ActivityScreen(
                 Spacer(Modifier.height(4.dp))
                 if (pane != "salary") {
                     Muted(
-                        if (pane == "logs") "Permanent action history"
-                        else "${transactions.size} transactions · newest first",
+                        if (pane == "logs") "Байнгын үйлдлийн түүх"
+                        else "${transactions.size} гүйлгээ · хамгийн сүүлийн үеийн эхнийх",
                     )
                 }
                 Spacer(Modifier.height(12.dp))
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Chip("Transactions", pane == "expenses") { pane = "expenses" }
-                    Chip("Bank receipts", pane == "receipts") { pane = "receipts" }
-                    Chip("Salary Logs", pane == "salary") { pane = "salary" }
-                    Chip("Logs", pane == "logs") { pane = "logs" }
+                    Chip("Гүйлгээ", pane == "expenses") { pane = "expenses" }
+                    Chip("Банкны хүлээн", pane == "receipts") { pane = "receipts" }
+                    Chip("Цалингийн бүртгэл", pane == "salary") { pane = "salary" }
+                    Chip("Бүртгэл", pane == "logs") { pane = "logs" }
                 }
                 Spacer(Modifier.height(12.dp))
             }
@@ -140,7 +140,7 @@ fun ActivityScreen(
                     value = query,
                     onValueChange = { query = it },
                     modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("Search notes or category") },
+                    placeholder = { Text("Хайлтын тэмдэглэл эсвэл ангилал") },
                     leadingIcon = { Icon(Icons.Outlined.Search, null, tint = colors.muted) },
                     singleLine = true,
                     shape = RoundedCornerShape(16.dp),
@@ -153,7 +153,7 @@ fun ActivityScreen(
                 )
                 Spacer(Modifier.height(10.dp))
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Chip("All", category == "all") { category = "all" }
+                    Chip("Бүгд", category == "all") { category = "all" }
                     Chip("↙ Income", category == "income") { category = "income" }
                     catalog.forEach { cat ->
                         Chip("${cat.emoji} ${cat.label}", category == cat.id) { category = cat.id }
@@ -162,7 +162,7 @@ fun ActivityScreen(
                 Spacer(Modifier.height(8.dp))
             }
             if (grouped.isEmpty()) {
-                item { Muted("Nothing matches.") }
+                item { Muted("Юу ч нийцэхгүй.") }
             }
             grouped.forEach { (date, rows) ->
                 item {
@@ -194,8 +194,8 @@ private fun ExpenseRow(
     val income = expense.bank?.direction == "income"
     val cat = catalog.findCategory(expense.category).let {
         when {
-            income -> it.copy(label = "Income", emoji = "↙")
-            expense.bankOnly && !expense.bankCategorized -> it.copy(label = "Bank payment")
+            income -> it.copy(label = "Орлого", emoji = "↙")
+            expense.bankOnly && !expense.bankCategorized -> it.copy(label = "Банкны төлбөр")
             else -> it
         }
     }
@@ -218,22 +218,22 @@ private fun ExpenseRow(
                 color = colors.text,
                 fontWeight = FontWeight.Medium,
             )
-            val kind = if (expense.refundedAt != null) " · refunded · not spending" else when (expense.kind) {
-                "recovery" -> " · Recover · offsets spending"
-                "savings" -> " · savings transfer · not spending"
-                "self_tax" -> " · self-tax · not spending"
-                "loan" -> " · loan payment · not spending"
+            val kind = if (expense.refundedAt != null) " · буцаасан · зарцуулаагүй" else when (expense.kind) {
+                "recovery" -> " · Заавал авах · зарцуулалтыг нөхөх"
+                "savings" -> " · хадгаламжийн шилжүүлэлт · зарцуулахгүй"
+                "self_tax" -> " · өөртөө татвар · зарцуулахгүй байх"
+                "loan" -> " · зээлийн төлбөр · зарцуулахгүй"
                 else -> ""
             }
             Muted("${cat.label}$kind")
-            if (expense.betIncome) Muted("Bet income · label only")
+            if (expense.betIncome) Muted("Тоглолтын орлого · зөвхөн тэмдэглэгээ")
             expense.bet?.let { bet ->
-                Muted("Bet · ${bet.status} · odds ${bet.odds}")
-                if (bet.status == "won") Muted("Expected return: ${Money.format(expense.amount * bet.odds, currency)} · not added to account")
+                Muted("Тоглоомын · ${bet.status} · магадлал ${bet.odds}")
+                if (bet.status == "won") Muted("Бодлогын өгөөж: ${Money.format(expense.amount * bet.odds, currency)} · дансанд нэмэгдээгүй")
             }
-            expense.bank?.let { Muted("Bank balance after: ${Money.format(it.balance, currency, true)}") }
+            expense.bank?.let { Muted("Банкны үлдэгдэл дараа: ${Money.format(it.balance, currency, true)}") }
             expense.refundAmount?.takeIf { expense.refundedAt != null }?.let { amount ->
-                Muted("Received ${Money.format(amount, currency)} · added to balance")
+                Muted("${Money.format(amount, currency)} хүлээн авсан · тэнцвэрт нэмсэн")
             }
         }
         MoneyText("${if (income) "+" else "−"}${Money.format(expense.bank?.amount ?: expense.amount, currency, expense.bank != null)}", size = 16.sp)

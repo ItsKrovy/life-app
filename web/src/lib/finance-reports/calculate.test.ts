@@ -18,7 +18,7 @@ test("both email formats use the saved category name and accept its overview met
   const facts = calculateReport(source, weekly, now);
   const metric = `category.${category}`;
   assert.equal(facts.totals.categories[category], 12550);
-  assert.equal(facts.evidence.find(row => row.id === metric)?.label, `Range category: ${label}`);
+  assert.equal(facts.evidence.find(row => row.id === metric)?.label, `Хүрээний ангилал: ${label}`);
   assert.ok(facts.evidence.find(row => row.id === `categoryChange.${category}`)?.label.includes(label));
 
   const overview = fixtureOverview(facts);
@@ -107,7 +107,7 @@ test("savings source IDs deduplicate deposits and current principal is never pro
 });
 test("recorded bill payment uses actual MNT paid, not its earlier FX estimate", () => {
   const s = fixtureSources();
-  s.bills!.payments = [{ id: "foreign-paid", billId: "usd-bill", name: "Bill", amount: 73000, dueDate: "2026-11-04", paidOn: "2026-11-04", nextDue: "2026-12-04",
+  s.bills!.payments = [{ id: "foreign-paid", billId: "usd-bill", name: "Төлбөр", amount: 73000, dueDate: "2026-11-04", paidOn: "2026-11-04", nextDue: "2026-12-04",
     conversion: { originalAmount: 20, originalCurrency: "USD", convertedAmount: 72000, convertedCurrency: "MNT", exchangeRate: "3600", exchangeRateDate: "2026-11-03", exchangeRateProvider: "golomt", exchangeRateType: "non_cash_sell" } }];
   assert.equal(calculateReport(s, weekly, now).totals.essentialBills, 7300000);
 });

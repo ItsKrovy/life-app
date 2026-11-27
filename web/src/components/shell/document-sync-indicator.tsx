@@ -36,19 +36,19 @@ export function DocumentSyncIndicator() {
     : error || states.some(state => state.status === "error" || state.status === "not-configured") ? "error"
     : states.some(state => ["boot", "loading", "syncing"].includes(state.status)) ? "syncing"
     : states.some(state => state.status !== "synced") ? "local" : "synced";
-  const label = { local: "Local only", syncing: "Syncing…", synced: "Cloud synced",
-    error: "Sync error", conflict: "Choose which copy" }[status];
+  const label = { local: "Энэ төхөөрөмжид", syncing: "Синк хийж байна…", synced: "Үүлэнд хадгалсан",
+    error: "Синк алдаатай", conflict: "Хувилбар сонгох" }[status];
   const Icon = status === "syncing" ? Loader2 : status === "synced" ? Cloud
     : status === "conflict" ? TriangleAlert : status === "error" ? CloudOff : RefreshCw;
   return (
     <div className="flex items-center gap-2 text-[10px] sm:text-[11px]" role="status" aria-live="polite">
       <span className={`sync-badge status-${status} !mb-0 inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-current/15 px-2 py-1`}
-        title={error ? `Your changes are saved on this device. Cloud sync failed: ${error}` : label}>
+        title={error ? `Өөрчлөлт энэ төхөөрөмжид хадгалагдсан. Үүлэн синк амжилтгүй болсон: ${error}` : label}>
         <Icon size={14} className={status === "syncing" ? "animate-spin" : undefined} />
         {label}
       </span>
       {(status === "error" || status === "local") && (
-        <button type="button" className="whitespace-nowrap underline" onClick={() => void refreshDocuments(undefined, { forceChecks: true })}>Retry sync</button>
+        <button type="button" className="whitespace-nowrap underline" aria-label="Синк дахин хийх" onClick={() => void refreshDocuments(undefined, { forceChecks: true })}>Дахин</button>
       )}
     </div>
   );

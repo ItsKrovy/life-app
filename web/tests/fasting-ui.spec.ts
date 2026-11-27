@@ -129,41 +129,41 @@ test("start, preview, local-only ticks, second client refresh, offline end and h
   await fixture(page, state);
   await page.goto("/fasting");
   await expect(
-    page.getByRole("button", { name: "Plan your fast" }),
+    page.getByRole("button", { name: "Уурхайгаа төлөвлөөрэй" }),
   ).toBeEnabled();
   expect(state.writes).toBe(0);
-  await expect(page.getByRole("link", { name: "Open active fast" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Plan your fast" }).click();
+  await expect(page.getByRole("link", { name: "Идэвхтэй мацаг нээх" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Уурхайгаа төлөвлөөрэй" }).click();
   await page.getByRole("button", { name: "12h", exact: true }).click();
   const at = new Date(Date.now() - 3600000);
   const local = new Date(at.getTime() - at.getTimezoneOffset() * 60000)
     .toISOString()
     .slice(0, 19)
     .replace(/:00$/, "");
-  await page.getByLabel(/Last calories/).fill(local);
-  await page.getByRole("button", { name: "Review your plan" }).click();
-  await page.getByRole("checkbox", { name: /I have read/ }).check();
-  await page.getByRole("button", { name: "Start fast", exact: true }).click();
+  await page.getByLabel(/Сүүлийн калори/).fill(local);
+  await page.getByRole("button", { name: "Төлөвлөгөөгөө хянана уу" }).click();
+  await page.getByRole("checkbox", { name: /удирдамжийг уншсан/ }).check();
+  await page.getByRole("button", { name: "Мацаг эхлүүлэх", exact: true }).click();
   await expect(
-    page.getByRole("button", { name: "End fast", exact: true }),
+    page.getByRole("button", { name: "Мацаг дуусгах", exact: true }),
   ).toBeVisible();
   await expect.poll(() => state.cloud.sessions).toHaveLength(1);
   expect(state.writes).toBe(1);
-  await expect(page.getByRole("link", { name: "Open active fast" }).getByRole("timer")).toHaveText("00:11:00");
-  await page.getByRole("button", { name: /24–36 hours.*ketosis becomes more pronounced/ }).click();
+  await expect(page.getByRole("link", { name: "Идэвхтэй мацаг нээх" }).getByRole("timer")).toHaveText("00:11:00");
+  await page.getByRole("button", { name: /24–36 цаг.*кетоз/ }).click();
   await expect(
-    page.getByText("Reading preview", { exact: true }),
+    page.getByText("Унших урьдчилсан хувилбар", { exact: true }),
   ).toBeVisible();
   await expect(page.getByText(/Beta-hydroxybutyrate \(BHB\) and acetoacetate/)).toBeVisible();
   const autophagy = page.locator("section").filter({
-    has: page.getByRole("heading", { name: "Fasting and autophagy", exact: true }),
+    has: page.getByRole("heading", { name: "Мацаг ба аутофаги", exact: true }),
   });
   await expect(autophagy.getByText(/cells break down and reuse damaged/)).toBeVisible();
   await expect(autophagy.getByRole("table")).toBeVisible();
-  await autophagy.getByText("Sources & context", { exact: true }).click();
+  await autophagy.getByText("Эх сурвалж болон орчин нөхцөл", { exact: true }).click();
   await expect(page.getByRole("link", { name: "Discoveries of Mechanisms for Autophagy" })).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "End fast", exact: true }),
+    page.getByRole("button", { name: "Мацаг дуусгах", exact: true }),
   ).toBeVisible();
   await expect(page.getByText("1d", { exact: true })).toHaveCount(0);
   const before = state.writes,
@@ -177,50 +177,50 @@ test("start, preview, local-only ticks, second client refresh, offline end and h
   await fixture(other, state);
   await other.goto("/fasting");
   await expect(
-    other.getByRole("button", { name: "End fast", exact: true }),
+    other.getByRole("button", { name: "Мацаг дуусгах", exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Note", exact: true }).click();
-  await page.getByLabel("Your note").fill("A quiet morning");
-  await page.getByRole("button", { name: "Save note", exact: true }).click();
+  await page.getByRole("button", { name: "Тэмдэглэл", exact: true }).click();
+  await page.getByLabel("Таны тэмдэглэл").fill("A quiet morning");
+  await page.getByRole("button", { name: "Санах тэмдэглэл", exact: true }).click();
   await other.evaluate(() => window.dispatchEvent(new Event("focus")));
   state.online = false;
-  await page.getByRole("button", { name: "End fast", exact: true }).click();
+  await page.getByRole("button", { name: "Мацаг дуусгах", exact: true }).click();
   await page
-    .getByRole("button", { name: "End & record fast", exact: true })
+    .getByRole("button", { name: "Мацаг дуусгаж бүртгэх", exact: true })
     .click();
-  await expect(page.getByRole("dialog")).toContainText("Storage unavailable");
+  await expect(page.getByRole("dialog")).toContainText("Storage байхгүй");
   expect(state.cloud.sessions[0].endedAt).toBeNull();
   const savedEnd = await page.evaluate(
     () =>
       JSON.parse(localStorage.getItem("life:fasting-recorded-end")!).endedAt,
   );
   expect(savedEnd).toBeTruthy();
-  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await page.getByRole("button", { name: "Хаах", exact: true }).click();
   state.online = true;
   await page
     .locator("#main-content")
-    .getByRole("button", { name: "Retry sync", exact: true })
+    .getByRole("button", { name: "Синк дахин хийх", exact: true })
     .click();
   await expect.poll(() => state.cloud.sessions[0].endedAt).toBe(savedEnd);
-  await expect(page.getByRole("link", { name: "Open active fast" })).toHaveCount(0);
-  await page.getByRole("link", { name: "History", exact: true }).click();
+  await expect(page.getByRole("link", { name: "Идэвхтэй мацаг нээх" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Түүх", exact: true }).click();
   await expect(
     page.getByText("A quiet morning", { exact: true }),
   ).toBeVisible();
   const writesBeforeExport = state.writes;
   const [history] = await Promise.all([
     page.waitForEvent("download"),
-    page.getByRole("button", { name: "Export", exact: true }).click(),
+    page.getByRole("button", { name: "Экспортлох", exact: true }).click(),
   ]);
   expect(history.suggestedFilename()).toBe("fasting-history.json");
   expect(JSON.parse(await readFile((await history.path())!, "utf8")).sessions[0].endedAt).toBe(savedEnd);
-  await expect(page.getByText("Fasting history download started", { exact: true })).toBeVisible();
+  await expect(page.getByText("Мацгийн түүхийг татаж эхэллээ", { exact: true })).toBeVisible();
   expect(state.writes).toBe(writesBeforeExport);
-  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await page.getByRole("button", { name: "Устгах", exact: true }).click();
   await expect(
-    page.getByRole("button", { name: "Undo", exact: true }),
+    page.getByRole("button", { name: "Асууруулах", exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await page.getByRole("button", { name: "Асууруулах", exact: true }).click();
   await expect(
     page.getByText("A quiet morning", { exact: true }),
   ).toBeVisible();
@@ -248,10 +248,10 @@ test("top-bar timer follows an active fast across pages, local ticks and remote 
   await fixture(page, state);
   await page.clock.install({ time: new Date() });
   await page.goto("/");
-  const indicator = page.getByRole("link", { name: "Open active fast" });
+  const indicator = page.getByRole("link", { name: "Идэвхтэй мацаг нээх" });
   const timer = indicator.getByRole("timer");
-  await expect(page.locator(".v2-statusbar")).toHaveText(/Heater is on\s*·\s*01:06:00/);
-  await expect(timer).toHaveAttribute("aria-label", "Remaining fasting time");
+  await expect(page.locator(".v2-statusbar")).toHaveText(/Халаагуур асаалттай\s*·\s*01:06:00/);
+  await expect(timer).toHaveAttribute("aria-label", "Мацаг дуусах хүртэл");
   const reads = state.reads;
   await page.clock.runFor(61000);
   await expect(timer).toHaveText("01:05:59");
@@ -263,8 +263,8 @@ test("top-bar timer follows an active fast across pages, local ticks and remote 
 
   await indicator.click();
   await expect(page).toHaveURL(/\/fasting$/);
-  await expect(page.getByRole("button", { name: "End fast", exact: true })).toBeVisible();
-  await page.getByRole("link", { name: "Life home", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Мацаг дуусгах", exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Life-ийн нүүр", exact: true }).click();
   await expect(timer).toBeVisible();
 
   state.cloud = applyFastingAction(state.cloud, {
@@ -319,39 +319,39 @@ test("Marathon starts without duration, syncs, changes plans and records its end
   await fixture(page, state);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/fasting");
-  await page.getByRole("button", { name: "Plan your fast" }).click();
-  await page.getByRole("button", { name: "Marathon · no duration", exact: true }).click();
-  await expect(page.getByLabel("Duration", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Уурхайгаа төлөвлөөрэй" }).click();
+  await page.getByRole("button", { name: "Марафон · хугацаагүй", exact: true }).click();
+  await expect(page.getByLabel("Үргэлжлэх хугацаа", { exact: true })).toHaveCount(0);
   const begin = new Date(Date.now() - 5 * 3600000);
   const local = new Date(begin.getTime() - begin.getTimezoneOffset() * 60000).toISOString().slice(0, 19);
-  await page.getByLabel(/Last calories/).fill(local);
-  await page.getByRole("button", { name: "Review your plan" }).click();
-  await expect(page.getByRole("dialog")).toContainText("No fixed end time");
+  await page.getByLabel(/Сүүлийн калори/).fill(local);
+  await page.getByRole("button", { name: "Төлөвлөгөөгөө хянана уу" }).click();
+  await expect(page.getByRole("dialog")).toContainText("Тогтмол төгсөх цаг байхгүй");
   await expect(page.getByRole("checkbox", { name: /Goal reminder/ })).toHaveCount(0);
-  await page.getByRole("checkbox", { name: /I have read/ }).check();
-  await page.getByRole("button", { name: "Start fast", exact: true }).click();
-  await expect(page.getByRole("button", { name: "End fast", exact: true })).toBeVisible();
+  await page.getByRole("checkbox", { name: /удирдамжийг уншсан/ }).check();
+  await page.getByRole("button", { name: "Мацаг эхлүүлэх", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Мацаг дуусгах", exact: true })).toBeVisible();
   await expect.poll(() => state.cloud.sessions.length).toBe(1);
   expect(state.cloud.sessions[0].plannedDurationSeconds).toBeNull();
-  const indicator = page.getByRole("link", { name: "Open active fast" });
-  await expect(indicator.getByRole("timer")).toHaveAttribute("aria-label", "Elapsed fasting time");
+  const indicator = page.getByRole("link", { name: "Идэвхтэй мацаг нээх" });
+  await expect(indicator.getByRole("timer")).toHaveAttribute("aria-label", "Өнгөрсөн мацгийн хугацаа");
   await expect(indicator.getByRole("timer")).toHaveText("00:05:00");
   const reads = state.reads, writes = state.writes;
   await page.waitForTimeout(2100);
   expect(state.reads).toBe(reads);
   expect(state.writes).toBe(writes);
   await page.reload();
-  await page.getByRole("button", { name: "Edit plan", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Marathon · no duration", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Засварлах төлөвлөгөө", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Марафон · хугацаагүй", exact: true })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "12h", exact: true }).click();
-  await page.getByRole("button", { name: "Review your plan" }).click();
-  await page.getByRole("button", { name: "Save correction" }).click();
+  await page.getByRole("button", { name: "Төлөвлөгөөгөө хянана уу" }).click();
+  await page.getByRole("button", { name: "Засахыг хадгалах" }).click();
   await expect.poll(() => state.cloud.sessions[0].plannedDurationSeconds).toBe(43200);
-  await expect(indicator.getByRole("timer")).toHaveAttribute("aria-label", "Remaining fasting time");
-  await page.getByRole("button", { name: "Edit plan", exact: true }).click();
-  await page.getByRole("button", { name: "Marathon · no duration", exact: true }).click();
-  await page.getByRole("button", { name: "Review your plan" }).click();
-  await page.getByRole("button", { name: "Save correction" }).click();
+  await expect(indicator.getByRole("timer")).toHaveAttribute("aria-label", "Мацаг дуусах хүртэл");
+  await page.getByRole("button", { name: "Засварлах төлөвлөгөө", exact: true }).click();
+  await page.getByRole("button", { name: "Марафон · хугацаагүй", exact: true }).click();
+  await page.getByRole("button", { name: "Төлөвлөгөөгөө хянана уу" }).click();
+  await page.getByRole("button", { name: "Засахыг хадгалах" }).click();
   await expect.poll(() => state.cloud.sessions[0].plannedDurationSeconds).toBeNull();
   const second = await browser.newContext();
   try {
@@ -359,18 +359,18 @@ test("Marathon starts without duration, syncs, changes plans and records its end
     const other = await second.newPage();
     await fixture(other, state);
     await other.goto("/status/fasting");
-    await expect(other.getByRole("heading", { name: "Fasting status" })).toBeVisible();
-    await expect(other.getByText("Marathon · no duration · Started", { exact: false })).toBeVisible();
-    await expect(other.locator(".status-fasting-countdown")).toContainText("Elapsed");
+    await expect(other.getByRole("heading", { name: "Өндөр хоолны байдал" })).toBeVisible();
+    await expect(other.getByText("Марафон · хугацаагүй · Started", { exact: false })).toBeVisible();
+    await expect(other.locator(".status-fasting-countdown")).toContainText("Өнгөрсөн хугацаа");
     await page.screenshot({ path: "/tmp/life-fasting-marathon.png", fullPage: true });
-    await page.getByRole("button", { name: "End fast", exact: true }).click();
-    await page.getByRole("button", { name: "End & record fast", exact: true }).click();
+    await page.getByRole("button", { name: "Мацаг дуусгах", exact: true }).click();
+    await page.getByRole("button", { name: "Мацаг дуусгаж бүртгэх", exact: true }).click();
     await expect.poll(() => state.cloud.sessions[0].endedAt).toBeTruthy();
     await expect(indicator).toHaveCount(0);
-    await page.getByRole("link", { name: "History", exact: true }).click();
-    await expect(page.getByText("Fast recorded · Marathon · no duration", { exact: false })).toBeVisible();
+    await page.getByRole("link", { name: "Түүх", exact: true }).click();
+    await expect(page.getByText("Fast recorded · Марафон · хугацаагүй", { exact: false })).toBeVisible();
     await other.getByRole("button", { name: /Blob:.*Supabase:.*Coordinator:/ }).click();
-    await expect(other.getByText("No active fast", { exact: true })).toBeVisible();
+    await expect(other.getByText("Үйл ажиллагаагүй хурдан", { exact: true })).toBeVisible();
   } finally {
     await second.close();
   }
@@ -396,20 +396,20 @@ test("custom multi-day goals, light theme, reduced motion and narrow layout", as
   await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "light" });
   await page.goto("/fasting");
   await page.evaluate(() => document.documentElement.classList.add("light"));
-  await page.getByRole("button", { name: "Plan your fast" }).click();
-  await page.getByLabel("Duration", { exact: true }).fill("1");
-  await page.getByLabel("Unit", { exact: true }).selectOption("days");
-  await page.getByLabel("Extra hours", { exact: true }).fill("6");
-  await page.getByRole("button", { name: "Review your plan" }).click();
-  await page.getByRole("checkbox", { name: /I have read/ }).check();
+  await page.getByRole("button", { name: "Уурхайгаа төлөвлөөрэй" }).click();
+  await page.getByLabel("Үргэлжлэх хугацаа", { exact: true }).fill("1");
+  await page.getByLabel("Нэгж", { exact: true }).selectOption("days");
+  await page.getByLabel("Нэмэлт цагийн хугацаа", { exact: true }).fill("6");
+  await page.getByRole("button", { name: "Төлөвлөгөөгөө хянана уу" }).click();
+  await page.getByRole("checkbox", { name: /удирдамжийг уншсан/ }).check();
   await page.getByRole("checkbox", { name: /I understand/ }).check();
-  await page.getByRole("button", { name: "Start fast", exact: true }).click();
+  await page.getByRole("button", { name: "Мацаг эхлүүлэх", exact: true }).click();
   await expect(
-    page.getByRole("button", { name: "End fast", exact: true }),
+    page.getByRole("button", { name: "Мацаг дуусгах", exact: true }),
   ).toBeVisible();
   expect(state.cloud.sessions[0].plannedDurationSeconds).toBe(108000);
   await expect(
-    page.getByRole("button", { name: "End fast", exact: true }),
+    page.getByRole("button", { name: "Мацаг дуусгах", exact: true }),
   ).toBeFocused();
   expect(
     await page.evaluate(
@@ -443,19 +443,19 @@ test("offline ending survives a conflicting remote goal correction", async ({
   await fixture(page, state);
   await page.goto("/fasting");
   await expect(
-    page.getByRole("button", { name: "End fast", exact: true }),
+    page.getByRole("button", { name: "Мацаг дуусгах", exact: true }),
   ).toBeVisible();
   state.online = false;
-  await page.getByRole("button", { name: "End fast", exact: true }).click();
+  await page.getByRole("button", { name: "Мацаг дуусгах", exact: true }).click();
   await page
-    .getByRole("button", { name: "End & record fast", exact: true })
+    .getByRole("button", { name: "Мацаг дуусгаж бүртгэх", exact: true })
     .click();
-  await expect(page.getByRole("dialog")).toContainText("Storage unavailable");
+  await expect(page.getByRole("dialog")).toContainText("Storage байхгүй");
   const ending = await page.evaluate(
     () =>
       JSON.parse(localStorage.getItem("life:fasting-recorded-end")!).endedAt,
   );
-  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await page.getByRole("button", { name: "Хаах", exact: true }).click();
   state.cloud = applyFastingAction(
     state.cloud,
     { action: "update", id: "conflict-session", plannedDurationSeconds: 50400 },
@@ -465,19 +465,19 @@ test("offline ending survives a conflicting remote goal correction", async ({
   state.online = true;
   await page
     .locator("#main-content")
-    .getByRole("button", { name: "Retry sync", exact: true })
+    .getByRole("button", { name: "Синк дахин хийх", exact: true })
     .click();
   await expect(
-    page.getByText("Compare the affected values", { exact: true }),
+    page.getByText("нөлөөлсөн үнэ цэнийг харьцуулах", { exact: true }),
   ).toBeVisible();
-  await expect(page.getByRole("dialog")).toContainText("14h 00m");
+  await expect(page.getByRole("dialog")).toContainText("14 цаг 00 мин");
   const [backup] = await Promise.all([
     page.waitForEvent("download"),
-    page.getByRole("button", { name: "Download this copy" }).first().click(),
+    page.getByRole("button", { name: "Энэ хувилбарыг татах" }).first().click(),
   ]);
   expect(backup.suggestedFilename()).toBe("my-personal-space-fasting-this-device.json");
-  await expect(page.getByText("Backup copy download started", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Keep cloud", exact: true }).click();
+  await expect(page.getByText("Нөөц хувилбарыг татаж эхэллээ", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Үүлэн сангийн хувилбарыг хадгалах", exact: true }).click();
   await page
     .getByRole("button", {
       name: "Apply my recorded end to this session",
@@ -522,15 +522,15 @@ test("an unwell check-in keeps End available when previewing future reading", as
   await fixture(page, state);
   await page.goto("/fasting");
   await expect(
-    page.getByRole("button", { name: "End now", exact: true }),
+    page.getByRole("button", { name: "Одоо дуусгах", exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: /24–36 hours.*ketosis becomes more pronounced/ }).click();
+  await page.getByRole("button", { name: /24–36 цаг.*кетоз/ }).click();
   await expect(
-    page.getByText("Reading preview", { exact: true }),
+    page.getByText("Унших урьдчилсан хувилбар", { exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "End now", exact: true }),
+    page.getByRole("button", { name: "Одоо дуусгах", exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "End now", exact: true }).click();
+  await page.getByRole("button", { name: "Одоо дуусгах", exact: true }).click();
   await expect.poll(() => state.cloud.sessions[0].endedAt).not.toBeNull();
 });

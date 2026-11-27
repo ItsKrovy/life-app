@@ -28,29 +28,29 @@ fun BalanceComparisonCard(comparison: BalanceComparison, currency: String) {
     val reported = point.source == "bank"
     LifeCard {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-            Eyebrow("Balance lookback")
+            Eyebrow("Өмнөх үлдэгдлийн харьцуулалт")
             SegmentedTabs(
-                items = listOf("month" to "Last month", "cycle" to "Last cycle"),
+                items = listOf("month" to "Өнгөрсөн сар", "cycle" to "Өмнөх мөчлөг"),
                 selected = mode,
                 onSelect = { mode = it },
             )
-            Muted(if (mode == "month") "Same date last month" else "Same elapsed day of the previous cycle")
+            Muted(if (mode == "month") "Өнгөрсөн сарын ижил өдөр" else "Өмнөх мөчлөгийн ижил өнгөрсөн өдөр")
             if (point.monthEndAdjusted) {
-                Muted("Last month had no matching day; using its last day.")
+                Muted("Өнгөрсөн сард тохирох өдөр байгаагүй; сүүлийн өдрийг нь ашигласан.")
             }
             if (mode == "cycle" && point.cycleStart != null && point.cycleEnd != null) {
-                Muted("Cycle day ${point.cycleDay} · ${BalanceComparisonCopy.date(point.cycleStart)} – ${BalanceComparisonCopy.date(point.cycleEnd)}")
+                Muted("Мөчлөгийн ${point.cycleDay} дахь өдөр · ${BalanceComparisonCopy.date(point.cycleStart)} – ${BalanceComparisonCopy.date(point.cycleEnd)}")
             }
             Text(BalanceComparisonCopy.fact(comparison, point, currency, mode == "cycle"), color = lifeColors.text)
             if (point.observedOn != null && point.observedOn != point.date) {
-                Muted("Last bank SMS before that date: ${BalanceComparisonCopy.date(point.observedOn)}.")
+                Muted("Тэр өдрөөс өмнөх сүүлийн банк SMS: ${BalanceComparisonCopy.date(point.observedOn)}.")
             }
             point.gap?.takeIf { point.status == "available" && it != 0.0 }?.let { gap ->
-                val comparisonTime = if (reported) "in the latest report" else "today"
+                val comparisonTime = if (reported) "сүүлийн тайланд" else "today"
                 Text("${Money.format(kotlin.math.abs(gap), currency, reported)} ${if (gap > 0) "less" else "more"} $comparisonTime.",
                     color = lifeColors.text, fontWeight = FontWeight.SemiBold)
             }
-            if (reported && point.status == "available" && point.gap == 0.0) Muted("The latest report matches this balance.")
+            if (reported && point.status == "available" && point.gap == 0.0) Muted("Хамгийн сүүлийн тайлан нь энэ тэнцвэртэй нийцдэг.")
             BalanceComparisonCopy.potential(comparison, point, currency)?.let { Muted(it) }
             Muted(BalanceComparisonCopy.note(comparison))
         }

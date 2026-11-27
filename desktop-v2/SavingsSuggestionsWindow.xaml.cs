@@ -165,7 +165,7 @@ public partial class SavingsSuggestionsWindow : Window
             $"Шилжүүлэх дүн {LifeViewModel.SavingsMoney(total)}",
             IsFuture ? BudgetAmount("Цэвэр цалин", plan.AvailableCash) : null,
             BudgetAmount("Шилжүүлгийн дараах үлдэгдэл", plan.AvailableCash - total),
-            BudgetAmount("Commitments", plan.Commitments),
+            BudgetAmount("Тогтмол зардал", plan.Commitments),
             BudgetAmount("Амьжиргааны зардал", plan.LivingCosts),
             BudgetAmount("Цалин хүртэлх нөөц", plan.Buffer),
         }.OfType<string>());

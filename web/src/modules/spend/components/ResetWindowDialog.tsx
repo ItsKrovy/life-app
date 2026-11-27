@@ -83,12 +83,12 @@ export function ResetWindowDialog({
   function continueKeep() {
     const n = Number(keepDraft.replace(/,/g, ''))
     if (!Number.isFinite(n) || n <= 0) {
-      setKeepError('Enter how much to still have on payday')
+      setKeepError('Төлбөрийн өдөр хэр их үлдээхийг оруулна уу')
       return
     }
     if (previewZero && n >= previewZero.cashNow) {
       setKeepError(
-        `Leave some of the ${formatMoney(previewZero.cashNow, currency)} to split until the end date`,
+        `Зарим зүйлийг үлдээгээрэй ${formatMoney(previewZero.cashNow, currency)} төгсгөл хүртэл хуваахаар`,
       )
       return
     }
@@ -97,14 +97,14 @@ export function ResetWindowDialog({
     setStep('confirm')
   }
 
-  const endLabel = format(parseISO(`${preview.endDate}T12:00:00`), 'MMM d')
+  const endLabel = format(parseISO(`${preview.endDate}T12:00:00`), "M-'р' 'сарын' d")
 
   return createPortal(
     <div className="spend-module cycle-dialog-root">
       <button
         type="button"
         className="cycle-dialog-backdrop"
-        aria-label="Cancel"
+        aria-label="Цуцлах"
         disabled={pending}
         onClick={() => {
           if (!pending) onCancel()
@@ -118,12 +118,12 @@ export function ResetWindowDialog({
         tabIndex={-1}
         className="cycle-dialog"
       >
-        <p className="eyebrow">Reset window</p>
+        <p className="eyebrow">Цонхныг буцаан тогтооно</p>
         <h2 id={titleId}>
-          {step === 'keep' ? 'Payday keep' : 'Reset from remaining?'}
+          {step === 'keep' ? 'Төлбөрийн өдөр хадгалах' : 'үлдсэнээс сэргээх үү?'}
         </h2>
         <p className="muted cycle-dialog-step">
-          {step === 'keep' ? '1 of 2' : '2 of 2'}
+          {step === 'keep' ? '2-ийн 1' : '2-ийн 2'}
         </p>
 
         {step === 'keep' && (
@@ -132,19 +132,17 @@ export function ResetWindowDialog({
               <Wallet size={22} />
             </div>
             <p className="cycle-dialog-question">
-              You have{' '}
-              <strong>{formatMoney(preview.cashNow, currency)}</strong> left
-              in this cycle. Keep some of that for payday?
+              Та{' '}
+              <strong>{formatMoney(preview.cashNow, currency)}</strong> Энэ мөчлөгийн дотор үлдсэн. Үнийн цалингийн өдөр зарим хэсгийг хадгалах уу?
             </p>
             {currentKeep > 0 && keepAnswer !== true && (
               <p className="muted">
-                Currently holding {formatMoney(currentKeep, currency)} as
-                payday keep.
+                Одоогоор эзэмшиж байгаа {formatMoney(currentKeep, currency)} цалингийн өдрийн хадгаламжийн хувьд.
               </p>
             )}
             {keepAnswer === true ? (
               <>
-                <label htmlFor="reset-payday-keep">Keep on payday</label>
+                <label htmlFor="reset-payday-keep">Төлбөрийн өдөр хадгалах</label>
                 <input
                   id="reset-payday-keep"
                   type="number"
@@ -162,15 +160,15 @@ export function ResetWindowDialog({
                   <p className="form-error">{keepError}</p>
                 ) : preview.newDailyLimit > 0 ? (
                   <p className="form-hint">
-                    New daily limit would be{' '}
+                    Өдөр тутмын шинэ хязгаар нь:{' '}
                     <strong>
                       {formatMoney(preview.newDailyLimit, currency)}
                     </strong>
-                    /day through {endLabel}.
+                    / өдөр тутам {endLabel}.
                   </p>
                 ) : (
                   <p className="muted">
-                    That would leave nothing to split until {endLabel}.
+                    Энэ нь хэзээ ч хуваагдахгүй байх болно. {endLabel}.
                   </p>
                 )}
                 <div className="cycle-dialog-nav">
@@ -183,7 +181,7 @@ export function ResetWindowDialog({
                       setKeepError('')
                     }}
                   >
-                    Back
+                    Буцах
                   </button>
                   <button
                     type="button"
@@ -191,7 +189,7 @@ export function ResetWindowDialog({
                     disabled={pending}
                     onClick={continueKeep}
                   >
-                    Continue
+                    Үргэлжлүүлэх
                   </button>
                 </div>
               </>
@@ -203,7 +201,7 @@ export function ResetWindowDialog({
                   disabled={pending}
                   onClick={answerKeepNo}
                 >
-                  No
+                  Үгүй
                 </button>
                 <button
                   type="button"
@@ -211,7 +209,7 @@ export function ResetWindowDialog({
                   disabled={pending}
                   onClick={answerKeepYes}
                 >
-                  Yes
+                  Тийм
                 </button>
               </div>
             )}
@@ -224,37 +222,36 @@ export function ResetWindowDialog({
               <RotateCcw size={22} />
             </div>
             <p className="cycle-dialog-question">
-              Start today as the window. New daily limit{' '}
+              Өнөөдөр цонхны хувьд эхлээрэй. Шинэ өдрийн хязгаарлалт{' '}
               <strong>{formatMoney(preview.newDailyLimit, currency)}</strong>
-              /day through {endLabel}.
+              / өдөр тутам {endLabel}.
             </p>
             <ul className="cycle-dialog-breakdown">
               <li>
-                <span>Cash left now</span>
+                <span>Одоо бэлэн мөнгө үлдсэн</span>
                 <span>{formatMoney(preview.cashNow, currency)}</span>
               </li>
               {preview.newKeep > 0 && (
                 <li>
-                  <span>Payday keep</span>
+                  <span>Төлбөрийн өдөр хадгалах</span>
                   <span>−{formatMoney(preview.newKeep, currency)}</span>
                 </li>
               )}
               <li>
-                <span>Split over {pluralDays(preview.daysLeft)}</span>
+                <span>Бэлэгдэх {pluralDays(preview.daysLeft)}</span>
                 <span>{formatMoney(preview.newPot, currency)}</span>
               </li>
               <li className="total">
-                <span>New daily limit</span>
+                <span>Өдөр тутмын шинэ хязгаар</span>
                 <span>{formatMoney(preview.newDailyLimit, currency)}/day</span>
               </li>
             </ul>
             <p className="muted">
-              Recovery days clear
+              Амралтын өдрүүд тодорхой байна
               {preview.recoveryDays > 0
-                ? ` (${pluralDays(preview.recoveryDays)} flagged now)`
+                ? ` (${pluralDays(preview.recoveryDays)} одоо тэмдэглэгдсэн)`
                 : ''}
-              . Past spend stays in history but will not count against leftover
-              or the new limit. This does not start a new cycle.
+              . Өнгөрсөн зарцуулалт түүхэнд үлддэг боловч үлдэгдэл эсвэл шинэ хязгаартай харьцуулахад тооцогдохгүй. Энэ нь шинэ тойрог эхлүүлэхгүй.
             </p>
             <div className="cycle-dialog-choice">
               <button
@@ -263,7 +260,7 @@ export function ResetWindowDialog({
                 disabled={pending}
                 onClick={onCancel}
               >
-                No
+                Үгүй
               </button>
               <button
                 type="button"
@@ -271,7 +268,7 @@ export function ResetWindowDialog({
                 disabled={pending || preview.newDailyLimit <= 0}
                 onClick={() => onConfirm(preview.newKeep)}
               >
-                {pending ? 'Resetting…' : 'Yes, reset'}
+                {pending ? 'Санах…' : 'Тийм ээ, сэргээх'}
               </button>
             </div>
             <div className="cycle-dialog-nav">
@@ -281,7 +278,7 @@ export function ResetWindowDialog({
                 disabled={pending}
                 onClick={() => setStep('keep')}
               >
-                Back
+                Буцах
               </button>
             </div>
           </>

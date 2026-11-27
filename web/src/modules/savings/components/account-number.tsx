@@ -54,7 +54,7 @@ export function CopyAccountNumber({
     setFailedCopy(null);
     const ok = await copyAccountNumber(value);
     if (ok) {
-      toast.success("Account number copied to clipboard", { id: "copy-savings-account" });
+      toast.success("Хадгаламж товчоонд хуулбарласан дансны дугаар", { id: "copy-savings-account" });
     } else {
       setFailedCopy(value);
     }
@@ -79,7 +79,7 @@ export function CopyAccountNumber({
         <div className="min-w-0 flex-1">
           {!compact && (
             <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
-              Account number
+              Санах дугаар
             </p>
           )}
           <p className="truncate font-mono text-sm font-medium tabular-nums tracking-wide text-foreground select-text">
@@ -96,11 +96,11 @@ export function CopyAccountNumber({
         onMouseDown={stopNav}
       >
         <Copy className="h-3.5 w-3.5" />
-        Copy
+        Хуулах
       </Button>
       {failedCopy === value && (
         <p role="alert" className="basis-full text-xs text-destructive">
-          Clipboard access failed. Select the account number to copy it manually.
+          Клипборд руу нэвтрэх боломжгүй болсон. Гаргаар хуулбарлахын тулд дансны дугаарыг сонгоно уу.
         </p>
       )}
     </div>

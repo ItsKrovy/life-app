@@ -7,9 +7,9 @@ import { ModuleDataBoundary } from "@/components/shell/module-data-boundary";
 export function FinanceCard() {
   return <article className="v2-module-card module-finance">
     <Link to="/$module" params={{ module: "finance" }} className="v2-module-top">
-      <span className="v2-module-icon"><Wallet size={23} /></span><h3>Your money, at a glance</h3><ArrowUpRight size={19} />
+      <span className="v2-module-icon"><Wallet size={23} /></span><h3>Таны мөнгө, нэг харахад</h3><ArrowUpRight size={19} />
     </Link>
-    <p>Spending, savings, and bills at a glance.</p>
+    <p>Зардлууд, хадгаламж, төлбөрүүд нэг хараар.</p>
     <div className="finance-overview">
       {([["spend", "TODAY’S SPENDING", SpendWidget], ["savings", "SAVINGS", SavingsWidget], ["subscriptions", "UPCOMING BILLS", SubscriptionsWidget]] as const).map(([id, label, Widget]) =>
         <section key={id} className="v2-widget">

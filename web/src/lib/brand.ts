@@ -1,1 +1,1 @@
-export const APP_NAME = "Life — Your personal space";
+export const APP_NAME = "Life — Таны хувийн орон зай";

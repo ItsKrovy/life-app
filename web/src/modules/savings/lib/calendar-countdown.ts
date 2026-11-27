@@ -131,15 +131,10 @@ export function calculateCalendarCountdown(
 
 export function formatCalendarDuration(duration: CalendarDuration): string {
   const units = [
-    [duration.years, "year"],
-    [duration.months, "month"],
-    [duration.days, "day"],
+    [duration.years, "жил"],
+    [duration.months, "сар"],
+    [duration.days, "хоног"],
   ] as const;
-  const values = units
-    .filter(([value]) => value > 0)
-    .map(([value, unit]) => `${value} ${unit}${value === 1 ? "" : "s"}`);
-  if (values.length === 0) return "0 days";
-  if (values.length === 1) return values[0];
-  if (values.length === 2) return `${values[0]} and ${values[1]}`;
-  return `${values[0]}, ${values[1]}, and ${values[2]}`;
+  return units.filter(([value]) => value > 0)
+    .map(([value, unit]) => `${value} ${unit}`).join(" ") || "0 хоног";
 }

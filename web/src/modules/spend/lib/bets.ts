@@ -8,10 +8,10 @@ export function canFlagBet(e: Expense): boolean {
 }
 
 export function setBet(data: AppData, id: string, odds: number, status: 'pending' | 'won' | 'lost', now = new Date()): AppData {
-  if (!Number.isFinite(odds) || odds <= 1) throw new Error('Enter decimal odds greater than 1, such as 1.61.')
+  if (!Number.isFinite(odds) || odds <= 1) throw new Error('1.61 гэх мэт 1-ээс их арваннэгдүгээр тооны магадлалыг оруулна уу.')
   const existing = lifetimeExpenses(data).find((e) => e.id === id)
-  if (!existing || !canFlagBet(existing)) throw new Error('This expense cannot be flagged as a bet.')
-  if (!Number.isFinite(existing.amount * odds)) throw new Error('The expected return is too large.')
+  if (!existing || !canFlagBet(existing)) throw new Error('Энэ зардлыг бооцоо гэж тэмдэглэж болохгүй.')
+  if (!Number.isFinite(existing.amount * odds)) throw new Error('Бодлогын өгөөж хэт их байна.')
   const patch = (e: Expense): Expense => e.id === id
     ? { ...e, bet: { odds, status, updatedAt: now.toISOString() } } : e
   return { ...data, expenses: data.expenses.map(patch),

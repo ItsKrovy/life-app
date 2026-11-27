@@ -17,8 +17,8 @@ export function ForeseeSlider({ points, value, onChange }: Props) {
   return (
     <div className="foresee-slider">
       <div className="foresee-slider-label">
-        <span>Foresee days</span>
-        <strong>{point.day === 1 ? "Today" : point.label}</strong>
+        <span>Өдрийг урьдчилан таамаглах</span>
+        <strong>{point.day === 1 ? "Өнөөдөр" : point.label}</strong>
       </div>
       <Slider
         min={1}
@@ -29,7 +29,7 @@ export function ForeseeSlider({ points, value, onChange }: Props) {
           const next = value[0];
           if (typeof next === "number") onChange(next);
         }}
-        aria-label="Foresee day"
+        aria-label="Өдрийг урьдчилан таамаглах"
       />
     </div>
   );

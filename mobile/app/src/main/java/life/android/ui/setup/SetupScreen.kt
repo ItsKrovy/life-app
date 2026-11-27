@@ -99,7 +99,7 @@ fun SetupScreen(
             Image(
                 // Launcher mipmaps resolve to adaptive-icon XML, which painterResource cannot load.
                 painter = painterResource(R.drawable.brand_photo),
-                contentDescription = "My Personal Space logo",
+                contentDescription = "Миний хувийн орон зайн лого",
                 modifier = Modifier
                     .size(92.dp)
                     .clip(RoundedCornerShape(24.dp))
@@ -108,7 +108,7 @@ fun SetupScreen(
             )
             Spacer(Modifier.height(20.dp))
             Text(
-                "My Personal Space",
+                "Миний хувийн орон зай",
                 color = colors.text,
                 fontSize = 28.sp,
                 fontWeight = FontWeight.Bold,
@@ -117,14 +117,14 @@ fun SetupScreen(
             )
             Spacer(Modifier.height(6.dp))
             Text(
-                "Personal hub — spend & compound savings",
+                "Зарлага, нийлмэл хүүтэй хадгаламжийн бүртгэл",
                 color = colors.muted,
                 fontSize = 14.sp,
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(32.dp))
             Text(
-                "Paste the mobile secret once. It is stored in EncryptedSharedPreferences and sent as x-mobile-secret — never logged, never shipped in the APK.",
+                "Гар утасны нууцыг нэг удаа хавсаргана. Энэ нь EncryptedSharedPreferences-д хадгалагдаж, x-mobile-secret-ээр илгээгддэг - хэзээ ч бүртгэгдээгүй, хэзээ ч APK-д илгээгдээгүй.",
                 color = colors.soft,
                 fontSize = 13.sp,
                 lineHeight = 18.sp,
@@ -133,21 +133,21 @@ fun SetupScreen(
             )
             Spacer(Modifier.height(22.dp))
             if (server != DEFAULT_BASE_URL) {
-                Muted("Server: $server")
+                Muted("Сервер: ${server}")
                 OutlinedButton(
                     enabled = !unlocking,
                     onClick = {
                         onUseProduction()
                         server = DEFAULT_BASE_URL
                     },
-                ) { Text("Use production server") }
+                ) { Text("Үндсэн сервер ашиглах") }
                 Spacer(Modifier.height(12.dp))
             }
             OutlinedTextField(
                 value = secret,
                 onValueChange = { secret = it },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("Mobile secret") },
+                label = { Text("Гар утасны нууц түлхүүр") },
                 placeholder = { Text("MOBILE_SECRET") },
                 singleLine = true,
                 enabled = !unlocking,
@@ -206,11 +206,11 @@ fun SetupScreen(
                         strokeWidth = 2.dp,
                     )
                 } else {
-                    Text("Unlock", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                    Text("Нээх", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
                 }
             }
             Spacer(Modifier.height(28.dp))
-            Muted("Transactions are recorded from bank SMS; you can also log spending on the web hub. The app only relays SMS if you opt in in Settings.")
+            Muted("Арилжааг банкны SMS-аас бүртгэдэг; мөн та вэб төв дээр зарцуулсан зардлыг бүртгэж болно. Хэрэв та тохируулга дээр нэвтрэх бол зөвхөн SMS-ийг дамжуулдаг.")
         }
     }
 }

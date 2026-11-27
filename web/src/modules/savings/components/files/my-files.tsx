@@ -63,7 +63,7 @@ export function MyFiles({ state, chartElementId = "projection-chart" }: Props) {
       const status = await getBlobStatus();
       if (!status.connected) {
         setFiles([]);
-        setListError(status.error ?? "Cloud not connected");
+        setListError(status.error ?? "Үүл холбогдсонгүй");
         return;
       }
       setListError(null);
@@ -95,7 +95,7 @@ export function MyFiles({ state, chartElementId = "projection-chart" }: Props) {
       data.set("filename", filename);
       const result = await uploadBlobFile({ data }).catch(() => null);
       if (result?.ok) {
-        toast.success(`${format} saved to cloud`);
+        toast.success(`${format} файлыг үүлэн санд хадгаллаа`);
         refresh();
         return;
       }
@@ -103,9 +103,9 @@ export function MyFiles({ state, chartElementId = "projection-chart" }: Props) {
 
     downloadBlob(blob, filename);
     if (blobReady) {
-      toast.warning(`Cloud save failed. ${format} download started.`);
+      toast.warning(`Үүлэн санд хадгалж чадсангүй. ${format} файлыг татаж эхэллээ.`);
     } else {
-      toast.success(`${format} download started`);
+      toast.success(`${format} файлыг татаж эхэллээ`);
     }
   }
 
@@ -113,7 +113,7 @@ export function MyFiles({ state, chartElementId = "projection-chart" }: Props) {
     setExportError(null);
     const el = document.getElementById(chartElementId);
     if (!el) {
-      setExportError("The projection chart is unavailable. Open Overview and try again.");
+      setExportError("Проекцийн диаграммыг ашиглах боломжгүй байна. Нийт үзлэгийг нээж дахин туршаарай.");
       return;
     }
     startTransition(async () => {
@@ -131,7 +131,7 @@ export function MyFiles({ state, chartElementId = "projection-chart" }: Props) {
 
         await saveExportFile(blob, filename, "PNG");
       } catch {
-        setExportError("Couldn’t export the PNG. Try again.");
+        setExportError("PNG-ийг экспортлож чадаагүй. Дахин туршаарай.");
       }
     });
   };
@@ -142,51 +142,67 @@ export function MyFiles({ state, chartElementId = "projection-chart" }: Props) {
       try {
         const age = settings.targetRetirementAge;
         const filename = `projection-${new Date().toISOString().slice(0, 10)}-age${age}.pdf`;
-        const doc = new jsPDF({ unit: "pt", format: "a4" });
+        const doc = new jsPDF({ unit: "pt", format: "a4", putOnlyUsedFonts: true });
+        const font = await fetch("/fonts/life-report.ttf");
+        if (!font.ok) throw new Error("PDF-ийн үсгийн фонтыг ачаалж чадсангүй.");
+        const bytes = new Uint8Array(await font.arrayBuffer());
+        let binary = "";
+        for (const byte of bytes) binary += String.fromCharCode(byte);
+        doc.addFileToVFS("LifeReport.ttf", btoa(binary));
+        doc.addFont("LifeReport.ttf", "LifeReport", "normal");
+        doc.setFont("LifeReport");
+
         const margin = 48;
+        const width = doc.internal.pageSize.getWidth() - 2 * margin;
+        const bottom = doc.internal.pageSize.getHeight() - margin;
         let y = margin;
 
         doc.setFontSize(18);
         doc.setTextColor(16, 185, 129);
-        doc.text("Compound Savings Projection", margin, y);
+        doc.text("Нийлмэл хүүтэй хадгаламжийн тооцоо", margin, y);
         y += 28;
 
         doc.setFontSize(11);
         doc.setTextColor(40, 40, 40);
         const lines = [
-          `Generated: ${new Date().toLocaleString()}`,
-          `Current balance: ${formatMNT(settings.balance)}`,
-          `Product: ${settings.productName} · ${settings.termMonths}-month term`,
+          `Гаргасан огноо: ${new Date().toLocaleString("mn-MN")}`,
+          `Одоогийн үлдэгдэл: ${formatMNT(settings.balance)}`,
+          `Бүтээгдэхүүн: ${settings.productName} · ${settings.termMonths} сарын хугацаатай`,
           settings.accountNumber.trim()
-            ? `Account: ${settings.accountNumber.trim()}`
+            ? `Данс: ${settings.accountNumber.trim()}`
             : null,
-          `Rate: ${settings.monthlyRate}% / mo · ${settings.annualRate}% nominal · ${settings.effectiveAnnualRate}% effective · Tax: ${settings.taxRate}%`,
-          `Birthday: ${settings.birthday} · Target age: ${age}`,
+          `Хүү: сард ${settings.monthlyRate}% · жилийн ${settings.annualRate}% · бодит ${settings.effectiveAnnualRate}% · татвар ${settings.taxRate}%`,
+          `Төрсөн огноо: ${settings.birthday} · Зорилтот нас: ${age}`,
           settings.monthlyRate > 0
-            ? `This term payout: ${formatMNT(baseProjection.termPayout ?? 0)}`
+            ? `Энэ хугацааны хүүгийн орлого: ${formatMNT(baseProjection.termPayout ?? 0)}`
             : settings.termMonths > 0
-              ? `This term payout: ${formatMNT(baseProjection.termPayout ?? 0)}`
-              : `Daily interest: ${formatMNT(baseProjection.dailyInterestNow)}`,
-          `Accrued this month (gross): ${interestAccrual.grossAccrued == null ? "unknown" : formatMNT(interestAccrual.grossAccrued)}`,
-          `Estimated tax: ${interestAccrual.estimatedTax == null ? "unknown" : formatMNT(interestAccrual.estimatedTax)}`,
-          `Accrued this month (net estimate): ${interestAccrual.netAccrued == null ? "unknown" : formatMNT(interestAccrual.netAccrued)}`,
-          `Projected month-end payout: ${interestAccrual.projectedNet == null ? "unknown" : formatMNT(interestAccrual.projectedNet)}`,
-          `Projected at ${age}: ${formatMNT(baseProjection.finalBalance)}`,
-          `Total interest: ${formatMNT(baseProjection.totalInterest)}`,
-          `Total contributions: ${formatMNT(baseProjection.totalContributions)}`,
+              ? `Энэ хугацааны хүүгийн орлого: ${formatMNT(baseProjection.termPayout ?? 0)}`
+              : `Өдрийн хүү: ${formatMNT(baseProjection.dailyInterestNow)}`,
+          `Энэ сарын нийт хуримтлагдсан хүү: ${interestAccrual.grossAccrued == null ? "тодорхойгүй" : formatMNT(interestAccrual.grossAccrued)}`,
+          `Тооцоолсон татвар: ${interestAccrual.estimatedTax == null ? "тодорхойгүй" : formatMNT(interestAccrual.estimatedTax)}`,
+          `Энэ сарын цэвэр хүүгийн тооцоо: ${interestAccrual.netAccrued == null ? "тодорхойгүй" : formatMNT(interestAccrual.netAccrued)}`,
+          `Сарын эцэст авах хүүгийн тооцоо: ${interestAccrual.projectedNet == null ? "тодорхойгүй" : formatMNT(interestAccrual.projectedNet)}`,
+          `${age} насны үлдэгдлийн тооцоо: ${formatMNT(baseProjection.finalBalance)}`,
+          `Нийт хүү: ${formatMNT(baseProjection.totalInterest)}`,
+          `Нэмж хийсэн нийт орлого: ${formatMNT(baseProjection.totalContributions)}`,
           settings.monthlyContribution > 0
-            ? `Monthly contribution: ${formatMNT(settings.monthlyContribution)}${
+            ? `Сар бүр нэмж хийх дүн: ${formatMNT(settings.monthlyContribution)}${
                 settings.contributionEndDate
-                  ? ` until ${settings.contributionEndDate}`
+                  ? ` · ${settings.contributionEndDate} хүртэл`
                   : ""
               }`
             : null,
-          `Foresee at ${age}: ${formatMNT(foreseeProjection.finalBalance)}`,
+          `Өөр хувилбараар ${age} насанд: ${formatMNT(foreseeProjection.finalBalance)}`,
         ].filter(Boolean) as string[];
 
         for (const line of lines) {
-          doc.text(line, margin, y);
-          y += 18;
+          const wrapped = doc.splitTextToSize(line, width) as string[];
+          if (y + wrapped.length * 18 > bottom) {
+            doc.addPage();
+            y = margin;
+          }
+          doc.text(wrapped, margin, y);
+          y += wrapped.length * 18;
         }
 
         const el = document.getElementById(chartElementId);
@@ -198,7 +214,11 @@ export function MyFiles({ state, chartElementId = "projection-chart" }: Props) {
               pixelRatio: 1.5,
             });
             y += 12;
-            doc.addImage(dataUrl, "PNG", margin, y, 500, 220);
+            if (y + 220 > bottom) {
+              doc.addPage();
+              y = margin;
+            }
+            doc.addImage(dataUrl, "PNG", margin, y, width, 220);
           } catch {
             // skip chart image
           }
@@ -208,7 +228,7 @@ export function MyFiles({ state, chartElementId = "projection-chart" }: Props) {
 
         await saveExportFile(pdfBlob, filename, "PDF");
       } catch {
-        setExportError("Couldn’t export the PDF. Try again.");
+        setExportError("PDF-ийг экспортлож чадаагүй. Дахин туршаарай.");
       }
     });
   };
@@ -232,7 +252,7 @@ export function MyFiles({ state, chartElementId = "projection-chart" }: Props) {
         if (blobReady) {
           const result = await uploadJsonSnapshot({ data: { name, payload } }).catch(() => null);
           if (result?.ok) {
-            toast.success("Snapshot saved to cloud");
+            toast.success("Үүлд хадгалагдсан цутгал зураг");
             refresh();
             return;
           }
@@ -241,12 +261,12 @@ export function MyFiles({ state, chartElementId = "projection-chart" }: Props) {
         const local = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
         downloadBlob(local, name);
         if (blobReady) {
-          toast.warning("Cloud save failed. Snapshot download started.");
+          toast.warning("Үүлэн санд хадгалж чадсангүй. Нөөц файлыг татаж эхэллээ.");
         } else {
-          toast.success("Snapshot download started");
+          toast.success("Зураг авалтын тасалбар эхэллээ");
         }
       } catch {
-        setExportError("Couldn’t save the snapshot. Try again.");
+        setExportError("Зураг авалтыг хадгалж чадаагүй. Дахин туршаарай.");
       }
     });
   };
@@ -255,7 +275,7 @@ export function MyFiles({ state, chartElementId = "projection-chart" }: Props) {
     setStatementResult(null);
     startTransition(async () => {
       if (!blobReady) {
-        setStatementResult({ ok: false, message: "Cloud storage is unavailable. Reconnect and try the upload again." });
+        setStatementResult({ ok: false, message: "Сүлд хадгаламж ашиглагдахгүй байна. Сүлжээг дахин холбож, дахин татаж авахыг туршаарай." });
         return;
       }
       const fd = new FormData();
@@ -265,10 +285,10 @@ export function MyFiles({ state, chartElementId = "projection-chart" }: Props) {
       fd.set("filename", safe);
       const up = await uploadBlobFile({ data: fd }).catch(() => null);
       if (up?.ok) {
-        setStatementResult({ ok: true, message: `Uploaded ${up.blob.pathname}` });
+        setStatementResult({ ok: true, message: `Тавигдсан ${up.blob.pathname}` });
         refresh();
       } else {
-        setStatementResult({ ok: false, message: up?.error ?? "Couldn’t upload the statement. Try again." });
+        setStatementResult({ ok: false, message: up?.error ?? "Захиалгыг татаж чадахгүй байна. Дахин туршаарай." });
       }
     });
   };
@@ -278,18 +298,18 @@ export function MyFiles({ state, chartElementId = "projection-chart" }: Props) {
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-foreground text-base font-semibold">
           <FolderOpen className="h-4 w-4 text-muted-foreground" />
-          My Files & Export
+          Миний файлууд болон экспортын систем
         </CardTitle>
         <div className="flex flex-wrap items-center gap-2 text-xs">
           {blobReady ? (
             <span className="inline-flex items-center gap-1.5 text-emerald-400">
               <Cloud className="h-3.5 w-3.5" />
-              {storageInfo.status === "cached" ? "Using saved data — exports will try the cloud" : "Cloud connected — exports go online first"}
+              {storageInfo.status === "cached" ? "Хадгалсан өгөгдлийг ашиглаж байна. Экспортыг үүлэн санд хадгалахыг оролдоно." : "Үүлэн сантай холбогдсон. Экспортыг эхлээд үүлэн санд хадгална."}
             </span>
           ) : (
             <span className="inline-flex items-center gap-1.5 text-amber-400">
               <CloudOff className="h-3.5 w-3.5" />
-              Cloud not connected — local download fallback only
+              Үүлэн сантай холбогдоогүй. Экспортыг энэ төхөөрөмжид татна.
             </span>
           )}
         </div>
@@ -301,15 +321,15 @@ export function MyFiles({ state, chartElementId = "projection-chart" }: Props) {
         <div className="flex flex-wrap gap-2">
           <Button size="sm" variant="secondary" onClick={exportPng} disabled={pending}>
             {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImageIcon className="h-4 w-4" />}
-            Export PNG
+            Экспортын PNG
           </Button>
           <Button size="sm" variant="secondary" onClick={exportPdf} disabled={pending}>
             <FileDown className="h-4 w-4" />
-            Export PDF
+            PDF экспортлох
           </Button>
           <Button size="sm" variant="secondary" onClick={saveSnapshot} disabled={pending}>
             <FileJson className="h-4 w-4" />
-            Save snapshot
+            Зургийг хадгалах
           </Button>
           <Button
             size="sm"
@@ -318,7 +338,7 @@ export function MyFiles({ state, chartElementId = "projection-chart" }: Props) {
             disabled={pending || !blobReady}
           >
             <Upload className="h-4 w-4" />
-            Upload statement
+            Татаж авах мэдэгдэл
           </Button>
           <input
             ref={fileInputRef}
@@ -341,18 +361,18 @@ export function MyFiles({ state, chartElementId = "projection-chart" }: Props) {
         )}
 
         <div>
-          <p className="text-xs font-medium text-muted-foreground mb-2">Stored files</p>
+          <p className="text-xs font-medium text-muted-foreground mb-2">Санах файлууд</p>
           {!blobReady && (
             <p className="text-xs text-muted-foreground border border-dashed border-border rounded-xl p-4 text-center">
-              Cloud storage offline. Set{" "}
-              <code className="text-foreground">DATABASE_URL</code> in{" "}
-              <code className="text-foreground">.env</code> and restart{" "}
+              Үүлэнгийн хадгаламж офлайн. Тодорхойлолт{" "}
+              <code className="text-foreground">DATABASE_URL</code> дотор{" "}
+              <code className="text-foreground">.env</code> болон дахин эхлүүлнэ{" "}
               <code className="text-foreground">npm run dev</code>.
               {blobError ? ` (${blobError})` : ""}
             </p>
           )}
           {blobReady && files.length === 0 && (
-            <p className="text-xs text-muted-foreground">No uploads yet.</p>
+            <p className="text-xs text-muted-foreground">Одоог хүртэл ямар ч татаж аваагүй.</p>
           )}
           <ul className="space-y-2">
             {files.map((f) => (
@@ -374,11 +394,11 @@ export function MyFiles({ state, chartElementId = "projection-chart" }: Props) {
                       target="_blank"
                       rel="noreferrer"
                     >
-                      Open
+                      Нээх
                     </a>
                   </Button>
                   <Button size="sm" variant="ghost" asChild>
-                    <a href={blobDownloadHref(f.url, false)}>Download</a>
+                    <a href={blobDownloadHref(f.url, false)}>Татах</a>
                   </Button>
                   <Button
                     size="icon"

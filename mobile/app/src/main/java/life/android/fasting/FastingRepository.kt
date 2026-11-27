@@ -113,7 +113,7 @@ class FastingRepository(
         withContext(Dispatchers.IO) {
             try {
                 val secret =
-                    secrets.get() ?: return@withContext FastingResult(error = "Sign in again.")
+                    secrets.get() ?: return@withContext FastingResult(error = "Дахиад нэвтрээрэй.")
                 val req =
                     Request.Builder()
                         .url(prefs.baseUrl.trimEnd('/') + "/api/kotlin?module=fasting")
@@ -123,7 +123,7 @@ class FastingRepository(
                         .build()
                 client.newCall(req).execute().use { response ->
                     if (response.code == 401 || response.code == 403)
-                        FastingResult(error = "Sign in again.")
+                        FastingResult(error = "Дахиад нэвтрээрэй.")
                     else if (response.code == 404 || response.code == 405)
                         FastingResult(error = "Update the Life backend to enable Fasting.")
                     else {
@@ -141,7 +141,7 @@ class FastingRepository(
                 throw e
             } catch (_: Exception) {
                 FastingResult(
-                    error = "Offline · recorded changes stay on this device. Retry when connected."
+                    error = "Офлайн · бүртгэгдсэн өөрчлөлтүүд энэ төхөөрөмж дээр үлдэнэ. Холбогдсоны дараа дахин туршаарай."
                 )
             }
         }
@@ -209,7 +209,7 @@ class FastingRepository(
                         if (!read.ok || read.version == null) {
                             mutable.value =
                                 mutable.value.copy(
-                                    error = read.error ?: "Update the backend before starting."
+                                    error = read.error ?: "Эхлэхийн өмнө бэкендийг шинэчлээрэй."
                                 )
                             return
                         }
@@ -280,7 +280,7 @@ class FastingRepository(
             val id = change["id"]?.jsonPrimitive?.content
             if (action == "start") {
                 if (data.active() != null) {
-                    mutable.value = mutable.value.copy(error = "A fast is already active.")
+                    mutable.value = mutable.value.copy(error = "Удахгүй аль хэдийн идэвхтэй байна.")
                     return@withLock
                 }
                 val s =
@@ -330,14 +330,14 @@ class FastingRepository(
                     op[key]?.jsonPrimitive?.content?.let { value ->
                         when (key) {
                             "plannedDurationSeconds" ->
-                                "Goal: " + fastingPlanLabel(value.toLongOrNull())
-                            "startedAt" -> "Start: $value"
-                            "endedAt" -> "Ending: $value"
-                            else -> "Note: $value"
+                                "Зорилго: " + fastingPlanLabel(value.toLongOrNull())
+                            "startedAt" -> "Эхлэл: ${value}"
+                            "endedAt" -> "Төгсгөл: ${value}"
+                            else -> "тэмдэглэл: ${value}"
                         }
                     }
                 }
-            (listOf("Your $action draft") + values).joinToString(" · ")
+            (listOf("Таны ${action} төсөл") + values).joinToString(" · ")
         }
 
     suspend fun keepMyChanges() =

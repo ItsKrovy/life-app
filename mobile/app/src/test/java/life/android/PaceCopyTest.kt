@@ -22,12 +22,12 @@ class PaceCopyTest {
     @Test
     fun recoveryUsesCyclePlanAndOneWindow() {
         val copy = Copy.paceBanner(snapshot())
-        assertTrue(copy.title.contains("₮94,824/day"))
-        assertTrue(copy.title.contains("2 days at ₮0"))
-        assertTrue(copy.sub.contains("20 days"))
-        assertTrue(copy.sub.contains("₮86,882/day plan"))
-        assertFalse(copy.sub.contains("23 days"))
-        assertFalse(copy.title.contains("14 days"))
+        assertTrue(copy.title.contains("₮94,824/өдөр"))
+        assertTrue(copy.title.contains("2 хоног ₮0"))
+        assertTrue(copy.sub.contains("20 хоног"))
+        assertTrue(copy.sub.contains("₮86,882/өдрийн төсвөөс"))
+        assertFalse(copy.sub.contains("23 хоног"))
+        assertFalse(copy.title.contains("14 хоног"))
     }
 
     @Test
@@ -39,13 +39,13 @@ class PaceCopyTest {
             leftover = buffer.copy(daysElapsed = 21, expected = buffer.dailyPlan * 21),
             survival = snap.survival.copy(daysLeft = 7),
         )
-        assertTrue(Copy.paceBanner(tomorrow).title.contains("1 day at ₮0"))
+        assertTrue(Copy.paceBanner(tomorrow).title.contains("1 хоног ₮0"))
     }
 
     @Test
     fun recoveryBeyondWindowIsExplicit() {
         val snap = snapshot()
-        assertTrue(Copy.paceBanner(snap.copy(survival = snap.survival.copy(daysLeft = 2))).sub.contains("extends beyond"))
+        assertTrue(Copy.paceBanner(snap.copy(survival = snap.survival.copy(daysLeft = 2))).sub.contains("мөчлөгөөс хэтэрнэ"))
     }
 
     @Test
@@ -56,13 +56,13 @@ class PaceCopyTest {
             survival = Survival(status = "active", daysLeft = 11, remaining = 64000.0),
         )
         val copy = Copy.paceBanner(snap)
-        assertTrue(copy.title.contains("10 days at ₮0"))
-        assertTrue(copy.sub.contains("Cash is ₮610,065 short"))
-        assertTrue(copy.sub.contains("waiting does not add money"))
-        assertFalse(copy.title.contains("5 days"))
+        assertTrue(copy.title.contains("10 хоног ₮0"))
+        assertTrue(copy.sub.contains("₮610,065 дутуу"))
+        assertTrue(copy.sub.contains("Хүлээснээр үлдэгдэл нэмэгдэхгүй"))
+        assertFalse(copy.title.contains("5 хоног"))
         val buffer = snap.leftover!!
         val tomorrow = snap.copy(leftover = buffer.copy(daysElapsed = 23, expected = buffer.dailyPlan * 23, cashDeficit = buffer.cashDeficit - buffer.dailyPlan))
-        assertTrue(Copy.paceBanner(tomorrow).title.contains("9 days at ₮0"))
+        assertTrue(Copy.paceBanner(tomorrow).title.contains("9 хоног ₮0"))
     }
 
     @Test
@@ -72,7 +72,7 @@ class PaceCopyTest {
             leftover = Leftover(0.0, 1482943.0, 100000.0, 22, 67406.5, cashDeficit = 610065.0),
             survival = Survival(status = "active", daysLeft = 11, remaining = 64000.0),
         )
-        assertTrue(Copy.paceBanner(snap).title.contains("10 days at ₮0"))
-        assertFalse(Copy.paceBanner(snap).title.contains("quieter days"))
+        assertTrue(Copy.paceBanner(snap).title.contains("10 хоног ₮0"))
+        assertFalse(Copy.paceBanner(snap).title.contains("quieter хоног"))
     }
 }

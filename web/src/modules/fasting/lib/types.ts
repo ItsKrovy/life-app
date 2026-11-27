@@ -62,20 +62,20 @@ function requireValue(ok: unknown, message: string): asserts ok {
   if (!ok) throw new Error(message);
 }
 export function validateFasting(raw: unknown, now = Date.now()): FastingData {
-  requireValue(raw && typeof raw === "object", "Invalid fasting document.");
+  requireValue(raw && typeof raw === "object", "Саналгүй оройн бичиг баримт.");
   const d = raw as FastingData;
   requireValue(
     d.version === 1 &&
       instant(d.updatedAt) &&
       Array.isArray(d.sessions) &&
       d.sessions.length <= 2000,
-    "Unsupported fasting data.",
+    "Бэлчээрийн өгөгдлийг дэмжихгүй.",
   );
   const ids = new Set<string>();
   for (const s of d.sessions) {
     requireValue(
       s && id(s.id) && !ids.has(s.id),
-      "Invalid or duplicate session ID.",
+      "Санал ID хүчингүй эсвэл давтагдсан.",
     );
     ids.add(s.id);
     requireValue(
@@ -83,7 +83,7 @@ export function validateFasting(raw: unknown, now = Date.now()): FastingData {
         Date.parse(s.startedAt) <= now &&
         (s.plannedDurationSeconds === null ||
           duration(s.plannedDurationSeconds)),
-      "Choose a valid start in the past and a positive duration or Marathon.",
+      "Өнгөрсөн хугацаанд хүчин төгөлдөр эхлэл, эерэг хугацаа эсвэл Марафон сонгоно уу.",
     );
     requireValue(
       s.plannedDurationSeconds === null ||
@@ -92,36 +92,36 @@ export function validateFasting(raw: unknown, now = Date.now()): FastingData {
             Date.parse(s.startedAt) + s.plannedDurationSeconds * 1000,
           ).getTime(),
         ),
-      "Invalid planned end.",
+      "Зорилгосон төгсгөл хүчингүй.",
     );
     requireValue(
       s.endedAt === null ||
         (instant(s.endedAt) &&
           Date.parse(s.endedAt) > Date.parse(s.startedAt) &&
           Date.parse(s.endedAt) <= now),
-      "End must be after start and cannot be in the future.",
+      "Дуусах цаг нь эхлэх цагаас хойш байх ёстой. Ирээдүйн цаг оруулах боломжгүй.",
     );
     requireValue(
       instant(s.createdAt) &&
         instant(s.updatedAt) &&
         (s.deletedAt === null || instant(s.deletedAt)),
-      "Invalid session timestamps.",
+      "Сессийн хүчингүй хугацааны тамга.",
     );
-    requireValue(typeof s.startTimeZone === "string", "Choose a timezone.");
+    requireValue(typeof s.startTimeZone === "string", "Цагийн бүсийг сонгоно уу.");
     try {
       new Intl.DateTimeFormat("en", { timeZone: s.startTimeZone }).format();
     } catch {
-      throw new Error("Invalid timezone.");
+      throw new Error("Цагийн бүс хүчингүй болсон.");
     }
     requireValue(
       typeof s.note === "string" &&
         s.note.length <= 10000 &&
         typeof s.remindersMuted === "boolean",
-      "Invalid note or reminders.",
+      "Ашиглагдаагүй тэмдэглэл эсвэл сануулга.",
     );
     requireValue(
       Array.isArray(s.checkIns) && s.checkIns.length <= 2000,
-      "Too many check-ins.",
+      "Хэтэрхий олон бүртгэл.",
     );
     const checks = new Set<string>();
     for (const c of s.checkIns) {
@@ -133,19 +133,19 @@ export function validateFasting(raw: unknown, now = Date.now()): FastingData {
           Date.parse(c.at) >= Date.parse(s.startedAt) &&
           Date.parse(c.at) <= now &&
           (!s.endedAt || Date.parse(c.at) <= Date.parse(s.endedAt)),
-        "Invalid check-in time.",
+        "Санах хугацаа хүчингүй болсон.",
       );
       checks.add(c.id);
       for (const score of [c.hunger, c.energy])
         requireValue(
           score === undefined ||
             (Number.isInteger(score) && score >= 1 && score <= 5),
-          "Check-in scores must be from 1 to 5.",
+          "Бүртгэлийн оноо 1-ээс 5 хүртэл байх ёстой.",
         );
       requireValue(
         c.mood === undefined ||
           (typeof c.mood === "string" && c.mood.length <= 100),
-        "Invalid mood.",
+        "Боломжгүй сэтгэл хөдлөл.",
       );
     }
   }
@@ -154,13 +154,13 @@ export function validateFasting(raw: unknown, now = Date.now()): FastingData {
     .sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt));
   requireValue(
     live.filter((s) => !s.endedAt).length <= 1,
-    "A fast is already active. Open the existing session.",
+    "Мацаг аль хэдийн эхэлсэн байна. Одоогийн мацгийн бүртгэлээ нээнэ үү.",
   );
   for (let i = 1; i < live.length; i++)
     requireValue(
       live[i - 1].endedAt &&
         Date.parse(live[i - 1].endedAt!) <= Date.parse(live[i].startedAt),
-      "Sessions cannot overlap.",
+      "Сессүүд давхарч болохгүй.",
     );
   const p = d.settings;
   requireValue(
@@ -174,16 +174,16 @@ export function validateFasting(raw: unknown, now = Date.now()): FastingData {
       /^([01]\d|2[0-3]):[0-5]\d$/.test(p.quietStart) &&
       /^([01]\d|2[0-3]):[0-5]\d$/.test(p.quietEnd) &&
       (p.defaultDurationSeconds === null || duration(p.defaultDurationSeconds)),
-    "Invalid reminder settings.",
+    "Санах сануулга тохируулга хүчингүй болсон.",
   );
   requireValue(
     d.futureReminder === null ||
       (id(d.futureReminder.id) && instant(d.futureReminder.at)),
-    "Invalid planned reminder.",
+    "Зорилгосон сануулга хүчингүй болсон.",
   );
   requireValue(
     JSON.stringify(d).length < 850_000,
-    "Fasting history is too large. Export it before adding more sessions.",
+    "Өндөр хоолны түүх хэт том байна. Нэлээд сеанс нэмэхээс өмнө экспортлох.",
   );
   return d;
 }
@@ -220,7 +220,7 @@ export function applyFastingAction(
   at: string,
   now = Date.now(),
 ): FastingData {
-  requireValue(instant(at) && Date.parse(at) <= now, "Invalid action time.");
+  requireValue(instant(at) && Date.parse(at) <= now, "Ашиглалтын хүчингүй хугацаа.");
   const next: FastingData = structuredClone(previous);
   next.updatedAt = new Date(
     Math.max(Date.parse(at), Date.parse(previous.updatedAt) + 1),
@@ -228,7 +228,7 @@ export function applyFastingAction(
   if (change.action === "start") {
     requireValue(
       !next.sessions.some((s) => s.id === change.id),
-      "Session ID already exists.",
+      "Сессийн ID аль хэдийн бий.",
     );
     next.sessions.push({
       id: change.id,
@@ -250,10 +250,10 @@ export function applyFastingAction(
     const s = next.sessions.find((s) => s.id === change.id);
     requireValue(
       s && (!s.deletedAt || change.action === "restore"),
-      "Session is unavailable. Refresh first.",
+      "Сесс бэлэн биш байна. Эхлээд сэргээх.",
     );
     if (change.action === "end") {
-      requireValue(!s.endedAt, "This fast has already ended.");
+      requireValue(!s.endedAt, "Энэ орой аль хэдийн дууссан.");
       s.endedAt = change.endedAt;
       if (change.note !== undefined) s.note = change.note;
     } else if (change.action === "update") {
@@ -261,7 +261,7 @@ export function applyFastingAction(
       if (change.plannedDurationSeconds !== undefined)
         s.plannedDurationSeconds = change.plannedDurationSeconds;
       if (change.endedAt !== undefined) {
-        requireValue(s.endedAt, "Use End to record an active fast.");
+        requireValue(s.endedAt, "Ашигт хурдан бичлэг хийхэд End ашиглана.");
         s.endedAt = change.endedAt;
       }
       if (change.remindersMuted !== undefined)
@@ -270,7 +270,7 @@ export function applyFastingAction(
     else if (change.action === "check-in") {
       requireValue(
         !s.checkIns.some((c) => c.id === change.checkIn.id),
-        "Check-in ID already exists.",
+        "Ийм ID-тай явцын тэмдэглэл бүртгэгдсэн байна.",
       );
       s.checkIns.push(change.checkIn);
     } else if (change.action === "delete") s.deletedAt = at;
@@ -288,11 +288,11 @@ export function validateFastingTransition(
     const n = next.sessions.find((n) => n.id === s.id);
     requireValue(
       n,
-      "Keep session tombstones; use Delete instead of removing history.",
+      "Устгасан бүртгэлийн тэмдэглэгээг хадгална уу. Түүхээс хасахдаа Устгах үйлдлийг ашиглана.",
     );
     requireValue(
       !s.endedAt || n.endedAt !== null,
-      "An ended fast cannot be reopened.",
+      "Төгссөн оройг дахин нээх боломжгүй.",
     );
   }
 }
@@ -327,19 +327,19 @@ export function timing(
 }
 export function plannedDurationLabel(seconds: number | null): string {
   return seconds === null
-    ? "Marathon · no duration"
-    : `${durationLabel(seconds)} planned`;
+    ? "Марафон · хугацаагүй"
+    : `${durationLabel(seconds)} · төлөвлөсөн`;
 }
 export function durationLabel(seconds: number): string {
   const m = Math.floor(Math.max(0, seconds) / 60),
     h = Math.floor(m / 60),
     d = Math.floor(h / 24);
   return d
-    ? `${d}d ${String(h % 24).padStart(2, "0")}h ${String(m % 60).padStart(2, "0")}m`
-    : `${String(h).padStart(2, "0")}h ${String(m % 60).padStart(2, "0")}m`;
+    ? `${d} хоног ${String(h % 24).padStart(2, "0")} цаг ${String(m % 60).padStart(2, "0")} мин`
+    : `${String(h).padStart(2, "0")} цаг ${String(m % 60).padStart(2, "0")} мин`;
 }
 export function historyDate(s: FastingSession) {
-  const parts = new Intl.DateTimeFormat("en", {
+  const parts = new Intl.DateTimeFormat("mn-MN", {
     timeZone: s.startTimeZone,
     year: "numeric",
     month: "2-digit",

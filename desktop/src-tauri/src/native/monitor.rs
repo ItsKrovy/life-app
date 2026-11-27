@@ -23,36 +23,43 @@ pub async fn fetch_snapshot(server: &str, secret: &str) -> Result<Snapshot, Stri
         .redirect(reqwest::redirect::Policy::none())
         .timeout(Duration::from_secs(20))
         .build()
-        .map_err(|_| "Could not initialize the connection.")?;
+        .map_err(|_| "Холбоог эхлүүлж чадаагүй.")?;
     let response = client
         .get(format!("{server}/api/kotlin"))
         .header("x-mobile-secret", secret)
         .header("x-timezone", "Asia/Ulaanbaatar")
         .send()
         .await
-        .map_err(|_| "Server unreachable · cached heater schedule remains active.")?;
+        .map_err(|_| "Серверт холбогдож чадсангүй. Хадгалсан халаагуурын хуваарь ажиллаж байна.")?;
     match response.status().as_u16() {
         200 => (),
-        401 | 403 => return Err("Mobile secret rejected · reconnect in desktop settings.".into()),
-        503 => return Err("Server is not configured for mobile/desktop synchronization.".into()),
-        300..=399 => {
-            return Err("The server redirected the request. Use its final HTTPS origin.".into())
+        401 | 403 => {
+            return Err(
+                "Гар утасны нууц түлхүүр буруу байна. Тохиргооноос дахин холбогдоно уу.".into(),
+            )
         }
-        _ => return Err("Server could not load Life data · try refreshing later.".into()),
+        503 => return Err("Гар утас, компьютерын синкийг сервер дээр тохируулаагүй байна.".into()),
+        300..=399 => {
+            return Err(
+                "Сервер хүсэлтийг дахин чиглүүллээ. Серверийн эцсийн HTTPS хаягийг оруулна уу."
+                    .into(),
+            )
+        }
+        _ => return Err("Life-ийн өгөгдлийг ачаалж чадсангүй. Дараа дахин оролдоно уу.".into()),
     }
     // Keep secrets out of error strings and limit unexpected responses.
     if response
         .content_length()
         .is_some_and(|n| n > 20 * 1024 * 1024)
     {
-        return Err("Server snapshot is too large.".into());
+        return Err("Серверийн зураг хэт том байна.".into());
     }
     let snapshot: Snapshot = response
         .json()
         .await
-        .map_err(|_| "Server returned an invalid Life snapshot.")?;
+        .map_err(|_| "Сервер хүчин төгөлдөр бус Life зургийг буцаасан.")?;
     if snapshot.version != 1 || DateTime::parse_from_rfc3339(&snapshot.generated_at).is_err() {
-        return Err("Server returned an unsupported Life snapshot.".into());
+        return Err("Сервер дэмжигдэхгүй Life snapshot буцаасан.".into());
     }
     Ok(snapshot)
 }
@@ -103,9 +110,10 @@ pub fn apply_snapshot(inner: &mut Inner, snapshot: Snapshot, directory: &Path) -
     inner.cache.generated_at = Some(generated);
     inner.realtime = snapshot.realtime;
     inner.last_sync = Some(Utc::now().timestamp_millis());
-    inner.sync_status = "Connected".into();
+    inner.sync_status = "Холбогдсон".into();
     if storage::write(&directory.join("cache.json"), &inner.cache).is_err() {
-        inner.sync_status = "Connected · could not save offline heater cache".into();
+        inner.sync_status =
+            "Холбогдсон · офлайн халаагчийн кешийг хадгалах боломжгүй болсон".into();
     }
     alert
 }
@@ -119,7 +127,7 @@ async fn synchronize(app: &tauri::AppHandle, shared: &Shared, config: &WorkerCon
         if inner.generation != config.generation {
             return;
         }
-        inner.sync_status = "Refreshing…".into();
+        inner.sync_status = "Шинэчилж байна…".into();
     }
     match fetch_snapshot(&config.preferences.server, secret).await {
         Ok(snapshot) => {
@@ -156,7 +164,7 @@ enum SocketEvent {
 async fn socket_loop(url: String, sender: mpsc::Sender<SocketEvent>) {
     let mut delay = 1;
     loop {
-        let _ = sender.send(SocketEvent::Status("Connecting…")).await;
+        let _ = sender.send(SocketEvent::Status("Холбогдож байна…")).await;
         let connected = tokio::time::timeout(Duration::from_secs(20), connect_async(&url)).await;
         if let Ok(Ok((mut socket, _))) = connected {
             let mut keepalive = tokio::time::interval(Duration::from_secs(30));
@@ -182,7 +190,7 @@ async fn socket_loop(url: String, sender: mpsc::Sender<SocketEvent>) {
                                     }
                                     "pusher_internal:subscription_succeeded" => {
                                         delay = 1;
-                                        if sender.send(SocketEvent::Status("Live")).await.is_err() { return; }
+                                        if sender.send(SocketEvent::Status("Шууд")).await.is_err() { return; }
                                     }
                                     "pusher:ping" => {
                                         if socket.send(Message::Text(json!({"event":"pusher:pong","data":{}}).to_string().into())).await.is_err() { break; }
@@ -200,7 +208,9 @@ async fn socket_loop(url: String, sender: mpsc::Sender<SocketEvent>) {
             }
         }
         if sender
-            .send(SocketEvent::Status("Reconnecting · cached data available"))
+            .send(SocketEvent::Status(
+                "Дахин холбох · хадгалагдсан өгөгдлийг ашиглах боломжтой",
+            ))
             .await
             .is_err()
         {
@@ -257,7 +267,7 @@ async fn session(app: &tauri::AppHandle, shared: &Shared, config: &WorkerConfig)
                 socket_task = Some(task);
             } else {
                 shared.inner.lock().unwrap().realtime_status =
-                    "Live events unavailable · refresh to sync".into();
+                    "Байнгын үйл явдлууд байхгүй · синхронжуулахад шинэчлэх".into();
             }
             socket_url = wanted;
         }
@@ -342,7 +352,7 @@ async fn session(app: &tauri::AppHandle, shared: &Shared, config: &WorkerConfig)
                             if let Some(label) = label {
                                 if config.preferences.change_alerts && last_change_alert.get(path).is_none_or(|last| now - last > 60_000) {
                                     last_change_alert.insert(path.to_owned(), now);
-                                    super::notify(app, shared, Alert { title: format!("{label} updated"), body: "A saved change arrived from Life. Open the app to see it.".into() });
+                                    super::notify(app, shared, Alert { title: format!("{label} updated"), body: "Life-аас хадгалагдсан өөрчлөлт ирсэн. Үүнийг харахын тулд програмыг нээ.".into() });
                                 }
                             }
                         }
@@ -375,7 +385,9 @@ pub async fn run(
                 let alert = inner.heater_tracker.tick(schedule.as_ref(), now);
                 let tooltip = schedule
                     .map(|s| format!("Life · {}", s.status(now).label))
-                    .unwrap_or_else(|| "Life · Connect notifications in desktop settings".into());
+                    .unwrap_or_else(|| {
+                        "Life · Ажлын байрны тохиргоо дахь мэдэгдлийг холбоно".into()
+                    });
                 (
                     alert,
                     inner.preferences.heater_alerts && inner.preferences.connected,

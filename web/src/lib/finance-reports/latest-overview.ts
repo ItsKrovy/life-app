@@ -9,10 +9,10 @@ export function overviewEnvelope(run: ReportRun | null) {
   }
   const { overview: ai, facts, period } = run;
   const sections = ai ? [
-    { title: "Overview", claims: ai.overview },
-    { title: "What went well", claims: ai.wins },
-    { title: "Needs attention", claims: ai.concerns },
-    { title: "Recommended actions", claims: ai.actions },
+    { title: "Тойм", claims: ai.overview },
+    { title: "Сайн үр дүн", claims: ai.wins },
+    { title: "Анхаарах зүйл", claims: ai.concerns },
+    { title: "Санал болгох үйлдлүүд", claims: ai.actions },
   ].filter(({ claims }) => claims.length).map(({ title, claims }) => ({
     title,
     paragraphs: claims.map(claim => resolveClaim(claim, facts)),

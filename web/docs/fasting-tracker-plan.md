@@ -1,156 +1,155 @@
-# Fasting tracker: product, design, and implementation plan
+# Өндөр хоолны дэглэм: бүтээгдэхүүн, зураг төсөл, хэрэгжүүлэх төлөвлөгөө
 
-Status: implemented locally; production release awaits qualified clinical review and the physical three-device scenario checks.
+Байршил: орон нутагт хэрэгжиж байна; үйлдвэрлэлийн хувилбар нь мэргэшсэн клиник хяналт шалгалт болон гурван төхөөрөмжийн физик нөхцөл байдлын хяналтыг хүлээж байна.
 
-Implementation and rollout notes: `web/src/modules/fasting/README.md`. Web, Android, Windows, shared catalog/fixtures, native commands, coordinator validation, offline ending recovery, and per-device reminders are implemented. Automated verification on 2026-10-22: 232 web tests, 32 coordinator tests, 68 Android tests, 14 Rust tests, 4 browser flows, and desktop settings UI checks passed. Web production build, coordinator dry-run packaging, Android signed release APK, and Windows target compilation passed.
-Prepared: 2026-10-22. Platforms: web, Windows desktop, and native Android.
+Үйл ажиллагааны хэрэгжилт болон нэвтрүүлгийн тэмдэглэл: `web/src/modules/fasting/README.md`. Веб, Android, Windows, хуваалцсан каталог / тоног төхөөрөмж, уугуул команд, зохицуулагчийн баталгаажуулалт, офлайн төгсгөл сэргээлт, төхөөрөмж тус бүрийн сануулга хэрэгжиж байна. 2026-10-22 өдрийн автомат баталгаажуулалт: 232 вэб тест, 32 зохицуулагчийн тест, 68 Android тест, 14 тухмал тест, 4 хөтөчийн урсгал, ширээний тохиргооны UI хяналтыг давсан. Веб үйлдвэрлэлийн бүтээн байгуулалт, зохицуулагчийн хуурай гүйлтийн багцуулалт, Android-ийн гарын үсэг зурсан APK болон Windows зорилтот хуримтлагыг давсан. Дагаж: 2026-10-22. Платформ: вэб, Windows ширээний компьютер, уугуул Android.
 
-## 1. Product direction
+## 1. Бүтээгдэхүүний чиглэл
 
-Build **Fasting**, a guided fasting module inside Life at `/fasting`. The experience should answer three questions immediately: **How long have I fasted? What might be happening? What should I do next?**
+`/fasting` дээр Life-ийн доторх удирдамжтай ороох модуль болох **Оролцоо**-г бүтээ. Туршлага нь гурван асуултад шууд хариулт өгөх ёстой: **Би хэр удаан ороосон бэ? Юу болж магадгүй вэ? Дараа нь юу хийх ёстой вэ?**
 
-The core is a dependable timer with a thoughtfully written companion timeline. Scientific information is general education tied to elapsed time, not a measurement of the user's metabolism. A person can choose hours or days, start on any platform, and open the same session on the others.
+Үндсэн хэсэг нь ойлгомжтой бичигдсэн хамтрагч цаг хугацаатай найдвартай таймер юм. Шинжлэх ухааны мэдээлэл бол хэрэглэгчийн бодисын солилцооны хэмжил биш, өнгөрсөн цаг хугацаатай холбоотой ерөнхий боловсрол юм. Хүн хэдэн цаг эсвэл өдөр сонгож, аль ч платформ дээр эхлээд бусад дээр ижил сеансыг нээж болно.
 
-Use Life's existing navy/violet visual language, theme settings, authentication, document storage, and Pusher synchronization. Web and Windows share the web interface; Android gets a native Compose implementation of the same experience. This is a new module in the existing app, not another application or deployment.
+Life-ийн одоо байгаа тэнгисийн цэргийн / саарал дүрслэх хэл, сэдвийн тохируулга, баталгаажуулалт, баримт бичгийн хадгалалт, Pusher-ийн синхронизацийг ашигла. Веб болон Windows нь вэб интерфэйсийг хуваалцдаг; Android нь ижил туршлагын үндсэн Compose хэрэгжилтийг авдаг. Энэ нь одоо байгаа аппликейшн дэх шинэ модуль бөгөөд өөр програм эсвэл байршуулалт биш юм.
 
-## 2. First release
+## 2. Эхний хувилбар
 
-### Set up a fast
+### Удахгүй байгуулах
 
-- Presets: 12, 14, 16, and 18 hours. Default to an unselected choice rather than recommending a duration based on no health information.
-- Custom duration: hours/days selector plus optional hours/minutes remainder. Show the equivalent total and the exact intended end date/time before starting. One day means 24 elapsed hours, including across daylight-saving changes.
-- Start now or enter when the last calories were consumed. Backdated sessions must not replay a queue of already-passed milestone alerts.
-- Validate positive, finite durations, valid timestamps, and end after start; reject future actual starts and overlapping sessions. A planned future start can be saved separately as a reminder, never as a fast that is assumed to have started.
-- A brief first-use suitability card explains who should seek clinical advice before fasting. Selecting 24 hours or longer adds an extended-fast notice before starting. This 24-hour threshold is a product safeguard, not a clinical guarantee that shorter durations are safe. Days remain supported.
-- Show a confirmation with duration, start, intended end, and reminder choices. Persist Start immediately; a short text-edit debounce is inappropriate for an explicit lifecycle action.
+- Урьдчилсан тохиргоо: 12, 14, 16, 18 цаг. Эрүүл мэндийн мэдээлэлд үндэслэн хугацааг зөвлөхийн оронд сонгосонгүй сонголтдоо тохируулаарай.
+- Хувьсгасан хугацаа: цаг/өнгийн сонгогч болон сонголттой үлдсэн цаг/минут. Эхлэхээс өмнө тэнцэх хэмжээний нийт болон төгсөх тов/цагг үзүүлнэ. Нэг өдөр гэдэг нь өдрийн цагийг хэмнэх өөрчлөлтүүдийг багтаасан 24 цаг өнгөрчээ гэсэн үг юм.
+- Одоо эхлээрэй эсвэл хамгийн сүүлчийн калорийг хэрэглэсэн үед оруул. Урьдчилсан хуралдаан нь аль хэдийн өнгөрөгч үе шатны анхааруулгын дарааллыг давтахгүй байх ёстой.
+- Эерэг, хязгаарлагдмал хугацаа, хүчин төгөлдөр цаг тамга, эхлэсний дараа дуусгахыг баталгаажуулна; ирээдүйн бодит эхлэл болон давхаргасан сеансуудыг үгүйсгэнэ. Зорилгосон ирээдүйн эхлэлийг сануулга болгон тусдаа хадгална, хэзээ ч эхлээд байна гэж таамагладаг хурдан байдлаар хадгалах боломжгүй.
+- Анхны хэрэглээний тохиромжтой байдлын товч карт нь орогнохоос өмнө хэн эмнэлгийн зөвлөгөө авах ёстой талаар тайлбарладаг. 24 цаг эсвэл түүнээс дээш хугацааг сонгох нь эхлэхээс өмнө урт хугацаатай хурдан мэдэгдэл нэмнэ. Энэ 24 цагийн хязгаар нь богино хугацааны аюулгүй байдлын клиникийн баталгаа биш, бүтээгдэхүүний хамгаалалт юм. Өдөрүүдийг дэмжиж байна.
+- Цаг хугацаа, эхлэл, төлөвлөж буй төгсгөл, сануулга сонголттой баталгаажуулалтыг харуулах. Шууд эхлүүлэхийг үргэлжлүүлнэ үү; богино хугацааны текст засварлах арга хэмжээ нь тодорхой амьдралын циклийн үйлдэлд тохиромжтой биш юм.
 
-### During a fast
+### Амралтын үеэр
 
-- Large elapsed timer, target progress ring, remaining time, and start/end dates. Show days explicitly after 24 hours: `1d 06h 12m`.
-- A current guidance card with **What may be happening**, **Try this**, and **Did you know?** sections. The plain-language explanation comes first; the scientific term is optional detail.
-- A timeline with past, current, and upcoming entries. All entries are readable from the start. Selecting a future entry previews its content and does not change the session, current phase, or timer.
-- A visible distinction between the user's goal and educational checkpoints. The goal can be anywhere, including between checkpoints.
-- Edit the start time or goal, add a note, and record an optional hunger/energy/mood check-in. Correcting the start recomputes the entire timeline and reminder schedule.
-- End fast remains easy to reach. Ending early is a normal outcome, with the actual duration preserved.
-- Reaching the goal displays **Goal time reached**. The ring stops at 100%, elapsed time continues, and the app asks the user to record the actual ending. It never assumes food was eaten or automatically extends the target.
-- There is no biological pause button. If food was consumed, end the session; muting reminders only mutes reminders.
-- Pending/offline/conflict states remain visible without replacing the timer with a blocking spinner. An offline End action is always available and records the user's actual chosen end time for later reconciliation.
+- Том хугацаа өнгөрсөн таймер, зорилтын явцын дуугаралт, үлдсэн цаг, эхлэх/ төгсөх өдрүүд. 24 цагийн дараа өдрүүдийг тодорхой харуулах: `1d 06h 12m`.
+- **Үнэнийг туршиж үзээрэй**, **Чи мэдэж байсан уу?** хэсгүүдтэй одоогийн удирдлагын карт. Энгийн хэлээр тайлбар нь хамгийн түрүүнд; шинжлэх ухааны нэр томъёо бол сонголттой нарийвчлал юм.
+- Өнгөрсөн, одоогийн болон ирээдүйн оруулгуудтай цагийн шугам. Бүх оруулгыг эхнээс нь уншиж болно. Ирээдүйн оруулгыг сонгох нь түүний агуулгыг урьдчилан харах бөгөөд сеанс, одоогийн үе шат эсвэл таймерээ өөрчлөхгүй.
+- Хэрэглэгчийн зорилго болон боловсролын хяналтын цэгүүдийн хоорондох харагдах ялгаа. Зорилго нь хяналтын цэгүүдийн хооронд ч хамаагүй хаана ч байж болно.
+- Эхлэлийн цаг эсвэл зорилгыг засварлаж, тэмдэглэл нэмж, сонголтын дагуу өлсгөлөн/эрчим хүч/зөв байдлын бүртгэлийг бүртгэнэ. Эхлэлийг засварлах нь бүхэл бүтэн цаг хугацааны сүлжээ болон сануулгын хуваарийг дахин тоолоно.
+- Хурдан төгсгөлд хүрэх нь амархан хэвээр байна. Удалгүй төгсгөл нь ердийн үр дүн бөгөөд бодит хугацаа нь хадгалагддаг.
+- Зорилгодоо хүрэх нь ** Зорилгодоо хүрсэн цаг**-ийг харуулдаг. Дугуй 100%-д зогсож, өнгөрч буй цаг үргэлжилж, програм нь хэрэглэгчийг бодит төгсгөлөө бичүүлэхийг хүснэ. Энэ нь хоол идсэн гэж хэзээ ч таамагладаггүй эсвэл зорилгыг автоматаар сунгадаг.
+- Биологийн зуучлалын товч байхгүй. Хэрэв хоол идсэн бол сеансыг дуусгах; сануулагчийг унтраах нь зөвхөн сануулагчийг унтраадаг.
+- Цаг хугацааг саатуулагчтай солихгүйгээр хүлээгдэж буй / офлайн / зөрчилтэй байдал нь харагдаж байна. Онлайн төгсгөл үйлдэл үргэлж байдаг бөгөөд хэрэглэгчийн сонгосон төгсгөл цагийг дараагийн тохиролцоонд бүртгэдэг.
 
-### Ending and history
+### Төгсгөл болон түүх
 
-- End sheet: actual end time, optional check-in/note, and a concise next-meal guide appropriate to the duration.
-- Summary: actual duration against the chosen goal, personal notes, and an option to plan another session. Use neutral wording such as **Fast recorded**, including when ending early.
-- `/fasting/history`: session list, calendar view, duration by week, optional mood/energy patterns, and edit/delete with undo. Overnight sessions remain one session and are grouped by start date in the start timezone.
-- `/fasting/learn`: the same sourced guide cards, grouped by topic, available without starting a fast.
-- `/fasting/settings`: reminder preferences, quiet hours, duration defaults, and privacy controls. Device notification capability and local notification preferences are shown separately from cloud settings.
-- A small read-only home card shows the current fast or most recent session and links to the module. Do not put a second editable timer controller into the home widget.
+- Эцсийн хуудас: бодит төгсгөлийн цаг хугацаа, сонголтгүй бүртгэл/захидалт, хугацааны хувьд тохиромжтой дараагийн хоолны товч гарын авлага.
+- Товчхондоо: сонгосон зорилгын эсрэг бодит хугацаа, хувийн тэмдэглэлүүд, өөр нэг сеансыг төлөвлөх сонголт. **Хурдаар бүртгэгдсэн** гэх мэт нейтрал үгсийг ашиглаарай, тэр дундаа эрт дуусгахад.
+- `/fasting/history`: сеансын жагсаалт, цагийн тооллого, долоо хоногийн хугацаа, сонголтын сэтгэл хөдлөл/эрчим хүчний хэв маяг, устгах замаар засварлах/суулгах. Шөнөжингийн сеансууд нь нэг сеанс хэвээр үлдэж, эхлэх цагийн бүсэд эхлэх өдрийн дагуу бүлэглэглэглэгддэг.
+- `/fasting/learn`: сэдвээр бүлэглэглэгдсэн ижил эх сурвалжийн удирдамжийн карт, оройгоо эхлүүлэхгүйгээр ашиглах боломжтой.
+- `/fasting/settings`: сануулагчийн сонголтууд, тайван цаг, хугацааны тохиргоо болон нууцлалын хяналт. Тоног төхөөрөмжийн мэдэгдлийн чадвар болон орон нутгийн мэдэгдлийн сонголтуудыг үүлдрийн тохиргооноос тусгаарлан харуулдаг.
+- Зөвхөн унших боломжтой жижиг гэрийн карт нь одоогийн хурдан эсвэл хамгийн сүүлийн үеийн сессийг харуулж, модультэй холбодог. Үрийн виджетэд хоёр дахь засварлах боломжтой таймерын хяналтлагч оруулах хэрэггүй.
 
-### Deliberately outside the first release
+### Анхны хувилбараас санаатайгаар гадуур
 
-Automatic repeating fasts, fasting leaderboards, escalating streaks, weight-loss/calorie predictions, wearable glucose/ketone integrations, AI-generated medical advice, and an iOS app. In this repository, “mobile” means the existing native Android app. Mobile web remains responsive.
+Автоматчилсан давтагдах оройтон, оройтон лийдерборд, нэмэгдэж буй цуврал, жин багасгах/калорины урьдчилсан мэдээ, өмсөх боломжтой глюкоз/кетон нэгдэл, хиймэл оюун ухааны үүсгэсэн эмнэлгийн зөвлөгөө, iOS аппликейшн. Энэ сандаа "утастай" нь одоо байгаа уугуул Android аппликейшнийг хэлнэ. Гар утасны вэб хариуцлагатай хэвээр байна.
 
-## 3. The timeline and its writing
+## 3. Цаг хугацаа болон түүний бичих байдал
 
-**An hour label is a content delivery checkpoint, not a biological switch.** Meals, activity, health, medication, and individual metabolism change the timing. Show **Approximate educational timeline** near the guide and label the section **What may be happening**.
+**Цагийн тэмдэг нь биологийн шилжилт биш, агуулгын хүргэх хяналтын цэг юм.** Хоол, идэвх, эрүүл мэнд, эмчилгээ, хувь хүний бодисын солилцоо нь цагийг өөрчилдөг. Гураврын ойролцоох **Боловсролын хугацааны хуваарийг** харуулж, хэсгийг тэмдэглээрэй **Яагаад болж магадгүй юм**.
 
-For example, replace “At 18 hours your body has digested everything and is entering ketosis” with:
+Жишээлбэл, "18 цагийн дараа таны бие бүх зүйлийг идэж, кетоз руу орж байна" гэсэн үгийг дараах зүйлээр соль.
 
-> Around this part of a fast, your liver may be producing more ketones as fat use increases. The timing varies. This timer cannot tell whether you are in ketosis.
+> Өндөр хоолны энэ үеэр таны элэг өөх тосны хэрэглээ нэмэгдэх тусам илүү их кетон үйлдвэрлэж магадгүй юм. Цаг хугацаа нь өөр өөр байдаг. Энэ таймер таны кетозд байгаа эсэхийг хэлж чадахгүй.
 
-The metabolic review describes a broad transition often occurring around 12–36 hours, rather than a universal hour-18 event [S1]. Digestion also continues through multiple organs; “everything is digested at 18 hours” is not a defensible timer claim [S2].
+Бодисын солилцооны шинжилгээ нь бүх нийтийн цаг-18-ийн үйл явдлаас илүү ихэвчлэн 12-36 цагийн орчимд өргөн цар хүрээтэй шилжилтийг тодорхойлдог [S1]. Хоол боловсруулах үйл явц нь олон эрхтэнээр дамжин үргэлжилдэг; "бүх зүйл 18 цагт боловсруулдаг" гэдэг нь хамгаалагдах цаг хугацааны мэдэгдэл биш [S2].
 
-### Editorial map (catalog v2)
+### Редакцийн газрын зураг (каталог v2)
 
-The timeline follows the user's supplied phases. Ranges describe a typical progression and select useful reading; they do not measure an individual's metabolic state. Each phase includes scientific highlights, a practical tip, a fact and source context. The shared catalog contains the full wording and references.
+Цаг хугацааны хязгаар нь хэрэглэгчийн өгсөн үе шатуудыг дагаж мөрдөж байна. Хэсэг нь жирийн хөгжлийг тодорхойлж, ашигтай уншлыг сонгодог; тэдгээр нь хувь хүний бодисын солилцооны байдлыг хэмжихгүй. Хэсэг бүрд шинжлэх ухааны онцлох зүйлс, практик зөвлөгөө, баримт, эх сурвалжийн хүрээ багтана. Нийтлэгдсэн каталогт бүрэн үг хэллэг, нэвтрүүлэг багтсан болно.
 
-| Approximate range | Main topic |
+| Ойролцоогоор хүрээ | Гол сэдэв |
 | --- | --- |
-| 0–4 hours | Fed state: digestion, absorption, insulin and storage. |
-| 4–12 hours | Early fast: falling insulin, liver glycogen and stored energy. |
-| 12–18 hours | Fuel shift: increasing fat oxidation and possible ketone rise. |
-| 18–24 hours | Day 1: declining liver glycogen and glucose production. |
-| 24–36 hours | Day 2: more pronounced ketosis and lower insulin. |
-| 36–48 hours | Day 2: brain ketone use, continuing glucose production and protein breakdown. |
-| 48–72 hours | Day 3: further fuel adaptation, with hydration, blood pressure and electrolyte context. |
-| 72–120 hours | Days 4–5: prolonged fasting, continuing glucose needs and an ending plan. |
-| 120–168+ hours | Days 5–7+: extended fasting, nutritional risks and refeeding considerations. |
+| 0-4 цаг | Хоолны байдал: хоол боловсруулах, шингээх, инсулин, хадгалах. |
+| 4-12 цаг | Удалгүй хурдан: инсулин, элэгний гликоген, хадгалагдсан эрчим хүч унадаг. |
+| 12-18 цаг | Шатахууны шилжилт: өөх тосжилт нэмэгдэж, кетон нэмэгдэх магадлалтай. |
+| 18-24 цаг | 1-р өдөр: элэгний гликоген, глюкозын үйлдвэрлэл буурсан. |
+| 24-36 цаг | 2-р өдөр: илүү тод кетоз болон инсулин бага. |
+| 36-48 цаг | 2-р өдөр: тархины кетоны хэрэглээ, глюкозын үйлдвэрлэл үргэлжилж, бяслаг хуваагдана. |
+| 48-72 цаг | 3-р өдөр: усан хангамж, цусны даралт, электролитын нөхцөл байдалтай хамт түлшний цаашдын дасан зохицолт. |
+| 72-120 цаг | 4-5 хоног: удаан хугацаанд оройтох, глюкозын хэрэгцээ үргэлжлэх, эцсийн төлөвлөгөө. |
+| 120-168+ цаг | 5-7-р өдрүүд: урт хугацааны оройтон, хоол тэжээлийн эрсдэл, дахин хооллолт. |
 
-An accompanying autophagy explainer includes the supplied duration/evidence table. It explains background cellular recycling, nutrient-related regulation, animal findings and the limited human evidence without assigning an activation or peak hour. Suitability, symptom guidance and ending advice remain separate from science readings. The End flow uses `extended-ending` at 24 hours or more and `long-ending` after more than five days.
+Автофагигийн дагалдах тайлбарлагч нь нийлүүлэгдсэн хугацаа / нотлох баримтын хүснэгтийг багтаасан болно. Энэ нь идэвхжүүлэлт эсвэл оргил цаг хуваарилахгүйгээр эссийн дахин боловсруулалт, тэжээлтэй холбоотой зохицуулалт, амьтдын олдворууд болон хязгаарлагдмал хүний нотлох баримтуудыг тайлбарладаг. Тохирсон байдал, шинж тэмдгийн заавар, төгсгөлийн зөвлөмж нь шинжлэх ухааны уншлагаас тусдаа хэвээр байна. Эцсийн урсгал нь `extended-ending`-ийг 24 цаг ба түүнээс дээш хугацаанд, мөн таван өдрийн дараа `long-ending`-ийг ашигладаг.
 
-### Content model and delivery
+### Контентын загвар болон хүргэх
 
-- Launch with approximately 30–40 short, edited cards across preparation, physiology, drinks, check-ins, sleep/routine, ending, myths, and extended-fast cautions. The initial table is the editorial outline, not the complete library.
-- Each card has `id`, `kind` (`fact`, `tip`, `guide`, `safety`), `deliveryCheckpointMinutes`, `title`, short `body`, optional `timeRangeLabel`, `highlights` and `evidenceRows`, `sourceIds`, `scope`, `evidenceNote`, `reviewedOn`, and `contentVersion`.
-- Use `deliveryCheckpointMinutes`, not `ketosisStartsAt` or another field implying a measured state. Different cards can cover overlapping time ranges.
-- Give every physiological or clinical statement a source. A source drawer shows institution/author, title, link, publication date when available, and editorial review date. Avoid unearned “medically reviewed” badges.
-- Prioritize a relevant safety message over a normal tip, then show the current guide. Additional facts are user-browsed rather than an auto-rotating carousel.
-- At a given checkpoint, use stable card IDs/order across platforms. Do not randomly choose a different “current state” on each device.
-- Share a versioned JSON content catalog from the repository, package it in web and Android, and expose the current catalog version through the authenticated snapshot. Older clients can report that newer guidance is available without breaking their timer. Do not copy separately maintained prose into Kotlin.
-- Bundle enough content for offline use. Past the authored timeline, retain elapsed-time tracking and show extended-fast guidance; never extrapolate invented physiology for later days.
-- Ship curated content, with a qualified clinical review of health copy as a release gate. No runtime LLM is needed.
+- бэлтгэл, физиологи, ундаа, бүртгэл, унтах / жирийн байдал, төгсгөл, домог, өргөтгөсөн хурдан анхааруулга зэрэг ойролцоогоор 30-40 богино, засварласан карттайгаар эхлүүлнэ. Анхны хүснэгт нь бүрэн номын сан биш, редакцийн гадаргуу юм.
+- Карт бүр `id`, `kind` (`fact`, `tip`, `guide`, `safety`), `deliveryCheckpointMinutes`, `title`, богино `body`, сонголттой `timeRangeLabel`, `highlights` болон `evidenceRows`, `sourceIds`, `scope`, `evidenceNote`, `reviewedOn`, `contentVersion`-тэй байдаг.
+- `ketosisStartsAt` эсвэл хэмжигдсэн байдлыг илэрхийлдэг өөр талбайг биш `deliveryCheckpointMinutes` ашиглаарай. Янз бүрийн карт нь давтагдах хугацааны диапазоныг хамардаг.
+- Физиологийн эсвэл клиникийн тайлбарыг бүр эх сурвалж болгон өг. Эх сурвалжийн зуух нь байгууллага / зохиолч, нэр, холбоосоор, хэвлэгдсэн өдөр, хэвлэлийн хяналтын өдөр зэргийг харуулдаг. "Эрүүл мэндийн шинжилгээ авсан" тэмдэгээс зайлсхий.
+- Энгийн зөвлөгөөний оронд холбогдох аюулгүй байдлын мэдээллийг нэн тэргүүнд тавьж, дараа нь одоогийн гарын авлагыг харуулах. Нэмэлт баримтуудыг автоматаар эргэлддэг карусель биш, хэрэглэгчийн хөтлөх болно.
+- Тодорхой хяналтын цэг дээр платформ дээр тогтвортой картны ID / захиалгыг ашиглана уу. Тоног төхөөрөмж бүр дээр өөр өөр "одоогийн байдал"-ыг санамсаргүйгээр сонгохгүй байх.
+- Хадгаламжаас хувилбарласан JSON контентын каталогийг хуваалцаж, вэб болон Android-д багтааж, баталгаажуулсан зургийг ашиглан одоогийн каталогийн хувилбарыг ил болгоно. Нарийн үйлчлүүлэгчид таймерээ эвдэлгүйгээр шинэ зааварчилгаа байгаа талаар мэдээлж болно. Бие даасан хэвлэл бичгийг Kotlin руу хуулбарлах хэрэггүй.
+- Офлайн хэрэглээнд хангалттай агуулгыг нэгтгэ. Зохиолчдын цаг хугацааг давж, өнгөрч буй цаг хугацааны хяналтыг хадгалж, өргөтгөсөн хурдан зааварчилгааг үзүүлэх; хэзээ ч бүтээсэн физиологийг дараагийн өдрүүдэд хэтрүүлбэл болохгүй.
+- Эрүүл мэндийн хуулбарын мэргэшсэн клиник шинжилгээг суулгасан контентыг суулгана. Хөдөлгөөнт LLM шаардлагагүй.
 
-## 4. Product safety and tone
+## 4. Бүтээгдэхүүний аюулгүй байдал болон тонус
 
-These requirements are part of the companion's quality, not an extra warning screen on every visit.
+Эдгээр шаардлага нь хамтрагчийн чанарын нэг хэсэг бөгөөд зочлолт бүрт нэмэлт сэрэмжлүүлэх дэлгэц биш юм.
 
 - First-use suitability guidance covers under-18s, pregnancy/breastfeeding, eating-disorder history, diabetes and relevant medications, and other conditions needing individual advice [S3–S5]. Keep this local/minimal where possible; do not require collecting a medical profile.
-- This first release describes calorie-free, water-permitted fasting. Religious dry fasting and pre-procedure fasting need different instructions and are not silently treated as the same mode.
-- Check-in options include **I don't feel well**. The response offers End immediately and appropriate medical-help guidance. Severe dizziness, fainting, confusion, or chest pain must not receive motivational “push through” copy [S7, S8].
-- Never recommend medication changes, supplement doses, salt quantities, universal water targets, or a personalized refeeding schedule.
-- No autophagy countdown, fat-burn percentage, detox state, organ-cleanliness claim, guaranteed mental clarity, or calories-burned counter derived from elapsed time.
-- Celebrate attention and honest logging, rather than progressively longer restriction. No failure language for ending early, no lost-streak pressure, and no prompts to compensate for food.
-- Notifications use a privacy-conscious default such as **Your planned time is here**; detailed fasting information on the lock screen is opt-in.
+- Энэ анхны хувилбар нь калоригүй, уснаас зөвшөөрөгдсөн оройтон байдлыг тодорхойлсон. Шашинт хуурай оройтон болон эмчилгээний өмнөх оройтон нь өөр заавар шаарддаг бөгөөд чимээгүйгээр ижил хэлбэр гэж үздэггүй.
+- Бүртгэлийн хувилбаруудад **Би сайн биш байна** багтана. Хариулт нь яаралтай дуусгах, эмнэлгийн тусламж үзүүлэх зөвлөгөөг санал болгодог. Өндөр эргэлтэд орох, уйдах, төөрөгдөл, цээжний өвдөлт нь урам зоригжуулах "учирлах" хувилбарыг хүлээн авахгүй байх ёстой [S7, S8].
+- Эм бэлдмэлийн өөрчлөлт, нэмэлт доза, давсны хэмжээ, бүх нийтийн усны зорилт, эсвэл хувьчилсан дахин хооллолт хийх хуваарийг хэзээ ч зөвлөхгүй.
+- Автофаги тооцолгүй, өөх тос шатаах хувь, хорт бодисоос ангижрах байдал, эрхтний цэвэр байдлын мэдэгдэл, оюун санааны тодорхойлолт, өнгөрсөн цагаас үүссэн калори шатаасан тооцолгүй.
+- Удахгүй хязгаарлалт хийхээс илүүтэйгээр анхаарал хандуулах, үнэнч бүртгэл хийх. Удахгүй дуусах алдааны хэл байхгүй, алдагдсан шугамын дарамт байхгүй, хоолны орлогыг нөхөх шаардлагагүй.
+- Мэдээлэлүүд нь ** Таны төлөвлөсөн цаг энд байна** гэх мэт хувийн нууцлалын талаарх үл тохирсон хэсгийг ашигладаг; хаалтын дэлгэц дээрх нарийн тооллогын мэдээлэл нь сонголттой байдаг.
 
-## 5. UI/UX design specification
+## 5. UI/UX дизайны тодорхойлолт
 
-### Recommended direction: Orbit
+### Зөвлөмжтэй чиглэл: Орбита
 
-A calm, polished instrument inside the existing Life shell. The visual hierarchy is **elapsed time → current guidance → chosen finish → next action**. Use generous space and a limited number of purposeful surfaces.
+Одоо байгаа Life цогцолборын доторх тайван, тодруулагдсан хэрэгсэл. Зурагны иерархи нь ** өнгөрч буй цаг хугацаа → одоогийн удирдамж → сонгосон төгсгөл → дараагийн арга хэмжээ** юм. Өргөн уудам орон зай, хязгаарлагдмал тооны зорилготой гадаргуу ашигла.
 
-- **Palette:** Life navy background, slightly elevated solid navy cards, violet for fasting progress and selection, pale lilac for educational accents. Reserve amber for caution and green for real success/sync status. Provide corresponding light-theme tokens.
+- **Тэмдэг:** Life тэнгисийн фон, бага зэрэг дээшлүүлсэн хатуу тэнгисийн карт, хурдан хөгжил дэвшил, сонгон шалгаруулалтад зориулсан саарал өнгө, боловсролын онцлогт зориулсан саарал саарал өнгө. Бодлогын хувьд амбар, жинхэнэ амжилт/синхронижуулалтын хувьд ногоон өнгийг хадгалах. Зөөлөн сэдэвтэй токенүүдийг хангаарай.
 - **Type:** existing Geist for interface text, Geist Mono/tabular numbers for the timer. Desktop timer around 56–72px, mobile around 44–56px, adapting to days/long values and larger system text. Secondary text remains readable.
 - **Geometry:** 20–24px panel corners, subtle borders, compact labeled pills, 44px minimum touch targets. Use the existing shell's spacing, primitives, and focus styles.
-- **Hero:** segmented SVG progress ring with elapsed time in the center. Segments correspond to time checkpoints with accessible labels; use a uniform elapsed-time scale, with the goal capped at 100%. Do not imply a percentage of ketosis or fat burned.
-- **Current guide:** a source-linked explanation paired with one useful action. The “Did you know?” fact is smaller and optional. No endless card feed competing with the timer.
-- **Journey rail:** a compact horizontal timeline on wide screens and a vertical, readable timeline on phones. The current point is marked with text as well as color. Previewing a point marks it **Preview**, leaving the current marker intact.
-- **Plan editor:** focused dialog on desktop, bottom sheet on phone, numeric duration input, preset chips, start-time editor, end-time preview, and Save. All adjustments are keyboard accessible; dragging is optional.
-- **End sheet:** large End action, optional reason/check-in, explicit actual time. An accidental tap opens the sheet; confirming it records the session. Offer a brief undo without falsifying the original ending time.
-- **History:** quiet calendar/duration chart, a useful session list, and session details. Actual and planned durations are labeled separately. Avoid a dense analytics dashboard in the first screen.
+- **Баатар:** төвд өнгөрсөн хугацаатай сегментирлэгдсэн SVG дэвшилний дугуй. Сегментүүд нь хүртээмжтэй тэмдэглэгээ бүхий цаг хяналтын цэгүүдэд нийцдэг; нэгдмэл өнгөрсөн-цаг хэмжээнд ашиглаж, зорилт нь 100%-д хязгаарлагдсан. Кетоз эсвэл өөх тос шатаасан хувийг илэрхийлэхгүй.
+- **Өнөөгийн гарын авлага:** нэг ашигтай үйлдэлтэй хослуулсан эх сурвалжаар холбогдсон тайлбар. "Та мэдэж байсан уу?" баримт нь жижиг бөгөөд сонголттой. Таймертэй өрсөлдөх төгсгөлгүй картны хангамж байхгүй.
+- **Аялал жуулчлалын төмөр зам:** өргөн дэлгэц дээр цогц горизонталь цаг хугацааны сүлжээ, утаснаас нь хялбар, уншиж болох цаг хугацааны сүлжээ. Одоогийн цэг нь текст болон өнгөөр тэмдэглэгдсэн байдаг. Нэг цэгт урьдчилсан үзлэг хийх нь үүнийг **Өмнөх үзлэг** болгон тэмдэглэж, одоогийн тэмдэглэгчийг бүтэн үлдээдэг.
+- **Зөвлөгөөний редактор:** ширээний ширээний диалог, утасны доод хуудас, тооны хугацааны оруулга, урьдчилан тохируулсан чипс, эхлэх цагийн редактор, төгсгөлийн цагийн урьдчилсан хувилбар, хадгалах. Бүх тохиргоог товчлуурын түлхүүрээр авах боломжтой; татах нь сонголттой.
+- **Төгсгөлний хуудас:** том Төгсгөлний үйлдэл, сонголттой шалтгаан / бүртгэл, тодорхой бодит цаг хугацаа. Ослын улмаас хуудас нээгдэнэ; энэ нь сессийг бүртгэж байгаагаа баталгаажуулдаг. Анхны төгсгөлний цагийг хуурамчлахгүйгээр товч буцаах санал болгоорой.
+- **Түүх:** тайван цагийн тэмдэглэл/өдрийн график, ашигтай сеансын жагсаалт, сеансын нарийвчлал. Бодит болон төлөвлөсөн хугацааг тусдаа тэмдэглэж байна. Эхний дэлгэц дээр нягтралтай шинжилгээний таблагаас зайлсхий.
 
-### Alternative direction: Journey
+### Өөр чиглэл: Аялал
 
-Use a compact timer header and make the vertical guide the dominant element. The current card is expanded, older entries collapse, and upcoming entries remain inspectable. This is useful for someone who wants the companion's explanations to lead; Orbit is recommended because daily progress is faster to scan.
+Хамтарсан таймер толгой ашиглаж, нурууны гарын авлагаг гол элемент болгоно. Одоогийн карт өргөжиж, хуучин оруудлууд нураагдаж, ирээдүйн оруудлууд шалгах боломжтой хэвээр байна. Энэ нь хамтрагчийн тайлбар оруулахыг хүсч буй хүмүүст ашигтай; Орбитыг зөвлөж байна, учир нь өдөр тутмын ахиц хураахад илүү хурдан байдаг.
 
-### Layout by platform
+### Платформын дагуу зохион байгуулалт
 
-| Surface | Layout and behavior |
+| Гадаргуу | Зохицуулалт ба зан байдал |
 | --- | --- |
-| Wide web / Windows | Existing Life sidebar; page header and local navigation; two-column timer/guide composition; timeline below; Start/End in a consistent position. |
-| Narrow/mobile web | One column; timer first; current guide next; timeline vertical; bottom action area respects safe areas and never obscures content. |
-| Native Android | Compose screen, same semantic colors and content; native bottom sheets, accessibility semantics and back behavior; persistent notification shows timer state when enabled. Make Fasting discoverable from Home and the existing navigation pattern without squeezing an already crowded bottom bar. |
-| Home widgets | Read-only session status and link on web/desktop and Android Home. |
-| Windows background | Tauri tray state and optional goal toast when its native process is running, even if the window is hidden. |
+| Өргөн цахим хуудас / Windows | Одоогоор байгаа Life хажуугийн хавтан; хуудасны толгой болон орон нутгийн хөтөч; хоёр сувагтай таймер/галзрын бүрэлдэхүүн; доорх цаг хязгаар; тогтмол байрлалд эхлэх/төгсөх. |
+| Нарийн/утасны сүлжээ | Нэг суурь; түрүүн таймер; дараа нь одоогийн гарын авлага; цаг хугацааны шугамын хязгаар; доод үйл ажиллагааны талбай нь аюулгүй хэсгүүдийг хүндэтгэж, агуулгыг хэзээ ч нуудаггүй. |
+| Эх оронч Android | Дэлгэц, ижил утга агуулгын өнгө, агуулгыг бүрдүүлэх; уугуул доод хуудас, хүртээмжтэй утга агуулга, буцаасан зан байдал; идэвхжүүлсний дараа таймерын байдлыг харуулдаг байнгын мэдэгдэл. Удахгүй эх орон болон одоо байгаа навигацийн загварыг аль хэдийн дүүрэн доод талыг дарж болохгүйгээр олж авах боломжтой болгоно. |
+| Гэрийн виджет | Зөвхөн унших боломжтой сеансын байдал болон вэб/энжинд болон Android Home дээр холбоос. |
+| Windows фон | Цонх нуугдсан ч гэсэн эх процессыг нь ажиллуулж байх үед Tauri савны байдал болон сонголттой зорилгын тост. |
 
-### Motion specification
+### Хөдөлгөөний тодорхойлолт
 
-`framer-motion` is already installed in `web/package.json`. Use it for web/Windows, an SVG for the ring, and Compose's native animation APIs on Android. A second animation engine such as GSAP is unnecessary for this design. Reconsider GSAP only if a later authored illustration needs complex choreography.
+`framer-motion` нь `web/package.json` дээр аль хэдийн суурилуулсан байдаг. Үүнийг вэб/Windows, рингийн SVG болон Android дээр Compose-ийн үндсэн анимацийн API-д ашиглана уу. Энэ дизайны хувьд GSAP гэх мэт хоёр дахь анимацийн хөдөлгүүр зайлшгүй шаардлагатай. Дараагийн зохиолчийн илтгэлд нарийн төвөгтэй хореографи шаардлагатай бол л GSAP-ийг дахин авч үзээрэй.
 
-| Interaction | Behavior |
+| Харилцаа холбоо | Явц байдал |
 | --- | --- |
-| Start | One short transition from setup to the running timer; ring settles to the computed progress. Backdated starts settle to actual progress rather than animating through all missed hours. |
-| Timer | Update text from absolute time; animate the ring only as needed. Stable digit widths prevent layout shifting. Avoid rolling every digit every second. |
-| Guide changes | Approximately 180–250ms content transition with a small displacement. Keep focus and reading position stable. No unsolicited scroll to a new card. |
-| Timeline preview | Selection indicator moves smoothly; detail panel changes without moving the real elapsed-time marker. |
-| End | Approximately 250–350ms transition into a recorded summary. No confetti, urgency pulse, or prolonged-fast victory animation. |
-| Reduced motion | Static ring updates and immediate or subtle opacity changes; no parallax, breathing loop, or mandatory motion. Respect OS preferences [S9]. |
+| Эхлэл | Тоглолтоос гүйж буй таймер руу нэг богино хугацаанд шилжих; дугуй нь тооцоолсон явц руу шилжинэ. Урьдчилсан эхлэл нь бүх алдсан цагийг дамжуулан идэвхжүүлэхийн оронд бодит явц руу шилжинэ. |
+| Таймер | Бүрэн цагаас текстээ шинэчлэх; дугуйг зөвхөн шаардлагатай тохиолдолд идэвхжүүлнэ. Тогтвортой дугаарын өргөн нь загварын шилжилтээс урьдчилан сэргийлнэ. Нэг секунд тутамд бүх дугаарыг эргүүлэхээс зайлсхий. |
+| Дасгалжуулагчийн өөрчлөлт | Approximately 180–250ms content transition with a small displacement. Keep focus and reading position stable. No unsolicited scroll to a new card. |
+| Цаг хугацааны хязгаарын урьдчилсан хувилбар | Сонгох үзүүлэлт хэвийн хөдөлдөг; бодит хугацааны тэмдэглэгчийг хөдөлгөхгүйгээр нарийвчилсан талбар өөрчлөгдөж байна. |
+| Эцсийн | Ойролцоогоор 250-350 мс хугацаанд бичлэгдсэн товчлоонд шилжинэ. Конфетти, яаралтай импульс эсвэл удаан хугацааны хурдан ялалтын анимаци байхгүй. |
+| Хөдөлгөөг багасгах | Статик дугуйны шинэчлэлт болон шууд эсвэл нарийн харанхуй байдлын өөрчлөлт; параллакс, амьсгалын зангилаа эсвэл заавал хөдөлгөөн байхгүй. OS-ийн сонголтуудыг хүндэтгэ[S9]. |
 
-Avoid scroll hijacking, continuous decorative particles, full-screen blur on low-power phones, and frame-by-frame React state updates. Suspend foreground presentation ticks when hidden; time still advances mathematically.
+Скролл дээрэмдэл, тасралтгүй гоёл чимэглэлийн хэсгүүд, бага хүчин чадалтай утас дээр бүрэн дэлгэцийн тодруулалт, React-ийн төлөв байдлын шинэчлэлээс зайлсхийх хэрэгтэй. Нууран байх үедээ урд талын танилцуулгыг зогсооно; цаг хугацаа математикийн хувьд үргэлжлүүлсээр байна.
 
-## 6. Time, state, and data contract
+## 6. Цаг хугацаа, байдал, мэдээллийн гэрээ
 
-Use one document, **`fasting/data.json`**, with the normal `{ updatedAt, data }` envelope. `data` has a schema version, sessions, shared preferences, and an optional separately modeled future reminder. Preserve the existing coordinator `{ generation, revision }` metadata outside the application data.
+**`fasting/data.json`** хэмээх нэг баримт бичгийг хэвийн `{ updatedAt, data }` хавтангаар ашиглана. `data` нь схемийн хувилбар, сеанс, хуваалцсан сонголтууд болон тусдаа загварласан ирээдүйн сануулгатай. Хэрэглэлийн өгөгдлийн гадна байгаа зохицуулагч `{ generation, revision }` мета өгөгдлийг хадгална.
 
-Suggested session fields:
+Суурин хуралдааны талбай:
 
 ```ts
 type FastingSession = {
@@ -173,104 +172,104 @@ type FastingSession = {
 };
 ```
 
-The application enforces **at most one active, non-deleted session**. Target-reached is derived, not a second persisted timer state. Planned end is derived from start plus duration, and actual duration from actual end minus start.
+Аппликейшн нь хамгийн ихдээ нэг идэвхтэй, устгагдаагүй сессийг хэрэгжүүлнэ. Зорилгодоо хүрсэн нь давтагдалтай таймерын байдал биш, харин хоёр дахь давтагдалтай таймерын байдал юм. Зорилгосон төгсгөл нь эхлэлээс нэмж үргэлжлэх хугацаа, бодит үргэлжлэх хугацаа нь бодит төгсгөлөөс хасаж эхлэхээс үүсдэг.
 
-- Compute `elapsed = max(0, (endedAt ?? now) - startedAt)` on every visible tick. Do not save the counter, decrement a stored value, or write every second/minute.
-- Compute remaining from absolute timestamps, clamp the progress ring to 100%, and show a neutral **Past planned time** value after the goal.
-- Use UTC instants for storage and durations. Render current-device local dates with timezone labels when needed. Traveling changes displayed local times, not elapsed duration.
-- Include server time in authenticated sync responses. Estimate device offset on receipt; use a monotonic clock between anchors while foregrounded. Re-anchor on resume/reconnect, and show uncertainty after a substantial offline clock change rather than silently inventing hours.
-- Web SSR renders a neutral timer placeholder until a client time anchor is available, avoiding hydration disagreement. Android uses its monotonic clock between trusted anchors; Windows background timing must also recover from sleep/clock changes.
-- Session correction, ending, deletion, and goal changes are explicit mutations; preserve the originally recorded user timestamp when a queued offline command is later accepted.
+- Нэрлэгдэх бүрт `elapsed = max(0, (endedAt ?? now) - startedAt)` тооцоолоорой. Санагчийг хадгалахгүй, хадгалагдсан үнэ цэнийг бууруулахгүй, эсвэл секунд/минутанд бүрт бичиж болохгүй.
+- Бүрэн цагийн тэмдэгээс үлдсэн хэсгийг тооцоолж, дэвшилний дугуйг 100% хүртэл хатуужуулж, зорилгын дараа **Өнгөрсөн төлөвлөсөн цаг** хэмжээнд хамааралгүй үзүүлнэ.
+- Хадгалах болон хугацааны хувьд UTC-ийн инстантыг ашигла. Шаардлагатай үед цаг бүсийн тэмдэглэгээтэй одоогийн төхөөрөмжийн орон нутгийн огноог үзүүлнэ. Аялалтын өөрчлөлтүүд нь орон нутгийн цагийг харуулдаг, хугацаа өнгөрөөгдсөнгүй.
+- Серверийн цагийг баталгаажуулсан синхронизацтай хариу болгон оруулна уу. Ашиглалтыг хүлээн авахдаа төхөөрөмжийн тайлбарыг тооцоолох; урьдчилсан байдлаар анкерүүдийн хооронд монотон цагийг ашиглах. Дахин эхлүүлэх / дахин холбох үед дахин анкер хийж, цагийг чимээгүйгээр олохын оронд оффлайн цагийн томоохон өөрчлөлтийн дараа тодорхой бус байдлыг харуулна уу.
+- Web SSR нь үйлчлүүлэгчийн цагийн суулгац бэлэн болтол хараат бус таймерын байр суурь эзэмшигч болгодог бөгөөд усан хангамжийн зөрчилээс зайлсхийдэг. Android нь найдвартай суулгацуудын хооронд монотон цагийг ашигладаг; Windows фон цагийг унтах/цагны өөрчлөлтөөс сэргээх ёстой.
+- Сесс засварлах, дуусгах, устгах, зорилгын өөрчлөлтүүд нь тодорхой өөрчлөлтүүд юм; дараалан дараалсан офлайн тушаалыг хүлээн зөвшөөрөх үед анх бүртгүүлсэн хэрэглэгчийн цаг тамгыг хадгалах.
 
-## 7. Cross-platform persistence and synchronization
+## 7. Платформын хоорондын тогтвортой байдал болон синхронизаци
 
-Follow root `AGENTS.md` and `web/AGENTS.md`. The current repository additionally uses a per-document storage coordinator and immutable replicas; do not bypass that path with a direct Postgres write or a second timer backend.
+Root `AGENTS.md` болон `web/AGENTS.md`-г дагаж мөрдөх. Одоогийн хадгаламж нь нэмэлтэд баримт бичиг бүрт зориулсан хадгаламжийн зохицуулагч болон өөрчлөгдөөгүй реплика ашигладаг; энэ замыг шууд Postgres бичлэг эсвэл хоёр дахь таймер бэкенд ашиглан тойрон өнгөрөөх хэрэггүй.
 
-### Write flow
+### Зурах урсгал
 
-1. Validate the proposed session command and schema. Use `createModuleStore` for the web cache/optimistic state, hydration, dirty-edit protection, and existing conflict UX.
-2. Keep stable session and operation IDs. An operation includes the expected coordinator version and the user's original action timestamp. Retry the identical operation ID if acknowledgement is lost.
-3. Persist through the coordinator's conditional commit, including operation receipt and durable effects job.
-4. After persistence, publish only `document-changed` with `{ pathname: "fasting/data.json", operationId }`. No notes, check-in scores, health information, or full session payload goes into Pusher.
-5. Each client debounces event bursts, deduplicates operation IDs, and loads the authenticated current document. Preserve local edits made during reads/writes and run a trailing refresh/save when necessary.
-6. A successful save remains successful when Pusher is unavailable; the coordinator retains delivery failures for retry. Reads and clean remote hydrations never emit another write/invalidation.
+1. Санал болгож буй сеансын тушаал, схемийг баталгаажуулна уу. Вэб кэш/оптимист байдал, усны хангамж, бохир засварлах хамгаалалт, одоо байгаа зөрчилтэй UX-д `createModuleStore` ашиглана уу.
+2. Сесс болон үйл ажиллагааны ID-г тогтвортой байлгана. Үйл ажиллагаа нь хүлээгдэж буй зохицуулагчийн хувилбар болон хэрэглэгчийн анхны үйлдлийн цаг мөрийг багтаадаг. Хэрэв хүлээн зөвшөөрөл алга бол ижил үйлдлийн ID-г дахин туршаарай.
+3. Үйл ажиллагааны хүлээн авах болон удаан эдэлгээтэй үр нөлөөний ажлыг багтаасан зохицуулагчийн нөхцөлтэй үүрэг даалгаврыг дагаж мөрдөх.
+4. Тогтвортой байдлын дараа зөвхөн `document-changed`-ийг `{ pathname: "fasting/data.json", operationId }`-ээр хэвлүүлнэ. Pusher-д тэмдэглэл, бүртгэлийн оноо, эрүүл мэндийн мэдээлэл эсвэл бүрэн сеансын ачаалал байхгүй.
+5. Клиент бүр үйл явдлын цохилтыг зогсоож, үйл ажиллагааны ID-г давтахгүй болгож, баталгаажуулсан одоогийн баримт бичгийг ачаалах болно. Унших/ бичэх явцад хийсэн орон нутгийн засваруудыг хадгалж, шаардлагатай үед дараагийн шинэчлэл/захих ажиллагаа явуулна.
+6. Pusher ашиглагдахгүй байх үед амжилттай хадгалалт амжилттай хэвээр байна; зохицуулагч дахин туршихын тулд хүргэх алдааг хадгалдаг. Удахгүй усанжуулалтыг уншиж цэвэрлэх нь дахин бичиж/бузарлахыг хэзээ ч гаргадаггүй.
 
-### Authentication and native API
+### Үнэнчилсэн байдал ба үндэсний API
 
-- Web uses its existing session-authenticated server functions.
-- Extend the authenticated native contract with `POST /api/kotlin?module=fasting`, dispatching before the existing SMS handler, following the established Movies module pattern. Actions: read, start, update goal/start, end, check-in, update note/settings, delete/restore. Validate each action server-side and use conditional coordinator writes; do not trust a native client to enforce the single-active-session rule.
-- Include a compact optional `fasting` snapshot and document version in the regular `GET /api/kotlin` response so Android Home and the Windows background process can schedule/cancel their local reminders without opening the feature. Put detailed history behind the module read. Preserve old-client decoding compatibility.
-- Native calls retain `x-mobile-secret`, `x-timezone`, and existing secret storage. Responses remain private/non-cacheable. Credentials never enter the document, local timer cache, or Pusher.
+- Веб нь одоо байгаа сеансын баталгаажуулсан серверийн функцуудыг ашигладаг.
+- `POST /api/kotlin?module=fasting`-тэй баталгаажуулсан уугуул гэрээг өргөжүүлэн, одоо байгаа SMS-ийн менежерийн өмнө илгээж, тогтоогдсон Киноны модулийн загварыг дагаж мөрдөх. Үйл ажиллагаа: унших, эхлэх, зорилт/ эхлэлийг шинэчлэх, дуусгах, бүртгэх, тэмдэглэл/ тохируулалтыг шинэчлэх, устгах/ сэргээх. Үйл ажиллагааны серверийн талд бүртгэлийг баталгаажуулж, нөхцөлт зохицуулагчийн бичлэгүүдийг ашигла; нэг идэвхтэй-сешионы дүрмийг хэрэгжүүлэхийн тулд уугуул үйлчлүүлэгчид итгэхгүй байх.
+- Android Home болон Windows фон дахь процесс нь функцийг нээхгүйгээр орон нутгийн сануулгадаа хуваарьлах/буцаах боломжийг олгохын тулд `fasting`-ийн сонголттой товч хувилбар болон баримтын хувилбарыг тогтмол `GET /api/kotlin` хариу руу оруулна уу. Унших модулийн ард дэлгэрэнгүй түүхийг оруулна уу. Хуучин үйлчлүүлэгчийн кодчиллын нийцүүлэл хадгална уу.
+- Тусгай дуудлага `x-mobile-secret`, `x-timezone` болон одоо байгаа нууц хадгаламжийг хадгалдаг. Хариулалтууд нь хувийн хэвшлийн / кэшийг хадгалах боломжгүй хэвээр байна. Итгэмжлэлийн баримт бичиг, орон нутгийн таймер кэшийг эсвэл Pusher-д хэзээ ч орохгүй.
 
-### Conflicts and offline behavior
+### Гэмтэл болон оффлайн зан байдал
 
-- Local storage/cache is not a separate authoritative copy. A pending write is visibly pending until accepted.
-- Concurrent Start commands: one conditional commit wins; the second device reloads and offers to open the existing session. Never silently create two live fasts.
-- Concurrent note, goal, start, End, and delete changes: preserve the local draft and show the existing explicit reconciliation flow when values differ. Present the specific affected values rather than silently using the newest device clock.
-- Additive check-ins can merge by stable ID only under a documented deterministic rule and a fresh conditional retry. Deletion tombstones survive stale/offline refreshes. Never auto-merge incompatible active sessions.
-- If a document conflict blocks an offline End, retain that recorded ending locally and offer **Apply my recorded end to this session** after fetching the current state. Never discard it or require someone to keep fasting while sync is repaired.
-- Refresh on startup, resume, manual retry, and successful Pusher subscription/reconnection. The countdown and local notifications require no routine network polling.
-- After a disconnect, reconcile reminders before showing new alerts. Treat unsynchronized state as uncertain; do not fire stale “continue fasting” or catch-up encouragement notifications.
+- Орон нутгийн хадгаламж/кэш нь тусдаа баталгаатай хуулбар биш юм. Шуурхай бичиж байгаа нь хүлээн зөвшөөрөгдөх хүртэл харагдана.
+- Хамтарсан эхлүүлэх тушаал: нэг нөхцөлтэй үйлдэл ялна; хоёр дахь төхөөрөмж дахин ачаалагдаж, одоо байгаа сессийг нээх санал гаргана. Хэзээ ч чимээгүйгээр хоёр амьд орогнол үүсгэхгүй.
+- Хамтарсан тэмдэглэл, зорилго, эхлэл, төгсгөл, өөрчлөлтийг устгах: орон нутгийн төсөл хадгалах, үнэ цэнийг ялгаатай үед байгаа ил тод тохиролцооны урсгалыг харуулах. Хамгийн сүүлийн үеийн төхөөрөмжийн цагийг чимээгүй ашиглахаас илүү тусгай нөлөөлсөн үнэ цэнийг харуулах.
+- Нэмэлт шалгалт нь тогтвортой ID-ээр зөвхөн баримтжуулсан детерминист дүрэм болон шинээр нөхөн сэргээх нөхцөлийн дагуу нэгдэж болно. Угаалтын булшны чулуу нь хуучирсан / офлайн шинэчлэлээс амьд үлддэг. Үүнтэй нийцэхгүй идэвхтэй сеансуудыг хэзээ ч автоматаар нэгдэхгүй.
+- Хэрэв баримтын зөрчил нь офлайн төгсгөлийг хаасан бол бүртгэгдсэн төгсгөлийг орон нутагт хадгалж, одоогийн байдалд нь авсны дараа **Миний бүртгэгдсэн төгсгөлийг энэ сеансанд хэрэглээрэй** санал болгоорой. Синхронжуулалтыг засварлах явцад хэзээ ч орхиж болохгүй эсвэл хэн нэгнээс оройтож байхыг шаардахгүй.
+- Ажил эхлэх, дахин эхлэх, гарын авлагаар дахин туршиж үзэх, амжилттай Pusher захиалалт / дахин холболт. Урьдчилан тооцолт болон орон нутгийн мэдэгдлүүд нь суурь сүлжээний санал асуулгыг шаарддаггүй.
+- Холбоог тасалсны дараа шинэ сэрэмжлүүлэг үзүүлэхээс өмнө сануулгаг тохируулах хэрэгтэй. Синхрон бус байдлыг тодорхойгүй гэж үзээрэй; хуучирсан "хаалгаа үргэлжлүүлэх" эсвэл урамшууллын мэдэгдлийг унтраагаагүй.
 
-## 8. Reminder contract
+## 8. Санах сануулга гэрээ
 
-- Default: goal reminder only. Milestone tips and optional check-in reminders require opt-in and respect quiet hours. In-app guide changes do not need notifications.
-- Use a stable local delivery key composed of session ID, reminder kind/checkpoint, and schedule signature. Keep the delivered-marker ledger per device. Recomputing a plan must not repeat the same already-delivered reminder.
-- Cross-device simultaneity is explicit: enabled devices may each notify once. Offer **Remind on this device** controls. A later primary-device handoff would need server coordination; do not promise global exactly-once delivery in the first release.
-- Android uses local OS scheduling plus the existing background listener to reschedule when documents change. Use an OS countdown/chronometer where appropriate; do not wake the app every second. Respect notification permissions and Android scheduling limits; show that alert timing is approximate unless the relevant capability is available.
-- Windows uses the existing Rust background timer/tray process and compact cached session schedule. Hidden windows can still notify; a quit/shut-down computer cannot. On wake, emit at most the currently relevant goal reminder, not a sequence of missed tips.
-- Web provides an in-page alert while open. A closed browser is not promised reliable scheduled notifications; adding that capability would require a separate push/scheduling design.
-- On End, correction, goal edit, or deletion, cancel obsolete local reminders. If another device changes the session while a device is offline/asleep, its cached reminder can be stale; refresh/reconcile as soon as the OS allows, explain offline status, and avoid wording that tells someone to continue.
+- Тодорхойлолт: зөвхөн зорилгын сануулга. Тодорхойлолын зөвлөмжүүд болон сонголттой бүртгэлийн сануулга нь сонголттой байх, тайван цагийг хүндэтгэх шаардлагатай. Аппликейшн доторх гарын авлагад өөрчлөлт оруулах нь мэдэгдэл шаардлагагүй.
+- Сессийн ID, сануулгын төрөл / хяналтын цэг, хуваарийн гарын үсэг зэргээс бүрдсэн тогтвортой орон нутгийн хүргэх түлхүүр ашиглана уу. Тоног төхөөрөмж тус бүрт хүргүүлсэн тэмдэглэгчийн дансыг хадгална уу. Хөтөлбөрийг дахин тооцоолох нь аль хэдийн хүргүүлсэн сануулгыг давтахгүй байх ёстой.
+- Тоног төхөөрөмж хоорондын зэрэгцүүлэлт нь тодорхой байдаг: идэвхжүүлсэн төхөөрөмжүүд тус бүр нэг удаа мэдэгдэж болно. **Энэ төхөөрөмжийн талаар санаж өгөөрэй** хяналт. Хожим нь үндсэн төхөөрөмжийн хуваарилалт нь серверийн уялдаа холбоог шаарддаг; эхний хувилбарт дэлхий даяар яг нэг удаа хүргэхээ амламаарай.
+- Android нь баримт бичиг өөрчлөгдөх үед хуваарийг өөрчлөхөд орон нутгийн үйлдлийн системийн хуваарь болон одоо байгаа фон сонсголыг ашигладаг. Шаардлагатай тохиолдолд үйлдлийн системийн уналтын тоолт/хронометр ашигла; програмыг секунд тутамд сэргээх хэрэггүй. Мэдээлэл мэдээллийн зөвшөөрөл болон Android хуваарийн хязгаарыг хүндэтгэ; холбогдох чадвар байхгүй бол сэрэмжлүүлгийн цаг хугацаа ойролцоогоор байгааг харуулах.
+- Windows нь одоо байгаа Rust фон таймер / савны үйл явц болон компакт кэштэй сеансын хуваарийг ашигладаг. Нууцсан цонх нь мэдэгдэж чадна; зогсоох / хаах компьютер мэдэгдэж чадахгүй. Хурдлын үед алдаатай зөвлөмжийн дараалал биш, хамгийн ихдээ тухайн үед холбогдох зорилгын сануулгаг дамжуулна.
+- Вэб нээлттэй байх үед хуудас дотор сэрэмжлүүлэг өгдөг. Хаалттай хөтөчд найдвартай төлөвлөсөн мэдэгдлийг амлах боломжгүй; энэ чадварыг нэмэхийн тулд тусдаа түрүүлэлт / төлөвлөлтийн загвар шаардлагатай болно.
+- End, засварлах, зорилгын засварлах эсвэл устгах дээр хуучирсан орон нутгийн сануулгаг цуцлах. Хэрэв өөр төхөөрөмж нь оффлайн/хэрэглэх үед нь сеансыг өөрчилсөн бол хадгалагдсан сануулга нь хуучирсан байж болно; ОС зөвшөөрсний дараа дахин сэргээх/захирах, оффлайн байдлаа тайлбарлах, хэн нэгэнд үргэлжлүүлэхийг хэлдэг үгнээс зайлсхийх.
 
-## 9. Repository change map
+## 9. Сангийн өөрчлөлтийн газрын зураг
 
-These are proposed additions/edits, not files already implemented by this plan.
+Эдгээр нь уг төлөвлөгөөгээр аль хэдийн хэрэгжүүлсэн файлууд биш, санал болгож буй нэмэлт/шинэчлэлтүүд юм.
 
-| Area | Concrete touchpoints |
+| Бүс нутаг | Бетонтай холбогдох цэгүүд |
 | --- | --- |
-| Web module | Copy `web/src/modules/_template/` to `web/src/modules/fasting/`; add `module.ts`, `page.tsx`, `widget.tsx`, `lib/types.ts`, `lib/store.ts`, pure timing/content selectors, authored content, and server/native service functions. Components: timer, plan editor, current guide, timeline, end sheet, history. |
-| Routing/navigation | Register in `web/src/modules/registry.ts` **and update its explicit `listModules()` list**. Add a read-only card to the currently hand-written `web/src/components/shell/home-hub.tsx` layout. Use existing module/subpath routing; do not add feature routes under `src/routes/`. Raw native API changes stay in the existing API route. |
-| Storage | Add `fasting/data.json` to `web/src/lib/storage-protocol.ts`; use `blobPrefix: "fasting/"`. Add the absent-document initializer/normalizer through the existing conditional coordinator path. Deploy the coordinator as well as web: an old allowlist rejects the path. |
-| Effects | Reuse generic `web/src/lib/storage-effects.ts` delivery and coordinator retries. Add coverage proving the new path participates; do not introduce a separate public health-data event. |
-| Native API | Extend `web/src/routes/api/kotlin.ts` dispatch and optional compact snapshot. Reuse the current mobile authentication and action-validation pattern. |
-| Android | New `mobile/app/src/main/java/life/android/fasting/` models, repository, native screen, content loader, reminder scheduler. Integrate `AppContainer.kt`, `ui/LifeViewModel.kt`, `ui/LifeRoot.kt`, `ui/home/HomeScreen.kt`, `data/Models.kt`, `realtime/DocumentSync.kt`, background listener, and boot/time-change rescheduling as required. Add the path to both document and snapshot relevance sets. |
-| Windows | Extend `desktop/src-tauri/src/model.rs`, native cache, notification preferences, `native/monitor.rs` snapshot relevance, and timer scheduling. Web UI is reused. Prevent the generic “document updated” toast from duplicating a dedicated fasting alert. |
-| Shared parity fixtures | Add versioned JSON timing/lifecycle/content-selection cases consumed by TypeScript, Kotlin, and Rust tests. Share data/contracts rather than claiming those runtimes execute one implementation. |
+| Вэб модуль | `web/src/modules/_template/`-ийг `web/src/modules/fasting/` руу хуулбарлаж; `module.ts`, `page.tsx`, `widget.tsx`, `lib/types.ts`, `lib/store.ts`, цэвэр цаг хугацаа / агуулгын сонгогч, зохиогч контент, сервер / уугуул үйлчилгээний функцуудыг нэмнэ. Баримтууд: таймер, төлөвлөгөөний редактор, одоогийн гарын авлага, цаг хугацааны хязгаар, төгсгөлийн хуудас, түүх. |
+| Замжуулалт/навигац | `web/src/modules/registry.ts`-д бүртгүүлээрэй ** мөн түүний тодорхой `listModules()` жагсаалтыг шинэчлээрэй**. Одоогийн гартаа бичигдсэн `web/src/components/shell/home-hub.tsx` зохион байгуулалтад зөвхөн унших карт нэмнэ үү. Байнгын модуль / дэд замын чиглэлийг ашигла; `src/routes/`-ийн доор функцийн чиглэлийг нэмэхгүй байх. Үндсэн API өөрчлөлтүүд нь одоо байгаа API чиглэлд үлдэнэ. |
+| Санах | `fasting/data.json`-ийг `web/src/lib/storage-protocol.ts`-д нэмнэ; `blobPrefix: "fasting/"` ашиглана. Байнгын нөхцөлт зохицуулагчийн замгаар дамжуулан алга болсон баримт бичгийн эхлүүлэгч/нормализаторыг нэмнэ. Үйлчилгчийг вэбээс гадна байршуулах: хуучин зөвшөөрлийн жагсаалт замыг үгүйсгэдэг. |
+| Үр дүн | Бүх нийтийн `web/src/lib/storage-effects.ts` хүргэх болон зохицуулагчийн туршилтыг дахин ашигла. Шинэ зам оролцож байгааг нотолсон хамрах хүрээг нэмнэ; олон нийтийн эрүүл мэндийн мэдээллийн тусдаа үйл явдлыг нэвтрүүлэхгүй. |
+| Эх оронч API | `web/src/routes/api/kotlin.ts` илгээлт болон сонголтын компакт зураг өргөжүүлнэ. Одоогийн гар утасны баталгаажуулалт болон үйлдлийн баталгаажуулалтын загварыг дахин ашиглана уу. |
+| Android | Шинэ `mobile/app/src/main/java/life/android/fasting/` загварууд, хадгаламж, уугуул дэлгэц, агуулгын ачаалагч, сануулга хуваарьлагч. `AppContainer.kt`, `ui/LifeViewModel.kt`, `ui/LifeRoot.kt`, `ui/home/HomeScreen.kt`, `data/Models.kt`, `realtime/DocumentSync.kt`, фон сонсогч, хэрэгцээний дагуу эхлүүлэх/загварын өөрчлөлтийн дахин хуваарийг нэгтгэ. Документ болон snapshot-ийн ач холбогдол бүхий багцуудад зам нэмнэ. |
+| Windows | `desktop/src-tauri/src/model.rs`, үндэсний хадгаламж, мэдэгдлийн сонголтууд, `native/monitor.rs` snapshot-ийн ач холбогдол, таймер хуваарийг өргөжүүлнэ. Веб интерфейсийг дахин ашигладаг. Бүх нийтийн "хэвлэлийн шинэчилсэн хувилбар"-ыг зориулсан орогнолын сэрэмжлэлийг давтахаас сэргийлнэ. |
+| Хамтын тэгш байдлын төхөөрөмжүүд | TypeScript, Kotlin, Rust тестүүдээр хэрэглэгддэг хувилбарын JSON цаг хугацаа / амьдралын цикл / агуулгын сонгон шалгаруулалтын тохиолдлуудыг нэмнэ. Эдгээр гүйлтийн цагийг нэг хэрэгжилтийг гүйцэтгэхийг хүсэхээс илүүтэйгээр өгөгдөл / гэрээг хуваалцах. |
 
-## 10. Build order and acceptance gates
+## 10. Захиалга ба хүлээн авах хаалга бариарай
 
-1. **Contract and content:** finalize lifecycle rules, schema, commands, conflict behavior, timeline catalog and clinical review. Write cross-runtime fixtures for boundary times, goals and overnight/multi-day sessions. Gate: the guide never states an unmeasured biological event as fact.
-2. **Durable vertical slice:** register/initialize the document; support authenticated Start, read and End; add event invalidation; make two web clients and the native API observe the same accepted session. Gate: retrying a lost acknowledgement does not duplicate a start/end, and Pusher failure does not fail a save.
-3. **Polished web/Windows interface:** build Orbit, setup, guide preview, end flow, history, and home card using existing primitives and Motion. Gate: all flows work with keyboard, reduced motion, light/dark themes, narrow screens, and long day values.
-4. **Android parity:** native Compose screen, same catalog, state rules, cached timer and mutation retry/conflict experience; wire Home/navigation and document listeners. Gate: start on phone, edit on web, end on Windows, and history agrees everywhere after reconnect.
-5. **Background companion:** Android local reminders and Windows tray/goal reminders with cancellation, deduplication, quiet hours and boot/resume handling. Gate: no notification flood on backdate/reconnect and no storage requests from local timer ticks.
-6. **Failure and release checks:** run targeted automated checks and a three-device scenario matrix. Deploy backend/coordinator compatibly before installing rebuilt native clients; an older backend's unsupported module response must produce a clear update-required state. Verify the new path against the deployed coordinator before exposing Start. Ship no production mutation as part of planning.
+1. ** Гэрээ ба агуулга:** амьдралын циклийн дүрэм, схем, тушаал, зөрчилтэй зан үйлийн дүрэм, цаг хугацааны каталог, клиникийн шинжилгээг эцэслэн гаргах. Хязгаарлалтын цаг, зорилго, шөнөжин / олон өдрийн сеансуудад зориулсан гүйлтийн цагийн хязгаарлалтыг бичих. Хаалга: гарын авлагад хэмжигдэхгүй биологийн үйл явдлыг хэзээ ч бодит байдал гэж заадаггүй.
+2. **Тогтвортой нурууны хуваарь:** баримт бичгийг бүртгэх/инциализацилах; баталгаажуулсан Эхлэл, унших, төгсгөлийг дэмжих; үйл явдлын хүчингүй байдлыг нэмэх; хоёр вэб үйлчлүүлэгч болон уугуул API-г хүлээн зөвшөөрөгдсөн нэг сеансыг ажиглахыг зөвшөөрөгднө. Хаалга: алдагдсан хүлээн зөвшөөрлийг дахин туршиж үзэх нь эхлэл/ төгсгөлөө давтахгүй бөгөөд Pusher алдаа нь хадгалахыг алдаагүй болгодог.
+3. **Шинэчилсэн вэб/Windows интерфейс:** орбита, тохируулга, гарын авлага, төгсгөлийн урсгал, түүх, эх картнуудыг одоо байгаа примитив болон хөдөлгөөнийг ашиглан бүтээх. Хаалга: бүх урсгал нь товчломт, хөдөлгөөнийг бууруулсан, гэрэл/хар сэдэв, нарийн дэлгэц, урт өдрийн үнэ цэнийг ашиглан ажилладаг.
+4. **Android тэгш байдал:** уугуул Зохион байгуулах дэлгэц, ижил каталог, улсын дүрэм, хадгалалттай таймер болон мутацийг дахин туршиж үзэх / зөрчилтэй туршлага; утасны эх / хөтлөх болон баримт сонсогчид. Хаалга: утсаар эхлээд, вэб дээр засварлаж, Windows дээр төгсгөж, дахин холбогдсоны дараа түүх хаа сайгүй тохиролцоно.
+5. **Сонгуулийн хамтрагч:** Android орон нутгийн сануулга болон Windows хавтан / зорилгын сануулга, цуцалтуулалт, давтагдалгүйтэл, тайван цаг, эхлүүлэх / дахин эхлүүлэх ажиллагаатай. Хаалга: ардын хугацаа / дахин холбох үед мэдэгдлийн үер, орон нутгийн таймерээс хадгалах хүсэлт байхгүй.
+6. **Гэрэлт ба суулгах хяналт:** зорилтот автомат хяналт болон гурван төхөөрөмжийн нөхцөл байдлын матрицыг ажиллуулаарай. Шинэчилсэн уугуул үйлчлүүлэгчийг суулгахын өмнө бэкенд/координаторыг нийцүүлэн суулгах; хуучин бэкендийн дэмжлэггүй модулийн хариу нь шинэчлэлтийн шаардлагатай тодорхой байдлыг бий болгох ёстой. Start-ийг илчлэхээс өмнө суулгах зохицуулагчаар шинэ замыг шалгана уу. Хөтөлбөрийн нэг хэсэг болгон үйлдвэрлэлийн өөрчлөлтийг явуулахгүй.
 
-### Required verification scenarios
+### Шаардлагатай баталгаажуулалтын нөхцөл байдал
 
-- Start on each platform; the other two receive one refreshed state with a matching session/goal/end time.
-- Two simultaneous starts; duplicate submissions; lost acknowledgement; offline Start vs an already-started remote session; offline End while the goal is edited remotely.
-- Goal/start corrections, check-ins, note drafts during an in-flight read/save, delete/undo, and stale-device reconnect without deleted-session resurrection.
-- End before goal, at goal, and after goal; target time passing while every client is closed; confirm only actual End determines history duration.
-- Restart, browser reload, phone reboot, Windows sleep/wake, airplane mode, failed Pusher delivery/retry, reconnect event bursts, clock changes, DST and timezone travel.
-- Backdated sessions, fractional/custom durations, 1d 6h goals, multi-day history, values beyond the authored guide, and long localized text.
-- Reminders denied, delayed by OS, disabled per device, muted by quiet hours, canceled remotely, and deduplicated after restart. No claim of alert delivery while a device cannot run.
-- Timeline preview leaves the timer unchanged; no duplicate future milestone/goal; sources remain accessible offline as metadata and online as links.
-- Accessibility: focus restoration, form errors, 200% text, contrast, screen reader labels (do not announce every second), touch targets, and reduced-motion state transitions.
-- Performance/network: steady timer updates make zero storage requests; route/content loading remains responsive and no high-frequency background rendering loop persists.
+- Платформа тус бүр дээр эхлээрэй; бусад хоёр нь нэг шинэчилсэн байдалтай, үүнтэй нийцсэн сеанс/ зорилт/ төгсгөл цагтай болно.
+- Хоёр удаагийн эхлэл; давтагдсан илгээлт; алдсан хүлээн зөвшөөрөл; оффлайн эхлэл болон аль хэдийн эхлүүлсэн алсын сеанс; оффлайн төгсгөл зорилтыг алсын замаар засварлах үед.
+- Зорилго / эхлэлийн засвар, бүртгэл, нислэгийн явцад унших / хадгалах, устгах / буцаах, устгасан-сессийг дахин сэргээхгүйгээр хуучирсан төхөөрөмжийг дахин холбох.
+- Зорилгоос өмнө, зорилгодоо, дараа нь төгсгөл; үйлчлүүлэгч бүр хаагдсан байх үед зорилтот хугацаа өнгөрөх; зөвхөн бодит төгсгөл нь түүхийн хугацааг тодорхойлдог гэдгийг баталгаажуулна.
+- Шинээр эхлүүлэх, хөтөч дахин ачаалах, утас дахин эхлүүлэх, Windows унтах/бухлах, онгоцны хэв маяг, Pusher хүргэх/ дахин турших бүтэлгүйтэл, үйл явдлын шуурхай дахин холбох, цагийн өөрчлөлт, DST болон цагийн бүсийн аялал.
+- Урьдчилсан хуралдаан, хэсэгчилсэн / тусгайлан тохируулсан хугацаа, 1d 6 цагийн зорилтууд, олон өдрийн түүх, зохиолчийн гарын авлагаас гаднах үнэт зүйлс, урт орон нутгийн текст.
+- Санах сануулга татгалзсан, ОС-аас хойшлуулсан, төхөөрөмж тус бүрээр идэвхгүй болгосон, чимээгүй цагт унтраасан, алсын зайнаас цуцлагдсан, дахин эхлүүлсэн дараа давтагдалгүй болгосон. Тоног төхөөрөмж ажиллах боломжгүй байх үед сэрэмжлүүлэг хүргэх шаардлага байхгүй.
+- Цагийн сүлжээний урьдчилсан үзэгдэл нь таймерыг өөрчлөгдөөгүй үлдээдэг; ирээдүйн чухал үе/ зорилгыг давтахгүй; эх сурвалжууд нь мета өгөгдлийн хэлбэрээр офлайн, холбоосын хэлбэрээр онлайн хэвээр байна.
+- Ил тод байдал: фокусыг нөхөн сэргээх, хэлбэрийн алдаа, 200% текст, контраст, дэлгэцийн уншигчийн тэмдэглэгээ (саг секунд тутам зарлахгүй), мэдрэхүйн зорилтууд, хөдөлгөөн багассан байдлын шилжилт.
+- Үйл ажиллагаа / сүлжээ: тогтвортой таймер шинэчлэлт нь хадгаламжийн хүсэлтээ нөлөөгүй болгодог; зам / агуулгын ачаалал хариуцлагатай хэвээр байдаг бөгөөд өндөр давтамжтай фон рендеринг мөчлөг үргэлжилдэггүй.
 
-Run the repository's relevant web typecheck/lint/tests, coordinator tests/build checks if the protocol is touched, Android tests/release build, and desktop Rust/UI checks. Use browser/device flow tests for meaningful behavior rather than snapshots that only mirror component markup.
+Хадгаламжийн холбогдох вэб хувилбарын шалгалт/lint/test, протоколд хүрсэн тохиолдолд зохицуулагчийн шалгалт/буйлуулалтын шалгалт, Android шалгалт/буйлуулалтын шалгалт, ширээний Rust/UI шалгалтыг ажиллуулаарай. Зөвхөн бүрэлдэхүүний тэмдэглэлийг харуулсан snapshots гэхээсээ илүү утга учиртай зан үйлийн тулд хөтөч/ургалтын урсгалын туршилтыг ашиглаарай.
 
-## 11. Research sources
+## 11. Судалгааны эх сурвалжууд
 
-These sources support the editorial outline; the product choices, delivery checkpoints, layouts, and sync design above are proposed implementation decisions. Source metadata reviewed on 2026-10-22. Institution/review articles are useful for patient education, but do not establish individualized physiological timing.
+Эдгээр эх сурвалжууд нь редакцийн дүрсийг дэмждэг; дээрх бүтээгдэхүүний сонголтууд, хүргэх хяналтын цэгүүд, зураг төсөл, синхронизацийн дизайн нь хэрэгжүүлэх шийдвэрийг санал болгож байна. Эх сурвалжийн мета өгөгдлийг 2026-10-22 онд хянан хэлэлцсэн. Байгууллага / хяналтын нийтлэлүүд нь өвчтөнүүдийн боловсролд ашигтай боловч бие даасан физиологийн хугацааг тогтоодоггүй.
 
-- **S1:** Anton et al., [Flipping the Metabolic Switch: Understanding and Applying Health Benefits of Fasting](https://pmc.ncbi.nlm.nih.gov/articles/PMC5783752/), *Obesity*, 2018. General fuel-use physiology and variation in metabolic-switch timing.
-- **S2:** NIDDK, [Your Digestive System & How It Works](https://www.niddk.nih.gov/health-information/digestive-diseases/digestive-system-how-it-works). Digestion and absorption across organs.
-- **S3:** Johns Hopkins Medicine, [Intermittent Fasting: What Is It, and How Does It Work?](https://www.hopkinsmedicine.org/health/expert-qa/intermittent-fasting-what-is-it-and-how-does-it-work), updated April 7, 2026. Schedules, drinks, suitability, and caution about longer fasts.
-- **S4:** Mayo Clinic, [Intermittent fasting: What are the benefits?](https://www.mayoclinic.org/healthy-lifestyle/nutrition-and-healthy-eating/expert-answers/intermittent-fasting/faq-20441303), March 8, 2025. Uncertainty about long-term benefits and suitability.
-- **S5:** NIDDK, [Fasting Safely with Diabetes](https://www.niddk.nih.gov/health-information/professionals/diabetes-discoveries-practice/fasting-safely-with-diabetes), August 26, 2020. Medication, glucose and dehydration risks and need for individualized care.
+- **S1:** Антон ба бусад, [Метаболизмын шилжилтийг эргэлтэд оруулах: Өндөр хооллолт](https://pmc.ncbi.nlm.nih.gov/articles/PMC5783752/)-ийн эрүүл мэндийн ач тусыг ойлгох, дагаж мөрдөх, *Тэмбүү*, 2018. Нийт түлшний хэрэглээний физиологи ба бодисын солилцооны шилжилтийн цаг хугацааны өөрчлөлт.
+- **S2:** NIDDK, [Таны хоол боловсруулах систем ба түүний үйл ажиллагаа](https://www.niddk.nih.gov/health-information/digestive-diseases/digestive-system-how-it-works). Органуудад хоол боловсруулах болон шингээх.
+- **S3:** Жонс Хопкинсын анагаах ухаан, [Хуультай оройтолт: Энэ юу вэ, хэрхэн ажилладаг вэ?](https://www.hopkinsmedicine.org/health/expert-qa/intermittent-fasting-what-is-it-and-how-does-it-work), 2026 оны 4-р сарын 7-нд шинэчлэгдсэн. Цагийн хуваарь, уух зүйл, тохиромжтой байдал, удаан оройтолд анхаарал тавих.
+- **S4:** Майо клиник, [Хуультайгаар оройтох нь ямар ач тустай вэ?](https://www.mayoclinic.org/healthy-lifestyle/nutrition-and-healthy-eating/expert-answers/intermittent-fasting/faq-20441303), 2025 оны 3-р сарын 8. Урт хугацааны ашиг тустай, тохиромжтой байдлын талаар тодорхойгүй байдал.
+- **S5:** NIDDK, [Диабетийн үед аюулгүй зуухлах](https://www.niddk.nih.gov/health-information/professionals/diabetes-discoveries-practice/fasting-safely-with-diabetes), 2020 оны 8-р сарын 26. Анагаах ухаан, глюкоз болон усгүйдлийн эрсдэл, хувь хүний тусламж үйлчилгээний хэрэгцээ.
 - **S6:** NICE CG32, [Nutrition support for adults: recommendations](https://www.nice.org.uk/guidance/cg32/chapter/Recommendations), particularly 1.4.5–1.4.8. Clinical context for reintroducing nutrition after prolonged low/no intake; this is not a consumer fasting protocol.
-- **S7:** NIDDK, [Low Blood Glucose (Hypoglycemia)](https://www.niddk.nih.gov/health-information/diabetes/overview/preventing-problems/low-blood-glucose-hypoglycemia). Serious low-glucose symptoms.
-- **S8:** NHS, [Fainting](https://www.nhs.uk/symptoms/fainting/). Urgent-help symptoms, including fainting with chest pain.
-- **S9:** Motion, [Create accessible animations in React](https://motion.dev/docs/react-accessibility). Reduced-motion handling using the installed `framer-motion` API.
+- **S7:** NIDDK, [Цусны глюкозыг багасгах (гипогликеми)](https://www.niddk.nih.gov/health-information/diabetes/overview/preventing-problems/low-blood-glucose-hypoglycemia). Глюкозыг багасгах ноцтой шинж тэмдэг.
+- **S8:** NHS, [Гэртэл](https://www.nhs.uk/symptoms/fainting/). Гүрний өвдөлттэй уйдах зэрэг яаралтай тусламжийн шинж тэмдгүүд.
+- **S9:** Хөдөлгөөн, [React](https://motion.dev/docs/react-accessibility)-д хүртээмжтэй анимаци бий болгох. Суулгасан `framer-motion` API-г ашиглан хөдөлгөөнийг багасгах.

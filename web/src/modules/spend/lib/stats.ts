@@ -509,7 +509,7 @@ export function dailySeries(
   const start = startOfDay(subDays(now, days - 1))
   return eachDayOfInterval({ start, end: startOfDay(now) }).map((d) => ({
     date: format(d, 'yyyy-MM-dd'),
-    label: format(d, 'MMM d'),
+    label: format(d, "M-'р' 'сарын' d"),
     total: totalOnDate(expenses, d),
     limit: 0, // filled by caller if needed
   }))
@@ -657,7 +657,7 @@ export function foreseeThroughEnd(input: {
     points.push({
       day,
       date: format(date, 'yyyy-MM-dd'),
-      label: format(date, 'MMM d'),
+      label: format(date, "M-'р' 'сарын' d"),
       averageDaily,
       averagedOver,
       underLimit: (!(input.dailyLimit > 0) || averageDaily <= input.dailyLimit) &&

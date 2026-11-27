@@ -14,34 +14,34 @@ function fillPreferences(preferences) {
 
 function render(state) {
   current = state;
-  const remote = state.remote ?? { enabled: false, name: "", status: "Remote shutdown disabled.", secondsRemaining: null };
-  if (!remoteInitialized) { $("remote-name").value = remote.name || "My PC"; remoteInitialized = true; }
-  $("remote-status").textContent = remote.secondsRemaining != null ? `Shutdown in ${remote.secondsRemaining} seconds. Cancel to keep this PC on.` : remote.status;
-  $("enable-remote").textContent = remote.enabled ? "Save PC name" : "Enable remote shutdown";
+  const remote = state.remote ?? { enabled: false, name: "", status: "Алсын хаалтыг зогсоосон.", secondsRemaining: null };
+  if (!remoteInitialized) { $("remote-name").value = remote.name || "Миний PC"; remoteInitialized = true; }
+  $("remote-status").textContent = remote.secondsRemaining != null ? `${remote.secondsRemaining} секундын дотор зогсоох. Энэ PC-г унтраахаар цуцал.` : remote.status;
+  $("enable-remote").textContent = remote.enabled ? "PC нэрийг хадгалах" : "Алсын хаалтыг идэвхжүүлнэ";
   $("disable-remote").hidden = !remote.enabled;
   $("cancel-shutdown").hidden = remote.secondsRemaining == null;
   if (!initialized) { fillPreferences(state.preferences); initialized = true; }
   if (!shortcutInitialized) { $("shortcut").value = state.shortcut?.binding ?? ""; shortcutInitialized = true; }
-  $("shortcut-status").textContent = state.shortcut?.error ?? (state.shortcut?.active ? `Active: ${state.shortcut.binding}` : "No active shortcut.");
+  $("shortcut-status").textContent = state.shortcut?.error ?? (state.shortcut?.active ? `Идэвхтэй: ${state.shortcut.binding}` : "Товчны хослол тохируулаагүй.");
   $("shortcut-status").classList.toggle("error", !!state.shortcut?.error);
-  $("connection-badge").textContent = state.preferences.connected ? "Connected" : "Not connected";
-  $("heater-status").textContent = state.heater?.label ?? "Connect to load your heater schedule";
-  $("heater-next").textContent = state.heater?.nextAt ? `${state.heater.on ? "Scheduled OFF" : "Scheduled ON"} at ${new Date(state.heater.nextAt).toLocaleString(undefined, { timeZone: "Asia/Ulaanbaatar" })} · Ulaanbaatar` : "";
+  $("connection-badge").textContent = state.preferences.connected ? "Холбогдсон" : "Холбогдоогүй";
+  $("heater-status").textContent = state.heater?.label ?? "Дулааны хуваарийг ачахад холбоно уу";
+  $("heater-next").textContent = state.heater?.nextAt ? `${new Date(state.heater.nextAt).toLocaleString("mn-MN", { timeZone: "Asia/Ulaanbaatar" })} дээр ${state.heater.on ? "Scheduled OFF" : "Scheduled ON"} · Улаанбаатар` : "";
   $("sync-status").textContent = state.syncStatus;
   $("realtime-status").textContent = state.realtimeStatus;
-  $("last-sync").textContent = state.lastSync ? new Date(state.lastSync).toLocaleString() : "Not refreshed yet";
+  $("last-sync").textContent = state.lastSync ? new Date(state.lastSync).toLocaleString("mn-MN") : "Одоог хүртэл шинэчилсэнгүй";
   $("notification-error").hidden = !state.notificationError;
   $("notification-error").textContent = state.notificationError ?? "";
-  $("save").textContent = state.preferences.connected ? "Save & refresh" : "Connect notifications";
+  $("save").textContent = state.preferences.connected ? "Хадгалж шинэчлэх" : "Мэдээлэл холбох";
   $("disconnect").hidden = !state.preferences.connected;
-  $("secret-label").textContent = state.preferences.connected ? "Mobile secret (leave blank to keep saved secret)" : "Mobile secret";
-  $("secret").placeholder = state.preferences.connected ? "Saved securely · blank keeps the current secret" : "Paste your MOBILE_SECRET";
+  $("secret-label").textContent = state.preferences.connected ? "Гар утасны нууц (захиалсан нууцыг хадгалахын тулд хоосон байлгана)" : "Гар утасны нууц түлхүүр";
+  $("secret").placeholder = state.preferences.connected ? "Аюулгүй хадгалагдсан · хоосон нь одоогийн нууцыг хадгалдаг" : "MOBILE_SECRET-ээ хавсаргана уу";
   $("version").textContent = `v${state.version}`;
   $("update-status").textContent = state.updates.status;
-  $("save-token").textContent = state.updates.hasToken ? "Replace update token" : "Connect updates";
+  $("save-token").textContent = state.updates.hasToken ? "Шинэчлэлийн тэмдэгтийг солих" : "Шинэчлэлийг холбох";
   $("forget-token").hidden = !state.updates.hasToken;
   $("install-update").hidden = !state.updates.availableVersion;
-  $("install-update").textContent = state.updates.availableVersion ? `Install ${state.updates.availableVersion} & restart` : "Install update & restart";
+  $("install-update").textContent = state.updates.availableVersion ? `${state.updates.availableVersion}-г суулгаж, дахин эхлүүлнэ үү` : "Шинэчлэлийг суулгаж, дахин эхлүүлнэ";
   if (!busy) {
     $("check-updates").disabled = !state.updates.hasToken;
     $("refresh").disabled = !state.preferences.connected;
@@ -56,7 +56,7 @@ async function action(callback, success) {
   busy = true;
   document.querySelectorAll("button").forEach((button) => { button.disabled = true; });
   $("message").classList.remove("error");
-  $("message").textContent = "Working…";
+  $("message").textContent = "Ажиллах…";
   try { await callback(); $("message").textContent = success; }
   catch (error) { $("message").textContent = String(error); $("message").classList.add("error"); }
   finally {
@@ -68,16 +68,16 @@ async function action(callback, success) {
 
 function stopRecording() {
   recording = false;
-  $("record-shortcut").textContent = "Record shortcut";
+  $("record-shortcut").textContent = "Бүртгэлийн товч зам";
   $("record-shortcut").setAttribute("aria-pressed", "false");
 }
 
 $("record-shortcut").addEventListener("click", () => {
-  if (recording) { stopRecording(); $("recording-status").textContent = "Recording canceled."; return; }
+  if (recording) { stopRecording(); $("recording-status").textContent = "Бичлэгийг цуцалсан."; return; }
   recording = true;
-  $("record-shortcut").textContent = "Cancel recording";
+  $("record-shortcut").textContent = "Бичлэгийг цуцлах";
   $("record-shortcut").setAttribute("aria-pressed", "true");
-  $("recording-status").textContent = "Press your key combination. Click Cancel recording to stop.";
+  $("recording-status").textContent = "Таны түлхэгийн хослолыг дарна уу. Зураг авалтыг зогсоохын тулд Cancel дээр дарна уу.";
 });
 document.addEventListener("keydown", (event) => {
   if (!recording) return;
@@ -85,13 +85,13 @@ document.addEventListener("keydown", (event) => {
   event.stopImmediatePropagation();
   if (event.repeat || event.isComposing || ["Control", "Alt", "Shift", "Meta", "AltGraph", "Fn", "FnLock"].includes(event.key)) return;
   const key = event.code && event.code !== "Unidentified" ? event.code : event.key;
-  if (!key || key === "Unidentified") { $("recording-status").textContent = "This key could not be read. Type the combination instead."; return; }
+  if (!key || key === "Unidentified") { $("recording-status").textContent = "Энэ түлхүүр уншиж чадаагүй. Үүний оронд хослолыг бичээрэй."; return; }
   const modifiers = [event.ctrlKey && "Ctrl", event.altKey && "Alt", event.shiftKey && "Shift", event.metaKey && "Super"].filter(Boolean);
   $("shortcut").value = [...modifiers, key].join("+");
   stopRecording();
-  $("recording-status").textContent = "Shortcut recorded. Choose Save shortcut to activate it.";
+  $("recording-status").textContent = "Санах товч бичлэг. Ашиглахын тулд Санах товч бичгийг сонгоно уу.";
 }, true);
-window.addEventListener("blur", () => { if (recording) { stopRecording(); $("recording-status").textContent = "Recording canceled when the window lost focus."; } });
+window.addEventListener("blur", () => { if (recording) { stopRecording(); $("recording-status").textContent = "Цонх фокусыг алдсаны дараа бичлэг цуцалсан."; } });
 $("shortcut-form").addEventListener("submit", (event) => {
   event.preventDefault();
   stopRecording();
@@ -99,7 +99,7 @@ $("shortcut-form").addEventListener("submit", (event) => {
     await invoke("save_shortcut", { binding: $("shortcut").value });
     shortcutInitialized = false;
     $("recording-status").textContent = "";
-  }, "Desktop shortcut saved.");
+  }, "Ажлын байрны товч зам хадгалагдсан.");
 });
 $("clear-shortcut").addEventListener("click", () => {
   stopRecording();
@@ -107,7 +107,7 @@ $("clear-shortcut").addEventListener("click", () => {
     await invoke("save_shortcut", { binding: "" });
     shortcutInitialized = false;
     $("recording-status").textContent = "";
-  }, "Desktop shortcut disabled.");
+  }, "Ажлын байрны товчлуурыг идэвхгүй болгосон.");
 });
 
 $("settings-form").addEventListener("submit", (event) => {
@@ -118,27 +118,27 @@ $("settings-form").addEventListener("submit", (event) => {
     await invoke("save_settings", { preferences, secret: $("secret").value });
     $("secret").value = "";
     initialized = false;
-  }, "Notifications connected. Life will keep listening in the tray.");
+  }, "Мэдээлэл холбогдсон. Life нь хавтан дээр сонсож байх болно.");
 });
-$("disconnect").addEventListener("click", () => action(async () => { await invoke("disconnect"); $("secret").value = ""; }, "Notifications disconnected and cached heater schedule removed."));
-$("open-life").addEventListener("click", () => action(() => invoke("open_life"), "Life is open."));
-$("refresh").addEventListener("click", () => action(() => invoke("refresh"), "Refresh requested."));
-$("test-notification").addEventListener("click", () => action(() => invoke("test_notification"), "Test sent. If no banner appears, check Windows notification settings."));
+$("disconnect").addEventListener("click", () => action(async () => { await invoke("disconnect"); $("secret").value = ""; }, "Мэдээлэлүүдийг тасалдуулж, хадгалагдсан халаалтны хуваарийг устгасан."));
+$("open-life").addEventListener("click", () => action(() => invoke("open_life"), "Life нээлттэй байна."));
+$("refresh").addEventListener("click", () => action(() => invoke("refresh"), "Шинэчлэх хүсэлт."));
+$("test-notification").addEventListener("click", () => action(() => invoke("test_notification"), "Туршилтыг илгээв. Хэрэв баннер гарч ирэхгүй бол Windows мэдэгдлийн тохиргоог шалгана уу."));
 $("token-form").addEventListener("submit", (event) => {
   event.preventDefault();
-  action(async () => { await invoke("save_update_token", { token: $("update-token").value }); $("update-token").value = ""; }, "Private desktop updates connected.");
+  action(async () => { await invoke("save_update_token", { token: $("update-token").value }); $("update-token").value = ""; }, "Хувийн ширээний шинэчлэл холбогдсон.");
 });
-$("forget-token").addEventListener("click", () => action(async () => { await invoke("forget_update_token"); $("update-token").value = ""; }, "Update token removed."));
-$("check-updates").addEventListener("click", () => action(() => invoke("check_updates"), "Update check finished."));
-$("install-update").addEventListener("click", () => action(() => invoke("install_update"), "Installing update…"));
+$("forget-token").addEventListener("click", () => action(async () => { await invoke("forget_update_token"); $("update-token").value = ""; }, "Шинэчлэлийн тэмдэгтийг устгасан."));
+$("check-updates").addEventListener("click", () => action(() => invoke("check_updates"), "Шинэчлэлийн шалгалт дууссан."));
+$("install-update").addEventListener("click", () => action(() => invoke("install_update"), "Шинэчлэлийг суулгах…"));
 $("remote-form").addEventListener("submit", (event) => {
   event.preventDefault();
-  action(async () => { await invoke("save_remote_settings", { enabled: true, name: $("remote-name").value }); remoteInitialized = false; }, "Remote shutdown enabled. Open Settings on your phone and refresh PCs.");
+  action(async () => { await invoke("save_remote_settings", { enabled: true, name: $("remote-name").value }); remoteInitialized = false; }, "Алсын хаалтыг идэвхжүүлсэн. Утасныхаа тохируулгыг нээж, PC-ийг шинэчлээрэй.");
 });
-$("disable-remote").addEventListener("click", () => action(() => invoke("save_remote_settings", { enabled: false, name: $("remote-name").value || "My PC" }), "Remote shutdown disabled on this PC."));
-$("cancel-shutdown").addEventListener("click", () => action(() => invoke("cancel_remote_shutdown"), "Shutdown canceled on this PC."));
+$("disable-remote").addEventListener("click", () => action(() => invoke("save_remote_settings", { enabled: false, name: $("remote-name").value || "Миний PC" }), "Энэ PC дээр алсын хаалтыг зогсоосон."));
+$("cancel-shutdown").addEventListener("click", () => action(() => invoke("cancel_remote_shutdown"), "Энэ PC дээр зогсоолыг цуцалсан."));
 
 if (invoke) {
-  refreshState().catch(() => { $("message").textContent = "Could not load desktop settings. Restart Life and try again."; });
+  refreshState().catch(() => { $("message").textContent = "Ажлын байрны тохиргоог ачаалаж чадаагүй. Life-г дахин эхлүүлж, дахин туршаарай."; });
   setInterval(() => { if (!busy) refreshState().catch(() => {}); }, 1000);
-} else { $("message").textContent = "This settings page is available inside Life for Windows."; }
+} else { $("message").textContent = "Энэхүү тохируулгын хуудас нь Life-ийн Windows-ийн дотор байдаг."; }

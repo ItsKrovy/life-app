@@ -115,7 +115,7 @@ export function loanTitle(advice: LoanAdvice): string {
 }
 
 export function loanDueLabel(dueDate: string): string {
-  return format(parseLoanDate(dueDate), 'MMM d')
+  return format(parseLoanDate(dueDate), "M-'р' 'сарын' d")
 }
 
 export function loanTip(advice: LoanAdvice, currency: string): string {

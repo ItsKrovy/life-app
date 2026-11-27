@@ -30,7 +30,7 @@ export function formatPercent(value: number): string {
 }
 
 export function pluralDays(n: number): string {
-  return n === 1 ? "1 day" : `${n} days`;
+  return `${n} хоног`;
 }
 
 /** Informal compact amount: 7500 → "7.5k", 50000 → "50k". */

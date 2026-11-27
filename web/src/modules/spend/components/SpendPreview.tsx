@@ -30,26 +30,26 @@ export function SpendPreview(props: Pick<AppData, "expenses" | "revenue" | "bank
     <section className="card foresee-card spend-preview" aria-labelledby={`${id}-title`}>
       <div className="foresee-head">
         <div>
-          <h2 id={`${id}-title`}>What if I spend…?</h2>
-          <p className="foresee-hint">Try a purchase or a recurring spending plan. Nothing is saved.</p>
+          <h2 id={`${id}-title`}>Хэрэв би зарцуулбал яах вэ...?</h2>
+          <p className="foresee-hint">Худалдан авах эсвэл давтагдашгүй зарцуулах төлөвлөгөөг туршаарай. Юу ч хадгалагдахгүй.</p>
         </div>
       </div>
       <div className="spend-preview-controls spend-preview-schedule">
-        <label htmlFor={`${id}-timing`}>When?</label>
+        <label htmlFor={`${id}-timing`}>Хэзээ?</label>
         <select id={`${id}-timing`} value={timing} onChange={(event) => setTiming(event.target.value)}>
-          <option value="today">Today</option><option value="tomorrow">Tomorrow</option>
-          <option value="date">Choose a date</option><option value="daily">Every day</option>
-          <option value="weekly">Every week</option>
+          <option value="today">Өнөөдөр</option><option value="tomorrow">Маргааш</option>
+          <option value="date">Өдрийг сонгоно уу</option><option value="daily">Өдөр бүр</option>
+          <option value="weekly">Долоо хоног бүр</option>
         </select>
-        {timing === "date" && <><label htmlFor={`${id}-date`}>Spending date</label>
+        {timing === "date" && <><label htmlFor={`${id}-date`}>Хэрэглэх өдөр</label>
           <input id={`${id}-date`} type="date" min={todayDate} value={date} onChange={(event) => setDate(event.target.value)} /></>}
-        {timing === "weekly" && <><label htmlFor={`${id}-weekday`}>Repeat on</label>
+        {timing === "weekly" && <><label htmlFor={`${id}-weekday`}>Давтагдана</label>
           <select id={`${id}-weekday`} value={weekday} onChange={(event) => setWeekday(Number(event.target.value))}>
             {["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"].map((day, index) => <option key={day} value={index}>{day}</option>)}
           </select></>}
       </div>
       <div className="spend-preview-controls">
-        <label htmlFor={id}>Amount {timing === "daily" || timing === "weekly" ? "each time" : "to spend"} ({props.currency})</label>
+        <label htmlFor={id}>Дүн {timing === "daily" || timing === "weekly" ? "цаг бүр" : "зарцуулах"} ({props.currency})</label>
         <input id={id} type="number" inputMode="decimal" min="0" step="any" value={value}
           aria-invalid={!valid} onChange={(event) => setValue(event.target.value)} />
         {[50000, 100000, 200000].map((preset) => (
@@ -58,29 +58,29 @@ export function SpendPreview(props: Pick<AppData, "expenses" | "revenue" | "bank
             {money(preset)}
           </button>
         ))}
-        <button type="button" className="btn secondary" onClick={() => setValue("0")}>Clear</button>
+        <button type="button" className="btn secondary" onClick={() => setValue("0")}>Арилгах</button>
       </div>
-      {!valid || !result.validSchedule ? <p role="status">{!valid ? "Enter an amount of zero or more." : "Choose today or a future date."}</p> : (
+      {!valid || !result.validSchedule ? <p role="status">{!valid ? "Зуу болон түүнээс дээш хэмжээг оруулна уу." : "Өнөөдөр эсвэл ирээдүйд сонгоно уу."}</p> : (
         <div aria-live="polite" aria-atomic="true">
           <div className="foresee-metrics">
-            <div><span>Total extra spending</span><strong>{money(result.total)}</strong></div>
-            <div><span>Planned purchases</span><strong>{result.dates.length}</strong></div>
-            <div><span>Remaining planning balance</span><strong>{active ? money(result.survival.remaining) : "—"}</strong></div>
-            <div><span>Available per day</span><strong>{active ? money(Math.max(0, result.survival.dailySurvival)) : "—"}</strong></div>
-            <div><span>No-spend recovery equivalent</span><strong>{props.dailyLimit > 0 && !result.survival.awaitingBalance ? pluralDays(result.recovery) : "—"}</strong></div>
+            <div><span>Нийт нэмэлт зардал</span><strong>{money(result.total)}</strong></div>
+            <div><span>Зорилготой худалдан авалт</span><strong>{result.dates.length}</strong></div>
+            <div><span>Зохион байгуулалтын үлдсэн үлдэгдэл</span><strong>{active ? money(result.survival.remaining) : "—"}</strong></div>
+            <div><span>Өдөрт боломжтой</span><strong>{active ? money(Math.max(0, result.survival.dailySurvival)) : "—"}</strong></div>
+            <div><span>Хэрэглээгүй нөхөн сэргээх бараа</span><strong>{props.dailyLimit > 0 && !result.survival.awaitingBalance ? pluralDays(result.recovery) : "—"}</strong></div>
           </div>
           <p className="foresee-hint spend-preview-result">
-            {result.dates.length > 0 ? `${result.dates[0]}${result.dates.length > 1 ? ` through ${result.dates[result.dates.length - 1]}` : ""}. ` : "No purchases fall within the current balance window. "}
-            {active ? `Available per day changes from ${money(Math.max(0, result.baselineDaily))} to ${money(Math.max(0, result.survival.dailySurvival))}. ` : ""}
+            {result.dates.length > 0 ? `${result.dates[0]}${result.dates.length > 1 ? ` дамжуулан ${result.dates[result.dates.length - 1]}` : ""}. ` : "Одоогийн тэнцлийн цонхны дотор ямар ч худалдан авалт байхгүй. "}
+            {active ? `Өдөр бүр авах боломжтой өөрчлөлтүүд ${money(Math.max(0, result.baselineDaily))} хүртэл ${money(Math.max(0, result.survival.dailySurvival))}. ` : ""}
             {active && result.survival.remaining < 0
-              ? `This exceeds your planning balance by ${money(-result.survival.remaining)}.`
-              : !active ? "Set an active balance and end date to preview the balance impact."
-              : `Your remaining money must last ${pluralDays(result.survival.daysLeft)}, with existing reserves held aside.`}
+              ? `Энэ нь таны төлөвлөлтийн тэнцвээс давсан байна ${money(-result.survival.remaining)}.`
+              : !active ? "Балансын нөлөөллийг урьдчилан харахын тулд идэвхтэй тэнцвэр, төгсгөлийн өдрийг тохируулах."
+              : `Таны үлдсэн мөнгө хангалттай байх ёстой ${pluralDays(result.survival.daysLeft)}, одоо байгаа нөөцийг салгаж байна.`}
             {result.overToday !== null && !result.survival.awaitingBalance
-              ? result.overToday > 0 ? ` Today would be ${money(result.overToday)} over the daily limit.` : " Today stays within the daily limit."
+              ? result.overToday > 0 ? ` Өнөөдөр байх болно ${money(result.overToday)} өдрийн хязгаарыг давсан.` : " Өнөөдөр өдрийн хязгаарлалтын доор байна."
               : ""}
             {result.recovery > 0 && active && result.recovery >= result.survival.daysLeft
-              ? " Recovery would extend beyond this balance window." : ""}
+              ? " Засах нь энэ тэнцлийн цонхоос гадна үргэлжилнэ." : ""}
           </p>
         </div>
       )}

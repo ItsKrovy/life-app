@@ -1,59 +1,40 @@
-# Priority 3 setup and migration
+# 3-р тэргүүлэх байр суурь ба шилжилт
 
-Updated 2026-09-27. Run these steps in order. This runbook replaces the earlier
-instruction to seed documents while allowing legacy writes to continue.
+2026-09-27 онуудад шинэчилсэн. Эдгээр алхмуудыг дарааллаар гүйцэтгэ. Энэ гүйлтийн товчоо нь үр өгөөжийн баримт бичгийн өмнөх зааварчилгааг сольж, өвлөнгийн бичлэгүүдийг үргэлжлүүлэх боломжийг олгодог.
 
-## What the reported error means
+## Нийтлэгдсэн алдаа юу гэсэн үг вэ
 
-`no_provider_accepted` is emitted by the Cloudflare coordinator when it cannot
-stage and read back the new immutable snapshot. With `BOOTSTRAP_PROVIDER=supabase`,
-Blob is deliberately skipped during bootstrap, so this error means the Supabase
-**replica path** failed:
+Cloudflare-ийн зохицуулагч шинэ өөрчлөгдөөгүй зургийг тайзан дээр тавьж, уншиж чадахгүй бол `no_provider_accepted`-ийг гаргадаг. `BOOTSTRAP_PROVIDER=supabase`-ийн хувьд Blob-ийг эхлүүлэх үед санаатайгаар орхидог тул энэ алдаа нь Supabase ** хувилбарын зам** бүтэлгүйтсэн гэсэн үг юм:
 
 ```
 migration -> Cloudflare Worker -> https://glpzghoo.vercel.app/api/storage -> Supabase document_replicas
 ```
 
-The existing five rows in `documents` and `document_storage_control.mode=legacy`
-are the migration source. They do not configure this HTTP path. `legacy` is an
-application authority state, unrelated to Supabase legacy API keys. The Worker
-uses `REPLICA_SECRET` to authenticate to the web app; the web app uses its own
-`DATABASE_URL` to reach Postgres. A Supabase anon/service-role API key is not used.
+`documents` болон `document_storage_control.mode=legacy` дахь одоо байгаа таван шугам нь нүүлгэн шилжих эх үүсвэр юм. Тэд энэ HTTP замыг тохируулахгүй. `legacy` бол Supabase өв API түлхүүрүүдтэй холбоотойгүй аппликейшний эрх мэдлийн байдал юм. Үйлдвэрлэгч вэб аппликейшнэд баталгаажуулахад `REPLICA_SECRET`-г ашигладаг; вэб аппликейшн Postgres-д хүрэхийн тулд өөрийн `DATABASE_URL`-г ашигладаг. Supabase anon/ үйлчилгээний үүрэг бүхий API түлхүүр ашиглагдахгүй.
 
-Read-only inspection found five legacy documents, zero replicas, and five
-uninitialized coordinator heads. The deployed Worker points to the URL above,
-uses the `production` namespace, and has all three required secret names.
-The local replica secret authenticated successfully to the web endpoint. The
-running code hides the downstream exception, so the exact failing credential,
-namespace, or database operation has NOT been proven. Deploy the diagnostics
-below before retrying. Do not infer successful replication from `/health` alone.
+Зөвхөн уншихын шалгалтаар таван хуучин баримт бичиг, нөлөөний реплика, таван инициалахгүй зохицуулагчийн толгой илэрсэн. Бүртгэгдсэн Worker нь дээр дурдсан URL-г зааж, `production` нэр орон зайг ашигладаг бөгөөд шаардлагатай гурван нууц нэртэй байдаг. Орон нутгийн реплика нууц вэб төгсгөлийн цэгт амжилттай баталгаажуулагдсан. Гарах код нь урд талаас гарсан онцгой байдлыг нууж байгаа тул алдаатай итгэмжлэх бичиг, нэр орон зай эсвэл өгөгдлийн сангийн үйл ажиллагааг нотлосонгүй. Дахин оролдхоосоо өмнө доорх оношлогоог байршуулах. Зөвхөн `/health`-ээс амжилттай давтагдахыг бүү дүгнэ.
 
-## Environment ownership
+## Байгаль орчны өмчлөх эрх
 
-| Setting                 | Local `web/.env`                                          | Vercel Production              | Cloudflare Worker                                        |
+| Тохиргоо                 | Орон нутгийн `web/.env`                                          | Vercel үйлдвэрлэл              | Cloudflare ажилтан                                        |
 | ----------------------- | ------------------------------------------------------------- | ------------------------------ | -------------------------------------------------------- |
-| `DATABASE_URL`          | Existing production Postgres URI                              | Same database                  | Not needed                                               |
-| `DOCUMENT_STORAGE`      | `legacy` for migration                                        | `legacy` until cutover         | Not used                                                 |
-| `COORDINATOR_URL`       | `https://life-storage-coordinator.my-as-glpzghoo.workers.dev` | Same URL                       | Not needed                                               |
-| `COORDINATOR_SECRET`    | Existing random secret, at least 32 characters                | Same secret                    | Same secret                                              |
-| `REPLICA_SECRET`        | Existing separate random secret, at least 32 characters       | Same secret                    | Same secret                                              |
+| `DATABASE_URL`          | Одоогийн үйлдвэрлэл Postgres URI                              | Үүнтэй адил мэдээллийн сан                  | Шаардлагагүй                                               |
+| `DOCUMENT_STORAGE`      | нүүлгэн шилжих `legacy`                                        | `legacy` холимог хүртэл         | Хэрэглээгүй                                                 |
+| `COORDINATOR_URL`       | `https://life-storage-coordinator.my-as-glpzghoo.workers.dev` | Үүнтэй адил URL                       | Шаардлагагүй                                               |
+| `COORDINATOR_SECRET`    | Одоо байгаа санамсаргүй нууц, наад зах нь 32 тэмдэгт                | Үүнтэй адил нууц                    | Үүнтэй адил нууц                                              |
+| `REPLICA_SECRET`        | Байнгын бие даасан санамсаргүй нууц, дор хаяж 32 тэмдэгт       | Үүнтэй адил нууц                    | Үүнтэй адил нууц                                              |
 | `REPLICA_NAMESPACE`     | `production`                                                  | `production`                   | `production`                                             |
-| `STORAGE_NAMESPACE`     | Not used                                                      | Not used                       | `production`                                             |
-| `REPLICA_URL`           | Not used                                                      | Not used                       | `https://glpzghoo.vercel.app/api/storage`                |
-| `BLOB_READ_WRITE_TOKEN` | Source for Worker setup                                       | Not needed by document adapter | Token for a **private** Blob store                       |
-| `BOOTSTRAP_PROVIDER`    | Not used                                                      | Not used                       | `supabase` while Blob quota is constrained; later `blob` |
-| `STORAGE_MODE`          | Not used                                                      | Not used                       | `bootstrap` until activation; then `live`                |
+| `STORAGE_NAMESPACE`     | Хэрэглээгүй                                                      | Хэрэглээгүй                       | `production`                                             |
+| `REPLICA_URL`           | Хэрэглээгүй                                                      | Хэрэглээгүй                       | `https://glpzghoo.vercel.app/api/storage`                |
+| `BLOB_READ_WRITE_TOKEN` | Үйлдвэрлэгчийн тохируулалтын эх сурвалж                                       | Санамж бичгийн адаптер шаардлагагүй | **хувийн** Blob дэлгүүрийн тэмдэгт                       |
+| `BOOTSTRAP_PROVIDER`    | Хэрэглээгүй                                                      | Хэрэглээгүй                       | Блобын квотыг хязгаарласан үед `supabase`; дараа нь `blob` |
+| `STORAGE_MODE`          | Хэрэглээгүй                                                      | Хэрэглээгүй                       | идэвхжүүлэх хүртэл `bootstrap`; дараа нь `live`                |
 
-Local `.env` and `.dev.vars` values do not upload themselves to either host.
-The checked-in Worker config contains non-secret variables. Never change the
-namespace on an active Worker as an isolation mechanism: its Durable Object
-identities are document paths. Use a separate Worker/DO namespace, database, and
-Blob store for staging.
+Орон нутгийн `.env` болон `.dev.vars` үнэт зүйлс аль аль хост руу өөрсдийгөө татаж авахгүй. Бүртгэгдсэн Worker-ийн конфигураци нь нууц бус хувьсагчдыг агуулдаг. Ашигт Worker-ийн нэр орон зайг тусгаарлах механизм болгон хэзээ ч өөрчлөхгүй байх: түүний Тогтвортой объектын онол нь баримтын зам юм. Тоглоомын хувьд тусдаа Worker/DO нэр орон зай, мэдээллийн сан, Blob дэлгүүр ашиглана уу.
 
-## 1. Use the supported runtime and prepare the database
+## 1. дэмжлэгтэй гүйлтийн цагийг ашиглаж, мэдээллийн санг бэлтгэ
 
-Commands below are Bash/WSL commands for this checkout. Node 24 is installed here;
-the default system Node 20 is too old for the pinned Wrangler.
+Доорх тушаалууд нь энэ шалгалтын Bash/WSL тушаалууд юм. 24-р цэг энд суурилуулсан; үл тохирсон систем болох 20-р цэг нь Wrangler-д хэтэрхий хуучин юм.
 
 ```bash
 export PATH=/home/adiya/.nvm/versions/node/v24.18.0/bin:$PATH
@@ -64,17 +45,11 @@ npm ci
 DOCUMENT_STORAGE=legacy npm run migrate:coordinator -- --prepare
 ```
 
-`--prepare` installs the schema, authority control row, and legacy-write fence.
-It leaves existing document content and the current authority mode unchanged.
-Do not substitute `drizzle-kit push`: the SQL trigger is part of this setup.
-Keep the existing credentials in `.env`. Do not run the old Blob migration or its
-`--delete-blob` option.
+`--prepare` нь схем, эрх мэдлийн хяналтын шугам, хуучин бичгийн хашааг суулгадаг. Энэ нь байгаа баримт бичгийн агуулга болон одоогийн эрх мэдлийн хэлбэрийг өөрчлөгдөөгүй үлдээдэг. `drizzle-kit push`-г солихгүй: SQL триггер нь энэ тохиргооны нэг хэсэг юм. Одоо байгаа итгэмжлэлийн мэдээллийг `.env`-д хадгалах. Хуучин Blob шилжилт эсвэл түүний `--delete-blob` хувилбарыг ажиллуулах хэрэггүй.
 
-## 2. Configure and deploy the web endpoint first
+## 2. Эхлээд вэб төгсгөлийг тохируулж, байршуулах
 
-Link to the **existing Vercel project serving glpzghoo.vercel.app** when prompted.
-Do not create another project. Run the deployment from the same root used by that
-project (the commands below assume its linked root is `web`).
+Хүндэтгэгдэх үед glpzghoo.vercel.app** үйлчилдэг ** байгаа Vercel төсөлтэй холболт. Өөр төсөл үүсгэхгүй байх. Тухайн төсөл ашиглаж буй ижил үндсээс байршуулал ажиллуулаарай (доорх команд нь түүний холбогдсон үндсийг `web` гэж үздэг).
 
 ```bash
 npx vercel link
@@ -102,13 +77,11 @@ printf %s legacy | npx vercel env add DOCUMENT_STORAGE production --force
 npx vercel --prod
 ```
 
-Stop if any command fails. Wait for the successful deployment before proceeding.
-Existing login, mobile, SMS, cron, and Pusher variables stay configured on Vercel.
-Deploy the edited source, not an old deployment with only new environment values.
+Хэрэв ямар нэгэн тушаал бүтэлгүйтвэл зогсоорой. Ажиллахаасаа өмнө амжилттай байршуулахыг хүлээ. Орон сууцны бүртгэл, гар утас, SMS, cron, Pusher хувьсагчид Vercel дээр тохируулсан хэвээр үлдэнэ. Зөвхөн шинэ орчны үнэ цэнийг агуулсан хуучин байршуулал биш, засварласан эх үүсвэрийг байршуулах.
 
-## 3. Configure and deploy the Worker
+## 3. Үйлдвэрлэгчийг тохируулж, байршуулах
 
-Still in `web`, with the `env_value` helper above defined:
+Үүнээс дээш тодорхойлсон `env_value` туслахтай хамт `web`-д хэвээр байна:
 
 ```bash
 for key in COORDINATOR_SECRET REPLICA_SECRET BLOB_READ_WRITE_TOKEN; do
@@ -123,50 +96,31 @@ cd ../web
 DOCUMENT_STORAGE=legacy npm run migrate:coordinator -- --check
 ```
 
-Use the existing Cloudflare account/Worker. `wrangler.jsonc` currently sets
-`STORAGE_MODE=bootstrap`, `BOOTSTRAP_PROVIDER=supabase`, and both namespaces to
-`production`. Secret updates deploy Worker versions; the final `npm run deploy`
-also installs the new diagnostics/code and the checked-in non-secret settings.
+Одоо байгаа Cloudflare данс/Worker ашигла. `wrangler.jsonc` одоогийн байдлаар `STORAGE_MODE=bootstrap`, `BOOTSTRAP_PROVIDER=supabase` болон хоёр нэр орон зайг `production` болгон тохируулж байна. Нууц шинэчлэлүүд нь Worker хувилбаруудыг байршуулдаг; эцсийн `npm run deploy` нь шинэ оношилгоо/код болон шалгасан нууц бус тохиргоог суулгадаг.
 
-`--check` is read-only. It checks the Worker -> web -> database path using
-an authenticated GET and prints safe metadata for all five heads. Require
-`databaseMode=legacy`, `workerMode=bootstrap`, `webMode=legacy`, namespace
-`production`, and five `uninitialized` heads for this first cutover. A previous
-partial bootstrap can also be resumed after examining its metadata.
+`--check` нь зөвхөн унших боломжтой. Энэ нь баталгаажуулсан GET ашиглан Worker -> web -> өгөгдлийн сангийн замыг шалгаж, таван толгойны аюулгүй мета мэдээллийг хэвлэнэ. Энэ эхний шилжилтэд `databaseMode=legacy`, `workerMode=bootstrap`, `webMode=legacy`, нэр орон зай `production`, таван толгой `uninitialized` шаардлагатай. Өмнөх хэсэгчилсэн эхлүүлэх замыг мета мэдээллийг нь шалгасны дараа дахин эхлүүлж болно.
 
-| Diagnostic                                              | Fix                                                                                |
+| оношилгоо                                              | Засах                                                                                |
 | ------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `replica_not_configured`                                | Set Worker `REPLICA_SECRET` and `REPLICA_URL`, then deploy.                        |
-| `replica_http_401:unauthorized`                         | Synchronize `REPLICA_SECRET` on Worker and Vercel Production; redeploy Vercel.     |
-| `replica_http_503:not_configured`                       | Vercel's deployed `REPLICA_SECRET` is absent or shorter than 32 characters.        |
-| `replica_http_400:namespace_mismatch`                   | Set Vercel Production `REPLICA_NAMESPACE=production`, then redeploy.               |
-| `replica_http_404` / `405` / `replica_invalid_response` | Wrong URL, old app deployment, or missing new GET route.                           |
-| `replica_http_301` / `307` / `308`                      | Use the final canonical HTTPS URL; the adapter refuses redirects.                  |
-| `replica_http_503:replica_unavailable`                  | Check Vercel `DATABASE_URL`, connectivity, table permissions, and run `--prepare`. |
-| `replica_http_409:replica_conflict`                     | Deploy the web JSONB encoding fix, then retry sync. Matching legacy string replicas repair on retry; genuinely different replicas still conflict. |
-| `timeout` / `provider_unavailable`                      | Inspect network/firewall/deployment protection and Vercel function logs.           |
-| `blob_not_configured`                                   | Worker lacks a private-store Blob token; optional only for Supabase bootstrap.     |
-| `no_provider_accepted` with no provider details         | The Worker is still running the old code. Deploy this version.                     |
+| `replica_not_configured`                                | Worker `REPLICA_SECRET` болон `REPLICA_URL`-г тохируулж, дараа нь байршуулах.                        |
+| `replica_http_401:unauthorized`                         | Үйлдвэрлэгч болон Vercel үйлдвэрлэл дээр `REPLICA_SECRET`-ийг синхронижуулах; Vercel-ийг дахин байршуулах.     |
+| `replica_http_503:not_configured`                       | Vercel-ийн байршуулсан `REPLICA_SECRET` байхгүй эсвэл 32 тэмдэгтээс бага байна.        |
+| `replica_http_400:namespace_mismatch`                   | Vercel Үйлдвэрлэл `REPLICA_NAMESPACE=production`-ийг тохируулж, дараа нь дахин байршуулах.               |
+| `replica_http_404` / `405` / `replica_invalid_response` | URL буруу, хуучин аппликейшний сурталчилгаа эсвэл шинэ GET маршрутыг алга байна.                           |
+| `replica_http_301` / `307` / `308`                      | Эцсийн каноникийн HTTPS URL ашигла; адаптер дахин чиглүүлэхээс татгалзаж байна.                  |
+| `replica_http_503:replica_unavailable`                  | Vercel `DATABASE_URL`, холболт, хүснэгтийн зөвшөөрлийг шалгаж, `--prepare` ажиллуулаарай. |
+| `replica_http_409:replica_conflict`                     | Вэб JSONB кодлалын засварыг байршуулж, дараа нь синхронизацийг дахин туршаарай. Дахин туршилт хийхэд хуучин зангилааны давтагдалтай нийцэх; жинхэнэ өөр давтагдалтай нь зөрчилдөж байна. |
+| `timeout` / `provider_unavailable`                      | Сүлжээний / гал тогооны / сурталчилгааны хамгаалалт болон Vercel функцийн бүртгэлийг шалгана уу.           |
+| `blob_not_configured`                                   | Үйлдвэрлэгчид хувийн дэлгүүрийн Blob токен байхгүй; зөвхөн Supabase bootstrap-д зориулалттай.     |
+| Үйлдвэрлэгчийн дэлгэрэнгүй мэдээлэлгүй `no_provider_accepted`         | Worker хуучин кодыг үргэлж ажиллуулж байна. Энэ хувилбарыг байршуулах.                     |
 
-The health probe checks authentication, namespace, and table reads. Actual seed
-writes additionally prove INSERT permission and read-back integrity. Provider
-errors appear in the migration command and structured Worker logs without
-financial payloads or secret values.
+Эрүүл мэндийн шинжилгээ нь аутентификаци, нэрний орон зай, хүснэгтийн уншлыг шалгадаг. Бодит үр бичлэг нь INSERT зөвшөөрөл болон унших бүрэн бүтэн байдлыг нэмэлтээр нотолдог. Хилийн команд болон санхүүгийн ашигтай ачаалал эсвэл нууц үнэт зүйлгүй бүтэцтэй Worker бүртгэлд хангамжийн алдаа гарч ирдэг.
 
-The replica endpoint stores snapshots as JSONB objects using `sql.json(snapshot)`.
-Older endpoint versions double-encoded snapshots as JSON strings, causing a 409
-even immediately after a successful insert. The fixed endpoint reads matching
-legacy strings and normalizes them on a write retry only after verifying the
-revision, operation ID, timestamp, deletion flag, and payload hash. No bulk data
-reset or coordinator redeployment is needed for this fix. Deploy the web app,
-then retry pending edits from the device that saved them.
+Реплика төгсгөлийн цэг нь snapshots-уудыг `sql.json(snapshot)` ашиглан JSONB объектуудаар хадгалдаг. Хуучин төгсгөлийн хувилбарууд нь snapshots-уудыг JSON мөр болгон давхар кодлож, амжилттай оруулахын дараа шууд 409 үүсгэдэг. Байнгын төгсгөлийн цэг нь тохирох өвчилсөн мөрүүдийг уншиж, шинэчлэл, үйлдлийн ID, цаг тамга, устгах тэмдгийг, ашигтай ачааны хэшийг шалгасны дараа л дахин бичих туршилт дээр хэвийн болгодог. Үүнийг засахын тулд их хэмжээний өгөгдлийн дахин тохируулалт эсвэл зохицуулагчийн дахин байршуулалт шаардлагагүй. Веб аппликейшнийг байршуулах, дараа нь тэдгээрийг хадгалсан төхөөрөмжөөс хүлээгдэж буй засваруудыг дахин туршиж үзээрэй.
 
-## 4. Freeze, backfill, and verify
+## 4. Хадгалах, дахин дүүргэх, баталгаажуулах
 
-First synchronize any dirty browser edits. Close other editing sessions and pause
-the external SMS/cron callers during the cutover so they can retry afterward.
-From `--freeze` until the final app deployment, legacy document access is blocked;
-this is an intentional maintenance window. Files/FX remain Postgres-backed.
+Эхлээд ямар ч бохир хөтөчийн засварлуулалтыг синхронижуулна уу. Бусад засварлах сеансуудыг хааж, хажуугийн SMS/cron дуудлуулагчдыг дараа нь дахин туршиж үзэх боломжтой болгоно. `--freeze`-аас эцсийн аппликейшнийг суулгах хүртэл хуучин баримт бичгийн хандалтыг хориглоно; энэ нь санаатайгаар засварлах цонх юм. Файл/FX нь Postgres-ээр дэмжигдсэн хэвээр байна.
 
 ```bash
 DOCUMENT_STORAGE=legacy npm run migrate:coordinator -- --freeze
@@ -174,38 +128,25 @@ DOCUMENT_STORAGE=legacy npm run migrate:coordinator -- --seed
 DOCUMENT_STORAGE=legacy npm run migrate:coordinator -- --verify
 ```
 
-`--freeze` waits for legacy transactions, persists the fence, and writes a private
-local backup to `.storage-backups/`. Keep that backup outside Git. `--seed` reads
-the frozen database directly and copies all five heads, including tombstones for
-missing documents. It checks hashes, timestamps, and actual Supabase replica
-contents, rather than accepting a coordinator recovery read as proof of mirroring.
-An interrupted run remains frozen. Rerun `--seed`; it skips matching baselines and
-advances only older bootstrap heads with revision checks. It refuses live edits.
+`--freeze` хуучин гүйлгээг хүлээдэг, хашааг хадгалж, `.storage-backups/`-д хувийн орон нутгийн хамгаалалт бичиж өгдөг. Энэ хамгаалалтыг Git-ээс гадуур хадгална. `--seed` нь хүйтэн өгөгдлийн санг шууд уншиж, алдагдсан баримтуудын булшны чулуу зэрэг таван толгойг бүгдийг нь хуулбарладаг. Энэ нь харгалзахын нотолгоо болгон уншсан зохицуулагчийн сэргээлтийг хүлээн зөвшөөрөхөөс илүүтэйгээр хэш, цаг тамга, Supabase репликаны бодит агуулгыг шалгадаг. Хасагдсан гүйлгээ нь хүйтэн хэвээр үлддэг. `--seed`-ийг дахин эхлүүлэх; энэ нь үндсэн шугамтай нийцэхээс татгалзаж, зөвхөн хуучин эхлүүлэх толгойг шинэчлэлтийн хяналтаар дэвшүүлдэг. Энэ нь амьд засваруулалтыг үгүйсгэдэг.
 
-With `BOOTSTRAP_PROVIDER=supabase`, pending Blob jobs are expected. This is a
-Supabase-backed bootstrap with a durable Cloudflare recovery copy, **not completed
-dual-provider replication**. Default activation refuses that incomplete state.
+`BOOTSTRAP_PROVIDER=supabase`-ийн хувьд хүлээгдэж буй Blob ажлын байрыг хүлээж байна. Энэ бол Supabase-ээр дэмжигдсэн, удаан эдэлгээтэй Cloudflare сэргээх хуулбартай, ** хоёр даатгагчтай давтагдал дуусаагүй ** эхлэлийн хувилбар юм. Урьдчилсан идэвхжүүлэлт нь энэ бүрэн бус байдлыг татгалзадаг.
 
-## 5. Activate (choose one route)
+## 5. Активацлах (нэг замыг сонгох)
 
-For full dual-provider cutover, set `BOOTSTRAP_PROVIDER` to `blob` in
-`storage-coordinator/wrangler.jsonc`, deploy the Worker, and wait for queued Blob
-jobs to catch up. Deferred bootstrap jobs can take up to one hour to become due.
-Run `--verify` again, then:
+Хоёр даатгагчтай бүрэн шилжилт хийхэд `BOOTSTRAP_PROVIDER`-ийг `storage-coordinator/wrangler.jsonc`-д `blob` болгон тохируулж, Worker-ийг байршуулж, дараалсан Blob ажил гүйцэтгэхийг хүлээгээрэй. Урьдчилсан эхлүүлэх ажил гүйцэтгэх хугацаа нь нэг цаг хүртэл үргэлжилдэг. `--verify`-ийг дахин ажиллуулж, дараа нь:
 
 ```bash
 DOCUMENT_STORAGE=legacy npm run migrate:coordinator -- --activate
 ```
 
-If Blob quota is still exhausted and you explicitly accept temporarily relying
-on Supabase plus the coordinator recovery copy:
+Хэрэв Blob квота дууссан хэвээр байгаа бөгөөд та Supabase болон зохицуулагчийн нөхөн сэргээлтийн хуулбарт түр зуурын хувьд найдахыг тодорхой хүлээн зөвшөөрч байгаа бол:
 
 ```bash
 DOCUMENT_STORAGE=legacy npm run migrate:coordinator -- --activate --allow-pending-blob
 ```
 
-After successful activation, change **only** `STORAGE_MODE` to `live` in
-`storage-coordinator/wrangler.jsonc`, then:
+Амжилттай идэвхжүүлсний дараа `storage-coordinator/wrangler.jsonc` дээр ** зөвхөн ** `STORAGE_MODE`-ийг `live` болгон өөрчлөх дараа:
 
 ```bash
 cd /home/adiya/projects/life-app/storage-coordinator
@@ -216,51 +157,26 @@ npx vercel --prod
 npm run migrate:coordinator -- --check
 ```
 
-Require `databaseMode=coordinator`, `workerMode=live`, and `webMode=coordinator`.
-Refresh the browser to obtain coordinator revisions. Test a small intentional
-edit, refresh, and check that the pending queue drains. Resume the paused callers.
-Keep local `DOCUMENT_STORAGE=legacy` for migration diagnostics unless you are
-running the web app locally; local web development must use `coordinator` now.
+`databaseMode=coordinator`, `workerMode=live`, `webMode=coordinator` шаардлагыг хангаарай. Үйлчилгчийн шинэчлэлтийг авахын тулд хөтөчийг шинэчлээрэй. Жижиг санаатай засвар хийх, шинэчлэх, хүлээгдэж буй дарааллын шугам цутгагдаж байгаа эсэхийг шалгаарай. Санал тавьсан дуудлуулагчдыг дахин эхлүүлнэ үү. Хэрэв та вэб аппликейшнийг орон нутагт ажиллуулж байгаа бол шилжилтийн оношилгоонд зориулан орон нутгийн `DOCUMENT_STORAGE=legacy`-ийг хадгалах; орон нутгийн вэб хөгжүүлэлт нь одоо `coordinator`-ийг ашиглах ёстой.
 
-Ordinary writes remain Blob-first even if `BOOTSTRAP_PROVIDER=supabase` remains
-set; that flag only defers the initial bootstrap. When quota returns, set it to
-`blob`, deploy, and use `--check` until every head says `replicated` and `pending`
-is empty. No new migration or legacy-table rewrite is needed.
+`BOOTSTRAP_PROVIDER=supabase`-г тохируулсан хэвээр байгаа ч ердийн бичлэгүүд нь Blob-first хэвээр үлддэг; энэ далбаа нь зөвхөн эхний эхлэлийг хойшлуулдаг. Квот буцаж ирэхэд `blob`-д тохируулж, `--check`-г ашиглаж, толгой бүр `replicated`, `pending` хоосон гэж мэдэгдэх хүртэл ашигла. Шинэ нүүлгэн шилжүүлэлт эсвэл хуучин хүснэгтийн дахин бичих шаардлагагүй.
 
-## Recovery and rollback
+## Боловсруулах болон буцаах
 
-If bootstrap fails, fix the reported setup error and rerun `--seed` while frozen.
-Do not delete partially initialized Durable Objects or old Blob objects.
-Before activation, you can abandon the maintenance window only while the Worker
-is still `bootstrap` and the web app is still `legacy`. In the Supabase SQL editor:
+Хэрэв эхлүүлэх ажил бүтэлгүйтвэл мэдэгдсэн тохируулгын алдааг засах бөгөөд `--seed`-ийг мөсөн байдалд нь дахин ажиллуул. Нэлээд эхлүүлсэн Тогтвортой Нөхөн зүйлс эсвэл хуучин Blob объектуудыг устгахгүй бай. Ашиглалт хийхээс өмнө Worker нь `bootstrap`, вэб аппликейшн нь `legacy` хэвээр байх үед л засвар үйлчилгээний цонхыг орхиж болно. Supabase SQL редакторт:
 
 ```sql
 UPDATE document_storage_control SET mode = 'legacy'
 WHERE id = 1 AND mode = 'frozen';
 ```
 
-The next attempt must freeze and seed again, because legacy edits may have changed
-the baseline. Bootstrap heads are not live authority and can be reconciled then.
-After activation, **do not** flip the database back to `legacy`: its old rows are
-stale. Keep the authority fenced and fix forward. A reverse migration needs a
-separate maintenance procedure that exports and verifies current coordinator
-heads before enabling legacy writes. A Worker code rollback does not roll back
-Durable Object data.
+Дараагийн оролдлого нь сэргээж, дахин үржүүлэх ёстой, учир нь өвчилсөн засвар нь үндсэн шугамыг өөрчилсөн байж болох юм. Bootstrap толгой нь амьд эрх мэдэл биш бөгөөд дараа нь эвлэрч болно. идэвхжүүлсний дараа ** өгөгдлийн санг `legacy` руу буцааж өгөхгүй: хуучин дарааллууд нь хуучирсан байна. Эрх мэдлийг хаалттай байлгаж, урагшаа засах хэрэгтэй. Урьдчилсан бичих боломжийг олгохоос өмнө одоогийн зохицуулагчийн толгойг экспортлох, баталгаажуулах тусдаа засварлалтын процедура шаардлагатай. Ажлын кодыг буцаах нь Тогтвортой объектын өгөгдлийг буцаахгүй.
 
-## Validation and remaining rollout gates
+## Үнэлгээ болон үлдсэн нэвтрүүлгийн хаалга
 
-Local checks: web TypeScript (including the migration CLI), full web tests,
-production build, Worker types, Worker runtime tests, and Worker dry-run build.
-Tests cover conditional writes, retry receipts after eviction, stale provider
-fallback, tombstones, durable alarms, provider read-back, safe diagnostics,
-bootstrap write gating, partial-run resume, and exact legacy log preservation.
+Орон нутгийн хяналт: вэб TypeScript (миграцийн CLI-г багтаасан), бүрэн вэб туршилтууд, үйлдвэрлэлийн бүтээн байгуулалт, Хөдөлмөрийн төрөл, Хөдөлмөрийн гүйлтийн туршилтууд, Хөдөлмөрийн хуурай гүйлтийн бүтээн байгуулалт. Туршилтууд нь нөхцөлтэй бичлэгүүд, нүүлгэн шилжүүлсний дараа дахин турших хураамжууд, хуучирсан үйлчилгээ үзүүлэгч, булш, удаан эдэлгээтэй сэрэмжлүүлэг, үйлчилгээ үзүүлэгчээс дахин унших, аюулгүй оношлогоо, буотстрап бичлэг хаалга, хэсэгчилсэн ажиллуулах резюме, хуучин журмыг үнэн зөв хадгалах зэрэгт хамаарна.
 
-Production cutover was not executed during this repair. Deployed latency/cost,
-actual Blob private-store access and quota recovery, alarm delivery under live
-outages, and end-to-end SMS/cron/browser behavior remain rollout checks. Alarm
-lag above five minutes emits structured warnings; no external paging integration
-is configured. Immutable history/receipts currently have no garbage collector;
-monitor growth. Uploaded files and FX remain outside document failover.
+Энэ засварын үеэр үйлдвэрлэлийн хязгаарлалтыг гүйцэтгээгүй. Хязгаарлалтын хугацаа / зардал, Blob хувийн дэлгүүр рүү бодит нэвтрэлт, квотыг сэргээх, шууд зогсолт хийх үед сэрэмжлүүлэг хүргэх, төгсгөлөөс төгсгөл хүртэл SMS / cron / хөтөчийн зан үйлийг нэвтрүүлэх хяналт хэвээр байна. Таван минутаас дээш сэрэмжлүүлгийн хязгаарлалт нь бүтэцтэй сэрэмжлүүлэг гаргадаг; гадаад хуудасжуулалтын интеграцийг тохируулсангүй. Хувьцаагүй түүх / хүлээн авах нь одоогоор хог хаягдлын хуримтлагчгүй; өсөлтийг хянадаг. Дээвэрлэсэн файлууд болон FX баримт бичиг нь алдааны хязгаарлахаас гадна хэвээр байна.
 
 Official references: [Cloudflare secrets](https://developers.cloudflare.com/workers/configuration/secrets/),
 [Durable Object alarms](https://developers.cloudflare.com/durable-objects/api/alarms/),

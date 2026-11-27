@@ -21,7 +21,7 @@ export function LoginForm({ from }: { from?: string }) {
     setError(null);
     startTransition(async () => {
       if (typeof navigator !== "undefined" && !navigator.onLine) {
-        setError("You are offline. Connect to unlock.");
+        setError("Сүлжээгүй байна. Нэвтрэхийн тулд интернэтэд холбогдоно уу.");
         return;
       }
       try {
@@ -38,14 +38,14 @@ export function LoginForm({ from }: { from?: string }) {
           setError(res.error);
         }
       } catch {
-        setError("Could not reach the server. Check your connection.");
+        setError("Серверт холбогдож чадсангүй. Интернэт холболтоо шалгана уу.");
       }
     });
   };
 
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center gap-6 bg-background px-5 py-12">
-      <div className="flex items-center gap-2.5 text-sm font-medium"><Layers className="size-4" />life.</div>
+      <div className="flex items-center gap-2.5 text-sm font-medium"><Layers className="size-4" />амьдрал.</div>
       <Card className="relative w-full max-w-sm [--card-spacing:--spacing(6)]">
         <CardHeader className="justify-items-center gap-3 text-center">
           <div className="mb-1 flex size-10 items-center justify-center rounded-lg border bg-muted">
@@ -53,13 +53,13 @@ export function LoginForm({ from }: { from?: string }) {
           </div>
           <CardTitle className="text-lg text-foreground">{APP_NAME}</CardTitle>
           <p className="text-xs text-muted-foreground">
-            Enter the password to continue
+            Үргэлжлүүлэхийн тулд нууц үгээ оруулна уу
           </p>
         </CardHeader>
         <CardContent>
           <form onSubmit={onSubmit} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
+              <Label htmlFor="password">Нууц үг</Label>
               <Input
                 id="password"
                 type="password"
@@ -82,16 +82,16 @@ export function LoginForm({ from }: { from?: string }) {
               {pending ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  Checking…
+                  Шалгаж байна…
                 </>
               ) : (
-                "Unlock"
+                "Нээх"
               )}
             </Button>
           </form>
         </CardContent>
       </Card>
-      <p className="text-xs text-muted-foreground">Your life. A little more intentional.</p>
+      <p className="text-xs text-muted-foreground">Өдөр тутмын амьдралаа төлөвлө.</p>
     </div>
   );
 }

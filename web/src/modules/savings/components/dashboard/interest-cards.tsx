@@ -29,31 +29,31 @@ export function InterestCards({
   const netMonthly = round2(monthlyRate * (1 - taxRate / 100));
   const monthCards = [
     {
-      title: "Accrued this month (gross)",
+      title: "Энэ сард хуримтлагдсан (томоохон)",
       value: accrual.grossAccrued == null ? "Unknown" : formatMNT(accrual.grossAccrued),
       sub: accrual.unknownReason ?? `Through ${accrual.throughDate} · ${accrual.daysCalculated} calculated day${accrual.daysCalculated === 1 ? "" : "s"}`,
       tone: "green" as const,
     },
     {
-      title: "Estimated tax",
+      title: "Ойролцоогоор татвар",
       value: accrual.estimatedTax == null ? "Unknown" : `−${formatMNT(accrual.estimatedTax)}`,
       sub: `${formatPercent(taxRate, 0)} estimate · applied once when comparing gross and net`,
       tone: "neutral" as const,
     },
     {
-      title: "Accrued this month (net estimate)",
+      title: "Энэ сард хуримтлагдсан (чистай тооцоо)",
       value: accrual.netAccrued == null ? "Unknown" : formatMNT(accrual.netAccrued),
       sub: "Unpaid accrual · not included in principal",
       tone: "green" as const,
     },
     {
-      title: "Projected month-end payout",
+      title: "Сарын эцсийн төлбөрийн төлөвлөгөө",
       value: accrual.projectedNet == null ? "Unknown" : formatMNT(accrual.projectedNet),
       sub: "Assumes the reconstructed balance and configured rate continue; planned transfers excluded",
       tone: "neutral" as const,
     },
     {
-      title: "Interest credited",
+      title: "Зээлийн төлбөр",
       value: formatMNT(accrual.creditedNet),
       sub: accrual.creditedDate ? `Actual bank credit posted ${accrual.creditedDate}` : "No actual credit recorded for this earning month",
       tone: "neutral" as const,
@@ -62,29 +62,29 @@ export function InterestCards({
 
   const groups = [
     {
-      title: "This month",
-      description: "Accrued interest, estimated tax, and actual credits.",
+      title: "Энэ сар",
+      description: "Нэмэгдсэн хүү, тооцоолсон татвар, бодит зээл.",
       metrics: monthCards,
     },
     {
-      title: "Rates & daily earnings",
-      description: "The rates behind your savings growth.",
+      title: "Өдөр тутмын орлого",
+      description: "Таны хадгаламжийн өсөлтийн ард байгаа түвшин.",
       metrics: [
         {
-          title: "Daily interest",
+          title: "Өдрийн хүү",
           value: formatMNT(projection.dailyInterestNow),
           sub: compound ? "What the bank shows today" : "Accrues every day on principal",
           tone: "green",
         },
         compound
           ? {
-              title: "Monthly rate",
+              title: "Сарын төлбөр",
               value: formatPercent(monthlyRate),
               sub: `Nominal ${formatPercent(annualRate)} · effective ${formatPercent(effectiveAnnualRate)}`,
               tone: "green",
             }
           : {
-              title: "Effective monthly",
+              title: "Сар бүр хүчин төгөлдөр",
               value: formatPercent(effectiveMonthlyRatePercent(annualRate, taxRate)),
               sub: `After ${formatPercent(taxRate, 0)} tax on interest`,
               tone: "neutral",
@@ -92,11 +92,11 @@ export function InterestCards({
       ],
     },
     {
-      title: "Looking ahead",
-      description: "Projected balances and earnings under your current plan.",
+      title: "Урьдчилан харах",
+      description: "Таны одоогийн төлөвлөгөөний дагуу тооцоолсон үлдэгдэл болон орлого.",
       metrics: [
         ...(compound ? [{
-          title: "This term payout",
+          title: "Энэ хугацааны төлбөр",
           value: projection.termPayout != null
             ? formatMNT(projection.termPayout, { compact: true })
             : "—",
@@ -106,7 +106,7 @@ export function InterestCards({
           tone: "green",
         }] : []),
         {
-          title: "This year (est.)",
+          title: "Энэ жил (эс.)",
           value: formatMNT(thisYearNet),
           sub: compound
             ? `Net after ${formatPercent(taxRate, 0)} tax · ${formatPercent(netMonthly)} effective / mo`
@@ -114,7 +114,7 @@ export function InterestCards({
           tone: "neutral",
         },
         {
-          title: "At retirement",
+          title: "Тэтгэвэрт гарсан үед",
           value: formatMNT(projection.finalBalance, { compact: true }),
           sub: `Interest ${formatMNT(projection.totalInterest, { compact: true })} · contrib ${formatMNT(projection.totalContributions, { compact: true })}`,
           tone: "green",
@@ -122,10 +122,10 @@ export function InterestCards({
       ],
     },
     {
-      title: "Your records",
-      description: "Interest you have logged manually.",
+      title: "Таны бичлэгүүд",
+      description: "Таны гарын авлагаар бүртгэсэн ашиг сонирхол.",
       metrics: [{
-        title: "Interest earned (logged)",
+        title: "Тэмдэгдсэн хүү (засварлагдсан)",
         value: formatMNT(totalInterestEarned),
         sub: "Manual tracker — optional",
         tone: "neutral",
@@ -137,9 +137,9 @@ export function InterestCards({
     <Card>
       <CardHeader>
         <CardTitle className="text-base font-semibold text-foreground">
-          Savings at a glance
+          Нэг хараар хэмнэх
         </CardTitle>
-        <CardDescription>Your interest, growth, and records in one place.</CardDescription>
+        <CardDescription>Таны сонирхол, өсөлт, бүртгэл нэг газарт.</CardDescription>
       </CardHeader>
       <CardContent>
         <div className="divide-y divide-border">

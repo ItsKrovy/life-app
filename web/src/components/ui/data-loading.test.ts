@@ -42,6 +42,6 @@ test("background refreshes and offline caches keep usable content visible", () =
 
 test("failed uncached reads show retry instead of a false empty state", () => {
   const html = render("local-only", "default");
-  assert.match(html, /Try again/);
+  assert.match(html, /Дахин оролдох/);
   assert.doesNotMatch(html, /Total: 0/);
 });

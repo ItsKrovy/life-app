@@ -1,14 +1,14 @@
 import { calendarDateInTimeZone, DEFAULT_TIME_ZONE } from "@/lib/timezone";
 
 export const PRIMARY_SPEEDUP_TYPES = [
-  { id: "training", label: "Training" },
-  { id: "healing", label: "Healing" },
-  { id: "universal", label: "Universal" },
+  { id: "training", label: "Цэрэг сургах" },
+  { id: "healing", label: "Эмчилгээ" },
+  { id: "universal", label: "Бүх нийтийн" },
 ] as const;
 
 export const SECONDARY_SPEEDUP_TYPES = [
-  { id: "building", label: "Building" },
-  { id: "research", label: "Research" },
+  { id: "building", label: "Барилга" },
+  { id: "research", label: "Судалгаа" },
 ] as const;
 
 export const SPEEDUP_TYPES = [...PRIMARY_SPEEDUP_TYPES, ...SECONDARY_SPEEDUP_TYPES] as const;

@@ -1,7 +1,14 @@
 export const watchStatuses = ["planning", "watching", "paused", "dropped", "completed"] as const;
 export type WatchStatus = typeof watchStatuses[number];
+export const watchLabels: Record<WatchStatus, string> = {
+  planning: "Үзэхээр төлөвлөсөн", watching: "Үзэж байгаа", paused: "Түр зогсоосон",
+  dropped: "Цааш үзэхгүй", completed: "Үзэж дууссан",
+};
 export type MediaType = "movie" | "tv";
 export type EpisodeStatus = "watched" | "skipped";
+export const episodeLabels: Record<EpisodeStatus | "unwatched", string> = {
+  watched: "Үзсэн", skipped: "Алгассан", unwatched: "Үзээгүй",
+};
 export type Season = { number: number; name: string; episodeCount: number };
 export type Title = {
   id: number; mediaType: MediaType; title: string; overview: string;
@@ -56,41 +63,41 @@ export function applyMovieAction(data: MovieData, action: MovieAction, now = new
   const next = normalizeMovies(data);
   if (action.action === "add") {
     const title = normalizeTitle(action.title);
-    if (!title) throw new Error("Invalid title.");
+    if (!title) throw new Error("Ажилгүй цол.");
     if (next.items.some(i => titleKey(i) === titleKey(title))) return data;
-    if (next.items.length >= 500) throw new Error("Your watchlist is full (500 titles).");
+    if (next.items.length >= 500) throw new Error("Таны үзэх жагсаалт дүүрсэн (500 нэр).");
     next.items.push({ ...title, status: "planning", notes: "", addedAt: now, episodes: {}, currentSeason: title.seasons.find(s => s.number > 0)?.number ?? 1 });
   } else {
     const key = action.action === "metadata" ? titleKey(action.title) : action.key;
     const index = next.items.findIndex(i => titleKey(i) === key);
-    if (index < 0) throw new Error("Title no longer exists. Refresh your watchlist.");
+    if (index < 0) throw new Error("Нарийн бичгийн нэр байхгүй болсон. Үзэх жагсаалтаа шинэчлээрэй.");
     const item = next.items[index];
     if (action.action === "remove") next.items.splice(index, 1);
     else if (action.action === "move") {
-      if (action.direction !== -1 && action.direction !== 1) throw new Error("Invalid direction.");
+      if (action.direction !== -1 && action.direction !== 1) throw new Error("Алдаагүй чиглэл.");
       const target = index + action.direction;
       if (target < 0 || target >= next.items.length) return data;
       [next.items[index], next.items[target]] = [next.items[target], next.items[index]];
     } else if (action.action === "metadata") {
       const title = normalizeTitle(action.title);
-      if (!title) throw new Error("Invalid title.");
+      if (!title) throw new Error("Ажилгүй цол.");
       Object.assign(item, title);
     } else if (action.action === "update") {
       if (action.status !== undefined) {
-        if (!watchStatuses.includes(action.status)) throw new Error("Invalid status.");
+        if (!watchStatuses.includes(action.status)) throw new Error("Үзэлтийн төлөв буруу байна.");
         item.status = action.status;
       }
       if (action.notes !== undefined) {
-        if (typeof action.notes !== "string" || action.notes.length > 2000) throw new Error("Notes must be at most 2,000 characters.");
+        if (typeof action.notes !== "string" || action.notes.length > 2000) throw new Error("Санамж бичгүүд хамгийн ихдээ 2000 тэмдэгт байх ёстой.");
         item.notes = action.notes;
       }
       if (action.currentSeason !== undefined) {
-        if (!Number.isSafeInteger(action.currentSeason) || action.currentSeason < 0 || action.currentSeason > 9999) throw new Error("Invalid season.");
+        if (!Number.isSafeInteger(action.currentSeason) || action.currentSeason < 0 || action.currentSeason > 9999) throw new Error("Хувьцаагүй улирал.");
         item.currentSeason = action.currentSeason;
       }
     } else if (action.action === "episode") {
       if (item.mediaType !== "tv" || !Number.isSafeInteger(action.season) || action.season < 0 || action.season > 9999 ||
-        !Number.isSafeInteger(action.episode) || action.episode < 1 || action.episode > 10000 || !["watched", "skipped", "unwatched"].includes(action.status)) throw new Error("Invalid episode.");
+        !Number.isSafeInteger(action.episode) || action.episode < 1 || action.episode > 10000 || !["watched", "skipped", "unwatched"].includes(action.status)) throw new Error("Гэмтэлтэй анги.");
       for (let n = action.through ? 1 : action.episode; n <= action.episode; n++) {
         const key = episodeKey(action.season, n);
         if (action.status === "unwatched") delete item.episodes[key];
@@ -98,7 +105,7 @@ export function applyMovieAction(data: MovieData, action: MovieAction, now = new
       }
       item.currentSeason = action.season;
       if (item.status === "planning") item.status = "watching";
-    } else throw new Error("Invalid action.");
+    } else throw new Error("Гэмт үйлдэл.");
   }
   next.updatedAt = now;
   return next;

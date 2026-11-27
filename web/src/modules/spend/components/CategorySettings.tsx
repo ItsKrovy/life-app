@@ -20,9 +20,9 @@ function CategoryEditor({ initial, onDone, onSaved }: { initial: Category; onDon
     try {
       await save.mutateAsync({ id: initial.id, label, emoji, color,
         smsRemarks: remarks.split('\n').map((remark) => remark.trim()).filter(Boolean) })
-      onSaved('Category saved. New matching SMS expenses will use it automatically.')
+      onSaved('Ангиллыг хадгаллаа. Утга нь таарсан шинэ SMS-ийн зарлагыг автоматаар ангилна.')
     } catch (error) {
-      setError(error instanceof Error ? error.message : 'Could not save category.')
+      setError(error instanceof Error ? error.message : 'Ангиллыг хадгалж чадаагүй.')
     }
   }
 
@@ -30,41 +30,40 @@ function CategoryEditor({ initial, onDone, onSaved }: { initial: Category; onDon
     <form className="settings-form category-settings-editor" onSubmit={(event) => void submit(event)}>
       <div className="form-grid-2">
         <div className="form-row">
-          <label htmlFor={`${id}-name`}>Category name</label>
+          <label htmlFor={`${id}-name`}>Ангиллын нэр</label>
           <input id={`${id}-name`} type="text" value={label} maxLength={60} required disabled={pending}
-            placeholder="e.g. Groceries" onChange={(event) => setLabel(event.target.value)} />
+            placeholder="жишээлбэл, хүнсний бүтээгдэхүүн" onChange={(event) => setLabel(event.target.value)} />
         </div>
         <div className="category-settings-appearance">
           <div className="form-row">
-            <label htmlFor={`${id}-icon`}>Icon</label>
+            <label htmlFor={`${id}-icon`}>Дүрс</label>
             <input id={`${id}-icon`} type="text" value={emoji} maxLength={16} required disabled={pending}
               onChange={(event) => setEmoji(event.target.value)} />
           </div>
           <div className="form-row">
-            <label htmlFor={`${id}-color`}>Color</label>
+            <label htmlFor={`${id}-color`}>Өнгө</label>
             <input id={`${id}-color`} type="color" value={color} disabled={pending}
               onChange={(event) => setColor(event.target.value)} />
           </div>
         </div>
       </div>
-      <label htmlFor={`${id}-remarks`}>SMS remarks to match</label>
+      <label htmlFor={`${id}-remarks`}>SMS-ийн тохирох гүйлгээний утга</label>
       <textarea id={`${id}-remarks`} rows={4} value={remarks} disabled={pending}
         aria-describedby={`${id}-help`} placeholder={'NOMIN\nEMART'}
         onChange={(event) => setRemarks(event.target.value)} />
       <p id={`${id}-help`} className="form-hint">
-        One remark or merchant fragment per line. Matches any part of the SMS remarks, ignoring case and extra spaces.
-        The longest match wins. Applies to new SMS expenses; bills and transfers keep their existing handling.
+        Мөр бүрт гүйлгээний утга эсвэл худалдааны газрын нэрийн хэсгийг бичнэ. Том, жижиг үсэг болон нэмэлт зайг үл харгалзана. Хамгийн урт тохирлыг ашиглана. Энэ дүрэм шинэ SMS зарлагад үйлчилнэ. Төлбөр, шилжүүлгийн бүртгэл хэвээр байна.
       </p>
       {error && <p className="form-error" role="alert">{error}</p>}
       <div className="btn-row">
-        <button type="submit" className="btn primary" disabled={pending}><Save size={16} />{save.isPending ? 'Saving…' : 'Save category'}</button>
-        <button type="button" className="btn ghost" disabled={pending} onClick={onDone}><X size={16} />Cancel</button>
+        <button type="submit" className="btn primary" disabled={pending}><Save size={16} />{save.isPending ? 'Хадгалж байна…' : 'Ангиллыг хадгалах'}</button>
+        <button type="button" className="btn ghost" disabled={pending} onClick={onDone}><X size={16} />Цуцлах</button>
         {!CATEGORIES.some((category) => category.id === initial.id) && initial.label && (
           <button type="button" className="btn danger" disabled={pending} onClick={() => {
             setError('')
-            void remove.mutateAsync(initial.id).then(() => onSaved('Category removed.')).catch((error: unknown) =>
-              setError(error instanceof Error ? error.message : 'Could not remove category.'))
-          }}><Trash2 size={16} />Remove</button>
+            void remove.mutateAsync(initial.id).then(() => onSaved('Ангиллыг устгалаа.')).catch((error: unknown) =>
+              setError(error instanceof Error ? error.message : 'Ангиллыг устгаж чадаагүй.'))
+          }}><Trash2 size={16} />Хасах</button>
         )}
       </div>
     </form>
@@ -78,15 +77,15 @@ export function CategorySettings() {
   const categories = getSpendCategories(settings)
   return (
     <section className="card category-settings">
-      <h2>Expense categories</h2>
-      <p className="muted settings-desc">Rename categories or add your own. Add the remarks from your bank SMS to categorize incoming expenses automatically.</p>
+      <h2>Зарлагын ангиллууд</h2>
+      <p className="muted settings-desc">Ангилуудыг өөрчлөх эсвэл өөрийнхөөрөө нэмэх. Оролцох зардлыг автоматаар ангилахын тулд банкныхаа SMS-ийн тэмдэглэлийг нэмнэ үү.</p>
       {message && <p role="status" className="form-success">{message}</p>}
       <ul className="category-settings-list">
         {categories.map((category) => (
           <li key={category.id}>
             <span className="expense-cat-icon" style={{ background: `${category.color}22`, color: category.color }}>{category.emoji}</span>
-            <div><strong>{category.label}</strong><span className="muted">{category.smsRemarks?.length ? category.smsRemarks.join(' · ') : 'No SMS remarks'}</span></div>
-            <button type="button" className="icon-btn" aria-label={`Edit ${category.label}`} disabled={Boolean(editing)}
+            <div><strong>{category.label}</strong><span className="muted">{category.smsRemarks?.length ? category.smsRemarks.join(' · ') : 'SMS тэмдэглэл байхгүй'}</span></div>
+            <button type="button" className="icon-btn" aria-label={`Засах ${category.label}`} disabled={Boolean(editing)}
               onClick={() => { setMessage(''); setEditing(category) }}><Pencil size={16} /></button>
           </li>
         ))}
@@ -98,7 +97,7 @@ export function CategorySettings() {
         <button type="button" className="btn secondary" onClick={() => {
           setMessage('')
           setEditing({ id: `category-${crypto.randomUUID()}`, label: '', emoji: '📦', color: '#64748b', smsRemarks: [] })
-        }}><Plus size={16} />Add category</button>
+        }}><Plus size={16} />Ангилал нэмэх</button>
       )}
     </section>
   )

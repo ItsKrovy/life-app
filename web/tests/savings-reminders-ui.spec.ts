@@ -79,56 +79,56 @@ test("save the current cycle to the cloud and a future salary plan in the browse
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.clock.install({ time: new Date("2026-11-01T04:00:00Z") });
   await page.goto("/savings");
-  await expect(page.getByRole("heading", { name: "Savings", exact: true })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Savings", exact: true })).toHaveCount(0);
-  await page.getByRole("link", { name: "AI Savings", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Хадгаламж", exact: true })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Хадгаламж", exact: true })).toHaveCount(0);
+  await page.getByRole("link", { name: "AI хэмнэлт", exact: true }).click();
   await expect(page).toHaveURL(/\/ai\/savings$/);
-  await page.getByRole("link", { name: "Open Savings", exact: true }).click();
+  await page.getByRole("link", { name: "Нээх Хадгаламж", exact: true }).click();
   await expect(page).toHaveURL(/\/savings$/);
-  await expect(page.getByText("Saved to your cloud account")).toBeVisible();
-  await expect(page.getByText("Compound savings · Deadline at age 60 · 2058-11-23")).toBeVisible();
-  await page.getByRole("link", { name: "Open retirement planner" }).click();
+  await expect(page.getByText("Таны үүлдрийн дансанд хадгалагдсан")).toBeVisible();
+  await expect(page.getByText("Хамтарсан хэмнэлт · Насандаа эцсийн хугацаа 60 · 2058-11-23")).toBeVisible();
+  await page.getByRole("link", { name: "Нээлттэй тэтгэврийн төлөвлөх систем" }).click();
   await expect(page.getByText("32 years and 22 days", { exact: true })).toBeVisible();
-  await page.getByRole("link", { name: "Back to savings accounts", exact: true }).click();
-  await page.getByRole("button", { name: "Add account" }).click();
+  await page.getByRole("link", { name: "Хадгаламжийн дансанд буцах", exact: true }).click();
+  await page.getByRole("button", { name: "Хадгаламж нэмэх" }).click();
   const account = page.getByRole("dialog");
-  await account.getByLabel("Account name").fill("New GPU");
+  await account.getByLabel("Хадгаламжийн нэр").fill("New GPU");
   await account.getByLabel("Target amount").fill("900000");
-  await account.getByLabel("Already saved").fill("100000");
-  await account.getByLabel("Bank account number (optional)").fill("05034123456");
-  await account.getByRole("button", { name: "Save account" }).click();
-  await expect(page.getByRole("progressbar", { name: "New GPU progress" })).toHaveAttribute("aria-valuenow", "11");
+  await account.getByLabel("Already хадгалсан").fill("100000");
+  await account.getByLabel("Банкны дансны дугаар (зөвхөн сонголттой)").fill("05034123456");
+  await account.getByRole("button", { name: "Санах данс" }).click();
+  await expect(page.getByRole("progressbar", { name: "New GPU дэвшил" })).toHaveAttribute("aria-valuenow", "11");
   await expect.poll(() => cloud().goals.accounts[0]?.name).toBe("New GPU");
-  await page.getByRole("button", { name: "Add account" }).click();
-  await account.getByLabel("Account name").fill("PlayStation");
-  await account.getByRole("button", { name: "Save account" }).click();
+  await page.getByRole("button", { name: "Хадгаламж нэмэх" }).click();
+  await account.getByLabel("Хадгаламжийн нэр").fill("PlayStation");
+  await account.getByRole("button", { name: "Санах данс" }).click();
   await expect.poll(() => cloud().goals.accounts.find(row => row.name === "PlayStation")?.targetAmount).toBeNull();
 
   await page.goto("/spend/settings");
-  await page.getByLabel("Current balance (MNT)").fill("2000000");
+  await page.getByLabel("Одоогийн үлдэгдэл (MNT)").fill("2000000");
   await page.getByLabel("Take-home income").fill("1600000");
-  await page.getByRole("button", { name: "Save current balance" }).click();
+  await page.getByRole("button", { name: "Одоогийн үлдэгдэл хадгалах" }).click();
   const cycle = page.getByRole("dialog");
   await cycle.getByRole("button", { name: "No", exact: true }).click();
-  await cycle.getByRole("button", { name: "Yes", exact: true }).click();
-  await page.getByRole("link", { name: "Plan this cycle’s savings" }).click();
+  await cycle.getByRole("button", { name: "Тийм", exact: true }).click();
+  await page.getByRole("link", { name: "Энэ мөчлөгийн хэмнэлтийг төлөвлө" }).click();
   await expect(page).toHaveURL(/\/ai\/savings$/);
   const current = page.locator('[data-slot="card"]').filter({
-    has: page.getByRole("heading", { name: "Plan this cycle" }),
+    has: page.getByRole("heading", { name: "Энэ мөчлөгийг төлөвлө" }),
   });
   await expect(current.getByRole("spinbutton")).toHaveCount(0);
   await expect(current.getByRole("button")).toHaveCount(1);
-  await current.locator('[data-slot="card-header"]').getByRole("button", { name: "Get AI recommendation" }).click();
-  await expect(page.getByRole("heading", { name: "200,000 ₮ in suggested transfers" })).toBeVisible();
+  await current.locator('[data-slot="card-header"]').getByRole("button", { name: "AI-ийн зөвлөмжийг аваарай" }).click();
+  await expect(page.getByRole("heading", { name: "200,000 ₮ санал болгосон шилжүүлэлтээр" })).toBeVisible();
   const retirementDeadline = "Deadline at age 60 · 2058-11-23 · 32 years and 22 days remaining";
   await expect(current.getByText(retirementDeadline)).toBeVisible();
-  await expect(current.getByText("Projected at age 60 with this transfer", { exact: false })).toBeVisible();
-  await expect(current.getByRole("listitem").filter({ hasText: "Retirement" }).getByRole("button", { name: "Copy" })).toBeVisible();
+  await expect(current.getByText("Projected at age 60 энэ шилжүүлэлтээр", { exact: false })).toBeVisible();
+  await expect(current.getByRole("listitem").filter({ hasText: "Тэтгэвэр" }).getByRole("button", { name: "Хуулах" })).toBeVisible();
   await expect(page.getByRole("listitem").filter({ hasText: "PlayStation" })).toContainText("0 ₮");
   expect(requests[0].plan).toMatchObject({ income: 1_600_000, availableCash: 2_000_000 });
   expect(requests[0].plan.accounts.map((account) => account.name)).toEqual(["Retirement", "New GPU", "PlayStation"]);
   expect(requests[0].retirementProjection?.transferDate).toBe("2026-11-01");
-  await page.getByRole("button", { name: "Save plan" }).click();
+  await page.getByRole("button", { name: "Зорилго хадгалах" }).click();
   await expect.poll(() => cloud().goals.plans[0]?.allocations.find(row => row.amount > 0)?.amount).toBe(200_000);
   const retirementImpact = cloud().goals.plans[0].retirementImpact!;
   expect(retirementImpact.balanceWithoutTransfer).toBe(requests[0].retirementProjection?.balanceWithoutTransfer);
@@ -138,65 +138,65 @@ test("save the current cycle to the cloud and a future salary plan in the browse
 
   const cloudBeforeForecast = structuredClone(cloud());
   await page.setViewportSize({ width: 390, height: 844 });
-  const future = page.getByRole("region", { name: "Future salary plan" });
-  const futureAction = future.locator('[data-slot="card-header"]').getByRole("button", { name: "Plan with a future salary" });
+  const future = page.getByRole("region", { name: "Ирээдүйн цалингийн төлөвлөгөө" });
+  const futureAction = future.locator('[data-slot="card-header"]').getByRole("button", { name: "Ирээдүйн цалинтай төлөвлөгөө" });
   await futureAction.tap();
-  const forecast = page.getByRole("dialog", { name: "Plan with a future salary" });
+  const forecast = page.getByRole("dialog", { name: "Ирээдүйн цалинтай төлөвлөгөө" });
   await expect(forecast.getByRole("spinbutton")).toHaveCount(1);
-  await forecast.getByLabel("Expected take-home salary (MNT)").fill("3800000");
-  await forecast.getByRole("button", { name: "Get future AI recommendation" }).click();
-  await expect(forecast.getByRole("heading", { name: "1,100,000 ₮ in suggested transfers" })).toBeVisible();
+  await forecast.getByLabel("Гэртээ авчрах цалин (MNT)").fill("3800000");
+  await forecast.getByRole("button", { name: "Ирээдүйн AI зөвлөмжийг авна уу" }).click();
+  await expect(forecast.getByRole("heading", { name: "1,100,000 ₮ санал болгосон шилжүүлэлтээр" })).toBeVisible();
   await expect(forecast.getByText(retirementDeadline)).toBeVisible();
-  await expect(forecast.getByText("Projected at age 60 with this transfer", { exact: false })).toBeVisible();
+  await expect(forecast.getByText("Projected at age 60 энэ шилжүүлэлтээр", { exact: false })).toBeVisible();
   expect(requests[1].finances.scenario).toBe("future salary");
   expect(requests[1].retirementProjection?.transferDate).toBe(requests[1].plan.startDate);
   expect(requests[1].plan).toMatchObject({ income: 3_800_000, availableCash: 3_800_000 });
   expect(requests[1].plan.accounts.every(account => !("accountNumber" in account))).toBe(true);
-  await forecast.getByRole("button", { name: "Save in this browser" }).click();
+  await forecast.getByRole("button", { name: "Энэ хөтөчд хадгалах" }).click();
   await expect(forecast).toBeHidden();
 
-  await expect(future).toContainText("Saved in this browser");
+  await expect(future).toContainText("Хадгаллаа in this browser");
   await expect(future).toContainText("3,800,000 ₮");
-  const gpu = future.getByRole("listitem").filter({ hasText: "New GPU" });
+  const gpu = future.getByRole("listitem").filter({ hasText: "Шинэ GPU" });
   await expect(gpu).toContainText("700,000 ₮");
   await expect(gpu).toContainText("05034123456");
-  await expect(future.getByRole("listitem").filter({ hasText: "Retirement" })).toContainText("5000123456");
+  await expect(future.getByRole("listitem").filter({ hasText: "Тэтгэвэр" })).toContainText("5000123456");
   await expect(future.getByRole("listitem").filter({ hasText: "PlayStation" }).getByRole("button")).toHaveCount(0);
-  await gpu.getByRole("button", { name: "Copy", exact: true }).click();
-  await expect(page.getByText("Account number copied to clipboard", { exact: true })).toBeVisible();
+  await gpu.getByRole("button", { name: "Хуулах", exact: true }).click();
+  await expect(page.getByText("Хадгаламж товчоонд хуулбарласан дансны дугаар", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("05034123456");
 
   await page.reload();
   await expect(future.getByText(retirementDeadline)).toBeVisible();
-  await expect(future.getByText("Projected at age 60 with this transfer", { exact: false })).toBeVisible();
+  await expect(future.getByText("Projected at age 60 энэ шилжүүлэлтээр", { exact: false })).toBeVisible();
   await expect(gpu).toContainText("05034123456");
   expect(requests).toHaveLength(2);
   await futureAction.press("Enter");
-  await expect(forecast.getByLabel("Expected take-home salary (MNT)")).toHaveValue("3800000");
-  await forecast.getByRole("button", { name: "Close" }).click();
+  await expect(forecast.getByLabel("Гэртээ авчрах цалин (MNT)")).toHaveValue("3800000");
+  await forecast.getByRole("button", { name: "Хаах" }).click();
   expect(cloud()).toEqual(cloudBeforeForecast);
 
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   const savedCycle = page.locator('[data-slot="card"]').filter({
-    has: page.getByRole("heading", { name: "200,000 ₮ planned" }),
+    has: page.getByRole("heading", { name: "200,000 ₮ төлөвлөсөн" }),
   });
   await expect(savedCycle.getByText(retirementDeadline)).toBeVisible();
-  const retirement = savedCycle.getByRole("listitem").filter({ hasText: "Retirement" });
-  const savedGoal = savedCycle.getByRole("listitem").filter({ hasText: "New GPU" });
+  const retirement = savedCycle.getByRole("listitem").filter({ hasText: "Тэтгэвэр" });
+  const savedGoal = savedCycle.getByRole("listitem").filter({ hasText: "Шинэ GPU" });
   await expect(retirement).toContainText("5000123456");
   await expect(savedGoal).toContainText("05034123456");
   await expect(savedCycle.getByRole("listitem").filter({ hasText: "PlayStation" }).getByRole("button")).toHaveCount(0);
-  await retirement.getByRole("button", { name: "Copy", exact: true }).press("Enter");
+  await retirement.getByRole("button", { name: "Хуулах", exact: true }).press("Enter");
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe("5000123456");
-  await page.getByRole("button", { name: "Use light theme" }).tap();
+  await page.getByRole("button", { name: "Гэрэлтэй горимд шилжих" }).tap();
   await expect(page.locator("html")).toHaveClass(/\blight\b/);
-  await savedGoal.getByRole("button", { name: "Copy", exact: true }).tap();
+  await savedGoal.getByRole("button", { name: "Хуулах", exact: true }).tap();
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe("05034123456");
-  await expect(future.getByText("Saved in this browser", { exact: false })).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Plan this cycle", exact: true })).toHaveCount(0);
+  await expect(future.getByText("Хадгаллаа in this browser", { exact: false })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Энэ мөчлөгийг төлөвлө", exact: true })).toHaveCount(0);
   await page.setViewportSize({ width: 320, height: 844 });
-  const cycleAction = savedCycle.locator('[data-slot="card-header"]').getByRole("button", { name: "Get AI recommendation" });
+  const cycleAction = savedCycle.locator('[data-slot="card-header"]').getByRole("button", { name: "AI-ийн зөвлөмжийг аваарай" });
   for (const action of [cycleAction, futureAction]) {
     await expect(action).toHaveText("");
     await expect(action).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
@@ -205,13 +205,13 @@ test("save the current cycle to the cloud and a future salary plan in the browse
     ))).toBe(true);
   }
   await cycleAction.tap();
-  await expect(savedCycle.getByRole("heading", { name: "200,000 ₮ in suggested transfers" })).toBeVisible();
-  await page.getByRole("link", { name: "Open Savings", exact: true }).click();
-  await page.locator('[data-slot="card"]').filter({ has: page.getByText("New GPU", { exact: true }) })
-    .getByRole("button", { name: "Record deposit" }).click();
-  await page.getByRole("dialog").getByLabel("Amount").fill("175000");
-  await page.getByRole("button", { name: "Record transfer" }).click();
-  await expect(page.getByRole("progressbar", { name: "New GPU progress" })).toHaveAttribute("aria-valuenow", "31");
+  await expect(savedCycle.getByRole("heading", { name: "200,000 ₮ санал болгосон шилжүүлэлтээр" })).toBeVisible();
+  await page.getByRole("link", { name: "Нээх Хадгаламж", exact: true }).click();
+  await page.locator('[data-slot="card"]').filter({ has: page.getByText("Шинэ GPU", { exact: true }) })
+    .getByRole("button", { name: "Бүртгэлийн хадгаламж" }).click();
+  await page.getByRole("dialog").getByLabel("Дүн").fill("175000");
+  await page.getByRole("button", { name: "Бүртгэлийн шилжүүлэлт" }).click();
+  await expect(page.getByRole("progressbar", { name: "New GPU дэвшил" })).toHaveAttribute("aria-valuenow", "31");
   await expect.poll(() => cloud().goals.transactions[0]?.amount).toBe(175_000);
   await page.goto("/savings/plan");
   await expect(page).toHaveURL(/\/ai\/savings$/);
@@ -230,19 +230,19 @@ for (const scenario of [
     page.on("pageerror", error => errors.push(error.message));
     await page.clock.install({ time: new Date("2026-11-01T04:00:00Z") });
     await page.goto("/savings");
-    const reminder = page.getByRole("region", { name: "Savings reminders" });
-    await reminder.getByRole("combobox", { name: "Interest amount basis for October 2026" }).selectOption(scenario.basis);
+    const reminder = page.getByRole("region", { name: "Санхүүжилтийн сануулга" });
+    await reminder.getByRole("combobox", { name: "Хүүгийн дүнгийн төрөл 2026 оны 10-р сар" }).selectOption(scenario.basis);
     await reminder.getByRole("spinbutton").fill(scenario.amount);
-    await expect(reminder.locator(".v2-interest-preview")).toContainText("Add to Savings:");
+    await expect(reminder.locator(".v2-interest-preview")).toContainText("Хадгаламжид нэмэх:");
     if (scenario.basis === "gross") {
-      await expect(reminder.locator(".v2-interest-preview")).toContainText(`${scenario.taxRate}% tax:`);
+      await expect(reminder.locator(".v2-interest-preview")).toContainText(`${scenario.taxRate}% татвар:`);
     } else {
-      await expect(reminder.locator(".v2-interest-preview")).toContainText("Tax already deducted");
+      await expect(reminder.locator(".v2-interest-preview")).toContainText("Татварыг аль хэдийн хассан");
     }
     const preview = await reminder.locator(".v2-interest-preview strong").innerText();
-    await reminder.getByRole("button", { name: "Confirm and apply to Savings" }).click();
+    await reminder.getByRole("button", { name: "Бүртгэлд баталгаажуулж хэрэглэх" }).click();
     await expect(reminder).toHaveCount(0);
-    await expect(page.getByRole("status").filter({ hasText: "Interest recorded in Savings:" })).toContainText(preview);
+    await expect(page.getByRole("status").filter({ hasText: "Хадгаламжид бүртгэгдсэн хүү:" })).toContainText(preview);
     await expect.poll(() => cloud().depositHistory.length).toBe(1);
     expect(cloud().depositHistory[0].amount).toBe(scenario.net);
     expect(cloud().balance).toBe(1_300_000 + scenario.net);
@@ -250,8 +250,8 @@ for (const scenario of [
     // Restore the saved document without a cache, as on another device.
     await page.evaluate(() => localStorage.clear());
     await page.reload();
-    await expect(page.getByRole("heading", { name: "Savings", exact: true })).toBeVisible();
-    await expect(page.getByRole("region", { name: "Savings reminders" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Хадгаламж", exact: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Санхүүжилтийн сануулга" })).toHaveCount(0);
     await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("mnt-planner-v1")!).balance))
       .toBe(1_300_000 + scenario.net);
     expect(cloud().depositHistory).toHaveLength(1);
@@ -264,8 +264,8 @@ test("interest modes preserve drafts and keep the amount visible on every remind
   await page.clock.install({ time: new Date("2026-11-01T04:00:00Z") });
   for (const path of ["/", "/spend", "/spend/transactions", "/savings"]) {
     await page.goto(path);
-    const reminder = page.getByRole("region", { name: "Savings reminders" });
-    const basis = reminder.getByRole("combobox", { name: "Interest amount basis for October 2026" });
+    const reminder = page.getByRole("region", { name: "Санхүүжилтийн сануулга" });
+    const basis = reminder.getByRole("combobox", { name: "Хүүгийн дүнгийн төрөл 2026 оны 10-р сар" });
     const amount = reminder.getByRole("spinbutton");
     await expect(basis).toHaveValue("gross");
     await amount.fill("18626.37");
@@ -273,10 +273,10 @@ test("interest modes preserve drafts and keep the amount visible on every remind
     await amount.fill("16763.73");
     await basis.selectOption("gross");
     await expect(amount).toHaveValue("18626.37");
-    await expect(amount).toHaveAccessibleName("Interest before tax for October 2026");
+    await expect(amount).toHaveAccessibleName("Хүүгийн дүн (татварын өмнө) 2026 оны 10-р сар");
     await basis.selectOption("net");
     await expect(amount).toHaveValue("16763.73");
-    await expect(amount).toHaveAccessibleName("Interest after tax for October 2026");
+    await expect(amount).toHaveAccessibleName("Хүүгийн дүн (татварын дараа) 2026 оны 10-р сар");
     for (const theme of ["dark", "light"]) {
       await page.evaluate(theme => {
         document.documentElement.classList.toggle("light", theme === "light");
@@ -310,7 +310,7 @@ test("interest modes preserve drafts and keep the amount visible on every remind
     }
   }
   await page.setViewportSize({ width: 390, height: 1000 });
-  const reminder = page.getByRole("region", { name: "Savings reminders" });
+  const reminder = page.getByRole("region", { name: "Санхүүжилтийн сануулга" });
   await reminder.getByRole("combobox").selectOption("gross");
   await reminder.getByRole("spinbutton").fill("18626.37");
   await reminder.screenshot({ path: "/tmp/life-reminder-before-tax-mobile.png" });

@@ -18,18 +18,18 @@ export function parsePrompts(source: string): Exercise[] {
     const match = line.match(numbered);
     if (match) {
       const number = Number(match[1]);
-      if (!Number.isSafeInteger(number) || number < 1) throw new Error("Use positive whole numbers for your exercises.");
-      if (exercises.some(exercise => exercise.number === number)) throw new Error(`Exercise ${number} appears twice. Give each sentence its own number.`);
+      if (!Number.isSafeInteger(number) || number < 1) throw new Error("Дасгал хийхдээ эерэг бүтэн тоонуудыг ашигла.");
+      if (exercises.some(exercise => exercise.number === number)) throw new Error(`Зургалт хийх ${number} хоёр удаа гарч ирдэг. Шүүлийг бүр өөрийн гэсэн дугаартай болго.`);
       exercises.push({ number, prompt: match[2].trim(), answer: "" });
     } else if (hasNumbers && exercises.length) {
       exercises[exercises.length - 1].prompt += ` ${line}`;
     } else if (!hasNumbers) {
       exercises.push({ number: exercises.length + 1, prompt: line, answer: "" });
     } else {
-      throw new Error("Start your list with the first exercise number, or use one unnumbered sentence per line.");
+      throw new Error("Саналгаа эхний дасгалын дугаартай эхлүүлээрэй эсвэл нэг шугамаар дугааргүй нэг өгүүлбэрийг ашигла.");
     }
   }
-  if (!exercises.length || exercises.some(exercise => !exercise.prompt)) throw new Error("Enter a sentence for each exercise.");
+  if (!exercises.length || exercises.some(exercise => !exercise.prompt)) throw new Error("Дадлага бүрт өгүүлбэрийг оруулна уу.");
   return exercises;
 }
 

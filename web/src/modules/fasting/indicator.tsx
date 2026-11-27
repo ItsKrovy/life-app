@@ -33,20 +33,20 @@ function ActiveFastingIndicator({ session }: { session: FastingSession }) {
   const clock = [Math.floor(minutes / 1440), Math.floor(minutes / 60) % 24, minutes % 60]
     .map((part) => String(part).padStart(2, "0"))
     .join(":");
-  const detail = marathon ? `${durationLabel(state?.elapsed ?? 0)} elapsed` : state?.goalReached
-    ? "Goal time reached · your fast continues until you end it"
-    : `${durationLabel(state?.remaining ?? session.plannedDurationSeconds ?? 0)} remaining`;
+  const detail = marathon ? `${durationLabel(state?.elapsed ?? 0)} өнгөрсөн` : state?.goalReached
+    ? "Зорьсон хугацаанд хүрлээ · мацгаа бүртгэж дуусгах хүртэл үргэлжилнэ"
+    : `${durationLabel(state?.remaining ?? session.plannedDurationSeconds ?? 0)} үлдсэн`;
 
   return (
     <Link
       to="/$module"
       params={{ module: "fasting" }}
       className="fasting-indicator"
-      aria-label="Open active fast"
+      aria-label="Идэвхтэй мацаг нээх"
       title={`${plannedDurationLabel(session.plannedDurationSeconds)} · ${detail}`}
     >
       <span aria-hidden="true">·</span>
-      <span role="timer" aria-label={marathon ? "Elapsed fasting time" : "Remaining fasting time"} aria-live="off" className="font-mono tabular-nums">
+      <span role="timer" aria-label={marathon ? "Өнгөрсөн мацгийн хугацаа" : "Мацаг дуусах хүртэл"} aria-live="off" className="font-mono tabular-nums">
         {now === null ? "—" : clock}
       </span>
     </Link>

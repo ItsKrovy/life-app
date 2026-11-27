@@ -193,7 +193,7 @@ class ExpenseNotifier(
         bindOptionalRow(views, R.id.notify_heater, R.id.notify_heater, board.heater)
         bindOptionalRow(views, R.id.notify_next_bill, R.id.notify_next_bill, board.nextBill)
         bindOptionalRow(views, R.id.notify_bill_warning, R.id.notify_bill_warning, board.billWarning, NotifyTone.Warn)
-        views.setTextViewText(R.id.notify_can_label, if (board.billsReserved) "AFTER COMMITMENTS" else context.getString(R.string.notify_can_spend))
+        views.setTextViewText(R.id.notify_can_label, if (board.billsReserved) "ТӨЛБӨРҮҮДИЙГ ХАССАН ДҮН" else context.getString(R.string.notify_can_spend))
         if (board.headline.isNullOrBlank()) {
             views.setViewVisibility(R.id.notify_headline, View.GONE)
         } else {

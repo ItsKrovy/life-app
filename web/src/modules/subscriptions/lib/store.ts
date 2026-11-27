@@ -6,7 +6,7 @@ import {
 } from "./types";
 export const subscriptionsStore = createModuleStore<SubscriptionsData>({
   id: "subscriptions",
-  title: "Bills & subscriptions",
+  title: "Төлбөр, захиалга",
   blobPath: "subscriptions/data.json",
   localKey: "life:subscriptions-v1",
   defaultValue: createDefaultSubscriptionsData,

@@ -12,11 +12,11 @@ export function NotesWidget() {
     .flatMap((note) => note.items)
     .filter((item) => !item.checked).length;
   return (
-    <DataBoundary source={notesStore} label="Loading notes…" compact>
+    <DataBoundary source={notesStore} label="Санах тэмдэглэл…" compact>
       <p className="text-sm text-muted-foreground">
         {data.notes.length === 0
-          ? "Plans, little lists, or just a thought. Jot it down."
-          : `${data.notes.length} ${data.notes.length === 1 ? "note" : "notes"} · ${open} unchecked ${open === 1 ? "item" : "items"}`}
+          ? "Зорилго, жижиг жагсаалт эсвэл зүгээр л бодол. Бичих."
+          : `${data.notes.length} ${data.notes.length === 1 ? "тэмдэглэл" : "тэмдэглэл"} · ${open} хяналтгүй ${open === 1 ? "зүйл" : "зүйлүүд"}`}
       </p>
     </DataBoundary>
   );

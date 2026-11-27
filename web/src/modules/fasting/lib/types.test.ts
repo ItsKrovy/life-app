@@ -60,7 +60,7 @@ test("Marathon has no goal and can switch to or from a timed plan before being e
   assert.equal(activeSession(d)?.plannedDurationSeconds, null);
   assert.throws(
     () => applyFastingAction(d, start("another-session"), at, now),
-    /active|overlap/,
+    /эхэлсэн|давхц/,
   );
   d = applyFastingAction(
     d,
@@ -77,7 +77,7 @@ test("one active session, overlap validation, future actual times and finite dur
   assert.equal(activeSession(d)?.id, "session-one");
   assert.throws(
     () => applyFastingAction(d, start("session-two"), at, now),
-    /active|overlap/,
+    /эхэлсэн|давхц/,
   );
   for (const seconds of [0, -1, Infinity, NaN, 0.5])
     assert.throws(() =>
@@ -96,7 +96,7 @@ test("one active session, overlap validation, future actual times and finite dur
         at,
         now,
       ),
-    /future|past/,
+    /Өнгөрсөн хугацаанд/,
   );
   assert.throws(
     () =>
@@ -106,7 +106,7 @@ test("one active session, overlap validation, future actual times and finite dur
         at,
         now,
       ),
-    /End/,
+    /дуусах цаг/i,
   );
   assert.equal(d.sessions[0].endedAt, null); // Passing the goal is purely derived.
 });
@@ -123,7 +123,7 @@ test("offline ending retains actual time; tombstones survive and restore validat
   assert.ok(d.sessions[0].deletedAt);
   assert.throws(
     () => validateFastingTransition(d, emptyFasting()),
-    /tombstone/,
+    /Устгасан бүртгэлийн тэмдэглэгээ/,
   );
   const restored = applyFastingAction(
     d,
@@ -157,7 +157,7 @@ test("check-in IDs and scores validate; corrections cannot strand a check-in out
         at,
         now,
       ),
-    /already exists/,
+    /тэмдэглэл бүртгэгдсэн/,
   );
   assert.throws(
     () =>
@@ -171,7 +171,7 @@ test("check-in IDs and scores validate; corrections cannot strand a check-in out
         at,
         now,
       ),
-    /check-in time/,
+    /Санах хугацаа хүчингүй/,
   );
   assert.throws(() =>
     validateFasting(

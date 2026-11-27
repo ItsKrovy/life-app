@@ -44,29 +44,29 @@ export function ExpensesPage() {
       <header className="page-header">
         <div className="flex w-full flex-wrap items-center justify-between gap-4">
           <div>
-            <p className="eyebrow">History</p>
-            <h1>Transactions</h1>
+            <p className="eyebrow">Түүх</p>
+            <h1>Гүйлгээ</h1>
           </div>
           <FinanceOverviewLink />
         </div>
         <div className="header-stats">
-          <div className="header-stat"><span className="muted">Money in · bank SMS</span><strong>{formatMoney(incomeTotal, currency, { precise: true })}</strong></div>
-          <div className="header-stat"><span className="muted">Money out · bank SMS</span><strong>{formatMoney(outgoingTotal, currency, { precise: true })}</strong></div>
+          <div className="header-stat"><span className="muted">Банкны мөнгө SMS</span><strong>{formatMoney(incomeTotal, currency, { precise: true })}</strong></div>
+          <div className="header-stat"><span className="muted">Мөнгө гаргах · банк SMS</span><strong>{formatMoney(outgoingTotal, currency, { precise: true })}</strong></div>
           <div className="header-stat">
             <span className="muted">
-              {archives.length > 0 ? 'Net spending · this cycle' : 'Net spending · lifetime'}
+              {archives.length > 0 ? 'Цэвэр зардал · энэ тойрог' : 'Цэвэр зардал · амьдралын хугацаа'}
             </span>
             <strong>{formatMoney(spendTotal, currency)}</strong>
           </div>
           {archives.length > 0 && (
             <div className="header-stat">
-              <span className="muted">Net spending · lifetime</span>
+              <span className="muted">Цэвэр зардал · амьдралын хугацаа</span>
               <strong>{formatMoney(lifetimeSpend, currency)}</strong>
             </div>
           )}
           {savingsTotal > 0 && (
             <div className="header-stat">
-              <span className="muted">To savings</span>
+              <span className="muted">Санхүүжилтийн төлөө</span>
               <strong>{formatMoney(savingsTotal, currency)}</strong>
             </div>
           )}
@@ -79,15 +79,15 @@ export function ExpensesPage() {
 
       <section className="card">
         <Tabs defaultValue="transactions">
-          <TabsList aria-label="Transaction history">
-            <TabsTrigger value="transactions">Transactions</TabsTrigger>
-            <TabsTrigger value="receipts">Bank receipts</TabsTrigger>
+          <TabsList aria-label="Гүйлгээний түүх">
+            <TabsTrigger value="transactions">Гүйлгээ</TabsTrigger>
+            <TabsTrigger value="receipts">Банкны хүлээн</TabsTrigger>
           </TabsList>
           <TabsContent value="transactions">
             <ExpenseList expenses={allExpenses} transactions={linkedTransactions} editableIds={new Set(expenses.map(row => row.id))} currency={currency} showFilters />
           </TabsContent>
           <TabsContent value="receipts">
-            <p className="muted settings-desc">Original bank SMS, including payments excluded from your spending totals.</p>
+            <p className="muted settings-desc">Таны зарцуулалтын нийлбэрээс хасагдсан төлбөрүүдийг багтаасан анхны банк SMS.</p>
             <ExpenseList expenses={[]} transactions={bankTransactions} currency={currency} showFilters readOnly />
           </TabsContent>
         </Tabs>
@@ -97,15 +97,14 @@ export function ExpensesPage() {
         <section className="card archive-card">
           <div className="card-header">
             <h2>
-              <Archive size={16} /> Past cycles
+              <Archive size={16} /> Өнгөрсөн циклүүд
             </h2>
             <span className="muted">
-              {archives.length} archived
+              {archives.length} архивлагдсан
             </span>
           </div>
           <p className="muted settings-desc">
-            Closed when a new current balance was set. Read-only — they do
-            not count toward today&apos;s daily spend or leftover.
+            Шинэ өнөөгийн тэнцлийг тогтооход хаагдсан. Зөвхөн унших боломжтой - тэдгээрийг өнөөдрийн өдөр тутмын зардал эсвэл үлдэгдэлд тооцохгүй.
           </p>
           <div className="archive-list">
             {archives.map((archive) => {
@@ -122,13 +121,13 @@ export function ExpensesPage() {
                     <div className="archive-cycle-head">
                       <strong>{archivePeriodLabel(archive)}</strong>
                       <span className="muted">
-                        {archive.expenses.length} item
+                        {archive.expenses.length} зүйл
                         {archive.expenses.length === 1 ? '' : 's'} ·{' '}
                         {formatMoney(spend, currency)}
-                        {' · archived '}
+                        {' · архивлагдсан '}
                         {format(
                           parseISO(archive.archivedAt),
-                          'MMM d, yyyy',
+                          "yyyy.MM.dd",
                         )}
                       </span>
                     </div>

@@ -80,7 +80,7 @@ export function normalizeSteamWishlist(raw: unknown): SteamWishlist {
 }
 
 export function parseSteamWishChange(change: SteamWishChange): SteamWishChange {
-  if (!change || typeof change.id !== "string" || !/^[a-zA-Z0-9_-]{16,100}$/.test(change.id)) throw new Error("Invalid wishlist item.");
+  if (!change || typeof change.id !== "string" || !/^[a-zA-Z0-9_-]{16,100}$/.test(change.id)) throw new Error("Авах жагсаалтын хүчингүй зүйл.");
   if (change.action === "remove") return change;
   if (change.action === "add" && typeof change.name === "string" &&
     change.name.trim().length <= 160 && (change.appId === null || validSteamAppId(change.appId)) &&
@@ -89,9 +89,9 @@ export function parseSteamWishChange(change: SteamWishChange): SteamWishChange {
     if (change.sale === null) return change;
     const sale = normalizeSteamSale(change.sale);
     if (sale?.endsAt && Date.parse(sale.endsAt) > Date.now()) return { ...change, sale };
-    throw new Error("Enter a valid discount, price and future deadline.");
+    throw new Error("Үнэгүй хөнгөлөлт, үнэ болон ирээдүйн хугацааг оруулна уу.");
   }
-  throw new Error("Enter a game name or Steam store link.");
+  throw new Error("Тоглоомын нэр эсвэл Steam дэлгүүрийн холбоосыг оруулна уу.");
 }
 
 export function needsSteamPriceCheck(item: SteamWish) {

@@ -60,7 +60,7 @@ export function SettingsPage() {
     e.preventDefault()
     const n = Number(dailyLimit || budget?.dailyLimit)
     if (!Number.isFinite(n) || n <= 0) {
-      setMessage('Enter a valid daily limit')
+      setMessage('Өдөр тутмын хүчин төгөлдөр хязгаарыг оруул')
       return
     }
     void setBudget
@@ -69,7 +69,7 @@ export function SettingsPage() {
         monthlyLimit: budget?.monthlyLimit,
       })
       .then(() => {
-        setMessage('Daily limit updated')
+        setMessage('Өдрийн хязгаарыг шинэчилсэн')
         setDailyLimit('')
       })
   }
@@ -77,19 +77,19 @@ export function SettingsPage() {
   function handlePaydayKeep(e: FormEvent) {
     e.preventDefault()
     if (paydayKeepDraft.trim() === '') {
-      setMessage('Enter a payday keep amount')
+      setMessage('Цалин хүртэл нөөцлөх хэмжээг оруулна уу')
       return
     }
     const n = Number(paydayKeepDraft)
     if (!Number.isFinite(n) || n < 0) {
-      setMessage('Enter a valid payday keep amount')
+      setMessage('Боловсруулах өдрийн хүчин төгөлдөр хэмжээг оруулна уу')
       return
     }
     void setPaydayKeep.mutateAsync(n).then(() => {
       setMessage(
         n > 0
-          ? 'Payday keep updated — leftover and recovery now hold that cash back'
-          : 'Payday keep cleared',
+          ? 'Цалин хүртэл нөөцлөх дүнг шинэчиллээ. Энэ дүнг илүүдэл, төсөв нөхөх тооцоонд зарцуулах боломжтой гэж үзэхгүй.'
+          : 'Цалин хүртэл нөөцлөх дүнг арилгалаа',
       )
       setPaydayKeepDraft('')
     })
@@ -99,7 +99,7 @@ export function SettingsPage() {
     e.preventDefault()
     void updateSettings
       .mutateAsync({ currency })
-      .then(() => setMessage('Currency updated'))
+      .then(() => setMessage('Валюта шинэчилсэн'))
   }
 
   function handleSmsSender(e: FormEvent) {
@@ -113,8 +113,8 @@ export function SettingsPage() {
         setSmsSenderDraft(null)
         setMessage(
           next
-            ? `Bank SMS sender set to ${next}`
-            : 'Bank SMS sender cleared — Refresh balance will pick the latest debit/credit SMS',
+            ? `Банкны SMS илгээгч тохирсон ${next}`
+            : 'Банкны SMS илгээгчийн тохиргоог арилгалаа. Үлдэгдэл шинэчлэхэд орлого, зарлагын хамгийн сүүлийн SMS-ийг ашиглана.',
         )
       })
   }
@@ -124,7 +124,7 @@ export function SettingsPage() {
     try {
       const blob = new Blob([exportData()], { type: 'application/json' })
       downloadBlob(blob, `spendly-backup-${new Date().toISOString().slice(0, 10)}.json`)
-      toast.success('Spending backup download started')
+      toast.success('Зарлагын нөөц файлыг татаж эхэллээ')
     } catch {
       setExportError(true)
     }
@@ -135,7 +135,7 @@ export function SettingsPage() {
     reader.onload = () => {
       void importData(String(reader.result)).then((result) => {
         if (result.ok) {
-          setMessage('Import saved — reloading')
+          setMessage('Импортолсон өгөгдлийг хадгаллаа. Дахин ачаалж байна…')
           window.setTimeout(() => window.location.reload(), 400)
         } else {
           setMessage(result.error)
@@ -161,8 +161,8 @@ export function SettingsPage() {
     <div className="page">
       <header className="page-header">
         <div>
-          <p className="eyebrow">Preferences</p>
-          <h1>Settings</h1>
+          <p className="eyebrow">ЗАРЛАГА</p>
+          <h1>Тохиргоо</h1>
         </div>
       </header>
 
@@ -171,9 +171,9 @@ export function SettingsPage() {
       <div className="settings-grid">
         <CategorySettings />
         <section className="card">
-          <h2>Cloud sync</h2>
+          <h2>Үүлэн синк</h2>
           <p className="muted settings-desc">
-            Status: <strong>{status}</strong>
+            Төлөв: <strong>{status}</strong>
             {syncError ? ` — ${syncError}` : ''}
           </p>
           <div className="btn-row" style={{ marginTop: '0.75rem' }}>
@@ -183,13 +183,13 @@ export function SettingsPage() {
               disabled={pull.isPending}
               onClick={() => {
                 void pull.mutateAsync()
-                  .then(() => setMessage('Pulled latest from cloud'))
+                  .then(() => setMessage('Үүлэн сангаас хамгийн сүүлийн хувилбарыг татлаа'))
                   .catch((e: unknown) =>
-                    setMessage(e instanceof Error ? e.message : 'Pull failed'),
+                    setMessage(e instanceof Error ? e.message : 'Татаж чадаагүй'),
                   )
               }}
             >
-              <CloudDownload size={16} /> Pull from cloud
+              <CloudDownload size={16} /> Үүлэн сангаас татах
             </button>
             <button
               type="button"
@@ -197,59 +197,56 @@ export function SettingsPage() {
               disabled={push.isPending}
               onClick={() => {
                 void push.mutateAsync()
-                  .then(() => setMessage('Pushed local data to cloud'))
+                  .then(() => setMessage('Орон нутгийн өгөгдлийг үүлд шилжүүлэв'))
                   .catch((e: unknown) =>
-                    setMessage(e instanceof Error ? e.message : 'Push failed'),
+                    setMessage(e instanceof Error ? e.message : 'Үүлэн санд хадгалж чадсангүй'),
                   )
               }}
             >
-              <CloudUpload size={16} /> Push to cloud
+              <CloudUpload size={16} /> Үүлэн санд хадгалах
             </button>
           </div>
         </section>
 
         <section className="card">
-          <h2>Current balance / end date</h2>
+          <h2>Үлдэгдэл, дуусах огноо</h2>
           <p className="muted settings-desc">
-            Saving a new balance asks whether a loan is still pending. The last step shows the final starting balance — No cancels
-            everything. Daily spending and leftover reset, wishlist goals
-            stay, pending loans are archived, and past expenses move to
-            Transactions → Past cycles.
+            Шинэ үлдэгдэл хадгалахад төлөөгүй зээл байгаа эсэхийг асууна. Сүүлийн алхамд эхлэх үлдэгдлийг харуулна. «Үгүй» гэвэл үйлдлийг бүхэлд нь цуцална. Өдрийн зарлага, илүүдэл шинээр тоологдоно. Авах жагсаалтын зорилго хэвээр үлдэж, төлөөгүй зээл архивлагдана. Өмнөх зарлагыг Гүйлгээ → Өмнөх мөчлөгүүд хэсгээс харна.
           </p>
           <p className="muted settings-desc">
             {revenueConfig?.endDate ? (
               <>
-                End date:{' '}
+                Дуусах огноо:{' '}
                 <strong>
                   {format(
                     new Date(revenueConfig.endDate + 'T12:00:00'),
-                    'MMM d, yyyy',
+                    "yyyy.MM.dd",
                   )}
                 </strong>
                 .
               </>
             ) : (
-              <>No end date set yet.</>
+              <>Дуусах огноо тохируулаагүй байна.</>
             )}
             {latest && (
               <>
                 {' '}
-                {survival.budgetReset ? 'Budget baseline' : 'Last balance'}{' '}
-                <strong>{formatMoney(survival.budgetReset?.balance ?? latest.amount, currentCurrency)}</strong> on{' '}
-                {format(new Date((survival.budgetReset?.date ?? latest.receivedOn) + 'T12:00:00'), 'MMM d, yyyy')}.
+                {survival.budgetReset ? 'Төсвийн үндэслэл' : 'Сүүлчийн үлдэгдэл'}{' '}
+                <strong>{formatMoney(survival.budgetReset?.balance ?? latest.amount, currentCurrency)}</strong> дээр{' '}
+                {format(new Date((survival.budgetReset?.date ?? latest.receivedOn) + 'T12:00:00'), "yyyy.MM.dd")}.
               </>
             )}
             {revenueConfig?.saveThisMonth && (
               <>
                 {' '}
-                Saving{' '}
-                <strong>{revenueConfig.savePercent ?? 10}%</strong> this cycle.
+                Санах{' '}
+                <strong>{revenueConfig.savePercent ?? 10}%</strong> энэ цикл.
               </>
             )}
             {(revenueConfig?.paydayKeep ?? 0) > 0 && (
               <>
                 {' '}
-                Payday keep{' '}
+                Цалин хүртэл нөөцлөх{' '}
                 <strong>
                   {formatMoney(revenueConfig?.paydayKeep ?? 0, currentCurrency)}
                 </strong>
@@ -260,7 +257,7 @@ export function SettingsPage() {
               <>
                 {' '}
                 <span className="text-bad">
-                  End date has passed — set a new current balance.
+                  Мөчлөг дууссан. Шинэ үлдэгдэл оруулна уу.
                 </span>
               </>
             )}
@@ -269,23 +266,20 @@ export function SettingsPage() {
         </section>
 
         <section className="card">
-          <h2>Payday keep</h2>
+          <h2>Цалин хүртэл нөөцлөх</h2>
           <p className="muted settings-desc">
-            Cash you want still sitting on this account at the end date. Not a
-            transfer and not a spend — leftover, survival, and recovery math
-            treat it as already spoken for. If you needed 3 zero days to
-            recover, locking ₮200,000 can stretch that to 4 or 5.
+            Мөчлөг дуусахад дансандаа үлдээх дүн. Үлдэгдэл, өдрийн төсөв, хэтрэлт нөхөх тооцоонд үүнийг зарцуулах боломжгүй нөөц гэж үзнэ. Жишээ нь 3 хоног зарлагагүй байж төсвөө нөхөх байсан бол ₮200,000 нөөцөлснөөр 4–5 хоног болж болно.
           </p>
           <p className="muted settings-desc">
-            Current:{' '}
+            Одоогийн байдал:{' '}
             <strong>
               {(revenueConfig?.paydayKeep ?? 0) > 0
                 ? formatMoney(revenueConfig?.paydayKeep ?? 0, currentCurrency)
-                : 'not set'}
+                : 'тогтоосонгүй'}
             </strong>
           </p>
           <form className="settings-form" onSubmit={handlePaydayKeep}>
-            <label htmlFor="paydayKeep">Keep on payday</label>
+            <label htmlFor="paydayKeep">Цалин хүртэл нөөцлөх</label>
             <input
               id="paydayKeep"
               type="number"
@@ -305,7 +299,7 @@ export function SettingsPage() {
                 className="btn primary"
                 disabled={setPaydayKeep.isPending}
               >
-                Save payday keep
+                Нөөцийн дүнг хадгалах
               </button>
               {(revenueConfig?.paydayKeep ?? 0) > 0 && (
                 <button
@@ -314,12 +308,12 @@ export function SettingsPage() {
                   disabled={setPaydayKeep.isPending}
                   onClick={() => {
                     void setPaydayKeep.mutateAsync(0).then(() => {
-                      setMessage('Payday keep cleared')
+                      setMessage('Цалин хүртэл нөөцлөх дүнг арилгалаа')
                       setPaydayKeepDraft('')
                     })
                   }}
                 >
-                  Clear
+                  Арилгах
                 </button>
               )}
             </div>
@@ -327,24 +321,20 @@ export function SettingsPage() {
         </section>
 
         <section className="card">
-          <h2>Refresh balance</h2>
+          <h2>Үлдэгдэл шинэчлэх</h2>
           <p className="muted settings-desc">
-            Pings the phone over Pusher so it reads the latest bank SMS and
-            rebalances remaining, the daily limit, and recovery days. Keep
-            listening must be on. Set the sender if the inbox has more than
-            one bank thread — name or number as it appears on the phone
-            (e.g. TDB).
+            Утас руу Pusher-ээр хүсэлт илгээж, банкны сүүлийн SMS-ээс үлдэгдэл, өдрийн төсөв, нөхөх хоногийг шинэчилнэ. Утасны мэдэгдэл хүлээн авах үйлчилгээ ажиллаж байх ёстой. Олон банкны SMS авдаг бол утсанд харагдах илгээгчийн нэр эсвэл дугаарыг оруулна уу. Жишээ нь TDB.
           </p>
           <p className="muted settings-desc">
-            Current sender:{' '}
-            <strong>{settings?.smsSender?.trim() || 'any bank debit/credit SMS'}</strong>
+            Одоогийн илгээгч:{' '}
+            <strong>{settings?.smsSender?.trim() || 'Банкны орлого, зарлагын бүх SMS'}</strong>
           </p>
           <form className="settings-form" onSubmit={handleSmsSender}>
-            <label htmlFor="smsSender">Bank SMS sender</label>
+            <label htmlFor="smsSender">Банкны SMS илгээгч</label>
             <input
               id="smsSender"
               type="text"
-              placeholder="e.g. TDB"
+              placeholder="Жишээ нь TDB"
               value={smsSender}
               onChange={(e) => setSmsSenderDraft(e.target.value)}
             />
@@ -354,7 +344,7 @@ export function SettingsPage() {
                 className="btn primary"
                 disabled={updateSettings.isPending}
               >
-                Save sender
+                илгээгчийг хадгалах
               </button>
               <RefreshBalanceButton />
             </div>
@@ -362,23 +352,18 @@ export function SettingsPage() {
         </section>
 
         <section className="card">
-          <h2>Tracking</h2>
+          <h2>Зарлагын бүртгэл</h2>
           <p className="muted settings-desc">
-            Automatic SMS cycles start with expense tracking off. Turn on Track
-            expenses to log new spending. Bank debits and credits still appear
-            in Transactions and update your balance. Going over the daily limit
-            keeps that cap and warns how many zero-spend days you need. Reset from
-            remaining (on Today) starts a new window from today, clears
-            recovery days, and sets a fresh daily limit from cash left.
+            SMS-ээр автоматаар үүссэн мөчлөгт зарлагын бүртгэл анх унтраалттай байна. Шинэ зарлага нэмэхийн тулд бүртгэлийг асаана уу. Банкны орлого, зарлага гүйлгээнд харагдаж, үлдэгдлийг шинэчилнэ. Өдрийн хязгаар хэвээр байх бөгөөд хэтэрвэл хэдэн хоног зарлагагүй байхыг тооцож харуулна. Өнөөдөр хэсгийн «Үлдэгдлээс дахин тооцох» үйлдэл өнөөдрөөс шинэ тооцоо эхлүүлж, үлдэгдлээр өдрийн шинэ хязгаар тогтооно.
           </p>
           <SpendToggles />
         </section>
 
         <section className="card">
-          <h2>Loans</h2>
+          <h2>Зээл</h2>
           {pendingLoans.length > 0 && (
             <p className="muted settings-desc">
-              {pendingLoans.length} pending
+              {pendingLoans.length} хүлээлттэй байна
             </p>
           )}
           <LoanManager
@@ -390,19 +375,19 @@ export function SettingsPage() {
         </section>
 
         {survival.setupMode !== 'balance' && <section className="card">
-          <h2>Default daily amount</h2>
+          <h2>Өдөр тутмын дутуу хэмжээ</h2>
           <p className="muted settings-desc">
-            Current:{' '}
+            Одоогийн байдал:{' '}
             <strong>
               {currentDaily > 0
                 ? formatMoney(currentDaily, currentCurrency)
-                : 'not set'}
+                : 'тогтоосонгүй'}
             </strong>
           </p>
           <DailyDefaultForm currency={currentCurrency} />
           <div className="settings-divider" />
           <form className="settings-form" onSubmit={handleBudget}>
-            <label htmlFor="dailyLimit">Override daily limit</label>
+            <label htmlFor="dailyLimit">Өдрийн хязгаарыг хэтрүүлнэ</label>
             <input
               id="dailyLimit"
               type="number"
@@ -413,15 +398,15 @@ export function SettingsPage() {
               onChange={(e) => setDailyLimit(e.target.value)}
             />
             <button type="submit" className="btn primary">
-              Save daily limit
+              Өдрийн хязгаарыг хадгалах
             </button>
           </form>
         </section>}
 
         <section className="card">
-          <h2>Currency</h2>
+          <h2>Валют</h2>
           <form className="settings-form" onSubmit={handleCurrency}>
-            <label htmlFor="currency">Currency code</label>
+            <label htmlFor="currency">Валютын код</label>
             <select
               id="currency"
               value={currency}
@@ -434,23 +419,23 @@ export function SettingsPage() {
               ))}
             </select>
             <button type="submit" className="btn primary">
-              Save currency
+              Валютыг хэмнэх
             </button>
           </form>
         </section>
 
         <section className="card">
-          <h2>Backup & restore</h2>
+          <h2>Санах болон сэргээх</h2>
           <div className="btn-row">
             <button type="button" className="btn secondary" onClick={handleExport}>
-              <Download size={16} /> Export data
+              <Download size={16} /> Экспортын мэдээлэл
             </button>
             <button
               type="button"
               className="btn secondary"
               onClick={() => fileRef.current?.click()}
             >
-              <Upload size={16} /> Import data
+              <Upload size={16} /> Импортын мэдээлэл
             </button>
             <input
               ref={fileRef}
@@ -463,15 +448,13 @@ export function SettingsPage() {
               }}
             />
           </div>
-          {exportError && <p role="alert" className="text-sm text-destructive">Couldn’t export the spending backup. Try again.</p>}
+          {exportError && <p role="alert" className="text-sm text-destructive">Зарлагын нөөц файлыг татаж чадсангүй. Дахин оролдоно уу.</p>}
         </section>
 
         <section className="card danger-zone">
-          <h2>Danger zone</h2>
+          <h2>Аюултай бүс</h2>
           <p className="muted settings-desc">
-            Wipe expenses, archives, budget, current balance, loans, saving-for
-            goals, and settings (local + push empty to cloud). Action logs on
-            the Logs page are kept.
+            Зардлууд, архив, төсөв, одоогийн тэнцвэр, зээл, зорилгод зориулсан хэмнэлт, тохиргоог арилгах (орон нутгийн + хоосон хэсгийг үүлд шилжүүлнэ). Logs хуудсанд үйлдлийн журмыг хадгалдаг.
           </p>
           <button
             type="button"
@@ -479,16 +462,16 @@ export function SettingsPage() {
             onClick={() => {
               if (
                 confirm(
-                  'Delete all data? This cannot be undone (export first if needed).',
+                  'Бүх өгөгдлийг устгах уу? Үүнийг буцааж болохгүй (хэрэв шаардлагатай бол эхлээд экспортлох).',
                 )
               ) {
                 void clearAll.mutateAsync().then(() => {
-                  setMessage('All data cleared')
+                  setMessage('Бүх өгөгдлийг цэвэрлэв')
                 })
               }
             }}
           >
-            <Trash2 size={16} /> Clear all data
+            <Trash2 size={16} /> Бүх өгөгдлийг арилгах
           </button>
         </section>
       </div>

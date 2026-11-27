@@ -216,7 +216,7 @@ export const uploadBlobFile = createServerFn({ method: "POST" })
         });
         return { ok: true, blob: toFileMeta(stored) };
       } catch (e) {
-        const message = e instanceof Error ? e.message : "Upload failed";
+        const message = e instanceof Error ? e.message : "Тавилт бүтэлгүйтлээ";
         return { ok: false, error: message };
       }
     },
@@ -254,7 +254,7 @@ export const uploadJsonSnapshot = createServerFn({
         });
         return { ok: true, blob: toFileMeta(stored) };
       } catch (e) {
-        const message = e instanceof Error ? e.message : "Snapshot upload failed";
+        const message = e instanceof Error ? e.message : "Зураг авалтын борлуулалт бүтэлгүйтлээ";
         return { ok: false, error: message };
       }
     },
@@ -281,7 +281,7 @@ export const listBlobFiles = createServerFn({ method: "GET" })
         const rows = await listStoredFiles(data.prefix || undefined);
         return { ok: true, files: rows.map(toFileMeta) };
       } catch (e) {
-        const message = e instanceof Error ? e.message : "List failed";
+        const message = e instanceof Error ? e.message : "Жагсаалт бүтэлгүйтсэн";
         return { ok: false, error: message, files: [] };
       }
     },
@@ -308,7 +308,7 @@ export const deleteBlobFile = createServerFn({ method: "POST" })
         await deleteStoredFile(pathname);
         return { ok: true };
       } catch (e) {
-        const message = e instanceof Error ? e.message : "Delete failed";
+        const message = e instanceof Error ? e.message : "Засах бүтэлгүйтэл";
         return { ok: false, error: message };
       }
     },
@@ -358,7 +358,7 @@ export const loadJsonBlob = createServerFn({
         return { ok: true, envelope, source: "blob", version: row.version };
       } catch (e) {
         const message =
-          e instanceof Error ? e.message : "Failed to load JSON document";
+          e instanceof Error ? e.message : "JSON баримтыг ачаалах боломжгүй боллоо";
         return { ok: false, error: message, configured: true };
       }
     },
@@ -461,7 +461,7 @@ export const saveJsonBlob = createServerFn({
       } catch (e) {
         if (e instanceof RevisionConflict) return { ok: false, conflict: true, error: e.message };
         const message =
-          e instanceof Error ? e.message : "Failed to save JSON document";
+          e instanceof Error ? e.message : "JSON баримтыг хадгалахдаа алдаа гарсан";
         return { ok: false, error: message };
       }
     },
@@ -499,7 +499,7 @@ export const loadPlannerStateFromBlob = createServerFn({ method: "GET" })
         };
       } catch (e) {
         const message =
-          e instanceof Error ? e.message : "Failed to load planner state";
+          e instanceof Error ? e.message : "Зохицуулагчийн байдлыг ачаалалгүй байна";
         return { ok: false, error: message, configured: true };
       }
     },
@@ -536,7 +536,7 @@ export const savePlannerStateToBlob = createServerFn({ method: "POST" })
       } catch (e) {
         if (e instanceof RevisionConflict) return { ok: false, conflict: true, error: e.message };
         const message =
-          e instanceof Error ? e.message : "Failed to save planner state";
+          e instanceof Error ? e.message : "Зохицуулагчийн байдлыг хадгалахдаа алдаа гарсан";
         return { ok: false, error: message };
       }
     },
@@ -574,7 +574,7 @@ export const fetchBlobContent = createServerFn({ method: "GET" })
         const filename = file.pathname.split("/").pop() || "download";
         return { ok: true, base64, contentType: file.contentType, filename };
       } catch (e) {
-        const message = e instanceof Error ? e.message : "Download failed";
+        const message = e instanceof Error ? e.message : "Татаж аваагүй";
         return { ok: false, error: message };
       }
     },

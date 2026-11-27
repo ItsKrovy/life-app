@@ -252,7 +252,7 @@ test('SMS ingestion and the morning snapshot persist atomically through real Pos
       const accepted = await saveLegacySalaryLogs({ entries: [locked] }, lockOperation)
       assert.deepEqual(await saveLegacySalaryLogs({ entries: [locked] }, lockOperation), accepted)
       await assert.rejects(saveLegacySalaryLogs({ entries: [draft] }, context(created.version)), /Another device changed/)
-      await assert.rejects(saveLegacySalaryLogs({ entries: [draft] }, context(accepted.version)), /cannot be changed/)
+      await assert.rejects(saveLegacySalaryLogs({ entries: [draft] }, context(accepted.version)), /өөрчлөх боломжгүй/)
       const next = { ...draft, id: crypto.randomUUID(), grossUsd: 1040 }
       await saveLegacySalaryLogs({ entries: [locked, next] }, context(accepted.version))
       const snapshot = await salaryLogsSnapshot()

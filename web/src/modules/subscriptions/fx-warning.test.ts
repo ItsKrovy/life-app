@@ -12,11 +12,11 @@ test("banner renders relative age and remains visible on success", () => {
   };
   assert.match(
     renderToStaticMarkup(createElement(FxWarning, { status })),
-    /Last Updated: 2 days ago/,
+    /Хамгийн сүүлд шинэчилсэн: 2 хоногийн өмнө/,
   );
   assert.match(
     renderToStaticMarkup(createElement(FxWarning, { status })),
-    /Update now/,
+    /Одоо шинэчлэх/,
   );
   assert.match(
     renderToStaticMarkup(
@@ -29,7 +29,7 @@ test("banner renders relative age and remains visible on success", () => {
         },
       }),
     ),
-    /Last Updated: less than a minute ago/,
+    /Хамгийн сүүлд шинэчилсэн: минут хүрэхгүй хугацааны өмнө/,
   );
 });
 test("subscriptions view places a single warning inside the bills tab", () => {
@@ -62,5 +62,5 @@ test("banner shows today's exchange-rate movement", () => {
       },
     }),
   );
-  assert.match(markup, /USD value is up 15.7 MNT/);
+  assert.match(markup, /USD-ийн ханш өчигдрөөс 15.7 ₮-өөр өссөн/);
 });

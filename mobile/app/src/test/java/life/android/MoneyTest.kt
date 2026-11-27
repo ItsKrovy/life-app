@@ -28,7 +28,7 @@ class MoneyTest {
     @Test
     fun percentAndDays() {
         assertEquals("+12%", Money.percent(12.0))
-        assertEquals("1 day", pluralDays(1))
-        assertEquals("3 days", pluralDays(3))
+        assertEquals("1 хоног", pluralDays(1))
+        assertEquals("3 хоног", pluralDays(3))
     }
 }

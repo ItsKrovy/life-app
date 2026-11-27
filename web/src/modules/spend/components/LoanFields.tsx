@@ -25,7 +25,7 @@ export function LoanFields({
     <div className="loan-fields">
       <div className="form-grid-2">
         <div className="form-row amount-row">
-          <label htmlFor={`${idPrefix}-amount`}>Pending amount ({currency})</label>
+          <label htmlFor={`${idPrefix}-amount`}>Үүнтэй холбоотой хэмжээ ({currency})</label>
           <div className="amount-input-wrap">
             <span className="currency-prefix">
               {currency === 'MNT' ? '₮' : currency === 'USD' ? '$' : currency}
@@ -44,7 +44,7 @@ export function LoanFields({
           </div>
         </div>
         <div className="form-row">
-          <label htmlFor={`${idPrefix}-due`}>Due date</label>
+          <label htmlFor={`${idPrefix}-due`}>Төлөх огноо</label>
           <input
             id={`${idPrefix}-due`}
             type="date"
@@ -56,11 +56,11 @@ export function LoanFields({
         </div>
       </div>
       <div className="form-row">
-        <label htmlFor={`${idPrefix}-note`}>Name (optional)</label>
+        <label htmlFor={`${idPrefix}-note`}>Нэр (зөвхөн сонголттой)</label>
         <input
           id={`${idPrefix}-note`}
           type="text"
-          placeholder="Car loan, bank, etc."
+          placeholder="Машины зээл, банк гэх мэт."
           value={note}
           onChange={(e) => onNote(e.target.value)}
           maxLength={80}

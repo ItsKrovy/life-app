@@ -27,7 +27,7 @@ export function clockUncertain() {
 }
 export const fastingStore = createModuleStore<FastingData>({
   id: "fasting",
-  title: "Fasting sessions, goals, notes and settings",
+  title: "Өндөр хоолны үе, зорилго, тэмдэглэл, тохируулга",
   blobPath: FASTING_PATH,
   localKey: "life:fasting-v1",
   defaultValue: emptyFasting,

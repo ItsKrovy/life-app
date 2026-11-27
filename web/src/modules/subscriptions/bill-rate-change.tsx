@@ -21,7 +21,7 @@ export function BillRateChange({ bill, change }: { bill: Bill; change?: FxDailyC
   return (
     <p
       className="mt-1 flex items-center justify-end gap-1 whitespace-nowrap text-xs tabular-nums text-muted-foreground"
-      aria-label={`Estimated MNT cost: ${amountFormat.format(before)} yesterday, ${amountFormat.format(after)} today, ${cheaper ? "decreased" : "increased"}`}
+      aria-label={`Ойролцоогоор MNT зардал: ${amountFormat.format(before)} өчигдөр, ${amountFormat.format(after)} өнөөдөр, ${cheaper ? "буурсан" : "нэмэгдсэн"}`}
     >
       <span>{amountFormat.format(before)} → {amountFormat.format(after)}</span>
       <Icon aria-hidden="true" className={`h-3.5 w-3.5 shrink-0 ${cheaper ? "text-emerald-300" : "text-red-300"}`} />

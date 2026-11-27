@@ -73,6 +73,6 @@ test("missing or invalid targets are explicit", () => {
 });
 
 test("duration wording omits empty units and pluralizes", () => {
-  assert.equal(formatCalendarDuration({ years: 1, months: 0, days: 1 }), "1 year and 1 day");
-  assert.equal(formatCalendarDuration({ years: 2, months: 3, days: 4 }), "2 years, 3 months, and 4 days");
+  assert.equal(formatCalendarDuration({ years: 1, months: 0, days: 1 }), "1 жил 1 хоног");
+  assert.equal(formatCalendarDuration({ years: 2, months: 3, days: 4 }), "2 жил 3 сар 4 хоног");
 });

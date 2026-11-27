@@ -102,7 +102,7 @@ async function networkFirstNavigate(request, url) {
     if (root) return root;
     const shell = await cache.match(SHELL_PATH);
     if (shell) return shell;
-    return new Response("Life is offline and this page is not cached yet.", {
+    return new Response("Life сүлжээгүй байна. Энэ хуудсыг төхөөрөмжид хадгалаагүй байна.", {
       status: 503,
       headers: { "content-type": "text/plain; charset=utf-8" },
     });

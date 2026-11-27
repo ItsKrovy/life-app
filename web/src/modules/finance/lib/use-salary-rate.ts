@@ -19,7 +19,7 @@ export function useSalaryRate() {
     ? { rate, date: exchangeRate.rateDate }
     : null;
   const label = incomeRate && exchangeRate
-    ? `TDB non-cash buy · $1 = ₮${rate.toLocaleString("en-US")} · ${incomeRate.date}${fxStatus([exchangeRate], ["USD"]).isStale ? " · Last saved rate (stale)" : ""}`
-    : isLoading ? "Loading the income exchange rate…" : "USD non-cash buy rate unavailable.";
+    ? `TDB-ны бэлэн бус авах ханш · $1 = ₮${rate.toLocaleString("en-US")} · ${incomeRate.date}${fxStatus([exchangeRate], ["USD"]).isStale ? " · Сүүлийн хадгалагдсан түвшин (хэрэглээгүй)" : ""}`
+    : isLoading ? "Орлогын солилцооны ханшийг ачаалал…" : "USD бэлэн бус худалдан авалтын ханш байхгүй.";
   return { incomeRate, label };
 }

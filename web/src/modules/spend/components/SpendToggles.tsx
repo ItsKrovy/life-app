@@ -14,10 +14,10 @@ export function SpendToggles({ compact = false }: { compact?: boolean }) {
   return (
     <div className={clsx("spend-toggles", compact && "compact")}>
       <label htmlFor={id} className="tracking-switch-label">
-        <span>Track expenses</span>
+        <span>Замын зардал</span>
         <Switch
           id={id}
-          aria-label="Track expenses"
+          aria-label="Замын зардал"
           checked={tracking}
           disabled={pending}
           onCheckedChange={(checked) =>
@@ -36,7 +36,7 @@ export function TrackingPausedBanner() {
   if (isTrackingEnabled(settings)) return null;
   return (
     <div className="tracking-paused-banner" role="status">
-      Expense tracking is off. Turn on Track expenses to log new spending.
+      Зардлын хяналтыг зогсоосон. Шинэ зардлыг бүртгэхэд Зардлыг хянахыг идэвхжүүлнэ.
     </div>
   );
 }

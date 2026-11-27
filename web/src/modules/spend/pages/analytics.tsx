@@ -90,8 +90,8 @@ export function AnalyticsPage() {
     <div className="page">
       <header className="page-header">
         <div>
-          <p className="eyebrow">Insights</p>
-          <h1>Analytics</h1>
+          <p className="eyebrow">Мэдээлэл</p>
+          <h1>Дүн шинжилгээ</h1>
         </div>
         <div className="range-tabs">
           {([7, 14, 30, 90] as const).map((d) => (
@@ -121,7 +121,7 @@ export function AnalyticsPage() {
       <StatGrid collapsible={false}>
         <StatCard
           className="stat-card-featured"
-          label="Leftover"
+          label="Илүүдэл"
           value={
             muteWarnings || !buffer
               ? '—'
@@ -129,14 +129,14 @@ export function AnalyticsPage() {
           }
           hint={
             muteWarnings
-              ? 'Set a new current balance'
+              ? 'Одоогийн үлдэгдлээ шинэчилнэ үү'
               : !buffer
                 ? undefined
                 : canSpend > 0 && buffer.expected > 0
-                  ? `${formatMoney(buffer.spent, currency)} of ${formatMoney(buffer.expected, currency)} planned`
+                  ? `${formatMoney(buffer.spent, currency)} нь ${formatMoney(buffer.expected, currency)} төлөвлөсөн`
                   : buffer.daysElapsed > 0 && buffer.spent > buffer.expected
-                    ? 'Over planned pace'
-                    : 'On planned pace'
+                    ? 'Зорилгоос хэтэрсэн хурд'
+                    : 'Зорилгосон хурдтайгаар'
           }
           icon={<HandCoins size={18} />}
           tone={
@@ -148,39 +148,39 @@ export function AnalyticsPage() {
           }
         />
         <StatCard
-          label={`Last ${range} days total`}
+          label={`Сүүлчийн ${range} нийт өдрүүд`}
           value={formatMoney(rangeTotal, currency)}
           hint={
             !hasHardLimit
-              ? 'No survive-on budget set'
+              ? 'Амьдрах төсвийн багц байхгүй'
               : rangeRecover > 0
-                ? `${pluralDays(rangeRecover)} at ₮0 to reach the ${formatMoney(dailyPlan, currency)}/day plan`
-                : `On pace vs ${formatMoney(dailyPlan, currency)}/day plan`
+                ? `${pluralDays(rangeRecover)} ₮0 зарцуулбал хүрэх ${formatMoney(dailyPlan, currency)}/өндөрний төлөвлөгөө`
+                : `Хурд vs ${formatMoney(dailyPlan, currency)}/өндөрний төлөвлөгөө`
           }
           tone={!hasHardLimit ? 'default' : avg > dailyPlan ? 'bad' : 'accent'}
         />
         <StatCard
-          label="Calendar daily average"
+          label="Цагаан сарын өдөр тутмын дундаж"
           value={formatMoney(avg, currency)}
           tone={!hasHardLimit ? 'default' : avg > dailyLimit ? 'bad' : 'good'}
         />
         <StatCard
-          label="Avg on spend days only"
+          label="Зөвхөн зарцуулах өдрүүдийн дундаж"
           value={formatMoney(avgActive, currency)}
-          hint="Excludes zeros"
+          hint="Нууруудыг эс тооцдог"
         />
         <StatCard
-          label="Survive on per day"
+          label="Өдөрт амьд үлдэх"
           value={hasHardLimit ? formatMoney(dailyLimit, currency) : 'Not set'}
-          hint={`${tracked} unique days logged`}
+          hint={`${tracked} өвөрмөц өдрүүд бүртгэгдсэн`}
         />
       </StatGrid>
 
       <section className="card">
         <div className="card-header">
-          <h2>Spending trend</h2>
+          <h2>Зардлын чиг хандлага</h2>
           <span className="muted">
-            Yellow line = {formatMoney(dailyLimit, currency)} survive-on budget
+            Шар шугам = {formatMoney(dailyLimit, currency)} өдрийн төсөв
           </span>
         </div>
         <TrendChart
@@ -193,9 +193,9 @@ export function AnalyticsPage() {
       <div className="dashboard-grid">
         <section className="card">
           <div className="card-header">
-            <h2>Month categories</h2>
+            <h2>Сарын ангилал</h2>
             <span className="muted">
-              {format(now, 'MMMM')} · {formatMoney(monthTotal, currency)}
+              {format(now, "M-'р' 'сар'")} · {formatMoney(monthTotal, currency)}
             </span>
           </div>
           <CategoryChart data={breakdown} currency={currency} />
@@ -203,29 +203,29 @@ export function AnalyticsPage() {
 
         <section className="card">
           <div className="card-header">
-            <h2>Highlights</h2>
+            <h2>Тод баримтууд</h2>
           </div>
           <ul className="highlights">
             <li>
-              <span className="muted">Pace since first expense</span>
+              <span className="muted">Эхний зардал гарснаас хойшхи хурд</span>
               <strong>
                 {formatMoney(pace.average, currency)}/day
                 <span className="highlight-sub">
                   {pace.days > 0
-                    ? `${formatMoney(pace.total, currency)} over ${pace.days} calendar days`
-                    : 'No expenses yet'}
+                    ? `${formatMoney(pace.total, currency)} давсан ${pace.days} календарь өдрүүд`
+                    : 'Зарлага бүртгээгүй байна'}
                 </span>
               </strong>
             </li>
             <li>
-              <span className="muted">Biggest expense this month</span>
+              <span className="muted">Энэ сарын хамгийн том зардал</span>
               {biggest ? (
                 <strong>
                   {formatMoney(biggest.amount, currency)}
                   <span className="highlight-sub">
                     {getCategory(biggest.category, settings).emoji}{' '}
                     {biggest.note || getCategory(biggest.category, settings).label} ·{' '}
-                    {format(new Date(biggest.date + 'T12:00:00'), 'MMM d')}
+                    {format(new Date(biggest.date + 'T12:00:00'), "M-'р' 'сарын' d")}
                   </span>
                 </strong>
               ) : (
@@ -233,7 +233,7 @@ export function AnalyticsPage() {
               )}
             </li>
             <li>
-              <span className="muted">This week</span>
+              <span className="muted">Энэ долоо хоног</span>
               <strong>
                 {formatMoney(weekTotal, currency)}
                 <span className="highlight-sub">

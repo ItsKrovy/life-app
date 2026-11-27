@@ -16,13 +16,13 @@ async function prepareImage(file: File): Promise<HTMLCanvasElement> {
     const image = new Image();
     image.src = url;
     await image.decode();
-    if (image.naturalWidth * image.naturalHeight > 24_000_000) throw new Error("Choose a screenshot with fewer than 24 million pixels.");
+    if (image.naturalWidth * image.naturalHeight > 24_000_000) throw new Error("24 саяас цөөн пикселтэй дэлгэцийн зураг сонгоно уу.");
     const scale = Math.min(3, 2400 / Math.max(image.naturalWidth, image.naturalHeight));
     const canvas = document.createElement("canvas");
     canvas.width = Math.round(image.naturalWidth * scale) + 40;
     canvas.height = Math.round(image.naturalHeight * scale) + 40;
     const context = canvas.getContext("2d", { willReadFrequently: true });
-    if (!context) throw new Error("Your browser could not prepare the screenshot.");
+    if (!context) throw new Error("Таны хөтөч дэлгэцийн зургийг бэлтгэж чадаагүй.");
     context.fillStyle = "#000";
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.drawImage(image, 20, 20, canvas.width - 40, canvas.height - 40);
@@ -64,7 +64,7 @@ export async function recognizeSpeedups(file: File, signal: AbortSignal, onProgr
   let interrupt!: (reason: Error) => void;
   const interruption = new Promise<never>((_resolve, reject) => { interrupt = reject; });
   const abort = () => interrupt(new DOMException("Recognition cancelled.", "AbortError"));
-  const timeout = window.setTimeout(() => interrupt(new Error("Recognition took too long. Try a cropped screenshot, or enter the minutes manually.")), 90_000);
+  const timeout = window.setTimeout(() => interrupt(new Error("Таних нь хэтэрхий удаан үргэлжилсэн. Угаалсан дэлгэцийн зургийг туршаад үзээрэй эсвэл минут руу гар аргаар оруул.")), 90_000);
   signal.addEventListener("abort", abort, { once: true });
   if (signal.aborted) abort();
   try {

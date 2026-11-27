@@ -35,12 +35,12 @@ export function ExpenseActionsMenu({ label, open, onOpenChange, children }: {
       if (!event.currentTarget.contains(event.relatedTarget)) onOpenChange(false)
     }}>
       <button ref={trigger} type="button" className="icon-btn expense-menu-trigger"
-        aria-label={`More actions: ${label}`} aria-expanded={open} aria-controls={open ? id : undefined}
+        aria-label={`Дэлгэрэнгүй арга хэмжээ: ${label}`} aria-expanded={open} aria-controls={open ? id : undefined}
         onClick={() => onOpenChange(!open)}>
         <MoreHorizontal size={20} />
       </button>
       {open && (
-        <div className="expense-action-menu" id={id} role="group" aria-label={`Actions: ${label}`}
+        <div className="expense-action-menu" id={id} role="group" aria-label={`Үйл ажиллагаа: ${label}`}
           onClick={(event) => {
             if ((event.target as Element).closest('button:not(:disabled)')) {
               onOpenChange(false)

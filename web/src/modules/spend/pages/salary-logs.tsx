@@ -20,7 +20,7 @@ import { useSalaryRate } from "@/modules/finance/lib/use-salary-rate";
 import { salaryLogStore } from "../lib/salary-log-store";
 import { isSalaryAmount, isSalaryMonth, salaryLogTotals, type SalaryLog } from "../lib/salary-logs";
 
-const monthFormat = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+const monthFormat = new Intl.DateTimeFormat("mn-MN", { month: "long", year: "numeric", timeZone: "UTC" });
 const formatMonth = (month: string) => monthFormat.format(new Date(`${month}-01T00:00:00Z`));
 type RateInfo = ReturnType<typeof useSalaryRate>;
 
@@ -46,13 +46,13 @@ function SalaryEstimateDialog({ entry, disabled, rateInfo }: { entry?: SalaryLog
     }}>
       <DialogTrigger asChild>
         <Button disabled={disabled} variant={entry ? "outline" : "default"} className={entry ? undefined : "text-primary-foreground!"}>
-          {entry ? "Edit estimate" : <><Plus aria-hidden="true" /> Add salary</>}
+          {entry ? "Бодлогыг засварлах" : <><Plus aria-hidden="true" /> Цалин нэмэх</>}
         </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{entry ? "Edit salary estimate" : "Add salary"}</DialogTitle>
-          <DialogDescription>The estimate includes 15% tax and a $10 transfer deduction.</DialogDescription>
+          <DialogTitle>{entry ? "Төлбөрийн тооцоог засварлах" : "Цалин нэмэх"}</DialogTitle>
+          <DialogDescription>Уг тооцоонд 15% татвар болон 10 долларын шилжүүлэлтийн хөнгөлөлт багтсан байна.</DialogDescription>
         </DialogHeader>
         <form className="grid gap-4" onSubmit={(event) => {
           event.preventDefault();
@@ -66,27 +66,27 @@ function SalaryEstimateDialog({ entry, disabled, rateInfo }: { entry?: SalaryLog
           setOpen(false);
         }}>
           <div className="grid gap-2">
-            <Label htmlFor={`${uid}-month`}>Salary month</Label>
+            <Label htmlFor={`${uid}-month`}>Төлбөрийн сар</Label>
             <Input id={`${uid}-month`} type="month" placeholder="YYYY-MM" value={month} onChange={(event) => setMonth(event.target.value)} required />
           </div>
           <div className="grid gap-2">
-            <Label htmlFor={`${uid}-amount`}>Gross earnings (USD)</Label>
+            <Label htmlFor={`${uid}-amount`}>Ногоон орлого (USD)</Label>
             <Input id={`${uid}-amount`} type="number" inputMode="decimal" min="0" step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)} required />
           </div>
           <div className="rounded-lg bg-muted p-3" aria-live="polite">
-            <p className="text-muted-foreground">Estimated take-home</p>
+            <p className="text-muted-foreground">Гэртээ авчрах тооцоо</p>
             {estimate && (
               <p className="mt-1 text-lg font-semibold tabular-nums">
                 {formatSalaryUsd(estimate.netUsd)}{estimate.netMnt !== null && ` · ${formatSalaryMnt(estimate.netMnt)}`}
               </p>
             )}
             <p className="mt-1 text-xs text-muted-foreground">
-              {!incomeRate && rate ? `Using the saved rate from ${rate.date}` : label}
+              {!incomeRate && rate ? `Хадгагдсан түвшинг ашиглаж ${rate.date}` : label}
             </p>
           </div>
           <DialogFooter>
-            <DialogClose asChild><Button type="button" variant="outline">Cancel</Button></DialogClose>
-            <Button type="submit" disabled={!canSave}>{entry ? "Save estimate" : "Add salary"}</Button>
+            <DialogClose asChild><Button type="button" variant="outline">Цуцлах</Button></DialogClose>
+            <Button type="submit" disabled={!canSave}>{entry ? "Цалингийн тооцоог хадгалах" : "Цалин нэмэх"}</Button>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -106,11 +106,11 @@ function SalaryReceiptDialog({ entry, disabled }: { entry: SalaryLog; disabled: 
       if (value) setAmount("");
       setOpen(value);
     }}>
-      <DialogTrigger asChild><Button className="text-primary-foreground!" disabled={disabled}>Record pay</Button></DialogTrigger>
+      <DialogTrigger asChild><Button className="text-primary-foreground!" disabled={disabled}>Рекордын цалин</Button></DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Record pay for {formatMonth(entry.month)}</DialogTitle>
-          <DialogDescription>Locking makes this entire salary entry permanent. Check the amount credited to your account before confirming.</DialogDescription>
+          <DialogTitle>Төлбөрийн дээд амжилт {formatMonth(entry.month)}</DialogTitle>
+          <DialogDescription>Бүртгэл нь энэ цалингийн бүхэл бүтэн бүртгэлийг байнгын болгодог. Батлахын өмнө таны дансанд олгогдсон мөнгийг шалгаарай.</DialogDescription>
         </DialogHeader>
         <form className="grid gap-4" onSubmit={(event) => {
           event.preventDefault();
@@ -122,12 +122,12 @@ function SalaryReceiptDialog({ entry, disabled }: { entry: SalaryLog; disabled: 
           setOpen(false);
         }}>
           <div className="grid gap-2">
-            <Label htmlFor={id}>Amount received (MNT)</Label>
+            <Label htmlFor={id}>Ажигласан хэмжээ (MNT)</Label>
             <Input id={id} type="number" inputMode="decimal" min="0" step="0.01" value={amount} onChange={(event) => setAmount(event.target.value)} required />
           </div>
           <DialogFooter>
-            <DialogClose asChild><Button type="button" variant="outline">Cancel</Button></DialogClose>
-            <Button type="submit" disabled={!canLock}><LockKeyhole aria-hidden="true" /> Lock salary</Button>
+            <DialogClose asChild><Button type="button" variant="outline">Цуцлах</Button></DialogClose>
+            <Button type="submit" disabled={!canLock}><LockKeyhole aria-hidden="true" /> Лок цалин</Button>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -145,26 +145,26 @@ function SalaryLogCard({ entry, disabled, rateInfo }: { entry: SalaryLog; disabl
           <h2 className="text-base font-semibold">{formatMonth(entry.month)}</h2>
           {entry.receipt ? (
             <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
-              <LockKeyhole className="size-3.5" aria-hidden="true" /> Locked
+              <LockKeyhole className="size-3.5" aria-hidden="true" /> Бүртгэгдсэн
             </span>
-          ) : <span className="text-sm text-muted-foreground">Awaiting pay</span>}
+          ) : <span className="text-sm text-muted-foreground">Төлбөрийг хүлээж байна</span>}
         </div>
         <dl className="grid gap-3 tabular-nums sm:grid-cols-3">
           <div>
-            <dt className="text-muted-foreground">Gross earnings</dt>
+            <dt className="text-muted-foreground">Ногоон орлого</dt>
             <dd className="font-medium">{formatSalaryUsd(entry.grossUsd)}</dd>
           </div>
           <div>
-            <dt className="text-muted-foreground">Estimated take-home</dt>
+            <dt className="text-muted-foreground">Гэртээ авчрах тооцоо</dt>
             <dd className="font-medium">{formatSalaryUsd(netUsd)}{netMnt !== null && ` · ${formatSalaryMnt(netMnt)}`}</dd>
-            {netMnt === null && <dd className="text-xs text-muted-foreground">MNT rate unavailable</dd>}
+            {netMnt === null && <dd className="text-xs text-muted-foreground">MNT түвшин байхгүй байна</dd>}
           </div>
           <div>
-            <dt className="text-muted-foreground">Received</dt>
+            <dt className="text-muted-foreground">хүлээн авсан</dt>
             <dd className="font-medium">{entry.receipt ? formatSalaryMnt(entry.receipt.amountMnt) : "—"}</dd>
             {difference !== null && (
               <dd className="text-xs text-muted-foreground">
-                {difference > 0 ? "+" : difference < 0 ? "−" : ""}{formatSalaryMnt(Math.abs(difference))} vs. estimate
+                {difference > 0 ? "+" : difference < 0 ? "−" : ""}{formatSalaryMnt(Math.abs(difference))} тооцооллын эсрэг
               </dd>
             )}
           </div>
@@ -193,30 +193,30 @@ export function SalaryLogsPage() {
     <div className="page">
       <header className="page-header flex-wrap gap-3">
         <div>
-          <h1>Salary Logs</h1>
-          <p className="v2-page-description">Estimate your take-home pay and record what actually arrives.</p>
+          <h1>Цалингийн бүртгэл</h1>
+          <p className="v2-page-description">Гэртээ авчрах цалингаа тооцоолж, үнэндээ юу ирснийг бичнэ үү.</p>
         </div>
         <SalaryEstimateDialog disabled={disabled} rateInfo={rateInfo} />
       </header>
       {hasSyncError && (
         <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-          <p role="status">Salary logs couldn’t sync. {storage.error}</p>
-          <Button size="sm" variant="outline" onClick={() => void salaryLogStore.refresh()}>Retry sync</Button>
+          <p role="status">Төлбөрийн бүртгэл нийцэж чадаагүй. {storage.error}</p>
+          <Button size="sm" variant="outline" onClick={() => void salaryLogStore.refresh()}>Синк дахин хийх</Button>
         </div>
       )}
       {entries.length === 0 ? (
-        <Card><CardContent className="text-muted-foreground">No salary entries yet.</CardContent></Card>
+        <Card><CardContent className="text-muted-foreground">Төлбөрийн бичиг байхгүй байна.</CardContent></Card>
       ) : (
         <>
           <div className="grid gap-3 min-[380px]:grid-cols-2 xl:grid-cols-4">
-            <SalaryStat label="Total received">{formatSalaryMnt(totals.receivedMnt)}</SalaryStat>
-            <SalaryStat label="Average per paid month">{totals.averageMnt === null ? "—" : formatSalaryMnt(totals.averageMnt)}</SalaryStat>
-            <SalaryStat label="Estimated take-home total">
+            <SalaryStat label="Нийт хүлээн авсан">{formatSalaryMnt(totals.receivedMnt)}</SalaryStat>
+            <SalaryStat label="Сарын төлбөрт дундаж">{totals.averageMnt === null ? "—" : formatSalaryMnt(totals.averageMnt)}</SalaryStat>
+            <SalaryStat label="Гэртээ авч явах тооцоолол">
               {formatSalaryUsd(totals.estimatedUsd)}{totals.estimatedMnt !== null && ` · ${formatSalaryMnt(totals.estimatedMnt)}`}
             </SalaryStat>
-            <SalaryStat label="Paid months">
+            <SalaryStat label="Төлбөртэй саруунууд">
               {totals.months}
-              {totals.pending > 0 && <span className="block text-xs font-normal text-muted-foreground">{totals.pending} awaiting pay</span>}
+              {totals.pending > 0 && <span className="block text-xs font-normal text-muted-foreground">{totals.pending} цалин хүлээж байна</span>}
             </SalaryStat>
           </div>
           <div className="grid gap-3">

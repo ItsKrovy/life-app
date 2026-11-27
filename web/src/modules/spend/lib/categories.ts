@@ -45,19 +45,19 @@ export function categoryForSmsRemarks(settings: AppSettings, remarks: string): s
 }
 
 export function saveCategory(data: AppData, input: Category): AppData {
-  if (!validId(input.id)) throw new Error('This category cannot be edited.')
-  if (!input.label.trim() || input.label.trim().length > 60) throw new Error('Enter a category name up to 60 characters.')
-  if (!input.emoji.trim() || input.emoji.trim().length > 16) throw new Error('Enter an icon up to 16 characters.')
-  if (!/^#[0-9a-f]{6}$/i.test(input.color)) throw new Error('Choose a valid category color.')
+  if (!validId(input.id)) throw new Error('Энэ ангилалыг засварлах боломжгүй.')
+  if (!input.label.trim() || input.label.trim().length > 60) throw new Error('60 хүртэлх тэмдэгт бүхий ангиллын нэрийг оруулна уу.')
+  if (!input.emoji.trim() || input.emoji.trim().length > 16) throw new Error('16 хүртэлх тэмдэгт бүхий дүрсийг оруулна уу.')
+  if (!/^#[0-9a-f]{6}$/i.test(input.color)) throw new Error('Зөв ангилалын өнгийг сонгоно уу.')
   const remarks = input.smsRemarks ?? []
-  if (remarks.length > 100 || remarks.some((remark) => remark.length > 120)) throw new Error('Use up to 100 remarks, each up to 120 characters.')
+  if (remarks.length > 100 || remarks.some((remark) => remark.length > 120)) throw new Error('100 хүртэл тэмдэглэл, тус бүр нь 120 хүртэл тэмдэгт ашиглана.')
   const category = normalizeCategories([input])![0]!
   const current = getSpendCategories(data.settings)
   for (const other of current) {
     if (other.id === category.id) continue
-    if (normalizeRemark(other.label) === normalizeRemark(category.label)) throw new Error('A category with this name already exists.')
+    if (normalizeRemark(other.label) === normalizeRemark(category.label)) throw new Error('Энэ нэртэй ангиллын аль хэдийн байдаг.')
     if (other.smsRemarks?.some((remark) => category.smsRemarks?.includes(normalizeRemark(remark)))) {
-      throw new Error(`A remark is already assigned to ${other.label}. Remove it there first.`)
+      throw new Error(`Санамж бичгийг аль хэдийн оноосон ${other.label}. Эхлээд тэндээс хасах.`)
     }
   }
   const categories = current.some((item) => item.id === category.id)
@@ -67,11 +67,11 @@ export function saveCategory(data: AppData, input: Category): AppData {
 }
 
 export function deleteCategory(data: AppData, id: string): AppData {
-  if (CATEGORIES.some((category) => category.id === id)) throw new Error('Default categories can be renamed but cannot be removed.')
+  if (CATEGORIES.some((category) => category.id === id)) throw new Error('Урьдчилсан ангиллыг өөрчилж болно, гэхдээ устгах боломжгүй.')
   if (data.bankCategoryLabels?.some((label) => label.category === id))
-    throw new Error('This category labels bank transactions. Rename it or change those labels first.')
+    throw new Error('Энэ ангиллаар банкны гүйлгээг тэмдэглэдэг. Нэрээ өөрчлөх эсвэл эхлээд эдгээр тэмдэглэлийг өөрчлөх.')
   if ([...data.expenses, ...data.archives.flatMap((archive) => archive.expenses)].some((expense) => expense.category === id)) {
-    throw new Error('This category has expenses in the current or past cycles. Rename it or clear its SMS remarks instead.')
+    throw new Error('Энэ ангилалд одоогийн эсвэл өнгөрсөн циклүүдийн зардал байдаг. Үүний оронд нэрийг нь өөрчлөх эсвэл SMS тэмдэглэлийг устгах.')
   }
   return { ...data, settings: { ...data.settings, categories: getSpendCategories(data.settings).filter((category) => category.id !== id) } }
 }

@@ -50,7 +50,7 @@ test("storage failures keep practice usable in memory and report that saving fai
   const practice = { exercises: [{ number: 1, prompt: "First", answer: "첫 번째" }] };
   store.set(practice);
   assert.deepEqual(store.get().sheet, practice);
-  assert.match(store.get().error!, /storage is unavailable/);
+  assert.match(store.get().error!, /Хөтчийн хадгалалт ажиллахгүй байна/);
   storage.setItem = write;
   store.set(previous => ({ ...previous, exercises: [...previous.exercises, { number: 2, prompt: "Second", answer: "두 번째" }] }));
   assert.equal(store.get().error, null);

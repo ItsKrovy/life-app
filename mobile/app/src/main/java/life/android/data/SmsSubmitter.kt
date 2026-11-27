@@ -72,7 +72,7 @@ class SmsSubmitter(
             LifeJson.encodeToString(SmsPayload.serializer(), payload)
                 .toRequestBody(JSON)
         } catch (e: SerializationException) {
-            return Result.Network(e.message ?: "Could not encode SMS")
+            return Result.Network(e.message ?: "SMS кодлож чадаагүй")
         }
         return try {
             val request = Request.Builder()
@@ -97,9 +97,9 @@ class SmsSubmitter(
                 }
             }
         } catch (e: IOException) {
-            Result.Network(e.message ?: "Network error")
+            Result.Network(e.message ?: "Сүлжээний алдаа")
         } catch (e: IllegalArgumentException) {
-            Result.Network(e.message ?: "Bad server URL")
+            Result.Network(e.message ?: "Серверийн URL буруу байна")
         }
     }
 

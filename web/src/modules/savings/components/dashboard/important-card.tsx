@@ -14,7 +14,7 @@ export function ImportantCard({ accountNumber }: Props) {
       <CardHeader className="pb-2">
         <CardTitle className="flex items-center gap-2 text-base font-semibold text-foreground">
           <Landmark className="h-4 w-4 text-muted-foreground" />
-          Important
+          Шаардлагатай
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-2">
@@ -24,7 +24,7 @@ export function ImportantCard({ accountNumber }: Props) {
         />
         {accountNumber.trim() ? (
           <p className="text-[11px] text-muted-foreground">
-            Copy this into TDB Online or another bank when you send a deposit.
+            Та хадгаламж илгээх үед үүнийг TDB Online эсвэл өөр банк руу хуулбарлаарай.
           </p>
         ) : null}
       </CardContent>

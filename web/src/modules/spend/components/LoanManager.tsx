@@ -48,11 +48,11 @@ export function LoanManager({
     setError('')
     const num = Number(amount)
     if (!Number.isFinite(num) || num <= 0) {
-      setError('Enter a pending loan amount')
+      setError('Зээлийн үлдэгдлийг оруулна уу')
       return
     }
     if (!dueDate) {
-      setError('Pick a due date')
+      setError('Тэмцэх өдрийг сонгоно уу')
       return
     }
     try {
@@ -65,7 +65,7 @@ export function LoanManager({
       setNote('')
       onMessage?.('Loan saved')
     } catch {
-      setError('Could not save loan')
+      setError('Зээлийг хадгалж чадаагүй')
     }
   }
 
@@ -83,13 +83,13 @@ export function LoanManager({
                 <div className="loan-item-main">
                   <strong>{loanLabel(loan)}</strong>
                   <span className="muted">
-                    {formatMoney(loan.amount, currency)} · due{' '}
+                    {formatMoney(loan.amount, currency)} · учиртай{' '}
                     {loanDueLabel(loan.dueDate)}
                     {advice.urgency === 'overdue'
-                      ? ` · ${pluralDays(Math.abs(advice.daysUntil))} overdue`
+                      ? ` · ${pluralDays(Math.abs(advice.daysUntil))} хоцрогдсон`
                       : advice.urgency === 'today'
-                        ? ' · today'
-                        : ` · ${pluralDays(advice.daysUntil)} left`}
+                        ? ' · өнөөдөр'
+                        : ` · ${pluralDays(advice.daysUntil)} зүүн`}
                   </span>
                 </div>
                 <div className="loan-item-actions">
@@ -100,7 +100,7 @@ export function LoanManager({
                     onClick={() => {
                       if (
                         confirm(
-                          `Mark ${formatMoney(loan.amount, currency)} paid?`,
+                          `Марк ${formatMoney(loan.amount, currency)} төлсөн үү?`,
                         )
                       ) {
                         void markPaid.mutateAsync(loan.id).then(() => {
@@ -109,15 +109,15 @@ export function LoanManager({
                       }
                     }}
                   >
-                    Mark paid
+                    Төлсөн гэж тэмдэглэх
                   </button>
                   <button
                     type="button"
                     className="icon-btn danger"
-                    aria-label={`Delete ${loanLabel(loan)}`}
+                    aria-label={`Устгах ${loanLabel(loan)}`}
                     disabled={deleteLoan.isPending}
                     onClick={() => {
-                      if (confirm('Delete this loan reminder?')) {
+                      if (confirm('Энэ зээлийн сануулгаг устгах уу?')) {
                         void deleteLoan.mutateAsync(loan.id)
                       }
                     }}
@@ -149,7 +149,7 @@ export function LoanManager({
           disabled={addLoan.isPending}
         >
           <Landmark size={16} />
-          {addLoan.isPending ? 'Saving…' : 'Add loan reminder'}
+          {addLoan.isPending ? 'Хадгалж байна…' : 'Зээлийн сануулга нэмэх'}
         </button>
       </form>
     </div>

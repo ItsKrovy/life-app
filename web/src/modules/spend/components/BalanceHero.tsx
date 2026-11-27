@@ -34,10 +34,10 @@ export function BalanceHero({
   const cashShort = forecast && cashDeficit > 0;
   const over = cashShort || (dailyLimit > 0 && today > dailyLimit);
   const title = forecast
-    ? "Projected cycle budget remaining"
+    ? "Цувралын төсөвт үлдсэн төлөвлөгөө"
     : bankBalance
-      ? "Last reported bank balance"
-      : "Cycle budget remaining";
+      ? "Хамгийн сүүлд мэдээлсэн банкны үлдэгдэл"
+      : "Цувралын төсөв үлдсэн";
   return (
     <div className="v2-balance-grid">
       <section className="v2-balance-hero" aria-label={title}>
@@ -47,7 +47,7 @@ export function BalanceHero({
             {title}
           </span>
           {remaining !== null && (
-            <span className="v2-window-pill">{pluralDays(daysLeft)} left in cycle</span>
+            <span className="v2-window-pill">{pluralDays(daysLeft)} тойрогт үлдсэн</span>
           )}
         </div>
         <div className="v2-balance-value">
@@ -59,16 +59,16 @@ export function BalanceHero({
           <p className="v2-balance-source">
             {bankBalance ? (
               <>
-                Bank SMS · <time dateTime={bankBalance.observedOn}>{format(parseISO(bankBalance.observedOn), "MMM d, yyyy")}</time>
+                Банкны SMS · <time dateTime={bankBalance.observedOn}>{format(parseISO(bankBalance.observedOn), "yyyy.MM.dd")}</time>
               </>
-            ) : "No bank balance reported yet."}
+            ) : "Банкийн үлдэгдэл одоогоор мэдэгдээгүй байна."}
           </p>
         )}
         {remaining !== null && (
           <div className="v2-balance-progress">
             <div>
-              <span>{formatMoney(spent, currency)} spent this cycle</span>
-              {total > 0 && <span>{Math.round(used)}% of cycle budget used</span>}
+              <span>{formatMoney(spent, currency)} энэ мөчлөгийг өнгөрөөсөн</span>
+              {total > 0 && <span>{Math.round(used)}Цувралын төсвийн ашигласан %</span>}
             </div>
             {total > 0 && (
               <div className="v2-progress-track" aria-hidden="true">
@@ -82,7 +82,7 @@ export function BalanceHero({
             to="/$module/$"
             params={{ module: "spend", _splat: "settings" }}
           >
-            {remaining === null ? "Set up budget" : "Budget settings"}
+            {remaining === null ? "Төсөв тогтооно" : "Төсвийн тохиргоо"}
             <ArrowUpRight size={16} aria-hidden="true" />
           </Link>
         </div>
@@ -93,22 +93,22 @@ export function BalanceHero({
             <span className="v2-metric-icon">
               <ArrowUpRight size={19} />
             </span>
-            <span>{forecast ? "Projected daily average" : "Spent today"}</span>
+            <span>{forecast ? "Өдөр тутмын дундаж төлөвлөгөө" : "Өнөөдрийн зарлага"}</span>
             <span className={`v2-status-pill ${over ? "critical" : ""}`}>
-              {cashShort ? "Cash shortfall" : dailyLimit > 0
+              {cashShort ? "Бэлэн мөнгөний дутагдал" : dailyLimit > 0
                 ? over
-                  ? "Over limit"
-                  : "Within limit"
-                : "No limit set"}
+                  ? "Хязгаарыг давсан"
+                  : "Хязгаарлалтын дотор"
+                : "Хязгаарлалт тогтоосонгүй"}
             </span>
           </div>
           <strong>{formatMoney(today, currency)}</strong>
           <p>
             {cashShort
-              ? `Cash is ${formatMoney(cashDeficit, currency)} short of funding future planned days.`
+              ? `Мөнгөн мөнгө бол ${formatMoney(cashDeficit, currency)} Ирээдүйн төлөвлөсөн өдрүүдэд санхүүжилт хангалтгүй байна.`
               : dailyLimit > 0
-              ? `${formatMoney(Math.abs(dailyLimit - today), currency)} ${over ? "above" : "left under"} your daily limit`
-              : "Add a daily limit in Settings to track your pace."}
+              ? `${formatMoney(Math.abs(dailyLimit - today), currency)} ${over ? "дээр" : "доор үлдсэн"} таны өдрийн хязгаарлалт`
+              : "Таны хурдыг хянахад тохируулалтад өдрийн хязгаар нэмнэ үү."}
           </p>
         </section>
         <section className="v2-daily-card">
@@ -116,13 +116,13 @@ export function BalanceHero({
             <span className="v2-metric-icon positive">
               <ArrowDownRight size={19} />
             </span>
-            <span>Spendable after marked bills</span>
+            <span>тэмдэглэгдсэн төлбөрүүдийн дараа зарцуулах боломжтой</span>
           </div>
           <strong>{safe === null ? "—" : formatMoney(safe, currency)}</strong>
           <p>
             {safe === null
-              ? "Set up your balance to see your available budget."
-              : "Your available buffer after explicitly marked bills."}
+              ? "Таны бэлэн төсвийг харахын тулд тэнцвэрээ тохируул."
+              : "Тодорхой тэмдэглэгдсэн төлбөрүүдийн дараа таны ашиглах боломжтой буфер."}
           </p>
         </section>
       </div>

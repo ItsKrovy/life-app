@@ -45,7 +45,7 @@ export function WishCard({
           <Gift size={22} />
         </div>
         <div>
-          <p className="eyebrow">{primary.priority ? 'Saving for · Priority' : 'Saving for'}</p>
+          <p className="eyebrow">{primary.priority ? '· Нэн тэргүүнд хадгалах' : 'Хуримтлуулж байгаа зүйл'}</p>
           <h2>{wishLabel(primary)}</h2>
           <p className="muted">{wishTip(advice, currency)}</p>
         </div>
@@ -60,9 +60,9 @@ export function WishCard({
         </div>
         <div className="budget-meta">
           <span>
-            {formatMoney(Math.max(0, saved), currency)} leftover
+            {formatMoney(Math.max(0, saved), currency)} үлдэгдэл
           </span>
-          <span>{formatMoney(primary.amount, currency)} goal</span>
+          <span>{formatMoney(primary.amount, currency)} зорилго</span>
         </div>
       </div>
 
@@ -75,10 +75,10 @@ export function WishCard({
                 <div className="loan-item-main wish-extra-main">
                   <strong>{wishLabel(wish)}</strong>
                   <span>
-                    {formatMoney(Math.max(0, leftover ?? 0), currency)} of{' '}
+                    {formatMoney(Math.max(0, leftover ?? 0), currency)} нь{' '}
                     {formatMoney(wish.amount, currency)}
                     {extra.leftoverCovers
-                      ? ' · ready'
+                      ? ' · бэлэн байна'
                       : extra.daysToCover != null
                         ? ` · ~${pluralDays(extra.daysToCover)}`
                         : ''}
@@ -98,12 +98,12 @@ export function WishCard({
           className={advice.leftoverCovers ? 'btn primary' : 'btn secondary'}
           disabled={markBought.isPending}
           onClick={() => {
-            if (confirm(`Mark ${wishLabel(primary)} as bought?`)) {
+            if (confirm(`Марк ${wishLabel(primary)} худалдан авсан шиг?`)) {
               void markBought.mutateAsync(primary.id)
             }
           }}
         >
-          {markBought.isPending ? 'Saving…' : 'Mark bought'}
+          {markBought.isPending ? 'Хадгалж байна…' : 'Марк худалдан авсан'}
         </button>
       </div>
     </section>
@@ -132,12 +132,12 @@ export function WishForm({
     setError('')
     const trimmed = name.trim()
     if (!trimmed) {
-      setError('Name what you want to buy')
+      setError('Худалдан авахыг хүссэн зүйлээ нэрлэ')
       return
     }
     const num = Number(amount)
     if (!Number.isFinite(num) || num <= 0) {
-      setError('Enter how much it costs')
+      setError('Хэдэн төгрөг вэ гэдгийг оруулна уу')
       return
     }
     try {
@@ -147,7 +147,7 @@ export function WishForm({
       setPriority(false)
       onSaved?.()
     } catch {
-      setError('Could not save this goal')
+      setError('Энэ гоолыг хадгалж чадаагүй')
     }
   }
 
@@ -158,11 +158,11 @@ export function WishForm({
     >
       <div className="form-grid-2">
         <div className="form-row">
-          <label htmlFor="wish-name">What are you saving for?</label>
+          <label htmlFor="wish-name">Та юунд хэмнэж байна вэ?</label>
           <input
             id="wish-name"
             type="text"
-            placeholder="2nd monitor"
+            placeholder="2-р монитор"
             value={name}
             onChange={(e) => setName(e.target.value)}
             maxLength={80}
@@ -170,7 +170,7 @@ export function WishForm({
           />
         </div>
         <div className="form-row amount-row">
-          <label htmlFor="wish-amount">Amount ({currency})</label>
+          <label htmlFor="wish-amount">Үнийн дүн ({currency})</label>
           <div className="amount-input-wrap">
             <span className="currency-prefix">
               {currency === 'MNT' ? '₮' : currency === 'USD' ? '$' : currency}
@@ -193,10 +193,10 @@ export function WishForm({
         <input
           type="checkbox"
           checked={priority}
-          aria-label="Make this a priority"
+          aria-label="Үүнийг нэн тэргүүнд оруулах"
           onChange={(e) => setPriority(e.target.checked)}
         />
-        <span>Priority · track this goal first</span>
+        <span>Өргөдлөлт · энэ зорилгыг эхлээд дагах</span>
       </label>
       {error && <p className="form-error">{error}</p>}
       <button
@@ -205,7 +205,7 @@ export function WishForm({
         disabled={addWish.isPending}
       >
         <Gift size={16} />
-        {addWish.isPending ? 'Saving…' : 'Save this goal'}
+        {addWish.isPending ? 'Хадгалж байна…' : 'Энэ зорилгыг хадгалах'}
       </button>
     </form>
   )

@@ -24,9 +24,9 @@ function SpendSummary() {
   const currency = data.settings.currency ?? "MNT";
   return <div className="space-y-3">
     <p className="text-3xl font-semibold tabular-nums">{now ? formatMoney(totalOnDate(data.expenses, now), currency) : "—"}</p>
-    <p className="text-sm text-[var(--muted-foreground)]">Spent today</p>
+    <p className="text-sm text-[var(--muted-foreground)]">Өнөөдрийн зарлага</p>
     <p className="border-t border-[var(--border)] pt-3 text-sm">{isTrackingEnabled(data.settings)
-      ? `Daily limit · ${formatMoney(data.budget.dailyLimit, currency)}` : "Spending tracking is off"}</p>
+      ? `Өдрийн хязгаар · ${formatMoney(data.budget.dailyLimit, currency)}` : "Зардлын хяналт тавих үйл ажиллагаа зогсоогдсон"}</p>
   </div>;
 }
 
@@ -34,8 +34,8 @@ function SavingsSummary() {
   const settings = useSyncExternalStore(subscribePlanner, getPlannerSnapshot, getServerPlannerSnapshot);
   return <div className="space-y-3">
     <p className="text-3xl font-semibold tabular-nums">{formatMNT(settings.balance)}</p>
-    <p className="text-sm text-[var(--muted-foreground)]">Savings balance</p>
-    <p className="border-t border-[var(--border)] pt-3 text-sm">{settings.monthlyRate.toFixed(2)}% monthly interest · {settings.termMonths} months</p>
+    <p className="text-sm text-[var(--muted-foreground)]">Хадгаламжийн үлдэгдэл</p>
+    <p className="border-t border-[var(--border)] pt-3 text-sm">{settings.monthlyRate.toFixed(2)}Сарын хүүгийн % · {settings.termMonths} саруудад</p>
   </div>;
 }
 
@@ -45,8 +45,8 @@ function BillsSummary() {
   const next = unpaid[0];
   return <div className="space-y-3">
     <p className="text-3xl font-semibold tabular-nums">{unpaid.length}</p>
-    <p className="text-sm text-[var(--muted-foreground)]">Active bill{unpaid.length === 1 ? "" : "s"}</p>
-    <p className="border-t border-[var(--border)] pt-3 text-sm">{next ? `Next unpaid · ${next.name} · ${next.nextDue}` : "No active bills"}</p>
+    <p className="text-sm text-[var(--muted-foreground)]">Үйл ажиллагааны төлбөр{unpaid.length === 1 ? "" : "s"}</p>
+    <p className="border-t border-[var(--border)] pt-3 text-sm">{next ? `Дараагийн төлбөргүй · ${next.name} · ${next.nextDue}` : "Үйл ажиллагаатай төлбөр байхгүй"}</p>
   </div>;
 }
 
@@ -61,11 +61,11 @@ function FinanceCard({ module, title, children, icon }: { module: string; title:
 
 export function FinanceStatus() {
   return <section aria-labelledby="finance-status-heading" className="space-y-4">
-    <h2 id="finance-status-heading" className="text-xl font-semibold">Finance status</h2>
+    <h2 id="finance-status-heading" className="text-xl font-semibold">Санхүүгийн байдал</h2>
     <div className="grid gap-4 xl:grid-cols-3">
-      <FinanceCard module="spend" title="Spending" icon={<Wallet size={19} aria-hidden="true" />}><SpendSummary /></FinanceCard>
-      <FinanceCard module="savings" title="Savings" icon={<PiggyBank size={19} aria-hidden="true" />}><SavingsSummary /></FinanceCard>
-      <FinanceCard module="subscriptions" title="Bills" icon={<ReceiptText size={19} aria-hidden="true" />}><BillsSummary /></FinanceCard>
+      <FinanceCard module="spend" title="Зарлага" icon={<Wallet size={19} aria-hidden="true" />}><SpendSummary /></FinanceCard>
+      <FinanceCard module="savings" title="Хадгаламж" icon={<PiggyBank size={19} aria-hidden="true" />}><SavingsSummary /></FinanceCard>
+      <FinanceCard module="subscriptions" title="Төлбөрүүд" icon={<ReceiptText size={19} aria-hidden="true" />}><BillsSummary /></FinanceCard>
     </div>
   </section>;
 }

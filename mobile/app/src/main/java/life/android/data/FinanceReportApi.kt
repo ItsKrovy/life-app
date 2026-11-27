@@ -40,10 +40,10 @@ class FinanceReportApi(
                 val body = response.body?.string().orEmpty()
                 if (!response.isSuccessful) {
                     val error = runCatching { LifeJson.decodeFromString(ErrorBody.serializer(), body).error }.getOrNull()
-                    throw IOException(error ?: "Could not request finance email (HTTP ${response.code})")
+                    throw IOException(error ?: "Санхүүгийн имэйлийг хүсэхгүй байна (HTTP ${response.code})")
                 }
                 val receipt = LifeJson.decodeFromString(FinanceReportReceipt.serializer(), body)
-                if (!receipt.ok) throw IOException("The finance email request was not accepted")
+                if (!receipt.ok) throw IOException("Санхүүгийн имэйлийн хүсэлт хүлээн аваагүй")
                 receipt.report
             }
         }

@@ -725,7 +725,7 @@ export function createStore<T>(
     // A pull uses the same reconciliation as refresh, including local edits
     // made while the remote read is pending.
     await refresh();
-    if (storageInfo.error || pendingRemote) throw new Error(storageInfo.error ?? "Resolve the cloud conflict first");
+    if (storageInfo.error || pendingRemote) throw new Error(storageInfo.error ?? "Үүлний зөрчлийг эхлээд шийдээрэй");
     return get();
   }
 
@@ -736,7 +736,7 @@ export function createStore<T>(
     if (storageInfo.status === "synced" && samePayload(readBase(), get())) return;
     dropConflict();
     await pushLocal("local", { immediate: true });
-    if (storageInfo.error || pendingRemote) throw new Error(storageInfo.error ?? "Resolve the cloud conflict first");
+    if (storageInfo.error || pendingRemote) throw new Error(storageInfo.error ?? "Үүлний зөрчлийг эхлээд шийдээрэй");
   }
 
   function retryFromOffline() {
@@ -775,7 +775,7 @@ export function createStore<T>(
       if (enabled) localStorage.setItem(cloudSyncKey, "true");
       else localStorage.removeItem(cloudSyncKey);
     } catch {
-      throw new Error("Couldn’t save the cloud sync setting on this device.");
+      throw new Error("Энэ төхөөрөмж дээр үүлтэй нийлүүлэх тохиргоог хадгалж чадаагүй.");
     }
     await applyCloudSyncPreference(enabled);
   }

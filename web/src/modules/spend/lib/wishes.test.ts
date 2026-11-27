@@ -73,13 +73,13 @@ const checks = [
   ],
   [
     'saving tip names days still needed',
-    wishTip(saving, 'MNT').includes('4 days') &&
+    wishTip(saving, 'MNT').includes('4 хоног') &&
       wishTip(saving, 'MNT').includes('280'),
   ],
   [
     'empty leftover tip names full price and days',
     wishTip(empty, 'MNT').includes('400') &&
-      wishTip(empty, 'MNT').includes('5 days'),
+      wishTip(empty, 'MNT').includes('5 хоног'),
   ],
 ] as const
 

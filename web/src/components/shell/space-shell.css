@@ -134,3 +134,9 @@
   .v2-module-card { padding: 20px; }
   .space-footer > span:last-child { display: none; }
 }
+
+@media (max-width: 400px) {
+  .v2-topbar { gap: 4px; padding-inline: 10px; }
+  .v2-tools { gap: 2px; }
+  .space-topbar-divider { display: none; }
+}

@@ -14,33 +14,33 @@ export function FlagBetDialog({ expense, onClose }: { expense: Expense; onClose:
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose() }}>
       <DialogContent>
-        <DialogTitle>Flag bet expense</DialogTitle>
-        <DialogDescription>Record the odds for this existing payment. Expected returns do not increase your balance.</DialogDescription>
+        <DialogTitle>Туг бооцооны зардал</DialogTitle>
+        <DialogDescription>Энэ одоо байгаа төлбөрийн магадлалыг тэмдэглэнэ үү. Бодлогдсон буцалт нь таны тэнцлийг нэмэгдүүлэхгүй.</DialogDescription>
         <form onSubmit={async (event) => {
           event.preventDefault()
           setSaving(true); setError('')
           try {
             await updateAppData((data) => setBet(data, expense.id, Number(odds), status))
             onClose()
-          } catch (err) { setError(err instanceof Error ? err.message : 'Unable to save bet.') }
+          } catch (err) { setError(err instanceof Error ? err.message : 'Тоглолтыг хадгалах боломжгүй.') }
           finally { setSaving(false) }
         }}>
-          <label className="grid gap-2">Decimal odds
+          <label className="grid gap-2">Ардын тооны магадлал
             <input className="rounded border p-2" type="number" min="1.000001" step="any" required value={odds} placeholder="1.61" onChange={(e) => setOdds(e.target.value)} />
           </label>
-          <label className="my-3 grid gap-2">Outcome
+          <label className="my-3 grid gap-2">Үр дүн
             <select className="rounded border p-2" value={status} onChange={(e) => setStatus(e.target.value as typeof status)}>
-              <option value="pending">Pending</option><option value="lost">Lost</option><option value="won">Won</option>
+              <option value="pending">Үргэлжлүүлэлт</option><option value="lost">алдсан</option><option value="won">Явсан</option>
             </select>
           </label>
           {error && <p role="alert">{error}</p>}
-          <button className="rounded border px-4 py-2" disabled={saving} type="submit">{saving ? 'Saving…' : 'Save bet'}</button>
+          <button className="rounded border px-4 py-2" disabled={saving} type="submit">{saving ? 'Хадгалж байна…' : 'Тоглолтыг хадгалах'}</button>
           {expense.bet && <button className="ml-3 rounded border px-4 py-2" disabled={saving} type="button" onClick={async () => {
             setSaving(true); setError('')
             try { await updateAppData((d) => removeBet(d, expense.id)); onClose() }
-            catch (err) { setError(err instanceof Error ? err.message : 'Unable to remove flag.') }
+            catch (err) { setError(err instanceof Error ? err.message : 'Тэмдэгчийг зайлуулж чадахгүй.') }
             finally { setSaving(false) }
-          }}>Remove flag</button>}
+          }}>Тэмдэгчийг хасах</button>}
         </form>
       </DialogContent>
     </Dialog>
@@ -59,34 +59,34 @@ export function BetTracker({ overview = false }: { overview?: boolean }) {
   const settle = async (expense: Expense, status: 'won' | 'lost') => {
     setSaving(true); setError('')
     try { await updateAppData((d) => setBet(d, expense.id, expense.bet!.odds, status)) }
-    catch (err) { setError(err instanceof Error ? err.message : 'Unable to save outcome.') }
+    catch (err) { setError(err instanceof Error ? err.message : 'Үр дүнг хадгалах боломжгүй.') }
     finally { setSaving(false) }
   }
   return <>
-    {overview && <section className="card" aria-label="Betting overview">
-      <h2>Betting · lifetime</h2>
-      <p>Net result: <strong>{stats.net > 0 ? '+' : ''}{money(stats.net)}</strong></p>
-      <p>{stats.wins} won · {stats.lossesCount} lost · Win rate {stats.winRate === null ? '—' : `${stats.winRate.toFixed(1)}%`}</p>
-      <p>Profit on wins {money(stats.profit)} · Lost stakes {money(stats.losses)}</p>
-      <p>Total staked {money(stats.staked)} · Pending / at risk {money(stats.atRisk)}</p>
-      <p>Expected returns from wins: {money(stats.expectedReturns)} (includes returned stakes; not added to your account).</p>
-      <p className="muted">Net result excludes pending bets and assumes the recorded winning returns. Stakes remain cash outflows; only lost bets count as daily spending.</p>
-      {stats.pending.length > 0 && <button className="btn" onClick={() => setDismissed(false)}>Resolve {stats.pending.length} pending bets</button>}
+    {overview && <section className="card" aria-label="Тоглолтын ерөнхий мэдээлэл">
+      <h2>Тоглоом · насан туршид</h2>
+      <p>Цэвэр үр дүн: <strong>{stats.net > 0 ? '+' : ''}{money(stats.net)}</strong></p>
+      <p>{stats.wins} ялалт байгуулсан · {stats.lossesCount} алдагдсан · ялалтын хувь {stats.winRate === null ? '—' : `${stats.winRate.toFixed(1)}%`}</p>
+      <p>Ялалтын ашиг {money(stats.profit)} · Алдагдсан хувьцаа {money(stats.losses)}</p>
+      <p>Нийт барьсан {money(stats.staked)} · хүлээгдэж байна / эрсдэлд байна {money(stats.atRisk)}</p>
+      <p>Ялалтаас хүлээгдэж буй ашиг орлого: {money(stats.expectedReturns)} (урьдчилсан хувьцааг багтаасан; таны дансанд нэмэгдээгүй).</p>
+      <p className="muted">Цэвэр үр дүн нь хүлээгдэж буй бооцоог эс тооцдог бөгөөд бүртгэгдсэн ялалтын өгөөжийг хүлээн авдаг. Үргэлж нь бэлэн мөнгөний урсгал хэвээр байна; зөвхөн алдагдсан бооцоо нь өдөр тутмын зардал гэж тооцогддог.</p>
+      {stats.pending.length > 0 && <button className="btn" onClick={() => setDismissed(false)}>Шийдвэрлэх {stats.pending.length} хүлээгдэж буй бооцоо</button>}
     </section>}
     {!overview && <Dialog open={!dismissed && stats.pending.length > 0} onOpenChange={(open) => { if (!open) setDismissed(true) }}>
       <DialogContent>
-        <DialogTitle>There is a flagged bet expense</DialogTitle>
-        <DialogDescription>Mark each bet lost or won. Unresolved bets will appear again next time you open Spending.</DialogDescription>
+        <DialogTitle>Тоглоомын зардал тэмдэглэгдсэн байна</DialogTitle>
+        <DialogDescription>Ялагдсан эсвэл ялагдсан бооцоо бүрээ тэмдэглэ. Шийдвэрлэгдээгүй бооцоо дараагийн удаа Та зарцуулалтыг нээх үед дахин гарч ирнэ.</DialogDescription>
         {stats.pending.map((expense) => <div key={expense.id} className="grid gap-2 border-b py-3">
-          <p>{expense.note || 'Bet'} · {expense.date} · {money(expense.amount)} · odds {expense.bet!.odds}</p>
-          <p>Return if won: {money(Math.round(expense.amount * expense.bet!.odds * 100) / 100)}</p>
+          <p>{expense.note || 'Тоглоом'} · {expense.date} · {money(expense.amount)} · магадлал {expense.bet!.odds}</p>
+          <p>Ялалт авахад буцаах: {money(Math.round(expense.amount * expense.bet!.odds * 100) / 100)}</p>
           <div className="flex gap-3">
-            <button className="rounded border px-3 py-2" disabled={saving} onClick={() => { void settle(expense, 'lost') }}>Mark lost</button>
-            <button className="rounded border px-3 py-2" disabled={saving} onClick={() => { void settle(expense, 'won') }}>Mark won</button>
+            <button className="rounded border px-3 py-2" disabled={saving} onClick={() => { void settle(expense, 'lost') }}>Марк алдсан</button>
+            <button className="rounded border px-3 py-2" disabled={saving} onClick={() => { void settle(expense, 'won') }}>Марк ялалт байгууллаа</button>
           </div>
         </div>)}
         {error && <p role="alert">{error}</p>}
-        <button className="rounded border px-3 py-2" onClick={() => setDismissed(true)}>Decide later</button>
+        <button className="rounded border px-3 py-2" onClick={() => setDismissed(true)}>Дараа шийдээрэй</button>
       </DialogContent>
     </Dialog>}
   </>

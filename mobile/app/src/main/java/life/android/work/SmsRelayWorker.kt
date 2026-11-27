@@ -81,7 +81,7 @@ class SmsRelayWorker(context: Context, params: WorkerParameters) : CoroutineWork
         // multipart SMS can exceed WorkManager's 10 KB input-data limit.
         fun enqueue(context: Context, baseUrl: String, payload: SmsPayload) {
             val directory = outbox(context)
-            check(directory.isDirectory || directory.mkdirs()) { "Could not create SMS outbox" }
+            check(directory.isDirectory || directory.mkdirs()) { "SMS гадаад хайрцаг үүсгэж чадаагүй" }
             val file = File.createTempFile("sms-", ".json", directory)
             try {
                 file.writeText(LifeJson.encodeToString(SmsPayload.serializer(), payload))

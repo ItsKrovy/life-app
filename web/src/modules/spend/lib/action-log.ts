@@ -163,14 +163,14 @@ function formatDay(iso: string): string {
   const raw = iso.length === 10 ? `${iso}T12:00:00` : iso;
   const d = parseISO(raw);
   if (Number.isNaN(d.getTime())) return iso;
-  return format(d, "MMM d, yyyy");
+  return format(d, "yyyy.MM.dd");
 }
 
 function periodLabel(from?: string, end?: string, fallback?: string): string {
   if (from && end) return `${formatDay(from)} – ${formatDay(end)}`;
-  if (end) return `Through ${formatDay(end)}`;
-  if (from) return `From ${formatDay(from)}`;
-  return fallback ? formatDay(fallback) : "Cycle";
+  if (end) return `Өрнөөр ${formatDay(end)}`;
+  if (from) return `Бичлэгээс ${formatDay(from)}`;
+  return fallback ? formatDay(fallback) : "Мөчлөг";
 }
 
 export function liveCycleId(data: AppData | null | undefined): string | null {
@@ -284,8 +284,8 @@ export function expenseLogKind(
 function describeExpense(expense: Expense): string {
   const note = expense.note.trim();
   if (note) return note;
-  if (isSavingsExpense(expense)) return "Savings transfer";
-  if (isSelfTaxExpense(expense)) return "Self-tax";
+  if (isSavingsExpense(expense)) return "Хадгаламжийн шилжүүлэлт";
+  if (isSelfTaxExpense(expense)) return "Өөрийн хуримтлал";
   return expense.category;
 }
 
@@ -297,13 +297,13 @@ function addedExpenseLog(
   if (isRecoveryIncome(expense)) return entry({
     id: `income-recovery:${expense.id}:on:${expense.recoveredAt}`, at: ctx.at,
     type: "income_recovered", source: ctx.source, cycleId: ctx.cycleId,
-    title: "Income marked Recover", detail: describeExpense(expense),
+    title: "Засах тэмдэглэгдсэн орлого", detail: describeExpense(expense),
     amounts: { amount: expense.amount, spent: -expense.amount },
     meta: { expenseId: expense.id, smsKey: expense.smsKey ?? "", date: expense.date },
   });
   if (kind === "loan") return entry({
     id: `loan-payment:${expense.id}`, at: ctx.at, type: "loan_paid", source: ctx.source,
-    cycleId: ctx.cycleId, title: "Loan payment recorded", detail: describeExpense(expense),
+    cycleId: ctx.cycleId, title: "Зээлийн төлбөрийг бүртгэсэн", detail: describeExpense(expense),
     amounts: { amount: expense.amount }, meta: { expenseId: expense.id, date: expense.date },
   });
   if (kind === "savings") {
@@ -313,7 +313,7 @@ function addedExpenseLog(
       type: "savings_added",
       source: ctx.source,
       cycleId: ctx.cycleId,
-      title: "Savings transfer",
+      title: "Хадгаламжийн шилжүүлэлт",
       detail: describeExpense(expense),
       amounts: { amount: expense.amount, saved: expense.amount },
       meta: { expenseId: expense.id, date: expense.date },
@@ -326,7 +326,7 @@ function addedExpenseLog(
       type: "self_tax_paid",
       source: ctx.source,
       cycleId: ctx.cycleId,
-      title: "Self-tax paid",
+      title: "Өөрөө төлсөн татвар",
       detail: describeExpense(expense),
       amounts: { amount: expense.amount, selfTax: expense.amount },
       meta: { expenseId: expense.id, date: expense.date },
@@ -338,7 +338,7 @@ function addedExpenseLog(
     type: "expense_added",
     source: ctx.source,
     cycleId: ctx.cycleId,
-    title: "Expense added",
+    title: "Зарлага нэмэгдлээ",
     detail: describeExpense(expense),
     amounts: {
       amount: expense.amount,
@@ -360,13 +360,13 @@ function deletedExpenseLog(
   if (isRecoveryIncome(expense)) return entry({
     id: `income-recovery:${expense.id}:off:${expense.recoveredAt}`, at: ctx.at,
     type: "income_recovery_undone", source: ctx.source, cycleId: ctx.cycleId,
-    title: "Income recovery undone", detail: describeExpense(expense),
+    title: "Орлогын нөхөн сэргээлт хүчингүй болсон", detail: describeExpense(expense),
     amounts: { amount: expense.amount, spent: expense.amount },
     meta: { expenseId: expense.id, smsKey: expense.smsKey ?? "", date: expense.date },
   });
   if (kind === "loan") return entry({
     id: `loan-payment-deleted:${expense.id}`, at: ctx.at, type: "loan_deleted", source: ctx.source,
-    cycleId: ctx.cycleId, title: "Loan payment deleted", detail: describeExpense(expense),
+    cycleId: ctx.cycleId, title: "Зээлийн төлбөрийг устгасан", detail: describeExpense(expense),
     amounts: { amount: expense.amount }, meta: { expenseId: expense.id, date: expense.date },
   });
   if (kind === "savings") {
@@ -376,7 +376,7 @@ function deletedExpenseLog(
       type: "savings_deleted",
       source: ctx.source,
       cycleId: ctx.cycleId,
-      title: "Savings transfer deleted",
+      title: "Санхүүжилтийн шилжүүлэлтийг устгасан",
       detail: describeExpense(expense),
       amounts: { amount: expense.amount, saved: expense.amount },
       meta: { expenseId: expense.id, date: expense.date },
@@ -389,7 +389,7 @@ function deletedExpenseLog(
       type: "self_tax_deleted",
       source: ctx.source,
       cycleId: ctx.cycleId,
-      title: "Self-tax deleted",
+      title: "Өөрөө татварыг устгасан",
       detail: describeExpense(expense),
       amounts: { amount: expense.amount, selfTax: expense.amount },
       meta: { expenseId: expense.id, date: expense.date },
@@ -401,7 +401,7 @@ function deletedExpenseLog(
     type: "expense_deleted",
     source: ctx.source,
     cycleId: ctx.cycleId,
-    title: "Expense deleted",
+    title: "Зарлага устлаа",
     detail: describeExpense(expense),
     amounts: { amount: expense.amount, spent: consumeAmount(expense) },
     meta: {
@@ -436,8 +436,8 @@ export function diffActionLogs(
         type: "data_cleared",
         source,
         cycleId: null,
-        title: "Spend data cleared",
-        detail: "Action logs were kept",
+        title: "Зардлын өгөгдлийг цэвэрлэв",
+        detail: "Үйл ажиллагааны журмыг хадгалсан",
       }),
     ];
   }
@@ -458,7 +458,7 @@ export function diffActionLogs(
         type: "cycle_ended",
         source,
         cycleId: oldCycleId,
-        title: "Cycle ended",
+        title: "Дугуй дууссан",
         detail: archivePeriodLabel(archive),
         amounts: {
           spent: amounts.spent,
@@ -487,7 +487,7 @@ export function diffActionLogs(
         type: "cycle_started",
         source,
         cycleId: nextCycleId,
-        title: "Cycle started",
+        title: "Дугуй эхэллээ",
         detail: periodLabel(
           next.revenue.spendFrom ?? rev.receivedOn,
           next.revenue.endDate,
@@ -524,8 +524,8 @@ export function diffActionLogs(
     logs.push(entry({
       id: `income-bet-label:${flag.id}:${flag.flagged}:${flag.updatedAt}`,
       at: flag.updatedAt, source, cycleId: nextCycleId, type: 'expense_updated',
-      title: flag.flagged ? 'Income flagged as bet' : 'Bet income flag removed',
-      detail: `${receipt.note || 'Income'} · Label only`,
+      title: flag.flagged ? 'Тоглоом гэж тэмдэглэгдсэн орлого' : 'Тоглоомын орлогын далбааг хассан',
+      detail: `${receipt.note || 'Орлого'} · Зөвхөн тэмдэглэгээ`,
       amounts: {}, meta: { smsKey: receipt.id, date: receipt.date, direction: receipt.direction },
     }));
   }
@@ -537,7 +537,7 @@ export function diffActionLogs(
     logs.push(entry({ id: `bank-transaction:${transaction.id}`, at: transaction.recordedAt,
       type: transaction.direction === 'income' ? 'income_added' : 'bank_debit_recorded',
       source, cycleId: nextCycleId,
-      title: transaction.direction === 'income' ? 'Income received' : 'Bank debit recorded',
+      title: transaction.direction === 'income' ? 'Төлөвсөн орлого' : 'Банкны дебет бүртгэгдсэн',
       detail: transaction.note, amounts: { amount: transaction.amount, balance: transaction.balance },
       meta: { smsKey: transaction.id, date: transaction.date, direction: transaction.direction },
     }));
@@ -581,14 +581,14 @@ export function diffActionLogs(
         cycleId: nextCycleId,
         title:
           refundChanged
-            ? refunded ? "Expense refunded" : "Expense refund undone"
-            : refundAmountChanged ? "Refund amount updated"
+            ? refunded ? "Зардлыг буцаасан" : "Зардлын буцалтгүй төлбөр"
+            : refundAmountChanged ? "Буцаан төлбөрийн хэмжээ шинэчилсэн"
             : kind === "savings"
-            ? "Savings transfer updated"
+            ? "Хадгаламжийн шилжүүлэлтийг шинэчилсэн"
             : kind === "self_tax"
-              ? "Self-tax updated"
-              : "Expense updated",
-        detail: `${describeExpense(expense)}${expense.bet ? ` · Bet ${expense.bet.status} · odds ${expense.bet.odds}` : ""}${refundCredit ? ` · ${refundCredit > 0 ? 'Added' : 'Removed'} ${formatMoney(Math.abs(refundCredit), next.settings.currency)} ${refundCredit > 0 ? 'to' : 'from'} balance` : ''}`,
+              ? "Хувийн татвар шинэчилсэн"
+              : "Зардлыг шинэчилсэн",
+        detail: `${describeExpense(expense)}${expense.bet ? ` · Тоглоом ${expense.bet.status} · магадлал ${expense.bet.odds}` : ""}${refundCredit ? ` · ${refundCredit > 0 ? 'Нэмэгдсэн' : 'Ачигдсан'} ${formatMoney(Math.abs(refundCredit), next.settings.currency)} ${refundCredit > 0 ? 'to' : 'from'} balance` : ''}`,
         amounts: { amount: refundAmountChanged ? Math.abs(refundCredit) : expense.amount,
           spent: consumeAmount(expense) - consumeAmount(before) },
         meta: {
@@ -614,10 +614,10 @@ export function diffActionLogs(
         source,
         cycleId: nextCycleId,
         title: prev.revenue.countSpendAfter && !next.revenue.countSpendAfter
-          ? "Full cycle restored"
-          : "Spend window reset",
+          ? "Бүрэн цикл сэргээгдэв"
+          : "Цонхны засварчилгааг зарцуулах",
         detail: next.revenue.spendFrom
-          ? `Spend from ${formatDay(next.revenue.spendFrom)}`
+          ? `Хэрэглэхээс ${formatDay(next.revenue.spendFrom)}`
           : undefined,
         amounts: {
           keep: paydayKeep(next.revenue),
@@ -645,7 +645,7 @@ export function diffActionLogs(
         type: "balance_retargeted",
         source,
         cycleId: nextCycleId,
-        title: "Balance matched to bank",
+        title: "Банктай нийцсэн үлдэгдэл",
         amounts: {
           balance: nextEntry.amount,
           dailyLimit: next.budget.dailyLimit,
@@ -667,7 +667,7 @@ export function diffActionLogs(
         type: "budget_changed",
         source,
         cycleId: nextCycleId,
-        title: "Daily limit changed",
+        title: "Өдрийн хязгаар өөрчлөгдсөн",
         amounts: { dailyLimit: next.budget.dailyLimit, amount: next.budget.dailyLimit },
       }),
     );
@@ -681,10 +681,10 @@ export function diffActionLogs(
         type: "end_date_changed",
         source,
         cycleId: nextCycleId,
-        title: "End date changed",
+        title: "Эцсийн өдөр өөрчлөгдсөн",
         detail: next.revenue.endDate
           ? formatDay(next.revenue.endDate)
-          : "Cleared",
+          : "Цэвэрлэгдсэн",
         meta: { endDate: next.revenue.endDate ?? null },
       }),
     );
@@ -702,7 +702,7 @@ export function diffActionLogs(
         type: "payday_keep_changed",
         source,
         cycleId: nextCycleId,
-        title: "Payday keep changed",
+        title: "Төлбөрийн өдөр өөрчлөгдөж байна",
         amounts: { keep: paydayKeep(next.revenue) },
       }),
     );
@@ -718,7 +718,7 @@ export function diffActionLogs(
         type: "tracking_toggled",
         source,
         cycleId: nextCycleId,
-        title: nextTracking ? "Tracking turned on" : "Tracking turned off",
+        title: nextTracking ? "Засах систем идэвхтэй" : "Хяналт зогсоогдсон",
         meta: { trackingEnabled: nextTracking },
       }),
     );
@@ -734,16 +734,16 @@ export function diffActionLogs(
         type: "settings_changed",
         source,
         cycleId: nextCycleId,
-        title: "Settings changed",
+        title: "Тохиргоо өөрчлөгдсөн",
         detail: [
           prev.settings.currency !== next.settings.currency
-            ? `Currency ${next.settings.currency}`
+            ? `Валют ${next.settings.currency}`
             : null,
           (prev.settings.smsSender ?? "") !== (next.settings.smsSender ?? "")
             ? `SMS sender ${next.settings.smsSender || "cleared"}`
             : null,
           JSON.stringify(prev.settings.categories ?? []) !== JSON.stringify(next.settings.categories ?? [])
-            ? 'Expense categories and SMS remarks updated'
+            ? 'Зардлын ангиллууд болон SMS-ийн тэмдэглэлүүдийг шинэчлэн оруулсан'
             : null,
         ]
           .filter(Boolean)
@@ -763,8 +763,8 @@ export function diffActionLogs(
           type: "loan_added",
           source,
           cycleId: nextCycleId,
-          title: "Loan reminder added",
-          detail: loan.note.trim() || `Due ${formatDay(loan.dueDate)}`,
+          title: "Зээлийн сануулга нэмсэн",
+          detail: loan.note.trim() || `Төлөх хугацаа ${formatDay(loan.dueDate)}`,
           amounts: { amount: loan.amount },
           meta: { loanId: loan.id, dueDate: loan.dueDate },
         }),
@@ -780,7 +780,7 @@ export function diffActionLogs(
           type: "loan_paid",
           source,
           cycleId: nextCycleId,
-          title: "Loan marked paid",
+          title: "Зээлийг төлсөн гэж тэмдэглэсэн",
           detail: loan.note.trim() || undefined,
           amounts: { amount: loan.amount },
           meta: { loanId: loan.id },
@@ -794,7 +794,7 @@ export function diffActionLogs(
           type: "loan_added",
           source,
           cycleId: nextCycleId,
-          title: "Loan reminder updated",
+          title: "Зээлийн сануулга шинэчлэгдсэн",
           detail: loan.note.trim() || undefined,
           amounts: { amount: loan.amount },
           meta: { loanId: loan.id, dueDate: loan.dueDate },
@@ -813,7 +813,7 @@ export function diffActionLogs(
           type: "loan_deleted",
           source,
           cycleId: nextCycleId,
-          title: "Loan reminder deleted",
+          title: "Зээлийн сануулга устгагдсан",
           detail: loan.note.trim() || undefined,
           amounts: { amount: loan.amount },
           meta: { loanId: loan.id },
@@ -833,7 +833,7 @@ export function diffActionLogs(
           type: "wish_added",
           source,
           cycleId: nextCycleId,
-          title: "Saving-for added",
+          title: "Нэмэлтлэхийн тулд хадгалах",
           detail: wish.name,
           amounts: { amount: wish.amount },
           meta: { wishId: wish.id },
@@ -850,7 +850,7 @@ export function diffActionLogs(
           type: "wish_bought",
           source,
           cycleId: nextCycleId,
-          title: "Saving-for marked bought",
+          title: "Санах - тэмдэглэгдсэн худалдан авалт",
           detail: wish.name,
           amounts: { amount: wish.amount },
           meta: { wishId: wish.id },
@@ -866,8 +866,8 @@ export function diffActionLogs(
           source,
           cycleId: nextCycleId,
           title: priorityChanged
-            ? wish.priority ? "Wishlist priority enabled" : "Wishlist priority cleared"
-            : "Saving-for updated",
+            ? wish.priority ? "Авах жагсаалтын тэргүүлэх байр суурь идэвхтэй" : "Авах жагсаалтын тэргүүн зэргийг арилгав"
+            : "Шинэчлэлийг хадгалах",
           detail: wish.name,
           amounts: { amount: wish.amount },
           meta: { wishId: wish.id, priority: Boolean(wish.priority) },
@@ -884,7 +884,7 @@ export function diffActionLogs(
           type: "wish_deleted",
           source,
           cycleId: nextCycleId,
-          title: "Saving-for deleted",
+          title: "Засахын тулд хадгалах",
           detail: wish.name,
           amounts: { amount: wish.amount },
           meta: { wishId: wish.id },
@@ -903,8 +903,8 @@ export function diffActionLogs(
       logs.push(entry({
         id: `bet-updated:${expense.id}:${expense.bet?.updatedAt ?? at}`,
         at, source, cycleId: archive.id, type: 'expense_updated',
-        title: 'Archived bet updated',
-        detail: `${describeExpense(expense)} · Bet ${expense.bet?.status ?? 'removed'} · odds ${expense.bet?.odds ?? '—'}`,
+        title: 'Архивчилсан бооцоо шинэчлэгдсэн',
+        detail: `${describeExpense(expense)} · Тоглоом ${expense.bet?.status ?? 'removed'} · магадлал ${expense.bet?.odds ?? '—'}`,
         amounts: { amount: expense.amount, spent: consumeAmount(expense) - consumeAmount(before) },
         meta: { expenseId: expense.id, date: expense.date },
       }));
@@ -1132,10 +1132,10 @@ export function groupActionLogs(
     const ended = rows.find((e) => e.type === "cycle_ended");
     const live = id === currentCycleId && !ended;
     const label = live
-      ? "This cycle"
+      ? "Энэ тойрог"
       : typeof ended?.meta?.label === "string"
         ? ended.meta.label
-        : started?.detail || ended?.detail || "Cycle";
+        : started?.detail || ended?.detail || "Мөчлөг";
     groups.push({
       id,
       kind: "cycle",
@@ -1160,7 +1160,7 @@ export function groupActionLogs(
       id: "ungrouped",
       kind: "other",
       live: false,
-      label: "Other",
+      label: "Бусад",
       startedAt: ungrouped[ungrouped.length - 1]?.at ?? null,
       endedAt: null,
       amounts: {},
@@ -1192,13 +1192,13 @@ export function smsActionLog(input: {
   const title =
     input.outcome === "ok"
       ? input.startedCycle
-        ? "Bank SMS started a cycle"
-        : "Bank SMS received"
+        ? "Банк SMS цикл эхлэв"
+        : "Банк SMS хүлээн авсан"
       : input.outcome === "duplicate"
-        ? "Bank SMS duplicate"
+        ? "Банк SMS дубликат"
         : input.outcome === "failed"
-          ? "Bank SMS failed"
-          : "Bank SMS skipped";
+          ? "Банк SMS бүтэлгүйтсэн"
+          : "Банк SMS давсан";
   const skip = input.skipped?.replace(/_/g, " ");
   return entry({
     id: `sms:${input.smsKey}:${input.outcome}${input.skipped ? `:${input.skipped}` : ""}`,
@@ -1238,10 +1238,10 @@ export function cronActionLog(input: {
         : "cron_failed";
   const title =
     input.outcome === "ok"
-      ? "Morning summary ran"
+      ? "Өглөөний товч мэдээлэл"
       : input.outcome === "skipped"
-        ? "Morning summary skipped"
-        : "Morning summary failed";
+        ? "Өглөөний товч мэдээлэл орхигджээ"
+        : "Өглөөний товч мэдээлэл бүтэлгүйтлээ";
   return entry({
     id: `cron:${input.calendarDate}:${input.outcome}`,
     at: input.at,
@@ -1273,8 +1273,8 @@ export function fxRefreshActionLog(input: {
     cycleId: null,
     title:
       input.outcome === "ok"
-        ? "Exchange rates refreshed"
-        : "Exchange rate refresh failed",
+        ? "Валютын ханш шинэчилсэн"
+        : "Валютын ханшийн шинэчлэл бүтэлгүйтлээ",
     detail: input.detail,
     meta: { calendarDate: input.calendarDate },
   });
@@ -1293,10 +1293,10 @@ export function balanceRefreshLog(input: {
     type: "balance_refresh",
     source: "ui",
     cycleId: input.cycleId,
-    title: input.ok ? "Refresh balance requested" : "Refresh balance failed",
+    title: input.ok ? "Саналыг шинэчлэх хүсэлт" : "Үлдэгдлийг шинэчилж чадсангүй",
     detail: input.ok
       ? input.sender
-        ? `Sender ${input.sender}`
+        ? `илгээгч ${input.sender}`
         : undefined
       : input.error,
     meta: { sender: input.sender ?? null, ok: input.ok },

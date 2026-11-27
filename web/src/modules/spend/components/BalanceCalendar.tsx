@@ -1,4 +1,5 @@
 import { addMonths, format, getDaysInMonth, parseISO, startOfMonth } from "date-fns";
+import { mn } from "date-fns/locale/mn";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 import type { AppData } from "../types";
@@ -38,19 +39,19 @@ export function BalanceCalendar({ data, currency, now }: {
     <section className="card balance-calendar" aria-labelledby={`${id}-title`}>
       <div className="balance-calendar-header">
         <div>
-          <h2 id={`${id}-title`}><CalendarDays size={18} aria-hidden="true" /> Balance calendar</h2>
-          <p>Select a day to see its bank balance snapshot.</p>
+          <h2 id={`${id}-title`}><CalendarDays size={18} aria-hidden="true" /> Захидалтын календарь</h2>
+          <p>Банкны тэнцлийн зургийг үзэх өдөр сонгоно уу.</p>
         </div>
-        <button type="button" className="btn secondary" onClick={() => { setMonth(currentMonth); setSelectedDate(today); }}>Today</button>
+        <button type="button" className="btn secondary" onClick={() => { setMonth(currentMonth); setSelectedDate(today); }}>Өнөөдөр</button>
       </div>
       <div className="balance-calendar-layout">
         <div className="balance-calendar-month">
           <div className="balance-calendar-navigation">
-            <button type="button" className="btn secondary" aria-label="Previous month" onClick={() => changeMonth(-1)}>
+            <button type="button" className="btn secondary" aria-label="Өмнөх сар" onClick={() => changeMonth(-1)}>
               <ChevronLeft size={16} aria-hidden="true" />
             </button>
-            <h3 aria-live="polite" id={`${id}-month`}>{format(monthDate, "MMMM yyyy")}</h3>
-            <button type="button" className="btn secondary" aria-label="Next month" disabled={month >= currentMonth} onClick={() => changeMonth(1)}>
+            <h3 aria-live="polite" id={`${id}-month`}>{format(monthDate, "yyyy 'оны' M-'р' 'сар'")}</h3>
+            <button type="button" className="btn secondary" aria-label="Дараа сар" disabled={month >= currentMonth} onClick={() => changeMonth(1)}>
               <ChevronRight size={16} aria-hidden="true" />
             </button>
           </div>
@@ -65,7 +66,7 @@ export function BalanceCalendar({ data, currency, now }: {
                     disabled={day.future}
                     aria-pressed={day.date === selectedDate}
                     aria-current={day.date === today ? "date" : undefined}
-                    aria-label={`${format(parseISO(day.date), "EEEE, MMMM d, yyyy")}, ${day.future ? "future date" : day.snapshot ? `${money(day.snapshot.balance)}${day.carried ? ", carried forward" : ", bank reported"}` : "no recorded balance"}`}
+                    aria-label={`${format(parseISO(day.date), "yyyy.MM.dd, EEEE 'гараг'", { locale: mn })}, ${day.future ? "ирээдүйн дата" : day.snapshot ? `${money(day.snapshot.balance)}${day.carried ? ", үргэлжлүүлэв" : ", банк мэдээлсэн"}` : "бүртгэлгүй үлдэгдэл"}`}
                     onClick={() => setSelectedDate(day.date)}
                   >
                     <span>{parseISO(day.date).getDate()}</span>
@@ -76,30 +77,30 @@ export function BalanceCalendar({ data, currency, now }: {
             ))}</tbody>
           </table>
           <div className="balance-calendar-legend">
-            <span className="is-reported">Bank reported</span>
-            <span className="is-carried">Carried forward</span>
-            <span>Amounts in {currency}</span>
+            <span className="is-reported">Банк мэдээлсэн</span>
+            <span className="is-carried">Урьдчилан авчрах</span>
+            <span>Санхүүжилт {currency}</span>
           </div>
         </div>
-        <div className="balance-calendar-snapshot" role="region" aria-label="Balance snapshot" aria-live="polite" aria-atomic="true">
-          <h3>Balance snapshot</h3>
-          <p className="balance-calendar-date">{format(parseISO(selectedDate), "EEEE, MMMM d, yyyy")}</p>
+        <div className="balance-calendar-snapshot" role="region" aria-label="Төлбөрийн дүрс" aria-live="polite" aria-atomic="true">
+          <h3>Төлбөрийн дүрс</h3>
+          <p className="balance-calendar-date">{format(parseISO(selectedDate), "yyyy.MM.dd, EEEE 'гараг'", { locale: mn })}</p>
           {snapshot ? <>
             <p className="balance-calendar-value">{money(snapshot.balance)}</p>
-            <span className="balance-calendar-badge">{selected?.carried ? "Carried forward" : selectedDate === today ? "Latest bank report" : "Last bank report of the day"}</span>
+            <span className="balance-calendar-badge">{selected?.carried ? "Урьдчилан авчрах" : selectedDate === today ? "Банкны сүүлийн үеийн тайлан" : "Өдрийн сүүлчийн банкны тайлан"}</span>
             <p className="balance-calendar-source">
-              {selected?.carried ? "No new bank report on this day. Last reported " : "Reported "}
-              {format(parseISO(snapshot.observedOn), "MMM d, yyyy")} at {format(parseISO(snapshot.observedAt), "HH:mm")}.
+              {selected?.carried ? "Энэ өдөр банкны шинэ тайлан байхгүй. Сүүлийн мэдээ " : "Мэдээлэл "}
+              {format(parseISO(snapshot.observedOn), "yyyy.MM.dd")} дээр {format(parseISO(snapshot.observedAt), "HH:mm")}.
             </p>
-          </> : <p className="balance-calendar-empty">No recorded bank balance for this date. Balance history starts with your first saved bank SMS.</p>}
+          </> : <p className="balance-calendar-empty">Энэ өдрийн хувьд банкны үлдэгдэл бүртгэгдээгүй. Нөөцийн түүх таны анхны хадгалагдсан банк SMS-оос эхэлнэ.</p>}
           <dl className="balance-calendar-totals">
-            <div><dt>Reported income</dt><dd>{money(selected?.income ?? 0)}</dd></div>
-            <div><dt>Reported outgoing</dt><dd>{money(selected?.outgoing ?? 0)}</dd></div>
-            <div><dt>Bank transactions</dt><dd>{selected?.transactions ?? 0}</dd></div>
+            <div><dt>Төлөвлөсөн орлого</dt><dd>{money(selected?.income ?? 0)}</dd></div>
+            <div><dt>Мэдээлэл гарсан</dt><dd>{money(selected?.outgoing ?? 0)}</dd></div>
+            <div><dt>Банкны гүйлгээ</dt><dd>{selected?.transactions ?? 0}</dd></div>
           </dl>
         </div>
       </div>
-      <p className="balance-calendar-note">Saved bank SMS balances, including cents. Days without a new report carry the last known balance. Transactions below your SMS threshold may be missing until the next bank report.</p>
+      <p className="balance-calendar-note">Саруулсан банкны SMS тэнцвэр, түүний дотор цент. Шинэ тайлангүй өдрүүд нь хамгийн сүүлд мэдэгдсэн тэнцвэртэй байдаг. Таны SMS хязгаараас доош гүйлгээ дараагийн банкны тайланг хүртэл алга байж болно.</p>
     </section>
   );
 }

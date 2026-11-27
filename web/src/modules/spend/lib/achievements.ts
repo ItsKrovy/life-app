@@ -61,14 +61,14 @@ export const ACHIEVEMENT_CATEGORIES: Array<{
   title: string
   blurb: string
 }> = [
-  { id: 'discipline', title: 'Daily discipline', blurb: 'Stay under the line' },
-  { id: 'recovery', title: 'Recovery & zero days', blurb: '₮0 days and bounce-backs' },
-  { id: 'savings', title: 'Savings transfers', blurb: 'Park money for later' },
-  { id: 'cycles', title: 'Cycle management', blurb: 'Payday windows' },
-  { id: 'logging', title: 'Expense tracking', blurb: 'Keep the books' },
-  { id: 'wishlist', title: 'Wishlists', blurb: 'Wait, then buy' },
-  { id: 'longevity', title: 'Longevity', blurb: 'Still here' },
-  { id: 'secret', title: 'Secret & combos', blurb: 'Hidden challenges' },
+  { id: 'discipline', title: 'Өдөр тутмын сахилга батлал', blurb: 'Stay under the line' },
+  { id: 'recovery', title: 'Засах болон нөлөөтэй өдрүүд', blurb: '₮0 days and bounce-backs' },
+  { id: 'savings', title: 'Санхүүжилтийн шилжүүлэг', blurb: 'Park money for later' },
+  { id: 'cycles', title: 'Цувралын менежмент', blurb: 'Payday windows' },
+  { id: 'logging', title: 'Зардлын хяналт', blurb: 'Keep the books' },
+  { id: 'wishlist', title: 'Авах жагсаалт', blurb: 'Wait, then buy' },
+  { id: 'longevity', title: 'Урт наслалт', blurb: 'Still here' },
+  { id: 'secret', title: 'Нууцлаг & комбо', blurb: 'Hidden challenges' },
 ]
 
 type DayFacts = {

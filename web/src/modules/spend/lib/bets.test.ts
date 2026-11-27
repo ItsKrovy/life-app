@@ -28,7 +28,7 @@ test('pending and won bets exclude spending, retain cash outflow, and never cred
   assert.equal(betSummary(won).expectedReturns, 16100)
   assert.equal(betSummary(won).net, 6100)
   assert.equal(betSummary(won).winRate, 100)
-  assert.equal(diffActionLogs(base, won, { source: 'ui', at: now.toISOString() }).some((log) => log.detail?.includes('Bet won')), true)
+  assert.equal(diffActionLogs(base, won, { source: 'ui', at: now.toISOString() }).some((log) => log.detail?.includes('Тоглоом won')), true)
 })
 
 test('lost stakes count once on original day and outcomes can be corrected', () => {
@@ -49,7 +49,7 @@ test('archived unresolved bets survive normalization, settle, and appear only on
   assert.equal(betSummary(won).expectedReturns, 16100)
   assert.equal(betSummary(won).pending.length, 0)
   assert.equal(won.archives[0].expenses[0].bet?.status, 'won')
-  assert.equal(diffActionLogs(pending, won, { source: 'ui' }).some((e) => e.title === 'Archived bet updated'), true)
+  assert.equal(diffActionLogs(pending, won, { source: 'ui' }).some((e) => e.title === 'Архивчилсан бооцоо шинэчлэгдсэн'), true)
 })
 
 test('sync merges a bet outcome with an unrelated expense added on another device', () => {

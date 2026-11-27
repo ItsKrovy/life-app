@@ -35,7 +35,7 @@ function SurvivalShell({
       className={clsx("survival-card", className)}
       header={
         <div className="stat-grid-summary">
-          <span className="stat-grid-summary-label">Survival</span>
+          <span className="stat-grid-summary-label">Амьд үлдэх</span>
           {chips && <div className="stat-grid-summary-detail">{chips}</div>}
         </div>
       }
@@ -59,11 +59,11 @@ export function SurvivalCard({
         className="awaiting"
         chips={
           <>
-            <StatChip label="Status" value="Ended" />
+            <StatChip label="Төлөв" value="Ended" />
             {survival.endDate && (
               <StatChip
-                label="Ended on"
-                value={format(survival.endDate, "MMM d")}
+                label="Дөрөвдүгээр сард дууссан"
+                value={format(survival.endDate, "M-'р' 'сарын' d")}
               />
             )}
           </>
@@ -74,17 +74,16 @@ export function SurvivalCard({
             <Hourglass size={22} />
           </div>
           <div>
-            <h3>End date has passed</h3>
+            <h3>Дуусах огноо өнгөрсөн</h3>
             <p className="muted">
-              Ended
+              Дууссан
               {survival.endDate && (
                 <>
                   {" "}
-                  <strong>{format(survival.endDate, "MMM d")}</strong>
+                  <strong>{format(survival.endDate, "M-'р' 'сарын' d")}</strong>
                 </>
               )}
-              . Set a new current balance and end date — this archives the
-              last cycle and starts over.
+              . Шинэ өнөөгийн тэнцвэрт байдал болон төгсгөлийн өдрийг тохируулна - энэ нь сүүлийн мөчлөгийг архивчилж, дахин эхэлнэ.
             </p>
           </div>
         </div>
@@ -101,17 +100,17 @@ export function SurvivalCard({
     return (
       <SurvivalShell
         className="setup"
-        chips={<StatChip label="Status" value="Not set" />}
+        chips={<StatChip label="Төлөв" value="Not set" />}
       >
         <div className="survival-head">
           <div className="pace-banner-icon">
             <Wallet size={22} />
           </div>
           <div>
-            <h3>How do you want to budget?</h3>
+            <h3>Та төсвийг хэрхэн гаргахыг хүсч байна уу?</h3>
             <p className="muted">
-              <strong>Current balance</strong> + end date, or a{" "}
-              <strong>default daily amount</strong>.
+              <strong>Одоогийн үлдэгдэл</strong> + төгсгөлийн өдөр эсвэл{" "}
+              <strong>өдөр тутмын дутуу хэмжээ</strong>.
             </p>
           </div>
         </div>
@@ -120,7 +119,7 @@ export function SurvivalCard({
             <div
               className="setup-choice"
               role="group"
-              aria-label="Budget setup"
+              aria-label="Төсвийн бүрдүүлэлт"
             >
               <button
                 type="button"
@@ -130,8 +129,8 @@ export function SurvivalCard({
                 )}
                 onClick={() => setSetupPick("balance")}
               >
-                <strong>Current balance</strong>
-                <span>How much you have + an end date</span>
+                <strong>Одоогийн үлдэгдэл</strong>
+                <span>Таны хэр их мөнгө + төгсөх хугацаа</span>
               </button>
               <button
                 type="button"
@@ -141,8 +140,8 @@ export function SurvivalCard({
                 )}
                 onClick={() => setSetupPick("daily_default")}
               >
-                <strong>Default daily amount</strong>
-                <span>A hard limit per day, no pot</span>
+                <strong>Өдөр тутмын дутуу хэмжээ</strong>
+                <span>Өдөрт хатуу хязгаарлалт, сав байхгүй</span>
               </button>
             </div>
             {setupPick === "balance" && (
@@ -161,15 +160,15 @@ export function SurvivalCard({
     return (
       <SurvivalShell
         className="setup"
-        chips={<StatChip label="Mode" value="Daily amount" />}
+        chips={<StatChip label="Режим" value="Daily amount" />}
       >
         <div className="survival-head">
           <div className="pace-banner-icon">
             <Coins size={22} />
           </div>
           <div>
-            <h3>Default daily amount</h3>
-            <p className="muted">Daily limit only.</p>
+            <h3>Өдөр тутмын дутуу хэмжээ</h3>
+            <p className="muted">Зөвхөн өдрийн хязгаарлалт.</p>
           </div>
         </div>
         {showForm && (
@@ -177,7 +176,7 @@ export function SurvivalCard({
             <div
               className="setup-choice"
               role="group"
-              aria-label="Switch setup"
+              aria-label="Шилжүүлэгч тохиргоо"
             >
               <button
                 type="button"
@@ -187,8 +186,8 @@ export function SurvivalCard({
                 )}
                 onClick={() => setSetupPick("balance")}
               >
-                <strong>Switch to current balance</strong>
-                <span>Enter what you have and an end date</span>
+                <strong>Одоогийн тэнцвэрт шилжүүлнэ</strong>
+                <span>Таны байгаа зүйл болон төгсгөлийн өдрийг оруулна уу</span>
               </button>
               <button
                 type="button"
@@ -198,8 +197,8 @@ export function SurvivalCard({
                 )}
                 onClick={() => setSetupPick("daily_default")}
               >
-                <strong>Change daily amount</strong>
-                <span>Update the default limit</span>
+                <strong>Өдөр тутмын хэмжээг өөрчлөх</strong>
+                <span>Урьдчилсан хязгаарыг шинэчлэх</span>
               </button>
             </div>
             {setupPick === "balance" && (
@@ -244,7 +243,7 @@ function ActiveSurvivalCard({
       chips={
         <>
           <StatChip
-            label="Survive on"
+            label="Өдөрт зарцуулж болох дүн"
             value={
               broke
                 ? "Depleted"
@@ -253,25 +252,25 @@ function ActiveSurvivalCard({
             className={broke ? "text-bad" : undefined}
           />
           <StatChip
-            label="Remaining"
+            label="Үлдэгдэл"
             value={formatMoney(survival.remaining, currency)}
             className={broke ? "text-bad" : undefined}
           />
           <StatChip
-            label="Spent"
+            label="Зарцуулсан"
             value={formatMoney(survival.spentThisCycle, currency)}
           />
           <StatChip
             label={
               survival.endDate
-                ? `Until ${format(survival.endDate, "MMM d")}`
-                : "Days left"
+                ? `Хэсэг хүртэл ${format(survival.endDate, "M-'р' 'сарын' d")}`
+                : "Үлдсэн хоног"
             }
             value={pluralDays(survival.daysLeft)}
           />
           {survival.paydayKeep > 0 && (
             <StatChip
-              label="Payday keep"
+              label="Төлбөрийн өдөр хадгалах"
               value={formatMoney(survival.paydayKeep, currency)}
             />
           )}
@@ -285,34 +284,34 @@ function ActiveSurvivalCard({
         <div>
           <h3>
             {broke
-              ? "Balance depleted"
-              : `At least ${formatMoney(Math.max(0, survival.dailySurvival), currency)}/day to survive`}
+              ? "Үнийн үлдэгдэл дууссан"
+              : `Ядаж ${formatMoney(Math.max(0, survival.dailySurvival), currency)}/өдөр амьд үлдэх`}
           </h3>
           <p className="muted">
             {broke ? (
               <>
-                You&apos;ve spent{" "}
-                {formatMoney(survival.spentThisCycle, currency)} of{" "}
+                Та зарцуулсан{" "}
+                {formatMoney(survival.spentThisCycle, currency)} нь{" "}
                 {formatMoney(pot, currency)}
                 {survival.saveThisMonth || survival.paydayKeep > 0
-                  ? " spendable"
+                  ? " зарцуулах боломжтой"
                   : ""}
                 {survival.endDate && (
-                  <> — end date {format(survival.endDate, "MMM d")}</>
+                  <> — дуусах огноо {format(survival.endDate, "M-'р' 'сарын' d")}</>
                 )}
                 .
               </>
             ) : (
               <>
-                {formatMoney(survival.remaining, currency)} left of{" "}
+                {formatMoney(survival.remaining, currency)} зүүн талд{" "}
                 {formatMoney(pot, currency)}
                 {survival.saveThisMonth || survival.paydayKeep > 0
-                  ? " spendable"
+                  ? " зарцуулах боломжтой"
                   : ""} ·{" "}
-                {pluralDays(survival.daysLeft)} until{" "}
+                {pluralDays(survival.daysLeft)} хүртэл{" "}
                 {survival.endDate
-                  ? format(survival.endDate, "MMM d")
-                  : "the end date"}
+                  ? format(survival.endDate, "M-'р' 'сарын' d")
+                  : "эцсийн өдөр"}
               </>
             )}
           </p>
@@ -321,38 +320,37 @@ function ActiveSurvivalCard({
 
       <div className="survival-metrics">
         <div>
-          <span className="muted">Remaining</span>
+          <span className="muted">Үлдэгдэл</span>
           <strong className={clsx(broke && "text-bad")}>
             {formatMoney(survival.remaining, currency)}
           </strong>
         </div>
         <div>
-          <span className="muted">Spent this window</span>
+          <span className="muted">Энэ цонхыг зарцуулсан</span>
           <strong>{formatMoney(survival.spentThisCycle, currency)}</strong>
         </div>
         <div>
-          <span className="muted">Baseline (even split)</span>
+          <span className="muted">Үндсэн түвшин (түвшинээр хуваагдсан)</span>
           <strong>{formatMoney(survival.baselineDaily, currency)}/day</strong>
         </div>
         <div>
-          <span className="muted">Days left</span>
+          <span className="muted">Үлдсэн хоног</span>
           <strong>{survival.daysLeft}</strong>
         </div>
       </div>
 
       {survival.saveThisMonth && (
         <p className="muted survival-save-note">
-          Saving {survival.savePercent}%
+          Санах {survival.savePercent}%
           {survival.savingsReserved > 0
             ? ` (${formatMoney(survival.savingsReserved, currency)})`
             : ""}{" "}
-          this cycle. Change that when you start a new cycle in Settings.
+          энэ цикл. Та тохируулалтад шинэ цикл эхлэхдээ үүнийг өөрчлөх болно.
         </p>
       )}
       {survival.paydayKeep > 0 && (
         <p className="muted survival-save-note">
-          Payday keep {formatMoney(survival.paydayKeep, currency)} — still on
-          the account at the end date, held out of leftover and recovery math.
+          Төлбөрийн өдөр хадгалах {formatMoney(survival.paydayKeep, currency)} — - эцсийн өдөрт бүртгэл дээр хэвээр байгаа, үлдэгдэл болон нөхөн сэргээх математикээс хасагдсан.
         </p>
       )}
 
@@ -370,24 +368,24 @@ function ActiveSurvivalCard({
       <div className="budget-meta">
         <span>
           {pot > 0
-            ? `${((survival.spentThisCycle / pot) * 100).toFixed(0)}% of ${survival.saveThisMonth || survival.paydayKeep > 0 ? "spendable " : ""}balance used`
+            ? `${((survival.spentThisCycle / pot) * 100).toFixed(0)}% · Нийт ${survival.saveThisMonth || survival.paydayKeep > 0 ? "зарцуулах боломжтой " : ""}ашигласан тэнцвэр`
             : "—"}
         </span>
         {survival.cycleStart && (
           <span>
-            Counting spend since {format(survival.cycleStart, "MMM d")}
+            Зарлага тооцож эхэлсэн огноо {format(survival.cycleStart, "M-'р' 'сарын' d")}
           </span>
         )}
       </div>
       <div className="flex flex-wrap gap-2">
         {currency === "MNT" && (
           <Link to="/$module/$" params={{ module: "ai", _splat: "savings" }} className="btn secondary">
-            Plan this cycle’s savings
+            Энэ мөчлөгийн хэмнэлтийг төлөвлө
           </Link>
         )}
         {onResetWindow && (
           <button type="button" className="btn secondary" onClick={onResetWindow}>
-            Reset from remaining
+            үлдсэнээс сэргээх
           </button>
         )}
       </div>

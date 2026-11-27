@@ -57,13 +57,13 @@ export async function salaryLogsSnapshot() {
 
 export async function saveLegacySalaryLogs(input: unknown, context?: SaveContext) {
   if (!context || !/^[a-zA-Z0-9_-]{16,100}$/.test(context.operationId)) {
-    throw new Error("Reload this client before saving.");
+    throw new Error("Санахын өмнө энэ үйлчлүүлэгчийг дахин ачаарай.");
   }
   const data = validateSalaryLogs(input);
   return modifyDocument(SALARY_LOGS_PATH, (row) => {
     const { envelope, version } = legacySalaryState(row);
     if (envelope?.operationId === context.operationId) {
-      if (canonical(envelope.data) !== canonical(data)) throw new Error("Operation ID was reused.");
+      if (canonical(envelope.data) !== canonical(data)) throw new Error("Үйл ажиллагааны ID-г дахин ашигласан.");
       return {
         save: null,
         value: { value: envelope.data, updatedAt: envelope.updatedAt, version: legacyVersion(envelope) },

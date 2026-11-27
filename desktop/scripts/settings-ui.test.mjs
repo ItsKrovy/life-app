@@ -53,7 +53,7 @@ test("settings connection, secrets, unsaved preferences, and update controls", a
       } } };
     });
     await page.goto(`http://127.0.0.1:${server.address().port}/`);
-    await page.locator("#connection-badge").filter({ hasText: "Not connected" }).waitFor();
+    await page.locator("#connection-badge").filter({ hasText: "Холбогдоогүй" }).waitFor();
     assert.equal(await page.locator("#check-updates").isDisabled(), true);
     // Shortcuts work independently of the notification connection.
     await page.locator("#record-shortcut").click();
@@ -67,8 +67,8 @@ test("settings connection, secrets, unsaved preferences, and update controls", a
     await highFunctionKey(16);
     assert.equal(await page.locator("#shortcut").inputValue(), "F16");
     await page.locator("#save-shortcut").click();
-    await page.locator("#shortcut-status").filter({ hasText: "Active: F16" }).waitFor();
-    assert.equal(await page.locator("#connection-badge").textContent(), "Not connected");
+    await page.locator("#shortcut-status").filter({ hasText: "Идэвхтэй: F16" }).waitFor();
+    assert.equal(await page.locator("#connection-badge").textContent(), "Холбогдоогүй");
     for (const key of ["Control+Alt+Shift+KeyL", "Control+F13", "F14", "F15", "Tab", "Escape", "NumpadAdd", "Semicolon"]) {
       await page.locator("#record-shortcut").click();
       const high = key.match(/F(1[3-9]|2[0-4])$/);
@@ -81,7 +81,7 @@ test("settings connection, secrets, unsaved preferences, and update controls", a
     await page.locator("#shortcut").fill("Ctrl+Alt+F12");
     await page.locator("#save-shortcut").click();
     await page.locator("#message").filter({ hasText: "Windows could not register" }).waitFor();
-    assert.equal(await page.locator("#shortcut-status").textContent(), "Active: F16");
+    assert.equal(await page.locator("#shortcut-status").textContent(), "Идэвхтэй: F16");
     assert.equal(await page.locator("#shortcut").inputValue(), "Ctrl+Alt+F12");
     await page.locator("#record-shortcut").click();
     await page.locator("#record-shortcut").click();
@@ -89,7 +89,7 @@ test("settings connection, secrets, unsaved preferences, and update controls", a
     await page.locator("#secret").fill("fixture-mobile-secret");
     await page.locator("#startWithWindows").check();
     await page.locator("#save").click();
-    await page.locator("#connection-badge").filter({ hasText: /^Connected$/ }).waitFor();
+    await page.locator("#connection-badge").filter({ hasText: /^Холбогдсон$/ }).waitFor();
     assert.equal(await page.locator("#secret").inputValue(), "");
     assert.equal(await page.locator("#startWithWindows").isChecked(), true);
     const saved = await page.evaluate(() => window.calls.find((call) => call.command === "save_settings"));
@@ -102,7 +102,7 @@ test("settings connection, secrets, unsaved preferences, and update controls", a
     assert.deepEqual(registration.arguments_, { enabled: true, name: "Home PC" });
     await page.evaluate(() => { window.fixture.remote.secondsRemaining = 25; });
     await page.locator("#cancel-shutdown").waitFor({ state: "visible" });
-    assert.match(await page.locator("#remote-status").textContent(), /Shutdown in 25 seconds/);
+    assert.match(await page.locator("#remote-status").textContent(), /25 секунд/);
     await page.locator("#cancel-shutdown").click();
     await page.locator("#cancel-shutdown").waitFor({ state: "hidden" });
     await page.locator("#remote-name").fill("Unsent PC name");
@@ -115,13 +115,13 @@ test("settings connection, secrets, unsaved preferences, and update controls", a
     assert.equal(await page.locator("#heaterAlerts").isChecked(), false, "Local status refresh must preserve unsaved edits");
     assert.equal(await page.locator("#shortcut").inputValue(), "Ctrl+Alt+F12", "Local status refresh must preserve the shortcut draft");
     await page.locator("#clear-shortcut").click();
-    await page.locator("#shortcut-status").filter({ hasText: "No active shortcut." }).waitFor();
+    await page.locator("#shortcut-status").filter({ hasText: "Товчны хослол тохируулаагүй." }).waitFor();
     assert.equal(await page.locator("#shortcut").inputValue(), "");
     await page.locator("#secret").fill("wrong-test");
     await page.locator("#save").click();
     await page.locator("#message").filter({ hasText: "Mobile secret rejected" }).waitFor();
     assert.equal(await page.locator("#secret").inputValue(), "wrong-test");
-    assert.equal(await page.locator("#connection-badge").textContent(), "Connected");
+    assert.equal(await page.locator("#connection-badge").textContent(), "Холбогдсон");
     await page.locator("#secret").fill("");
     await page.locator("#update-token").fill("fixture-read-only-token");
     await page.locator("#save-token").click();
@@ -129,7 +129,7 @@ test("settings connection, secrets, unsaved preferences, and update controls", a
     assert.equal(await page.locator("#update-token").inputValue(), "");
     assert.equal(await page.locator("#check-updates").isDisabled(), false);
     await page.locator("#install-update").click();
-    await page.locator("#message").filter({ hasText: "Installing update" }).waitFor();
+    await page.locator("#message").filter({ hasText: "Шинэчлэлийг суулгах" }).waitFor();
     assert.equal(await page.evaluate(() => window.calls.filter((call) => call.command === "install_update").length), 1);
     fs.mkdirSync(path.join(directory, "dist"), { recursive: true });
     await page.screenshot({ path: path.join(directory, "dist/settings-preview.png"), fullPage: true });
@@ -137,7 +137,7 @@ test("settings connection, secrets, unsaved preferences, and update controls", a
     await page.locator("#install-update").waitFor({ state: "hidden" });
     assert.equal(await page.locator("#check-updates").isDisabled(), true);
     await page.locator("#disconnect").click();
-    await page.locator("#connection-badge").filter({ hasText: "Not connected" }).waitFor();
+    await page.locator("#connection-badge").filter({ hasText: "Холбогдоогүй" }).waitFor();
     assert.deepEqual(errors, []);
   } finally { await browser?.close(); await new Promise((resolve) => server.close(resolve)); }
 });

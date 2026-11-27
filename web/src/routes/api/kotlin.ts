@@ -122,7 +122,7 @@ async function snapshotResponse(request: Request) {
     });
   } catch (error) {
     const message =
-      error instanceof Error ? error.message : "Failed to load snapshot";
+      error instanceof Error ? error.message : "Зураг авалтыг ачаалалгүй байна";
     return json({ error: message }, 500);
   }
 }
@@ -173,7 +173,7 @@ export const Route = createFileRoute("/api/kotlin")({
           return json(ingested.json, ingested.status);
         } catch (error) {
           const message =
-            error instanceof Error ? error.message : "Failed to apply SMS";
+            error instanceof Error ? error.message : "SMS-г хэрэгжүүлэхгүй байна";
           return json({ error: message }, 500);
         }
       },

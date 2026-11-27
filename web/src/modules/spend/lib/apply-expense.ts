@@ -30,7 +30,7 @@ export function addExpense(
   },
   now = new Date(),
 ): { data: AppData; expense: Expense } {
-  if (input.category === "self_tax") throw new Error("The self-tax category is retired.");
+  if (input.category === "self_tax") throw new Error("Хувийн хуримтлалын хуучин ангиллыг ашиглах боломжгүй болсон.");
   const kind =
     input.kind ??
     (input.category === "savings" ? "savings" : undefined);

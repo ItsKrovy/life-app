@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { addDays, format } from "date-fns";
+import { mn } from "date-fns/locale/mn";
 import {
   ArrowUpRight,
   Receipt,
@@ -44,26 +45,26 @@ export function SpendingActivity({
       <section className="v2-panel">
         <header className="v2-panel-heading">
           <div>
-            <p className="v2-eyebrow">THE BIGGER PICTURE</p>
-            <h2>Spending rhythm</h2>
+            <p className="v2-eyebrow">ЗАРЛАГЫН ТОЙМ</p>
+            <h2>Хэрэглээний ритм</h2>
           </div>
           <select
-            aria-label="Spending chart period"
+            aria-label="Зардлын диаграммын үе"
             value={period}
             onChange={(e) => setPeriod(Number(e.target.value))}
           >
-            <option value={7}>Last 7 days</option>
-            <option value={14}>Last 14 days</option>
+            <option value={7}>Сүүлийн 7 өдөр</option>
+            <option value={14}>Сүүлийн 14 өдөр</option>
           </select>
         </header>
         <div className="v2-chart-summary">
           <strong>{formatMoney(total, currency)}</strong>
-          <span>over the last {period} days</span>
+          <span>сүүлийн хугацаанд {period} өдрүүд</span>
         </div>
         <div
           className="v2-bar-chart"
           role="img"
-          aria-label={`Spending over the last ${period} days: ${days.map((d) => `${format(d.date, "MMM d")}: ${formatMoney(d.amount, currency)}`).join("; ")}`}
+          aria-label={`Сүүлийн үеийн зардал ${period} өдрүүд: ${days.map((d) => `${format(d.date, "M-'р' 'сарын' d")}: ${formatMoney(d.amount, currency)}`).join("; ")}`}
         >
           <div className="v2-chart-grid">
             <span>{formatMoney(max, currency)}</span>
@@ -82,11 +83,11 @@ export function SpendingActivity({
                     style={{
                       height: `${Math.max(d.amount ? 3 : 0, (d.amount / max) * 100)}%`,
                     }}
-                    title={`${format(d.date, "MMM d")}: ${formatMoney(d.amount, currency)}`}
+                    title={`${format(d.date, "M-'р' 'сарын' d")}: ${formatMoney(d.amount, currency)}`}
                   />
                 </div>
                 <span>
-                  {period === 7 ? format(d.date, "EEEEE") : format(d.date, "d")}
+                  {period === 7 ? format(d.date, "EEEEEE", { locale: mn }) : format(d.date, "d")}
                 </span>
               </div>
             ))}
@@ -95,27 +96,27 @@ export function SpendingActivity({
         <div className="v2-chart-key">
           <span>
             <i />
-            Daily spending
+            Өдөр тутмын зардал
           </span>
           <span>
             <i className="amber" />
-            Over daily limit
+            Өдрийн хязгаараас хэтэрсэн
           </span>
-          {total === 0 && <span>No expenses yet</span>}
+          {total === 0 && <span>Зарлага бүртгээгүй байна</span>}
         </div>
       </section>
       <section className="v2-panel">
         <header className="v2-panel-heading">
           <div>
-            <p className="v2-eyebrow">THE LITTLE THINGS ADD UP</p>
-            <h2>Recent activity</h2>
+            <p className="v2-eyebrow">СҮҮЛИЙН ЗАРЛАГА</p>
+            <h2>Сүүлийн үйл ажиллагаа</h2>
           </div>
           <Link
             to="/$module/$"
             params={{ module: "spend", _splat: "expenses" }}
             className="v2-text-link"
           >
-            View all
+            Бүгдийг харах
             <ArrowUpRight size={15} />
           </Link>
         </header>
@@ -137,7 +138,7 @@ export function SpendingActivity({
                     <strong>{expense.note || category.label}</strong>
                     <span>
                       {category.label} ·{" "}
-                      {format(new Date(`${expense.date}T12:00:00`), "MMM d")}
+                      {format(new Date(`${expense.date}T12:00:00`), "M-'р' 'сарын' d")}
                     </span>
                   </div>
                   <b>
@@ -150,24 +151,24 @@ export function SpendingActivity({
           ) : (
             <div className="v2-empty">
               <Receipt size={28} />
-              <h3>Your story starts here</h3>
+              <h3>Таны түүх эндээс эхэлнэ</h3>
               <p>
-                Record your first expense.
+                Анхны зардлаа бүртгээрэй.
                 <br />
-                We’ll help you see the patterns.
+                Бид танд загварыг харахыг тусална.
               </p>
               <Link
                 to="/$module/$"
                 params={{ module: "spend", _splat: "expenses" }}
                 className="v2-text-link"
               >
-                Add an expense <ArrowUpRight size={15} />
+                Зардлыг нэмэх <ArrowUpRight size={15} />
               </Link>
             </div>
           )}
         </div>
         <div className="v2-panel-footnote">
-          A clearer picture with every entry.
+          Зохиол бүрт илүү тод дүр зураг.
         </div>
       </section>
     </div>

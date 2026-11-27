@@ -16,7 +16,7 @@ function localInput(iso: string | null) {
   const date = new Date(iso);
   return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 }
-export function ScheduleForm({ schedule, now, onSave, saveLabel = "Save schedule", saveDisabled = false, preview = false, children }: {
+export function ScheduleForm({ schedule, now, onSave, saveLabel = "Хуваарь хадгалах", saveDisabled = false, preview = false, children }: {
   schedule: HeaterSchedule;
   now: number | null;
   onSave: (schedule: HeaterSchedule) => HeaterSchedule;
@@ -81,17 +81,17 @@ export function ScheduleForm({ schedule, now, onSave, saveLabel = "Save schedule
     if (cannotSave) return;
     const on = Number(duration), every = Number(interval) + on;
     if (!daily && (!Number.isFinite(timestamp) || !Number.isInteger(every) || every < 2 || every > 10080 || !Number.isInteger(on) || on < 1 || on >= every)) {
-      setError("Choose a valid start time and an ON duration shorter than the interval."); return;
+      setError("Эхлэх цаг болон мөчлөгийн хугацаанаас богино асах хугацаа оруулна уу."); return;
     }
     if (daily && invalidPeriods) {
-      setError("Each time range needs different ON and OFF times."); return;
+      setError("Хугацаа бүрийн асах, унтрах цагийг ялгаатай оруулна уу."); return;
     }
     setError("");
     try {
       const saved = onSave({ ...draft, periods: daily ? dailyPeriods : periods, updatedAt: new Date().toISOString() });
       resetForm(saved);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not save the schedule. Your draft is kept.");
+      setError(cause instanceof Error ? cause.message : "Хуваарийг хадгалж чадсангүй. Таны засвар хэвээр байна.");
     }
   }}>
     {preview && now !== null && <p role="status" className="text-sm">{heaterStatus(draft, now).label}</p>}
@@ -99,59 +99,59 @@ export function ScheduleForm({ schedule, now, onSave, saveLabel = "Save schedule
       currentMinute={live && now !== null && dayStart !== null ? Math.floor((now - dayStart) / 60000) : null}
       onChange={building || invalidPeriods ? undefined : setPeriods} />
       : dayStart !== null && <HeaterDailySummary schedule={preview ? draft : schedule} dayStart={dayStart} />}
-    {daily && invalidPeriods && <p className="text-xs text-muted-foreground">Complete the exact time range to use the grid.</p>}
-    {daily && building && <p className="text-xs text-muted-foreground">Save or cancel the duration builder to edit individual slots.</p>}
+    {daily && invalidPeriods && <p className="text-xs text-muted-foreground">Цагийн хүснэгтийг ашиглахын тулд асах, унтрах цагийг бөглөнө үү.</p>}
+    {daily && building && <p className="text-xs text-muted-foreground">Цагийн хүснэгтийг засахын тулд үүсгэсэн хуваариа хадгалах эсвэл цуцална уу.</p>}
     <div className="flex flex-wrap items-center gap-2 border-t pt-3">
-      <Button type="button" variant="outline" disabled={unchanged && !building} onClick={() => resetForm(schedule)}>Reset</Button>
-      {daily && <Button type="button" variant="outline" disabled={building || periods.length === 0} onClick={() => setPeriods([])}>Clear all</Button>}
+      <Button type="button" variant="outline" disabled={unchanged && !building} onClick={() => resetForm(schedule)}>Өөрчлөлт буцаах</Button>
+      {daily && <Button type="button" variant="outline" disabled={building || periods.length === 0} onClick={() => setPeriods([])}>Бүгдийг арилгах</Button>}
       <Button type="submit" className="ml-auto" disabled={cannotSave}>{saveLabel}</Button>
     </div>
     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
       <label className="flex min-h-6 items-center gap-2 text-sm">
-        <input type="checkbox" checked={enabled} onChange={e => setEnabled(e.target.checked)} />Enable schedule
+        <input type="checkbox" checked={enabled} onChange={e => setEnabled(e.target.checked)} />Хуваарийг идэвхжүүлэх
       </label>
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
         {children}
-        {(!unchanged || building) && <p className="text-xs text-muted-foreground">Unsaved changes</p>}
+        {(!unchanged || building) && <p className="text-xs text-muted-foreground">Хадгалаагүй өөрчлөлт</p>}
       </div>
     </div>
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-    {!preview && source.updatedAt !== schedule.updatedAt && <p role="status" className="text-sm text-muted-foreground">The saved schedule changed while you were editing. Your draft is kept. Saving will replace the saved schedule.</p>}
+    {!preview && source.updatedAt !== schedule.updatedAt && <p role="status" className="text-sm text-muted-foreground">Таныг засварлаж байх үед хадгалсан хуваарь шинэчлэгдлээ. Таны засвар хэвээр байна. Хадгалбал шинэчилсэн хуваарийг солино.</p>}
     <details open={schedule.mode === "repeat"} className="group rounded-xl border px-3 py-2 text-sm">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-2 py-1 font-medium">
-        Advanced settings
+        Нарийвчилсан тохиргоо
         <ChevronDown aria-hidden="true" className="size-4 text-muted-foreground group-open:rotate-180" />
       </summary>
       <div className="mt-3 space-y-3">
         <label className="block space-y-2">
-          <span>Schedule type</span>
+          <span>Хуваарийн төрөл</span>
           <select className="heater-input" value={mode} onChange={event => {
             const next = event.target.value as HeaterSchedule["mode"];
             if (next === "repeat" && !start) setStart(localInput(new Date().toISOString()));
             setMode(next);
           }}>
-            <option value="daily">Daily timer toggles</option>
-            <option value="repeat">Repeating ON / OFF cycle</option>
+            <option value="daily">Өдөр бүрийн хуваарь</option>
+            <option value="repeat">Асах, унтрах мөчлөг</option>
           </select>
         </label>
         {daily ? <div className="space-y-3">
           {!preview && dayStart !== null && <HeaterDailySummary schedule={schedule} dayStart={dayStart} />}
           {building ? <DurationScheduleBuilder draft={builderDraft} onChange={setBuilderDraft} onCancel={() => setBuilding(false)} /> : <>
-            <p className="text-sm text-muted-foreground">Set exact times in Ulaanbaatar. An OFF time earlier than ON continues overnight.</p>
-            <Button type="button" variant="outline" onClick={() => { setBuilderDraft({ start: "01:00", durations: [] }); setBuilding(true); }}>Build with durations</Button>
+            <p className="text-sm text-muted-foreground">Улаанбаатарын цагаар оруулна уу. Унтрах цаг нь асах цагаас эрт байвал дараагийн өдөр унтарна.</p>
+            <Button type="button" variant="outline" onClick={() => { setBuilderDraft({ start: "01:00", durations: [] }); setBuilding(true); }}>Хугацаагаар хуваарь үүсгэх</Button>
             {preview && periods.length > 6 ? <details className="space-y-3 rounded-xl border p-3">
-              <summary className="cursor-pointer text-sm font-medium">View or edit {periods.length} ON periods</summary>
+              <summary className="cursor-pointer text-sm font-medium">Асах {periods.length} хугацааг харах, засах</summary>
               <DailySchedulePeriods periods={periods} now={now} live={live} onChange={setPeriods} />
             </details> : <DailySchedulePeriods periods={periods} now={now} live={live} onChange={setPeriods} />}
-            <Button type="button" variant="outline" onClick={() => setPeriods(items => [...items, { start: "", end: "" }])}>Add ON period</Button>
+            <Button type="button" variant="outline" onClick={() => setPeriods(items => [...items, { start: "", end: "" }])}>Асах цагийн хязгаар нэмэх</Button>
           </>}
         </div> : <>
-          <label className="block space-y-2"><span>Known ON start time (this device’s local time)</span><input className="heater-input" type="datetime-local" required value={start} onChange={e => setStart(e.target.value)} /></label>
+          <label className="block space-y-2"><span>Эхлэх цаг (төхөөрөмжийн цагаар)</span><input className="heater-input" type="datetime-local" required value={start} onChange={e => setStart(e.target.value)} /></label>
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className="space-y-2"><span>Stay OFF for (minutes)</span><input className="heater-input" type="number" min="1" max="10079" required value={interval} onChange={e => setIntervalValue(e.target.value)} /></label>
-            <label className="space-y-2"><span>Stay ON for (minutes)</span><input className="heater-input" type="number" min="1" max="10079" required value={duration} onChange={e => setDuration(e.target.value)} /></label>
+            <label className="space-y-2"><span>Унтраалттай байх хугацаа (мин)</span><input className="heater-input" type="number" min="1" max="10079" required value={interval} onChange={e => setIntervalValue(e.target.value)} /></label>
+            <label className="space-y-2"><span>Асаалттай байх хугацаа (мин)</span><input className="heater-input" type="number" min="1" max="10079" required value={duration} onChange={e => setDuration(e.target.value)} /></label>
           </div>
-          <p className="text-sm text-muted-foreground">The cycle repeats continuously across midnight.</p>
+          <p className="text-sm text-muted-foreground">Мөчлөг шөнө дунд ч тасралтгүй давтана.</p>
           {(preview || schedule.mode === "repeat") && <RepeatingSchedulePeriods schedule={preview ? draft : schedule} now={now} live={live} />}
         </>}
       </div>

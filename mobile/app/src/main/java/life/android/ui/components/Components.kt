@@ -201,10 +201,10 @@ fun ProgressTrack(
 fun LivePill(status: LiveStatus?) {
     val colors = lifeColors
     val (label, color) = when (status) {
-        LiveStatus.Live -> "Live" to colors.good
-        LiveStatus.Connecting -> "Connecting" to colors.warn
-        LiveStatus.Manual -> "Manual sync" to colors.muted
-        LiveStatus.Offline -> "Offline" to colors.bad
+        LiveStatus.Live -> "Шууд" to colors.good
+        LiveStatus.Connecting -> "Холбогдож байна" to colors.warn
+        LiveStatus.Manual -> "Гараар синк хийх" to colors.muted
+        LiveStatus.Offline -> "Сүлжээгүй" to colors.bad
         null -> return
     }
     val pulse = rememberInfiniteTransition(label = "live")

@@ -21,7 +21,7 @@ export function nowInTimeZone(
   timeZone = DEFAULT_TIME_ZONE,
   instant = new Date(),
 ): Date {
-  const parts = new Intl.DateTimeFormat("en-US", {
+  const parts = new Intl.DateTimeFormat("mn-MN", {
     timeZone,
     year: "numeric",
     month: "2-digit",

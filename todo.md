@@ -1,45 +1,25 @@
-# Life App UI backlog
+# Life аппликейшний хэрэглэгчийн интерфейсийн үлдэгдэл
 
-Updated 2026-11-20.
+2026-11-20 онуудад шинэчилсэн.
 
 Life uses shared shadcn/ui components, the Radix Nova preset, Tailwind theme
 variables, and Lucide icons in the web workspace. Windows displays that workspace
 in its main window. Android uses native Compose. Improve the flows below in
 small changes, using the library guidance in [web/AGENTS.md](web/AGENTS.md).
 
-## Next changes
+## Дараагийн өөрчлөлтүүд
 
-- [x] Use cmdk for workspace search. Keep shortcuts to Transactions, Salary Logs,
-  the monthly savings plan, Korean grades, the heater schedule, and weather.
-- [x] Standardize feedback for one-off actions, starting with copy and export.
-  Use Sonner for feedback that can disappear. Keep save and sync status, field
-  errors, and actions that require a response beside the relevant controls.
-- [ ] Review mobile navigation and finance editors at narrow widths. Keep a
-  shadcn/Radix dialog for simple panels. Evaluate a Base UI drawer for a flow
-  that needs swipe dismissal or snap points. Compare Vaul if its gestures fit
-  the flow and its maintenance status is acceptable for that use.
-- [ ] Try NumberFlow on a single live dashboard value, such as a fasting
-  countdown. Check readable units, digit alignment, hydration, and reduced
-  motion before using it on financial totals.
-- [ ] Polish the Transactions filters, list loading, and empty results with
-  shared shadcn components. Apply the same patterns to Salary Logs and the
-  monthly savings plan where they help.
-- [ ] Review keyboard, touch, and long-form editing in Notes checklists, Korean
-  practice and weekly grades, Bills, and the heater schedule. Check that drafts
-  and input focus survive saves, sync, and validation failures.
-- [ ] Compare targeted patterns from Beautiful UI, RareUI, Magic UI, Aceternity
-  UI, and 21st.dev when a flow needs a better control or visual treatment. Use
-  the selected component with Life's tokens and test it in context.
+- [x] Ажлын талбайн хайлтанд cmdk ашиглана уу. Үйл ажиллагаа, цалингийн бүртгэл, сар бүр хэмнэх төлөвлөгөө, Солонгосын зэрэглэл, дулааны хуваарь, цаг агаарын товчлуудыг хадгална уу.
+- [x] Нэг удаагийн үйлдлүүд хийхэд хариу үйлдлийг хэвшүүлэх, хуулбарлах, экспортоос эхлэх. Ноцрох боломжтой хариу үйлдлүүдэд Sonner-ийг ашигла. Сахиулах, синхронжуулах байдал, талбайн алдаа, холбогдох хяналт шалгуурт хариу өгөх шаардлагатай үйлдлүүдийг хадгалах.
+- [ ] Гар утасны хөтөч болон санхүүгийн редакторуудыг нарийн өргөнд нь хянана уу. Энгийн ширээний хувьд shadcn/Radix диалогоо хадгалах хэрэгтэй. Зураг хаялт эсвэл snap оноо хэрэгтэй урсгалын хувьд Base UI цувааг үнэлнэ үү. Хэрэв түүний хөдөлгөөн урсгалд нийцэж, засвар үйлчилгээний байдал нь тухайн хэрэглээнд хүлээн зөвшөөрөгдсөн бол Vaul-ийг харьцуул.
+- [ ] NumerFlow-г шуурхай тайлан гэх мэт ганцхан амьд тасалбарын үнэт зүйл дээр туршиж үзээрэй. Санхүүгийн нийт дүнгээр ашиглахаасаа өмнө унших боломжтой нэгжүүд, цифрүүдийн тохиролцоо, усны хангамж, хөдөлгөөнийг бууруулсан эсэхийг шалгана уу.
+- [ ] Арилжааны цэцэрлэг, жагсаалтын ачаалал, хоосон үр дүнг хуваалцагдсан shadcn бүрэлдэхүүн хэсгүүдээр сайжруулах. Үр цалингийн бүртгэл болон сар бүр хадгаламжийн төлөвлөгөөнд ижил загварыг хэрэглэнэ.
+- [ ] Notes хяналтын жагсаалт, Солонгос хэлний хичээл, долоо хоног бүрийн оноо, Төлбөр, халааны хуваарь дахь товчломт, мэдрэхүй, урт хэлбэрийн засварлалтыг хянана уу. Зураг болон оруулгын фокус нь хадгалалт, синхронижуулалт, баталгаажуулалтын бүтэлгүйтлээс амьд үлдэх эсэхийг шалгана уу.
+- [ ] Цутгал илүү сайн хяналт эсвэл харааны боловсруулалт хэрэгтэй үед Beautiful UI, RareUI, Magic UI, Aceternity UI, 21st.dev-ийн зорилтот загваруудыг харьцуулж үзээрэй. Сонгосон бүрэлдэхүүнийг Life-ийн тэмдэгтүүдийг ашиглан контекстээр туршиж үзээрэй.
 
-## Verification for each change
+## Хувьсгалын бүрт баталгаажуулах
 
-- Check keyboard focus and dismissal, touch targets, light and dark themes,
-  narrow layouts, zoom, and reduced motion. Confirm that actions and values
-  remain usable during hydration and when animations are disabled.
-- Keep animation local to the interaction. Use CSS for simple transitions and
-  the existing Framer Motion where layout or gestures benefit. Keep financial
-  calculations, formatting, and save/validation state in the owning module.
-- Preserve route URLs, browser history, drafts, and the existing document sync.
-  Check web, Windows, and Android consumers when a shared flow or data changes.
-- Run the web unit suite, typecheck, and focused browser tests. Use the existing
-  Android test and signed APK workflow for native changes.
+- Товчмын түлхүүрний фокус ба хасалт, хүрэх зорилтууд, гэрэл, харанхуй сэдэв, нарийн зохион байгуулалт, зуум, хөдөлгөөнийг багасгах зэргийг шалгаарай. Усанжуулалтын үеэр болон аниматцийг идэвхгүй болгосон үед үйлдэл, үнэ цэнийг ашиглах боломжтой хэвээр байгааг баталгаажуулна уу.
+- Анимацийг харилцан үйлчлэлд орон нутгийн хэвээр хадгалах. Энгийн шилжилт хийхэд CSS болон байрлал эсвэл хөдөлгөөнүүд ашигтай байдаг одоо байгаа Framer Motion-ийг ашигла. Санхүүгийн тооцоо, форматжуулалт, хадгалах / баталгаажуулалтын байдлыг эзэмшлийн модульд хадгалах.
+- Замын URL хаяг, хөтөчийн түүх, төсөл, одоо байгаа баримт бичгийн синхронизацийг хадгалах. Нийтлэгдсэн урсгал эсвэл мэдээлэл өөрчлөгдөх үед вэб, Windows, Android хэрэглэгчдийг шалгаарай.
+- Вэб нэгжийн багц, хувилбарын шалгалт, төвлөрсөн хөтөчийн туршилтыг ажиллуулаарай. Үндсэн өөрчлөлтүүдийг хийхэд одоо байгаа Android туршилтыг ашиглаж, APK ажлын урсгалыг гарын үсэг зурсан.

@@ -66,10 +66,10 @@ class NotifyCopyTest {
         val board = NotifyCopy.dashboard(snap())
         assertEquals("₮10,000", board.spent)
         assertEquals("₮32,258", board.limit)
-        assertTrue(board.delta!!.contains("left"))
+        assertTrue(board.delta!!.contains("зүүн"))
         assertEquals(NotifyTone.Good, board.deltaTone)
         assertEquals("₮12,000", board.canSpend)
-        assertEquals("16 days", board.daysLeft)
+        assertEquals("16 хоног", board.daysLeft)
         assertFalse(board.overspend)
     }
 
@@ -78,7 +78,7 @@ class NotifyCopyTest {
         val board = NotifyCopy.dashboard(snap(today = 20_000.0, limit = 15_000.0))
         assertEquals("₮20,000", board.spent)
         assertEquals("₮15,000", board.limit)
-        assertEquals("-₮5,000 overspent", board.delta)
+        assertEquals("-₮5,000 хэтэрсэн", board.delta)
         assertEquals(NotifyTone.Bad, board.deltaTone)
         assertTrue(board.overspend)
     }
@@ -86,7 +86,7 @@ class NotifyCopyTest {
     @Test
     fun leftoverCoverIsAmberNotHardOverspend() {
         val board = NotifyCopy.dashboard(snap(today = 20_000.0, limit = 15_000.0, covered = true))
-        assertTrue(board.delta!!.contains("leftover covers"))
+        assertTrue(board.delta!!.contains("илүүдэл нөхнө"))
         assertEquals(NotifyTone.Warn, board.deltaTone)
         assertFalse(board.overspend)
     }
@@ -102,7 +102,7 @@ class NotifyCopyTest {
         assertFalse(blob.contains("Survive", ignoreCase = true))
         assertFalse(blob.contains("wish", ignoreCase = true))
         assertFalse(blob.contains("99,999"))
-        assertTrue(blob.contains("16 days"))
+        assertTrue(blob.contains("16 хоног"))
     }
 
     @Test
@@ -134,11 +134,11 @@ class NotifyCopyTest {
             heater = HeaterSchedule(mode = "repeat", startsAt = now.toString()),
             fasting = FastingSnapshot(active = session),
         )
-        assertEquals("Heater is on · 01:03:00", NotifyCopy.dashboard(snapshot, now = now).heater)
-        assertEquals("Heater is on · 01:02:59", NotifyCopy.dashboard(snapshot, now = now.plusSeconds(61)).heater)
+        assertEquals("Халаагуур асаалттай · 01:03:00", NotifyCopy.dashboard(snapshot, now = now).heater)
+        assertEquals("Халаагуур асаалттай · 01:02:59", NotifyCopy.dashboard(snapshot, now = now.plusSeconds(61)).heater)
         val ended = snapshot.copy(fasting = FastingSnapshot(active = session.copy(endedAt = now.toString())))
-        assertEquals("Heater is on", NotifyCopy.dashboard(ended, now = now).heater)
-        assertEquals("Heater is on", NotifyCopy.dashboard(snapshot.copy(fasting = null), now = now).heater)
+        assertEquals("Халаагуур асаалттай", NotifyCopy.dashboard(ended, now = now).heater)
+        assertEquals("Халаагуур асаалттай", NotifyCopy.dashboard(snapshot.copy(fasting = null), now = now).heater)
         assertEquals("₮10,000", NotifyCopy.dashboard(snapshot, now = now).spent)
     }
 }

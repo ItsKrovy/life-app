@@ -27,7 +27,7 @@ test("rendered email escapes labels, contains complete tables and no private raw
   const report = renderReport(facts, fixtureOverview(facts));
   assert.match(report.html, /&lt;img/i); assert.ok(!/<img/i.test(report.html));
   assert.ok(!report.html.includes("private account")); assert.ok(!report.subject.includes("balance"));
-  assert.ok(report.text.includes("Three actions")); assert.ok(report.text.includes("Purchase spending"));
+  assert.ok(report.text.includes("гурван")); assert.ok(report.text.includes("Худалдан авалтын зарлага"));
   const ai = fixtureOverview(facts); ai.overview[0] = { text: "Spent 999 dollars.", evidenceIds: ["quality"] };
   assert.throws(() => validateOverview(ai, facts), /unsupported_numeric_claim/);
   ai.overview[0] = { text: "Check facts.", evidenceIds: ["made-up"] };

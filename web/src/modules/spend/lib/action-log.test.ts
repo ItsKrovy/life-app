@@ -368,8 +368,8 @@ function expenseHasNoTax(): boolean {
   const clearedLogs = diffActionLogs(prioritized, cleared, { source: "ui", at: "2026-08-19T12:01:00.000Z" });
   const enabledAgain = diffActionLogs(cleared, prioritized, { source: "ui", at: "2026-08-19T12:02:00.000Z" });
   checks.push(
-    ["priority enabled is logged", enabledLogs.length === 1 && enabledLogs[0].title === "Wishlist priority enabled" && enabledLogs[0].meta?.priority === true],
-    ["priority cleared is logged", clearedLogs.length === 1 && clearedLogs[0].title === "Wishlist priority cleared" && clearedLogs[0].meta?.priority === false],
+    ["тэргүүлэх байдал enabled is logged", enabledLogs.length === 1 && enabledLogs[0].title === "Авах жагсаалтын тэргүүлэх байр суурь идэвхтэй" && enabledLogs[0].meta?.priority === true],
+    ["тэргүүлэх байдал cleared is logged", clearedLogs.length === 1 && clearedLogs[0].title === "Авах жагсаалтын тэргүүн зэргийг арилгав" && clearedLogs[0].meta?.priority === false],
     ["repeated priority changes have distinct log ids", enabledAgain[0]?.id !== enabledLogs[0]?.id],
     ["legacy priority defaults do not create a log", diffActionLogs(prev, cleared, { source: "ui" }).length === 0],
   );

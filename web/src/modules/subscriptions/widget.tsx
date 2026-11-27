@@ -21,22 +21,22 @@ export function SubscriptionsWidget() {
   const reserved = spendData
     ? buildSpendView(spendData, new Date(), data).billAdvice?.reservedFund
     : null;
-  if (isLoading) return <DataLoading label="Loading bill estimates…" compact />;
+  if (isLoading) return <DataLoading label="Төлбөрийн тооцоо…" compact />;
   return (
     <div className="space-y-2">
       <p className="text-2xl font-semibold text-foreground">
         {estimateLabel(monthlyCost(active))}
-        <span className="text-xs font-normal text-muted-foreground"> / month</span>
+        <span className="text-xs font-normal text-muted-foreground"> / сар</span>
       </p>
       <p className="text-xs text-muted-foreground">
         {reserved?.required != null
-          ? `Reserved Fund: ${formatMNT(reserved.required)} held${(reserved.drawn ?? 0) > 0 ? ` · ${formatMNT(reserved.drawn ?? 0)} drawn` : ""}. `
+          ? `Хадгаламжийн сан: ${formatMNT(reserved.required)} барьсан${(reserved.drawn ?? 0) > 0 ? ` · ${formatMNT(reserved.drawn ?? 0)} зурсан` : ""}. `
           : reserved?.status === "no_cycle"
-            ? "Reserved Fund starts with a financial cycle. "
+            ? "Хадгаламжийн сан санхүүгийн тойрогтой эхэлдэг. "
             : ""}
         {next
-          ? `Next unpaid: ${next.name} · ${next.nextDue}${period ? ` · covers ${formatPeriod(period.start, period.end)}` : ""}`
-          : "Add your electricity, internet, and everyday subscriptions."}
+          ? `Дараагийн төлөгдөөгүй төлбөр: ${next.name} · ${next.nextDue}${period ? ` · бүрэлдэхүүн ${formatPeriod(period.start, period.end)}` : ""}`
+          : "Цахилгаан, интернет, өдөр тутмын захиалгаа нэмнэ үү."}
       </p>
     </div>
   );

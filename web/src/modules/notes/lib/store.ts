@@ -3,7 +3,7 @@ import { createDefaultNotesData, moveNoteBefore, normalizeNotesData, type Note }
 
 export const notesStore = createModuleStore({
   id: "notes",
-  title: "Notes",
+  title: "Тэмдэглэл",
   blobPath: "notes/data.json",
   localKey: "life:notes-v1",
   cloudSyncOptIn: true,

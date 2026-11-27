@@ -12,7 +12,7 @@ export function WishPriorityToggle({ wish }: { wish: Wish }) {
     try {
       await setPriority.mutateAsync({ id: wish.id, priority })
     } catch {
-      setError('Could not save priority')
+      setError('Өргөдлийг хадгалж чадаагүй')
     }
   }
 
@@ -23,10 +23,10 @@ export function WishPriorityToggle({ wish }: { wish: Wish }) {
           type="checkbox"
           checked={Boolean(wish.priority)}
           disabled={setPriority.isPending}
-          aria-label={`Prioritize ${wishLabel(wish)}`}
+          aria-label={`Нэн тэргүүнд тавих ${wishLabel(wish)}`}
           onChange={(e) => void changePriority(e.target.checked)}
         />
-        <span>Priority</span>
+        <span>Өргөдлөлт</span>
       </label>
       {error && <p className="form-error" role="alert">{error}</p>}
     </div>

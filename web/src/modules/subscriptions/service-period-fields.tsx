@@ -65,9 +65,9 @@ export function ServicePeriodFields({
   }
   return (
     <fieldset className="space-y-2 rounded-xl border border-border p-3">
-      <legend className="px-1 text-sm">Service period</legend>
+      <legend className="px-1 text-sm">Үйлчилгээний хугацаа</legend>
       <label className="block space-y-1 text-sm">
-        <span>What this payment covers</span>
+        <span>Энэ төлбөр юуг хамардаг вэ</span>
         <select
           className={field}
           value={serviceWindow?.kind ?? ""}
@@ -81,7 +81,7 @@ export function ServicePeriodFields({
       {serviceWindow?.kind === "custom" && (
         <div className="grid grid-cols-2 gap-3">
           <label className="space-y-1 text-sm">
-            <span>Starts</span>
+            <span>Эхлэх</span>
             <input
               className={field}
               type="date"
@@ -93,7 +93,7 @@ export function ServicePeriodFields({
             />
           </label>
           <label className="space-y-1 text-sm">
-            <span>Ends</span>
+            <span>Төгсгөл</span>
             <input
               className={field}
               type="date"
@@ -108,10 +108,10 @@ export function ServicePeriodFields({
       )}
       <p className="text-xs text-muted-foreground" aria-live="polite">
         {inverted
-          ? "The service period starts after it ends."
+          ? "Үйлчилгээний хугацаа дууссаны дараа эхэлнэ."
           : period
-            ? `This payment covers ${formatPeriod(period.start, period.end)}.`
-            : "Commitments will show the due date only."}
+            ? `Энэ төлбөр нь ${formatPeriod(period.start, period.end)}.`
+            : "Зөвхөн хүлээсэн хугацааг л харуулна."}
       </p>
       <p className="text-xs text-muted-foreground">{serviceWindowHint(serviceWindow, frequency)}</p>
     </fieldset>

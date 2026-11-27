@@ -15,7 +15,7 @@ export const Route = createFileRoute("/api/")({
       GET: async () =>
         Response.json({
           ok: true,
-          hint: "POST JSON { sender, number, message, timestamp } with header x-sms-secret",
+          hint: "JSON { sender, number, message, timestamp } өгөгдлийг x-sms-secret толгойтой POST хүсэлтээр илгээнэ.",
         }),
       POST: async ({ request }) => {
         const expected = smsSecret();
@@ -53,7 +53,7 @@ export const Route = createFileRoute("/api/")({
           return Response.json(ingested.json, { status: ingested.status });
         } catch (e) {
           const messageText =
-            e instanceof Error ? e.message : "Failed to save spend data";
+            e instanceof Error ? e.message : "Зардлын өгөгдлийг хадгалах боломжгүй боллоо";
           return Response.json({ error: messageText }, { status: 500 });
         }
       },

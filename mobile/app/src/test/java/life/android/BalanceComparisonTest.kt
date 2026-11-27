@@ -23,22 +23,22 @@ class BalanceComparisonTest {
     @Test
     fun copyShowsEstimatedHistoryAndAnInformationalZeroSpendEquivalent() {
         val fact = BalanceComparisonCopy.fact(comparison, point, "MNT", false)
-        assertTrue(fact.contains("estimated spending balance"))
+        assertTrue(fact.contains("зарцуулалтын тооцоолол"))
         assertTrue(fact.contains("₮1,725,000"))
-        assertTrue(fact.contains("September 26, 2026"))
-        assertTrue(fact.contains("higher than today’s estimate of ₮1,525,000"))
+        assertTrue(fact.contains("2026.09.26"))
+        assertTrue(fact.contains("₮1,525,000"))
         val potential = BalanceComparisonCopy.potential(comparison, point, "MNT")!!
-        assertTrue(potential.contains("3 days of zero spending"))
-        assertTrue(potential.contains("don’t increase your current balance"))
-        assertFalse(potential.contains("exceeds"))
-        assertTrue(BalanceComparisonCopy.potential(comparison, point.copy(exceedsCycle = true), "MNT")!!.contains("exceeds"))
+        assertTrue(potential.contains("3 хоног"))
+        assertTrue(potential.contains("нэмэгдүүлэхгүй"))
+        assertFalse(potential.contains("давсан"))
+        assertTrue(BalanceComparisonCopy.potential(comparison, point.copy(exceedsCycle = true), "MNT")!!.contains("давсан"))
         assertNull(BalanceComparisonCopy.potential(comparison, point.copy(gap = -1.0), "MNT"))
     }
 
     @Test
     fun missingHistoryNeverShowsZeroOrAnInventedDay() {
         val point = BalanceComparisonPoint(status = "shorter_cycle", cycleDay = 30)
-        assertTrue(BalanceComparisonCopy.fact(comparison, point, "MNT", true).contains("ended before day 30"))
+        assertTrue(BalanceComparisonCopy.fact(comparison, point, "MNT", true).contains("30 өдрөөс өмнө дууссан"))
         assertNull(BalanceComparisonCopy.potential(comparison, point, "MNT"))
     }
 
@@ -65,11 +65,11 @@ class BalanceComparisonTest {
         val saved = point.copy(source = "bank", observedOn = "2026-09-25", balance = 1_725_000.57)
         val bank = comparison.copy(basis = "bank", currentObservedOn = "2026-10-26")
         val fact = BalanceComparisonCopy.fact(bank, saved, "MNT", false)
-        assertTrue(fact.contains("last reported bank balance"))
-        assertFalse(fact.contains("estimated"))
+        assertTrue(fact.contains("мэдээлсэн банкны үлдэгдэл"))
+        assertFalse(fact.contains("тооцоолсон"))
         assertTrue(fact.contains("1,725,000.57"))
         assertFalse(fact.contains("1,525,000"))
-        assertTrue(BalanceComparisonCopy.note(bank).contains("SMS threshold"))
+        assertTrue(BalanceComparisonCopy.note(bank).contains("SMS-ийн хязгаар"))
     }
 
     @Test

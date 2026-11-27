@@ -53,12 +53,12 @@ pub async fn save_settings(
         previous
             .secret
             .clone()
-            .ok_or("Enter your mobile secret to connect notifications.")?
+            .ok_or("Мэдээлэл холбохын тулд гар утасны нууцыг оруулна уу.")?
     } else {
         secret.trim().to_owned()
     };
     if secret.is_empty() {
-        return Err("Enter your mobile secret to connect notifications.".into());
+        return Err("Мэдээлэл холбохын тулд гар утасны нууцыг оруулна уу.".into());
     }
     // Validate first. Wrong secrets and failed servers never replace working settings.
     let snapshot = monitor::fetch_snapshot(&preferences.server, &secret).await?;
@@ -73,7 +73,7 @@ pub async fn save_settings(
     } else {
         app.autolaunch().disable()
     }
-    .map_err(|_| "Could not change Windows startup settings.")?;
+    .map_err(|_| "Windows эхлүүлэх тохиргоог өөрчилж чадаагүй.")?;
     if let Err(error) = storage::write(&state.directory.join("preferences.json"), &preferences) {
         let _ = if old_startup {
             app.autolaunch().enable()
@@ -127,8 +127,8 @@ pub async fn disconnect(
         inner.seeded = false;
         inner.heater_tracker = HeaterTracker::default();
         inner.last_sync = None;
-        inner.sync_status = "Notifications disconnected".into();
-        inner.realtime_status = "Disconnected".into();
+        inner.sync_status = "Мэдээлэл холбоогүй болсон".into();
+        inner.realtime_status = "Холболт тасарсан".into();
         storage::write(&state.directory.join("cache.json"), &inner.cache)?;
     }
     state.config_tx.send_replace(WorkerConfig {
@@ -162,8 +162,8 @@ pub fn test_notification(
         &app,
         &state,
         Alert {
-            title: "Life notifications are ready".into(),
-            body: "Heater and change alerts can appear while Life stays in your system tray."
+            title: "Life мэдэгдэл бэлэн байна".into(),
+            body: "Life нь таны системний хавтан дээр байх үед дулааны болон өөрчлөлтийн сэрэмжлүүлэг гарч болно."
                 .into(),
         },
     );

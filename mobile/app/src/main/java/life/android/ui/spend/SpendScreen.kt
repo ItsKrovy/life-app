@@ -114,20 +114,20 @@ fun SpendScreen(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
                 Column {
                     Eyebrow(todayLong())
-                    Text("Daily pace", color = colors.text, fontSize = 28.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp)
+                    Text("Өдрийн дундаж зарлага", color = colors.text, fontSize = 28.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp)
                 }
-                TextButton(onClick = onOpenActivity) { Text("Transactions", color = colors.accent) }
+                TextButton(onClick = onOpenActivity) { Text("Гүйлгээ", color = colors.accent) }
             }
 
             LifeCard {
                 TextButton(onClick = onEmailOverview, enabled = !emailPending) {
-                    Text(if (emailPending) "Preparing email…" else if (emailHasRequest) "Retry email request" else "Email overview now", color = colors.accent)
+                    Text(if (emailPending) "Имэйлийг бэлтгэж байна…" else if (emailHasRequest) "Имэйлийн хүсэлтээ дахин туршаарай" else "Тоймыг имэйлээр илгээх", color = colors.accent)
                 }
-                Muted(emailMessage.ifBlank { "Last week's same weekday through now, emailed to your configured inbox." })
+                Muted(emailMessage.ifBlank { "Өнгөрсөн долоо хоногийн долоо хоногийн өдрөөс өнөөг хүртэл, тохируулсан захиалгын хайрцаг руу имэйл илгээгдэнэ." })
             }
 
             SegmentedTabs(
-                items = listOf("overview" to "Overview", "plan" to "Plan", "insights" to "Insights", "wishlist" to "Wishlist"),
+                items = listOf("overview" to "Тойм", "plan" to "Төлөвлөгөө", "insights" to "Мэдээлэл", "wishlist" to "Авах жагсаалт"),
                 selected = pane,
                 onSelect = { pane = it },
             )
@@ -137,36 +137,36 @@ fun SpendScreen(
                     val comparison = spend.balanceComparison
                     if (comparison?.basis == "bank" && comparison.currentBalance != null && comparison.currentObservedOn != null) {
                         LifeCard {
-                            Eyebrow("Last reported bank balance")
+                            Eyebrow("Хамгийн сүүлд мэдээлсэн банкны үлдэгдэл")
                             Spacer(Modifier.height(4.dp))
                             MoneyText(Money.format(comparison.currentBalance, currency, precise = true))
-                            Muted("Bank SMS · ${BalanceComparisonCopy.date(comparison.currentObservedOn)}")
+                            Muted("Банк SMS · ${BalanceComparisonCopy.date(comparison.currentObservedOn)}")
                         }
                     }
                     life.android.ui.components.BillsCard(spend.billAdvice, snapshot.bills?.fxStatus)
                     spend.betting?.takeIf { it.bets.isNotEmpty() }?.let { bets ->
                         LifeCard {
-                            Eyebrow("BETTING · LIFETIME")
+                            Eyebrow("БООЦОО · БҮХ ХУГАЦАА")
                             MoneyText("${if (bets.net > 0) "+" else ""}${Money.format(bets.net, currency)}", size = 24.sp)
-                            Muted("${bets.wins} won · ${bets.lossesCount} lost · Win rate ${bets.winRate?.let { "${kotlin.math.round(it)}%" } ?: "—"}")
-                            Muted("Profit on wins ${Money.format(bets.profit, currency)} · Lost stakes ${Money.format(bets.losses, currency)}")
-                            Muted("Staked ${Money.format(bets.staked, currency)} · At risk ${Money.format(bets.atRisk, currency)}")
-                            Muted("Expected returns ${Money.format(bets.expectedReturns, currency)} · includes stakes · not added to account")
-                            if (bets.pending.isNotEmpty()) Muted("${bets.pending.size} flagged bets need an outcome. Open Spending on the web to mark lost or won.")
+                            Muted("Хожсон ${bets.wins} · Хожигдсон ${bets.lossesCount} · Хожлын хувь ${bets.winRate?.let { "${kotlin.math.round(it)}%" } ?: "—"}")
+                            Muted("Ялалтаас олсон ашиг ${Money.format(bets.profit, currency)} · алдсан хувьцаа ${Money.format(bets.losses, currency)}")
+                            Muted("Тоглогдох ${Money.format(bets.staked, currency)} · Эрсдэлтэй ${Money.format(bets.atRisk, currency)}")
+                            Muted("Бодлогын өгөөж ${Money.format(bets.expectedReturns, currency)} · хувьцааг багтаасан · дансанд нэмээгүй")
+                            if (bets.pending.isNotEmpty()) Muted("${bets.pending.size} тэмдэглэгдсэн бооцоо нь үр дүнг шаарддаг. Ялагдсан эсвэл ялагдсан гэж тэмдэглэхийн тулд вэб дээр зарцуулалтыг нээнэ.")
                         }
                     }
                     SurvivalBlock(spend, currency)
                     comparison?.let { BalanceComparisonCard(it, currency) }
 
                     StatTile(
-                        label = "Missing amounts",
+                        label = "Бүртгэлгүй дүн",
                         value = Money.format(spend.missingAmounts, currency),
-                        hint = "Accumulated fees and unlogged deductions · SMS alerts start at ₮8,000",
+                        hint = "Нөөцсөн төлбөр болон бүртгэлдээгүй хөнгөлөлт · SMS сэрэмжлүүлэх нь 8000 фунт стерлингээс эхэлнэ",
                     )
 
                     TwoCol {
                         StatTile(
-                            label = "Spent today",
+                            label = "Өнөөдрийн зарлага",
                             value = Money.format(spend.todayTotal, currency),
                             hint = Copy.todayHint(spend),
                             tone = Copy.todayTone(spend),
@@ -182,9 +182,9 @@ fun SpendScreen(
                     }
                     TwoCol {
                         StatTile(
-                            label = "This week",
+                            label = "Энэ долоо хоног",
                             value = Money.format(spend.weekTotal, currency),
-                            hint = "≈ ${Money.format(spend.weekTotal / 7.0, currency)}/day this week",
+                            hint = "Энэ долоо хоногт ≈ ${Money.format(spend.weekTotal / 7.0, currency)}/ өдөр",
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -194,9 +194,9 @@ fun SpendScreen(
                     ) {
                         Eyebrow(
                             if ((spend.billAdvice?.markedCount ?: 0) > 0) {
-                                "Leftover before bills"
+                                "Төлбөр төлөхөөс өмнө үлдсэн"
                             } else {
-                                "Leftover / can spend"
+                                "Үлдсэн / зарцуулж болно"
                             },
                         )
                         Spacer(Modifier.height(8.dp))
@@ -218,54 +218,54 @@ fun SpendScreen(
                     LoanOrWishBlock(spend, currency)
 
                     LifeCard {
-                        Eyebrow("Budget")
+                        Eyebrow("Төсөв")
                         Spacer(Modifier.height(14.dp))
                         BudgetRow(
-                            label = "Today vs survive on",
+                            label = "Өнөөдөр VS амьд үлдэх",
                             spent = spend.todayTotal,
                             limit = spend.dailyLimit,
                             currency = currency,
                             footerLeft = when {
-                                spend.muteWarnings -> "Set a new current balance"
-                                !spend.hasHardLimit -> "No hard limit"
+                                spend.muteWarnings -> "Одоогийн үлдэгдлээ шинэчилнэ үү"
+                                !spend.hasHardLimit -> "Хатуу хязгаар байхгүй"
                                 spend.todayTotal > spend.dailyLimit && spend.todayCovered ->
                                     "Over today — leftover covers it"
-                                spend.todayTotal > spend.dailyLimit -> "Over limit"
+                                spend.todayTotal > spend.dailyLimit -> "Хязгаарыг давсан"
                                 else -> null
                             },
                             footerRight = if (spend.hasHardLimit) {
-                                "Cap ${Money.format(spend.dailyLimit, currency)}"
+                                "Кап ${Money.format(spend.dailyLimit, currency)}"
                             } else {
-                                "No cap"
+                                "Хязгааргүй"
                             },
                             overCovered = spend.todayCovered,
                         )
                         Spacer(Modifier.height(16.dp))
                         if (spend.survival.status == "active") {
                             BudgetRow(
-                                label = "Current balance window",
+                                label = "Одоогийн үлдэгдлийн мөчлөг",
                                 spent = spend.survival.spentThisCycle,
                                 limit = spend.survival.spendable,
                                 currency = currency,
-                                footerLeft = "${Money.format(spend.survival.remaining, currency)} left",
-                                footerRight = "Until ${formatDay(spend.survival.endDate)}",
+                                footerLeft = "${Money.format(spend.survival.remaining, currency)} зүүн",
+                                footerRight = "${formatDay(spend.survival.endDate)} хүртэл",
                             )
                         } else {
                             BudgetRow(
-                                label = "This month",
+                                label = "Энэ сар",
                                 spent = spend.monthTotal,
                                 limit = spend.monthlyCap,
                                 currency = currency,
-                                footerLeft = "${Money.format(spend.monthTotal, currency)} spent",
-                                footerRight = "Cap ${Money.format(spend.monthlyCap, currency)}",
+                                footerLeft = "${Money.format(spend.monthTotal, currency)} зарцуулсан",
+                                footerRight = "Кап ${Money.format(spend.monthlyCap, currency)}",
                             )
                         }
                         if (spend.pace.days > 0 && !spend.muteWarnings) {
                             Spacer(Modifier.height(10.dp))
                             Muted(
-                                "${Money.format(spend.pace.total, currency)} over ${spend.pace.days} " +
-                                    "day${if (spend.pace.days == 1) "" else "s"}" +
-                                    (spend.pace.start?.let { " since ${formatDay(it)}" } ?: ""),
+                                "${Money.format(spend.pace.total, currency)} дээр ${spend.pace.days} " +
+                                    "өдөр${if (spend.pace.days == 1) "" else "s"}" +
+                                    (spend.pace.start?.let { " ${formatDay(it)}-аас хойш" } ?: ""),
                             )
                         }
                     }
@@ -275,23 +275,23 @@ fun SpendScreen(
 
                 else -> {
                     LifeCard {
-                        SectionLabel("Trend", "Last 14 days")
+                        SectionLabel("Хандлага", "Сүүлийн 14 өдөр")
                         Spacer(Modifier.height(8.dp))
                         DailyBars(spend.dailySeries, currency)
                     }
 
                     LifeCard {
-                        SectionLabel("Categories", Money.format(spend.monthTotal, currency))
+                        SectionLabel("Ангиллууд", Money.format(spend.monthTotal, currency))
                         Spacer(Modifier.height(8.dp))
                         CategoryBars(spend.categoryBreakdown, currency)
                     }
 
                     val recent = spend.expenses.take(6)
                     LifeCard(onClick = onOpenActivity) {
-                        SectionLabel("Recent")
+                        SectionLabel("Сүүлийн")
                         Spacer(Modifier.height(8.dp))
                         if (recent.isEmpty()) {
-                            Muted("No expenses yet")
+                            Muted("Зарлага бүртгээгүй байна")
                         } else {
                             recent.forEach { e ->
                                 val cat = spend.categories.findCategory(e.category)
@@ -329,9 +329,9 @@ private fun SteamWishlistPane(wishlist: SteamWishlist?, leftoverMnt: Double?, ba
     val now = Instant.now()
     LifeCard {
         SectionLabel("Steam")
-        if (wishlist?.items.isNullOrEmpty()) Muted("Your Steam wishlist is empty.")
+        if (wishlist?.items.isNullOrEmpty()) Muted("Таны Steam хүсэлт жагсаалт хоосон байна.")
         TextButton(onClick = { uri.openUri(baseUrl.trimEnd('/') + "/spend/wishlist") }) {
-            Text("Manage wishlist on web", color = colors.accent)
+            Text("Вэб дээр хүсэлт жагсаалтыг удирдах", color = colors.accent)
         }
     }
     val rows = wishlist?.items.orEmpty().map { item ->
@@ -351,15 +351,15 @@ private fun SteamWishlistPane(wishlist: SteamWishlist?, leftoverMnt: Double?, ba
         LifeCard {
             SectionLabel(item.name)
             if (cents == null) {
-                Muted("Price unavailable")
+                Muted("Үнийн мэдээлэл алга")
             } else {
                 val price = listOfNotNull(steamPriceUsd(cents), amountMnt?.let(::steamPriceMnt)).joinToString(" ≈ ")
-                Muted(if (sale == null) price else "${sale.percent}% off · $price")
+                Muted(if (sale == null) price else "${sale.percent}% хямд · ${price}")
                 if (sale != null) Text(sale.countdown(now), color = colors.text, fontWeight = FontWeight.SemiBold)
             }
             item.appId?.let { appId ->
                 TextButton(onClick = { uri.openUri("https://store.steampowered.com/app/$appId/") }) {
-                    Text("Open Steam", color = colors.accent)
+                    Text("Steam нээх", color = colors.accent)
                 }
             }
             if (progress != null) ProgressTrack(progress, modifier = Modifier.progressSemantics(progress), tone = Tone.Good)
@@ -388,7 +388,7 @@ private fun SurvivalBlock(spend: SpendSnapshot, currency: String) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             IconBadge(toneColor(tone)) { Icon(icon, null, tint = toneColor(tone)) }
             Column(Modifier.weight(1f)) {
-                Eyebrow("Cycle budget")
+                Eyebrow("Мөчлөгийн төсөв")
                 Spacer(Modifier.height(4.dp))
                 Text(Copy.survivalTitle(s, currency), color = colors.text, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
                 Spacer(Modifier.height(4.dp))
@@ -398,13 +398,13 @@ private fun SurvivalBlock(spend: SpendSnapshot, currency: String) {
         if (s.status == "active") {
             Spacer(Modifier.height(16.dp))
             TwoCol {
-                Mini("Budget remaining", Money.format(s.remaining, currency), Modifier.weight(1f), if (broke) Tone.Bad else Tone.Default)
-                Mini("Spent", Money.format(s.spentThisCycle, currency), Modifier.weight(1f))
+                Mini("Үлдсэн төсөв", Money.format(s.remaining, currency), Modifier.weight(1f), if (broke) Tone.Bad else Tone.Default)
+                Mini("Зарцуулсан", Money.format(s.spentThisCycle, currency), Modifier.weight(1f))
             }
             Spacer(Modifier.height(8.dp))
             TwoCol {
-                Mini("Baseline", "${Money.format(s.baselineDaily, currency)}/day", Modifier.weight(1f))
-                Mini("Days left", "${s.daysLeft}", Modifier.weight(1f))
+                Mini("Тооцооны суурь", "${Money.format(s.baselineDaily, currency)}/ өдөр", Modifier.weight(1f))
+                Mini("Үлдсэн хоног", "${s.daysLeft}", Modifier.weight(1f))
             }
             Spacer(Modifier.height(12.dp))
             val pot = s.spendable
@@ -412,14 +412,14 @@ private fun SurvivalBlock(spend: SpendSnapshot, currency: String) {
             ProgressTrack(frac, tone = tone, height = 10.dp)
             Spacer(Modifier.height(6.dp))
             Muted(
-                if (pot > 0) "${(frac * 100).toInt()}% of cycle budget used"
+                if (pot > 0) "Цувралын төсвийн ${(frac * 100).toInt()}% ашигласан"
                 else "—",
             )
             if (s.saveThisMonth) {
                 Spacer(Modifier.height(6.dp))
                 Muted(
-                    "Saving ${Money.rate(s.savePercent, 0)}" +
-                        if (s.savingsReserved > 0) " (${Money.format(s.savingsReserved, currency)}) this cycle" else " this cycle",
+                    "${Money.rate(s.savePercent, 0)}-ийг хадгалах" +
+                        if (s.savingsReserved > 0) " (${Money.format(s.savingsReserved, currency)}) энэ цикл" else " энэ цикл",
                 )
             }
         }
@@ -440,15 +440,15 @@ private fun ForeseeBlock(spend: SpendSnapshot, currency: String) {
     LifeCard {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
             Column {
-                Eyebrow("Foresee days")
+                Eyebrow("Ирэх өдрүүдийн тооцоо")
                 Text(
-                    "Day ${point.day}  ·  ${point.label}",
+                    "Өдрийн ${point.day} · ${point.label}",
                     color = colors.text,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 18.sp,
                 )
             }
-            Muted("Today → ${points.last().label}")
+            Muted("Өнөөдөр → ${points.last().label}")
         }
         Spacer(Modifier.height(12.dp))
         Slider(
@@ -465,13 +465,13 @@ private fun ForeseeBlock(spend: SpendSnapshot, currency: String) {
         Spacer(Modifier.height(4.dp))
         TwoCol {
             Mini(
-                "Avg if idle",
-                "${Money.format(point.averageDaily, currency)}/day",
+                "Зарлагагүй байвал гарах дундаж",
+                "${Money.format(point.averageDaily, currency)}/ өдөр",
                 Modifier.weight(1f),
                 if (point.underLimit) Tone.Good else Tone.Bad,
             )
             Mini(
-                if (point.cashDeficit > 0) "Cash shortfall" else if (!spend.hasHardLimit) "Today spread" else if (point.underLimit) "Under plan" else "Over plan",
+                if (point.cashDeficit > 0) "Бэлэн мөнгөний дутагдал" else if (!spend.hasHardLimit) "Өнөөдрийн төсөв хуваарилсан" else if (point.underLimit) "Төсвөөс бага" else "Төсвөөс хэтэрсэн",
                 if (point.cashDeficit > 0) {
                     Money.format(point.cashDeficit, currency)
                 } else if (spend.hasHardLimit) {
@@ -485,8 +485,8 @@ private fun ForeseeBlock(spend: SpendSnapshot, currency: String) {
         }
         Spacer(Modifier.height(8.dp))
         TwoCol {
-            Mini("Leftover by then", Money.format(point.leftover, currency), Modifier.weight(1f))
-            Mini("Survive on from then", "${Money.format(point.dailySurvival, currency)}/day", Modifier.weight(1f))
+            Mini("Тухайн өдрийн илүүдэл", Money.format(point.leftover, currency), Modifier.weight(1f))
+            Mini("Тэр цагаас хойш амьд үлдэх", "${Money.format(point.dailySurvival, currency)}/ өдөр", Modifier.weight(1f))
         }
         Spacer(Modifier.height(8.dp))
         val averagedOver = if (point.averagedOver > 0) point.averagedOver else point.day
@@ -494,7 +494,7 @@ private fun ForeseeBlock(spend: SpendSnapshot, currency: String) {
             "If you spend ₮0 after today, ${Money.format(points.first().averageDaily, currency)}/day averages down across $averagedOver day${if (averagedOver == 1) "" else "s"}${if (averagedOver > point.day) " (including days already spent)" else ""}. Remaining ${Money.format(point.remaining, currency)} · ${point.daysLeft} day${if (point.daysLeft == 1) "" else "s"} left from ${point.label}.",
             maxLines = 4,
         )
-        Muted("Leftover keeps future planned days funded and cannot exceed your remaining cash.")
+        Muted("Үлдсэн мөнгө нь ирээдүйн төлөвлөсөн өдрүүдэд санхүүжилтийг хадгалдаг бөгөөд үлдсэн бэлэн мөнгөөрөө давж чадахгүй.")
     }
 }
 
@@ -517,7 +517,7 @@ private fun LoanOrWishBlock(spend: SpendSnapshot, currency: String) {
                     Icon(Icons.Outlined.AccountBalance, null, tint = toneColor(Copy.loanTone(advice.tone)))
                 }
                 Column {
-                    Eyebrow("Loan")
+                    Eyebrow("Зээл")
                     Text(Copy.loanTitle(advice), color = colors.text, fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
                     Spacer(Modifier.height(4.dp))
                     Muted(Copy.loanTip(advice, currency))
@@ -539,10 +539,10 @@ private fun LoanOrWishBlock(spend: SpendSnapshot, currency: String) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 IconBadge(Wish) { Icon(Icons.Outlined.CardGiftcard, null, tint = Wish) }
                 Column {
-                    Eyebrow("Saving for")
-                    Text("Something you want?", color = colors.text, fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
+                    Eyebrow("Хуримтлуулж байгаа зүйл")
+                    Text("Та хүссэн зүйл байна уу?", color = colors.text, fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
                     Spacer(Modifier.height(4.dp))
-                    Muted("Add a wish on the web hub. Wishes hide while a loan is pending.")
+                    Muted("Веб төв дээр хүсэлт нэмнэ үү. Зээл хүлээгдэж байх үед хүсэлт нуугдана.")
                 }
             }
         }
@@ -554,18 +554,18 @@ private fun LoanOrWishBlock(spend: SpendSnapshot, currency: String) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             IconBadge(Wish) { Icon(Icons.Outlined.CardGiftcard, null, tint = Wish) }
             Column {
-                Eyebrow("Saving for")
+                Eyebrow("Хуримтлуулж байгаа зүйл")
                 Text(next.name, color = colors.text, fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
                 Spacer(Modifier.height(4.dp))
-                Muted(if ((spend.billAdvice?.markedCount ?: 0) > 0) "${Money.format(leftover, currency)} spendable after marked bills" else wishAdvice?.let { Copy.wishTip(it, currency) } ?: Money.format(next.amount, currency))
+                Muted(if ((spend.billAdvice?.markedCount ?: 0) > 0) "Тэмдэглэсэн төлбөрүүдийг хасвал ${Money.format(leftover, currency)} зарцуулж болно" else wishAdvice?.let { Copy.wishTip(it, currency) } ?: Money.format(next.amount, currency))
             }
         }
         Spacer(Modifier.height(12.dp))
         ProgressTrack(progress, tone = if (leftover >= next.amount) Tone.Good else Tone.Accent)
         Spacer(Modifier.height(6.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Muted("${Money.format(kotlin.math.max(0.0, leftover), currency)} leftover")
-            Muted("${Money.format(next.amount, currency)} goal")
+            Muted("${Money.format(kotlin.math.max(0.0, leftover), currency)} үлдэгдэл")
+            Muted("${Money.format(next.amount, currency)} гол")
         }
     }
 }
@@ -598,30 +598,30 @@ private fun PaceBlock(spend: SpendSnapshot) {
 @Composable
 private fun MoreStats(spend: SpendSnapshot, currency: String) {
     LifeCard {
-        Eyebrow("This month")
+        Eyebrow("Энэ сар")
         Spacer(Modifier.height(12.dp))
         TwoCol {
-            Mini("Month total", Money.format(spend.monthTotal, currency), Modifier.weight(1f))
-            Mini("Projected", Money.format(spend.projectedMonthSpend, currency), Modifier.weight(1f))
+            Mini("Сарын нийт", Money.format(spend.monthTotal, currency), Modifier.weight(1f))
+            Mini("Тооцоолсон", Money.format(spend.projectedMonthSpend, currency), Modifier.weight(1f))
         }
         Spacer(Modifier.height(8.dp))
         TwoCol {
             Mini(
-                "vs last month",
+                "Өнгөрсөн сарын эсрэг",
                 spend.monthOverMonthChange?.let { Money.percent(it) } ?: "—",
                 Modifier.weight(1f),
                 if ((spend.monthOverMonthChange ?: 0.0) > 0) Tone.Warn else Tone.Good,
             )
-            Mini("30-day avg", Money.format(spend.dailyAverage30, currency), Modifier.weight(1f))
+            Mini("30- хоногийн дундаж", Money.format(spend.dailyAverage30, currency), Modifier.weight(1f))
         }
         Spacer(Modifier.height(8.dp))
         TwoCol {
-            Mini("Streak", pluralDays(spend.streak), Modifier.weight(1f))
-            Mini("Days tracked", "${spend.daysTracked}", Modifier.weight(1f))
+            Mini("Дараалсан өдрийн тоо", pluralDays(spend.streak), Modifier.weight(1f))
+            Mini("Бүртгэсэн хоног", "${spend.daysTracked}", Modifier.weight(1f))
         }
         spend.biggestExpenseThisMonth?.let { big ->
             Spacer(Modifier.height(10.dp))
-            Muted("Biggest this month · ${Money.format(big.amount, currency)} ${big.note.ifBlank { big.category }}")
+            Muted("Энэ сарын хамгийн том · ${Money.format(big.amount, currency)} ${big.note.ifBlank { big.category }}")
         }
     }
 }

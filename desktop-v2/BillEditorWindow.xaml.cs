@@ -9,6 +9,16 @@ namespace desktop_v2;
 
 public partial class BillEditorWindow : Window
 {
+    private static readonly Dictionary<string, string> CategoryLabels = new()
+    {
+        ["Utilities"] = "Ахуйн үйлчилгээ",
+        ["Internet & phone"] = "Интернэт, утас",
+        ["Entertainment"] = "Үзвэр үйлчилгээ",
+        ["Software"] = "Программ хангамж",
+        ["Home"] = "Гэр ахуй",
+        ["Other"] = "Бусад",
+    };
+
     private readonly EditableBill? original;
     private readonly Func<BillChange, Task> save;
     private BillChange? pending;
@@ -26,8 +36,9 @@ public partial class BillEditorWindow : Window
         var currency = fields?.Currency ?? "MNT";
         Currency.ItemsSource = editor.Currencies.Append(currency).Distinct();
         Currency.SelectedItem = currency;
-        Category.ItemsSource = editor.Categories;
-        Category.SelectedItem = fields?.Category ?? "Other";
+        Category.ItemsSource = editor.Categories.Select(category =>
+            KeyValuePair.Create(category, CategoryLabels.GetValueOrDefault(category, category)));
+        Category.SelectedValue = fields?.Category ?? "Other";
         Frequency.SelectedValue = fields?.Frequency ?? "monthly";
         DueDate.SelectedDate = fields?.NextDue.ToDateTime(TimeOnly.MinValue)
             ?? TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTimeOffset.UtcNow, LifeConnection.TimeZone).Date;
@@ -54,7 +65,7 @@ public partial class BillEditorWindow : Window
             return null;
         }
         if (string.IsNullOrWhiteSpace(BillName.Text) || DueDate.SelectedDate is not { } date ||
-            Currency.SelectedItem is not string currency || Category.SelectedItem is not string category ||
+            Currency.SelectedItem is not string currency || Category.SelectedValue is not string category ||
             Frequency.SelectedValue is not string frequency)
         {
             Status.Text = "Нэр оруулаад төлөх огноо, валют, ангилал, давтамжийг сонгоно уу.";

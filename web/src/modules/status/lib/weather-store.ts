@@ -5,7 +5,7 @@ const initialState: WeatherState = { data: null, loading: true, error: false };
 
 async function loadWeather() {
   const response = await fetch(WEATHER_URL, { signal: AbortSignal.timeout(10_000) });
-  if (!response.ok) throw new Error("Weather unavailable");
+  if (!response.ok) throw new Error("Цаг агаарын нөхцөл байдал байхгүй");
   return parseWeather(await response.json());
 }
 

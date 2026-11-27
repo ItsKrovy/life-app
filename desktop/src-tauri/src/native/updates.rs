@@ -38,9 +38,9 @@ impl Default for Updates {
             inner: Mutex::new(UpdateState {
                 view: UpdateView {
                     status: if token.is_some() {
-                        "Waiting to check for updates"
+                        "Шинэчлэлийг шалгахыг хүлээж байна"
                     } else {
-                        "Add a GitHub token to enable private release updates"
+                        "Хувийн хувилбарын шинэчлэлтийг идэвхжүүлэхийн тулд GitHub токен нэмнэ үү"
                     }
                     .into(),
                     available_version: None,
@@ -67,7 +67,7 @@ async fn discover(token: &str) -> Result<Option<u64>, String> {
     let response = reqwest::Client::builder()
         .timeout(Duration::from_secs(20))
         .build()
-        .map_err(|_| "Could not initialize update checking.")?
+        .map_err(|_| "Шинэчлэлийн шалгалтыг эхлүүлж чадаагүй.")?
         .get(format!("{RELEASE_API}?per_page=100"))
         .header("User-Agent", "life-desktop")
         .header("Accept", "application/vnd.github+json")
@@ -75,16 +75,16 @@ async fn discover(token: &str) -> Result<Option<u64>, String> {
         .bearer_auth(token)
         .send()
         .await
-        .map_err(|_| "GitHub is unreachable. Try again later.")?;
+        .map_err(|_| "GitHub хүрч чадахгүй байна. Дараа нь дахин туршаарай.")?;
     match response.status().as_u16() {
         200 => (),
-        401 | 403 | 404 => return Err("GitHub token cannot read releases. Grant Contents: read access to adiyakhuu67/life-app.".into()),
-        _ => return Err("GitHub could not check desktop releases. Try again later.".into()),
+        401 | 403 | 404 => return Err("GitHub тэмдэгт нь хувилбаруудыг уншиж чадахгүй байна. Грант агуулга: adiyakhuu67/life-app-д хандах боломжийг унших.".into()),
+        _ => return Err("GitHub ширээний хувилбаруудыг шалгаж чадаагүй. Дараа нь дахин туршаарай.".into()),
     }
     let releases: Vec<Value> = response
         .json()
         .await
-        .map_err(|_| "GitHub returned invalid release information.")?;
+        .map_err(|_| "GitHub хүчин төгөлдөр бус хувилбарын мэдээллийг буцаасан.")?;
     Ok(latest_manifest(&releases).map(|(_, asset)| asset))
 }
 
@@ -97,36 +97,36 @@ async fn check(app: &tauri::AppHandle, shared: &Shared) -> Result<(), String> {
         .unwrap()
         .token
         .clone()
-        .ok_or("Add a GitHub token to enable private updates.")?;
-    shared.updates.status("Checking for updates…");
+        .ok_or("Хувийн шинэчлэлтийг идэвхжүүлэхийн тулд GitHub токен нэмнэ үү.")?;
+    shared.updates.status("Шинэчлэлийг шалгаж байна…");
     let result: Result<(), String> = async {
         let Some(asset) = discover(&token).await? else {
-            shared.updates.status("No desktop release published yet");
+            shared.updates.status("Ажлын байрны хувилбар хэвлэгдээгүй байна");
             return Ok(());
         };
         let endpoint = url::Url::parse(&format!("{RELEASE_API}/assets/{asset}"))
-            .map_err(|_| "Invalid update endpoint.")?;
+            .map_err(|_| "Санамсаргүй шинэчлэлийн төгсгөлийн цэг.")?;
         let updater = app
             .updater_builder()
             .endpoints(vec![endpoint])
-            .map_err(|_| "Could not configure the updater.")?
+            .map_err(|_| "Шинэчлүүлэгчийг тохируулж чадаагүй.")?
             .header("Authorization", format!("Bearer {token}"))
-            .map_err(|_| "Invalid GitHub token.")?
+            .map_err(|_| "ГитХубын хүчингүй тэмдэгт.")?
             .header("Accept", "application/octet-stream")
-            .map_err(|_| "Could not configure update requests.")?
+            .map_err(|_| "Шинэчлэлийн хүсэлтүүдийг тохируулж чадаагүй.")?
             .timeout(Duration::from_secs(120))
             .build()
-            .map_err(|_| "Could not initialize the signed updater.")?;
+            .map_err(|_| "Бүртгэгдсэн шинэчлүүлэгчийг эхлүүлж чадаагүй.")?;
         let pending = updater
             .check()
             .await
-            .map_err(|_| "Could not read the signed update manifest. Try again later.")?;
+            .map_err(|_| "Гэрээ байгуулсан шинэчлэлийн манифестийг уншиж чадаагүй. Дараа нь дахин туршаарай.")?;
         if pending
             .as_ref()
             .is_some_and(|update| !is_release_asset(&update.download_url))
         {
             return Err(
-                "Update rejected: the installer is not a release asset from this repository."
+                "Шинэчлэл татгалзсан: суулгагч нь энэ хадгаламжийн суулгац биш юм."
                     .into(),
             );
         }
@@ -134,9 +134,9 @@ async fn check(app: &tauri::AppHandle, shared: &Shared) -> Result<(), String> {
             let mut inner = shared.updates.inner.lock().unwrap();
             inner.view.available_version = pending.as_ref().map(|update| update.version.clone());
             inner.view.status = if let Some(update) = &pending {
-                format!("Life {} is ready to install", update.version)
+                format!("Life {} суулгахад бэлэн байна", update.version)
             } else {
-                "Life is up to date".into()
+                "Life шинэчлэгдсэн".into()
             };
             let announce = pending
                 .as_ref()
@@ -153,9 +153,9 @@ async fn check(app: &tauri::AppHandle, shared: &Shared) -> Result<(), String> {
                 app,
                 shared,
                 Alert {
-                    title: "Life update available".into(),
+                    title: "Life шинэчлэл бэлэн байна".into(),
                     body: format!(
-                        "Version {version} is ready. Open Desktop settings → Install update."
+                        "{version} хувилбар бэлэн байна. Ажлын байрны тохиргоог нээх → шинэчлэлийг суулгах."
                     ),
                 },
             );
@@ -179,7 +179,10 @@ pub async fn save_update_token(
     windows::require_settings(&window)?;
     let token = token.trim().to_owned();
     if token.is_empty() {
-        return Err("Enter a GitHub token with Contents: read access to this repository.".into());
+        return Err(
+            "Байгууллагатай хамт GitHub токен оруулах: энэ хадгаламжид хандах боломжийг унших."
+                .into(),
+        );
     }
     {
         let _guard = state.updates.lock.lock().await;
@@ -207,7 +210,7 @@ pub async fn forget_update_token(
     inner.pending = None;
     inner.view.has_token = false;
     inner.view.available_version = None;
-    inner.view.status = "Private release updates disconnected".into();
+    inner.view.status = "Хувийн хувилбарын шинэчлэл холбоогүй болсон".into();
     Ok(())
 }
 #[tauri::command]
@@ -233,18 +236,18 @@ pub async fn install_update(
         .unwrap()
         .pending
         .clone()
-        .ok_or("Check for updates first.")?;
-    state
-        .updates
-        .status("Downloading and verifying update… Life will restart after installation.");
+        .ok_or("Эхлээд шинэчлэлийг шалгана уу.")?;
+    state.updates.status(
+        "Шинэчлэлийг татаж авах, баталгаажуулах... Life суулгасны дараа дахин эхлэх болно.",
+    );
     pending
         .download_and_install(|_, _| {}, || {})
         .await
         .map_err(|_| {
             state.updates.status(
-                "Update failed. Life is still running; check your connection and try again.",
+                "Шинэчлэлт бүтэлгүйтсэн. Life одоо ч ажиллаж байна; холболтээ шалгаж, дахин туршаарай.",
             );
-            "Could not install the signed update. Try again later.".into()
+            "Гэрээ байгуулсан шинэчлэлийг суулгаж чадаагүй. Дараа нь дахин туршаарай.".into()
         })
 }
 

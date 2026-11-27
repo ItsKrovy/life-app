@@ -132,14 +132,14 @@ fun LifeRoot(vm: LifeViewModel) {
 
         Box(Modifier.fillMaxSize().background(lifeColors.bg)) {
             when (val s = state) {
-                LifeState.Booting -> Splash("Starting…")
+                LifeState.Booting -> Splash("Эхлэл…")
                 LifeState.NeedsSecret, LifeState.Unlocking -> SetupScreen(s, vm::unlock, vm.prefs.baseUrl, vm::useProduction)
                 is LifeState.UnlockFailed -> SetupScreen(s, vm::unlock, vm.prefs.baseUrl, vm::useProduction)
                 is LifeState.Loading -> {
                     if (s.cached != null) {
                         MainShell(vm, s, s.cached, LiveStatus.Connecting, null, true, tab, refreshing, emptySet())
                     } else {
-                        Splash("Loading snapshot…")
+                        Splash("Зураг авалтын ачаалал…")
                     }
                 }
                 is LifeState.Ready -> MainShell(
@@ -149,7 +149,7 @@ fun LifeRoot(vm: LifeViewModel) {
                     if (s.cached != null) {
                         MainShell(vm, s, s.cached, LiveStatus.Offline, s.message, true, tab, refreshing, emptySet())
                     } else if (s.unauthorized) {
-                        SetupScreen(LifeState.UnlockFailed("Wrong secret", true), vm::unlock, vm.prefs.baseUrl, vm::useProduction)
+                        SetupScreen(LifeState.UnlockFailed("Гэмт нууц", true), vm::unlock, vm.prefs.baseUrl, vm::useProduction)
                     } else {
                         ErrorPane(s.message, vm::refresh)
                     }
@@ -186,7 +186,7 @@ fun LifeRoot(vm: LifeViewModel) {
                                 color = lifeColors.text,
                                 fontWeight = FontWeight.SemiBold,
                             )
-                            Muted(t.expense.note.ifBlank { "New expense" }, maxLines = 1)
+                            Muted(t.expense.note.ifBlank { "Шинэ зарлага" }, maxLines = 1)
                         }
                     }
                 }
@@ -209,18 +209,18 @@ private fun MainShell(
 ) {
     val colors = lifeColors
     val utilityItems = listOf(
-        Triple("korean", "Korean", Icons.Outlined.Translate),
-        Triple("fasting", "Fasting", Icons.Outlined.Timer),
-        Triple("movies", "Movies", Icons.Outlined.Movie),
+        Triple("korean", "Солонгос хэл", Icons.Outlined.Translate),
+        Triple("fasting", "Мацаг", Icons.Outlined.Timer),
+        Triple("movies", "Кино", Icons.Outlined.Movie),
     )
     val utilityIndex = utilityItems.indexOfFirst { it.first == tab }
     val items = listOf(
-        Triple("home", "Home", Icons.Outlined.Home),
-        Triple("spend", "Spend", Icons.Outlined.AccountBalanceWallet),
-        Triple("activity", "Activity", Icons.Outlined.ReceiptLong),
-        Triple("savings", "Savings", Icons.Outlined.Savings),
-        Triple("utility", "Utility", Icons.Outlined.Widgets),
-        Triple("settings", "Settings", Icons.Outlined.Settings),
+        Triple("home", "Нүүр", Icons.Outlined.Home),
+        Triple("spend", "Зарлага", Icons.Outlined.AccountBalanceWallet),
+        Triple("activity", "Үйл ажиллагаа", Icons.Outlined.ReceiptLong),
+        Triple("savings", "Хадгаламж", Icons.Outlined.Savings),
+        Triple("utility", "Үйлчилгээ", Icons.Outlined.Widgets),
+        Triple("settings", "Тохиргоо", Icons.Outlined.Settings),
     )
     Scaffold(
         containerColor = colors.bg,
@@ -255,7 +255,7 @@ private fun MainShell(
         Column(Modifier.fillMaxSize().padding(padding)) {
             if (utilityIndex >= 0) {
                 Text(
-                    "Utility",
+                    "Үйлчилгээ",
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
                     color = colors.text,
                     fontSize = 24.sp,
@@ -323,13 +323,13 @@ private fun Splash(message: String) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Image(
                 painterResource(R.drawable.brand_photo),
-                contentDescription = "My Personal Space logo",
+                contentDescription = "Миний хувийн орон зайн лого",
                 modifier = Modifier.size(92.dp).clip(RoundedCornerShape(24.dp)),
             )
             Spacer(Modifier.height(20.dp))
             CircularProgressIndicator(color = colors.accent, modifier = Modifier.size(36.dp), strokeWidth = 3.dp)
             Spacer(Modifier.height(16.dp))
-            Text("My Personal Space", color = colors.text, fontWeight = FontWeight.Bold, fontSize = 22.sp, textAlign = TextAlign.Center)
+            Text("Миний хувийн орон зай", color = colors.text, fontWeight = FontWeight.Bold, fontSize = 22.sp, textAlign = TextAlign.Center)
             Spacer(Modifier.height(4.dp))
             Muted(message)
         }
@@ -341,7 +341,7 @@ private fun ErrorPane(message: String, onRetry: () -> Unit) {
     val colors = lifeColors
     Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("Can’t load My Personal Space", color = colors.text, fontWeight = FontWeight.Bold, fontSize = 22.sp, textAlign = TextAlign.Center)
+            Text("Миний хувийн орон зайг ачаалаж чадахгүй байна", color = colors.text, fontWeight = FontWeight.Bold, fontSize = 22.sp, textAlign = TextAlign.Center)
             Spacer(Modifier.height(8.dp))
             Muted(message)
             Spacer(Modifier.height(18.dp))
@@ -354,7 +354,7 @@ private fun ErrorPane(message: String, onRetry: () -> Unit) {
             ) {
                 Icon(Icons.Outlined.Refresh, null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.size(8.dp))
-                Text("Retry")
+                Text("Дахин оролдох")
             }
         }
     }

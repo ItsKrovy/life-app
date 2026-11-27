@@ -54,7 +54,7 @@ function refreshRates() {
   pending = getBillRates()
     .then((rates) => {
       // An unavailable provider can return an empty table. Hold onto a previous rate.
-      if (!rates.rates.length) throw new Error("No saved exchange rates");
+      if (!rates.rates.length) throw new Error("Савласан валютын ханш байхгүй");
       cacheBillRates(rates);
     })
     .catch(() => {

@@ -42,7 +42,7 @@ export function LoanCard({
           <Landmark size={22} />
         </div>
         <div>
-          <p className="eyebrow">Loan</p>
+          <p className="eyebrow">Зээл</p>
           <h2>{loanTitle(primary)}</h2>
           <p className="muted">{loanTip(primary, currency)}</p>
         </div>
@@ -72,14 +72,14 @@ export function LoanCard({
           onClick={() => {
             if (
               confirm(
-                `Mark ${formatMoney(primary.loan.amount, currency)} paid?`,
+                `Марк ${formatMoney(primary.loan.amount, currency)} төлсөн үү?`,
               )
             ) {
               void markPaid.mutateAsync(primary.loan.id)
             }
           }}
         >
-          {markPaid.isPending ? 'Saving…' : 'Mark paid'}
+          {markPaid.isPending ? 'Хадгалж байна…' : 'Төлсөн гэж тэмдэглэх'}
         </button>
       </div>
     </section>
@@ -88,6 +88,6 @@ export function LoanCard({
 
 function duePhrase(advice: LoanAdvice): string {
   if (advice.urgency === 'overdue') return `${loanDueLabel(advice.loan.dueDate)} · overdue`
-  if (advice.urgency === 'today') return 'due today'
+  if (advice.urgency === 'today') return 'өнөөдөр төлөх хугацаа'
   return `due ${loanDueLabel(advice.loan.dueDate)}`
 }

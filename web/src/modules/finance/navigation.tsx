@@ -4,12 +4,12 @@ import { PiggyBank, ReceiptText, Wallet } from "lucide-react";
 export const financeIds = ["finance", "spend", "savings", "subscriptions"];
 
 const financeLinks = [
-  { id: "spend", label: "Spend", Icon: Wallet },
-  { id: "savings", label: "Saving", Icon: PiggyBank },
-  { id: "subscriptions", label: "Bill", Icon: ReceiptText },
+  { id: "spend", label: "Зарлага", Icon: Wallet },
+  { id: "savings", label: "Хадгаламж", Icon: PiggyBank },
+  { id: "subscriptions", label: "Төлбөр", Icon: ReceiptText },
 ];
 
-export function FinanceNavigation({ current, className = "finance-navigation", linkClassName = "finance-navigation-link", label = "Finance" }: {
+export function FinanceNavigation({ current, className = "finance-navigation", linkClassName = "finance-navigation-link", label = "Санхүү" }: {
   current: string;
   className?: string;
   linkClassName?: string;

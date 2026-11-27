@@ -15,19 +15,19 @@ import { DEFAULT_TIME_ZONE } from "@/lib/timezone";
 
 type Draft = Record<SpeedupType, string>;
 const emptyDraft = (): Draft => ({ building: "", research: "", training: "", healing: "", universal: "" });
-const snapshotTime = (timestamp: number) => new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short", timeZone: DEFAULT_TIME_ZONE }).format(timestamp);
+const snapshotTime = (timestamp: number) => new Intl.DateTimeFormat("mn-MN", { dateStyle: "medium", timeStyle: "short", timeZone: DEFAULT_TIME_ZONE }).format(timestamp);
 
 function DeleteSnapshot({ snapshot }: { snapshot: SpeedupSnapshot }) {
   return <Dialog>
-    <DialogTrigger asChild><Button variant="ghost" size="icon" aria-label={`Delete snapshot from ${snapshotTime(snapshot.capturedAt)}`}><Trash2 /></Button></DialogTrigger>
+    <DialogTrigger asChild><Button variant="ghost" size="icon" aria-label={`Зураг авалтыг устгах ${snapshotTime(snapshot.capturedAt)}`}><Trash2 /></Button></DialogTrigger>
     <DialogContent>
       <DialogHeader>
-        <DialogTitle>Delete this speedup snapshot?</DialogTitle>
-        <DialogDescription>This removes the snapshot from {snapshotTime(snapshot.capturedAt)}. The newest remaining snapshot becomes your current amounts.</DialogDescription>
+        <DialogTitle>Энэ хурдацтай зургийг устгах уу?</DialogTitle>
+        <DialogDescription>Энэ нь snapshot-ийг устгадаг {snapshotTime(snapshot.capturedAt)}. Хамгийн шинэ үлдсэн зураг нь таны одоогийн хэмжээ болно.</DialogDescription>
       </DialogHeader>
       <DialogFooter>
-        <DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose>
-        <DialogClose asChild><Button variant="destructive" onClick={() => removeSpeedupSnapshot(snapshot.id)}>Delete snapshot</Button></DialogClose>
+        <DialogClose asChild><Button variant="outline">Цуцлах</Button></DialogClose>
+        <DialogClose asChild><Button variant="destructive" onClick={() => removeSpeedupSnapshot(snapshot.id)}>Зураг авалтыг устгах</Button></DialogClose>
       </DialogFooter>
     </DialogContent>
   </Dialog>;
@@ -44,8 +44,8 @@ function Amounts({ snapshot, previous, prominent = false }: { snapshot?: Speedup
           <dt className={highlight ? "font-semibold" : "text-sm text-muted-foreground"}>{label}</dt>
           <dd className="text-right">
             <p className={highlight ? "text-xl font-semibold tabular-nums" : "text-sm font-semibold tabular-nums"}>{minutes === undefined ? "—" : speedupDuration(minutes)}</p>
-            {minutes !== undefined && <p className="text-xs tabular-nums text-muted-foreground">{minutes.toLocaleString()} min</p>}
-            {previous && change !== 0 && <p className="mt-1 text-xs tabular-nums text-muted-foreground">{change > 0 ? "+" : "−"}{Math.abs(change).toLocaleString()} min</p>}
+            {minutes !== undefined && <p className="text-xs tabular-nums text-muted-foreground">{minutes.toLocaleString()} мин</p>}
+            {previous && change !== 0 && <p className="mt-1 text-xs tabular-nums text-muted-foreground">{change > 0 ? "+" : "−"}{Math.abs(change).toLocaleString()} мин</p>}
           </dd>
         </div>;
       })}
@@ -90,11 +90,11 @@ export function SpeedupsPage({ active }: { active: boolean }) {
       if (request.signal.aborted) return;
       setDraft(Object.fromEntries(SPEEDUP_TYPES.map(({ id }) => [id, amounts[id]?.toString() ?? ""])) as Draft);
       const count = SPEEDUP_TYPES.filter(({ id }) => amounts[id] !== undefined).length;
-      setMessage(count === 5 ? "Read all five amounts. Review them before saving." : `Read ${count} of 5 amounts. Fill in the missing minutes before saving.`);
-      if (!count) setError("No speedup totals found. Crop to the English Speedup Type / Total Duration table and retry, or enter the minutes below.");
+      setMessage(count === 5 ? "Таван хэмжээгээ бүгдийг нь уншина уу. Санахын өмнө тэдгээрийг хянана уу." : `Унших ${count} 5 хэмжээний. Санахын өмнө дутагдаж буй минутуудыг дүүргэ.`);
+      if (!count) setError("Нийт хурдалтын тоо олдсонгүй. Англи хэлний хурдалтын төрөл / нийт хугацааны хүснэгт рүү ургаж, дахин туршаарай эсвэл доорх минутуудыг оруул.");
     } catch (cause) {
       if (request.signal.aborted) return;
-      setError(cause instanceof Error ? cause.message : "Could not read this screenshot. Try again or enter the minutes below.");
+      setError(cause instanceof Error ? cause.message : "Энэ дэлгэцийн зургийг уншиж чадаагүй. Дахин туршаарай эсвэл доорх минутуудыг оруул.");
     } finally {
       if (controller.current === request) { controller.current = null; setBusy(false); setProgress(""); }
     }
@@ -136,29 +136,29 @@ export function SpeedupsPage({ active }: { active: boolean }) {
     const minutes: Partial<SpeedupAmounts> = {};
     for (const { id, label } of SPEEDUP_TYPES) {
       const value = parseSpeedupMinutes(draft[id]);
-      if (value === null) { setError(`Enter ${label.toLowerCase()} speedups as a whole number of minutes.`); return; }
+      if (value === null) { setError(`Орох ${label.toLowerCase()} минутын бүтэн тоо болгон хурдасгах.`); return; }
       minutes[id] = value;
     }
     const failure = saveSpeedupSnapshot(minutes as SpeedupAmounts, capturedAt, spending);
     if (failure) { setError(failure); return; }
     discard();
-    setMessage(spending ? "Spending checkpoint added. Current amounts updated; this change is excluded from gains." : "Snapshot added. Your current amounts are updated.");
+    setMessage(spending ? "Зардлын хяналтын цэг нэмсэн. Одоогийн хэмжээг шинэчилсэн; энэ өөрчлөлтийг ашигнаас хасагдсан." : "Зураг нэмсэн. Таны одоогийн хэмжээг шинэчилсэн.");
   }
 
   return <div className="space-y-5">
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
       <Card className="gap-3 p-5 sm:p-6">
         <div>
-          <h2 className="flex items-center gap-2 text-lg font-semibold"><Clock3 className="size-5 text-teal-700 dark:text-teal-300" />Current speedups</h2>
-          <p className="mt-1 text-xs text-muted-foreground">{snapshots[0] ? `Last recorded ${snapshotTime(snapshots[0].capturedAt)}` : "Save your first snapshot to track your inventory."}</p>
+          <h2 className="flex items-center gap-2 text-lg font-semibold"><Clock3 className="size-5 text-teal-700 dark:text-teal-300" />Одоогийн хурдасжуулалт</h2>
+          <p className="mt-1 text-xs text-muted-foreground">{snapshots[0] ? `Сүүлийн бүртгэгдсэн ${snapshotTime(snapshots[0].capturedAt)}` : "Тоног төхөөрөмжийг хянахад эхний зургийг хадгалах."}</p>
         </div>
         <Amounts snapshot={snapshots[0]} previous={snapshots[1]} prominent />
-        <p className="text-xs text-muted-foreground">Each type is tracked separately. Universal is the game’s plain “Speedup” row.</p>
+        <p className="text-xs text-muted-foreground">Түр бүрийг тус тусдаа хянадаг. Универсал бол тоглоомын энгийн "Speedup" дарааллын дагуу байдаг.</p>
       </Card>
       <Card className="gap-4 p-5 sm:p-6">
         <div>
-          <h2 className="text-lg font-semibold">Record speedups</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Paste a screenshot with Ctrl+V (⌘V on Mac), or upload the Speedup Type / Total Duration table.</p>
+          <h2 className="text-lg font-semibold">Хурдасгах хурдыг тэмдэглэх</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Ctrl+V (Mac дээр ⌘V) дарж дэлгэцийн зургаа буулгах эсвэл Speedup Type / Total Duration хүснэгтийн зургийг оруулна уу.</p>
         </div>
         <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-teal-600/30 bg-teal-600/5 p-6 text-center"
           onDragOver={event => { event.preventDefault(); }} onDrop={event => {
@@ -167,72 +167,72 @@ export function SpeedupsPage({ active }: { active: boolean }) {
             if (file) void readScreenshot(file);
           }}>
           <ImagePlus className="size-8 text-teal-700 dark:text-teal-300" aria-hidden="true" />
-          <p className="text-sm">Paste or drop a screenshot here</p>
-          <Button variant="outline" onClick={() => fileInput.current?.click()}><Upload />Upload screenshot</Button>
-          <input ref={fileInput} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" aria-label="Speedup screenshot" onChange={event => {
+          <p className="text-sm">Экраны зургийг энд хавсаргана уу эсвэл хаяна уу</p>
+          <Button variant="outline" onClick={() => fileInput.current?.click()}><Upload />Скриншот илгээх</Button>
+          <input ref={fileInput} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" aria-label="Хурдасгах дэлгэцийн зураг" onChange={event => {
             const file = event.target.files?.[0];
             event.target.value = "";
             if (file) void readScreenshot(file);
           }} />
         </div>
-        <p className="text-xs text-muted-foreground">Read on this device. Saved amounts, snapshot time and spending flags sync to your account.</p>
-        {!draft && <Button variant="ghost" className="self-start" onClick={manual}><Pencil />Enter minutes manually</Button>}
-        {busy && <div role="status" className="flex items-center gap-2 text-sm"><Loader2 className="size-4 animate-spin" />{progress || "Reading screenshot…"}<Button variant="ghost" size="sm" className="ml-auto" onClick={discard}>Cancel</Button></div>}
+        <p className="text-xs text-muted-foreground">Энэ төхөөрөмж дээр уншина уу. Саруулсан хэмжээ, түр зуурын зураг авах цаг хугацаа, зарцуулалтын далбаанууд таны дансанд нийцүүлнэ.</p>
+        {!draft && <Button variant="ghost" className="self-start" onClick={manual}><Pencil />Хэдэн минутыг гарын авлагаар оруулна</Button>}
+        {busy && <div role="status" className="flex items-center gap-2 text-sm"><Loader2 className="size-4 animate-spin" />{progress || "Скриншот уншиж байна…"}<Button variant="ghost" size="sm" className="ml-auto" onClick={discard}>Цуцлах</Button></div>}
         {preview && <details className="group rounded-lg border border-border">
-          <summary className="flex cursor-pointer list-none items-center gap-2 p-3 text-sm [&::-webkit-details-marker]:hidden">Screenshot preview<ChevronDown className="ml-auto size-4 group-open:rotate-180" /></summary>
-          <img src={preview.url} alt="Speedup screenshot to review against the detected amounts" className="max-h-80 w-full rounded-b-lg object-contain" />
+          <summary className="flex cursor-pointer list-none items-center gap-2 p-3 text-sm [&::-webkit-details-marker]:hidden">Скриншотын урьдчилсан хувилбар<ChevronDown className="ml-auto size-4 group-open:rotate-180" /></summary>
+          <img src={preview.url} alt="Илэрсэн хэмжээтэй харьцуулахад хурдасгах дэлгэцийн зураг" className="max-h-80 w-full rounded-b-lg object-contain" />
         </details>}
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         {message && <p role="status" className="text-sm text-muted-foreground">{message}</p>}
         {draft && !busy && <form onSubmit={save} noValidate className="space-y-4">
           <div>
-            <h3 className="font-medium">Review amounts</h3>
-            <p className="mt-1 text-xs text-muted-foreground">Minutes only. These replace your current amounts; they are not added to them.</p>
+            <h3 className="font-medium">Хяналтын хэмжээ</h3>
+            <p className="mt-1 text-xs text-muted-foreground">Зөвхөн минут. Эдгээр нь таны одоогийн хэмжээг сольдог; тэдгээрт нь нэмдэггүй.</p>
           </div>
           {SPEEDUP_TYPES.map(({ id, label }) => <div key={id} className="space-y-1.5">
-            <Label htmlFor={`speedup-${id}`}>{label} minutes</Label>
-            <Input id={`speedup-${id}`} inputMode="numeric" autoComplete="off" value={draft[id]} placeholder="Enter minutes" required
+            <Label htmlFor={`speedup-${id}`}>{label} минут</Label>
+            <Input id={`speedup-${id}`} inputMode="numeric" autoComplete="off" value={draft[id]} placeholder="Хэдэн минут оруулна уу" required
               onChange={event => { setDraft(current => current && ({ ...current, [id]: event.target.value })); setError(""); }} />
           </div>)}
           <div className="rounded-lg border border-border p-3">
             <div className="flex items-center justify-between gap-3">
-              <Label htmlFor="speedup-spending">Flag as spending</Label>
+              <Label htmlFor="speedup-spending">Зардлын шинж тэмдэг</Label>
               <Switch id="speedup-spending" checked={spending} onCheckedChange={setSpending} aria-describedby="speedup-spending-help" />
             </div>
-            <p id="speedup-spending-help" className="mt-2 text-xs text-muted-foreground">Use for a screenshot taken after spending. The change from the previous snapshot is excluded from gains. Future gains start from these amounts. Save a snapshot before spending to keep gains earned since your last upload.</p>
+            <p id="speedup-spending-help" className="mt-2 text-xs text-muted-foreground">Зардлын дараа авсан дэлгэцийн зургийг ашигла. Өмнөх зургийн өөрчлөлтийг ашигнаас хасагдсан. Ирээдүйн ашиг нь эдгээр хэмжээгээс эхэлнэ. Сүүлийн борлуулалтаас хойш олсон ашиг орлогыг хадгалахын тулд зарцуулахын өмнө зургийг хадгалах.</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button type="submit"><Check />Save snapshot</Button>
-            <Button type="button" variant="outline" onClick={discard}><X />Discard</Button>
-            {preview && <Button type="button" variant="ghost" onClick={() => void readScreenshot(preview.file, true)}>Retry recognition</Button>}
+            <Button type="submit"><Check />Зургийг хадгалах</Button>
+            <Button type="button" variant="outline" onClick={discard}><X />Таслах</Button>
+            {preview && <Button type="button" variant="ghost" onClick={() => void readScreenshot(preview.file, true)}>Танихыг дахин туршаарай</Button>}
           </div>
         </form>}
       </Card>
     </div>
     <SpeedupStats snapshots={snapshots} />
     <Card className="gap-3 p-5 sm:p-6">
-      <h2 className="text-lg font-semibold">Snapshot history</h2>
-      {snapshots.length > 0 && <p id="spending-checkpoint-help" className="text-xs text-muted-foreground">Flag a snapshot taken after spending to exclude its change from Net gain and daily gain. Earlier gains stay; future gains count from the new amounts. Remove the flag to count the change again.</p>}
-      {snapshots.length ? <ul aria-label="Speedup snapshot history" className="divide-y divide-border">
+      <h2 className="text-lg font-semibold">Зураг авалтын түүх</h2>
+      {snapshots.length > 0 && <p id="spending-checkpoint-help" className="text-xs text-muted-foreground">Зардлын дараа авсан зургийг тэмдэглэж, цэвэр ашиг болон өдөр тутмын ашигнаас өөрчлөлтийг хасаарай. Өмнөх ашиг үлдэнэ; ирээдүйн ашиг нь шинэ хэмжээгээс тооцогддог. Өөрчлөлтийг дахин тоолохын тулд тэмдэглэлийг арилгана уу.</p>}
+      {snapshots.length ? <ul aria-label="Хурдацсан зургийн түүх" className="divide-y divide-border">
         {snapshots.map((snapshot, index) => <li key={snapshot.id} className="flex items-start gap-2 py-2">
           <details className="group min-w-0 flex-1">
             <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2 rounded-md py-2 text-sm [&::-webkit-details-marker]:hidden">
               <time dateTime={new Date(snapshot.capturedAt).toISOString()}>{snapshotTime(snapshot.capturedAt)}</time>
-              {index === 0 && <span className="rounded bg-teal-600/10 px-2 py-0.5 text-xs text-teal-700 dark:text-teal-300">Current</span>}
-              {snapshot.spending && <span className="rounded bg-amber-600/10 px-2 py-0.5 text-xs text-amber-700 dark:text-amber-300">Spending checkpoint</span>}
+              {index === 0 && <span className="rounded bg-teal-600/10 px-2 py-0.5 text-xs text-teal-700 dark:text-teal-300">Одоогийн байдал</span>}
+              {snapshot.spending && <span className="rounded bg-amber-600/10 px-2 py-0.5 text-xs text-amber-700 dark:text-amber-300">Зардлын хяналтын цэг</span>}
               <ChevronDown className="ml-auto size-4 group-open:rotate-180" />
             </summary>
             <Amounts snapshot={snapshot} previous={snapshots[index + 1]} />
             <div className="flex items-center justify-between gap-3 border-t border-border py-3">
-              <Label htmlFor={`speedup-spending-${snapshot.id}`}>Flag as spending</Label>
+              <Label htmlFor={`speedup-spending-${snapshot.id}`}>Зарлага гэж тэмдэглэх</Label>
               <Switch id={`speedup-spending-${snapshot.id}`} checked={!!snapshot.spending}
-                aria-label={`Flag as spending for snapshot from ${snapshotTime(snapshot.capturedAt)}`} aria-describedby="spending-checkpoint-help"
+                aria-label={`Зураг авалтын зардал гэж тэмдэглэ ${snapshotTime(snapshot.capturedAt)}`} aria-describedby="spending-checkpoint-help"
                 onCheckedChange={checked => setSpeedupSnapshotSpending(snapshot.id, checked)} />
             </div>
           </details>
           <DeleteSnapshot snapshot={snapshot} />
         </li>)}
-      </ul> : <p className="text-sm text-muted-foreground">Your saved screenshots’ amounts will appear here, with changes from the previous snapshot.</p>}
+      </ul> : <p className="text-sm text-muted-foreground">Таны хадгалан үлдээсэн дэлгэцийн зургуудын хэмжээ энд гарч ирнэ, өмнөх зургуудаас өөрчлөлтүүд гарч ирнэ.</p>}
     </Card>
   </div>;
 }

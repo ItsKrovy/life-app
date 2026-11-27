@@ -1,17 +1,10 @@
-# Morning cron rollout
+# Өглөөний cron сурталчилгаа
 
-`web/vercel.json` schedules authenticated `GET /api/cj` once daily using
-`0 0 * * *`. Vercel schedules use UTC: 00:00 UTC is 08:00 Asia/Ulaanbaatar
-on the same calendar date (UTC+8).
+`web/vercel.json` хуваарийг `0 0 * * *` ашиглан өдөрт нэг удаа `GET /api/cj`-ийг баталгаажуулсан. Vercel хуваарийг UTC ашигладаг: 00:00 UTC нь Ази/Улаанбаатарын 08:00 цаг мөн календарны өдөр (UTC+8).
 
-Vercel Hobby can invoke at any time within the scheduled hour. The server
-therefore accepts 08:00:00 through 08:59:59.999 Asia/Ulaanbaatar
-(00:00:00 through 00:59:59.999 UTC), independently of the server's timezone.
-The free plan cannot guarantee execution precisely at 08:00.
-See [Vercel's timing limits](https://vercel.com/docs/cron-jobs/usage-and-pricing)
-and [UTC cron expressions](https://vercel.com/docs/cron-jobs#cron-expressions).
+Vercel Hobby нь төлөвлөсөн цагийн дотор хэзээ ч дуудаж болно. Тиймээс сервер нь серверийн цагийн бүсээс хамааралгүйгээр 08:00:00-08:59:59.999 Ази/Улаанбаатар (00:00:00-000:59:59.999 UTC) хооронд хүлээн авдаг. Чөлөөт төлөвлөгөө нь яг 08:00 цагт гүйцэтгэхийг баталгаажуулж чадахгүй. [Vercel-ийн цаг хугацааны хязгаарлалтыг](https://vercel.com/docs/cron-jobs/usage-and-pricing) болон [UTC cron илэрхийлэл](https://vercel.com/docs/cron-jobs#cron-expressions)-г үзнэ үү.
 
-## Production setup
+## Үйлдвэрлэлийн тохиргоо
 
 The Vercel project's Root Directory is `web`, which contains `vercel.json`.
 Set Production `CRON_SECRET` to the existing `X_CRON_SECRET` value. Vercel
@@ -21,67 +14,23 @@ neither exists, generate a random secret of at least 16 characters and set
 `CRON_SECRET`. Never commit secrets. Legacy `x-cron-secret` remains supported
 for manual retries. See [Vercel's authentication setup](https://vercel.com/docs/cron-jobs/manage-cron-jobs#securing-cron-jobs).
 
-The old caller is cron-job.org. Its account configuration is outside this
-repository. Disable that job during cutover so only Vercel remains active.
-Production environment changes, deployment, and the external job's disablement
-must be verified separately; repository configuration alone does not activate
-the job. Cron jobs run on production deployments only.
+Хуучин дууддагч нь cron-job.org юм. Түүний дансны конфигураци нь энэ хадгаламжийн гадаа байдаг. Хасагдах үед уг ажлыг идэвхтэй байлгаж, зөвхөн Vercel идэвхтэй хэвээр байна. Үйлдвэрлэлийн орчны өөрчлөлт, байршуулалт, гадаад ажлын идэвхгүй байдлыг тус тусдаа шалгах ёстой; хадгаламжийн конфигураци нь зөвхөн ажлыг идэвхжүүлэхгүй. Cron ажлын байр нь зөвхөн үйлдвэрлэлийн байршуулал дээр ажилладаг.
 
-## Coordinated cutover
+## Үйлчилсэн тасалбар
 
-1. Record the last successful run's Mongolia calendar date and saved savings
-   `accruedThrough`. Select the next Mongolia date D for the first morning run.
-2. After the last external run, set the Production secret, disable the old
-   external trigger, and deploy this configuration before 08:00 on D.
-   Verify Settings → Cron Jobs shows `/api/cj` with `0 0 * * *`.
-   If D already ran externally, another invocation can safely retry the same
-   completed bank date. Otherwise, confirm the last run was D-1.
-3. Verify the first response during 08:00–08:59 D, summary calendar date D, FX date D,
-   and savings accruedThrough D-1. Retry failed work only within the window.
-   Check logs and the next day's run before declaring rollout complete.
-4. For rollback, disable Vercel Cron in the dashboard before restoring the
-   external trigger. Instant Rollback does not restore cron configuration.
-   Keep the caller inside the deployed handler's window and check covered
-   bank dates first. Savings catches up uncovered completed days from the saved
-   accumulator using recorded balance and rate history.
+1. Сүүлийн амжилттай гүйлтийн Монголын календарны өдрийг тэмдэглэж, `accruedThrough` хэмнэлтийг хадгалах. Эхний өглөөний гүйлтийн дараагийн Монголын өдрийг D сонгоно уу.
+2. Сүүлийн гадаад гүйлтийн дараа Үйлдвэрлэлийн нууцыг тохируулж, хуучин гадаад хөдөлгөгчийг идэвхгүй болгож, D дээр 08:00 цагаас өмнө энэ тохиргоог байршуулах. Тохиргоог баталгаажуулах → Cron Jobs нь `/api/cj`-ийг `0 0 * * *`-ээр харуулдаг. Хэрэв D аль хэдийн гадаад гүйлт хийсэн бол өөр нэг дуудлага нь банкны дууссан өдрийн мөн адил дахин аюулгүй оролдож болно. Үгүй бол сүүлийн гүйлт D-1 байсан эсэхийг баталгаажуулна уу.
+3. 08:00-08:59 цагийн хооронд анхны хариуг D, товч тэмдэглэлийн өдөр D, FX өдөр D, хэмнэсэн хэмнэлтийг D-1-ээр дамжуулан шалгаарай. Зөвхөн цонхны дотор бүтэлгүйтсэн ажлыг дахин туршаарай. Төлөвдөх ажил дууссан гэж зарлахын өмнө бүртгэл болон маргааш өдрийн гүйлгээг шалгаарай.
+4. Урьдчилан сэргээхийн тулд гадаад түлхүүрээ сэргээхийн өмнө тасалбар дээр Vercel Cron-ийг зогсооно уу. Шуурхай Урьдчилан сэргээх нь cron конфигурацийг сэргээхгүй. Дууддагчийг байршуулсан хянагчийн цонхны дотор байлгаж, хамрагдсан банкны өдрүүдийг эхлээд шалгаарай. Хадгаламж нь хадгаламжийн үлдэгдэл болон ханшийн түүхийг ашиглан хадгаламжийн хуримтлалаас хараагүй дууссан өдрүүдийг хуримтлуулдаг.
 
-## Date attribution and retries
+## Өдрийн өгөгдөл болон дахин турших
 
-FX refresh/retention and the summary retain the current Mongolia date D.
-The morning job also records D-1 in `spend/data.json` → `dailyBalances`, using
-the last bank SMS dated on or before D-1. It excludes morning transactions on D.
-Days without SMS carry the last reported balance and its observation date;
-this is a saved bank report, not a fresh bank query. Retrying a recorded day is
-a no-op. SMS ingestion also updates these records, repairing affected carried
-days when a delayed receipt arrives. The update shares the spend document's
-lock/CAS with SMS ingestion so simultaneous deliveries cannot be lost. Balance
-snapshot failures are reported separately and do not prevent summary updates.
+FX шинэчлэл/хэмжээ болон товчлол нь одоогийн Монголын датаг хадгалдаг D. Өглөөний ажил нь мөн D-1-ийг `spend/data.json` → `dailyBalances`-д бүртгэж, D-1-ээс өмнөх эсвэл өмнөх өдрийн хамгийн сүүлийн банкны SMS-ийг ашигладаг. Энэ нь D-ийн өглөөний гүйлгээг хасалдаг. SMS байхгүй өдрүүдэд хамгийн сүүлд мэдээлсэн тэнцэл болон түүний ажиглалтын өдрийг хадгалдаг; энэ нь хадгалалттай банкны тайлан бөгөөд шинэ банкны асуулга биш юм. Бичлэгдсэн өдрийг дахин турших нь боломжгүй юм. SMS-ийг уух нь эдгээр бүртгэлийг шинэчлэх бөгөөд хойшлогдох хүлээн ирэх үед нөлөөлсөн өдрүүдийг засварлах болно. Шинэчлэл нь баримт бичгийн хаалга/CAS-ийг SMS-ийг уухтай хуваалдаг тул зэрэгцэн хүргэлтийг алдах боломжгүй болно. тэнцлийн тайлбарын алдааг тусдаа мэдээлдэг бөгөөд товчлол шинэчлэлтийг хориглодоггүй.
 
-`bankTransactions` records both credits (including salary) and debits outside
-the spending budget. Receipts survive pauses and cycle resets, retain bank
-balances with cents, and deduplicate by the existing stable SMS key. New
-lookbacks read these saved balances instead of reconstructing old cycle pots.
-Older dates without bank history remain unavailable; legacy documents without
-any bank receipts still label cycle reconstructions as estimates. Transactions
-below the bank's SMS threshold cannot be listed individually; subsequent bank
-balance reports include their effect.
+`bankTransactions` нь зарцуулалтын төсвөөс гадуурх зээл (тухайлбал цалин хөлс) болон зээлийг бүртгэдэг. Төлбөрт бохирдол, циклийн дахин тохируулалт байхгүй, банкны тэнцлийг центээр хадгалдаг, одоо байгаа тогтвортой SMS түлхүүрээр давтагдахгүй. Шинэ эргэн харах нь хуучин циклийн савнуудыг дахин бүтээн байгуулахын оронд хадгаламжийн тэнцлийг уншдаг. Банкны түүхгүй хуучин өдрүүд ашиглагдахгүй хэвээр байна; банкны ямар ч хүлээн аваагүй хуучин баримтууд циклийн дахин бүтээн байгуулалтыг тооцоо гэж тэмдэглэдэг хэвээр байна. Банкийн SMS-ийн хязгаараас доош гүйлгэлийг тус бүр жагсааж болохгүй; дараагийн банкны тэнцлийн тайланд тэдгээрийн үр нөлөө багтдаг.
 
-Savings retains D-1, including month boundaries. Cycle selection remains based
-on existing spend data. The summary is a snapshot at execution time, so morning
-activity can naturally appear in it. Savings catches up all completed days after
-the saved accruedThrough date. Each day uses the confirmed opening balance and
-dated real ledger entries, or reconstructs backwards from current principal for
-older saves without an opening balance. Recorded rate changes apply by date;
-each month starts a separate accumulator. Unrecorded bank changes still require
-reconciliation with the bank.
+Хадгаламж нь сарын хязгаар багтсан D-1-ийг хадгалдаг. Цувралын сонгон шалгаруулалт нь одоо байгаа зарцуулалтын мэдээлэлд үндэслэн хэвээр байна. Товчломт нь гүйцэтгэх цаг үедх, ингэснээр өглөөний үйл ажиллагаа нь түүнд байгалийн дагуу гарч болно. Хадгаламж нь хадгалагдсан хуримтлагдсан өдрөөс хойшхи бүх дууссан өдрүүдийг хуримтлуулдаг. Өдөр бүр баталгаажсан нээлтийн тэнцэл болон өдөрлөсөн бодит дансны бүртгэлийг ашигладаг эсвэл нээлтийн тэнцэлгүй хуучин хадгаламжийн хувьд одоогийн үндсэн төлбөрөөс хойшхи байдлаар сэргээдэг. Бичилсэн хүүгийн өөрчлөлт нь өдрөөс хамааран хэрэглэгддэг; сар бүр тусдаа хуримтлагч эхэлдэг. Бичилээгүй банкны өөрчлөлт нь банктай тохиролцох шаардлагатай хэвээр байна.
 
-The endpoint has no global once-per-day execution lock: FX can refresh again
-and the summary can be replaced on retries. Savings uses accruedThrough under
-modifyDocument to avoid double accrual; FX stores by rate identity, summary
-writes replace one document, and logs use stable date/outcome IDs. Preserve
-these existing semantics rather than suppressing retries of partial failures.
+Эцсийн цэг нь өдөрт нэг удаа гүйцэтгэх дэлхийн түлхүүргүй: FX дахин сэргээж, товчлолыг дахин туршиж үзэхэд засах боломжтой. Нөөц хэмнэлтийг дахин давтагдахаас урьдчилан сэргийлэх зорилгоор modifyDocument-аар дамжуулан хуримтлуулсан ашигладаг; FX нь ханшийн тохиргооноос хамааран хадгалагддаг, товчлолт бичлэг нь нэг баримтыг сольж, журмууд нь тогтвортой өдөр / үр дүнгийн тохиргоог ашигладаг. Хагас алдааны дахин туршилт хийхээс илүүтэйгээр эдгээр одоо байгаа семантикийг хадгалах.
 
-Local regression tests cover the configured daily schedule, the entire Hobby
-invocation hour, local/UTC boundaries, authentication, same-day
-savings retries, midnight-to-morning overlap, and next-day continuation. Live
-scheduler timing and production persistence remain rollout checks.
+Орон нутгийн регрессийн туршилтууд нь тохируулсан өдөр тутмын хуваарь, Hobby-ийн бүхэл бүтэн дуудлагын цаг, орон нутгийн/UTC-ийн хил хязгаар, баталгаажуулалт, мөн өдрийн хэмнэлтийн дахин туршилтууд, шөнө дундуур өглөөний хооронд давтагдах, маргааш нь үргэлжлэх зэргийг хамардаг. Амьд хуваарийн хуваарийн хугацаа болон үйлдвэрлэлийн тогтвортой байдал нь нэвтрүүлгийн хяналт хэвээр байна.

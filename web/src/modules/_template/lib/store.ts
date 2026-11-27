@@ -8,7 +8,7 @@ import {
 /** Rename the path to `<id>/data.json` when you copy this folder. */
 export const templateStore = createModuleStore<TemplateData>({
   id: "template",
-  title: "Template",
+  title: "Шүлэг",
   blobPath: "template/data.json",
   localKey: "life:template-v1",
   defaultValue: createDefaultTemplateData,

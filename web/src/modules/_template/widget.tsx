@@ -11,7 +11,7 @@ export function TemplateWidget() {
   );
   return (
     <p className="text-sm text-muted-foreground">
-      {data.items.length} saved item{data.items.length === 1 ? "" : "s"}
+      {data.items.length} хадгалагдсан зүйл{data.items.length === 1 ? "" : "s"}
     </p>
   );
 }

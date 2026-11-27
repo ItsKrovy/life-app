@@ -28,19 +28,19 @@ function SortHeader({ column, children }: { column: Column<Features, SpeedupDay>
 }
 
 const columns: ColumnDef<Features, SpeedupDay>[] = [
-  { accessorKey: "date", sortFn: "text", header: ({ column }) => <SortHeader column={column}>Date</SortHeader>, cell: ({ row }) => <div className="whitespace-nowrap">
+  { accessorKey: "date", sortFn: "text", header: ({ column }) => <SortHeader column={column}>Огноо</SortHeader>, cell: ({ row }) => <div className="whitespace-nowrap">
     <time dateTime={row.original.date}>{row.original.date}</time>
-    {row.original.baseline && <p className="mt-1 text-xs text-muted-foreground">Starting day</p>}
+    {row.original.baseline && <p className="mt-1 text-xs text-muted-foreground">Эхлэх өдөр</p>}
   </div> },
-  { accessorKey: "stock", sortFn: "basic", header: ({ column }) => <SortHeader column={column}>Stock</SortHeader>, cell: ({ row }) => <div className="whitespace-nowrap tabular-nums">
-    {speedupDuration(row.original.stock)}<p className="mt-1 text-xs text-muted-foreground">{row.original.stock.toLocaleString()} min</p>
+  { accessorKey: "stock", sortFn: "basic", header: ({ column }) => <SortHeader column={column}>Сток</SortHeader>, cell: ({ row }) => <div className="whitespace-nowrap tabular-nums">
+    {speedupDuration(row.original.stock)}<p className="mt-1 text-xs text-muted-foreground">{row.original.stock.toLocaleString()} мин</p>
   </div> },
-  { accessorKey: "change", sortFn: "basic", header: ({ column }) => <SortHeader column={column}>Daily gain</SortHeader>, cell: ({ row }) => <div className="whitespace-nowrap tabular-nums">
+  { accessorKey: "change", sortFn: "basic", header: ({ column }) => <SortHeader column={column}>Өдөр тутмын ашиг</SortHeader>, cell: ({ row }) => <div className="whitespace-nowrap tabular-nums">
     {row.original.baseline && !row.original.change ? "—" : signedDuration(row.original.change)}
-    {row.original.daysSincePrevious > 1 && <p className="mt-1 text-xs text-muted-foreground">over {row.original.daysSincePrevious} days</p>}
+    {row.original.daysSincePrevious > 1 && <p className="mt-1 text-xs text-muted-foreground">давсан {row.original.daysSincePrevious} өдрүүд</p>}
   </div> },
-  { accessorKey: "gained", sortFn: "basic", header: ({ column }) => <SortHeader column={column}>Since start</SortHeader>, cell: ({ row }) => <span className="whitespace-nowrap tabular-nums">{signedDuration(row.original.gained)}</span> },
-  { accessorKey: "average", sortFn: "basic", header: ({ column }) => <SortHeader column={column}>Average / day</SortHeader>, cell: ({ row }) => <span className="whitespace-nowrap font-medium tabular-nums">{dailyRate(row.original.average)}</span> },
+  { accessorKey: "gained", sortFn: "basic", header: ({ column }) => <SortHeader column={column}>Эхлэлээс хойш</SortHeader>, cell: ({ row }) => <span className="whitespace-nowrap tabular-nums">{signedDuration(row.original.gained)}</span> },
+  { accessorKey: "average", sortFn: "basic", header: ({ column }) => <SortHeader column={column}>Өдөрт дунджаар</SortHeader>, cell: ({ row }) => <span className="whitespace-nowrap font-medium tabular-nums">{dailyRate(row.original.average)}</span> },
 ];
 
 function DailyTable({ days }: { days: SpeedupDay[] }) {
@@ -49,8 +49,8 @@ function DailyTable({ days }: { days: SpeedupDay[] }) {
     initialState: { pagination: { pageSize: 10, pageIndex: 0 } } });
   return <div className="min-w-0 space-y-3">
     <div className="overflow-hidden rounded-lg border border-border">
-      <Table aria-label="Daily speedup statistics">
-        <TableCaption className="sr-only">Speedup stock, daily gain and daily average by date, excluding spending checkpoints</TableCaption>
+      <Table aria-label="Өдөр тутмын хурдасгах статистик">
+        <TableCaption className="sr-only">Хэрэглээний хяналтын цэгүүдийг эс тооцвол хурдасгах нөөц, өдөр тутмын ашиг, өдөр тутмын дундаж</TableCaption>
         <TableHeader>{table.getHeaderGroups().map(group => <TableRow key={group.id}>
           {group.headers.map(header => <TableHead key={header.id} aria-sort={header.column.getIsSorted() === "asc" ? "ascending" : header.column.getIsSorted() === "desc" ? "descending" : "none"}>
             {header.isPlaceholder ? null : <table.FlexRender header={header} />}
@@ -58,14 +58,14 @@ function DailyTable({ days }: { days: SpeedupDay[] }) {
         </TableRow>)}</TableHeader>
         <TableBody>{table.getRowModel().rows.length ? table.getRowModel().rows.map(row => <TableRow key={row.id}>
           {row.getAllCells().map(cell => <TableCell key={cell.id}><table.FlexRender cell={cell} /></TableCell>)}
-        </TableRow>) : <TableRow><TableCell colSpan={columns.length} className="h-24 text-center text-muted-foreground">Save your first snapshot to establish a starting point.</TableCell></TableRow>}</TableBody>
+        </TableRow>) : <TableRow><TableCell colSpan={columns.length} className="h-24 text-center text-muted-foreground">Эхлэлийн цэг тогтоохын тулд анхны зургийг хадгална уу.</TableCell></TableRow>}</TableBody>
       </Table>
     </div>
     {days.length > 0 && <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-      <p>{days.length} recorded {days.length === 1 ? "day" : "days"} · Page {table.state.pagination.pageIndex + 1} of {table.getPageCount()}</p>
+      <p>{days.length} бүртгэгдсэн {days.length === 1 ? "өдөр" : "өдрүүд"} · Хуудас {table.state.pagination.pageIndex + 1} нь {table.getPageCount()}</p>
       <div className="flex gap-2">
-        <Button variant="outline" size="sm" onClick={() => table.previousPage()} disabled={!table.getCanPreviousPage()}>Previous</Button>
-        <Button variant="outline" size="sm" onClick={() => table.nextPage()} disabled={!table.getCanNextPage()}>Next</Button>
+        <Button variant="outline" size="sm" onClick={() => table.previousPage()} disabled={!table.getCanPreviousPage()}>Өмнөх</Button>
+        <Button variant="outline" size="sm" onClick={() => table.nextPage()} disabled={!table.getCanNextPage()}>Дараах</Button>
       </div>
     </div>}
   </div>;
@@ -77,24 +77,24 @@ export function SpeedupStats({ snapshots }: { snapshots: SpeedupSnapshot[] }) {
   const selected = stats.find(type => type.id === category)!;
   const first = snapshots.at(-1);
   return <Card className="min-w-0 gap-4 p-5 sm:p-6">
-    <div><h2 className="text-lg font-semibold">Daily speedup stats</h2><p className="mt-1 text-xs text-muted-foreground">Gains and averages are separate for each type. Starting stock and changes flagged as spending are excluded.</p></div>
+    <div><h2 className="text-lg font-semibold">Өдөр тутмын хурдасгах статистик</h2><p className="mt-1 text-xs text-muted-foreground">Нэмэлт болон дундаж хэмжээ нь төрөл бүрийн хувьд тусдаа байдаг. Эхний нөөц болон зардал гэж тэмдэглэгдсэн өөрчлөлтийг эс тооцдог.</p></div>
     <div className="grid gap-3 sm:grid-cols-3">
       {PRIMARY_SPEEDUP_TYPES.map(({ id, label }) => {
         const latest = stats.find(type => type.id === id)!.days[0];
         return <section key={id} aria-labelledby={`speedup-summary-${id}`} className="min-w-0 space-y-3 rounded-xl border border-primary/20 bg-primary/5 p-4">
           <h3 id={`speedup-summary-${id}`} className="font-semibold">{label}</h3>
           <dl className="space-y-3">
-            <div><dt className="text-xs text-muted-foreground">Net gain since start</dt><dd className="mt-1 text-xl font-semibold tabular-nums">{latest ? signedDuration(latest.gained) : "—"}</dd></div>
-            <div><dt className="text-xs text-muted-foreground">Average per day</dt><dd className="mt-1 font-medium tabular-nums">{dailyRate(latest?.average ?? null)}</dd></div>
-            <div><dt className="text-xs text-muted-foreground">Starting stock</dt><dd className="mt-1 text-sm tabular-nums">{first ? speedupDuration(first.minutes[id]) : "—"}</dd></div>
+            <div><dt className="text-xs text-muted-foreground">Эхлэлээс хойш цэвэр ашиг</dt><dd className="mt-1 text-xl font-semibold tabular-nums">{latest ? signedDuration(latest.gained) : "—"}</dd></div>
+            <div><dt className="text-xs text-muted-foreground">Өдөрт дунджаар</dt><dd className="mt-1 font-medium tabular-nums">{dailyRate(latest?.average ?? null)}</dd></div>
+            <div><dt className="text-xs text-muted-foreground">Эхний нөөц</dt><dd className="mt-1 text-sm tabular-nums">{first ? speedupDuration(first.minutes[id]) : "—"}</dd></div>
           </dl>
         </section>;
       })}
     </div>
     <div className="flex flex-wrap items-end justify-between gap-3">
-      <h3 className="font-semibold">{selected.label} history</h3>
+      <h3 className="font-semibold">{selected.label} түүх</h3>
       <div className="space-y-1.5">
-        <Label htmlFor="speedup-stat-type">Speedup type</Label>
+        <Label htmlFor="speedup-stat-type">Хурдасгах төрөл</Label>
         <Select value={category} onValueChange={value => setCategory(value as SpeedupType)}>
           <SelectTrigger id="speedup-stat-type" className="w-44"><SelectValue /></SelectTrigger>
           <SelectContent>{SPEEDUP_TYPES.map(({ id, label }) => <SelectItem key={id} value={id}>{label}</SelectItem>)}</SelectContent>
@@ -102,6 +102,6 @@ export function SpeedupStats({ snapshots }: { snapshots: SpeedupSnapshot[] }) {
       </div>
     </div>
     <DailyTable key={category} days={selected.days} />
-    <p className="text-xs leading-relaxed text-muted-foreground">Dates use {DEFAULT_TIME_ZONE}. Each date shows its last stock and gains since the previous recorded date. Spending checkpoints update stock without adding or subtracting gains; the next snapshot counts from those amounts. Average = Net gain ÷ calendar days since the start. Unflagged spending still reduces gains. Missing dates are not estimated.</p>
+    <p className="text-xs leading-relaxed text-muted-foreground">Өдрийн хэрэглээ {DEFAULT_TIME_ZONE}. Өнгөрсөн өдөр бүртгэгдсэн өмнөх өдрөөс хойшхи хамгийн сүүлийн хувьцаа, ашиг орлогыг үзүүлнэ. Зардлын хяналтын цэгүүд ашгийг нэмэх, хасдаггүйгээр хувьцааг шинэчлэнэ; дараагийн дүрс нь эдгээр хэмжээгээс тоологддог. Дундаж = Шударга ашиг ÷ эхлэснээс хойшх календарны өдрүүд. Тэмдэггүй зардал нь ашгийг багасгах хэвээр байна. Санах өдрүүдийг тооцоолдоггүй.</p>
   </Card>;
 }

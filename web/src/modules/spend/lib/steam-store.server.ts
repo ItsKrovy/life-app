@@ -69,9 +69,9 @@ export async function fetchSteamGames(appIds: number[], now: Date) {
     data_request: { include_all_purchase_options: true },
   }));
   const response = await fetch(url, { signal: AbortSignal.timeout(7_000) });
-  if (!response.ok) throw new Error(`Steam Store returned HTTP ${response.status}`);
+  if (!response.ok) throw new Error(`Steam Store нь HTTP буцаасан ${response.status}`);
   const body = await response.json() as { response?: { store_items?: SteamStoreItem[] } };
-  if (!Array.isArray(body.response?.store_items)) throw new Error("Steam Store returned an unexpected response");
+  if (!Array.isArray(body.response?.store_items)) throw new Error("Steam дэлгүүр гэнэтийн хариу өглөө");
 
   const games = new Map<number, SteamStoreGame>();
   for (const item of body.response.store_items) {

@@ -67,7 +67,7 @@ function ConflictPanel({
     try {
       await conflict.resolve(choice);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save that copy");
+      setError(err instanceof Error ? err.message : "Хувилбарыг хадгалж чадсангүй");
       setBusy(null);
     }
   }
@@ -101,16 +101,16 @@ function ConflictPanel({
               id={titleId}
               className="text-lg font-semibold tracking-tight text-foreground"
             >
-              Different {conflict.title} copies
+              Зөрүүтэй {conflict.title} · хувилбарууд
             </h2>
             <p id={descriptionId} className="text-sm text-muted-foreground">
               {conflict.turnOffSync
-                ? "Choose which copy to sync, or turn off cloud sync to keep both."
-                : "This device and the cloud do not match. Compare last modified and size, then keep one copy. The other will be replaced — download it first if you want both."}
+                ? "Синк хийх хувилбараа сонгоно уу. Хоёуланг нь хадгалах бол үүлэн синкийг унтраана уу."
+                : "Энэ төхөөрөмжийн болон үүлэн сангийн өгөгдөл зөрж байна. Өөрчилсөн огноо, хэмжээг харьцуулж, үлдээх хувилбараа сонгоно уу. Хоёуланг нь хадгалах бол солигдох хувилбарыг эхлээд татаж аваарай."}
             </p>
             {remaining > 1 ? (
               <p className="text-xs text-amber-400/90">
-                {remaining} modules need a choice. This is 1 of {remaining}.
+                {remaining} модулууд сонголт хэрэгтэй. Энэ бол 1 {remaining}.
               </p>
             ) : null}
           </div>
@@ -119,7 +119,7 @@ function ConflictPanel({
         {conflict.id === "fasting" && <FastingConflictDetails local={conflict.local.payload} remote={conflict.remote.payload}/>}
         <div className="grid gap-3 sm:grid-cols-2">
           <CopyCard
-            label="This device"
+            label="Энэ төхөөрөмж"
             icon={HardDrive}
             side={conflict.local}
             newer={hints.localNewer}
@@ -127,11 +127,11 @@ function ConflictPanel({
             filename={`my-personal-space-${conflict.id}-this-device.json`}
             busy={busy === "local"}
             disabled={Boolean(busy)}
-            actionLabel="Keep this device"
+            actionLabel="Төхөөрөмжийн хувилбарыг хадгалах"
             onKeep={() => onChoose("local")}
           />
           <CopyCard
-            label="Cloud"
+            label="Үүлэн сан"
             icon={Cloud}
             side={conflict.remote}
             newer={hints.remoteNewer}
@@ -139,7 +139,7 @@ function ConflictPanel({
             filename={`my-personal-space-${conflict.id}-cloud.json`}
             busy={busy === "blob"}
             disabled={Boolean(busy)}
-            actionLabel="Keep cloud"
+            actionLabel="Үүлэн сангийн хувилбарыг хадгалах"
             onKeep={() => onChoose("blob")}
           />
         </div>
@@ -155,7 +155,7 @@ function ConflictPanel({
               void conflict.turnOffSync?.().catch((err: Error) => setError(err.message));
             }}
           >
-            Turn off cloud sync
+            Үүлэн синкийг унтраах
           </Button>
         ) : null}
         {error ? (
@@ -164,8 +164,7 @@ function ConflictPanel({
           </p>
         ) : !conflict.turnOffSync ? (
           <p className="text-[11px] text-muted-foreground">
-            You have to pick one. Closing this window would leave the copies
-            unsynced.
+            Нэг хувилбар сонгож байж синк хийнэ.
           </p>
         ) : null}
       </div>
@@ -202,7 +201,7 @@ function CopyCard({
     setDownloadFailed(false);
     try {
       downloadConflictCopy(filename, side.payload);
-      toast.success("Backup copy download started");
+      toast.success("Нөөц хувилбарыг татаж эхэллээ");
     } catch {
       setDownloadFailed(true);
     }
@@ -223,12 +222,12 @@ function CopyCard({
         <div className="flex flex-wrap justify-end gap-1">
           {newer ? (
             <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-300">
-              Newer
+              Шинэ
             </span>
           ) : null}
           {larger ? (
             <span className="rounded-full border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-[10px] font-medium text-sky-300">
-              Larger
+              Том
             </span>
           ) : null}
         </div>
@@ -236,13 +235,13 @@ function CopyCard({
 
       <dl className="grid gap-2 text-sm">
         <div className="flex items-baseline justify-between gap-3">
-          <dt className="text-muted-foreground">Last modified</dt>
+          <dt className="text-muted-foreground">Сүүлд өөрчилсөн</dt>
           <dd className="text-right font-medium text-foreground">
             {formatSyncTime(side.updatedAt)}
           </dd>
         </div>
         <div className="flex items-baseline justify-between gap-3">
-          <dt className="text-muted-foreground">Size</dt>
+          <dt className="text-muted-foreground">Хэмжээ</dt>
           <dd className="text-right font-medium text-foreground">
             {formatBytes(side.sizeBytes)}
           </dd>
@@ -267,9 +266,9 @@ function CopyCard({
           onClick={onDownload}
         >
           <Download className="h-3.5 w-3.5" />
-          Download this copy
+          Энэ хувилбарыг татах
         </Button>
-        {downloadFailed && <p role="alert" className="text-xs text-destructive">Couldn’t download this copy. Try again.</p>}
+        {downloadFailed && <p role="alert" className="text-xs text-destructive">Хувилбарыг татаж чадсангүй. Дахин оролдоно уу.</p>}
       </div>
     </div>
   );

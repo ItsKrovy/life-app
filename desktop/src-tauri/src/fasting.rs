@@ -102,7 +102,7 @@ impl FastingTracker {
     /// Call only after reconciliation; timer ticks do not perform network I/O.
     pub fn tick(&mut self, snapshot: Option<&FastingSnapshot>, now: i64) -> Option<Alert> {
         let snapshot = snapshot?;
-        let mut prompts: Vec<(String, i64, &str)> = Vec::new();
+        let mut prompts = Vec::new();
         if let Some(s) = snapshot
             .active
             .as_ref()
@@ -116,7 +116,8 @@ impl FastingTracker {
                     prompts.push((
                         format!("{}:goal", self.signature),
                         at,
-                        "Your planned time is here",
+                        "Мацгийн зорилтот цаг боллоо",
+                        true,
                     ));
                 }
             }
@@ -131,7 +132,8 @@ impl FastingTracker {
                         prompts.push((
                             format!("{}:reading-{minutes}", self.signature),
                             start + minutes * 60_000,
-                            "A reading checkpoint is available",
+                            "Мацгийн үе шатны мэдээлэл бэлэн боллоо",
+                            false,
                         ));
                     }
                 }
@@ -143,7 +145,8 @@ impl FastingTracker {
                         prompts.push((
                             format!("{}:check-{n}", self.signature),
                             start + n * 14_400_000,
-                            "A moment to check in",
+                            "Явцаа тэмдэглэх цаг",
+                            false,
                         ));
                     }
                 }
@@ -154,7 +157,8 @@ impl FastingTracker {
                 prompts.push((
                     format!("planned:{}", p.id),
                     at.timestamp_millis(),
-                    "Your planned reminder is here",
+                    "Сануулгын цаг боллоо",
+                    false,
                 ));
             }
         }
@@ -167,20 +171,19 @@ impl FastingTracker {
             p.quiet_start > p.quiet_end && (time >= p.quiet_start || time < p.quiet_end)
         };
         let mut alert = None;
-        for (key, at, title) in prompts {
+        for (key, at, title, is_goal) in prompts {
             if at > now || self.delivered.contains(&key) {
                 continue;
             }
-            let eligible = at >= self.observed_at
-                && (title == "Your planned time is here" || now - at < 120_000);
+            let eligible = at >= self.observed_at && (is_goal || now - at < 120_000);
             self.delivered.push(key);
             if eligible && !quiet && alert.is_none() {
                 alert = Some(Alert {
                     title: title.into(),
                     body: if p.lock_screen_details {
-                        "Open your fasting companion when you are ready."
+                        "Дэлгэрэнгүйг мацгийн бүртгэлээс хараарай."
                     } else {
-                        "Open Life when you are ready."
+                        "Бэлэн болсон үедээ Life-ийг нээнэ үү."
                     }
                     .into(),
                 });

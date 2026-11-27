@@ -16,7 +16,7 @@ export type LoginResult = { ok: true } | { ok: false; error: string };
 export const login = createServerFn({ method: "POST" })
   .validator((data: { password: string }) => {
     if (!data || typeof data.password !== "string") {
-      throw new Error("Invalid password payload");
+      throw new Error("Нууц үгийн хүсэлт буруу байна.");
     }
     return { password: data.password };
   })
@@ -27,12 +27,12 @@ export const login = createServerFn({ method: "POST" })
 
     const input = data.password ?? "";
     if (!input.trim()) {
-      return { ok: false, error: "Enter the password." };
+      return { ok: false, error: "Нууц үгээ оруулна уу." };
     }
 
     const ok = await passwordMatches(input);
     if (!ok) {
-      return { ok: false, error: "Incorrect password." };
+      return { ok: false, error: "Нууц үг буруу байна." };
     }
 
     const token = await createSessionToken(input.trim());

@@ -4,19 +4,19 @@ import { Clapperboard, CloudSun, Flame, GraduationCap, NotebookPen, Timer } from
 export const utilityIds = ["status", "fasting", "korean", "movies", "notes"];
 
 const utilityLinks = [
-  { module: "status", segment: "electric-heater-schedule", label: "Heater", Icon: Flame },
-  { module: "status", segment: "weather", label: "Weather", Icon: CloudSun },
-  { module: "status", segment: "fasting", label: "Fasting", Icon: Timer },
-  { module: "korean", label: "Korean", Icon: GraduationCap },
-  { module: "movies", label: "Movies", Icon: Clapperboard },
-  { module: "notes", label: "Notes", Icon: NotebookPen },
+  { module: "status", segment: "electric-heater-schedule", label: "Халаагуур", Icon: Flame },
+  { module: "status", segment: "weather", label: "Цаг агаар", Icon: CloudSun },
+  { module: "status", segment: "fasting", label: "Мацаг", Icon: Timer },
+  { module: "korean", label: "Солонгос хэл", Icon: GraduationCap },
+  { module: "movies", label: "Кино", Icon: Clapperboard },
+  { module: "notes", label: "Тэмдэглэл", Icon: NotebookPen },
 ];
 
 export function statusTab(segment?: string) {
   return segment === "weather" || segment === "fasting" ? segment : "electric-heater-schedule";
 }
 
-export function UtilityNavigation({ module, segment, className = "status-tabs", linkClassName = "status-tab", label = "Utility" }: {
+export function UtilityNavigation({ module, segment, className = "status-tabs", linkClassName = "status-tab", label = "Хэрэгслүүд" }: {
   module: string;
   segment?: string;
   className?: string;

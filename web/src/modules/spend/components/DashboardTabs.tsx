@@ -19,7 +19,7 @@ interface DashboardTabsProps {
 export function DashboardTabs({
   tabs,
   storageKey = 'dashboard-tab',
-  ariaLabel = 'Dashboard panels',
+  ariaLabel = 'Тэнгисийн хавтан',
   className,
 }: DashboardTabsProps) {
   const domId = storageKey.replace(/[^a-zA-Z0-9-_]/g, '-')

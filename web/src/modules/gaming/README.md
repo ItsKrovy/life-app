@@ -1,64 +1,27 @@
-# Rise of Kingdoms
+# Хаант улсуудын өсөлт
 
-The Gaming module at `/gaming` includes commander investments, gear and speedups.
-All three use the existing `gaming/data.json` document and `gamingStore`, including
-its cache, conflict handling, debounced saves and Pusher document invalidations.
-The Windows app hosts this same web UI. Android's native screen has no gaming
-document consumer or writer; mobile browsers use the same module.
+`/gaming`-ийн Тоглоомын модуль нь командлагчийн хөрөнгө оруулалт, тоног төхөөрөмж, хурдалтыг багтаадаг. Гурван нь одоо байгаа `gaming/data.json` баримт бичиг болон `gamingStore`-г ашигладаг бөгөөд түүний хадгаламж, зөрчлийн зохицуулалт, сэргээгдсэн хадгаламж болон Pusher баримт бичгийн хүчингүйдэл зэргийг багтаадаг. Windows аппликейшн нь энэ вэб UI-г байршуулдаг. Android-ийн уугуул дэлгэц нь тоглоомын баримт бичгийн хэрэглэгч эсвэл зохиолчгүй; гар утасны хөтөчүүд ижил модулийг ашигладаг.
 
-## Speedup screenshots
+## Хурдасгах дэлгэцийн зураг
 
-Open **Speedups** and upload, drop or paste a PNG, JPEG or WebP screenshot with
-Ctrl+V / Cmd+V. The English **Speedup Type / Total Duration** table is supported.
-Images stay on the device; only reviewed minute totals, snapshot timestamps and
-spending flags are saved. Missing values remain blank, and manual entry is available. New
-snapshots record absolute stock, rather than adding stock to previous totals.
-Deleting the newest snapshot restores the preceding current inventory.
+**Speedups** нээж, Ctrl+V / Cmd+V-ээр PNG, JPEG эсвэл WebP дэлгэцийн зургийг татаж, хаяж эсвэл хавсаргана. Англи хэлний **Speedup Type / Total Duration** хүснэгтийг дэмжиж байна. Зураг нь төхөөрөмж дээр үлддэг; зөвхөн шалгасан минутын нийлбэр, snapshot цаг тамга, зарцуулалтын далбааг хадгалдаг. Үлдсэн үнэт зүйлс хоосон хэвээр үлдэж, гарын авлага ашиглах боломжтой. Шинэ snapshots нь өмнөх нийлбэрт хувьцаа нэмэхээс илүү цөөнгүй хувьцааг бүртгэдэг. Хамгийн сүүлийн snapshot-ийг устгах нь өмнөх одоогийн нөөцийг сэргээдэг.
 
-Recognition runs in the browser with Tesseract.js 7 and its English LSTM model.
-Canvas processing isolates light text. Word positions separate game icons from
-category labels and associate each label with its total. An unreadable total is
-retried as a cropped numeric line. **Speedup** on its own is the Universal
-category. The review step is required because OCR can make mistakes.
+Таних нь Tesseract.js 7 болон түүний Англи хэлний LSTM загвараар хөтөөнд ажилладаг. Canvas боловсруулалт нь хөнгөн бичгийг тусгаарладаг. Word нь тоглоомын иконаг ангиллын тамганаас тусгаарлаж, тамга бүрээ түүний нийт дүнтэй холбодог. Унших боломжгүй нийт дүнг нарийвчилсан тооны шугамын хэлбэрээр дахин туршиж үздэг. ** Speedup ** өөрөө Универсал ангилал юм. OCR алдаа гаргах боломжтой тул хяналтын алхам шаардлагатай.
 
-`scripts/prepare-speedup-ocr.mjs` runs before development and production builds.
-It copies the pinned worker, LSTM cores and English language data into
-`public/ocr/speedups-v2/`, so runtime recognition makes no CDN requests. These
-generated files are ignored by Git. Update the script's version guard and asset
-URL together when upgrading OCR dependencies.
+`scripts/prepare-speedup-ocr.mjs` нь хөгжүүлэлт, үйлдвэрлэл бүтээн байгуулалт болохоос өмнө ажилладаг. Энэ нь pinned ажилтан, LSTM цөмүүд болон англи хэлний өгөгдлийг `public/ocr/speedups-v2/` руу хуулбарладаг тул гүйлтийн үеэр таних нь CDN хүсэлт гаргадаггүй. Эдгээр үүсгэгдсэн файлуудыг Git үл тоомсорлодог. OCR хамааралтай байдлыг шинэчлэх үед скриптийн хувилбарын хамгаалагч болон URL-ийн хөрөнгийг хамтдаа шинэчлэх.
 
-## Daily statistics
+## Өдөр тутмын статистик
 
-The first recorded snapshot is the starting inventory. After spending speedups,
-upload the new totals and turn on **Flag as spending** during review, or expand
-the saved snapshot in history and turn on its flag. This checkpoint updates
-inventory but excludes the entire change from the previous snapshot from Net
-gain, daily gain and averages. Earlier gains remain, and subsequent gains count
-from the checkpoint's new stock. Removing the flag counts that change again.
-Save a snapshot before spending if you want to retain gains earned since your
-last upload; a screenshot alone cannot separate earning from spending.
+Анхны бүртгэгдсэн түр зуурын зураг бол эхлэлийн нөөц юм. Хурдалт нэмэгдүүлэлтийг зарцуулсны дараа шинэ нийт дүнг татаж, хяналтын явцад **Хөрөнгө зарцуулалт гэж тэмдэглэхийг** идэвхжүүлээрэй эсвэл түүхийн хадгаламжтай түр зуурын зургийг өргөжүүлээд тэмдэглэлийг нь идэвхжүүлээрэй. Энэ хяналтын цэг нь нөөцийг шинэчлэх боловч цэвэр ашиг, өдөр тутмын ашиг, дундаж зэргээс өмнөх түр зуурын зургийн бүхэл бүтэн өөрчлөлтийг эс тооцдог. Өмнөх ашиг үлдэж, дараагийн ашиг нь хяналтын цэгний шинэ нөөцээс тооцогдоно. Тус тэмдгийг устгах нь дахин өөрчлөгдсөн тооцдог. Хэрэв та сүүлийн удаагаасаа хойш олсон орлогыг хадгалахыг хүсвэл зарцуулахаас өмнө түр зуурын зургийг хадгалах; дэлгэцийн зургийг татаж л зарцуулалтнаас олсон орлогыг ялгаж чадахгүй.
 
-Gains accumulate between every pair of snapshots before grouping by date, so
-same-day gains before and after spending are retained. Unflagged spending still
-appears as a decrease. Each observed date in Asia/Ulaanbaatar uses its final stock.
-The earliest snapshot remains the baseline even when more snapshots are added
-on the starting day. Unobserved dates are not filled with invented values.
+Өдрийн дагуу бүлэглэхийн өмнө онооноос авсан хос бүрийн хооронд ашиг хуримтлагддаг тул зарцуулалтын өмнөх болон дараагийн өдрийн орлого хадгалагддаг. Тэмдэгдээгүй зарцуулалт нь буурсан хэвээр харагдаж байна. Ази/Улаанбаатар дахь ажиглагдсан өдөр бүр эцсийн нөөцийг нь ашигладаг. Эхний өдөрт илүү олон онооноос нэмсэн ч хамгийн эрт онооноос нь үндэсний шугамаар хэвээр байна. Байдалд ороогүй өдрүүд нь зохиосон үнэлгээгээр дүүрдэггүй.
 
-Training, healing, and universal have prominent inventory tiles and separate
-gain and daily-average summaries. Building and research stay secondary. Types
-are never combined into one total.
+Сургалт, эдгээлт, түгээмэл нь нөөцийн тойм, тусдаа ашиг, өдөр тутмын дундаж дүгнэлтүүдтэй. Барилга, судалгаа хоёрдогч хэвээр байна. Түрүүдийг хэзээ ч нэг нийтэд нэгтгэдэггүй.
 
-The shadcn data table uses TanStack Table for sorting and pagination, and filters
-by individual category, starting with training. For each date it shows stock,
-gain since the previous observed date, Net gain since the starting snapshot,
-and average daily gain:
+shadcn өгөгдлийн хүснэгт нь ангилах, хуудасчилгаа хийхэд TanStack хүснэгтийг ашигладаг бөгөөд сургалтаас эхлэн тус тусын ангилал болгон филтрлэдэг. Өдөр бүрийн хувьд нөөц, өмнөх ажиглагдсан өдрөөс хойшх өсөлт, эхлэлээс хойшх цэвэр өсөлт, өдөр тутмын дундаж өсөлтийг харуулдаг:
 
 `Net gain excluding spending checkpoints / calendar days since the starting date`
 
-For example, 400 days at the start and 410 the following day produces 10 days
-gained and an average of 10 days per day. With no elapsed calendar day, the
-average is unavailable. Deleting the starting snapshot moves the baseline to
-the earliest remaining snapshot.
+Жишээлбэл, эхэнд 400 өдөр, дараагийн өдөр нь 410 өдөр нь 10 өдөр нэмэгдэж, өдөрт дунджаар 10 өдөр болно. Цагаан сарын өдөр өнгөрөөхгүй бол дунджаа байхгүй болно. Эхний зургийг устгах нь суурь шугамыг хамгийн эрт үлдсэн зурганд шилжүүлнэ.
 
-Browser coverage exercises OCR on supplied screenshots through upload and Ctrl+V,
-reviewed persistence, reloads, remote refresh, table controls and narrow layouts.
+Браузерын хамрах хүрээ нь тавигдсан дэлгэцийн зургуудад OCR-ийг татаж, Ctrl + V-ээр дамжуулан, тогтвортой байдлыг хянаж, дахин татаж, алсын зайнаас сэргээх, хүснэгтийн хяналт, тархан зохион байгуулалтыг хийдэг.

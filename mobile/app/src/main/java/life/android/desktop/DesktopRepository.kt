@@ -60,18 +60,18 @@ class DesktopRepository(private val secrets: SecretStore, private val prefs: Pre
                     .header("x-mobile-secret", secret)
                     .post(body.toString().toRequestBody("application/json".toMediaType())).build()
                 client.newCall(request).execute().use { response ->
-                    if (response.code == 404 || response.code == 405) throw IllegalStateException("Update the Life backend to enable remote shutdown.")
+                    if (response.code == 404 || response.code == 405) throw IllegalStateException("Алсын хаалтыг идэвхжүүлэхийн тулд Life бэкендийг шинэчлээрэй.")
                     LifeJson.decodeFromString<DesktopResponse>(response.body?.string().orEmpty())
                 }
             }
             if (epoch != originalEpoch || prefs.baseUrl != base || secrets.get() != secret) return@withLock
-            if (!result.ok) throw IllegalStateException(result.error ?: "Remote control unavailable.")
+            if (!result.ok) throw IllegalStateException(result.error ?: "Алсын хяналт байхгүй.")
             serverOffset = result.serverTime - System.currentTimeMillis()
             requestedDevice?.let { pending.remove(it) }
             mutable.value = DesktopState(devices = result.devices, loaded = true)
         } catch (e: CancellationException) { throw e }
         catch (e: Exception) {
-            if (epoch == originalEpoch) mutable.value = mutable.value.copy(busy = false, error = if (e is IllegalStateException) e.message else "Connection interrupted. Refresh to check whether the PC received your request before trying again.")
+            if (epoch == originalEpoch) mutable.value = mutable.value.copy(busy = false, error = if (e is IllegalStateException) e.message else "Холбоо тасалсан. PC дахин оролдхоос өмнө таны хүсэлтийг хүлээн авсан эсэхийг шалгахын тулд сэргээх.")
         } finally {
             if (epoch == originalEpoch) mutable.value = mutable.value.copy(busy = false)
         }

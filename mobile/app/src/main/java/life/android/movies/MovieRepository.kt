@@ -25,21 +25,21 @@ class MovieRepository(private val secrets: SecretStore, private val prefs: Prefs
     fun clear() { epoch++; mutable.value = MovieState() }
     private suspend fun request(operation: MovieRequest): MovieResult = withContext(Dispatchers.IO) {
         try {
-            val secret = secrets.get() ?: return@withContext MovieResult(error = "Sign in again.")
+            val secret = secrets.get() ?: return@withContext MovieResult(error = "Дахиад нэвтрээрэй.")
             val request = Request.Builder().url(prefs.baseUrl.trimEnd('/') + "/api/kotlin?module=movies")
                 .header("x-mobile-secret", secret)
                 .post(LifeJson.encodeToString(MovieRequest.serializer(), operation).toRequestBody("application/json".toMediaType())).build()
             client.newCall(request).execute().use { response ->
-                if (response.code == 401) MovieResult(error = "Your session is no longer valid. Sign in again.")
+                if (response.code == 401) MovieResult(error = "Таны сеанс хүчин төгөлдөр болсон. Дахин нэвтрээрэй.")
                 else LifeJson.decodeFromString(MovieResult.serializer(), response.body?.string().orEmpty())
             }
         } catch (cancelled: CancellationException) { throw cancelled }
-        catch (_: Exception) { MovieResult(error = "Unable to connect. Check your connection and retry.") }
+        catch (_: Exception) { MovieResult(error = "Холбож чадаагүй. Холбоог шалгаж, дахин туршаарай.") }
     }
     suspend fun catalog(operation: MovieRequest): MovieResult {
         val ticket = epoch
         val result = request(operation)
-        return if (ticket == epoch) result else MovieResult(error = "Session changed. Please reopen Movies.")
+        return if (ticket == epoch) result else MovieResult(error = "Нэвтрэх төлөв өөрчлөгдлөө. Үзэх жагсаалтаа дахин нээнэ үү.")
     }
     suspend fun refresh() = operation(MovieRequest())
     suspend fun operation(operation: MovieRequest) = lock.withLock {
@@ -51,7 +51,7 @@ class MovieRepository(private val secrets: SecretStore, private val prefs: Prefs
             val result = request(op)
             if (ticket != epoch) return@withLock
             mutable.value = if (result.ok && result.data != null) MovieState(data = result.data, loaded = true)
-            else mutable.value.copy(busy = false, error = result.error ?: "Unable to save watchlist.", needsRefresh = operation.action != "read" || mutable.value.needsRefresh)
+            else mutable.value.copy(busy = false, error = result.error ?: "Санах жагсаалтыг хадгалах боломжгүй.", needsRefresh = operation.action != "read" || mutable.value.needsRefresh)
         } finally { if (ticket == epoch) mutable.value = mutable.value.copy(busy = false) }
     }
 }

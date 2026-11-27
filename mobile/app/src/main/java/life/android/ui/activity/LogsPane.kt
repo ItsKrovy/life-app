@@ -42,12 +42,12 @@ fun LazyListScope.logsItems(snapshot: MobileSnapshot) {
     val groups = ActionLog.groups(snapshot)
     if (groups.isEmpty()) {
         item {
-            Muted("Nothing logged yet. Transactions, cycles, cron, and bank SMS stay here — even after a new cycle.")
+            Muted("Одоохондоо бүртгэгдсэн зүйл байхгүй. Үйл ажиллагаа, цикл, cron, банк SMS нь шинэ циклийн дараа ч гэсэн энд үлддэг.")
         }
         return
     }
     item {
-        Muted("${snapshot.actionLog.entries.size} events · kept forever · not deletable")
+        Muted("${snapshot.actionLog.entries.size} үйл явдлууд · мөнхөд хадгалагддаг · устгах боломжгүй")
         Spacer(Modifier.height(8.dp))
     }
     items(groups, key = { it.id }) { group ->
@@ -79,7 +79,7 @@ private fun LogGroupCard(group: ActionLogGroup, currency: String) {
         ) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    if (group.live) "${group.label} · live" else group.label,
+                    if (group.live) "${group.label} · амьд" else group.label,
                     color = colors.text,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 16.sp,
@@ -99,7 +99,7 @@ private fun LogGroupCard(group: ActionLogGroup, currency: String) {
             }
             Icon(
                 if (open) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                contentDescription = if (open) "Collapse" else "Expand",
+                contentDescription = if (open) "Улаанбаатар" else "өргөжүүлнэ",
                 tint = colors.muted,
             )
         }

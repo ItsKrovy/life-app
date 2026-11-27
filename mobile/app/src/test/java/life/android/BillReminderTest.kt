@@ -63,13 +63,13 @@ class BillReminderTest {
 
     @Test fun notificationIncludesNextBillAndShortfallInsteadOfSpendableSurplus() {
         val board = NotifyCopy.dashboard(snap())
-        assertEquals("Next Bill: Electricity on Sep 20 - ₮150,000", board.nextBill)
-        assertTrue(board.billWarning!!.contains("Short by"))
+        assertEquals("Дараагийн төлбөр: Electricity · 9-р сарын 20 · ₮150,000", board.nextBill)
+        assertTrue(board.billWarning!!.contains("дутуу"))
         assertTrue(board.billWarning!!.contains("₮100,000"))
         assertEquals("₮0", board.canSpend)
         assertTrue(board.billsReserved)
-        assertTrue(BillCopy.warning(advice.copy(shortfall = null))!!.contains("Update"))
-        assertFalse(BillCopy.warning(advice.copy(shortfall = 0.0, safeToSpend = 50000.0, spendableAfterBills = 50000.0))!!.contains("Short by"))
+        assertTrue(BillCopy.warning(advice.copy(shortfall = null))!!.contains("шинэчилнэ үү"))
+        assertFalse(BillCopy.warning(advice.copy(shortfall = 0.0, safeToSpend = 50000.0, spendableAfterBills = 50000.0))!!.contains("дутуу"))
     }
 
     @Test fun partialRealtimeRetainsScheduleButInvalidatesMissingCoverageAndFullGetClearsBills() {
@@ -92,19 +92,19 @@ class BillReminderTest {
     }
 
     @Test fun periodLineShowsTheServiceThePaymentBuys() {
-        assertEquals("Covers Sep 1 – Sep 30, 2026", BillCopy.periodLine("2026-09-01", "2026-09-30"))
-        assertEquals("Covers Dec 15, 2025 – Jan 14, 2026", BillCopy.periodLine("2025-12-15", "2026-01-14"))
+        assertEquals("Хамрах хугацаа: 2026 оны 9-р сарын 1 – 9-р сарын 30", BillCopy.periodLine("2026-09-01", "2026-09-30"))
+        assertEquals("Хамрах хугацаа: 2025 оны 12-р сарын 15 – 2026 оны 1-р сарын 14", BillCopy.periodLine("2025-12-15", "2026-01-14"))
         assertNull(BillCopy.periodLine(null, "2026-09-30"))
         assertNull(BillCopy.periodLine("broken", "2026-09-30"))
     }
 
     @Test fun fxWarningUsesServerSuccessfulRefreshAndClearsAfterRecovery() {
         val stale = FxStatus("2026-09-19T00:00:00Z", true, 2)
-        assertEquals("Exchange rates · Last Updated: 2 days ago", BillCopy.fxWarning(stale))
-        assertEquals("Exchange rates · Last Updated: 1 day ago", BillCopy.fxWarning(stale.copy(staleDays = 1)))
+        assertEquals("Валютын ханш · Хамгийн сүүлд шинэчилсэн: 2 хоногийн өмнө", BillCopy.fxWarning(stale))
+        assertEquals("Валютын ханш · Хамгийн сүүлд шинэчилсэн: 1 хоногийн өмнө", BillCopy.fxWarning(stale.copy(staleDays = 1)))
         assertNull(BillCopy.fxWarning(stale.copy(isStale = false, staleDays = 0)))
         assertNull(BillCopy.fxWarning(null))
-        assertTrue(BillCopy.fxWarning(FxStatus(isStale = true))!!.contains("unavailable"))
+        assertTrue(BillCopy.fxWarning(FxStatus(isStale = true))!!.contains("алга"))
     }
 
     @Test fun laterUnfundableBillCannotHideBehindCoveredFirstBill() {
@@ -112,27 +112,27 @@ class BillReminderTest {
         val later = first.copy(id = "rent", name = "Rent", shortfall = 100000.0, coverage = "shortfall", achievableByDue = false)
         val warning = BillCopy.warning(advice.copy(marked = listOf(first, later), markedCount = 2))!!
         assertTrue(warning.contains("Rent"))
-        assertTrue(warning.contains("cannot fund"))
-        assertFalse(warning.contains("will cover"))
+        assertTrue(warning.contains("хугацаанд нь төлөхөд"))
+        assertFalse(warning.contains("хугацаанд нь төлөх боломжтой"))
     }
 
     @Test fun allDeadlinesMustBeAchievableAndRecoveryStatesStayDistinct() {
         val recoverable = advice.copy(marked = advice.marked.map { it.copy(achievableByDue = true) }, fundingEnd = "2026-09-30")
-        assertTrue(BillCopy.warning(recoverable)!!.contains("all marked bills"))
-        assertTrue(BillCopy.warning(recoverable)!!.contains("constant daily plan"))
+        assertTrue(BillCopy.warning(recoverable)!!.contains("тэмдэглэсэн төлбөрүүд"))
+        assertTrue(BillCopy.warning(recoverable)!!.contains("Өдрийн төсөв хэвээр"))
         val noPlan = recoverable.copy(dailyPlan = null, zeroSpendDays = null,
             marked = recoverable.marked.map { it.copy(achievableByDue = null, zeroSpendDays = null) })
-        assertTrue(BillCopy.warning(noPlan)!!.contains("Set a daily spending plan"))
-        assertFalse(BillCopy.warning(noPlan)!!.contains("cannot fund"))
-        assertTrue(BillCopy.warning(noPlan.copy(dailyPlan = 50000.0, fundingEnd = null))!!.contains("coverage is unknown"))
-        assertTrue(BillCopy.warning(recoverable.copy(marked = listOf(recoverable.marked.first().copy(coverage = "unknown"))))!!.contains("FX"))
+        assertTrue(BillCopy.warning(noPlan)!!.contains("өдрийн төсөв тогтооно уу"))
+        assertFalse(BillCopy.warning(noPlan)!!.contains("хугацаанд нь төлөхөд"))
+        assertTrue(BillCopy.warning(noPlan.copy(dailyPlan = 50000.0, fundingEnd = null))!!.contains("мөчлөгийн үлдэгдэл, дуусах огноо"))
+        assertTrue(BillCopy.warning(recoverable.copy(marked = listOf(recoverable.marked.first().copy(coverage = "unknown"))))!!.contains("валютын ханш"))
     }
 
     @Test fun missingFxAmountsDecodeAndDisplayAsUnavailable() {
         val json = """{"asOf":"2026-09-19","through":"2026-09-29","dueSoonTotal":null,"next":{"id":"usd","name":"Foreign","amount":null,"nextDue":"2026-09-20"},"marked":[{"id":"usd","name":"Foreign","amount":null,"nextDue":"2026-09-20","occurrenceId":"usd-date"}],"markedCount":1}"""
         val decoded = LifeJson.decodeFromString(BillAdvice.serializer(), json)
-        assertTrue(BillCopy.nextLine(decoded)!!.contains("Estimate unavailable"))
-        assertTrue(BillCopy.warning(decoded)!!.contains("FX"))
+        assertTrue(BillCopy.nextLine(decoded)!!.contains("Дүнг тооцоолоогүй"))
+        assertTrue(BillCopy.warning(decoded)!!.contains("валютын ханш"))
         assertEquals("usd-date", decoded.marked.first().occurrenceId)
     }
 
@@ -154,10 +154,10 @@ class BillReminderTest {
             shortfall = 50000.0,
         )
         val line = BillCopy.reservedFundLine(advice.copy(reservedFund = fund))!!
-        assertTrue(line.contains("₮200,000 required"))
-        assertTrue(line.contains("₮150,000 funded"))
-        assertTrue(line.contains("₮50,000 short"))
+        assertTrue(line.contains("₮200,000 шаардлагатай"))
+        assertTrue(line.contains("₮150,000 нөөцөлсөн"))
+        assertTrue(line.contains("₮50,000 дутуу"))
         assertNull(BillCopy.reservedFundLine(advice))
-        assertTrue(BillCopy.reservedFundLine(advice.copy(reservedFund = ReservedFund()))!!.contains("start a financial cycle"))
+        assertTrue(BillCopy.reservedFundLine(advice.copy(reservedFund = ReservedFund()))!!.contains("төсвийн мөчлөг эхлүүлнэ"))
     }
 }

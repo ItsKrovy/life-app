@@ -13,7 +13,7 @@ export const fetchMovieCatalog = createServerFn({ method: "POST" })
 export const saveMovies = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator((input: { expected: string; value: MovieData }) => {
-    if (!input || typeof input.expected !== "string" || !input.value || JSON.stringify(input.value).length > 1_000_000) throw new Error("Invalid watchlist.");
+    if (!input || typeof input.expected !== "string" || !input.value || JSON.stringify(input.value).length > 1_000_000) throw new Error("Байцаах жагсаалт хүчингүй.");
     return input;
   })
   .handler(async ({ data }) => {

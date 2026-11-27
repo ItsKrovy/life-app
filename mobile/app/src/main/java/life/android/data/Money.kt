@@ -85,4 +85,4 @@ object Money {
         formatted.replace(Regex("\\.0$"), "")
 }
 
-fun pluralDays(n: Int): String = if (n == 1) "1 day" else "$n days"
+fun pluralDays(n: Int): String = "$n хоног"

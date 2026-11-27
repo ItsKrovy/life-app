@@ -29,7 +29,7 @@ export const refreshExchangeRates = createServerFn({ method: "POST" })
           at: now.toISOString(),
           calendarDate,
           outcome: "ok",
-          detail: `${rates.length} TDB non-cash rates refreshed for ${calendarDate}.`,
+          detail: `${rates.length} TDB бэлэн бус ханшийг шинэчилсэн ${calendarDate}.`,
         }),
       );
       return { ok: true as const, rates: await loadBillRates(now) };

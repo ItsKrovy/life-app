@@ -43,10 +43,10 @@ data class SteamSale(
     }
 
     fun countdown(now: Instant): String = when (val days = daysLeft(now)) {
-        null -> "Steam hasn’t provided an end date"
-        0L -> "Ends today"
-        1L -> "1 day left"
-        else -> "$days days left"
+        null -> "Steam эцсийн өдрийг өгөөгүй"
+        0L -> "Өнөөдөр дуусах болно"
+        1L -> "1 өдөр үлдлээ"
+        else -> "${days} хоног үлдлээ"
     }
 
     fun usdPrice(): String = steamPriceUsd(priceUsdCents)

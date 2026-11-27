@@ -11,9 +11,9 @@ test("pasted Markdown keeps exercise numbers and joins wrapped sentences", () =>
   ]);
   assert.deepEqual(parsePrompts("5\\. First\n6) Second").map(e => e.number), [5, 6]);
   assert.deepEqual(parsePrompts("I need money.\n\nThis bread is cheap.").map(e => e.number), [1, 2]);
-  assert.throws(() => parsePrompts("1. First\n1. Second"), /appears twice/);
-  assert.throws(() => parsePrompts("  "), /Enter a sentence/);
-  assert.throws(() => parsePrompts("5. "), /Enter a sentence/);
+  assert.throws(() => parsePrompts("1. First\n1. Second"), /хоёр удаа/);
+  assert.throws(() => parsePrompts("  "), /өгүүлбэрийг оруулна/);
+  assert.throws(() => parsePrompts("5. "), /өгүүлбэрийг оруулна/);
 });
 
 test("collected answers preserve Korean and original numbers while skipping blanks", () => {

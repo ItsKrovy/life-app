@@ -52,8 +52,8 @@ class BillReminders(private val context: Context, private val prefs: PrefsStore)
     }
 
     private fun deliver(snapshot: MobileSnapshot, now: ZonedDateTime) {
-        manager.createNotificationChannel(NotificationChannel(CHANNEL, "Bill reminders", NotificationManager.IMPORTANCE_HIGH).apply {
-            description = "8 AM the day before a recurring bill, in your phone's timezone"
+        manager.createNotificationChannel(NotificationChannel(CHANNEL, "Төлбөрийн сануулга", NotificationManager.IMPORTANCE_HIGH).apply {
+            description = "Утасны цагийн бүс дэх давтагдашгүй төлбөрийн өмнөх өдрийн өглөөний 8 цагт"
         })
         val due = BillReminderPlan.dueTomorrow(snapshot.bills?.items.orEmpty(), now)
         // Remove obsolete reminders after a bill is paid, paused, edited, or deleted.
@@ -74,10 +74,10 @@ class BillReminders(private val context: Context, private val prefs: PrefsStore)
             val amount = Money.format(BillReminderPlan.amountDue(bill, tomorrow), "MNT")
             val warning = snapshot.spend.billAdvice?.takeIf { it.asOf == now.toLocalDate().toString() }?.let { BillCopy.warning(it) }
             val reserved = snapshot.spend.billAdvice?.let { BillCopy.reservedFundLine(it) }
-            val body = listOfNotNull("${bill.name} is due tomorrow ($tomorrow) - $amount.", warning, reserved, "Based on your last synced bills.").joinToString("\n")
+            val body = listOfNotNull("${bill.name} маргааш (${tomorrow}) - ${amount} болно.", warning, reserved, "Таны хамгийн сүүлд синхронжуулсан төлбөрүүд дээр үндэслэн.").joinToString("\n")
             val notification = NotificationCompat.Builder(context, CHANNEL)
                 .setSmallIcon(R.drawable.ic_stat_life)
-                .setContentTitle("Tomorrow: ${bill.name} · $amount")
+                .setContentTitle("Маргааш: ${bill.name} · ${amount}")
                 .setContentText(body)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(body))
                 .setContentIntent(open)

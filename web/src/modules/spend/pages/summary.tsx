@@ -23,7 +23,7 @@ import { formatMoney, pluralDays } from '../lib/format'
 import { getCategory, type AppSettings } from '../types'
 
 function formatDay(iso: string): string {
-  return format(parseISO(iso.length === 10 ? `${iso}T12:00:00` : iso), 'MMM d, yyyy')
+  return format(parseISO(iso.length === 10 ? `${iso}T12:00:00` : iso), "yyyy.MM.dd")
 }
 
 function ofPercent(value: number): string {
@@ -77,24 +77,24 @@ export function SummaryPage() {
   const header = (
     <header className="page-header">
       <div>
-        <p className="eyebrow">Lifetime</p>
-        <h1>Overall summary</h1>
+        <p className="eyebrow">Амьдрал хугацаа</p>
+        <h1>Нийт дүн</h1>
       </div>
       {summary ? (
         <div className="header-stats">
           <div className="header-stat">
-            <span className="muted">Cycles closed</span>
+            <span className="muted">Даврагууд хаагдсан</span>
             <strong>{summary.cyclesCompleted}</strong>
           </div>
           {summary.firstDate && (
             <div className="header-stat">
-              <span className="muted">Tracking since</span>
+              <span className="muted">Түүнээс хойш хянах</span>
               <strong>{formatDay(summary.firstDate)}</strong>
             </div>
           )}
           {cache?.calendarDate && (
             <div className="header-stat">
-              <span className="muted">As of</span>
+              <span className="muted">2015 оны байдлаар</span>
               <strong>{formatDay(cache.calendarDate)}</strong>
             </div>
           )}
@@ -110,10 +110,10 @@ export function SummaryPage() {
         <section className="card">
           <p className="muted">
             {status === 'loading'
-              ? 'Loading daily summary…'
+              ? 'Өдөр тутмын товчлолыг ачаалал…'
               : status === 'error'
-                ? error || 'Could not load the daily summary.'
-                : 'Summary updates daily at 8:00 AM (Mongolia). Nothing cached yet.'}
+                ? error || 'Өдөр тутмын товчлолыг ачаалаж чадаагүй.'
+                : 'Дүгнэлт нь өдөр бүр өглөөний 8:00 цагт (Монгол Улс) шинэчлэгддэг. Одоохондоо ямар ч зүйл хадгалагдаагүй байна.'}
           </p>
         </section>
       </div>
@@ -126,8 +126,7 @@ export function SummaryPage() {
         {header}
         <section className="card">
           <p className="muted">
-            Nothing to summarize yet. Log a current balance and some spends —
-            closed cycles stay in here forever.
+            Одоохондоо дүгнэх зүйл алга. Одоогийн тэнцлийг бүртгэж, зарим зарцуулалт - хаалттай мөчлөгүүд энд үүрд үлдэнэ.
           </p>
         </section>
       </div>
@@ -141,46 +140,46 @@ export function SummaryPage() {
       <StatGrid collapsible={false}>
         <StatCard
           className="stat-card-featured"
-          label="Total spent"
+          label="Нийт зарцуулсан"
           value={formatMoney(summary.totalSpend, currency)}
-          hint={`${summary.spendCount} spends · ${formatMoney(summary.averageDaily, currency)}/day`}
+          hint={`${summary.spendCount} зарцуулдаг · ${formatMoney(summary.averageDaily, currency)}/day`}
           icon={<Coins size={18} />}
           tone="accent"
         />
         <StatCard
-          label="Payday totals"
+          label="Төлбөрийн өдрийн нийт дүн"
           value={formatMoney(summary.totalSalary, currency)}
           hint={
             summary.salaryCount > 0
-              ? `${summary.salaryCount} starting balances · avg ${formatMoney(summary.averageSalary, currency)}`
-              : 'No starting balances logged'
+              ? `${summary.salaryCount} эхлэх үлдэгдэл · дунджаар ${formatMoney(summary.averageSalary, currency)}`
+              : 'Эхний үлдэгдэл бүртгэгдээгүй'
           }
           icon={<Banknote size={18} />}
         />
         <StatCard
-          label="Sent to savings"
+          label="Хадгаламжид илгээсэн"
           value={formatMoney(summary.totalSaved, currency)}
           hint={
             summary.savingsRate != null
-              ? `${ofPercent(summary.savingsRate)} of payday totals`
-              : `${summary.savingsCount} transfers`
+              ? `${ofPercent(summary.savingsRate)} цалингийн өдрийн нийт дүн`
+              : `${summary.savingsCount} шилжүүлэлтүүд`
           }
           icon={<PiggyBank size={18} />}
           tone={summary.totalSaved > 0 ? 'good' : 'default'}
         />
         <StatCard
-          label="Zero-spend days"
+          label="Зуун зардалтай өдрүүд"
           value={String(summary.zeroDays)}
           hint={
             summary.daysSpanned > 0
-              ? `${summary.zeroDayPercent.toFixed(0)}% of ${pluralDays(summary.daysSpanned)} · longest streak ${pluralDays(summary.longestZeroStreak)}`
-              : 'No calendar span yet'
+              ? `${summary.zeroDayPercent.toFixed(0)}% of ${pluralDays(summary.daysSpanned)} · хамгийн урт цуврал ${pluralDays(summary.longestZeroStreak)}`
+              : 'Цаг хугацааны хугацаа хараахан байхгүй'
           }
           icon={<CalendarOff size={18} />}
           tone={summary.zeroDays > 0 ? 'good' : 'default'}
         />
         <StatCard
-          label="Highest spend"
+          label="Хамгийн өндөр зардал"
           value={
             summary.highestSpend
               ? formatMoney(summary.highestSpend.amount, currency)
@@ -197,14 +196,14 @@ export function SummaryPage() {
 
       <section className="card">
         <div className="card-header">
-          <h2>Highlights</h2>
+          <h2>Тод баримтууд</h2>
         </div>
         <div className="highlights-grid">
           {summary.highestSpend && (
             <HighlightCard
               icon={<TrendingUp size={16} />}
               tone="warn"
-              label="Highest spend"
+              label="Хамгийн өндөр зардал"
               value={formatMoney(summary.highestSpend.amount, currency)}
               sub={expenseLine(summary.highestSpend, settings)}
             />
@@ -213,7 +212,7 @@ export function SummaryPage() {
             <HighlightCard
               icon={<TrendingDown size={16} />}
               tone="good"
-              label="Lowest spend"
+              label="Хамгийн бага зардал"
               value={formatMoney(summary.lowestSpend.amount, currency)}
               sub={expenseLine(summary.lowestSpend, settings)}
             />
@@ -222,7 +221,7 @@ export function SummaryPage() {
             <HighlightCard
               icon={<CalendarRange size={16} />}
               tone="warn"
-              label="Busiest day"
+              label="Хамгийн завгүй өдөр"
               value={formatMoney(summary.highestDay.total, currency)}
               sub={formatDay(summary.highestDay.date)}
             />
@@ -231,7 +230,7 @@ export function SummaryPage() {
             <HighlightCard
               icon={<CalendarOff size={16} />}
               tone="good"
-              label="Quietest day"
+              label="Хамгийн тайван өдөр"
               value={formatMoney(summary.lowestSpendDay.total, currency)}
               sub={formatDay(summary.lowestSpendDay.date)}
             />
@@ -240,7 +239,7 @@ export function SummaryPage() {
             <HighlightCard
               icon={<PiggyBank size={16} />}
               tone="good"
-              label="Biggest savings transfer"
+              label="Хамгийн том хадгаламжийн шилжүүлэлт"
               value={formatMoney(summary.biggestSavings.amount, currency)}
               sub={`${formatDay(summary.biggestSavings.date)}${
                 summary.biggestSavings.note
@@ -253,14 +252,14 @@ export function SummaryPage() {
             <HighlightCard
               icon={<Banknote size={16} />}
               tone="accent"
-              label="Biggest payday pot"
+              label="Хамгийн том цалингийн сав"
               value={formatMoney(summary.biggestSalary.amount, currency)}
               sub={formatDay(summary.biggestSalary.receivedOn)}
             />
           )}
           <HighlightCard
             icon={<ArrowRightLeft size={16} />}
-            label="Spend vs payday"
+            label="Төлбөр vs цалингийн өдөр"
             value={summary.spendRate != null ? ofPercent(summary.spendRate) : '—'}
             sub={`${summary.daysWithSpend} days with spend${
               summary.currentZeroStreak > 0
@@ -272,7 +271,7 @@ export function SummaryPage() {
             <HighlightCard
               icon={<Coins size={16} />}
               tone="accent"
-              label="Top category"
+              label="Дээд ангилал"
               value={getCategory(summary.topCategory.category, settings).label}
               sub={`${formatMoney(summary.topCategory.total, currency)} lifetime`}
             />
@@ -281,7 +280,7 @@ export function SummaryPage() {
             <HighlightCard
               icon={<ArrowDown size={16} />}
               tone="good"
-              label="Leanest closed cycle"
+              label="Хамгийн нарийн хаалттай цикл"
               value={`${formatMoney(summary.bestCycle.spend, currency)} spent`}
               sub={summary.bestCycle.label}
             />
@@ -291,7 +290,7 @@ export function SummaryPage() {
               <HighlightCard
                 icon={<ArrowUp size={16} />}
                 tone="warn"
-                label="Heaviest closed cycle"
+                label="Хамгийн хүнд хаалттай цикл"
                 value={`${formatMoney(summary.worstCycle.spend, currency)} spent`}
                 sub={summary.worstCycle.label}
               />
@@ -304,7 +303,7 @@ export function SummaryPage() {
       {summary.cycles.length > 0 && (
         <section className="card">
           <div className="card-header">
-            <h2>Cycles</h2>
+            <h2>Дугуйнууд</h2>
             <span className="muted">{summary.cycles.length}</span>
           </div>
           <ul className="cycle-summary-list">
@@ -313,21 +312,21 @@ export function SummaryPage() {
                 <div>
                   <strong>
                     {cycle.label}
-                    {cycle.live ? ' · live' : ''}
+                    {cycle.live ? ' · амьд' : ''}
                   </strong>
                   <span className="highlight-sub">
-                    {cycle.expenseCount} spends
-                    {cycle.zeroDays > 0 ? ` · ${cycle.zeroDays} zero days` : ''}
-                    {cycle.underBudget && !cycle.live ? ' · under the pot' : ''}
+                    {cycle.expenseCount} зарцуулдаг
+                    {cycle.zeroDays > 0 ? ` · ${cycle.zeroDays} нөлөөний өдрүүд` : ''}
+                    {cycle.underBudget && !cycle.live ? ' · хуримтлуулсан дүнд багтана' : ''}
                   </span>
                 </div>
                 <div className="cycle-summary-nums">
-                  <span>{formatMoney(cycle.spend, currency)} spent</span>
+                  <span>{formatMoney(cycle.spend, currency)} зарцуулсан</span>
                   {cycle.saved > 0 && (
-                    <span>{formatMoney(cycle.saved, currency)} saved</span>
+                    <span>{formatMoney(cycle.saved, currency)} хадгалсан</span>
                   )}
                   {cycle.salary > 0 && (
-                    <span>{formatMoney(cycle.salary, currency)} in</span>
+                    <span>{formatMoney(cycle.salary, currency)} дотор</span>
                   )}
                 </div>
               </li>

@@ -1,5 +1,5 @@
-# Project rules
+# Төслийн дүрэм
 
-## Keep mobile, web, and desktop aligned
+## Гар утас, вэб, ширээний хэсгийг тохируулан байлгах
 
-Mobile, web, and desktop are connected platforms of the same application. Before changing any platform, assess the impact on the other two. If a change affects shared behavior, data, APIs, or user flows, make the corresponding changes to both other platforms as needed in the same task. Verify that all three platforms remain compatible and consistent before considering the work complete.
+Гар утас, вэб, ширээний компьютер нь ижил програм хангамжийн холбогдсон платформ юм. Аль нэг платформыг өөрчлөхөөс өмнө нөгөө хоёрт нөлөөлөх нөлөөллийг үнэлээрэй. Хэрэв өөрчлөлт нь хуваалцсан зан үйл, өгөгдөл, API эсвэл хэрэглэгчийн урсгалд нөлөөлөхгүй бол бусад хоёр платформд ижил ажилд шаардлагатай өөрчлөлтүүдийг хий. Ажлыг бүрэн гүйцэтгэсэн гэж үзэхийн өмнө гурван платформ нь нийцтэй, тогтвортой хэвээр байгааг шалгана уу.

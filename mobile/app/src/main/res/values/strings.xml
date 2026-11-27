@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">My Personal Space</string>
-    <string name="channel_expenses_name">New expenses</string>
-    <string name="channel_expenses_desc">New spend plus today, leftover, and overspend</string>
-    <string name="channel_listen_name">Live totals</string>
-    <string name="channel_listen_desc">Ongoing today / leftover / survival totals</string>
-    <string name="listen_title">My Personal Space</string>
-    <string name="listen_text">Waiting for the first snapshot</string>
-    <string name="notify_you_spent">You spent</string>
-    <string name="notify_daily_limit">Daily limit</string>
-    <string name="notify_can_spend">Can spend</string>
-    <string name="notify_remaining">Remaining</string>
-    <string name="notify_days_left">Days left</string>
-    <string name="notify_daily_limit_fmt">Daily limit %1$s</string>
+    <string name="app_name">Миний хувийн орон зай</string>
+    <string name="channel_expenses_name">Шинэ зарлага</string>
+    <string name="channel_expenses_desc">Шинэ зарлага, өнөөдрийн дүн, илүүдэл, хэтрэлт</string>
+    <string name="channel_listen_name">Шууд шинэчлэгдэх дүн</string>
+    <string name="channel_listen_desc">Өнөөдрийн зарлага, илүүдэл, үлдсэн төсвийн дүн</string>
+    <string name="listen_title">Миний хувийн орон зай</string>
+    <string name="listen_text">Эхний өгөгдлийг хүлээж байна</string>
+    <string name="notify_you_spent">Зарцуулсан</string>
+    <string name="notify_daily_limit">Өдрийн хязгаар</string>
+    <string name="notify_can_spend">Зарцуулж болох дүн</string>
+    <string name="notify_remaining">Үлдэгдэл</string>
+    <string name="notify_days_left">Үлдсэн хоног</string>
+    <string name="notify_daily_limit_fmt">Өдрийн хязгаар %1$s</string>
 </resources>
