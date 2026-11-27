@@ -4,13 +4,15 @@ import { calendarDuration, formatCalendarDuration } from "./calendar-countdown";
 export const RETIREMENT_ACCOUNT_ID = "retirement";
 export const RETIREMENT_AGE = 60;
 export const MAX_SAVINGS_AMOUNT = 1_000_000_000_000;
+export const MAX_SAVINGS_PRIORITY = 10;
+export const DEFAULT_SAVINGS_PRIORITY = 5;
 
 export type SavingsAccount = {
   id: string;
   name: string;
   targetAmount: number | null;
   openingBalance: number;
-  priority: "high" | "medium" | "low";
+  priority: number;
   targetDate: string | null;
   accountNumber: string;
   archived: boolean;
@@ -29,7 +31,7 @@ export type SavingsPlanAccount = {
   name: string;
   balance: number;
   remaining: number | null;
-  priority: SavingsAccount["priority"];
+  priority?: number;
   targetDate: string | null;
 };
 
@@ -123,6 +125,14 @@ export const isSavingsDate = (value: unknown): value is string =>
 const validId = (value: unknown): value is string =>
   typeof value === "string" && value.length > 0 && value.length <= 100;
 
+function parseSavingsPriority(value: unknown): number | undefined {
+  if (value === "low") return 1;
+  if (value === "medium") return DEFAULT_SAVINGS_PRIORITY;
+  if (value === "high") return MAX_SAVINGS_PRIORITY;
+  if (typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= MAX_SAVINGS_PRIORITY)
+    return value;
+}
+
 export function savingsPlanRetirementDeadline(
   plan: Pick<SavingsPlanRequest, "accounts" | "asOfDate">,
 ) {
@@ -176,9 +186,7 @@ export function normalizeSavingsGoals(raw: unknown): SavingsGoals {
           .map((a) => ({
             ...a,
             name: a.name.trim().slice(0, 80),
-            priority: ["high", "medium", "low"].includes(a.priority)
-              ? a.priority
-              : "medium",
+            priority: parseSavingsPriority(a.priority) ?? DEFAULT_SAVINGS_PRIORITY,
             targetDate: isSavingsDate(a.targetDate) ? a.targetDate : null,
             accountNumber:
               typeof a.accountNumber === "string"
@@ -212,17 +220,17 @@ export function normalizeSavingsGoals(raw: unknown): SavingsGoals {
         ]
       : [],
     plans: Array.isArray(data.plans)
-      ? data.plans.filter((p) => {
+      ? data.plans.flatMap((p) => {
           try {
-            validatePlanRequest(p);
-            validateSavingsAllocations(p, p);
+            const request = validatePlanRequest(p);
+            validateSavingsAllocations(p, request);
             return (
               validId(p.id) &&
               typeof p.createdAt === "string" &&
               Number.isFinite(Date.parse(p.createdAt))
-            );
+            ) ? [{ ...p, accounts: request.accounts }] : [];
           } catch {
-            return false;
+            return [];
           }
         })
       : [],
@@ -325,7 +333,7 @@ export function validatePlanRequest(raw: unknown): SavingsPlanRequest {
     new Set(data.accounts.map((a) => a?.id)).size !== data.accounts.length
   )
     throw new Error("Хадгаламжийн төлөвлөх систем нь таван хүртэлх дансыг дэмждэг.");
-  for (const a of data.accounts) {
+  const accounts = data.accounts.map((a): SavingsPlanAccount => {
     if (
       !a ||
       !validId(a.id) ||
@@ -334,11 +342,22 @@ export function validatePlanRequest(raw: unknown): SavingsPlanRequest {
       a.name.length > 80 ||
       !isSavingsAmount(a.balance) ||
       (a.remaining !== null && !isSavingsAmount(a.remaining)) ||
-      !["high", "medium", "low"].includes(a.priority) ||
       (a.targetDate !== null && !isSavingsDate(a.targetDate))
     )
       throw new Error("Хадгаламжийн дансныхаа мэдээллийг шалгана уу.");
-  }
+    const account = {
+      id: a.id,
+      name: a.name,
+      balance: a.balance,
+      remaining: a.remaining,
+      targetDate: a.targetDate,
+    };
+    if (a.id === RETIREMENT_ACCOUNT_ID) return account;
+    const priority = parseSavingsPriority(a.priority);
+    if (priority === undefined)
+      throw new Error("Хадгаламжийн ач холбогдлыг 1–10 хооронд сонгоно уу.");
+    return { ...account, priority };
+  });
   // Only aggregate planning fields reach the AI; account numbers and notes stay out.
   return {
     cycleId: data.cycleId,
@@ -350,14 +369,7 @@ export function validatePlanRequest(raw: unknown): SavingsPlanRequest {
     commitments: savingsMoney(data.commitments),
     livingCosts: savingsMoney(data.livingCosts),
     buffer: savingsMoney(data.buffer),
-    accounts: data.accounts.map((a) => ({
-      id: a.id,
-      name: a.name,
-      balance: a.balance,
-      remaining: a.remaining,
-      priority: a.priority,
-      targetDate: a.targetDate,
-    })),
+    accounts,
   };
 }
 

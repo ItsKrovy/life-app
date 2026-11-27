@@ -35,7 +35,7 @@ test("desktop savings writes and reviewed AI plans share the synced planner", as
   const savings = normalizePlannerSettings({ balance: 500_000 });
   const goal = {
     id: "gpu", name: "GPU", openingBalance: 100_000, targetAmount: 1_000_000,
-    priority: "medium" as const, targetDate: null, accountNumber: "private-account-number", archived: false,
+    priority: 8, targetDate: null, accountNumber: "private-account-number", archived: false,
   };
   savings.goals.accounts = [goal, { ...goal, id: "older", name: "Older goal", archived: true }];
   const head = (pathname: string, payload: unknown): Snapshot => ({
@@ -107,6 +107,8 @@ test("desktop savings writes and reviewed AI plans share the synced planner", as
   };
   const original = await suggest();
   assert.equal(writes.length, 2);
+  assert.equal(original.recommendation.accounts.find(({ id }: { id: string }) => id === goal.id)?.priority, 8);
+  assert.equal("priority" in original.recommendation.accounts.find(({ id }: { id: string }) => id === "retirement"), false);
   assert.doesNotMatch(requests[0]!, /private-account-number|Bank transfer/);
   const save = { action: "save-plan", operationId: crypto.randomUUID(), draft: original };
   assert.equal((await send({ ...save, draft: {

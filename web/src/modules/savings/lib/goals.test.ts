@@ -16,6 +16,7 @@ import {
   savingsAccountBalance,
   savingsPlanBudget,
   savingsPlanRetirementDeadline,
+  validatePlanRequest,
   type SavingsAccount,
   type SavingsPlanRequest,
 } from "./goals";
@@ -25,7 +26,7 @@ import { recommendSavings, savingsRecommendationRequest } from "./recommendation
 const account: SavingsAccount = {
   id: "gpu",
   name: "GPU",
-  priority: "medium",
+  priority: 5,
   openingBalance: 100_000,
   targetAmount: 900_000,
   targetDate: null,
@@ -68,6 +69,41 @@ function planInput(): SavingsPlanRequest {
   };
 }
 
+test("legacy priority labels migrate in both savings goals and saved plans", () => {
+  const accounts = ["low", "medium", "high", 7].map((priority, index) => ({
+    ...account, id: `goal-${index}`, priority,
+  }));
+  const plan = {
+    ...planInput(),
+    id: "saved-plan",
+    createdAt: now.toISOString(),
+    source: "ai",
+    summary: "Keep saving.",
+    accounts: [
+      { id: "retirement", name: "Retirement", balance: 42_000, remaining: null, targetDate: null, priority: "medium" },
+      ...accounts.map(({ id, name, priority }) => ({ id, name, priority, balance: 100_000, remaining: 800_000, targetDate: null })),
+    ],
+  };
+  const allocations = plan.accounts.map(({ id }) => ({ accountId: id, amount: 5_000, reason: "Build savings." }));
+  const { goals } = normalizePlannerSettings({ goals: { accounts, plans: [{ ...plan, allocations }] } });
+
+  assert.deepEqual(goals.accounts.map(({ priority }) => priority), [1, 5, 10, 7]);
+  const [saved] = goals.plans;
+  assert.equal(saved.id, plan.id);
+  assert.deepEqual(saved.allocations, allocations);
+  assert.equal("priority" in saved.accounts[0], false);
+  assert.deepEqual(saved.accounts.slice(1).map(({ priority }) => priority), [1, 5, 10, 7]);
+});
+
+test("plan priorities require whole numbers within the rating scale", () => {
+  const plan = planInput();
+  for (const priority of [0, 11, 4.5, "8", null]) {
+    assert.throws(() => validatePlanRequest({
+      ...plan, accounts: [{ ...plan.accounts[0], priority }],
+    }), /1–10/);
+  }
+});
+
 test("use the smaller of current cash and take-home pay, then protect obligations and buffer", () => {
   const input = planInput();
   assert.equal(savingsPlanBudget(input), 350_000);
@@ -95,7 +131,9 @@ test("request only planning aggregates from the existing AI service and reject u
       assert.equal(request.store, false);
       assert.equal(request.text.format.strict, true);
       assert.deepEqual(request.input.map((message: { role: string }) => message.role), ["developer", "user"]);
-      assert.equal(JSON.parse(request.input[1].content).cashAfterFixedCosts, 1_350_000);
+      const context = JSON.parse(request.input[1].content);
+      assert.equal(context.cashAfterFixedCosts, 1_350_000);
+      assert.equal(context.accounts[0].priority, 5);
       assert.doesNotMatch(request.input[1].content, /private-bank-number|accountNumber/);
       return Response.json({
         status: "completed",
@@ -200,6 +238,7 @@ test("fill the plan from saved finance records and use only the entered salary f
     const prompt = savingsRecommendationRequest(input, "English");
     const context = JSON.parse(prompt.input[1].content);
     assert.equal(context.accounts[0].targetDate, "2058-11-23");
+    assert.equal("priority" in context.accounts[0], false);
     assert.deepEqual(context.retirementDeadline, {
       age: 60,
       targetDate: "2058-11-23",
@@ -268,7 +307,7 @@ test("an older retirement planner loads, and concurrent account edits and transa
   const remote = {
     ...base,
     goals: recordSavingsTransaction(
-      { ...base.goals, accounts: [{ ...account, priority: "high" }] },
+      { ...base.goals, accounts: [{ ...account, priority: 8 }] },
       { ...deposit, id: "b" },
     ),
   };
@@ -281,7 +320,7 @@ test("an older retirement planner loads, and concurrent account edits and transa
   });
   const result = merged.goals.accounts[0];
   assert.equal(result.name, "Graphics card");
-  assert.equal(result.priority, "high");
+  assert.equal(result.priority, 8);
   assert.equal(
     savingsAccountBalance(result, merged.goals.transactions),
     140_000,

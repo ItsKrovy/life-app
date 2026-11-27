@@ -291,7 +291,6 @@ export function savingsPlanAccounts(
           name: goals.retirementName,
           balance: Math.max(0, settings.balance),
           remaining: null,
-          priority: "medium",
           targetDate: targetDateAtAge(settings.birthday, settings.targetRetirementAge),
         },
         ...accounts,

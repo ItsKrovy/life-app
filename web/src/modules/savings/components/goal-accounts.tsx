@@ -33,6 +33,8 @@ import type { PlannerState } from "../hooks/use-planner-state";
 import { targetDateAtAge } from "../lib/calendar-countdown";
 import { setPlannerSettings } from "../lib/planner-store";
 import {
+  DEFAULT_SAVINGS_PRIORITY,
+  MAX_SAVINGS_PRIORITY,
   isSavingsAmount,
   recordSavingsTransaction,
   savingsAccountBalance,
@@ -119,9 +121,7 @@ export function GoalAccounts({ state }: { state: PlannerState }) {
                 <div className="min-w-0">
                   <CardTitle className="break-words">{account.name}</CardTitle>
                   <p className="mt-1 text-sm text-muted-foreground">
-                    {account.priority[0].toUpperCase() +
-                      account.priority.slice(1)}{" "}
-                    тэргүүлэх байдал
+                    Ач холбогдол {account.priority}/{MAX_SAVINGS_PRIORITY}
                     {account.targetDate
                       ? ` · Зорилго ${account.targetDate}`
                       : " · Таны хурдтайгаар"}
@@ -320,8 +320,8 @@ function AccountEditor({
   );
   const [amount, setAmount] = useState("");
   const [opening, setOpening] = useState("0");
-  const [priority, setPriority] = useState<SavingsAccount["priority"]>(
-    account?.priority ?? "medium",
+  const [priority, setPriority] = useState(
+    account?.priority ?? DEFAULT_SAVINGS_PRIORITY,
   );
   const [targetDate, setTargetDate] = useState(account?.targetDate ?? "");
   const [number, setNumber] = useState(account?.accountNumber ?? "");
@@ -453,22 +453,25 @@ function AccountEditor({
               </div>
             )}
             <div className="space-y-2">
-              <Label htmlFor="goal-priority">Өргөдлөлт</Label>
+              <Label htmlFor="goal-priority">Ач холбогдол (1–10)</Label>
               <Select
-                value={priority}
-                onValueChange={(v) =>
-                  setPriority(v as SavingsAccount["priority"])
-                }
+                value={String(priority)}
+                onValueChange={(value) => setPriority(Number(value))}
               >
                 <SelectTrigger id="goal-priority" className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="high">Өндөр · хамгийн чухал</SelectItem>
-                  <SelectItem value="medium">
-                    Дундаж · тогтвортой хөгжил
-                  </SelectItem>
-                  <SelectItem value="low">Нутаг байх үед бага</SelectItem>
+                  {Array.from({ length: MAX_SAVINGS_PRIORITY }, (_, index) => {
+                    const level = index + 1;
+                    return (
+                      <SelectItem key={level} value={String(level)}>
+                        {level}
+                        {level === 1 && " · Хамгийн бага"}
+                        {level === MAX_SAVINGS_PRIORITY && " · Хамгийн чухал"}
+                      </SelectItem>
+                    );
+                  })}
                 </SelectContent>
               </Select>
             </div>

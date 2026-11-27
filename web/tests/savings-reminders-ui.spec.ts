@@ -73,6 +73,39 @@ async function savingsFixture(
   return () => cloud.settings;
 }
 
+test("savings goal importance can be set and edited on the 1–10 scale", async ({ page, context }) => {
+  const cloud = await savingsFixture(context);
+  await page.clock.install({ time: new Date("2026-11-01T04:00:00Z") });
+  await page.goto("/savings");
+  await expect(page.getByText("Таны үүлдрийн дансанд хадгалагдсан")).toBeVisible();
+
+  await page.getByRole("button", { name: "Хадгаламж нэмэх" }).click();
+  const dialog = page.getByRole("dialog");
+  const priority = dialog.getByRole("combobox", { name: "Ач холбогдол (1–10)" });
+  await dialog.getByLabel("Хадгаламжийн нэр").fill("New GPU");
+  await expect(priority).toHaveText("5");
+  await priority.press("Enter");
+  await expect(page.getByRole("option")).toHaveCount(10);
+  await page.getByRole("option", { name: "8", exact: true }).click();
+  await dialog.getByRole("button", { name: "Санах данс" }).click();
+  await expect(page.getByText(/Ач холбогдол 8\/10/)).toBeVisible();
+  await expect.poll(() => cloud().goals.accounts[0]?.priority).toBe(8);
+
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.getByRole("button", { name: "Гэрэлтэй горимд шилжих" }).tap();
+  await page.getByRole("button", { name: "Засах New GPU" }).tap();
+  await expect(priority).toHaveText("8");
+  await priority.tap();
+  await page.getByRole("option", { name: "10 · Хамгийн чухал" }).tap();
+  await dialog.getByRole("button", { name: "Санах данс" }).tap();
+  await expect.poll(() => cloud().goals.accounts[0]?.priority).toBe(10);
+
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await expect(page.getByText(/Ач холбогдол 10\/10/)).toBeVisible();
+  await expect(page.getByText(/Ач холбогдол \d+\/10/)).toHaveCount(1);
+});
+
 test("save the current cycle to the cloud and a future salary plan in the browser", async ({ page, context }) => {
   const requests: SavingsRecommendationInput[] = [];
   const cloud = await savingsFixture(context, 10, requests);
