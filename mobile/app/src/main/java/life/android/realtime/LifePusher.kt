@@ -10,6 +10,7 @@ import com.pusher.client.connection.ConnectionEventListener
 import com.pusher.client.connection.ConnectionState
 import com.pusher.client.connection.ConnectionStateChange
 import life.android.data.RealtimeConfig
+import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicReference
 
 class LifePusher(
@@ -19,6 +20,7 @@ class LifePusher(
     private val onError: (String) -> Unit,
     private val onDocumentChanged: (String) -> Unit,
     private val onSubscribed: () -> Unit,
+    private val onRelease: ((Int?) -> Unit)? = null,
 ) {
     private val current = AtomicReference<Pusher?>(null)
     private val main = Handler(Looper.getMainLooper())
@@ -92,6 +94,19 @@ class LifePusher(
                     }
                 }
             }, eventName, refreshName, "document-changed")
+            if (onRelease != null && channelName != updateChannel) {
+                pusher.subscribe(updateChannel, object : ChannelEventListener {
+                    override fun onSubscriptionSucceeded(channelName: String) {
+                        if (current.get() === pusher) onRelease.invoke(null)
+                    }
+
+                    override fun onEvent(event: PusherEvent) {
+                        if (current.get() !== pusher) return
+                        val version = runCatching { JSONObject(event.data).opt("versionCode") as? Int }.getOrNull()
+                        if (version != null) onRelease.invoke(version)
+                    }
+                }, "android-update-available")
+            }
         } catch (t: Throwable) {
             disconnect()
             emitError(t.message ?: "Pusher error")
@@ -102,6 +117,7 @@ class LifePusher(
     @Synchronized
     fun disconnect() {
         current.getAndSet(null)?.let { pusher ->
+            if (onRelease != null && boundChannel != updateChannel) runCatching { pusher.unsubscribe(updateChannel) }
             runCatching { pusher.unsubscribe(boundChannel ?: "spend") }
             runCatching { pusher.disconnect() }
         }
@@ -118,6 +134,8 @@ class LifePusher(
     }
 
     companion object {
+        private const val updateChannel = "android-updates"
+
         internal fun cleanToken(value: String?): String {
             var token = value?.trim().orEmpty()
             if (token.length >= 2) {

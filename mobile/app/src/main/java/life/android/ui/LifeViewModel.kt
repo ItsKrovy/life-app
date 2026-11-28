@@ -86,7 +86,10 @@ class LifeViewModel(private val container: AppContainer) : ViewModel() {
 
     fun refresh() = container.repository.refresh()
 
+    val updates = container.updates
+
     fun onResume() {
+        updates.check()
         restoreFastingStatus()
         container.repository.onResume()
         if (_tab.value == "korean") refreshKorean()

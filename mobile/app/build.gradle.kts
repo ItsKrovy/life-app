@@ -1,10 +1,7 @@
 import java.util.Properties
-import com.google.firebase.appdistribution.gradle.firebaseAppDistribution
 
 plugins {
     id("com.android.application")
-    id("com.google.gms.google-services")
-    id("com.google.firebase.appdistribution")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
@@ -65,13 +62,8 @@ android {
 
     flavorDimensions += "distribution"
     productFlavors {
-        create("firebase") {
+        create("direct") {
             dimension = "distribution"
-            firebaseAppDistribution {
-                artifactType = "APK"
-                providers.gradleProperty("firebaseAppId").orNull?.let { appId = it }
-                providers.gradleProperty("firebaseTesters").orNull?.let { testers = it }
-            }
         }
         create("play") {
             dimension = "distribution"
@@ -125,10 +117,6 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("com.pusher:pusher-java-client:2.4.4")
-
-    // Calls compile in every variant, but self-update code ships only in Firebase builds.
-    implementation("com.google.firebase:firebase-appdistribution-api:16.0.0-beta20")
-    add("firebaseImplementation", "com.google.firebase:firebase-appdistribution:16.0.0-beta20")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")

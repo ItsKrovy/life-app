@@ -44,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -65,6 +66,8 @@ import life.android.ui.components.Eyebrow
 import life.android.ui.components.LifeCard
 import life.android.ui.components.Muted
 import life.android.ui.theme.lifeColors
+import life.android.update.AppUpdates
+import life.android.update.UpdateStatus
 
 @Composable
 fun SettingsScreen(
@@ -372,9 +375,47 @@ fun SettingsScreen(
             )
             Text("Миний хувийн орон зай ${BuildConfig.VERSION_NAME}", color = colors.text, fontWeight = FontWeight.SemiBold)
             Muted("Life-ийн Android апп. Үндсэн валют ₮.")
+            if (vm.updates.enabled) AppUpdateControls(vm.updates)
             snapshot?.spend?.archives?.size?.let { Muted("Сервер дээр ${it} архивчилсан цикл${if (it == 1) "" else "s"}") }
         }
         Spacer(Modifier.height(28.dp))
+    }
+}
+
+@Composable
+private fun AppUpdateControls(updates: AppUpdates) {
+    val context = LocalContext.current
+    val update by updates.state.collectAsStateWithLifecycle()
+    val text = when (update.status) {
+        UpdateStatus.Idle -> null
+        UpdateStatus.Checking -> "Шинэчлэл шалгаж байна…"
+        UpdateStatus.Current -> "Хамгийн сүүлийн хувилбар суусан байна."
+        UpdateStatus.Permission -> "Шинэ хувилбар ${update.version} бэлэн байна."
+        UpdateStatus.Installing -> "${update.version} хувилбарыг суулгаж байна…"
+        UpdateStatus.Confirm -> "${update.version} хувилбарыг суулгахыг баталгаажуулна уу."
+        UpdateStatus.Ready -> "${update.version} хувилбар суулгахад бэлэн байна."
+        UpdateStatus.Failed -> "Шинэчлэл амжилтгүй боллоо. Дахин оролдоно уу."
+    }
+    Spacer(Modifier.height(8.dp))
+    text?.let { Muted(it) }
+    when {
+        update.status == UpdateStatus.Confirm -> {
+            OutlinedButton(onClick = {
+                updates.confirmationIntent()?.let(context::startActivity)
+            }) { Text("Суулгах") }
+        }
+        !updates.canInstall() -> {
+            Muted("Автомат шинэчлэлд Life-д апп суулгах зөвшөөрөл өгнө үү.")
+            OutlinedButton(onClick = { context.startActivity(updates.permissionIntent()) }) {
+                Text("Суулгах зөвшөөрөл өгөх")
+            }
+        }
+        else -> {
+            OutlinedButton(
+                onClick = { updates.check(userRequested = true) },
+                enabled = update.status != UpdateStatus.Checking && update.status != UpdateStatus.Installing,
+            ) { Text(if (update.status == UpdateStatus.Ready) "Суулгах" else "Шинэчлэл шалгах") }
+        }
     }
 }
 

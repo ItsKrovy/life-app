@@ -47,7 +47,7 @@ npx playwright test tests/movies-ui.spec.ts
 
 ```sh
 cd mobile
-./gradlew :app:compileFirebaseDebugKotlin :app:testFirebaseDebugUnitTest
+./gradlew :app:compileDirectDebugKotlin :app:testDirectDebugUnitTest
 ```
 
 Амьд TMDB хүсэлтэд таны үнэмлэх шаардлагатай. Автомат каталогийн туршилтууд нь тоног төхөөрөмжийг ашигладаг.

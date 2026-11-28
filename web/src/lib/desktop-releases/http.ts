@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { notifyAndroidRelease } from "@/lib/android-releases";
 import { ensureSchema, getSql } from "@/lib/db/client";
 import { triggerPusher } from "@/lib/pusher";
 import {
@@ -25,24 +26,29 @@ function reply(status: number, error: string) {
   return Response.json({ error }, { status, headers });
 }
 
-export async function notifyDesktopRelease(request: Request) {
+export async function notifyRelease(request: Request) {
   const secret = process.env.RELEASE_WEBHOOK_SECRET?.trim();
-  const publicKey = process.env.DESKTOP_RELEASE_PUBLIC_KEY?.trim();
-  if (!secret || secret.length < 32 || !publicKey) return reply(503, "Desktop release notifications are unavailable.");
+  if (!secret || secret.length < 32) return reply(503, "Release notifications are unavailable.");
 
-  let input: { version: string; runId: string };
+  let input;
   try {
     const body = await authenticateReleaseRequest(request, secret);
     if (!body) return reply(401, "Invalid or expired release signature.");
     input = JSON.parse(body.toString("utf8"));
-    if (typeof input?.version !== "string" || !versionPattern.test(input.version) ||
-        typeof input.runId !== "string" || !/^\d{1,24}$/.test(input.runId)) {
-      return reply(400, "Invalid release version or run ID.");
-    }
   } catch {
     return reply(400, "Invalid release request body.");
   }
+  if (typeof input?.runId !== "string" || !/^\d{1,24}$/.test(input.runId))
+    return reply(400, "Invalid release run ID.");
+  if (input.platform === "android") return notifyAndroidRelease(input.runId, input.versionCode);
+  if (input.platform !== undefined || typeof input.version !== "string" || !versionPattern.test(input.version))
+    return reply(400, "Invalid desktop release version.");
+  return notifyDesktopRelease(input);
+}
 
+async function notifyDesktopRelease(input: { version: string; runId: string }) {
+  const publicKey = process.env.DESKTOP_RELEASE_PUBLIC_KEY?.trim();
+  if (!publicKey) return reply(503, "Desktop release notifications are unavailable.");
   try {
     const release = await fetchDesktopRelease(publicKey);
     if (!release) return reply(503, "The release manifest is unavailable.");

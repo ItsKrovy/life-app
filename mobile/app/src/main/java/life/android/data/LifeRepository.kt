@@ -40,6 +40,7 @@ class LifeRepository(
     private val onFastingSnapshot: (life.android.fasting.FastingSnapshot?) -> Unit = {},
     private val onCredentialsCleared: () -> Unit = {},
     private val onDocumentRefresh: suspend (Set<String>?) -> Unit = {},
+    private val onRelease: (Int?) -> Unit = {},
 ) {
     private val scope = CoroutineScope(SupervisorJob() + io)
     private val main = Handler(Looper.getMainLooper())
@@ -82,6 +83,7 @@ class LifeRepository(
             }
         },
         onSubscribed = { documentSync.reconnect() },
+        onRelease = onRelease.takeIf { life.android.BuildConfig.FLAVOR == "direct" && !life.android.BuildConfig.DEBUG },
         onState = { connected ->
             pusherConnected = connected
             val current = _state.value

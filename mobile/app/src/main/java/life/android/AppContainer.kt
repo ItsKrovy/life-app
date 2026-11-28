@@ -13,6 +13,7 @@ import life.android.notify.ExpenseNotifier
 
 class AppContainer(context: Context) {
     val app = context.applicationContext
+    val updates = life.android.update.AppUpdates(app)
     val secrets = SecretStore(app)
     val prefs = PrefsStore(app)
     val cache = SnapshotCache(app)
@@ -40,6 +41,7 @@ class AppContainer(context: Context) {
         steamReminders = steamReminders,
         smsSubmitter = smsSubmitter,
         onCredentialsCleared = { korean.clear(); movies.clear(); fasting.clear(); desktop.clear() },
+        onRelease = updates::onRelease,
         onDocumentRefresh = { paths ->
             if (desktop.state.value.loaded && (paths == null || "desktop/data.json" in paths)) desktop.refresh()
             if (korean.state.value.loaded && (paths == null || "korean/data.json" in paths)) korean.refresh()

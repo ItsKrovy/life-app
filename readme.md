@@ -37,11 +37,11 @@ Android код өөрчлөгдөх бүрд APK-г дахин бүтээнэ. J
 
 ```bash
 cd mobile
-./gradlew :app:testFirebaseDebugUnitTest
-./gradlew :app:assembleFirebaseRelease
+./gradlew :app:testDirectDebugUnitTest
+./gradlew :app:assembleDirectRelease
 ```
 
-Firebase хувилбарын APK нь `mobile/app/build/outputs/apk/firebase/release/` дотор гарна. Шинэчлэлийг өмнөх суулгац дээр суулгахын тулд ижил release түлхүүрээр гарын үсэг зурна. `keystore.properties` болон түлхүүрийн файлыг Git-д оруулахгүй. [Android-ийн дэлгэрэнгүй заавар](mobile/README.md)
+R2-д түгээх APK нь `mobile/app/build/outputs/apk/direct/release/` дотор гарна. Шинэчлэлийг өмнөх суулгац дээр суулгахын тулд ижил release түлхүүрээр гарын үсэг зурна. `keystore.properties` болон түлхүүрийн файлыг Git-д оруулахгүй. [Android-ийн дэлгэрэнгүй заавар](mobile/README.md)
 
 Android апп `GET /api/kotlin` дуудахдаа `x-mobile-secret` ашигладаг. Вэбийн нэвтрэх cookie хэрэглэхгүй. `x-timezone` толгойд төхөөрөмжийн IANA бүсийг илгээнэ. Жишээ нь `Asia/Ulaanbaatar`. Өгөгдлийн хувилбар `1`. Pusher-ийн `spend` сувгийн `expense-added` үйл явдал шинэ зарлагыг шууд мэдээлнэ.
 

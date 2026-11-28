@@ -1,4 +1,5 @@
-name: Distribute Android APK
+# Keep this workflow path so GitHub preserves the run numbers used by installed APKs.
+name: Release Life for Android
 
 on:
   workflow_dispatch:
@@ -12,20 +13,25 @@ on:
       - master
     paths:
       - "mobile/**"
+      - "shared/fasting/**"
+      - ".github/workflows/android-firebase-distribution.yml"
 
 permissions:
   contents: write
 
 concurrency:
+  # Serialize the cutover with any older Firebase release still running.
   group: android-firebase-distribution
   cancel-in-progress: false
 
 jobs:
-  build-and-distribute:
-    runs-on: ubuntu-latest
+  release:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      FIREBASE_TESTERS: ${{ secrets.FIREBASE_TESTERS }}
+      AWS_REQUEST_CHECKSUM_CALCULATION: WHEN_REQUIRED
+      AWS_RESPONSE_CHECKSUM_VALIDATION: WHEN_REQUIRED
 
     steps:
       - name: Check out repository
@@ -37,36 +43,35 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "21"
           cache: gradle
           cache-dependency-path: mobile/**/*.gradle*
 
-      - name: Validate configuration
+      - name: Plan the next Android release
+        id: plan
         env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID }}
-          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          MANUAL_VERSION_NAME: ${{ inputs.version_name }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.DESKTOP_R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.DESKTOP_R2_SECRET_ACCESS_KEY }}
         run: |
-          test -n "$ANDROID_KEYSTORE_BASE64" || { echo "Missing ANDROID_KEYSTORE_BASE64 secret"; exit 1; }
-          test -n "$ANDROID_STORE_PASSWORD" || { echo "Missing ANDROID_STORE_PASSWORD secret"; exit 1; }
-          test -n "$ANDROID_KEY_ALIAS" || { echo "Missing ANDROID_KEY_ALIAS secret"; exit 1; }
-          test -n "$ANDROID_KEY_PASSWORD" || { echo "Missing ANDROID_KEY_PASSWORD secret"; exit 1; }
-          test -n "$FIREBASE_APP_ID" || { echo "Missing FIREBASE_APP_ID secret"; exit 1; }
-          test -n "$FIREBASE_SERVICE_ACCOUNT_JSON" || { echo "Missing FIREBASE_SERVICE_ACCOUNT_JSON secret"; exit 1; }
-          test -n "$FIREBASE_TESTERS" || { echo "Missing FIREBASE_TESTERS repository variable"; exit 1; }
+          git fetch --tags origin
+          python3 mobile/scripts/release.py plan
 
-      - name: Prepare signing and Firebase credentials
+      - name: Prepare the existing Android signing key
+        if: steps.plan.outputs.action == 'publish'
         working-directory: mobile
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
         run: |
+          test -n "$ANDROID_KEYSTORE_BASE64" || { echo "Missing ANDROID_KEYSTORE_BASE64 secret"; exit 1; }
+          test -n "$ANDROID_STORE_PASSWORD" || { echo "Missing ANDROID_STORE_PASSWORD secret"; exit 1; }
+          test -n "$ANDROID_KEY_ALIAS" || { echo "Missing ANDROID_KEY_ALIAS secret"; exit 1; }
+          test -n "$ANDROID_KEY_PASSWORD" || { echo "Missing ANDROID_KEY_PASSWORD secret"; exit 1; }
+          umask 077
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > release.keystore
           {
             printf 'storeFile=release.keystore\n'
@@ -74,55 +79,53 @@ jobs:
             printf 'keyAlias=%s\n' "$ANDROID_KEY_ALIAS"
             printf 'keyPassword=%s\n' "$ANDROID_KEY_PASSWORD"
           } > keystore.properties
-          printf '%s' "$FIREBASE_SERVICE_ACCOUNT_JSON" > firebase-service-account.json
-
-      - name: Choose version
-        id: version
-        env:
-          MANUAL_VERSION_NAME: ${{ inputs.version_name }}
-        run: |
-          git fetch --tags origin
-          python3 mobile/scripts/next-version.py
 
       - name: Test and build signed APK
+        if: steps.plan.outputs.action == 'publish'
         working-directory: mobile
         env:
-          VERSION_CODE: ${{ steps.version.outputs.code }}
-          VERSION_NAME: ${{ steps.version.outputs.name }}
-        run: >-
-          ./gradlew
-          :app:testFirebaseDebugUnitTest
-          :app:assembleFirebaseRelease
-          -PversionCode="$VERSION_CODE"
-          -PversionName="$VERSION_NAME"
-
-      - name: Upload APK to Firebase App Distribution
-        working-directory: mobile
-        env:
-          FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID }}
-          GOOGLE_APPLICATION_CREDENTIALS: ${{ github.workspace }}/mobile/firebase-service-account.json
-          VERSION_CODE: ${{ steps.version.outputs.code }}
-          VERSION_NAME: ${{ steps.version.outputs.name }}
-        run: >-
-          ./gradlew
-          :app:appDistributionUploadFirebaseRelease
-          -PversionCode="$VERSION_CODE"
-          -PversionName="$VERSION_NAME"
-          -PfirebaseAppId="$FIREBASE_APP_ID"
-          -PfirebaseTesters="$FIREBASE_TESTERS"
-
-      - name: Record distributed version
-        env:
-          VERSION_NAME: ${{ steps.version.outputs.name }}
+          VERSION_CODE: ${{ steps.plan.outputs.code }}
+          VERSION_NAME: ${{ steps.plan.outputs.name }}
         run: |
-          git tag "android-v$VERSION_NAME" "$GITHUB_SHA"
-          git push origin "refs/tags/android-v$VERSION_NAME"
-          printf 'Distributed Android **%s**\n' "$VERSION_NAME" >> "$GITHUB_STEP_SUMMARY"
+          ./gradlew :app:testDirectDebugUnitTest :app:assembleDirectRelease \
+            -PversionCode="$VERSION_CODE" -PversionName="$VERSION_NAME"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify app/build/outputs/apk/direct/release/app-direct-release.apk
+
+      - name: Publish the APK and promote the verified R2 manifest
+        if: steps.plan.outputs.action == 'publish'
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.DESKTOP_R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.DESKTOP_R2_SECRET_ACCESS_KEY }}
+        run: python3 mobile/scripts/release.py publish mobile/app/build/outputs/apk/direct/release/app-direct-release.apk
+
+      - name: Record published version
+        if: steps.plan.outputs.action != 'skip'
+        env:
+          VERSION_NAME: ${{ steps.plan.outputs.name }}
+        run: |
+          tag="android-v$VERSION_NAME"
+          if git show-ref --verify --quiet "refs/tags/$tag"; then
+            test "$(git rev-parse "$tag^{commit}")" = "$GITHUB_SHA"
+          else
+            git tag "$tag" "$GITHUB_SHA"
+            git push origin "refs/tags/$tag"
+          fi
 
       - name: Save APK as workflow artifact
+        if: steps.plan.outputs.action == 'publish'
         uses: actions/upload-artifact@v4
         with:
-          name: life-${{ steps.version.outputs.name }}-${{ steps.version.outputs.code }}
-          path: mobile/app/build/outputs/apk/firebase/release/app-firebase-release.apk
+          name: life-${{ steps.plan.outputs.name }}-${{ steps.plan.outputs.code }}
+          path: mobile/app/build/outputs/apk/direct/release/app-direct-release.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Announce the release on Pusher
+        if: steps.plan.outputs.action != 'skip'
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.DESKTOP_R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.DESKTOP_R2_SECRET_ACCESS_KEY }}
+          RELEASE_WEBHOOK_SECRET: ${{ secrets.RELEASE_WEBHOOK_SECRET }}
+        run: python3 mobile/scripts/release.py notify

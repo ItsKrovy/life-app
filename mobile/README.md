@@ -44,17 +44,17 @@ keytool -genkeypair -v \
 ```bash
 export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
 export ANDROID_HOME=/home/adiya/Android/Sdk
-./gradlew :app:assembleFirebaseRelease
+./gradlew :app:assembleDirectRelease
 ```
 
-APK: `app/build/outputs/apk/firebase/release/app-firebase-release.apk`
+APK: `app/build/outputs/apk/direct/release/app-direct-release.apk`
 
 Эхлээд debug build (`life.android` нь Android Debug cert-ээр гарын үсэг зурсан)-ийг устгаарай. Android нь гарын үсэг зурах янз бүрийн түлхүүрээр шинэчлэгдэхгүй.
 
 ## Android Студиод нээлттэй
 
 1. Энэ хавтасыг нээх (`mobile`).
-2. Gradle-ийг синхронжуулъя (JDK 17, Android SDK 35).
+2. Gradle-ийг синхронжуулна (JDK 21, Android SDK 36).
 3. `app` конфигурацийг төхөөрөмж эсвэл эмулятор дээр ажиллуулаарай.
 
 Эсвэл командны шугамаас:
@@ -62,11 +62,11 @@ APK: `app/build/outputs/apk/firebase/release/app-firebase-release.apk`
 ```bash
 export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
 export ANDROID_HOME=/home/adiya/Android/Sdk
-./gradlew :app:assembleFirebaseRelease
-./gradlew :app:testFirebaseDebugUnitTest
+./gradlew :app:assembleDirectRelease
+./gradlew :app:testDirectDebugUnitTest
 ```
 
-`firebase` хувилбар нь Firebase App Distribution-ийн аппликейшний шинэчлэгчийг багтаасан. `play` хувилбар нь өөрөө шинэчлэлийн хэрэгжилтийг санаатайгаар эс тооцдог бөгөөд Google Play-ийн ирээдүйн аль ч хувилбарт ашиглах хувилбар юм.
+`direct` release нь R2-оос APK татаж шинэчилнэ. Google Play-д зориулсан `play` хувилбар Play Store-оор шинэчлэгдэнэ.
 
 ## Google Play-ийн ачаалал
 
@@ -83,17 +83,17 @@ cd mobile
 
 ## GitHub утасны шинэчлэлтүүд
 
-The `Distribute Android APK` workflow runs on pushes to `master` that change
-`mobile/**`, or manually. Web-only and coordinator-only changes do not run it.
-It increments the highest `android-vMAJOR.MINOR.PATCH` tag's patch version
-(for example, `2.0.6` → `2.0.7`) and records a new tag after Firebase upload
-succeeds. Failed uploads do not advance the visible version. Manual version
-overrides must be greater than the latest tag. Tag pushes do not trigger builds.
-It assigns every CI build an increasing Android `versionCode`, signs the
-APK with the existing release key, uploads it to Firebase App Distribution, and
-saves a copy as a GitHub Actions artifact.
+`Release Life for Android` нь `mobile/**`, `shared/fasting/**` эсвэл ажлын урсгалын файл өөрчлөгдөж `master` салбарт ороход автоматаар ажиллана. **Actions → Release Life for Android → Run workflow** хэсгээс гараар ажиллуулж, хүсвэл өмнөхөөс өндөр хувилбар (жишээ нь `2.1.0`) оруулж болно.
 
-GitHub-д тестний имэйл хаягуудыг холимоггоор хуваасан `FIREBASE_TESTERS` нэртэй хадгаламжийн нууцыг нэмнэ. Ажлын урсгал нь хадгаламжийн тохируулалтад бичигдсэн гарын үсэг зурах болон Firebase нууцыг ашигладаг. Сурталчлахын тулд **Үйл ажиллагааг нээж → Android APK тараах → Ажлын урсгалыг ажиллуулаарай** бөгөөд `2.1.0` гэх мэт харагдах хувилбарыг сонголтгүйгээр оруулна уу.
+Ажлын урсгал одоогийн Android түлхүүрээр `life.android` APK-д гарын үсэг зурж, Windows-той ижил `software-releases` R2 bucket-ийн `android/` замд байршуулна. APK нийтэд татагдаж, SHA-256 таарч байгааг шалгасны дараа [шинэчлэлийн бүртгэл](https://download.glpzghoo.space/android/latest.json)-ийг шинэчилж, `android-v…` Git tag үүсгэнэ. Дараа нь одоо байгаа Vercel webhook `android-updates` сувагт `android-update-available` мэдэгдэл дамжуулна.
+
+### Firebase-ээс шилжих
+
+1. Эхний R2 хувилбар нийтлэгдсэний дараа **Actions** доторх амжилттай ажилласан release-ийн **Summary** хэсгээс APK-г утсандаа татаж суулгана. Одоогийн Firebase аппыг устгах шаардлагагүй. Ижил түлхүүртэй APK өмнөх суулгацыг өгөгдөлтэй нь шинэчилнэ.
+2. Life-ийг нээгээд **Тохиргоо → Тухай → Суулгах зөвшөөрөл өгөх** товчоор тухайн утсанд Life-д апп суулгах зөвшөөрлийг нэг удаа олгоно.
+3. Life холбогдсон үедээ шинэ хувилбарын дохиог шууд хүлээн авна. Нээх, буцаж орох эсвэл Pusher дахин холбогдох үед алдсан хувилбарыг шалгана. Android 12 ба түүнээс дээш хувилбарт Life аппыг ашиглаж дуусмагц автоматаар суулгахыг хүснэ. Android зөвшөөрөл асуувал **Тохиргоо → Тухай → Суулгах** товчийг ашиглана.
+
+GitHub Actions нь одоо байгаа Android гарын үсгийн нууц, `CLOUDFLARE_ACCOUNT_ID`, `DESKTOP_R2_ACCESS_KEY_ID`, `DESKTOP_R2_SECRET_ACCESS_KEY` болон `RELEASE_WEBHOOK_SECRET`-ийг ашиглана. Vercel дээр ижил webhook нууц болон одоо байгаа Pusher тохиргоо хэрэгтэй. Pusher алхам алдаа өгсөн бол тухайн ажлын урсгалыг дахин ажиллуулна. R2-д бүртгэгдсэн APK-г дахин бүтээхгүйгээр дохиог дахин илгээнэ.
 
 ## Анхны нээлт
 
@@ -162,7 +162,7 @@ Deploy the matching web API before the Android build, then refresh the app to sy
 - Төхөөрөмж асах, апп шинэчлэгдэх, цаг эсвэл цагийн бүс солигдох, яг цагт сэрүүлэг өгөх эрх олгох үед хуваарийг сэргээнэ.
 - Төлбөрийн хэмжээ бол тооцоо; вэб төвд төлсөн төлбөрийг арилгасны дараа тэмдэглэж үзээрэй. Төлбөрийн төлбөрийг бүртгэх нь Spend гүйлгээг автоматаар нэмдэггүй тул банк-SMS-ийн давтагдалтай зардлаас зайлсхийх болно.
 
-Үнэлгээ: `./gradlew :app:testFirebaseDebugUnitTest :app:assembleFirebaseRelease`. Тоног төхөөрөмжийн түвшний сэрэмжлүүлгийн хүргэлт нь Android мэдэгдлийн тохиргоо, яг сэрэмжлүүлгийн хандалт, мөн аппликейшнийг хүчээр зогсоохгүй байхаас хамаарна.
+Үнэлгээ: `./gradlew :app:testDirectDebugUnitTest :app:assembleDirectRelease`. Тоног төхөөрөмжийн түвшний сэрэмжлүүлгийн хүргэлт нь Android мэдэгдлийн тохиргоо, яг сэрэмжлүүлгийн хандалт, мөн аппликейшнийг хүчээр зогсоохгүй байхаас хамаарна.
 
 Билл карт нь серверийн сүүлийн амжилттай FX шинэчлэлтийн байдлыг ашиглан хөрвүүлсэн хэмжээний дээр нэг хуучирсан валютын ханшийн анхааруулга харуулдаг. Энэхүү хэрэглэгчийн интерфейсийн өөрчлөлтийг хүлээн авахын тулд дахин бүтээн байгуулагдсан APK хувилбарыг суулгана уу.
 
