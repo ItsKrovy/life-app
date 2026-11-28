@@ -39,6 +39,9 @@ internal class ReleaseFeed {
     private val client = OkHttpClient.Builder()
         .followRedirects(false)
         .callTimeout(2, TimeUnit.MINUTES)
+        .addInterceptor { chain ->
+            chain.proceed(chain.request().newBuilder().header("User-Agent", "Life-Android/1.0").build())
+        }
         .build()
 
     fun latest(): AndroidRelease? {

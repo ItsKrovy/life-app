@@ -21,6 +21,7 @@ WEBHOOK = "https://glpzghoo.vercel.app/api/releases/notify"
 VERSION = r"(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,3})"
 APK_LIMIT = 100_000_000
 CODE_LIMIT = 2_100_000_000
+USER_AGENT = "Life-Android-Release/1.0"
 
 
 class NoRedirects(HTTPRedirectHandler):
@@ -134,7 +135,9 @@ def retry(operation, attempts=6):
 
 def verify_public(key, size, sha256):
     def check():
-        request = Request(f"{ORIGIN}{key}?verify={uuid4()}", headers={"Cache-Control": "no-cache"})
+        request = Request(f"{ORIGIN}{key}?verify={uuid4()}", headers={
+            "Cache-Control": "no-cache", "User-Agent": USER_AGENT,
+        })
         with http.open(request, timeout=30) as response:
             digest = hashlib.sha256()
             remaining = size
@@ -205,7 +208,7 @@ def notify(directory, run):
         signature = hmac.digest(secret, timestamp.encode() + b"." + body, "sha256").hex()
         request = Request(WEBHOOK, method="POST", data=body, headers={
             "Content-Type": "application/json", "X-Life-Release-Timestamp": timestamp,
-            "X-Life-Release-Signature": signature,
+            "X-Life-Release-Signature": signature, "User-Agent": USER_AGENT,
         })
         with http.open(request, timeout=25) as response:
             result = json.loads(response.read(4096))
