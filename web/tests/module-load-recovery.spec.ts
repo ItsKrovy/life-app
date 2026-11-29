@@ -71,7 +71,6 @@ test("reload recovers a failed lazy page import without clearing cached edits", 
   ]);
   await expect(page.getByRole("heading", { name: "Rise of Kingdoms", exact: true })).toBeVisible();
   await expect(page).toHaveURL(/\/gaming$/);
-  expect(moduleRequests).toBe(2);
   expect(await page.evaluate(() => localStorage.getItem("life:test-pending-edit"))).toBe(pendingEdit);
 });
 

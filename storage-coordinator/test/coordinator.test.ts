@@ -219,7 +219,7 @@ it("accepts one salary lock, protects it from later changes, and retries its not
   expect(accepted.payload).toEqual(winner.payload);
   expect((await s.commit(winner)).snapshot).toEqual(accepted);
   for (const entries of [[draft], [], [{ ...(winner.payload as { data: { entries: typeof locked[] } }).data.entries[0], month: "2026-12" }]]) {
-    await expect(Promise.resolve(s.commit(salary(accepted, entries)))).rejects.toThrow("Locked salary entries cannot be changed");
+    await expect(Promise.resolve(s.commit(salary(accepted, entries)))).rejects.toThrow("Бүртгэгдсэн цалингийн тэмдэглэлийг өөрчлөх боломжгүй.");
   }
   await expect(Promise.resolve(s.commit({ ...salary(accepted, []), deleted: true, payload: null }))).rejects.toThrow("Salary logs cannot be deleted");
 
@@ -420,9 +420,9 @@ it("fasting validates the entire document and refuses to remove historical tombs
   data=applyFastingAction(data,{action:"delete",id:"session-one"},at);
   const first=(await s.commit({...request(null,{data,updatedAt:data.updatedAt}),pathname:"fasting/data.json",source:"ui"})).snapshot;
   const expected={generation:first.generation,revision:first.revision};
-  await expect(Promise.resolve(s.commit({...request(first,{data:emptyFasting()}),expected,pathname:"fasting/data.json",source:"ui"}))).rejects.toThrow("tombstones");
+  await expect(Promise.resolve(s.commit({...request(first,{data:emptyFasting()}),expected,pathname:"fasting/data.json",source:"ui"}))).rejects.toThrow("Устгасан бүртгэлийн тэмдэглэгээг хадгална уу.");
   const bad=structuredClone(data);bad.sessions[0].plannedDurationSeconds=0;
-  await expect(Promise.resolve(s.commit({...request(first,{data:bad}),expected,pathname:"fasting/data.json",source:"ui"}))).rejects.toThrow("positive duration");
+  await expect(Promise.resolve(s.commit({...request(first,{data:bad}),expected,pathname:"fasting/data.json",source:"ui"}))).rejects.toThrow("эерэг хугацаа эсвэл Марафон сонгоно уу.");
   await expect(Promise.resolve(s.commit({...request(first,null),expected,deleted:true,pathname:"fasting/data.json",source:"ui"}))).rejects.toThrow("individual sessions");
   expect((await s.read()).snapshot?.revision).toBe(1);
 });

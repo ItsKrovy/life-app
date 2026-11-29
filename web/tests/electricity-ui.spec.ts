@@ -44,7 +44,7 @@ test("link electricity SMS and preserve an arriving balance when saving an open 
   await expect(page.getByText("Awaiting electricity bill · using estimated amount", { exact: true })).toBeVisible();
   expect(cloud.bills[0].electricityAccountCode).toBe("2162264");
   await page.getByRole("button", { name: "Засах Electricity", exact: true }).click();
-  await page.getByLabel("Санамж бичиг (зөвчлөх боломжгүй)").fill("Edited while SMS arrives");
+  await page.getByLabel("Санамж бичиг (зөвчлөх боломжгүй)", { exact: true }).fill("Edited while SMS arrives");
   cloud = applyElectricityBalance(cloud, { accountCode: "2162264", balance: 6932 }, new Date("2026-10-17T02:00:00Z")).data;
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
   await expect(page.getByText("Outstanding balance from SMS · checked 2026-10-17", { exact: true })).toBeAttached();
