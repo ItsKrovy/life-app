@@ -53,7 +53,7 @@ test("Playground calendar shows exact bank snapshots, carries quiet days, and re
   await expect(snapshot).toContainText("113,000.82");
   await expect(snapshot).toContainText("Урьдчилан авчрах");
   await expect(snapshot).toContainText("2026.10.26 дээр 12:00");
-  await expect(calendar.getByRole("button", { name: /^Wednesday, October 28, 2026/ })).toBeDisabled();
+  await expect(calendar.getByRole("button", { name: /^2026\.10\.28, лхагва гараг/ })).toBeDisabled();
   await expect(calendar.getByRole("button", { name: "Дараа сар", exact: true })).toBeDisabled();
   await calendar.getByRole("button", { name: /^2026\.10\.26, даваа гараг/ }).click();
   await expect(snapshot).toContainText("Өдрийн сүүлчийн банкны тайлан");
@@ -65,7 +65,7 @@ test("Playground calendar shows exact bank snapshots, carries quiet days, and re
   await expect(snapshot).toContainText("Урьдчилан авчрах");
   await calendar.getByRole("button", { name: "Өмнөх сар", exact: true }).click();
   await expect(calendar.getByRole("heading", { name: "2026 оны 9-р сар" })).toBeVisible();
-  await expect(snapshot).toContainText("No recorded bank balance for this date");
+  await expect(snapshot).toContainText("Энэ өдрийн хувьд банкны үлдэгдэл бүртгэгдээгүй.");
   await calendar.getByRole("button", { name: "Өнөөдөр", exact: true }).click();
   await expect(calendar.getByRole("button", { name: /^2026\.10\.27, мягмар гараг/ })).toHaveAttribute("aria-pressed", "true");
   receive("2026-10-27", "debited", 1000, 112_000.82);

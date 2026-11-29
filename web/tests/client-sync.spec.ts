@@ -4,8 +4,10 @@ import { fromJSON, toCrossJSON } from "seroval";
 import { defaultSchedule } from "../src/modules/status/lib/schedule";
 import { createDefaultAppData, type AppData } from "../src/modules/spend/types";
 import type { SaveContext } from "../src/lib/coordinator-client";
+import { emptyFasting } from "../src/modules/fasting/lib/types";
+import { createDefaultSettings } from "../src/modules/savings/lib/defaults";
 
-test("open, reload, manual refresh, and quarter-hours sync; edits and navigation stay idle", async ({ context, page }) => {
+test("open, reload, resume, and manual retry refresh without polling or echoing remote reads", async ({ context, page }) => {
   await context.addCookies([{ name: "life_session", value: createHash("sha256")
     .update("mnt-session-v1:fixture-password").digest("hex"), url: "http://127.0.0.1:3102", httpOnly: true }]);
   let schedule = { ...defaultSchedule(), enabled: true, updatedAt: "2026-10-05T00:00:00Z" };
@@ -64,40 +66,34 @@ test("open, reload, manual refresh, and quarter-hours sync; edits and navigation
   previousChecks = checks;
   const previousReads = reads;
   schedule = { ...schedule, enabled: true, updatedAt: "2026-10-05T02:00:00Z" };
-  await page.evaluate(() => {
-    window.dispatchEvent(new Event("focus"));
-    window.dispatchEvent(new Event("online"));
-    window.dispatchEvent(new Event("document-changed"));
-  });
-  await page.clock.runFor(30_000);
+  await page.clock.fastForward(15 * 60_000);
   expect(checks).toBe(previousChecks);
   expect(reads).toBe(previousReads);
-  await expect(enabled).not.toBeChecked();
-  await badge.click();
+  expect(writes).toBe(0);
+
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
   await expect(enabled).toBeChecked();
+  expect(reads).toBeGreaterThan(previousReads);
+  expect(checks).toBe(previousChecks);
+  expect(writes).toBe(0);
+
+  schedule = { ...schedule, enabled: false, updatedAt: "2026-10-05T03:00:00Z" };
+  await badge.click();
+  await expect(enabled).not.toBeChecked();
   await expect.poll(() => checks).toBeGreaterThan(previousChecks);
+  expect(writes).toBe(0);
 
   previousChecks = checks;
-  await enabled.uncheck();
+  await enabled.check();
   await page.getByRole("button", { name: "Хуваарь хадгалах", exact: true }).click();
-  await page.clock.runFor(30_000);
-  expect(writes).toBe(0);
-  expect(checks).toBe(previousChecks);
-  await badge.click();
   await expect.poll(() => writes).toBe(1);
   await expect(page.getByText("Хуваарийг синк хийлээ", { exact: true })).toBeVisible();
-
-  previousChecks = checks;
-  await page.getByRole("link", { name: "Нүүр", exact: true }).first().click();
-  await page.clock.runFor(30_000);
+  expect(schedule.enabled).toBe(true);
+  await page.getByRole("link", { name: "Life-ийн нүүр", exact: true }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await page.clock.fastForward(15 * 60_000);
   expect(checks).toBe(previousChecks);
-  const untilQuarter = await page.evaluate(() => 15 * 60_000 - Date.now() % (15 * 60_000));
-  await page.clock.fastForward(untilQuarter);
-  await expect.poll(() => checks).toBeGreaterThan(previousChecks);
-  previousChecks = checks;
-  await page.clock.runFor(30_000);
-  expect(checks).toBe(previousChecks);
-
+  expect(writes).toBe(1);
 });
 
 test("a cached 3600 expense survives failed saves and retries with Supabase online", async ({ context, page }) => {
@@ -118,6 +114,10 @@ test("a cached 3600 expense survives failed saves and retries with Supabase onli
     item && typeof item === "object" && !Array.isArray(item)
       ? Object.fromEntries(Object.keys(item).sort().reverse().map(key => [key, item[key]]))
       : item));
+  const planner = {
+    updatedAt: base.budget.updatedAt,
+    settings: { ...createDefaultSettings(), reminderStartMonth: "2026-10" },
+  };
   let cloud = reorder(base);
   let revision = 20;
   let acceptWrites = false;
@@ -125,20 +125,30 @@ test("a cached 3600 expense survives failed saves and retries with Supabase onli
   await page.route("**/_serverFn/**", async route => {
     const url = new URL(route.request().url());
     const name = Buffer.from(url.pathname.split("/").pop()!, "base64url").toString();
-    if (!name.includes("/lib/blob.functions")) { await route.continue(); return; }
+    if (!name.includes("/lib/blob.functions") && !name.includes("fetchFasting")) {
+      await route.continue();
+      return;
+    }
     const payload = route.request().postData() ?? url.searchParams.get("payload");
     const request = payload ? fromJSON(JSON.parse(payload)) as {
       data: { pathname?: string; value: AppData; context: SaveContext }
     } : null;
     const version = { generation: "fixture-generation", revision };
     let result: unknown;
-    if (name.includes("getStorageStatus")) result = {
+    if (name.includes("fetchFasting")) result = {
+      ok: true,
+      data: emptyFasting(),
+      version: { generation: "fasting-fixture", revision: 1 },
+      serverTime: new Date().toISOString(),
+      catalogVersion: 2,
+    };
+    else if (name.includes("getStorageStatus")) result = {
       blob: { configured: true, connected: false },
       supabase: { configured: true, connected: true },
       coordinator: { configured: true, connected: true },
     };
     else if (name.includes("getBlobStatus")) result = { configured: true, connected: true };
-    else if (name.includes("loadPlannerStateFromBlob")) result = { ok: true, envelope: null };
+    else if (name.includes("loadPlannerStateFromBlob")) result = { ok: true, envelope: planner };
     else if (name.includes("loadJsonBlob")) result = { ok: true, version,
       envelope: request?.data.pathname === "spend/data.json" ? { data: cloud, updatedAt: cloud.updatedAt } : null };
     else if (name.includes("saveJsonBlob") && request?.data.pathname === "spend/data.json") {
@@ -157,7 +167,7 @@ test("a cached 3600 expense survives failed saves and retries with Supabase onli
   });
   await page.goto("/spend/expenses");
   await expect(page.locator(".sync-badge")).toHaveText("Синк алдаатай");
-  await expect(page.locator(".sync-badge")).toHaveAttribute("title", /Өөрчлөлт энэ төхөөрөмжид хадгалагдсан/);
+  await expect(page.locator(".sync-badge")).toHaveAttribute("title", /Storage unavailable/);
   await expect(page.locator(".v2-tools .sync-badge")).toBeVisible();
   await expect(page.getByText("Recovery fixture", { exact: true })).toBeVisible();
   expect(cloud.expenses).toHaveLength(0);

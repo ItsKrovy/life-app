@@ -74,8 +74,8 @@ test("a temporary bill discount saves, reloads, expires on the next cycle, and s
   await expect.poll(() => cloud.bills[0].nextDue).toBe("2026-12-09");
   expect(cloud.bills[0].amount).toBe(50000);
   expect(cloud.payments[0].amount).toBe(35000);
-  await expect(page.locator("article").filter({ hasText: "Internet" })).toContainText("original price restored");
-  await page.getByRole("tab", { name: /Төлөлтийн түүх/ }).click();
+  await expect(page.locator("article").filter({ hasText: "Internet" })).toContainText("анхны үнийг сэргээсэн");
+  await page.getByRole("tab", { name: /Төлбөрийн түүх/ }).click();
   await page.getByRole("button", { name: "Төлбөрийг буцаах Internet хүлээсэн 2026-11-09" }).click();
   await page.clock.runFor(1500);
   await expect.poll(() => cloud.bills[0].nextDue).toBe("2026-11-09");
