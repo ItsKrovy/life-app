@@ -152,11 +152,13 @@ class BillReminderTest {
             required = 200000.0,
             funded = 150000.0,
             shortfall = 50000.0,
+            drawn = 10000.0,
         )
         val line = BillCopy.reservedFundLine(advice.copy(reservedFund = fund))!!
-        assertTrue(line.contains("₮200,000 шаардлагатай"))
+        assertTrue(line.startsWith("Нөөцөлсөн сан: ₮200,000 нөөцлөх шаардлагатай"))
         assertTrue(line.contains("₮150,000 нөөцөлсөн"))
         assertTrue(line.contains("₮50,000 дутуу"))
+        assertTrue(line.contains("₮10,000 сангаас татсан"))
         assertNull(BillCopy.reservedFundLine(advice))
         assertTrue(BillCopy.reservedFundLine(advice.copy(reservedFund = ReservedFund()))!!.contains("төсвийн мөчлөг эхлүүлнэ"))
     }

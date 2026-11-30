@@ -215,7 +215,7 @@ export function ExpenseList({
                     · {format(parseISO(e.date), "yyyy.MM.dd")}
                     {e.bank && <>
                       {' · '}<time dateTime={e.bank.occurredAt}>{bankTime.format(new Date(e.bank.occurredAt))}</time>
-                      <span className="expense-refund-receipt">Банкны үлдэгдэл дараа: {formatMoney(e.bank.balance, currency, { precise: true })}</span>
+                      <span className="expense-refund-receipt">Тухай үеийн үлдэгдэл: {formatMoney(e.bank.balance, currency, { precise: true })}</span>
                     </>}
                     {refunded && e.refundAmount != null && (
                       <span className="expense-refund-receipt">хүлээн авсан {formatMoney(e.refundAmount, currency)} · тэнцвэрт нэмсэн</span>

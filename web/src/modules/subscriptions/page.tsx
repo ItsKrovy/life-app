@@ -154,23 +154,23 @@ export function SubscriptionsPage() {
         {storage.error ? ` · ${storage.error}` : ""}
       </p>
       {isLoading && <p className="text-xs text-muted-foreground" role="status">Төлбөрийн тооцоо…</p>}
-      <section className={panel} aria-label="Хадгаламжийн сан болон хуулийн төсвийн үүргийн товч мэдээлэл">
-        <p className="life-eyebrow">Хадгаламжийн сан</p>
+      <section className={panel} aria-label="Нөөцөлсөн сан ба бусад төлбөрийн тойм">
+        <p className="life-eyebrow">Нөөцөлсөн сан</p>
         <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-          <div><p className="text-xs text-muted-foreground">Одоо ч хэвээр байна</p><p className="mt-1 font-semibold">{coverage?.reservedFund.required == null ? "—" : formatMNT(coverage.reservedFund.required)}</p></div>
-          <div><p className="text-xs text-muted-foreground">Энэ циклийг зурсан</p><p className="mt-1 font-semibold">{coverage?.reservedFund.drawn == null ? "—" : formatMNT(coverage.reservedFund.drawn)}</p></div>
-          <div><p className="text-xs text-muted-foreground">Хомсдол</p><p className="mt-1 font-semibold">{coverage?.reservedFund.shortfall == null ? "—" : formatMNT(coverage.reservedFund.shortfall)}</p></div>
-          <div><p className="text-xs text-muted-foreground">Төслийн үүрэг хүлээлт</p><p className="mt-1 font-semibold">{coverage?.markedTotal == null ? "—" : formatMNT(coverage.markedTotal)}</p></div>
-          <div><p className="text-xs text-muted-foreground">Зорилго гарсны дараа зарцуулах боломжтой</p><p className="mt-1 font-semibold">{coverage?.spendableAfterBills == null ? "—" : formatMNT(coverage.spendableAfterBills)}</p></div>
+          <div><p className="text-xs text-muted-foreground">Нөөцлөх шаардлагатай дүн</p><p className="mt-1 font-semibold">{coverage?.reservedFund.required == null ? "—" : formatMNT(coverage.reservedFund.required)}</p></div>
+          <div><p className="text-xs text-muted-foreground">Энэ мөчлөгт сангаас татсан дүн</p><p className="mt-1 font-semibold">{coverage?.reservedFund.drawn == null ? "—" : formatMNT(coverage.reservedFund.drawn)}</p></div>
+          <div><p className="text-xs text-muted-foreground">Дутуу дүн</p><p className="mt-1 font-semibold">{coverage?.reservedFund.shortfall == null ? "—" : formatMNT(coverage.reservedFund.shortfall)}</p></div>
+          <div><p className="text-xs text-muted-foreground">Тооцоонд орсон бусад төлбөр</p><p className="mt-1 font-semibold">{coverage?.markedTotal == null ? "—" : formatMNT(coverage.markedTotal)}</p></div>
+          <div><p className="text-xs text-muted-foreground">Төлбөрүүдийг хасвал зарцуулж болох дүн</p><p className="mt-1 font-semibold">{coverage?.spendableAfterBills == null ? "—" : formatMNT(coverage.spendableAfterBills)}</p></div>
         </div>
         <p className="mt-3 text-xs text-muted-foreground">
           {coverage?.reservedFund.status === "no_cycle"
-            ? "Төлбөрт санхүүгийн мөчлөгийг эхлүүлнэ. Дараа нь шаардлагатай төлбөрүүдийг санг татах хүртэл энэ тэнцвэрээс гаргадаггүй."
+            ? "Зарлагын хэсэгт төсвийн мөчлөг эхлүүлнэ үү. Зайлшгүй төлбөрийн мөнгийг үлдэгдлээс нөөцөлж, төлөх үед сангаас татна."
             : coverage?.reservedFund.status === "incomplete"
-              ? "Ядаж нэг чухал хуулийн төсөл MNT үнэлгээгүй тул хадгалалт бүрэн биш байна."
+              ? "Зарим зайлшгүй төлбөрийн төгрөгөөр тооцсон дүн тодорхойгүй тул сангийн тооцоо дутуу байна."
               : coverage?.reservedFund.cycleStart && coverage.reservedFund.cycleEnd
-                ? `${coverage.reservedFund.occurrenceCount} төлбөргүй үндсэн тохиолдол${coverage.reservedFund.occurrenceCount === 1 ? "" : "s"} үргэлжилсэн ${coverage.reservedFund.cycleEnd}. Цалин санг татаж, зарцуулалтын хязгаараас гадуур үлддэг. Төсвийн үүрэг даалгавар нь бусад төслүүдийг хянадаг.`
-                : "Өнөөгийн санхүүгийн циклийг ачаалал…"}
+                ? `${coverage.reservedFund.cycleEnd} хүртэл төлөх ${coverage.reservedFund.occurrenceCount} зайлшгүй төлбөрийн мөнгийг нөөцөлсөн. Эдгээр төлбөрийг сангаас төлөх бөгөөд өдрийн зарлагын хязгаарт тооцохгүй. Бусад төлбөрийг тусад нь тооцно.`
+                : "Одоогийн төсвийн мөчлөгийг ачаалж байна…"}
         </p>
       </section>
       <section
@@ -295,7 +295,7 @@ export function SubscriptionsPage() {
                       <h3 className="break-words font-medium">{bill.name}</h3>
                       <p className="mt-1 text-xs text-muted-foreground">
                         {billCategoryLabels[bill.category]} · {billFrequencyLabels[bill.frequency]}
-                        {bill.essential ? " · Амин чухал" : ""}
+                        {bill.essential ? " · Зайлшгүй төлбөр" : ""}
                         {bill.autopay ? " · Авто төлбөр" : ""}
                       </p>
                       {bill.notes && (
@@ -344,14 +344,14 @@ export function SubscriptionsPage() {
                         size="sm"
                         variant={marked ? "secondary" : "outline"}
                         disabled={bill.paused || nextCycle || heldInFund || autoCovered}
-                        aria-label={`${heldInFund ? "Хадгаламжийн санд хадгалагдсан" : autoCovered ? "Үлдсэнээс автоматаар бүрдэнэ" : marked ? "Үлдсэн зүйлээс бүрдсэн" : "Үлдсэнээс бүрхүүл"}: ${bill.name}, учир ${bill.nextDue}, ${marked ? "шалгасан" : "хяналтгүй"}`}
+                        aria-label={`${heldInFund ? "Нөөцөлсөн санд багтсан" : autoCovered ? "Үлдсэнээс автоматаар бүрдэнэ" : marked ? "Үлдсэн зүйлээс бүрдсэн" : "Үлдсэнээс бүрхүүл"}: ${bill.name}, төлөх огноо ${bill.nextDue}, ${marked ? "тэмдэглэсэн" : "тэмдэглээгүй"}`}
                         aria-pressed={marked}
                         title={bill.paused
                           ? "Энэ төслийг хамрахын тулд тэмдэглэхээс өмнө үргэлжлүүлээрэй."
                           : nextCycle
                             ? "Энэ хуулийн төсөл нь дараагийн циклд хамаарах бөгөөд одоогийн циклээс хамрагдах боломжгүй юм."
                             : heldInFund
-                            ? "Энэхүү чухал хуулийн төсөл нь Хадгаламжийн санд аль хэдийн хадгалагдаж байгаа тул үүрэг хүлээлтүүд үүнийг дахин хянахгүй."
+                            ? "Энэ зайлшгүй төлбөр Нөөцөлсөн санд багтсан тул бусад төлбөрийн дүнд дахин тооцохгүй."
                             : autoCovered
                             ? `Урьдчилсан төлбөрүүд ${AUTO_COVER_HORIZON_DAYS} өдрүүдийг автоматаар хамруулна.`
                             : undefined}
@@ -365,7 +365,7 @@ export function SubscriptionsPage() {
                         }))}
                       >
                         {heldInFund
-                          ? `Хадгаламжийн санд хадгалагдаж байна · ${displayEstimate(billAmount(bill))}`
+                          ? `Нөөцөлсөн санд багтсан · ${displayEstimate(billAmount(bill))}`
                           : autoCovered
                           ? `Автоматаар бүрхсэн · ${displayEstimate(billAmount(bill))}`
                           : marked
@@ -531,9 +531,9 @@ export function SubscriptionsPage() {
         <DialogContent>
           <DialogTitle>Төлбөр тооцоо</DialogTitle>
           <DialogDescription>
-            {payment?.name} · дундуур {payment?.nextDue}.{" "}
+            {payment?.name} · төлөх огноо {payment?.nextDue}.{" "}
             {payment?.essential
-              ? "Энэ нь нөөцлөсөн санг татах болно. Шалтгаан нь таны өдөр тутмын зарцуулалтын хязгаараас гадуур үлдэнэ."
+              ? "Төлбөрийн дүнг Нөөцөлсөн сангаас татна. Энэ дүнг өдрийн зарлагын хязгаарт тооцохгүй."
               : "Нэг мөчлөгийн төлөлт бүртгэнэ. Төлсөн дүн зарлагын хязгаарт орно."}
           </DialogDescription>
           {payment && (

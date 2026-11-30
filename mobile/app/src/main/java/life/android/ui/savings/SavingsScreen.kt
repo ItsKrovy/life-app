@@ -132,13 +132,13 @@ fun SavingsScreen(
                 }
                 TwoCol {
                     StatTile(
-                        "Сарын хугацаа",
+                        "Сар бүр нэмэх дүн",
                         Money.format(savings.monthlyContribution, currency),
                         modifier = Modifier.weight(1f),
                     )
                     StatTile(
                         "Хугацаа",
-                        if (savings.termMonths > 0) "${savings.termMonths} mo" else "—",
+                        if (savings.termMonths > 0) "${savings.termMonths} сар" else "—",
                         modifier = Modifier.weight(1f),
                         hint = savings.termStartDate?.let { "${formatDay(it)} эхлэв" },
                     )

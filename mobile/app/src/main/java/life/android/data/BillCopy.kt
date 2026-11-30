@@ -62,17 +62,17 @@ object BillCopy {
     fun reservedFundLine(advice: BillAdvice?): String? {
         val fund = advice?.reservedFund ?: return null
         return when (fund.status) {
-            "no_cycle" -> "Төлбөрийн нөөцийг тооцохын тулд төсвийн мөчлөг эхлүүлнэ үү."
-            "incomplete" -> "Валютын ханш байхгүй тул төлбөрийн нөөцийн тооцоо дутуу байна."
+            "no_cycle" -> "Нөөцөлсөн санг тооцохын тулд төсвийн мөчлөг эхлүүлнэ үү."
+            "incomplete" -> "Валютын ханш байхгүй тул Нөөцөлсөн сангийн тооцоо дутуу байна."
             else -> {
-                val required = fund.required ?: return "Төлбөрийн нөөцийн тооцоо алга."
+                val required = fund.required ?: return "Нөөцөлсөн сангийн тооцоо алга."
                 val funded = fund.funded
                 val shortfall = fund.shortfall
                 buildString {
-                    append("Төлбөрийн нөөц: ${Money.format(required, "MNT")} шаардлагатай")
+                    append("Нөөцөлсөн сан: ${Money.format(required, "MNT")} нөөцлөх шаардлагатай")
                     if (funded != null) append(" · ${Money.format(funded, "MNT")} нөөцөлсөн")
                     if (shortfall != null) append(" · ${Money.format(shortfall, "MNT")} дутуу")
-                    if (fund.drawn != null) append(" · ${Money.format(fund.drawn, "MNT")} ашигласан")
+                    if (fund.drawn != null) append(" · ${Money.format(fund.drawn, "MNT")} сангаас татсан")
                 }
             }
         }

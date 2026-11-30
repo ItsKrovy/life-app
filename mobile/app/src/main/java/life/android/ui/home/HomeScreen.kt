@@ -138,7 +138,7 @@ fun HomeScreen(
                     val term = savings.termMonths > 0
                     Muted(
                         if (term) {
-                            "${Money.format(savings.monthlyContribution, currency)} / mo · ${life.android.data.Money.rate(savings.effectiveRate)} · ${savings.termMonths}-сарын хугацаа"
+                            "${Money.format(savings.monthlyContribution, currency)} / сар · ${life.android.data.Money.rate(savings.effectiveRate)} · ${savings.termMonths}-сарын хадгаламж"
                         } else {
                             "+${Money.format(savings.dailyInterest, currency)} өнөөдөр · ${Money.rate(savings.effectiveRate)}"
                         },
