@@ -30,9 +30,9 @@ export function SubscriptionsWidget() {
       </p>
       <p className="text-xs text-muted-foreground">
         {reserved?.required != null
-          ? `Хадгаламжийн сан: ${formatMNT(reserved.required)} барьсан${(reserved.drawn ?? 0) > 0 ? ` · ${formatMNT(reserved.drawn ?? 0)} зурсан` : ""}. `
+          ? `Нөөцөлсөн сан: ${formatMNT(reserved.required)} нөөцлөх шаардлагатай${(reserved.drawn ?? 0) > 0 ? ` · ${formatMNT(reserved.drawn ?? 0)} сангаас татсан` : ""}. `
           : reserved?.status === "no_cycle"
-            ? "Хадгаламжийн сан санхүүгийн тойрогтой эхэлдэг. "
+            ? "Нөөцөлсөн санг төсвийн мөчлөг эхэлмэгц тооцно. "
             : ""}
         {next
           ? `Дараагийн төлөгдөөгүй төлбөр: ${next.name} · ${next.nextDue}${period ? ` · бүрэлдэхүүн ${formatPeriod(period.start, period.end)}` : ""}`

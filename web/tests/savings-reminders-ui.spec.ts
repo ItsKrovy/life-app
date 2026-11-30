@@ -83,13 +83,28 @@ test("savings goal importance can be set and edited on the 1–10 scale", async 
   const dialog = page.getByRole("dialog");
   const priority = dialog.getByRole("combobox", { name: "Ач холбогдол (1–10)" });
   await dialog.getByLabel("Хадгаламжийн нэр").fill("New GPU");
+  await dialog.getByLabel("Зорилтот дүн (₮, заавал биш)").fill("100000");
   await expect(priority).toHaveText("5");
   await priority.press("Enter");
   await expect(page.getByRole("option")).toHaveCount(10);
   await page.getByRole("option", { name: "8", exact: true }).click();
-  await dialog.getByRole("button", { name: "Санах данс" }).click();
-  await expect(page.getByText(/Ач холбогдол 8\/10/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Данс хадгалах" }).click();
+  await expect(page.getByText("Ач холбогдол 8/10 · яваандаа")).toBeVisible();
   await expect.poll(() => cloud().goals.accounts[0]?.priority).toBe(8);
+  await expect(page.getByText("Зорилго 100,000.00 ₮")).toBeVisible();
+
+  await page.getByRole("button", { name: "Орлого бүртгэл", exact: true }).click();
+  await expect(dialog.getByRole("heading", { name: "Орлого бүртгэл · New GPU" })).toBeVisible();
+  await dialog.getByLabel("Дүн (₮)").fill("20000");
+  await dialog.getByRole("button", { name: "Гүйлгээ бүртгэх" }).click();
+  await expect.poll(() => cloud().goals.transactions[0]?.amount).toBe(20_000);
+
+  await page.getByRole("button", { name: "Зарлага", exact: true }).click();
+  await expect(dialog.getByRole("heading", { name: "Зарлага бүртгэх · New GPU" })).toBeVisible();
+  await dialog.getByLabel("Дүн (₮)").fill("5000");
+  await dialog.getByRole("button", { name: "Гүйлгээ бүртгэх" }).click();
+  await expect(page.getByText("Зорилгод хүрэхэд 85,000.00 ₮ дутуу")).toBeVisible();
+  await expect.poll(() => cloud().goals.transactions[1]?.amount).toBe(-5_000);
 
   await page.setViewportSize({ width: 320, height: 844 });
   await page.getByRole("button", { name: "Гэрэлтэй горимд шилжих" }).tap();
@@ -97,7 +112,7 @@ test("savings goal importance can be set and edited on the 1–10 scale", async 
   await expect(priority).toHaveText("8");
   await priority.tap();
   await page.getByRole("option", { name: "10 · Хамгийн чухал" }).tap();
-  await dialog.getByRole("button", { name: "Санах данс" }).tap();
+  await dialog.getByRole("button", { name: "Данс хадгалах" }).tap();
   await expect.poll(() => cloud().goals.accounts[0]?.priority).toBe(10);
 
   await page.evaluate(() => localStorage.clear());
@@ -126,15 +141,15 @@ test("save the current cycle to the cloud and a future salary plan in the browse
   await page.getByRole("button", { name: "Хадгаламж нэмэх" }).click();
   const account = page.getByRole("dialog");
   await account.getByLabel("Хадгаламжийн нэр").fill("New GPU");
-  await account.getByLabel("Target amount").fill("900000");
-  await account.getByLabel("Already хадгалсан").fill("100000");
+  await account.getByLabel("Зорилтот дүн (₮, заавал биш)").fill("900000");
+  await account.getByLabel("Өмнө нь хадгалсан (MNT)").fill("100000");
   await account.getByLabel("Банкны дансны дугаар (зөвхөн сонголттой)").fill("05034123456");
-  await account.getByRole("button", { name: "Санах данс" }).click();
-  await expect(page.getByRole("progressbar", { name: "New GPU дэвшил" })).toHaveAttribute("aria-valuenow", "11");
+  await account.getByRole("button", { name: "Данс хадгалах" }).click();
+  await expect(page.getByRole("progressbar", { name: "New GPU зорилгын ахиц" })).toHaveAttribute("aria-valuenow", "11");
   await expect.poll(() => cloud().goals.accounts[0]?.name).toBe("New GPU");
   await page.getByRole("button", { name: "Хадгаламж нэмэх" }).click();
   await account.getByLabel("Хадгаламжийн нэр").fill("PlayStation");
-  await account.getByRole("button", { name: "Санах данс" }).click();
+  await account.getByRole("button", { name: "Данс хадгалах" }).click();
   await expect.poll(() => cloud().goals.accounts.find(row => row.name === "PlayStation")?.targetAmount).toBeNull();
 
   await page.goto("/spend/settings");
@@ -241,10 +256,10 @@ test("save the current cycle to the cloud and a future salary plan in the browse
   await expect(savedCycle.getByRole("heading", { name: "200,000 ₮ санал болгосон шилжүүлэлтээр" })).toBeVisible();
   await page.getByRole("link", { name: "Нээх Хадгаламж", exact: true }).click();
   await page.locator('[data-slot="card"]').filter({ has: page.getByText("Шинэ GPU", { exact: true }) })
-    .getByRole("button", { name: "Бүртгэлийн хадгаламж" }).click();
+    .getByRole("button", { name: "Орлого бүртгэл" }).click();
   await page.getByRole("dialog").getByLabel("Дүн").fill("175000");
-  await page.getByRole("button", { name: "Бүртгэлийн шилжүүлэлт" }).click();
-  await expect(page.getByRole("progressbar", { name: "New GPU дэвшил" })).toHaveAttribute("aria-valuenow", "31");
+  await page.getByRole("button", { name: "Гүйлгээ бүртгэх" }).click();
+  await expect(page.getByRole("progressbar", { name: "New GPU зорилгын ахиц" })).toHaveAttribute("aria-valuenow", "31");
   await expect.poll(() => cloud().goals.transactions[0]?.amount).toBe(175_000);
   await page.goto("/savings/plan");
   await expect(page).toHaveURL(/\/ai\/savings$/);

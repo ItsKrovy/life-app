@@ -22,7 +22,7 @@ export function SavingsWidget() {
         {formatMNT(settings.balance)}
       </p>
       <p className="text-xs text-muted-foreground">
-        {settings.monthlyRate.toFixed(2)}% / сар · {settings.termMonths}-сарын нэгдэл
+        {settings.monthlyRate.toFixed(2)}% / сар · {settings.termMonths}-сарын хадгаламж
       </p>
       {settings.accountNumber.trim() ? (
         <CopyAccountNumber

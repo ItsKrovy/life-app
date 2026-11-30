@@ -60,7 +60,7 @@ test('transactions show both directions once, filter income, refresh from docume
   await expect(page.getByRole('heading', { name: 'Гүйлгээ', exact: true, level: 1 })).toBeVisible()
   const list = page.locator('.expense-list').first()
   await expect(list.locator('.expense-item')).toHaveCount(3)
-  await expect(list).toContainText('Bank balance дараа')
+  await expect(list).toContainText('Тухай үеийн үлдэгдэл')
   await expect(list.locator('.expense-item').filter({ hasText: 'CASH BACK' })).toHaveCount(1)
   await page.getByLabel('Гүйлгээний ангилал').first().selectOption('income')
   await expect(list.locator('.expense-item')).toHaveCount(2)

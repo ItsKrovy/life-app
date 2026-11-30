@@ -210,19 +210,19 @@ export function DashboardPage() {
             : "good",
     },
     {
-      label: "Хадгаламжийн сан",
+      label: "Нөөцөлсөн сан",
       value:
         bills.reservedFund.required === null
           ? "—"
           : formatMoney(bills.reservedFund.required, currency),
       detail:
         bills.reservedFund.status === "no_cycle"
-          ? "Энэ тэнцвэрээс зайлшгүй шаардлагатай төлбөрүүдийг гаргахын тулд санхүүгийн цикл эхлүүлнэ."
+          ? "Зайлшгүй төлбөрийн мөнгийг үлдэгдлээс нөөцлөхийн тулд төсвийн мөчлөг эхлүүлнэ үү."
           : bills.reservedFund.status === "incomplete"
-            ? "Зарим чухал төлбөрийн тооцоо байхгүй тул хадгаламж бүрэн биш байна."
+            ? "Зарим зайлшгүй төлбөрийн дүн тодорхойгүй тул сангийн тооцоо дутуу байна."
             : bills.reservedFund.funded === null
-              ? "Хадгаламжийн хэсгийг хэр их санхүүжүүлж байгааг харахын тулд MNT-ийн идэвхтэй тэнцлийг тохируулах."
-              : `${formatMoney(bills.reservedFund.funded, currency)} тэнцвэрээс нь хэвээр байна${(bills.reservedFund.drawn ?? 0) > 0 ? ` · ${formatMoney(bills.reservedFund.drawn ?? 0, currency)} drawn` : ""}${(bills.reservedFund.shortfall ?? 0) > 0 ? ` · ${formatMoney(bills.reservedFund.shortfall ?? 0, currency)} short` : ""}.`,
+              ? "Нөөцөлсөн дүнг тооцохын тулд энэ мөчлөгийн төгрөгийн үлдэгдлийг оруулна уу."
+              : `${formatMoney(bills.reservedFund.funded, currency)} үлдэгдлээс нөөцөлсөн${(bills.reservedFund.drawn ?? 0) > 0 ? ` · ${formatMoney(bills.reservedFund.drawn ?? 0, currency)} сангаас татсан` : ""}${(bills.reservedFund.shortfall ?? 0) > 0 ? ` · ${formatMoney(bills.reservedFund.shortfall ?? 0, currency)} дутуу` : ""}.`,
       icon: CalendarClock,
       tone:
         (bills.reservedFund.shortfall ?? 0) > 0

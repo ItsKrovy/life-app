@@ -91,7 +91,7 @@ export function BillSpendCard({ advice }: { advice: BillAdvice }) {
           <CalendarClock className="h-4.5 w-4.5" />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="life-eyebrow">Төлбөрийн нөөц</p>
+          <p className="life-eyebrow">Нөөцөлсөн сан</p>
           <h2 className="mt-1 font-semibold">{first ? "Тэмдэглэсэн төлбөрүүд" : "Бусад төлбөр байхгүй"}</h2>
         </div>
         <Link to="/$module" params={{ module: "subscriptions" }} className="inline-flex items-center gap-1 text-sm font-medium text-accent-foreground">
@@ -131,12 +131,12 @@ export function BillSpendCard({ advice }: { advice: BillAdvice }) {
       {!first && <p className="mt-3 text-sm text-muted-foreground">{guidance}</p>}
       {advice.reservedFund.required != null && (
         <p className="mt-3 text-xs text-muted-foreground">
-          Төлбөрийн нөөц: {formatMoney(advice.reservedFund.required, "MNT")} хэвээр байна{advice.reservedFund.funded === null
-            ? " · санхүүжилт байхгүй."
-            : ` · ${formatMoney(advice.reservedFund.funded, "MNT")} үлдэгдлээс нөөцөлсөн${(advice.reservedFund.drawn ?? 0) > 0 ? ` · ${formatMoney(advice.reservedFund.drawn ?? 0, "MNT")} ашигласан` : ""} · ${formatMoney(advice.reservedFund.shortfall ?? 0, "MNT")} дутуу.`}
+          Нөөцөлсөн сан: {formatMoney(advice.reservedFund.required, "MNT")} нөөцлөх шаардлагатай{advice.reservedFund.funded === null
+            ? " · нөөцөлсөн дүн тодорхойгүй."
+            : ` · ${formatMoney(advice.reservedFund.funded, "MNT")} үлдэгдлээс нөөцөлсөн${(advice.reservedFund.drawn ?? 0) > 0 ? ` · ${formatMoney(advice.reservedFund.drawn ?? 0, "MNT")} сангаас татсан` : ""} · ${formatMoney(advice.reservedFund.shortfall ?? 0, "MNT")} дутуу.`}
         </p>
       )}
-      <p className="mt-3 text-xs text-muted-foreground">Зайлшгүй төлбөрийг нөөцөөс төлөх бөгөөд өдрийн зарлагын хязгаарт тооцохгүй. Тэмдэглэсэн бусад төлбөр зарлагын хязгаарт орно.</p>
+      <p className="mt-3 text-xs text-muted-foreground">Зайлшгүй төлбөрийг Нөөцөлсөн сангаас төлөх бөгөөд өдрийн зарлагын хязгаарт тооцохгүй. Тэмдэглэсэн бусад төлбөр зарлагын хязгаарт орно.</p>
     </section>
   );
 }

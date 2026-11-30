@@ -148,11 +148,11 @@ function RetirementPlanner({
 
       <p className="pb-6 text-center text-[11px] text-muted-foreground">
         {state.settings.monthlyRate > 0
-          ? `${state.settings.productName} · ${state.settings.termMonths}-сарын хугацаа · ${state.settings.monthlyRate}% / мо нэгдэл`
+          ? `${state.settings.productName} · ${state.settings.termMonths}-сарын хадгаламж · сарын ${state.settings.monthlyRate}%-ийн нийлмэл хүү`
           : state.settings.termMonths > 0
-            ? `${state.settings.productName} · ${state.settings.termMonths}-сарын хугацаа · хугацааны хүү`
-            : "Өдөр тутмын нэгдмэл · сар бүр олгодог"}{" "}
-        дараа {state.settings.taxRate}%-ийн хүүгийн татвар
+            ? `${state.settings.productName} · ${state.settings.termMonths}-сарын хадгаламж · хугацаа дуусахад хүү олгоно`
+            : "Өдөр бүр хүү бодож, сар бүр олгоно"}
+        {" · "}{state.settings.taxRate}%-ийн хүүгийн татварыг хассан дүн
       </p>
     </>
   );

@@ -231,7 +231,7 @@ private fun ExpenseRow(
                 Muted("Тоглоомын · ${bet.status} · магадлал ${bet.odds}")
                 if (bet.status == "won") Muted("Бодлогын өгөөж: ${Money.format(expense.amount * bet.odds, currency)} · дансанд нэмэгдээгүй")
             }
-            expense.bank?.let { Muted("Банкны үлдэгдэл дараа: ${Money.format(it.balance, currency, true)}") }
+            expense.bank?.let { Muted("Тухай үеийн үлдэгдэл: ${Money.format(it.balance, currency, true)}") }
             expense.refundAmount?.takeIf { expense.refundedAt != null }?.let { amount ->
                 Muted("${Money.format(amount, currency)} хүлээн авсан · тэнцвэрт нэмсэн")
             }
