@@ -94,9 +94,13 @@ const prioritySnapshot = buildMobileSnapshot({ spend: prioritySpend, now });
 const clearedPriorityView = buildSpendView({
   ...prioritySpend, wishes: prioritySpend.wishes.map(w => ({ ...w, priority: false })),
 }, now);
-const loanPriorityView = buildSpendView({ ...prioritySpend, loans: [{
-  id: "loan", amount: 100_000, dueDate: "2026-08-31", note: "", createdAt: "2026-08-01T00:00:00.000Z",
-}] }, now);
+const loanDefaults = { amount: 100_000, note: "", createdAt: "2026-08-01T00:00:00.000Z" };
+const loanPriorityView = buildMobileSnapshot({ spend: { ...prioritySpend, loans: [
+  { ...loanDefaults, id: "latest", dueDate: "2026-08-31" },
+  { ...loanDefaults, id: "middle", dueDate: "2026-08-25" },
+  { ...loanDefaults, id: "soonest", dueDate: "2026-08-20" },
+  { ...loanDefaults, id: "paid", dueDate: "2026-08-10", paidAt: "2026-08-10T00:00:00.000Z" },
+] }, now }).spend;
 
 const checks: Array<[string, boolean]> = [
   ["mobile tracks prioritized goal over cheaper covered goal", prioritySnapshot.spend.wishes.next?.id === "priority"],
@@ -104,6 +108,9 @@ const checks: Array<[string, boolean]> = [
   ["mobile receives saved priority flag", prioritySnapshot.spend.wishes.next?.priority === true],
   ["mobile returns to ordinary goal when priority cleared", clearedPriorityView.wishes.next?.id === "older"],
   ["mobile keeps wishlist paused for loans", loanPriorityView.wishes.next === null && loanPriorityView.wishes.paused],
+  ["mobile picks the earliest unpaid loan", loanPriorityView.loans.next?.id === "soonest"],
+  ["mobile lists unpaid loans by due date", loanPriorityView.loans.pending.map(loan => loan.id).join() === "soonest,middle,latest"],
+  ["mobile advice follows the same due-date order", loanPriorityView.loans.advice.map(advice => advice.id).join() === "soonest,middle,latest"],
   ["secrets match", secretsMatch("abc", "abc")],
   ["secrets reject length mismatch", !secretsMatch("ab", "abc")],
   ["secrets reject null", !secretsMatch(null, "abc")],

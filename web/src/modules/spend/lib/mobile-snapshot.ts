@@ -11,7 +11,7 @@ import { targetDateAtAge } from "@/modules/savings/lib/calendar-countdown";
 import { calculateMonthlyAccrual } from "@/modules/savings/lib/interest-accrual";
 import type { PlannerSettings } from "@/modules/savings/lib/defaults";
 import { latestSavingsPlan, savingsAccountBalance, savingsPlanRetirementDeadline, savingsPlanRetirementImpact } from "@/modules/savings/lib/goals";
-import { activeLoans, adviseLoan, soonestLoan } from "./loans";
+import { activeLoans, adviseLoan, sortByDueDate } from "./loans";
 import { survivalWithBillHold } from "./bill-hold";
 import { buildBalanceComparison } from "./balance-comparison";
 import { lifetimeExpenses } from "./archive";
@@ -192,8 +192,8 @@ export function buildSpendView(
   const discretionary = bills
     ? (bills.spendableAfterBills ?? undefined)
     : muteWarnings || !buffer ? undefined : canSpend;
-  const pendingLoans = activeLoans(data.loans);
-  const nextLoan = soonestLoan(pendingLoans);
+  const pendingLoans = sortByDueDate(activeLoans(data.loans));
+  const nextLoan = pendingLoans[0] ?? null;
   const pendingWishes = activeWishes(data.wishes);
   const nextWish = nextLoan
     ? null

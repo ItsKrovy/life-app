@@ -13,6 +13,7 @@ import {
   adviseLoan,
   loanDueLabel,
   loanLabel,
+  sortByDueDate,
 } from '../lib/loans'
 import type { Loan } from '../types'
 import { LoanFields } from './LoanFields'
@@ -35,7 +36,7 @@ export function LoanManager({
   const addLoan = useAddLoan()
   const markPaid = useMarkLoanPaid()
   const deleteLoan = useDeleteLoan()
-  const pending = activeLoans(loans)
+  const pending = sortByDueDate(activeLoans(loans))
   const now = new Date()
 
   const [amount, setAmount] = useState('')
