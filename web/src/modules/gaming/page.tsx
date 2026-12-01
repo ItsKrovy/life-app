@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
-import { ArrowDown, ArrowRightLeft, ArrowUp, CalendarDays, Check, ChevronDown, Clock3, Crown, Flag, Gift, ListOrdered, NotebookPen, Pause, Play, Plus, Shield, Swords, Trash2, Trophy } from "lucide-react";
+import { ArrowDown, ArrowRightLeft, ArrowUp, CalendarDays, Check, ChevronDown, Clock3, Crown, Flag, Gift, ListOrdered, NotebookPen, Pause, Pencil, Play, Plus, Shield, Swords, Trash2, Trophy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -10,7 +10,7 @@ import { FortRewardsPage } from "./fort-rewards";
 import { GearingPage } from "./gearing";
 import { SpeedupsPage } from "./speedups";
 import { Textarea } from "@/components/ui/textarea";
-import { addCommander, gamingStore, maxCommander, moveCommander, pauseCommander, removeCommander, setCommanderNote, setCommanderStartDate, startCommander, switchCommander } from "./lib/store";
+import { addCommander, gamingStore, maxCommander, moveCommander, pauseCommander, removeCommander, renameQueuedCommander, setCommanderNote, setCommanderStartDate, startCommander, switchCommander } from "./lib/store";
 import { durationLabel, investedDuration, isActiveCommander, isCommanderPaused, type Commander } from "./lib/types";
 import { AddQueueNote, QueueNoteDialog, QueueNoteRow, SavedQueueNotes } from "./queue-notes";
 
@@ -195,6 +195,54 @@ function PausedCommander({ commander, hasActive, now, onEdit }: {
   </li>;
 }
 
+function RenameCommander({ commander }: { commander: Commander }) {
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState({ initialName: "", name: "" });
+  const [error, setError] = useState("");
+  const inputId = `rename-commander-${commander.id}`;
+
+  function changeOpen(nextOpen: boolean) {
+    if (nextOpen) {
+      setDraft({ initialName: commander.name, name: commander.name });
+      setError("");
+    }
+    setOpen(nextOpen);
+  }
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (draft.name.trim() === draft.initialName) {
+      setOpen(false);
+      return;
+    }
+    const message = renameQueuedCommander(commander.id, draft.name);
+    setError(message ?? "");
+    if (!message) setOpen(false);
+  }
+
+  return <Dialog open={open} onOpenChange={changeOpen}>
+    <DialogTrigger asChild>
+      <Button variant="outline" size="sm" aria-label={`Нэр засах · ${commander.name}`}><Pencil />Нэр засах</Button>
+    </DialogTrigger>
+    <DialogContent aria-describedby={undefined}>
+      <DialogHeader><DialogTitle>Жанжны нэр засах</DialogTitle></DialogHeader>
+      <form onSubmit={submit} className="space-y-4">
+        <div className="space-y-2">
+          <Label htmlFor={inputId}>Жанжны нэр</Label>
+          <Input id={inputId} value={draft.name} autoComplete="off" maxLength={100}
+            aria-invalid={Boolean(error)} aria-describedby={error ? `${inputId}-error` : undefined}
+            onChange={event => { setDraft({ ...draft, name: event.target.value }); setError(""); }} />
+          {error && <p id={`${inputId}-error`} role="alert" className="text-sm text-destructive">{error}</p>}
+        </div>
+        <DialogFooter>
+          <DialogClose asChild><Button type="button" variant="outline">Цуцлах</Button></DialogClose>
+          <Button type="submit">Өөрчлөлт хадгалах</Button>
+        </DialogFooter>
+      </form>
+    </DialogContent>
+  </Dialog>;
+}
+
 function QueuedCommander({ commander, index, count, canStart, estimatedFinish }: {
   commander: Commander; index: number; count: number; canStart: boolean; estimatedFinish: number | null;
 }) {
@@ -211,6 +259,7 @@ function QueuedCommander({ commander, index, count, canStart, estimatedFinish }:
         <CommanderNote commander={commander} />
         <div className="flex flex-wrap items-center gap-1">
           <InvestmentAction commander={commander} hasActive={!canStart} />
+          <RenameCommander commander={commander} />
           <div className="ml-auto flex gap-1">
             <Button variant="ghost" size="icon" aria-label={`Хөдөлгөөн ${commander.name} дээш`} title="Дээд хөдлөх" disabled={index === 0} onClick={() => moveCommander(commander.id, -1)}><ArrowUp /></Button>
             <Button variant="ghost" size="icon" aria-label={`Хөдөлгөөн ${commander.name} доош`} title="Доор хөдлөх" disabled={index + 1 === count} onClick={() => moveCommander(commander.id, 1)}><ArrowDown /></Button>

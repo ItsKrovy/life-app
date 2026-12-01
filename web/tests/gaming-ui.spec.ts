@@ -556,6 +556,72 @@ test("pause, switch and resume preserve invested time while excluding paused day
   expect(state.saves).toBe(beforeRemotePause);
 });
 
+test.describe("commander queue on touch screens", () => {
+  test.use({ hasTouch: true, viewport: { width: 320, height: 900 } });
+
+  test("renaming a queued commander preserves their queue position, note and reminder", async ({ page, context }) => {
+    const errors: string[] = [];
+    page.on("pageerror", error => errors.push(error.message));
+    const updatedAt = "2026-11-10T09:00:00Z";
+    const commanders = [
+      { id: "sun", name: "Sun Tzu", note: "Keep this investment plan.", startedAt: Date.parse(updatedAt), maxedAt: null },
+      { id: "joan", name: "Joan of Arc", note: "Keep this pairing.", startedAt: null, maxedAt: null },
+      { id: "richard", name: "Richard I", note: "", startedAt: null, maxedAt: null },
+    ];
+    const queueNotes = [{ id: "pairing", text: "Pair with Sun Tzu.", beforeCommanderId: "joan", movedAt: null }];
+    const state = await mockPlanner(page, context, { version: 1, updatedAt, commanders, queueNotes });
+    await page.goto("/gaming");
+    const summaries = page.getByRole("list", { name: "Хөрөнгө оруулалтын дараалл", exact: true }).locator("summary");
+    await expect(summaries).toContainText(["Joan of Arc", "Richard I"]);
+    await summaries.first().tap();
+    const rename = page.getByRole("button", { name: "Нэр засах · Joan of Arc", exact: true });
+    const editor = page.getByRole("dialog", { name: "Жанжны нэр засах", exact: true });
+    const name = editor.getByLabel("Жанжны нэр", { exact: true });
+    const save = editor.getByRole("button", { name: "Өөрчлөлт хадгалах", exact: true });
+    await rename.tap();
+    await expect(name).toHaveValue("Joan of Arc");
+    await expect(name).toBeFocused();
+    await save.tap();
+    await expect(editor).toHaveCount(0);
+    await expect(rename).toBeFocused();
+
+    await rename.tap();
+    await name.fill("   ");
+    await save.tap();
+    await expect(editor.getByRole("alert")).toHaveText("Enter a commander name.");
+    await name.fill("  sUn tZu  ");
+    await save.tap();
+    await expect(editor.getByRole("alert")).toHaveText("This commander is already in your planner.");
+    await name.fill("Canceled draft");
+    await editor.getByRole("button", { name: "Цуцлах", exact: true }).tap();
+    await expect(editor).toHaveCount(0);
+    await expect(summaries).toContainText(["Joan of Arc", "Richard I"]);
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem("life:gaming-v1")!).updatedAt)).toBe(updatedAt);
+
+    await page.getByRole("button", { name: "Гэрэлтэй горимд шилжих" }).tap();
+    await expect(page.locator("html")).toHaveClass(/\blight\b/);
+    await rename.tap();
+    await expect(name).toHaveValue("Joan of Arc");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    await name.fill("  Æthelflæd  ");
+    await name.press("Enter");
+    await expect(editor).toHaveCount(0);
+    await expect(summaries).toContainText(["Æthelflæd", "Richard I"]);
+    await expect(page.getByLabel("Үүнд тэмдэглэл Æthelflæd", { exact: true })).toHaveValue("Keep this pairing.");
+    const reminder = page.getByRole("textbox", { name: "Хослуулалтын сануулга before Æthelflæd", exact: true });
+    await expect(reminder).toHaveValue("Pair with Sun Tzu.");
+    await expect.poll(() => state.cloud?.commanders).toMatchObject([commanders[0], { ...commanders[1], name: "Æthelflæd" }, commanders[2]]);
+    expect(state.cloud?.queueNotes).toEqual(queueNotes);
+    expect(state.saves).toBe(1);
+
+    await page.reload();
+    await expect(summaries).toContainText(["Æthelflæd", "Richard I"]);
+    await expect(reminder).toHaveValue("Pair with Sun Tzu.");
+    expect(state.saves).toBe(1);
+    expect(errors).toEqual([]);
+  });
+});
+
 test("switching directly to a queued commander pauses the active investment in the same save", async ({ page, context }) => {
   const state = await mockPlanner(page, context, {
     version: 1, updatedAt: "2026-11-10T09:00:00Z", commanders: [

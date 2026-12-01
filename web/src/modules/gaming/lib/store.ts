@@ -78,13 +78,31 @@ export function removeQueueNote(id: string): void {
   updateQueueNotes(notes => notes.some(note => note.id === id) ? notes.filter(note => note.id !== id) : notes);
 }
 
+function commanderNameError(name: string, commanders: Commander[], exceptId?: string): string | undefined {
+  if (!name) return "Enter a commander name.";
+  if (commanders.some(c => c.id !== exceptId && c.name.toLowerCase() === name.toLowerCase())) {
+    return "This commander is already in your planner.";
+  }
+}
+
 export function addCommander(name: string, start: boolean): string | undefined {
   const trimmed = name.trim();
-  if (!trimmed) return "Enter a commander name.";
   const commanders = gamingStore.get().commanders;
-  if (commanders.some(c => c.name.toLowerCase() === trimmed.toLowerCase())) return "This commander is already in your planner.";
+  const error = commanderNameError(trimmed, commanders);
+  if (error) return error;
   if (start && commanders.some(isActiveCommander)) return "Pause or finish your active investment first.";
   update(list => [...list, { id: crypto.randomUUID(), name: trimmed, note: "", startedAt: start ? Date.now() : null, maxedAt: null, pauses: [] }]);
+}
+
+export function renameQueuedCommander(id: string, name: string): string | undefined {
+  const trimmed = name.trim();
+  const commanders = gamingStore.get().commanders;
+  const commander = commanders.find(c => c.id === id && c.startedAt === null);
+  if (!commander) return "Энэ жанжин дараалалд байхгүй байна.";
+  if (commander.name === trimmed) return;
+  const error = commanderNameError(trimmed, commanders, id);
+  if (error) return error;
+  update(list => list.map(c => c.id === id ? { ...c, name: trimmed } : c));
 }
 
 function pauseInvestment(commander: Commander, now: number): Commander {
