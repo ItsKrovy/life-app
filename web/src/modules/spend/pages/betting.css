@@ -239,6 +239,7 @@
 .betting-history-title strong, .betting-history-title small { display: block; }
 .betting-history-title strong, .betting-history-status { font-size: .8rem; font-weight: 600; }
 .betting-history-status { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.betting-history-status[data-outcome="lost"] { color: var(--danger); }
 .betting-history-chevron { flex: none; color: var(--muted-foreground); }
 .betting-history-item[open] .betting-history-chevron,
 .betting-card-rounds[open] > summary svg,

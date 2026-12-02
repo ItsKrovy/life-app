@@ -36,7 +36,7 @@ const periods = {
   week: 'Энэ 7 хоног',
   month: 'Энэ сар',
   year: 'Энэ жил',
-  all: 'Бүх хугацаа',
+  all: 'Бүх цаг үе',
 } satisfies Record<BetPeriod, string>
 const periodOptions = Object.entries(periods)
 
@@ -276,7 +276,10 @@ function HistoryEntry({ expense, workflow, receipt, money }: {
   money: Money
 }) {
   const last = workflow.sessions[workflow.sessions.length - 1]
-  const headline = receipt ? money(receipt.amount) : outcomes[last.status]
+  const showLoss = !receipt && last.status === 'lost'
+  const headline = showLoss
+    ? (-last.stake).toLocaleString('en-US', { maximumFractionDigits: 2 })
+    : receipt ? money(receipt.amount) : outcomes[last.status]
 
   return (
     <details className="betting-history-item">
@@ -288,7 +291,7 @@ function HistoryEntry({ expense, workflow, receipt, money }: {
           <strong>{expense.note || 'Бооцооны гүйлгээ'}</strong>
           <small><DateLabel date={expense.date} /> · {workflow.sessions.length} бооцоо</small>
         </span>
-        <span className="betting-history-status">{headline}</span>
+        <span className="betting-history-status" data-outcome={showLoss ? 'lost' : undefined}>{headline}</span>
         <ChevronDown size={15} aria-hidden="true" className="betting-history-chevron" />
       </summary>
       {!expense.bet?.workflow && last.status === 'won' && (
