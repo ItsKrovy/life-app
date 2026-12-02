@@ -21,6 +21,7 @@ import { applyThemeToDom, getServerThemeSnapshot, getThemeSnapshot, subscribeThe
 import { hydrateAllModules, listModules } from "@/modules/registry";
 import { SpaceNavigation, spaceDestinations, spaceGroupLabels } from "./space-navigation";
 import { SpaceSearch } from "./space-search";
+import { BettingWarning } from "./betting-warning";
 import "./space-shell.css";
 
 export function AppFrame({ children }: { children: React.ReactNode }) {
@@ -63,7 +64,11 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
     <div className="v2-workspace">
       <header className="v2-topbar">
         <div className="v2-breadcrumb"><span>Миний орон зай</span><ChevronRight size={14} /><strong>{destination?.title ?? "Тойм"}</strong></div>
-        <div className="v2-tools"><SpaceSearch /><span className="space-topbar-divider" aria-hidden="true" /><DocumentSyncIndicator />
+        <div className="v2-tools">
+          <SpaceSearch />
+          <BettingWarning />
+          <span className="space-topbar-divider" aria-hidden="true" />
+          <DocumentSyncIndicator />
           <Button variant="ghost" size="icon" disabled={!interactive} onClick={toggleTheme} aria-label={theme === "dark" ? "Гэрэлтэй горимд шилжих" : "Бараан горимд шилжих"}>{theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}</Button>
           <Button variant="ghost" size="icon" aria-label="Гарах" disabled={!interactive || logoutPending} onClick={() => startLogout(async () => {
             try { await logout(); } catch { /* Existing offline logout behavior. */ }

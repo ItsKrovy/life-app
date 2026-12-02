@@ -23,6 +23,7 @@ import { normalizeCategories } from './categories'
 import { normalizeWishes } from './wishes'
 import { coalesceSelfTaxTransfers } from './self-tax-transfer'
 import { normalizeBankTransactions, normalizeDailyBalances } from './bank-ledger'
+import { normalizeExpenseBet } from './bets'
 
 /** Normalize unknown JSON into a valid AppData document. */
 export function normalizeAppData(raw: unknown): AppData {
@@ -361,9 +362,7 @@ function normalizeExpense(raw: Expense): Expense {
       : undefined
   return {
     ...raw,
-    bet: raw.bet && Number.isFinite(raw.bet.odds) && raw.bet.odds > 1 &&
-      ['pending', 'won', 'lost'].includes(raw.bet.status) && Number.isFinite(Date.parse(raw.bet.updatedAt))
-      ? raw.bet : undefined,
+    bet: normalizeExpenseBet(raw),
     refundedAt,
     refundAmount,
     refundReceivedOn: refundAmount ? refundReceivedOn : undefined,

@@ -2,12 +2,16 @@ import {
   mergeById,
   newerSide,
   pickScalar,
+  sameJson,
   type MergeArgs,
+  type NewerSide,
 } from "@/lib/merge";
 import {
   type AppData,
   type Budget,
+  type CycleArchive,
   type Expense,
+  type ExpenseBet,
   type RevenueConfig,
   getSpendCategories,
 } from "../types";
@@ -16,6 +20,7 @@ import { coalesceSelfTaxTransfers } from "./self-tax-transfer";
 import { invertSpendable } from "./apply-expense";
 import { spendableAmount } from "./savings";
 import { normalizeBankTransactions, normalizeDailyBalances, refreshDailyBalances } from "./bank-ledger";
+import { lifetimeExpenses } from "./archive";
 
 function sortExpenses(list: Expense[]): Expense[] {
   return [...list].sort(
@@ -130,6 +135,64 @@ function mergeSeenSmsKeys(
   return [...keys].slice(-200);
 }
 
+function mergeExpenseBets(
+  args: MergeArgs<AppData>, expenses: Expense[], archives: CycleArchive[], newer: NewerSide,
+) {
+  const byId = (data: AppData | null) => new Map(data ? lifetimeExpenses(data).map((row) => [row.id, row]) : []);
+  const base = byId(args.base);
+  const local = byId(args.local);
+  const remote = byId(args.remote);
+  const localLiveIds = new Set(args.local.expenses.map(({ id }) => id));
+  const remoteLiveIds = new Set(args.remote.expenses.map(({ id }) => id));
+  const priorLiveIds = new Set(args.base?.expenses.map(({ id }) => id));
+  const archivedIds = new Set(archives.flatMap((archive) => archive.expenses.map(({ id }) => id)));
+  const moved = new Set<string>();
+  const revisions = new Map<string, ExpenseBet | undefined>();
+
+  for (const [id, left] of local) {
+    const right = remote.get(id);
+    if (!right) continue;
+    const ancestor = base.get(id);
+    if (!ancestor?.bet && !left.bet && !right.bet) continue;
+    // A rollover moves the expense even when the other device records an outcome.
+    if (priorLiveIds.has(id) && archivedIds.has(id) && (!localLiveIds.has(id) || !remoteLiveIds.has(id))) moved.add(id);
+    const preference = left.bet && right.bet ? newerSide(left.bet.updatedAt, right.bet.updatedAt) : newer;
+    const preferred = preference === "local" ? left.bet : right.bet;
+    if (!ancestor || sameJson(left.bet, right.bet)) revisions.set(id, preferred);
+    else if (sameJson(left.bet, ancestor.bet)) revisions.set(id, right.bet);
+    else if (sameJson(right.bet, ancestor.bet)) revisions.set(id, left.bet);
+    else revisions.set(id, preferred);
+  }
+
+  const applyRevision = (row: Expense) => revisions.has(row.id) ? { ...row, bet: revisions.get(row.id) } : row;
+  const live = expenses.filter(({ id }) => !moved.has(id)).map(applyRevision);
+  const closed = archives.map((archive) => ({ ...archive, expenses: archive.expenses.map(applyRevision) }));
+
+  // Two offline devices can claim the same credit before either sees the
+  // other's change. Keep the first confirmation and reopen the other request.
+  const claims = new Map<string, { expenseId: string; at: string }>();
+  for (const { id, bet } of new Map([...closed.flatMap((archive) => archive.expenses), ...live].map((row) => [row.id, row])).values()) {
+    const receipt = bet?.workflow?.withdrawalTransactionId;
+    if (!receipt || !bet) continue;
+    const confirmedAt = bet.workflow?.withdrawalConfirmedAt ?? bet.updatedAt;
+    const existing = claims.get(receipt);
+    if (!existing || confirmedAt < existing.at || (confirmedAt === existing.at && id < existing.expenseId)) {
+      claims.set(receipt, { expenseId: id, at: confirmedAt });
+    }
+  }
+  const unclaimDuplicate = (row: Expense): Expense => {
+    const bet = row.bet;
+    const workflow = bet?.workflow;
+    const receipt = workflow?.withdrawalTransactionId;
+    if (!bet || !workflow || !receipt || claims.get(receipt)?.expenseId === row.id) return row;
+    return { ...row, bet: { ...bet, workflow: { ...workflow, withdrawalTransactionId: undefined, withdrawalConfirmedAt: undefined } } };
+  };
+  return {
+    expenses: live.map(unclaimDuplicate),
+    archives: closed.map((archive) => ({ ...archive, expenses: archive.expenses.map(unclaimDuplicate) })),
+  };
+}
+
 export function mergeAppData(args: MergeArgs<AppData>): AppData {
   const local = args.local;
   const remote = args.remote;
@@ -139,10 +202,9 @@ export function mergeAppData(args: MergeArgs<AppData>): AppData {
     args.remoteUpdatedAt ?? remote.updatedAt,
   );
 
-  const expenses = coalesceSelfTaxTransfers(sortExpenses(
-    mergeById(base?.expenses ?? null, local.expenses, remote.expenses, newer),
-  ));
-  const archives = mergeById(base?.archives ?? null, local.archives, remote.archives, newer);
+  const { expenses, archives } = mergeExpenseBets(args,
+    coalesceSelfTaxTransfers(sortExpenses(mergeById(base?.expenses ?? null, local.expenses, remote.expenses, newer))),
+    mergeById(base?.archives ?? null, local.archives, remote.archives, newer), newer);
   const bankCategoryLabels = mergeById(base?.bankCategoryLabels ?? null,
     local.bankCategoryLabels ?? [], remote.bankCategoryLabels ?? [], newer);
   const baseCategories = base ? getSpendCategories(base.settings) : null;

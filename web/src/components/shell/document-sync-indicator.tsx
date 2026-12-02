@@ -44,8 +44,8 @@ export function DocumentSyncIndicator() {
     <div className="flex items-center gap-2 text-[10px] sm:text-[11px]" role="status" aria-live="polite">
       <span className={`sync-badge status-${status} !mb-0 inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-current/15 px-2 py-1`}
         title={error ? `Өөрчлөлт энэ төхөөрөмжид хадгалагдсан. Үүлэн синк амжилтгүй болсон: ${error}` : label}>
-        <Icon size={14} className={status === "syncing" ? "animate-spin" : undefined} />
-        {label}
+        <Icon size={14} aria-hidden="true" className={status === "syncing" ? "animate-spin" : undefined} />
+        <span className="space-sync-label">{label}</span>
       </span>
       {(status === "error" || status === "local") && (
         <button type="button" className="whitespace-nowrap underline" aria-label="Синк дахин хийх" onClick={() => void refreshDocuments(undefined, { forceChecks: true })}>Дахин</button>

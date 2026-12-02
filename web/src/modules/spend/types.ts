@@ -11,6 +11,31 @@ export interface Category {
   smsRemarks?: string[]
 }
 
+export type BetStatus = 'pending' | 'won' | 'lost'
+
+export interface BetSession {
+  id: string
+  stake: number
+  status: BetStatus
+  /** Gross payout including the returned stake. */
+  payout?: number
+  createdAt: string
+  settledAt?: string
+}
+
+export interface ExpenseBet {
+  odds: number
+  /** The source wager's outcome controls the original expense classification. */
+  status: BetStatus
+  updatedAt: string
+  workflow?: {
+    sessions: BetSession[]
+    withdrawalRequestedAt?: string
+    withdrawalTransactionId?: string
+    withdrawalConfirmedAt?: string
+  }
+}
+
 export interface Expense {
   id: string
   amount: number
@@ -18,8 +43,8 @@ export interface Expense {
   note: string
   date: string // yyyy-MM-dd
   createdAt: string // ISO
-  /** Bet outcome only; expected returns never credit the account. */
-  bet?: { odds: number; status: 'pending' | 'won' | 'lost'; updatedAt: string }
+  /** Betting outcomes and links are annotations on the original bank outflow. */
+  bet?: ExpenseBet
   /** Revision of an income recovery mark. Cash is already included in the bank balance. */
   recoveredAt?: string
   /** Returned purchase: excluded from spending while the original payment stays in history. */

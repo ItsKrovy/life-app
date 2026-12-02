@@ -1,4 +1,4 @@
-import { FlagBetDialog } from './BetTracker'
+import { FlagBetDialog } from './FlagBetDialog'
 import { canFlagBet } from '../lib/bets'
 import clsx from 'clsx'
 import { format, parseISO } from 'date-fns'
@@ -40,6 +40,8 @@ import {
 import { ExpenseForm } from './ExpenseForm'
 import { RefundDialog } from './RefundDialog'
 import { ExpenseActionsMenu } from './ExpenseActionsMenu'
+
+const betStatuses = { pending: 'Хүлээгдэж байна', won: 'Хожсон', lost: 'Хожигдсон' } as const
 
 const bankTime = new Intl.DateTimeFormat('en-GB', {
   timeZone: DEFAULT_TIME_ZONE, hour: '2-digit', minute: '2-digit',
@@ -182,7 +184,7 @@ export function ExpenseList({
                   <div className="expense-title">
                     {e.note || cat.label}
                     {e.betIncome && <span className="self-tax-badge">Тоглолтын орлого</span>}
-                    {e.bet && <span className="self-tax-badge">Тоглоом · {e.bet.status} · {e.bet.odds}</span>}
+                    {e.bet && <span className="self-tax-badge">Бооцоо · {betStatuses[e.bet.status]} · {e.bet.odds}</span>}
                     {income && <span className="savings-badge">Орлого</span>}
                     {refunded && <span className="refund-badge">Буцаасан</span>}
                     {recovered && <span className="recovery-badge">Боломж авах · Зардлыг нөхөх</span>}
@@ -198,7 +200,7 @@ export function ExpenseList({
                   </div>
                   <div className="expense-sub">
                     {e.bet
-                      ? `Тоглоом · ${e.bet.status === 'lost' ? 'алдагдсан хувьцаа нь зардал гэж тооцогддог' : 'зарцуулалтаас хасагдсан; бэлэн мөнгө нь хасагдсан хэвээр байна'}`
+                      ? e.bet.status === 'lost' ? 'Бооцоо · Алдсан дүн зарлагад тооцогдсон' : 'Бооцоо · Банкнаас гарсан гүйлгээ'
                       : recovered
                       ? 'Орлого · зардал, нөхөн сэргээх өдрүүдийг бууруулдаг'
                       : refunded
@@ -228,7 +230,7 @@ export function ExpenseList({
                 {(!rowReadOnly || recoveryEditable || incomeBetEditable) && (
                   <ExpenseActionsMenu label={e.note || cat.label} open={openActionsId === e.id}
                     onOpenChange={(open) => setOpenActionsId(open ? e.id : null)}>
-                    {!rowReadOnly && canFlagBet(e) && <button type="button" onClick={() => setBetExpenseId(e.id)}>{e.bet ? 'Тоглолт / үр дүнг засварлах' : 'Туг бооцоо болгон'}</button>}
+                    {!rowReadOnly && canFlagBet(e) && <button type="button" onClick={() => setBetExpenseId(e.id)}>{e.bet ? 'Бооцооны коэффициент засах' : 'Бооцоо гэж тэмдэглэх'}</button>}
                     {incomeBetEditable && e.bank && <button type="button" role="switch" aria-checked={Boolean(e.betIncome)}
                       disabled={setIncomeBetFlag.isPending}
                       title="Энэ орлогыг зөвхөн тодорхойлолт болгон тэмдэглэ. Нийт дүн эсвэл бооцооны үр дүнг өөрчлөхгүй."

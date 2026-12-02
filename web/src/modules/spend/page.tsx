@@ -1,4 +1,3 @@
-import { BetTracker } from './components/BetTracker';
 import { ModuleDataBoundary } from "@/components/shell/module-data-boundary";
 import { Link } from "@tanstack/react-router";
 import {
@@ -6,6 +5,7 @@ import {
   Gift,
   Calculator,
   CircleDollarSign,
+  Dice5,
   LayoutDashboard,
   List,
   Settings,
@@ -14,6 +14,7 @@ import {
 import { cn } from "@/lib/utils";
 import type { ModulePageProps } from "@/modules/types";
 import { AnalyticsPage } from "@/modules/spend/pages/analytics";
+import { BettingPage } from "@/modules/spend/pages/betting";
 import { DashboardPage } from "@/modules/spend/pages/dashboard";
 import { ExpensesPage } from "@/modules/spend/pages/expenses";
 import { LogsPage } from "@/modules/spend/pages/logs";
@@ -27,6 +28,7 @@ import "@/modules/spend/spend.css";
 const subnav = [
   { href: "/spend", label: "Өнөөдөр", icon: LayoutDashboard, match: "" },
   { href: "/spend/transactions", label: "Гүйлгээ", icon: List, match: "transactions" },
+  { href: "/spend/betting", label: "Бооцоо", icon: Dice5, match: "betting" },
   { href: "/spend/wishlist", label: "Авах жагсаалт", icon: Gift, match: "wishlist" },
   { href: "/spend/what-if", label: "Тоглоомын талбай", icon: Calculator, match: "what-if" },
   {
@@ -93,9 +95,10 @@ export function SpendPage({ segments }: ModulePageProps) {
         })}
       </nav>
       <ModuleDataBoundary module="spend" segment={sub}>
-      {sub !== "wishlist" && <BetTracker />}
       {sub === "transactions" || sub === "expenses" ? (
         <ExpensesPage />
+      ) : sub === "betting" ? (
+        <BettingPage />
       ) : sub === "wishlist" ? (
         <WishlistPage />
       ) : sub === "what-if" ? (

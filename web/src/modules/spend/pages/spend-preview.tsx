@@ -4,7 +4,6 @@ import { subscriptionsStore } from "@/modules/subscriptions/lib/store";
 import { useEstimates } from "@/modules/subscriptions/lib/use-estimates";
 import { SpendPreview } from "../components/SpendPreview";
 import { BalanceCalendar } from "../components/BalanceCalendar";
-import { BetTracker } from "../components/BetTracker";
 import { useAppData } from "../hooks/useFinance";
 import { survivalWithBillHold } from "../lib/bill-hold";
 
@@ -32,7 +31,6 @@ export function SpendPreviewPage() {
           <p className="v2-page-description">Зардлын төлөвлөгөөг судалж, өдөр тутмын тэнцлийг хянаж, гэртээ авчрах цалингаа тооцоол.</p>
         </div>
       </header>
-      <BetTracker overview />
       <SpendPreview
         expenses={expenses}
         revenue={revenue}
