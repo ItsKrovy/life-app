@@ -6,7 +6,11 @@ import { replicaKey, type Commit, type Snapshot, type Provider } from "../src/pr
 
 const blobs = new Map<string, Snapshot>();
 const database = new Map<string, Snapshot>();
+const d1 = new Map<string, Snapshot>();
+const replicas = { d1, blob: blobs, supabase: database };
+let failD1 = false;
 let failBlob = false; let failDatabase = false;
+const providerFailed = (provider: Provider) => ({ d1: failD1, blob: failBlob, supabase: failDatabase })[provider];
 const key = (s: Snapshot) => replicaKey("test", s);
 const request = (expected: Snapshot | null = null, payload: unknown = { value: 1 }): Commit => ({
   pathname: "state/planner.json", operationId: crypto.randomUUID(),
@@ -15,14 +19,15 @@ const request = (expected: Snapshot | null = null, payload: unknown = { value: 1
 });
 const stub = () => env.DOCUMENTS.get(env.DOCUMENTS.newUniqueId());
 beforeEach(() => {
-  blobs.clear(); database.clear(); failBlob = false; failDatabase = false;
+  blobs.clear(); database.clear(); d1.clear();
+  failD1 = false; failBlob = false; failDatabase = false;
   vi.spyOn(Providers.prototype, "write").mockImplementation(async (p: Provider, s: Snapshot) => {
-    if (p === "blob" ? failBlob : failDatabase) throw new Error("provider unavailable");
-    (p === "blob" ? blobs : database).set(key(s), structuredClone(s));
+    if (providerFailed(p)) throw new Error("provider unavailable");
+    replicas[p].set(key(s), structuredClone(s));
   });
   vi.spyOn(Providers.prototype, "read").mockImplementation(async (p: Provider, s: Snapshot) => {
-    if (p === "blob" ? failBlob : failDatabase) throw new Error("provider unavailable");
-    const copy = (p === "blob" ? blobs : database).get(key(s));
+    if (providerFailed(p)) throw new Error("provider unavailable");
+    const copy = replicas[p].get(key(s));
     if (!copy) throw new Error("missing");
     return structuredClone(copy);
   });
@@ -156,6 +161,7 @@ it("Supabase bootstrap skips Blob reads/writes and retains deferred repair acros
   await bootstrapEnv();
   await s.commit({ ...request(), operationId: `bootstrap-${crypto.randomUUID()}` });
   expect(blobs.size).toBe(0);
+  expect(d1.size).toBe(0);
   await expireVerification(s);
   expect((await s.read()).source).toBe("supabase");
   expect(vi.mocked(Providers.prototype.read).mock.calls.some(([p]) => p === "blob")).toBe(false);
@@ -231,7 +237,7 @@ it("accepts one salary lock, protects it from later changes, and retries its not
   expect(effect.mock.calls.filter(([snapshot]) => snapshot.operationId === winner.operationId)).toHaveLength(2);
 });
 
-it("live reads and repairs Blob first even when Supabase bootstrap settings remain", async () => {
+it("live mode preserves Blob-first fallback when the D1 binding is absent", async () => {
   const s = stub();
   await runInDurableObject(s, instance => {
     Object.assign(instance, { env: { ...env, STORAGE_MODE: "bootstrap", BOOTSTRAP_PROVIDER: "supabase" } });
@@ -239,7 +245,7 @@ it("live reads and repairs Blob first even when Supabase bootstrap settings rema
   await s.commit({ ...request(), operationId: `bootstrap-${crypto.randomUUID()}` });
   expect(blobs.size).toBe(0);
   await runInDurableObject(s, instance => {
-    Object.assign(instance, { env: { ...env, STORAGE_MODE: "live", BOOTSTRAP_PROVIDER: "supabase" } });
+    Object.assign(instance, { env: { ...env, DOCUMENTS_D1: undefined, STORAGE_MODE: "live", BOOTSTRAP_PROVIDER: "supabase" } });
   });
   vi.mocked(Providers.prototype.read).mockClear();
   await expireVerification(s);
@@ -252,13 +258,13 @@ it("live reads and repairs Blob first even when Supabase bootstrap settings rema
   expect((await s.status()).pending).toEqual([]);
 });
 
-it("HTTP document endpoint returns a new 3600 expense accepted through Supabase when Blob fails", async () => {
+it("HTTP document endpoint returns a new 3600 expense accepted through Supabase when D1 and Blob fail", async () => {
   const pathname = "spend/data.json";
   const s = env.DOCUMENTS.getByName(pathname);
   await runInDurableObject(s, instance => {
     Object.assign(instance, { env: { ...env, STORAGE_MODE: "live", BOOTSTRAP_PROVIDER: "supabase" } });
   });
-  failBlob = true;
+  failD1 = true; failBlob = true;
   const headers = { authorization: `Bearer ${env.COORDINATOR_SECRET}`, "content-type": "application/json" };
   const input = { ...request(null, { data: { expenses: [{ id: "expense-3600", amount: 3600 }] } }),
     pathname, source: "ui" };
@@ -273,6 +279,57 @@ it("HTTP document endpoint returns a new 3600 expense accepted through Supabase 
   expect(snapshot.payload).toEqual(input.payload);
   expect(blobs.size).toBe(0);
   expect(database.size).toBe(1);
+  expect(vi.mocked(Providers.prototype.write).mock.calls.map(([p]) => p)).toEqual(["d1", "blob", "supabase"]);
+});
+
+it("fails over D1 to Blob and back independently of Pusher delivery", async () => {
+  const s = stub();
+  const live = () => runInDurableObject(s, instance => {
+    Object.assign(instance, { env: { ...env, STORAGE_MODE: "live", BOOTSTRAP_PROVIDER: "supabase" } });
+  });
+  await live();
+  const effect = vi.spyOn(Providers.prototype, "effect").mockResolvedValue(undefined);
+  const input = { ...request(), source: "ui" as const };
+  failD1 = true;
+  const first = (await s.commit(input)).snapshot;
+  expect(vi.mocked(Providers.prototype.write).mock.calls.map(([p]) => p)).toEqual(["d1", "blob"]);
+  await expireVerification(s);
+  expect(await s.read()).toEqual({ snapshot: first, source: "blob" });
+  await due(s);
+  expect((await s.status()).pending).toEqual([expect.objectContaining({ provider: "d1", attempts: 1 })]);
+  expect(effect).toHaveBeenCalledExactlyOnceWith(first, null, "ui");
+  await evictDurableObject(s);
+  await live();
+  failD1 = false;
+  await due(s);
+  expect(await s.commit(input)).toEqual({ snapshot: first, state: "durablyAccepted" });
+  expect(d1.get(key(first))).toEqual(first);
+  await expireVerification(s);
+  expect(await s.read()).toEqual({ snapshot: first, source: "d1" });
+  const latest = (await s.commit({ ...request(first, { value: 2 }), source: "ui" })).snapshot;
+  expect(d1.get(key(latest))).toEqual(latest);
+  expect(blobs.has(key(latest))).toBe(false);
+  expect(effect).toHaveBeenCalledTimes(1);
+});
+
+it("cannot mark a superseded head verified or replace the newer D1 retry during backfill", async () => {
+  const s = stub();
+  const old = (await s.commit(request())).snapshot;
+  await runInDurableObject(s, async instance => {
+    Object.assign(instance, { env: { ...env, STORAGE_MODE: "live" } });
+    failD1 = true;
+    const write = { ...request(old, { value: 2 }), source: "ui" as const };
+    vi.mocked(Providers.prototype.read).mockImplementationOnce(async () => {
+      await instance.commit(write);
+      throw new Error("d1_missing");
+    });
+    expect(await instance.checkD1Replica(true)).toMatchObject({ state: "pending", error: "revision_changed" });
+    failD1 = false;
+    vi.spyOn(Providers.prototype, "effect").mockResolvedValue(undefined);
+  });
+  await due(s);
+  expect(d1.has(key(old))).toBe(false);
+  expect(await s.checkD1Replica(false)).toMatchObject({ state: "verified", revision: 2 });
 });
 
 it("quarter-hour reads across clients use no provider reads, including after eviction", async () => {

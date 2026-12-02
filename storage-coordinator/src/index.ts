@@ -7,10 +7,10 @@ import { timingSafeEqual } from "node:crypto";
 import { Providers, providerFailure } from "./providers";
 import {
   DOCUMENT_PATHS, ProtocolError, hash, matches, retryDelay, validateCommit, unionLogPayload,
-  type Commit, type Snapshot, type Receipt, type Provider,
+  type Commit, type Snapshot, type Receipt, type Provider, type D1ReplicaStatus,
 } from "./protocol";
 
-type Job = { id: string; provider: string; snapshot: string; previous: string;
+type Job = { id: string; provider: Provider | "effects"; snapshot: string; previous: string;
   source: string; attempts: number; since: number; next_at: number };
 type VerifiedRead = { generation: string; revision: number; verifiedAt: number };
 type ReplicaRead = { snapshot: Snapshot; source: Provider | "recovery" };
@@ -57,6 +57,9 @@ export class DocumentCoordinator extends DurableObject<Env> {
       if (url.pathname === "/receipt") return Response.json({ receipt: this.receipt(url.searchParams.get("operationId") ?? "") });
       if (url.pathname === "/read") return Response.json(await this.read());
       if (url.pathname === "/status") return Response.json(this.status());
+      if (url.pathname === "/replicas/d1" && ["GET", "POST"].includes(request.method)) {
+        return json(await this.checkD1Replica(request.method === "POST"));
+      }
       return Response.json({ error: "not_found" }, { status: 404 });
     } catch (error) {
       const code = error instanceof Error ? error.message : "unavailable";
@@ -69,7 +72,7 @@ export class DocumentCoordinator extends DurableObject<Env> {
     const row = this.ctx.storage.sql.exec<{ value: string }>("SELECT value FROM receipts WHERE id = ?", id).toArray()[0];
     return row ? JSON.parse(row.value) : null;
   }
-  private enqueue(provider: string, snapshot: Snapshot, previous: Snapshot | null, source: string) {
+  private enqueue(provider: Job["provider"], snapshot: Snapshot, previous: Snapshot | null, source: string) {
     // Keep each effect. Provider replicas may coalesce to the newest head because
     // receipts retain every accepted payload and immutable older copies never win reads.
     const id = provider === "effects" ? `effects:${snapshot.operationId}` : provider;
@@ -77,6 +80,11 @@ export class DocumentCoordinator extends DurableObject<Env> {
       ON CONFLICT(id) DO UPDATE SET snapshot=excluded.snapshot, previous=excluded.previous,
       source=excluded.source, next_at=excluded.next_at`, id, provider, JSON.stringify(snapshot),
       JSON.stringify(previous), source, Date.now(), Date.now() + 1_000);
+  }
+
+  private replicaOrder(): Provider[] {
+    return this.env.STORAGE_MODE === "live" && this.env.DOCUMENTS_D1
+      ? ["d1", "blob", "supabase"] : ["blob", "supabase"];
   }
 
   async commit(input: Commit) {
@@ -128,21 +136,23 @@ export class DocumentCoordinator extends DurableObject<Env> {
       payload: JSON.parse(JSON.stringify(payload)), deleted: c.deleted, updatedAt: c.updatedAt,
       hash: await hash({ payload, deleted: c.deleted }),
     };
-    let staged: Provider = "blob";
+    const order = this.replicaOrder();
     const bootstrapSupabase = c.source === "bootstrap" && this.env.BOOTSTRAP_PROVIDER === "supabase";
-    try {
-      if (bootstrapSupabase) throw new Error("bootstrap_provider_supabase");
-      await this.providers.write("blob", snapshot);
-    } catch (blobError) {
-      staged = "supabase";
-      try { await this.providers.write("supabase", snapshot); }
-      catch (supabaseError) {
-        const providers = { blob: bootstrapSupabase ? "skipped_bootstrap" : providerFailure(blobError),
-          supabase: providerFailure(supabaseError) };
-        console.warn(JSON.stringify({ event: "no_provider_accepted", pathname: c.pathname,
-          operationId: c.operationId, providers }));
-        throw new ProviderCommitError(providers);
+    const failures: Record<string, string> = bootstrapSupabase ? { blob: "skipped_bootstrap" } : {};
+    let staged: Provider | undefined;
+    for (const provider of bootstrapSupabase ? ["supabase" as const] : order) {
+      try {
+        await this.providers.write(provider, snapshot);
+        staged = provider;
+        break;
+      } catch (error) {
+        failures[provider] = providerFailure(error);
       }
+    }
+    if (!staged) {
+      console.warn(JSON.stringify({ event: "no_provider_accepted", pathname: c.pathname,
+        operationId: c.operationId, providers: failures }));
+      throw new ProviderCommitError(failures);
     }
     // External I/O above can interleave with other callers. Compare again inside
     // the durable transaction; the losing staged object is never a current head.
@@ -157,9 +167,10 @@ export class DocumentCoordinator extends DurableObject<Env> {
         revision: snapshot.revision, verifiedAt: Date.now() } satisfies VerifiedRead);
       this.ctx.storage.sql.exec("INSERT INTO receipts VALUES (?, ?)", c.operationId,
         JSON.stringify({ requestHash, snapshot } satisfies Receipt));
-      this.enqueue("blob", snapshot, previous, c.source!);
-      this.enqueue("supabase", snapshot, previous, c.source!);
-      this.ctx.storage.sql.exec("DELETE FROM jobs WHERE id = ?", staged);
+      for (const provider of order) {
+        if (provider === staged) this.ctx.storage.sql.exec("DELETE FROM jobs WHERE id = ?", provider);
+        else this.enqueue(provider, snapshot, null, c.source!);
+      }
       if (c.source !== "bootstrap") {
         this.enqueue("effects", snapshot, previous, c.source!);
       }
@@ -188,7 +199,7 @@ export class DocumentCoordinator extends DurableObject<Env> {
   }
 
   private async readReplica(head: Snapshot): Promise<ReplicaRead> {
-    for (const provider of ["blob", "supabase"] as const) {
+    for (const provider of this.replicaOrder()) {
       if (provider === "blob" && this.env.STORAGE_MODE !== "live" &&
         this.env.BOOTSTRAP_PROVIDER === "supabase" && head.operationId.startsWith("bootstrap-")) continue;
       try {
@@ -201,18 +212,37 @@ export class DocumentCoordinator extends DurableObject<Env> {
       }
       catch {
         // Missing/corrupt copies discovered after initial replication also need repair.
-        await this.ctx.storage.transaction(async () => {
-          if (!matches(this.state<Snapshot>("head"), head)) return;
-          const pending = this.ctx.storage.sql.exec("SELECT id FROM jobs WHERE id = ?", provider).toArray();
-          if (!pending.length) {
-            this.enqueue(provider, head, null, "system");
-            await this.ctx.storage.setAlarm(Date.now() + 1_000);
-          }
-        });
+        await this.enqueueReplicaRepair(provider, head);
       }
     }
     // Head includes the recoverable payload, not only a pointer to a failed provider.
     return { snapshot: head, source: "recovery" };
+  }
+
+  private async enqueueReplicaRepair(provider: Provider, head: Snapshot) {
+    await this.ctx.storage.transaction(async () => {
+      if (!matches(this.state<Snapshot>("head"), head)) return;
+      const pending = this.ctx.storage.sql.exec("SELECT id FROM jobs WHERE id = ?", provider).toArray();
+      if (pending.length) return;
+      this.enqueue(provider, head, null, "system");
+      await this.ctx.storage.setAlarm(Date.now() + 1_000);
+    });
+  }
+
+  async checkD1Replica(backfill: boolean): Promise<D1ReplicaStatus> {
+    const head = this.state<Snapshot>("head");
+    if (!head) return { state: "uninitialized" };
+    const { generation, revision } = head;
+    let error: string | undefined;
+    try {
+      await this.providers.read("d1", head);
+    } catch (cause) {
+      error = providerFailure(cause);
+      if (backfill && this.env.DOCUMENTS_D1) await this.enqueueReplicaRepair("d1", head);
+    }
+    if (!matches(this.state<Snapshot>("head"), head)) error = "revision_changed";
+    return error ? { state: "pending", error, generation, revision }
+      : { state: "verified", generation, revision, hash: head.hash, deleted: head.deleted };
   }
 
   status() {
@@ -235,15 +265,14 @@ export class DocumentCoordinator extends DurableObject<Env> {
       if (job.provider === "blob" && this.env.STORAGE_MODE !== "live" &&
         job.source === "bootstrap" && this.env.BOOTSTRAP_PROVIDER === "supabase") {
         // Keep the repair obligation durable without spending Blob quota during
-        // the restricted bootstrap window. Live mode always repairs Blob and
-        // reads it first, even if the old bootstrap setting is still present.
+        // the restricted bootstrap window. Live mode always repairs Blob.
         this.ctx.storage.sql.exec("UPDATE jobs SET next_at = ? WHERE id = ? AND snapshot = ?",
           Date.now() + 3_600_000, job.id, job.snapshot);
         continue;
       }
       try {
         if (job.provider === "effects") await this.providers.effect(snapshot, JSON.parse(job.previous), job.source);
-        else await this.providers.write(job.provider as Provider, snapshot);
+        else await this.providers.write(job.provider, snapshot, { repairAccepted: true });
         // An old completion cannot erase work queued by a newer commit.
         this.ctx.storage.sql.exec("DELETE FROM jobs WHERE id = ? AND snapshot = ?", job.id, job.snapshot);
       } catch (error) {
@@ -326,6 +355,9 @@ export default {
       if (url.pathname === "/status" && request.method === "GET") {
         const response = await stub.fetch("https://coordinator.internal/status");
         return new Response(response.body, { status: response.status, headers: response.headers });
+      }
+      if (url.pathname === "/replicas/d1" && ["GET", "POST"].includes(request.method)) {
+        return stub.fetch("https://coordinator.internal/replicas/d1", { method: request.method });
       }
       return json({ error: "not_found" }, 404);
     } catch (error) {

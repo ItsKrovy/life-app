@@ -13,6 +13,13 @@
     "BOOTSTRAP_PROVIDER": "supabase",
     "STORAGE_MODE": "live",
   },
+  "d1_databases": [
+    {
+      "binding": "DOCUMENTS_D1",
+      "database_name": "life-documents",
+      "database_id": "e2101747-6aa6-42f8-9d6a-d4838c719018",
+    },
+  ],
   "durable_objects": {
     "bindings": [
       {

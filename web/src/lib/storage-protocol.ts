@@ -31,7 +31,7 @@ export type Commit = {
 };
 export type Receipt = { requestHash: string; snapshot: Snapshot };
 export type Pending = { snapshot: Snapshot; attempts: number; since: number; nextAt: number };
-export type Provider = "blob" | "supabase";
+export type Provider = "d1" | "blob" | "supabase";
 
 export class ProtocolError extends Error {
   constructor(public status: number, public code: string) { super(code); }

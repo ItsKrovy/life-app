@@ -52,6 +52,7 @@ it("reports Blob down independently from a healthy Supabase", async () => {
   vi.mocked(list).mockRejectedValueOnce(new Error("unavailable"));
   vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ ok: true }));
   expect(await new Providers({ ...config, BLOB_READ_WRITE_TOKEN: "token" }).status()).toEqual({
+    d1: { configured: false, connected: false },
     blob: { configured: true, connected: false, error: "provider_unavailable" },
     supabase: { configured: true, connected: true },
   });
@@ -60,12 +61,14 @@ it("reports Supabase down independently from a healthy Blob", async () => {
   vi.mocked(list).mockResolvedValueOnce({ blobs: [], hasMore: false, cursor: undefined });
   vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("unavailable"));
   expect(await new Providers({ ...config, BLOB_READ_WRITE_TOKEN: "token" }).status()).toEqual({
+    d1: { configured: false, connected: false },
     blob: { configured: true, connected: true },
     supabase: { configured: true, connected: false, error: "provider_unavailable" },
   });
 });
 it("distinguishes missing provider configuration from an outage", async () => {
   expect(await new Providers({ STORAGE_NAMESPACE: "production" }).status()).toEqual({
+    d1: { configured: false, connected: false },
     blob: { configured: false, connected: false },
     supabase: { configured: false, connected: false },
   });

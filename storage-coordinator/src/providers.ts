@@ -1,6 +1,7 @@
 import { replicaKey, validReplica, type Snapshot, type Provider } from "./protocol";
 
 export type ProviderEnv = {
+  DOCUMENTS_D1?: D1Database;
   BLOB_READ_WRITE_TOKEN?: string;
   STORAGE_NAMESPACE: string;
   REPLICA_URL?: string;
@@ -21,7 +22,10 @@ export class Providers {
         return { configured: true, connected: false, error: providerFailure(error) };
       }
     };
-    const [blob, supabase] = await Promise.all([
+    const [d1, blob, supabase] = await Promise.all([
+      probe(Boolean(this.env.DOCUMENTS_D1), () => this.d1Query(db =>
+        db.prepare("SELECT snapshot FROM document_replicas WHERE replica_key = ?")
+          .bind("").first<string>("snapshot"))),
       probe(Boolean(this.env.BLOB_READ_WRITE_TOKEN), async () => {
         const { list } = await import("@vercel/blob");
         await list({ token: this.env.BLOB_READ_WRITE_TOKEN, limit: 1,
@@ -29,7 +33,33 @@ export class Providers {
       }),
       probe(Boolean(this.env.REPLICA_URL && this.env.REPLICA_SECRET), () => this.health()),
     ]);
-    return { blob, supabase };
+    return { d1, blob, supabase };
+  }
+
+  private async d1Query<T>(query: (db: D1Database) => Promise<T>): Promise<T> {
+    const db = this.env.DOCUMENTS_D1;
+    if (!db) throw new Error("d1_not_configured");
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      // Binding queries cannot be aborted. A late insert is safe because the
+      // snapshot key is immutable and only the coordinator can accept a head.
+      const timeout = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error("d1_timeout")), 3_000);
+      });
+      const result = Promise.resolve().then(() => query(db)).catch(error => {
+        const message = error instanceof Error ? error.message : "";
+        throw new Error(/no such table: document_replicas\b/.test(message) ? "d1_schema_missing" : "d1_unavailable");
+      });
+      return await Promise.race([result, timeout]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  private parseD1Snapshot(value: string | null): unknown {
+    if (value === null) throw new Error("d1_missing");
+    try { return JSON.parse(value); }
+    catch { throw new Error("replica_mismatch"); }
   }
 
   async health(): Promise<unknown> {
@@ -90,7 +120,13 @@ export class Providers {
 
   async read(provider: Provider, snapshot: Snapshot): Promise<Snapshot> {
     let value: unknown;
-    if (provider === "blob") {
+    if (provider === "d1") {
+      const key = replicaKey(this.env.STORAGE_NAMESPACE, snapshot);
+      const stored = await this.d1Query(db => db.withSession("first-primary")
+        .prepare("SELECT snapshot FROM document_replicas WHERE replica_key = ?")
+        .bind(key).first<string>("snapshot"));
+      value = this.parseD1Snapshot(stored);
+    } else if (provider === "blob") {
       if (!this.env.BLOB_READ_WRITE_TOKEN) throw new Error("blob_not_configured");
       const { get } = await import("@vercel/blob");
       // get() inserts the pathname directly into a URL. Replica keys contain
@@ -113,7 +149,24 @@ export class Providers {
     return value as Snapshot;
   }
 
-  async write(provider: Provider, snapshot: Snapshot): Promise<void> {
+  async write(provider: Provider, snapshot: Snapshot, options?: { repairAccepted?: boolean }): Promise<void> {
+    if (provider === "d1") {
+      const key = replicaKey(this.env.STORAGE_NAMESPACE, snapshot);
+      // Only the durable outbox can repair a conflicting copy of an accepted head.
+      const onConflict = options?.repairAccepted
+        ? "DO UPDATE SET snapshot = excluded.snapshot WHERE snapshot <> excluded.snapshot"
+        : "DO NOTHING";
+      // Read the inserted or pre-existing row in the same D1 transaction.
+      // A successful batch is committed before returning its results.
+      const [, readBack] = await this.d1Query(db => db.batch<{ snapshot: string }>([
+        db.prepare(`INSERT INTO document_replicas (replica_key, snapshot) VALUES (?, ?) ON CONFLICT(replica_key) ${onConflict}`)
+          .bind(key, JSON.stringify(snapshot)),
+        db.prepare("SELECT snapshot FROM document_replicas WHERE replica_key = ?").bind(key),
+      ]));
+      const stored = this.parseD1Snapshot(readBack.results[0]?.snapshot ?? null);
+      if (!await validReplica(stored, snapshot)) throw new Error("replica_mismatch");
+      return;
+    }
     if (provider === "blob") {
       if (!this.env.BLOB_READ_WRITE_TOKEN) throw new Error("blob_not_configured");
       try {
@@ -151,7 +204,7 @@ export function providerFailure(error: unknown): string {
   };
   if (blobErrors[code]) return blobErrors[code];
   if (/^Too many requests please lower the number of concurrent requests/.test(code)) return "blob_rate_limited";
-  if (/^(replica_(not_configured|invalid_response|mismatch)|https_required|blob_(not_configured|missing))$/.test(code) ||
+  if (/^(replica_(not_configured|invalid_response|mismatch)|https_required|blob_(not_configured|missing)|d1_(not_configured|schema_missing|unavailable|missing|timeout))$/.test(code) ||
       /^replica_http_\d{3}(:(not_configured|unauthorized|namespace_mismatch|invalid_replica|database_timeout|replica_unavailable|replica_conflict|missing))?$/.test(code)) return code;
   if (error instanceof Error && ["TimeoutError", "AbortError"].includes(error.name)) return "timeout";
   const cause = error instanceof Error && error.cause && typeof error.cause === "object" && "code" in error.cause
