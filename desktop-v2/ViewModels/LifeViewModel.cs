@@ -26,7 +26,7 @@ internal sealed record SavingsAccountRow(SavingsAccount Account)
             : Account.TargetDate ?? "";
 }
 
-internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
+internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposable
 {
     private readonly LocalSettings settings;
     private readonly GlobalShortcut shortcut;
@@ -131,6 +131,7 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
     {
         null => "Холболтгүй",
         { IsRefreshing: true, Current: null } => "Тоймыг ачаалж байна…",
+        { IsFromDisk: true, IsRefreshing: true } => "Түр хадгалсан тоймыг харуулж байна · Шинэчилж байна…",
         { IsRefreshing: true } => "Тоймыг шинэчилж байна…",
         { State: SyncState.Ready } => "Шинэчлэгдсэн",
         { State: SyncState.Stale } => "Хамгийн сүүлд синк хийсэн мэдээлэл",
@@ -140,8 +141,8 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
     };
 
     public string SyncError => session?.Error ?? "";
-    public string CacheError => session?.CacheError ?? "";
-    public string CalendarDate => session?.Current?.CalendarDate?.ToString("yyyy.MM.dd, dddd") ?? "";
+    public string CacheError => session?.CacheError ?? workspaceCacheError;
+    public string CalendarDate => session?.Current?.CalendarDate?.ToString("yyyy.MM.dd, dddd", Mongolian) ?? "";
     public string LastSync => session?.LastSync is { } time ? $"Сүүлд синк хийсэн {time.ToLocalTime():g}" : "Эхний синкийг хүлээж байна";
     public string LiveStatus => session?.Live switch
     {
@@ -161,6 +162,8 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
 
     public string BalanceTitle => session?.Current?.Spend?.BalanceComparison?.Basis == "bank" ? "Банкны мэдээлсэн үлдэгдэл" : "Тооцоолсон үлдэгдэл";
     public string Balance => Money(session?.Current?.Spend?.BalanceComparison?.CurrentBalance);
+    public string BalanceObserved => session?.Current?.Spend?.BalanceComparison?.CurrentObservedOn is { Length: > 0 } date
+        ? $"Бүртгэсэн огноо · {date}" : "";
     private Savings? CurrentSavings => session?.Current?.Savings;
     public bool HasSavings => CurrentSavings?.Balance is not null;
     public SavingsPlan? CurrentSavingsPlan => CurrentSavings?.Goals?.CurrentPlan;
@@ -339,17 +342,19 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
 
     public string ExpenseEmpty => session?.Current?.Spend is not null ? "Сүүлийн зарлага алга." : EmptyMessage;
     public string TransactionEmpty => session?.Current?.Spend is not null ? "Гүйлгээ алга." : EmptyMessage;
-    public string SavingsEmpty => session?.Current is not null ? "Хадгаламжаа вэбээр тохируулна уу." : EmptyMessage;
-    public string ActivityEmpty => session?.Current is not null ? "Үйлдэл бүртгэгдээгүй байна." : EmptyMessage;
-    public string SalaryEmpty => session?.Current is not null ? "Цалингийн бүртгэл алга." : EmptyMessage;
+    public string SavingsEmpty => HasWorkspaceSnapshot ? "Хадгаламжаа вэбээр тохируулна уу." : EmptyMessage;
+    public string ActivityEmpty => HasWorkspaceSnapshot ? "Үйлдэл бүртгэгдээгүй байна." : EmptyMessage;
+    public string SalaryEmpty => HasWorkspaceSnapshot ? "Цалингийн бүртгэл алга." : EmptyMessage;
     public string SteamEmpty => session?.Current switch
     {
         { SteamWishlist: not null } => "Хүсэлтийн жагсаалт хоосон байна.",
         not null => "Хүсэлтийн жагсаалтыг ачаалж чадсангүй.",
         _ => EmptyMessage,
     };
-    public string BillsEmpty => session?.Current is not null ? "Бүртгэсэн төлбөр алга." : EmptyMessage;
-    private string EmptyMessage => IsConnected ? "Мэдээлэл хүлээж байна." : "Тохиргооноос Life серверт холбогдоно уу.";
+    public string BillsEmpty => HasWorkspaceSnapshot ? "Бүртгэсэн төлбөр алга." : EmptyMessage;
+    private bool HasWorkspaceSnapshot => session is { Current: not null, IsFromDisk: false };
+    private string EmptyMessage => session?.IsFromDisk == true ? "Энэ хэсгийг харахын тулд мэдээллээ шинэчилнэ үү."
+        : IsConnected ? "Мэдээлэл хүлээж байна." : "Тохиргооноос Life серверт холбогдоно уу.";
 
     public void Initialize()
     {
@@ -360,6 +365,7 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
         FastingAlerts = preferences.FastingAlerts;
         DocumentAlerts = preferences.DocumentAlerts;
         ShortcutText = preferences.Shortcut ?? "";
+        OnChanged(nameof(Appearance));
         try
         {
             StartWithWindows = savedStartup = LocalSettings.StartsWithWindows();
@@ -428,12 +434,14 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
         session?.Dispose();
         Transactions = [];
         OnChanged(nameof(Transactions));
+        OnChanged(nameof(HasLedgerRows));
         Editor?.Dispose();
         remote?.Dispose();
         remote = null;
         remoteError = "";
         PcName = savedPcName = Environment.MachineName;
         connection = saved;
+        LoadPendingExpense(saved.Scope);
         try
         {
             if (settings.ReadPc(saved.Scope) is { } prior)
@@ -448,6 +456,7 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
         catch (Exception error) when (IsStorageError(error)) { }
         session = new SyncSession(saved, api, pusher, cache, settings.WriteCache);
         session.Changed += UpdateSnapshot;
+        session.SnapshotConfirmed += StoreWorkspaceCache;
         Editor = new HeaterEditor((write, token) => api.HeaterAsync(saved, write, token), () => session?.Refresh());
         OnChanged(nameof(Editor));
         session.DocumentChanged += pathname =>
@@ -479,7 +488,7 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
             if (enabled)
                 Notify?.Invoke(alert);
         };
-        session.Start(validated);
+        session.Start(validated, validated is null ? ReadWorkspaceCache(saved.Scope) : null);
         remote?.Refresh();
         UpdateRemote();
         ConnectionChanged?.Invoke();
@@ -498,6 +507,7 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
         session = null;
         Transactions = [];
         OnChanged(nameof(Transactions));
+        OnChanged(nameof(HasLedgerRows));
         remote?.Dispose();
         remote = null;
         remoteError = "";
@@ -506,6 +516,9 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
         Editor = null;
         OnChanged(nameof(Editor));
         connection = null;
+        pendingExpense = null;
+        expenseJournalError = "";
+        workspaceCacheError = "";
         ConnectionMessage = TryClearCache() ? "Холболтыг салгалаа." : "Холболтыг салгалаа. Түр хадгалсан өгөгдлийг устгаж чадсангүй.";
         ConnectionChanged?.Invoke();
         UpdateSnapshot();
@@ -580,6 +593,8 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
         UpdateSteamGames(DateTimeOffset.UtcNow);
         foreach (var name in new[] { nameof(IsConnected), nameof(SyncStatus), nameof(SyncError), nameof(CacheError), nameof(CalendarDate),
                      nameof(LastSync), nameof(LiveStatus), nameof(Spending), nameof(Recent), nameof(SavingsAccounts), nameof(HasSavings),
+                     nameof(BalanceObserved), nameof(TodayTotal), nameof(DailySurvival), nameof(CycleDaysLeft), nameof(NextBills), nameof(RecentActivity),
+                     nameof(ExpenseCaptureStatus), nameof(ExpenseCaptureLabel), nameof(CanOpenExpenseCapture), nameof(LedgerCacheNotice),
                      nameof(BillSections), nameof(BillCycleSummary), nameof(CanAddBill), nameof(Balance), nameof(BalanceTitle), nameof(SavingsBalance), nameof(SavingsDailyInterest),
                      nameof(SavingsMonthlyInterest), nameof(BillsNotice), nameof(ExpenseEmpty), nameof(TransactionEmpty),
                      nameof(SavingsEmpty), nameof(BillsEmpty), nameof(Activity), nameof(Salary), nameof(CanEditSteam),
@@ -609,15 +624,17 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
                 var expense = new Expense(transaction.Id, transaction.Amount, transaction.Note, transaction.Category, transaction.CreatedAt, canEdit);
                 var row = previous[(expense.Id, bankOnly)].FirstOrDefault() ??
                     new TransactionRow(expense, active, (change, token) => api.SaveExpenseCategoryAsync(saved, change, token), bankOnly);
-                var bankDetail = transaction.Bank is null ? "" : isCredit ? "Банкны орлого" : "Банкны зарлага";
+                var bankDetail = transaction.Bank is null ? "Гараар бүртгэсэн" : isCredit ? "Банкны орлого" : "Банкны зарлага";
                 var date = DateOnly.TryParseExact(transaction.Date, "yyyy-MM-dd", null, System.Globalization.DateTimeStyles.None, out var day)
                     ? day.ToString("yyyy.MM.dd") : transaction.Date ?? "";
                 var direction = isCredit ? "+" : "−";
                 var billName = transaction.BillId is { } billId ? billNames[billId].FirstOrDefault()?.Fields.Name : null;
                 var linkedBill = billName is not null ? $"Төлбөр · {billName}" : transaction.BillId is null ? "" : "Төлбөртэй холбосон";
                 var linkable = transaction is { BillLinkable: true, BankOnly: false, BillId: null, Date: not null } && !isCredit;
+                var receipt = transaction.Bank is { } bank ? new ReceiptDetail(Money(bank.Amount), Money(bank.Balance),
+                    bank.OccurredAt is { } time ? TimeZoneDate(time) : date, bank.Note ?? "") : null;
                 row.Apply(expense, categories, date, $"{direction}{Money(Math.Abs(transaction.Amount))}", bankDetail,
-                    linkable ? transaction : null, linkedBill);
+                    linkable ? transaction : null, linkedBill, receipt);
                 next.Add(row);
             }
             var visible = next.ToHashSet();
@@ -626,6 +643,7 @@ internal sealed class LifeViewModel : INotifyPropertyChanged, IDisposable
         if (Transactions.SequenceEqual(next)) return;
         Transactions = next.ToArray();
         OnChanged(nameof(Transactions));
+        OnChanged(nameof(HasLedgerRows));
     }
 
     public async Task<SavingsDraft> SuggestSavingsAsync(CancellationToken token, decimal? futureSalary)

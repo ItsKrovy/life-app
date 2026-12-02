@@ -5,6 +5,8 @@ using Life.Core;
 
 namespace desktop_v2.ViewModels;
 
+internal sealed record ReceiptDetail(string Amount, string Balance, string Date, string Note);
+
 internal sealed class TransactionRow
     (Expense expense, SyncSession session, Func<ExpenseCategoryChange, CancellationToken, Task> save, bool bankOnly = false)
     : INotifyPropertyChanged
@@ -25,9 +27,11 @@ internal sealed class TransactionRow
     public bool BankOnly { get; } = bankOnly;
     public string Date { get; private set; } = "";
     public string Amount { get; private set; } = "";
+    public ReceiptDetail? Receipt { get; private set; }
     public Transaction? LinkableExpense { get; private set; }
     public string LinkedBill { get; private set; } = "";
     public bool IsCredit => bankDetail == "Банкны орлого";
+    public bool IsBank => bankDetail is "Банкны орлого" or "Банкны зарлага";
     public string DirectionIcon => IsCredit ? "↙" : "↗";
     public string Description
     {
@@ -38,8 +42,8 @@ internal sealed class TransactionRow
                 string.Equals(note, Label(current.Category), StringComparison.OrdinalIgnoreCase) ? "" : note;
         }
     }
-    public string Title => Description.Length > 0 ? Description : bankDetail.Length > 0 ? bankDetail : "Зарлага";
-    public string Context => Description.Length > 0 && bankDetail.Length > 0 ? $"{Date}  ·  {bankDetail}" : Date;
+    public string Title => Description.Length > 0 ? Description : IsCredit ? "Банкны орлого" : CategoryLabel;
+    public string Context => bankDetail.Length > 0 ? $"{Date}  ·  {bankDetail}" : Date;
     public string CategoryLabel => IsCredit ? "Орлого" : Label(SelectedCategory);
     public Category[] Options => options;
     public bool HasPicker => current.CategoryEditable && confirmedCategory is not null && options.Length > 0;
@@ -62,11 +66,16 @@ internal sealed class TransactionRow
     }
 
     public void Apply(Expense data, Category[] currentCategories, string date, string amount, string bankDetail = "",
-        Transaction? linkableExpense = null, string linkedBill = "")
+        Transaction? linkableExpense = null, string linkedBill = "", ReceiptDetail? receipt = null)
     {
         current = data;
         categories = currentCategories;
         LinkableExpense = linkableExpense;
+        if (Receipt != receipt)
+        {
+            Receipt = receipt;
+            Changed(nameof(Receipt));
+        }
         if (LinkedBill != linkedBill)
         {
             LinkedBill = linkedBill;
@@ -77,6 +86,7 @@ internal sealed class TransactionRow
         {
             this.bankDetail = bankDetail;
             Changed(nameof(IsCredit));
+            Changed(nameof(IsBank));
             Changed(nameof(DirectionIcon));
         }
         if (pending is null && session.ReadsApplied >= refreshAfter)

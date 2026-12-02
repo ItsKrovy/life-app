@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { expect, test, type BrowserContext } from "@playwright/test";
 import { fromJSON, toCrossJSON } from "seroval";
 import { createDefaultSettings, type PlannerSettings } from "../src/modules/savings/lib/defaults";
+import { applyNewBalance } from "../src/modules/spend/lib/archive";
 import { createDefaultAppData, type AppData } from "../src/modules/spend/types";
 import type { SavingsRecommendationInput } from "../src/modules/savings/lib/cycle-plan";
 
@@ -11,6 +12,7 @@ async function savingsFixture(
   context: BrowserContext,
   taxRate = 10,
   recommendations: SavingsRecommendationInput[] = [],
+  initialSpend = createDefaultAppData(),
 ) {
   await context.addCookies([{
     name: "life_session",
@@ -26,7 +28,7 @@ async function savingsFixture(
       accrualOpeningBalance: { amount: 1_300_000, effectiveDate: "2026-10-01" },
     },
   };
-  let spend = createDefaultAppData();
+  let spend = initialSpend;
   await context.route("**/_serverFn/**", async route => {
     const url = new URL(route.request().url());
     const name = Buffer.from(url.pathname.split("/").pop()!, "base64url").toString();
@@ -55,8 +57,11 @@ async function savingsFixture(
       const data = request.data as SavingsRecommendationInput;
       recommendations.push(data);
       const future = data.finances.scenario === "future salary";
+      const summary = "Make progress on the GPU this cycle.";
       result = { ok: true, recommendation: { ...data.plan, livingCosts: 1_100_000, extraCommitments: 0,
-        summary: "Make progress on the GPU this cycle.", allocations: data.plan.accounts.map(account => ({
+        summary: data.finances.unpaidLoans.length
+          ? `Зээлийн сануулга. Хамгийн ойрын төлбөр 100,000 ₮ (2026-11-10).\n\n${summary}` : summary,
+        allocations: data.plan.accounts.map(account => ({
         accountId: account.id,
         amount: account.id === "retirement" ? (future ? 400_000 : 200_000) : account.name === "New GPU" && future ? 700_000 : 0,
         reason: account.id === "retirement" ? "Give this deposit time to compound while leaving room for expenses." : "Your next purchase goal.",
@@ -72,6 +77,36 @@ async function savingsFixture(
   });
   return () => cloud.settings;
 }
+
+test("show the unpaid loan reminder above the suggested transfer", async ({ page, context }) => {
+  const spend = applyNewBalance(createDefaultAppData(), {
+    amount: 2_000_000, income: 1_600_000, endDate: "2026-11-22", saveThisMonth: false,
+    now: new Date(2026, 10, 1, 12), loan: { amount: 100_000, dueDate: "2026-11-10" },
+  });
+  const requests: SavingsRecommendationInput[] = [];
+  await savingsFixture(context, 10, requests, spend);
+  await page.clock.install({ time: new Date("2026-11-01T04:00:00Z") });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/ai/savings");
+  await page.getByRole("button", { name: "AI-ийн зөвлөмжийг аваарай" }).tap();
+
+  const recommendation = page.locator('[aria-live="polite"]').filter({ hasText: "Зээлийн сануулга" });
+  async function checkReminder(panel: typeof recommendation, amount: string) {
+    const reminder = panel.getByText(/Зээлийн сануулга.*100,000 ₮ \(2026-11-10\)/);
+    const transfer = panel.getByRole("heading", { name: `${amount} ₮ санал болгосон шилжүүлэлтээр` });
+    await expect(reminder).toBeVisible();
+    await expect(transfer).toBeVisible();
+    expect((await reminder.boundingBox())!.y).toBeLessThan((await transfer.boundingBox())!.y);
+  }
+  await checkReminder(recommendation, "200,000");
+
+  await page.getByRole("button", { name: "Ирээдүйн цалинтай төлөвлөгөө" }).tap();
+  const future = page.getByRole("dialog");
+  await future.getByRole("spinbutton").fill("3800000");
+  await future.getByRole("button", { name: "Ирээдүйн AI зөвлөмжийг авна уу" }).tap();
+  await checkReminder(future, "400,000");
+  expect(requests.map(({ finances }) => finances.loanCommitments)).toEqual([100_000, 100_000]);
+});
 
 test("savings goal importance can be set and edited on the 1–10 scale", async ({ page, context }) => {
   const cloud = await savingsFixture(context);

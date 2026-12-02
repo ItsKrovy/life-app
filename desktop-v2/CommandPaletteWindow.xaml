@@ -1,0 +1,30 @@
+<Window x:Class="desktop_v2.CommandPaletteWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Хайх эсвэл үйлдэл сонгох" Width="540" Height="420" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" PreviewKeyDown="PaletteKeyDown"
+        Background="{DynamicResource CanvasBrush}" Foreground="{DynamicResource TextBrush}"
+        FontFamily="{StaticResource WorkspaceFont}" FontSize="14">
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <Label Content="_Хайх эсвэл үйлдэл сонгох" Target="{Binding ElementName=Query}" FontSize="19" FontWeight="SemiBold"/>
+        <TextBox x:Name="Query" Grid.Row="1" TextChanged="QueryChanged" Padding="8" Margin="0,4,0,10"/>
+        <ListBox x:Name="Results" Grid.Row="2" AutomationProperties.Name="Хайлтын үр дүн"
+                 ItemContainerStyle="{StaticResource WorkspaceNavItem}" PreviewMouseDoubleClick="ResultDoubleClick">
+            <ListBox.ItemTemplate>
+                <DataTemplate>
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding Detail}" FontSize="12" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                        <TextBlock Text="{Binding Title}" VerticalAlignment="Center"/>
+                    </DockPanel>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+        <TextBlock x:Name="NoResults" Grid.Row="2" Text="Таарах хуудас эсвэл үйлдэл олдсонгүй."
+                   Visibility="Collapsed" IsHitTestVisible="False" Margin="10" Style="{StaticResource WorkspaceMetadata}"/>
+    </Grid>
+</Window>

@@ -16,7 +16,7 @@ import {
 } from "@/modules/spend/lib/revenue";
 import { paydayKeep } from "@/modules/spend/lib/savings";
 import { limitExpenses } from "@/modules/spend/lib/stats";
-import { activeLoans } from "@/modules/spend/lib/loans";
+import { activeLoans, sortByDueDate } from "@/modules/spend/lib/loans";
 import {
   billAmount,
   unpaidOccurrences,
@@ -107,14 +107,17 @@ export function savingsCycle(
       lastPaidMnt: recentPayment?.amount ?? null,
     };
   });
-  const loans = activeLoans(spend.loans).map(({ amount, dueDate }) => ({ amount, dueDate }));
+  const loans = sortByDueDate(activeLoans(spend.loans)).map(({ amount, dueDate }) => ({ amount, dueDate }));
+  const loanCommitments = loans.reduce(
+    (sum, loan) => loan.dueDate <= cycle.endDate ? sum + loan.amount : sum, 0,
+  );
   return {
     ...cycle,
     bills,
     loans,
+    loanCommitments: savingsMoney(loanCommitments),
     commitments: savingsMoney(
-      bills.reduce((sum, bill) => sum + (bill.amountMnt ?? 0), 0) +
-        loans.reduce((sum, loan) => loan.dueDate <= cycle.endDate ? sum + loan.amount : sum, 0),
+      bills.reduce((sum, bill) => sum + (bill.amountMnt ?? 0), 0) + loanCommitments,
     ),
     paydayKeep: paydayKeep(spend.revenue),
   };
@@ -200,6 +203,7 @@ export function savingsRecommendationInput(
       observedBankCredits: observedCredits.map(({ amount, date }) => ({ amount, date })),
       unpaidBills: cycle.bills,
       unpaidLoans: cycle.loans,
+      loanCommitments: cycle.loanCommitments,
       plannedMonthlyRetirementContribution: settings.monthlyContribution,
       netContributionsThisCycle: plan.accounts.map(({ id }) => ({
         accountId: id,

@@ -22,6 +22,7 @@ import { ingestIncomingSms } from "@/modules/spend/lib/incoming-sms";
 import type { IncomingSms } from "@/modules/spend/lib/sms";
 import { handleSteamWishlistMobile, loadSteamWishlist } from "@/modules/spend/lib/steam-wishlist.server";
 import { canEditExpenseCategory, canEditTransactionCategory, handleExpenseCategory } from "@/modules/spend/lib/expense-category.server";
+import { handleExpenseCreate } from "@/modules/spend/lib/expense-create.server";
 import { loadSpendData } from "@/modules/spend/lib/spend-blob";
 
 import { loadHeaterSchedule } from "@/modules/status/lib/blob";
@@ -96,6 +97,7 @@ async function snapshotResponse(request: Request) {
     const linkable = new Set(enableBillPayments ? spend.expenses.filter(isBillLinkableExpense).map(row => row.id) : []);
     return json({
       ...snapshot,
+      capabilities: { expenseCreate: coordinatedEditing ? 1 : 0 },
       bills: snapshot.bills && { ...snapshot.bills,
         editing: coordinatedEditing ? billEditing(subscriptions, enableBillPayments) : undefined },
       spend: {
@@ -144,6 +146,8 @@ export const Route = createFileRoute("/api/kotlin")({
           return handleHeaterMobile(request);
         if (new URL(request.url).searchParams.get("module") === "expense-category")
           return handleExpenseCategory(request);
+        if (new URL(request.url).searchParams.get("module") === "expense-create")
+          return handleExpenseCreate(request);
         if (new URL(request.url).searchParams.get("module") === "bills")
           return handleBillsMobile(request);
         if (new URL(request.url).searchParams.get("module") === "expense-bill-payment")

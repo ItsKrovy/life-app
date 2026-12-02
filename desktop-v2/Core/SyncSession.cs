@@ -5,6 +5,7 @@ namespace Life.Core;
 public enum SyncState { Loading, Ready, Stale, Unauthorized, Failed }
 public enum AlertKind { Expense, Heater, Fasting, Document }
 public sealed record Alert(AlertKind Kind, string Title, string Body);
+public sealed record CachedWorkspace(Guid Scope, DateTimeOffset LastSync, Snapshot Snapshot);
 public sealed record BackgroundCache(Guid Scope, HeaterSchedule? Heater, string[]? ExpenseIds,
     DateTimeOffset? ExpenseBaseline, string[]? FastingReminderIds);
 
@@ -88,11 +89,13 @@ public sealed class SyncSession : IDisposable
     public DateTimeOffset? LastSync { get; private set; }
     public DateTimeOffset FastingNow => fastingServerTime + Stopwatch.GetElapsedTime(fastingAnchor);
     public bool IsRefreshing => refreshing;
+    public bool IsFromDisk { get; private set; }
     public IEnumerable<Expense> Expenses =>
         provisional.Values.Concat(Current?.Spend?.Expenses ?? [])
             .Where(e => e is not null && !string.IsNullOrWhiteSpace(e.Id)).DistinctBy(e => e.Id);
 
     public event Action? Changed;
+    public event Action<CachedWorkspace>? SnapshotConfirmed;
     public event Action<Alert>? Notify;
     public event Action<string>? DocumentChanged;
     public event Action? Subscribed;
@@ -115,12 +118,21 @@ public sealed class SyncSession : IDisposable
         fasting = new(cache?.FastingReminderIds ?? []);
     }
 
-    public void Start(Snapshot? validated = null)
+    public void Start(Snapshot? validated = null, CachedWorkspace? cached = null)
     {
         if (validated is not null)
             Apply(validated);
         else
+        {
+            if (cached?.Scope == connection.Scope)
+            {
+                Current = cached.Snapshot;
+                LastSync = cached.LastSync;
+                State = SyncState.Stale;
+                IsFromDisk = true;
+            }
             Refresh();
+        }
     }
 
     public void Refresh(bool debounce = false)
@@ -226,11 +238,14 @@ public sealed class SyncSession : IDisposable
         fastingAnchor = Stopwatch.GetTimestamp();
         fasting.Reconcile(usableFasting, fastingServerTime);
         fastingReconciled = true;
+        IsFromDisk = false;
         State = SyncState.Ready;
         Error = null;
-        LastSync = DateTimeOffset.UtcNow;
+        var syncedAt = DateTimeOffset.UtcNow;
+        LastSync = syncedAt;
         PersistCache();
         EnsureSocket(snapshot.Realtime?.SocketUri());
+        SnapshotConfirmed?.Invoke(new(connection.Scope, syncedAt, snapshot));
         Changed?.Invoke();
     }
 

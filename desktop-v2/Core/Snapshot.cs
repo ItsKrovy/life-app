@@ -26,19 +26,22 @@ public sealed record LifeConnection(Uri Server, string Secret, Guid Scope)
 public sealed record Expense(string Id, decimal Amount, string? Note, string? Category, DateTimeOffset? CreatedAt,
     bool CategoryEditable = false);
 public sealed record ExpenseCategoryChange(string OperationId, string ExpenseId, string ExpectedCategory, string Category, bool BankOnly = false);
+public sealed record ExpenseCreate(string OperationId, decimal Amount, string Note, string Category, DateOnly Date, string Currency);
+public sealed record Capabilities(int ExpenseCreate = 0);
 public sealed record Category(string Id, string Label);
 public sealed record Spend(
     decimal? TodayTotal, decimal? WeekTotal, decimal? MonthTotal,
     Expense[]? Expenses, Category[]? Categories, Transaction[]? Transactions,
-    BalanceComparison? BalanceComparison, Survival? Survival = null);
-public sealed record Survival(string? Status, decimal? Remaining, DateOnly? EndDate = null)
+    BalanceComparison? BalanceComparison, Survival? Survival = null, bool? TrackingEnabled = null);
+public sealed record Survival(string? Status, decimal? Remaining, DateOnly? EndDate = null, decimal? DailySurvival = null, int? DaysLeft = null)
 {
     public DateOnly? BillCycleEnd => Status is "active" or "awaiting_balance" ? EndDate : null;
 }
 public sealed record Transaction(string Id, string? Note, string? Category, string? Date,
     decimal Amount, BankReceipt? Bank, bool BankOnly = false, bool? CategoryEditable = null, DateTimeOffset? CreatedAt = null,
     string? BillId = null, bool BillLinkable = false);
-public sealed record BankReceipt(string? Direction);
+public sealed record BankReceipt(string? Direction, decimal? Amount = null, decimal? Balance = null,
+    string? Note = null, DateTimeOffset? OccurredAt = null);
 public sealed record BalanceComparison(decimal? CurrentBalance, string? Basis, string? CurrentObservedOn);
 public sealed record Bill(string Id, string Name, decimal Amount, string NextDue, string? Frequency);
 public sealed record Bills(Bill[]? Items, string[]? UnavailableBillIds, BillEditing? Editing = null);
@@ -53,7 +56,8 @@ public sealed record Snapshot(
     bool Ok, int Version, DateTimeOffset GeneratedAt, DateOnly? CalendarDate, string? Currency,
     Spend? Spend, HeaterSchedule? Heater, RealtimeConfig? Realtime, FastingSnapshot? Fasting,
     Savings? Savings, Bills? Bills,
-    ActionLog? ActionLog = null, SalaryLog? SalaryLogs = null, SteamWishlist? SteamWishlist = null);
+    ActionLog? ActionLog = null, SalaryLog? SalaryLogs = null, SteamWishlist? SteamWishlist = null,
+    Capabilities? Capabilities = null);
 
 public sealed record ActionLog(ActionLogEntry[]? Entries);
 public sealed record ActionLogEntry(string Id, DateTimeOffset? At, string Title, string? Detail, string? Source);

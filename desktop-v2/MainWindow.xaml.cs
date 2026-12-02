@@ -19,9 +19,11 @@ public partial class MainWindow : Window
         Height = Math.Clamp(workArea.Height, MinHeight, Height);
         DataContext = viewModel;
         viewModel.ConnectionChanged += Secret.Clear;
+        InitializeWorkspace();
     }
 
-    internal void OpenSettings() => SettingsTab.IsSelected = true;
+    internal void OpenSettings() => NavigateTo(WorkspacePage.Settings);
+    internal void OpenToday() => NavigateTo(WorkspacePage.Today);
     internal bool HasOpenEdits
     {
         get
@@ -36,12 +38,6 @@ public partial class MainWindow : Window
         ShutdownStatus.BringIntoView();
         CancelShutdown.Focus();
     }, System.Windows.Threading.DispatcherPriority.Loaded);
-
-    private void NavigationChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (e.Source == sender && HeaterTab?.IsSelected == true)
-            viewModel.OpenHeaterEditor();
-    }
 
     private void OpenCategoryMenu(object sender, RoutedEventArgs e)
     {

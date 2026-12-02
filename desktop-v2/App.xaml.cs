@@ -1,4 +1,5 @@
 using System.Security.Principal;
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Threading;
 using desktop_v2.ViewModels;
@@ -46,19 +47,22 @@ public partial class App : Application
 
         shortcut = new GlobalShortcut(() => Open());
         viewModel = new LifeViewModel(new LocalSettings(), shortcut);
+        WorkspaceTheme.Apply(viewModel.Appearance);
+        viewModel.PropertyChanged += ApplyAppearance;
         updates = new DesktopUpdates(() => RequestExit(restartToUpdate: true));
         window = new MainWindow(viewModel);
         window.UpdatesPanel.DataContext = updates;
         MainWindow = window;
         window.Closing += (_, close) =>
         {
+            window.RememberBounds();
             if (!quitting)
             {
                 close.Cancel = true;
                 window.Hide();
             }
         };
-        tray = new Tray(() => Open(), () => Open(settings: true), () => viewModel.RefreshCommand.Execute(null),
+        tray = new Tray(() => { window.OpenToday(); Open(); }, () => Open(settings: true), () => viewModel.RefreshCommand.Execute(null),
             () => viewModel.CancelPcCommand.Execute(null), () => RequestExit(restartToUpdate: false));
         viewModel.Notify += tray.Show;
         viewModel.ReleaseAvailable += version => updates.Check(version);
@@ -72,14 +76,32 @@ public partial class App : Application
         activationWait = ThreadPool.RegisterWaitForSingleObject(activation,
             (_, _) => Dispatcher.InvokeAsync(() => Open()), null, Timeout.Infinite, executeOnlyOnce: false);
         SystemEvents.PowerModeChanged += PowerModeChanged;
+        SystemEvents.UserPreferenceChanged += UserPreferenceChanged;
         lastTick = DateTimeOffset.UtcNow;
         timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         timer.Tick += Tick;
         timer.Start();
         if (!e.Args.Contains("--background"))
             Open();
-        Dispatcher.InvokeAsync(viewModel.Initialize);
+        Dispatcher.InvokeAsync(() =>
+        {
+            viewModel.Initialize();
+            if (!viewModel.IsConnected && window.IsVisible)
+                window.OpenSettings();
+        });
         Dispatcher.InvokeAsync(() => updates.Check());
+    }
+
+    private void ApplyAppearance(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(LifeViewModel.Appearance) && viewModel is { } vm)
+            WorkspaceTheme.Apply(vm.Appearance);
+    }
+
+    private void UserPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)
+    {
+        if (e.Category is UserPreferenceCategory.General or UserPreferenceCategory.Accessibility or UserPreferenceCategory.Color)
+            Dispatcher.InvokeAsync(() => { if (viewModel is { } vm) WorkspaceTheme.Apply(vm.Appearance); });
     }
 
     private void UpdateTray() => tray?.Update(viewModel!.Heater, viewModel.IsConnected, viewModel.PcCountdown);
@@ -161,6 +183,7 @@ public partial class App : Application
     {
         quitting = true;
         SystemEvents.PowerModeChanged -= PowerModeChanged;
+        SystemEvents.UserPreferenceChanged -= UserPreferenceChanged;
         timer?.Stop();
         activationWait?.Unregister(null);
         updates?.Dispose();

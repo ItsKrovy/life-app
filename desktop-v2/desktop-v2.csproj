@@ -9,6 +9,9 @@
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationIcon>Life.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- WPF owns startup and reads process DPI awareness from the application manifest. -->
+    <NoWarn>$(NoWarn);WFO0003</NoWarn>
     <StartupObject>desktop_v2.Program</StartupObject>
   </PropertyGroup>
   <ItemGroup>

@@ -133,6 +133,8 @@ test("request only planning aggregates from the existing AI service and reject u
       assert.deepEqual(request.input.map((message: { role: string }) => message.role), ["developer", "user"]);
       const context = JSON.parse(request.input[1].content);
       assert.equal(context.cashAfterFixedCosts, 1_350_000);
+      assert.equal(context.finances.loanCommitments, 200_000);
+      assert.deepEqual(context.finances.unpaidLoans, [{ amount: 200_000, dueDate: "2026-11-15" }]);
       assert.equal(context.accounts[0].priority, 5);
       assert.doesNotMatch(request.input[1].content, /private-bank-number|accountNumber/);
       return Response.json({
@@ -157,16 +159,10 @@ test("request only planning aggregates from the existing AI service and reject u
       });
     };
   try {
-    assert.equal(
-      (
-        await recommendSavings(
-          input,
-          "English",
-          response(300_000),
-        )
-      ).allocations[0].amount,
-      300_000,
-    );
+    const recommendation = await recommendSavings(input, "English", response(300_000));
+    assert.equal(recommendation.allocations[0].amount, 300_000);
+    assert.match(recommendation.summary, /^Зээлийн сануулга\..*200,000 ₮ \(2026-11-15\)/);
+    assert.match(recommendation.summary, /\n\nFocus on your GPU this cycle\.$/);
     await assert.rejects(
       recommendSavings(input, "English", response(350_000.01)),
       /хэтэрсэн/,
@@ -203,6 +199,11 @@ test("request only planning aggregates from the existing AI service and reject u
 
 test("fill the plan from saved finance records and use only the entered salary for future cash", () => {
   const spend = cycle();
+  spend.loans[0].note = "private loan detail";
+  spend.loans.push(
+    { ...spend.loans[0], id: "paid-loan", amount: 75_000, dueDate: "2026-11-04", paidAt: now.toISOString() },
+    { ...spend.loans[0], id: "later-loan", amount: 90_000, dueDate: "2026-12-15" },
+  );
   delete spend.revenue.entries[0].income;
   spend.expenses.push({
     id: "lunch", amount: 25_000, category: "food", note: "private spending detail",
@@ -221,6 +222,7 @@ test("fill the plan from saved finance records and use only the entered salary f
   assert.equal(current.plan.income, null);
   assert.equal(current.plan.availableCash, 1_975_000);
   assert.equal(current.plan.commitments, 230_000);
+  assert.equal(current.finances.loanCommitments, 200_000);
   assert.equal(savingsPlanBudget(current.plan), 1_695_000);
   assert.deepEqual(current.plan.accounts.map(({ id }) => id), ["retirement", "gpu"]);
   assert.deepEqual(current.finances.recentSpending.byCategory, [{ category: "Хоол, ундаа", amount: 25_000 }]);
@@ -233,10 +235,15 @@ test("fill the plan from saved finance records and use only the entered salary f
   assert.equal(future.plan.endDate, "2026-12-21");
   assert.equal(future.plan.income, 3_800_000);
   assert.equal(future.plan.availableCash, 3_800_000);
-  assert.equal(future.plan.commitments, 260_000);
+  assert.equal(future.plan.commitments, 350_000);
+  assert.equal(future.finances.loanCommitments, 290_000);
   for (const input of [current, future]) {
     const prompt = savingsRecommendationRequest(input, "English");
     const context = JSON.parse(prompt.input[1].content);
+    assert.deepEqual(context.finances.unpaidLoans, [
+      { amount: 200_000, dueDate: "2026-11-15" },
+      { amount: 90_000, dueDate: "2026-12-15" },
+    ]);
     assert.equal(context.accounts[0].targetDate, "2058-11-23");
     assert.equal("priority" in context.accounts[0], false);
     assert.deepEqual(context.retirementDeadline, {

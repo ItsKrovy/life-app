@@ -70,6 +70,20 @@ public sealed class LifeApi : ILifeApi, IDisposable
 
     private sealed record ExpenseCategoryReply(bool Ok, string? Category, string? Error);
 
+    public async Task CreateExpenseAsync(LifeConnection connection, ExpenseCreate command, CancellationToken token)
+    {
+        using var response = await SendAsync(connection, "/api/kotlin?module=expense-create", command, token);
+        ExpenseCreateReply? reply;
+        try { reply = await response.Content.ReadFromJsonAsync<ExpenseCreateReply>(LifeJson.Options, token); }
+        catch (JsonException) { reply = null; }
+        if (!response.IsSuccessStatusCode || reply is not { Version: 1, Ok: true } || reply.Id != command.OperationId)
+            throw new LifeApiException(reply?.Error ?? "Зарлага хадгалагдсан эсэхийг баталгаажуулж чадсангүй.",
+                conflict: response.StatusCode == HttpStatusCode.Conflict,
+                rejected: reply is { Version: 1, Ok: false } && (int)response.StatusCode is 400 or 409 or 413);
+    }
+
+    private sealed record ExpenseCreateReply(int Version, bool Ok, string? Id, string? Error);
+
     public async Task SaveBillAsync(LifeConnection connection, BillChange change, CancellationToken token)
     {
         using var response = await SendAsync(connection, "/api/kotlin?module=bills", change, token);

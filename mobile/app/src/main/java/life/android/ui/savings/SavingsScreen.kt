@@ -189,10 +189,10 @@ private fun GoalSavingsDetails(goals: GoalSavingsSnapshot?, showPlan: Boolean, o
             if (plan == null) {
                 Muted("Энэ тойрогт хадгалагдсан төлөвлөгөө байхгүй.")
             } else {
-                MoneyText(Money.format(plan.allocations.sumOf { it.amount }, precise = true), size = 28.sp)
                 Muted("${formatDay(plan.startDate)}-аас ${formatDay(plan.endDate)} хүртэл")
                 Spacer(Modifier.height(8.dp))
                 Muted(plan.summary)
+                MoneyText(Money.format(plan.allocations.sumOf { it.amount }, precise = true), size = 28.sp)
                 RetirementDeadline(plan.retirementDeadline)
                 val retirementImpact = plan.retirementImpact
                 val retirementDeadline = plan.retirementDeadline

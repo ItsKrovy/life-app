@@ -31,6 +31,7 @@ test("desktop savings writes and reviewed AI plans share the synced planner", as
   const spend = applyNewBalance(createDefaultAppData(), {
     amount: 2_000_000, income: 2_000_000, saveThisMonth: false, now,
     endDate: format(addDays(now, 10), "yyyy-MM-dd"),
+    loan: { amount: 160_000.75, dueDate: format(addDays(now, -1), "yyyy-MM-dd") },
   });
   const savings = normalizePlannerSettings({ balance: 500_000 });
   const goal = {
@@ -107,6 +108,8 @@ test("desktop savings writes and reviewed AI plans share the synced planner", as
   };
   const original = await suggest();
   assert.equal(writes.length, 2);
+  assert.equal(original.recommendation.commitments, 160_000.75);
+  assert.match(original.recommendation.summary, /^Зээлийн сануулга\..*Хугацаа хэтэрсэн төлбөр 160,000\.75 ₮/);
   assert.equal(original.recommendation.accounts.find(({ id }: { id: string }) => id === goal.id)?.priority, 8);
   assert.equal("priority" in original.recommendation.accounts.find(({ id }: { id: string }) => id === "retirement"), false);
   assert.doesNotMatch(requests[0]!, /private-account-number|Bank transfer/);
@@ -137,6 +140,7 @@ test("desktop savings writes and reviewed AI plans share the synced planner", as
   const future = await suggest(3_650_000.75);
   assert.equal(future.futureSalary, 3_650_000.75);
   assert.equal(future.recommendation.availableCash, 3_650_000.75);
+  assert.match(future.recommendation.summary, /^Зээлийн сануулга\./);
   assert.match(future.recommendation.cycleId, /^future-/);
   assert.notEqual(future.recommendation.startDate, fresh.draft.recommendation.startDate);
   assert.equal((await send({ action: "validate-future-plan", draft: future })).status, 200);

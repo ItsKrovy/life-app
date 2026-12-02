@@ -6,6 +6,7 @@ export const RETIREMENT_AGE = 60;
 export const MAX_SAVINGS_AMOUNT = 1_000_000_000_000;
 export const MAX_SAVINGS_PRIORITY = 10;
 export const DEFAULT_SAVINGS_PRIORITY = 5;
+export const MAX_SAVINGS_PLAN_SUMMARY_LENGTH = 2400;
 
 export type SavingsAccount = {
   id: string;
@@ -383,7 +384,7 @@ export function validateSavingsAllocations(
   if (
     typeof data.summary !== "string" ||
     !data.summary.trim() ||
-    data.summary.length > 2400 ||
+    data.summary.length > MAX_SAVINGS_PLAN_SUMMARY_LENGTH ||
     !Array.isArray(data.allocations) ||
     data.allocations.length !== input.accounts.length
   )

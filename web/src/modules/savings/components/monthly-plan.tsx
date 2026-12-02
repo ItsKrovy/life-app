@@ -377,25 +377,26 @@ function Recommendation({ plan, accountNumbers }: {
 }) {
   const total = transferTotal(plan);
   return (
-    <>
+    <PlanDetails plan={plan} accountNumbers={accountNumbers}>
       <h3 className="font-semibold">{money(total)} санал болгосон шилжүүлэлтээр</h3>
       <p className="text-sm text-muted-foreground">
         {money(plan.availableCash - total)} бэлэн мөнгөөрөө үлдсэн
       </p>
-      <TransferList plan={plan} accountNumbers={accountNumbers} />
-    </>
+    </PlanDetails>
   );
 }
 
-function TransferList({ plan, accountNumbers }: {
+function PlanDetails({ plan, accountNumbers, children }: {
   plan: RecommendedTransfers;
   accountNumbers: ReadonlyMap<string, string>;
+  children?: ReactNode;
 }) {
   const retirementDeadline = savingsPlanRetirementDeadline(plan);
   const retirementImpact = savingsPlanRetirementImpact(plan);
   return (
     <>
-      <p className="break-words text-sm text-muted-foreground">{plan.summary}</p>
+      <p className="whitespace-pre-line break-words text-sm text-muted-foreground">{plan.summary}</p>
+      {children}
       <ul className="divide-y text-sm">
         {plan.allocations.map((row) => {
           const accountNumber = accountNumbers.get(row.accountId);
@@ -461,7 +462,7 @@ function CyclePlanCard({ period, plan, accountNumbers, action, children }: {
       {children}
       {plan && (
         <CardContent className="space-y-3 text-sm">
-          <TransferList plan={plan} accountNumbers={accountNumbers} />
+          <PlanDetails plan={plan} accountNumbers={accountNumbers} />
           <p className="text-muted-foreground">
             Банкдаа шилжүүлээд, дараа нь хадгаламждаа шинэчлэхийн тулд Хадгаламжид хадгаламж бүртгэнэ.
           </p>

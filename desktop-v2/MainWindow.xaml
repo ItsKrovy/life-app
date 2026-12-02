@@ -1,7 +1,12 @@
 <Window x:Class="desktop_v2.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Life" Icon="Life.ico" Width="1280" Height="900" MinWidth="740" MinHeight="570"
+        xmlns:local="clr-namespace:desktop_v2"
+        xmlns:core="clr-namespace:Life.Core;assembly=Life.Core"
+        Title="Life" Icon="Life.ico" Width="1280" Height="800" MinWidth="740" MinHeight="550"
+        Background="{DynamicResource CanvasBrush}" Foreground="{DynamicResource TextBrush}"
+        FontFamily="{StaticResource WorkspaceFont}" FontSize="14"
+        PreviewKeyDown="WorkspaceKeyDown" SizeChanged="WorkspaceSizeChanged"
         WindowStartupLocation="CenterScreen">
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="VisibleWhenTrue"/>
@@ -196,34 +201,106 @@
         </DataTemplate>
     </Window.Resources>
 
-    <DockPanel Margin="24,18">
-        <Grid DockPanel.Dock="Top" Margin="0,0,0,12">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="Auto"/>
-            </Grid.ColumnDefinitions>
-            <StackPanel>
-                <TextBlock Text="Life" FontWeight="Bold" FontSize="20"/>
-                <TextBlock Text="{Binding CalendarDate}"/>
-            </StackPanel>
-            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                <TextBlock Text="{Binding SyncStatus}" VerticalAlignment="Center" Margin="0,0,14,0" AutomationProperties.LiveSetting="Polite"/>
-                <Button Content="_Шинэчлэх" Command="{Binding RefreshCommand}"/>
-            </StackPanel>
-        </Grid>
-        <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
-            <TextBlock Text="{Binding SyncError}" TextWrapping="Wrap"/>
-            <TextBlock Text="{Binding CacheError}" TextWrapping="Wrap"/>
-            <StackPanel Orientation="Horizontal">
-                <TextBlock Text="{Binding LastSync}" Margin="0,0,14,0"/>
-                <TextBlock Text="{Binding LiveStatus}"/>
-            </StackPanel>
-        </StackPanel>
-        <TabControl SelectionChanged="NavigationChanged">
-            <TabItem Header="_Тойм">
+    <Window.CommandBindings>
+        <CommandBinding Command="{x:Static local:WorkspaceCommands.Navigate}" Executed="NavigateCommand"/>
+        <CommandBinding Command="{x:Static local:WorkspaceCommands.QuickExpense}" Executed="OpenExpenseCommand" CanExecute="CanOpenExpenseCommand"/>
+        <CommandBinding Command="NavigationCommands.BrowseBack" Executed="GoBack" CanExecute="CanGoBack"/>
+        <CommandBinding Command="NavigationCommands.BrowseForward" Executed="GoForward" CanExecute="CanGoForward"/>
+    </Window.CommandBindings>
+
+    <Grid Background="{DynamicResource CanvasBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="58"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition x:Name="RailColumn" Width="216"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+        <Border Grid.ColumnSpan="2" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource OutlineBrush}" BorderThickness="0,0,0,1">
+            <DockPanel Margin="16,0">
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="NavMenu" Content="☰  Цэс" Click="ToggleNavigation" Visibility="Collapsed"
+                            Style="{StaticResource WorkspaceButton}" Margin="0,0,10,0"/>
+                    <Border Background="{DynamicResource ButtonAccentBrush}" CornerRadius="8" Height="30" Width="30">
+                        <Image Source="Life.ico" Width="22" Height="22"/>
+                    </Border>
+                    <TextBlock Text="Life" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" Margin="8,0,16,0"/>
+                </StackPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Content="←" Click="BackClick" Style="{StaticResource WorkspaceButton}"
+                            x:Name="BackButton" AutomationProperties.Name="Өмнөх хуудас" ToolTip="Өмнөх хуудас (Alt+←)" Margin="0,0,5,0"/>
+                    <Button Content="→" Click="ForwardClick" Style="{StaticResource WorkspaceButton}"
+                            x:Name="ForwardButton" AutomationProperties.Name="Дараагийн хуудас" ToolTip="Дараагийн хуудас (Alt+→)" Margin="0,0,12,0"/>
+                    <Button Content="Шинэчлэх" Command="{Binding RefreshCommand}" Style="{StaticResource WorkspaceButton}"/>
+                </StackPanel>
+                <Button Content="Хайх эсвэл үйлдэл сонгох   ·   Ctrl+K" Click="OpenCommandPalette" Style="{StaticResource WorkspaceButton}"
+                        HorizontalAlignment="Center" VerticalAlignment="Center" Margin="8,0"/>
+            </DockPanel>
+        </Border>
+        <Border x:Name="Rail" Grid.Row="1" Grid.ColumnSpan="2" Panel.ZIndex="2" Width="216" HorizontalAlignment="Left"
+                Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource OutlineBrush}" BorderThickness="0,0,1,0">
+            <ListBox x:Name="Navigation" SelectionChanged="NavigationChanged" Margin="10,10,10,8"
+                     PreviewKeyDown="NavigationKeyDown" PreviewMouseLeftButtonUp="NavigationMouseUp"
+                     Background="Transparent" Foreground="{DynamicResource TextBrush}" BorderThickness="0"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     ItemContainerStyle="{StaticResource WorkspaceNavItem}" AutomationProperties.Name="Үндсэн цэс">
+                <ListBox.GroupStyle>
+                    <GroupStyle>
+                        <GroupStyle.HeaderTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="10,13,0,4">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource WorkspaceMetadata}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Name}" Value="">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </DataTemplate>
+                        </GroupStyle.HeaderTemplate>
+                    </GroupStyle>
+                </ListBox.GroupStyle>
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Orientation="Horizontal" AutomationProperties.Name="{Binding Title}">
+                            <TextBlock Text="{Binding Icon}" FontFamily="Segoe MDL2 Assets" VerticalAlignment="Center" Width="25"/>
+                            <TextBlock Text="{Binding Title}" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </Border>
+        <Grid x:Name="Pages" Grid.Row="1" Grid.Column="1" KeyboardNavigation.TabNavigation="Continue" PreviewMouseDown="PagesMouseDown">
+            <Grid.Resources>
+                <Style TargetType="ContentControl">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                    <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+                </Style>
+            </Grid.Resources>
+            <ContentControl x:Name="TodayPage"><local:TodayView/></ContentControl>
+            <ContentControl x:Name="SpendPage">
                 <ScrollViewer>
                     <StackPanel Margin="20,14">
-                        <TextBlock Text="Тойм" Style="{StaticResource PageTitle}"/>
+                        <DockPanel Margin="0,0,0,10">
+                            <Button DockPanel.Dock="Right" Content="{Binding ExpenseCaptureLabel}" Style="{StaticResource WorkspacePrimary}"
+                                    Command="{x:Static local:WorkspaceCommands.QuickExpense}" VerticalAlignment="Center"/>
+                            <TextBlock Text="Зарлага" Style="{StaticResource PageTitle}"/>
+                        </DockPanel>
+                        <TextBlock Text="{Binding ExpenseCaptureStatus}" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" AutomationProperties.LiveSetting="Polite"/>
+                        <WrapPanel Margin="0,0,0,12">
+                            <Button Content="Гүйлгээ" Style="{StaticResource WorkspaceButton}" Margin="0,0,8,0"
+                                    Command="{x:Static local:WorkspaceCommands.Navigate}" CommandParameter="{x:Static core:WorkspacePage.Transactions}"/>
+                            <Button Content="Үйл ажиллагаа" Style="{StaticResource WorkspaceButton}" Margin="0,0,8,0"
+                                    Command="{x:Static local:WorkspaceCommands.Navigate}" CommandParameter="{x:Static core:WorkspacePage.Activity}"/>
+                            <Button Content="Цалин" Style="{StaticResource WorkspaceButton}" Margin="0,0,8,0"
+                                    Command="{x:Static local:WorkspaceCommands.Navigate}" CommandParameter="{x:Static core:WorkspacePage.Salary}"/>
+                        </WrapPanel>
                         <ItemsControl ItemsSource="{Binding Spending}">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate><UniformGrid Columns="3"/></ItemsPanelTemplate>
@@ -257,8 +334,8 @@
                         </TextBlock>
                     </StackPanel>
                 </ScrollViewer>
-            </TabItem>
-            <TabItem Header="_Гүйлгээ">
+            </ContentControl>
+            <ContentControl x:Name="TransactionsPage">
                 <DockPanel Margin="22,18">
                     <StackPanel DockPanel.Dock="Top">
                         <TextBlock Text="Гүйлгээ" Style="{StaticResource PageTitle}"/>
@@ -272,10 +349,51 @@
                                 </StackPanel>
                             </DockPanel>
                         </Border>
+                        <WrapPanel Margin="0,0,0,12">
+                            <TextBox x:Name="LedgerSearch" Width="186" Margin="0,0,8,4" TextChanged="FilterLedger"
+                                     AutomationProperties.Name="Гүйлгээ хайх"/>
+                            <ComboBox x:Name="LedgerDirection" Width="118" SelectedIndex="0" SelectionChanged="FilterLedger"
+                                      AutomationProperties.Name="Гүйлгээний төрөл" Margin="0,0,8,4">
+                                <ComboBoxItem Content="Бүх гүйлгээ"/>
+                                <ComboBoxItem Content="Зарлага"/>
+                                <ComboBoxItem Content="Орлого"/>
+                            </ComboBox>
+                            <ComboBox x:Name="LedgerSource" Width="134" SelectedIndex="0" SelectionChanged="FilterLedger"
+                                      AutomationProperties.Name="Гүйлгээний эх сурвалж" Margin="0,0,8,4">
+                                <ComboBoxItem Content="Бүх эх сурвалж"/>
+                                <ComboBoxItem Content="Банк"/>
+                                <ComboBoxItem Content="Гараар оруулсан"/>
+                            </ComboBox>
+                            <ComboBox x:Name="LedgerPeriod" Width="142" SelectedIndex="0" SelectionChanged="FilterLedger"
+                                      AutomationProperties.Name="Гүйлгээний хугацаа" Margin="0,0,8,4">
+                                <ComboBoxItem Content="Бүх хугацаа"/>
+                                <ComboBoxItem Content="Сүүлийн 7 хоног"/>
+                                <ComboBoxItem Content="Сүүлийн 30 хоног"/>
+                            </ComboBox>
+                            <Button Content="Арилгах" AutomationProperties.Name="Гүйлгээний шүүлтүүрийг арилгах"
+                                    Click="ClearLedgerFilters" Margin="0,0,0,4"/>
+                        </WrapPanel>
+                        <DockPanel Margin="0,0,0,8">
+                            <Button DockPanel.Dock="Right" Content="Гүйлгээний мэдээлэл" Click="ShowTransactionDetails">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource WorkspaceButton}">
+                                        <Setter Property="IsEnabled" Value="True"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedItem, ElementName=BankRows}" Value="{x:Null}">
+                                                <Setter Property="IsEnabled" Value="False"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                            </Button>
+                            <TextBlock Text="{Binding LedgerCacheNotice}" Style="{StaticResource WorkspaceMetadata}" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <TextBlock x:Name="LedgerNoMatches" Text="Шүүлтүүрт таарах гүйлгээ алга." Visibility="Collapsed"
+                                   Style="{StaticResource EmptyTable}" AutomationProperties.LiveSetting="Polite"/>
                         <TextBlock Text="{Binding TransactionEmpty}">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource EmptyTable}">
-                                    <Style.Triggers><DataTrigger Binding="{Binding HasItems, ElementName=BankRows}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
+                                    <Style.Triggers><DataTrigger Binding="{Binding HasLedgerRows}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
                                 </Style>
                             </TextBlock.Style>
                         </TextBlock>
@@ -297,23 +415,23 @@
                                     <TextBlock Grid.Column="3" Text="Дүн" FontWeight="SemiBold" TextAlignment="Right"/>
                                 </Grid>
                             </Border>
-                            <ItemsControl x:Name="BankRows" ItemsSource="{Binding Transactions}" ItemTemplate="{StaticResource TransactionItem}"
-                                          VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
-                                          VirtualizingPanel.ScrollUnit="Pixel">
-                                <ItemsControl.Template>
-                                    <ControlTemplate TargetType="ItemsControl">
-                                        <ScrollViewer CanContentScroll="True"><ItemsPresenter/></ScrollViewer>
-                                    </ControlTemplate>
-                                </ItemsControl.Template>
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                            </ItemsControl>
+                            <ListBox x:Name="BankRows" ItemTemplate="{StaticResource TransactionItem}"
+                                     VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                                     VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.CanContentScroll="True"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" Background="Transparent" BorderThickness="0"
+                                     HorizontalContentAlignment="Stretch" AutomationProperties.Name="Гүйлгээ" PreviewKeyDown="LedgerKeyDown">
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem">
+                                        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                        <Setter Property="Padding" Value="0"/>
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                            </ListBox>
                         </DockPanel>
                     </Border>
                 </DockPanel>
-            </TabItem>
-            <TabItem Header="_Хадгаламж">
+            </ContentControl>
+            <ContentControl x:Name="SavingsPage">
                 <ScrollViewer>
                     <StackPanel Margin="22,18">
                         <DockPanel>
@@ -380,9 +498,9 @@
                         </TextBlock>
                     </StackPanel>
                 </ScrollViewer>
-            </TabItem>
-            <TabItem Header="_Төлбөр">
-                <TabItem.Resources>
+            </ContentControl>
+            <ContentControl x:Name="BillsPage">
+                <ContentControl.Resources>
                     <Style x:Key="BillIcon" TargetType="TextBlock">
                         <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/>
                         <Setter Property="HorizontalAlignment" Value="Center"/>
@@ -432,7 +550,7 @@
                             </Grid>
                         </Border>
                     </DataTemplate>
-                </TabItem.Resources>
+                </ContentControl.Resources>
                 <ScrollViewer>
                     <StackPanel Margin="20,16" Grid.IsSharedSizeScope="True">
                         <Border Style="{StaticResource FinancePanel}" Background="{StaticResource FinanceAccentSurface}"
@@ -510,12 +628,11 @@
                         </Border>
                     </StackPanel>
                 </ScrollViewer>
-            </TabItem>
-            <TabItem Header="_Үйл ажиллагаа">
+            </ContentControl>
+            <ContentControl x:Name="SalaryPage">
                 <ScrollViewer>
                     <StackPanel Margin="20,14">
-                        <TextBlock Text="Үйл ажиллагаа" Style="{StaticResource PageTitle}"/>
-                        <TextBlock Text="Цалин" Style="{StaticResource SectionTitle}"/>
+                        <TextBlock Text="Цалин" Style="{StaticResource PageTitle}"/>
                         <ItemsControl x:Name="SalaryRows" ItemsSource="{Binding Salary}" ItemTemplate="{StaticResource LineItem}"/>
                         <TextBlock Text="{Binding SalaryEmpty}">
                             <TextBlock.Style>
@@ -524,7 +641,13 @@
                                 </Style>
                             </TextBlock.Style>
                         </TextBlock>
-                        <TextBlock Text="Үйлдлийн түүх" Style="{StaticResource SectionTitle}"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </ContentControl>
+            <ContentControl x:Name="ActivityPage">
+                <ScrollViewer>
+                    <StackPanel Margin="20,14">
+                        <TextBlock Text="Үйл ажиллагаа" Style="{StaticResource PageTitle}"/>
                         <ItemsControl x:Name="ActivityRows" ItemsSource="{Binding Activity}" ItemTemplate="{StaticResource LineItem}"/>
                         <TextBlock Text="{Binding ActivityEmpty}">
                             <TextBlock.Style>
@@ -535,8 +658,8 @@
                         </TextBlock>
                     </StackPanel>
                 </ScrollViewer>
-            </TabItem>
-            <TabItem Header="_Хүсэлтийн жагсаалт">
+            </ContentControl>
+            <ContentControl x:Name="SteamPage">
                 <ScrollViewer>
                     <StackPanel Margin="22,18" MaxWidth="1120">
                         <Border CornerRadius="15" BorderThickness="1" BorderBrush="#355774" Padding="20,16" Margin="0,0,0,14">
@@ -693,8 +816,8 @@
                         </TextBlock>
                     </StackPanel>
                 </ScrollViewer>
-            </TabItem>
-            <TabItem x:Name="HeaterTab" Header="_Халаагуур">
+            </ContentControl>
+            <ContentControl x:Name="HeaterPage">
                 <ScrollViewer>
                     <StackPanel Margin="20,14" MaxWidth="580" HorizontalAlignment="Left">
                         <TextBlock Text="Цахилгаан халаагуур" Style="{StaticResource PageTitle}"/>
@@ -737,14 +860,23 @@
                         </StackPanel>
                     </StackPanel>
                 </ScrollViewer>
-            </TabItem>
-            <TabItem x:Name="SettingsTab" Header="_Тохиргоо">
+            </ContentControl>
+            <ContentControl x:Name="SettingsPage">
                 <ScrollViewer>
-                    <StackPanel Margin="20,14" HorizontalAlignment="Left" Width="580">
+                    <StackPanel Margin="20,14" MaxWidth="660" HorizontalAlignment="Left">
                         <TextBlock Text="Тохиргоо" Style="{StaticResource PageTitle}"/>
+                        <WrapPanel Margin="0,0,0,8">
+                            <Button Content="Холболт" Click="GoToSettingsSection" Tag="ConnectionSection"/>
+                            <Button Content="Өнгөний горим" Click="GoToSettingsSection" Tag="AppearanceSection"/>
+                            <Button Content="Мэдэгдэл ба эхлүүлэх" Click="GoToSettingsSection" Tag="WindowsSection"/>
+                            <Button Content="Товчны хослол" Click="GoToSettingsSection" Tag="ShortcutSection"/>
+                            <Button Content="Төхөөрөмж" Click="GoToSettingsSection" Tag="DevicesSection"/>
+                            <Button Content="Шинэчлэлт" Click="GoToSettingsSection" Tag="UpdatesSection"/>
+                            <Button Content="Өгөгдөл ба синк" Click="GoToSettingsSection" Tag="DataSection"/>
+                        </WrapPanel>
                         <Button Content="Life-ийн өмнөх хувилбараас тохиргоо импортлох" Command="{Binding ImportSettingsCommand}"
                                 Visibility="{Binding HasLegacySettings, Converter={StaticResource VisibleWhenTrue}}"/>
-                        <TextBlock Text="Life серверийн холболт" Style="{StaticResource SectionTitle}"/>
+                        <TextBlock x:Name="ConnectionSection" Focusable="True" Text="Life серверийн холболт" Style="{StaticResource SectionTitle}"/>
                         <Label Content="Life _сервер" Target="{Binding ElementName=ServerAddress}"/>
                         <TextBox x:Name="ServerAddress" Text="{Binding Server, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanConnect}"/>
                         <Label Content="Гар утасны _нууц түлхүүр" Target="{Binding ElementName=Secret}" Margin="0,6,0,0"/>
@@ -754,7 +886,14 @@
                             <Button Content="_Салгах" Command="{Binding DisconnectCommand}"/>
                         </StackPanel>
                         <TextBlock Text="{Binding ConnectionMessage}" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite"/>
-                        <TextBlock Text="Windows-ийн тохиргоо" Style="{StaticResource SectionTitle}"/>
+                        <TextBlock x:Name="AppearanceSection" Focusable="True" Text="Өнгөний горим" Style="{StaticResource SectionTitle}"/>
+                        <ComboBox SelectedValuePath="Tag" SelectedValue="{Binding Appearance, Mode=TwoWay}"
+                                  AutomationProperties.Name="Өнгөний горим" HorizontalAlignment="Left" MinWidth="220">
+                            <ComboBoxItem Tag="System" Content="Windows-ийн тохиргоог дагах"/>
+                            <ComboBoxItem Tag="Light" Content="Цайвар"/>
+                            <ComboBoxItem Tag="Dark" Content="Бараан"/>
+                        </ComboBox>
+                        <TextBlock x:Name="WindowsSection" Focusable="True" Text="Мэдэгдэл ба эхлүүлэх" Style="{StaticResource SectionTitle}"/>
                         <CheckBox Content="Windows асахад эхлүүлэх" IsChecked="{Binding StartWithWindows}"/>
                         <CheckBox Content="Шинэ зарлага" IsChecked="{Binding ExpenseAlerts}"/>
                         <CheckBox Content="Хуваарьт халаагуурын төлөв өөрчлөгдөхөд" IsChecked="{Binding HeaterAlerts}"/>
@@ -764,7 +903,7 @@
                             <Button Content="Тохиргоо хадгалах" Command="{Binding SavePreferencesCommand}" Margin="0,0,8,0"/>
                             <Button Content="Мэдэгдэл турших" Command="{Binding TestNotificationCommand}"/>
                         </StackPanel>
-                        <TextBlock Text="Life нээх товчны хослол" Style="{StaticResource SectionTitle}"/>
+                        <TextBlock x:Name="ShortcutSection" Focusable="True" Text="Life нээх товчны хослол" Style="{StaticResource SectionTitle}"/>
                         <TextBlock Text="F16 эсвэл Ctrl+Shift+L зэрэг товч буюу товчны хослол оруулна уу." Margin="0,0,0,6"/>
                         <TextBox Text="{Binding ShortcutText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Life нээх товчны хослол"/>
                         <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
@@ -772,7 +911,7 @@
                             <Button Content="Товчны хослол идэвхгүй болгох" Command="{Binding DisableShortcutCommand}"/>
                         </StackPanel>
                         <TextBlock Text="{Binding PreferencesMessage}" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite"/>
-                        <TextBlock Text="Компьютерийг алсаас унтраах" Style="{StaticResource SectionTitle}"/>
+                        <TextBlock x:Name="DevicesSection" Focusable="True" Text="Компьютерийг алсаас унтраах" Style="{StaticResource SectionTitle}"/>
                         <Label Content="Компьютерийн _нэр" Target="{Binding ElementName=PcName}"/>
                         <TextBox x:Name="PcName" Text="{Binding PcName, UpdateSourceTrigger=PropertyChanged}" />
                         <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
@@ -783,16 +922,41 @@
                         </StackPanel>
                         <TextBlock x:Name="ShutdownStatus" Text="{Binding RemoteStatus}" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite"/>
                         <StackPanel x:Name="UpdatesPanel">
-                            <TextBlock Text="Аппын шинэчлэлт" Style="{StaticResource SectionTitle}"/>
+                            <TextBlock x:Name="UpdatesSection" Focusable="True" Text="Аппын шинэчлэлт" Style="{StaticResource SectionTitle}"/>
                             <TextBlock Text="{Binding Message}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
                             <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                                 <Button Content="Шинэчлэлт шалгах" Command="{Binding CheckCommand}" Margin="0,0,8,0"/>
                                 <Button Content="Одоо дахин эхлүүлэх" Command="{Binding RestartCommand}"/>
                             </StackPanel>
                         </StackPanel>
+                        <TextBlock x:Name="DataSection" Focusable="True" Text="Өгөгдөл ба синк" Style="{StaticResource SectionTitle}"/>
+                        <TextBlock Text="{Binding LastSync}" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding LiveStatus}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                        <TextBlock Text="{Binding ExpenseCaptureStatus}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                        <WrapPanel Margin="0,8,0,0">
+                            <Button Content="Мэдээлэл шинэчлэх" Command="{Binding RefreshCommand}" Margin="0,0,8,0"/>
+                            <Button Content="{Binding ExpenseCaptureLabel}" Command="{x:Static local:WorkspaceCommands.QuickExpense}"/>
+                        </WrapPanel>
                     </StackPanel>
                 </ScrollViewer>
-            </TabItem>
-        </TabControl>
-    </DockPanel>
+            </ContentControl>
+        </Grid>
+        <Border Grid.Row="2" Grid.ColumnSpan="2" Background="{DynamicResource SurfaceBrush}"
+                BorderBrush="{DynamicResource OutlineBrush}" BorderThickness="0,1,0,0" Padding="16,7">
+            <StackPanel>
+                <DockPanel x:Name="ExpenseSaved" Visibility="Collapsed" LastChildFill="False" Margin="0,0,0,6">
+                    <TextBlock x:Name="ExpenseSavedText" VerticalAlignment="Center" Margin="0,0,10,0" AutomationProperties.LiveSetting="Polite"/>
+                    <Button x:Name="OpenSavedExpenseButton" Content="Гүйлгээг нээх" Click="OpenSavedExpense" Margin="0,0,8,0"/>
+                    <Button Content="Хаах" Click="DismissExpenseStatus" AutomationProperties.Name="Хадгалсан мэдэгдлийг хаах"/>
+                </DockPanel>
+                <WrapPanel>
+                    <TextBlock Text="{Binding SyncStatus}" AutomationProperties.LiveSetting="Polite" FontWeight="SemiBold" Margin="0,0,16,0"/>
+                    <TextBlock Text="{Binding LastSync}" Style="{StaticResource WorkspaceMetadata}" VerticalAlignment="Center" Margin="0,0,16,0"/>
+                    <TextBlock Text="{Binding LiveStatus}" Style="{StaticResource WorkspaceMetadata}" VerticalAlignment="Center"/>
+                </WrapPanel>
+                <TextBlock Text="{Binding SyncError}" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding CacheError}" TextWrapping="Wrap"/>
+            </StackPanel>
+        </Border>
+    </Grid>
 </Window>

@@ -22,11 +22,16 @@ TestSchedule();
 TestBillCycle();
 TestFasting();
 TestRealtimePayload();
+Check(WorkspaceRoute.Resolve("/spend/expenses") == WorkspacePage.Transactions &&
+      WorkspaceRoute.Resolve("/finance/") == WorkspacePage.Spend && WorkspaceRoute.Resolve("/savings/plan") == WorkspacePage.Savings &&
+      WorkspaceRoute.Resolve("/status") == WorkspacePage.Heater && WorkspaceRoute.Resolve("/unsupported") is null,
+    "Legacy Life routes resolve to the intended native workspace pages.");
 await TestAuthenticatedHttp();
 using (var context = new TestContext())
     context.Run(async () =>
     {
         await TestSync();
+        await TestWorkspaceCache();
         await TestTransactionCategory();
         await TestHeaterEditor();
         await TestRemoteShutdown();
@@ -219,6 +224,16 @@ static async Task TestAuthenticatedHttp()
     await Reply("""{"ok":true}""");
     await transfer;
 
+    var expense = new ExpenseCreate("0123456789abcdef0123456789abcdef", 72.59m, "Lunch", "food", new(2026, 12, 2), "MNT");
+    var capture = api.CreateExpenseAsync(connection, expense, timeout.Token);
+    request = await server.GetContextAsync().WaitAsync(timeout.Token);
+    Check(request.Request.Url?.Query == "?module=expense-create" && request.Request.Headers["x-timezone"] == LifeConnection.TimeZone,
+        "Use the authenticated native expense endpoint and calendar timezone.");
+    var commandCopy = await JsonSerializer.DeserializeAsync<ExpenseCreate>(request.Request.InputStream, LifeJson.Options, timeout.Token);
+    Check(commandCopy == expense, "Preserve the submitted ID, calendar date and cents.");
+    await Reply("""{"version":1,"ok":true,"id":"0123456789abcdef0123456789abcdef"}""");
+    await capture;
+
     async Task Reply(string json)
     {
         var bytes = System.Text.Encoding.UTF8.GetBytes(json);
@@ -276,6 +291,40 @@ static async Task TestSync()
     await WaitFor(() => !session.IsRefreshing);
     Check(session.Expenses.Single().Id == "bank", "A late response must not be applied after session disposal.");
     Check(api.Reads == 4, "Exactly one trailing read follows the burst; reconnect and manual refresh each trigger one read.");
+}
+
+static async Task TestWorkspaceCache()
+{
+    var now = DateTimeOffset.UtcNow;
+    var connection = LifeConnection.Create("https://example.invalid", "fixture");
+    var cached = new Snapshot(true, 1, now, new(2026, 12, 2), "MNT",
+        new(72.59m, null, null, null, null, null, null), null, null, null, null, null);
+    var api = new FixtureApi();
+    using var session = new SyncSession(connection, api, new FixtureRealtime(), null, _ => { });
+    var accepted = new List<CachedWorkspace>();
+    session.SnapshotConfirmed += accepted.Add;
+    session.Start(cached: new(connection.Scope, now, cached));
+    var offline = await api.Next();
+    Check(session.IsFromDisk && session.Current == cached && session.LastSync == now && accepted.Count == 0,
+        "Display the cached projection and source time without treating it as confirmed.");
+    offline.SetException(new HttpRequestException());
+    await WaitFor(() => !session.IsRefreshing);
+    Check(session.IsFromDisk && session.State == SyncState.Stale, "An offline startup retains the saved workspace.");
+    session.Refresh();
+    var refresh = await api.Next();
+    var latest = cached with { Spend = cached.Spend! with { TodayTotal = 100m } };
+    refresh.SetResult(latest);
+    await WaitFor(() => !session.IsRefreshing);
+    Check(!session.IsFromDisk && session.State == SyncState.Ready && accepted.Single().Snapshot == latest,
+        "A confirmed server response replaces the disk projection.");
+
+    var otherApi = new FixtureApi();
+    using var other = new SyncSession(connection with { Scope = Guid.NewGuid() }, otherApi, new FixtureRealtime(), null, _ => { });
+    other.Start(cached: new(connection.Scope, now, cached));
+    var otherRead = await otherApi.Next();
+    Check(other.Current is null, "A new connection scope must never display the previous account's cached data.");
+    otherRead.SetResult(latest);
+    await WaitFor(() => !other.IsRefreshing);
 }
 
 static async Task TestTransactionCategory()

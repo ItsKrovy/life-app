@@ -13,6 +13,7 @@ internal sealed record Preferences
     public bool FastingAlerts { get; init; } = true;
     public bool DocumentAlerts { get; init; } = true;
     public string? Shortcut { get; init; }
+    public string? Appearance { get; init; }
 }
 
 internal sealed record LegacyPreferences(
@@ -27,9 +28,11 @@ internal sealed class LocalSettings
     private static readonly string DirectoryPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Life", "Windows");
     private static readonly string CachePath = Path.Combine(DirectoryPath, "background.json");
+    private static readonly string WorkspaceCachePath = Path.Combine(DirectoryPath, "workspace-cache.json");
     private static readonly string LegacyDirectory = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "life.desktop");
     private static readonly string PreferencesPath = Path.Combine(DirectoryPath, "preferences.json");
+    private static readonly string BoundsPath = Path.Combine(DirectoryPath, "window.json");
 
     public LifeConnection? ReadConnection()
     {
@@ -50,25 +53,59 @@ internal sealed class LocalSettings
 
     public void WriteCache(BackgroundCache cache) => Write(CachePath, cache);
 
-    public void ClearCache() => File.Delete(CachePath);
+    public void ClearCache()
+    {
+        try { File.Delete(CachePath); }
+        finally { File.Delete(WorkspaceCachePath); }
+    }
+
+    public CachedWorkspace? ReadWorkspaceCache(Guid scope) => ReadProtected<CachedWorkspace>(WorkspaceCachePath, scope);
+
+    public void WriteWorkspaceCache(CachedWorkspace cache)
+    {
+        if (cache.Snapshot.Spend is not { } spend) return;
+        var projection = cache.Snapshot with
+        {
+            Spend = spend with
+            {
+                Expenses = spend.Expenses?.Where(row => row is not null).Take(20)
+                    .Select(row => row with { CategoryEditable = false }).ToArray(),
+                Transactions = spend.Transactions?.Where(row => row is not null).Take(100)
+                    .Select(row => row with { CategoryEditable = false, BillLinkable = false }).ToArray(),
+            },
+            Heater = null, Realtime = null, Fasting = null, Savings = null, Bills = null, ActionLog = null,
+            SalaryLogs = null, SteamWishlist = null, Capabilities = null,
+        };
+        WriteProtected(WorkspaceCachePath, cache.Scope, cache with { Snapshot = projection }, maxBytes: 512 * 1024);
+    }
 
     private static string FutureSalaryFile(Guid scope) => Path.Combine(DirectoryPath, $"future-salary-{scope:N}.json");
+    private static string ExpenseFile(Guid scope) => Path.Combine(DirectoryPath, $"expense-pending-{scope:N}.json");
 
-    public FutureSalaryPlan? ReadFutureSalaryPlan(Guid scope)
+    public FutureSalaryPlan? ReadFutureSalaryPlan(Guid scope) => ReadProtected<FutureSalaryPlan>(FutureSalaryFile(scope), scope);
+    public void SaveFutureSalaryPlan(Guid scope, FutureSalaryPlan plan) => WriteProtected(FutureSalaryFile(scope), scope, plan);
+    public ExpenseCreate? ReadPendingExpense(Guid scope) => ReadProtected<ExpenseCreate>(ExpenseFile(scope), scope);
+    public void SavePendingExpense(Guid scope, ExpenseCreate command) => WriteProtected(ExpenseFile(scope), scope, command);
+    public void ClearPendingExpense(Guid scope) => File.Delete(ExpenseFile(scope));
+    public WindowBounds? ReadWindowBounds() => Read<WindowBounds>(BoundsPath);
+    public void SaveWindowBounds(WindowBounds bounds) => Write(BoundsPath, bounds);
+
+    private static T? ReadProtected<T>(string path, Guid scope)
     {
-        if (Read<string>(FutureSalaryFile(scope)) is not { } encoded) return null;
+        if (Read<string>(path) is not { } encoded) return default;
         var data = ProtectedData.Unprotect(Convert.FromBase64String(encoded), scope.ToByteArray(), DataProtectionScope.CurrentUser);
-        try { return JsonSerializer.Deserialize<FutureSalaryPlan>(data, LifeJson.Options); }
+        try { return JsonSerializer.Deserialize<T>(data, LifeJson.Options); }
         finally { CryptographicOperations.ZeroMemory(data); }
     }
 
-    public void SaveFutureSalaryPlan(Guid scope, FutureSalaryPlan plan)
+    private static void WriteProtected<T>(string path, Guid scope, T value, int? maxBytes = null)
     {
-        var data = JsonSerializer.SerializeToUtf8Bytes(plan, LifeJson.Options);
+        var data = JsonSerializer.SerializeToUtf8Bytes(value, LifeJson.Options);
         try
         {
+            if (data.Length > maxBytes) throw new IOException("Cached workspace is too large.");
             var encrypted = ProtectedData.Protect(data, scope.ToByteArray(), DataProtectionScope.CurrentUser);
-            Write(FutureSalaryFile(scope), Convert.ToBase64String(encrypted));
+            Write(path, Convert.ToBase64String(encrypted));
         }
         finally { CryptographicOperations.ZeroMemory(data); }
     }
