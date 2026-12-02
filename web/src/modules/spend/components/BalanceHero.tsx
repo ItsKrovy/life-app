@@ -68,7 +68,7 @@ export function BalanceHero({
           <div className="v2-balance-progress">
             <div>
               <span>{formatMoney(spent, currency)} энэ мөчлөгийг өнгөрөөсөн</span>
-              {total > 0 && <span>{Math.round(used)}Цувралын төсвийн ашигласан %</span>}
+              {total > 0 && <span>Мөчлөгийн төсвийн {Math.round(used)}%-ийг ашигласан</span>}
             </div>
             {total > 0 && (
               <div className="v2-progress-track" aria-hidden="true">
