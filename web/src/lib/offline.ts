@@ -153,6 +153,7 @@ async function warmOfflineCache(): Promise<void> {
     location.href,
     `${location.origin}/`,
     `${location.origin}/login`,
+    `${location.origin}/spend/pause`,
     `${location.origin}/manifest.webmanifest`,
     `${location.origin}/favicon.ico`,
     `${location.origin}/icons/icon-192.png`,

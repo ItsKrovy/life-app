@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import type { ModulePageProps } from "@/modules/types";
 import { AnalyticsPage } from "@/modules/spend/pages/analytics";
 import { BettingPage } from "@/modules/spend/pages/betting";
+import { BetPausePage } from "@/modules/spend/pages/pause";
 import { DashboardPage } from "@/modules/spend/pages/dashboard";
 import { ExpensesPage } from "@/modules/spend/pages/expenses";
 import { LogsPage } from "@/modules/spend/pages/logs";
@@ -59,6 +60,7 @@ const subnav = [
 
 export function SpendPage({ segments }: ModulePageProps) {
   const sub = segments[0] ?? "";
+  if (sub === "pause") return <BetPausePage />;
 
   return (
     <div className="spend-module rounded-2xl">

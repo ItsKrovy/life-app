@@ -13,6 +13,7 @@ import type { PlannerSettings } from "@/modules/savings/lib/defaults";
 import { latestSavingsPlan, savingsAccountBalance, savingsPlanRetirementDeadline, savingsPlanRetirementImpact } from "@/modules/savings/lib/goals";
 import { activeLoans, adviseLoan, sortByDueDate } from "./loans";
 import { survivalWithBillHold } from "./bill-hold";
+import { afterPauseSavings, pauseSavingsBillAdvice, pendingPauseSavings } from "./pause-savings";
 import { buildBalanceComparison } from "./balance-comparison";
 import { lifetimeExpenses } from "./archive";
 import { transactionRows } from "./bank-ledger";
@@ -175,9 +176,10 @@ export function buildSpendView(
   const dailyPlan = spendingPlanDaily(survival, dailyLimit);
   const buffer = confidentSpendBuffer(survival, expenses, dailyPlan, now);
   const canSpend = buffer?.amount ?? 0;
+  const pauseSavingsAmount = pendingPauseSavings(data)?.amount ?? 0;
   const bills =
     subscriptions
-      ? billAdvice(
+      ? pauseSavingsBillAdvice(billAdvice(
           subscriptions,
           muteWarnings || !buffer ? null : canSpend,
           format(now, "yyyy-MM-dd"),
@@ -187,11 +189,11 @@ export function buildSpendView(
           survival.status === "active" && survival.cycleStart && survival.endDate
             ? { startDate: isoDay(survival.cycleStart)!, endDate: isoDay(survival.endDate)! }
             : null,
-        )
+        ), pauseSavingsAmount)
       : undefined;
   const discretionary = bills
     ? (bills.spendableAfterBills ?? undefined)
-    : muteWarnings || !buffer ? undefined : canSpend;
+    : muteWarnings || !buffer ? undefined : afterPauseSavings(canSpend, pauseSavingsAmount) ?? undefined;
   const pendingLoans = sortByDueDate(activeLoans(data.loans));
   const nextLoan = pendingLoans[0] ?? null;
   const pendingWishes = activeWishes(data.wishes);
@@ -222,6 +224,7 @@ export function buildSpendView(
   return {
     betting: betSummary(data),
     billAdvice: bills,
+    pauseSavingsAmount,
     currency,
     dailyLimit,
     trackingEnabled: isTrackingEnabled(data.settings),
@@ -239,7 +242,7 @@ export function buildSpendView(
     dailyAverage30: dailyAverage(expenses, { lastDays: 30 }, now),
     daysTracked: daysTracked(expenses),
     streak: currentStreak(expenses, now),
-    canSpend: muteWarnings || !buffer ? null : canSpend,
+    canSpend: muteWarnings || !buffer ? null : afterPauseSavings(canSpend, pauseSavingsAmount),
     todayCovered,
     todayLeft,
     leftover: muteWarnings ? null : serializeBuffer(buffer),
@@ -516,6 +519,7 @@ export function buildRealtimePayload(
     spend: {
       updatedAt: s.updatedAt,
       billAdvice: s.billAdvice,
+      pauseSavingsAmount: s.pauseSavingsAmount,
       todayTotal: s.todayTotal,
       weekTotal: s.weekTotal,
       monthTotal: s.monthTotal,

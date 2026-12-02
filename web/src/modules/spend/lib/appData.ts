@@ -24,6 +24,7 @@ import { normalizeWishes } from './wishes'
 import { coalesceSelfTaxTransfers } from './self-tax-transfer'
 import { normalizeBankTransactions, normalizeDailyBalances } from './bank-ledger'
 import { normalizeExpenseBet } from './bets'
+import { normalizePauseSavings } from './pause-savings'
 
 /** Normalize unknown JSON into a valid AppData document. */
 export function normalizeAppData(raw: unknown): AppData {
@@ -108,6 +109,7 @@ export function normalizeAppData(raw: unknown): AppData {
       typeof flag.updatedAt === 'string' && Number.isFinite(Date.parse(flag.updatedAt)),
     ).map(({ id, flagged, updatedAt }) => ({ id, flagged, updatedAt })) : [],
     dailyBalances: normalizeDailyBalances(data.dailyBalances),
+    pauseSavings: normalizePauseSavings(data.pauseSavings),
     budget: {
       dailyLimit,
       monthlyLimit:

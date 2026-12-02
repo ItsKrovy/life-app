@@ -9,6 +9,7 @@ import { WishManager } from "../components/WishManager";
 import { useAppData, useLoans, useWishes } from "../hooks/useFinance";
 import { survivalWithBillHold } from "../lib/bill-hold";
 import { activeLoans } from "../lib/loans";
+import { afterPauseSavings, pendingPauseSavings } from "../lib/pause-savings";
 import { billFundingWindow, confidentSpendBuffer, spendingPlanDaily } from "../lib/stats";
 import { DEFAULT_CURRENCY } from "../types";
 
@@ -21,12 +22,12 @@ function useWishlistBudget(now = new Date()) {
   const survival = survivalWithBillHold(data, now, subscriptions);
   const daily = survival.status === "active" ? Math.max(0, survival.dailySurvival) : Math.max(0, budget?.dailyLimit ?? 0);
   const buffer = survival.awaitingBalance ? null : confidentSpendBuffer(survival, expenses, spendingPlanDaily(survival, daily), now);
-  return { buffer, currency, daily, subscriptions, survival };
+  return { buffer, currency, daily, subscriptions, survival, pauseSaving: pendingPauseSavings(data)?.amount ?? 0 };
 }
 
 function SteamWishlistTab() {
   const [now, setNow] = useState(() => new Date());
-  const { buffer, currency, subscriptions, survival } = useWishlistBudget(now);
+  const { buffer, currency, subscriptions, survival, pauseSaving } = useWishlistBudget(now);
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 60_000);
     return () => window.clearInterval(timer);
@@ -44,11 +45,11 @@ function SteamWishlistTab() {
     cycle,
   );
   const usdRate = subscriptions.fxStatus?.rates?.find((rate) => rate.baseCurrency === "USD");
-  return <SteamWishlist leftoverMnt={spendableAfterBills} usdRate={usdRate} now={now} />;
+  return <SteamWishlist leftoverMnt={afterPauseSavings(spendableAfterBills, pauseSaving)} usdRate={usdRate} now={now} />;
 }
 
 function WishlistGoals() {
-  const { buffer, daily, currency } = useWishlistBudget();
+  const { buffer, daily, currency, pauseSaving } = useWishlistBudget();
   const { data: loans = [] } = useLoans();
   const { data: wishes = [] } = useWishes();
   return <section className="card">
@@ -56,7 +57,7 @@ function WishlistGoals() {
       wishes={wishes}
       currency={currency}
       paused={activeLoans(loans).length > 0}
-      leftover={buffer?.amount}
+      leftover={afterPauseSavings(buffer?.amount ?? null, pauseSaving) ?? undefined}
       dailyPlan={buffer && buffer.dailyPlan > 0 ? buffer.dailyPlan : (daily || undefined)}
     />
   </section>;

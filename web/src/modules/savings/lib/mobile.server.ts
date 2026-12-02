@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { documentsConfigured, RevisionConflict } from "@/lib/coordinator-client";
-import { loadDocument, modifyDocument } from "@/lib/db/storage";
+import { loadDocument } from "@/lib/db/storage";
 import { secretsMatch } from "@/lib/secrets";
 import { canonical, hash, ProtocolError } from "@/lib/storage-protocol";
 import { nowInTimeZone } from "@/lib/timezone";
@@ -11,11 +11,10 @@ import { reportConfig } from "@/lib/finance-reports/config";
 import { savingsRecommendationBasis, withRetirementImpact } from "./cycle-plan";
 import type { PlannerSettings } from "./defaults";
 import {
-  isSavingsAmount, isSavingsDate, latestSavingsPlan, recordSavingsTransaction,
-  RETIREMENT_ACCOUNT_ID, savingsMoney, setCurrentSavingsPlan, type SavingsPlanDraft,
-  type SavingsTransaction,
+  isSavingsAmount, isSavingsDate, latestSavingsPlan, savingsMoney, setCurrentSavingsPlan, type SavingsPlanDraft,
 } from "./goals";
 import { PLANNER_BLOB_PATH, plannerSettingsFromDocument } from "./planner-blob";
+import { recordTransfer, updatePlanner } from "./record-transfer.server";
 import { recommendSavings, savingsRecommendationError } from "./recommendation";
 
 const stalePlan = "Your finances changed. Get a fresh recommendation before saving.";
@@ -27,40 +26,6 @@ function requirePlanner(payload: unknown) {
   const settings = plannerSettingsFromDocument(payload);
   if (!settings) throw new ProtocolError(404, "Set up Savings on the web first.");
   return settings;
-}
-
-async function updatePlanner(operationId: string, update: (settings: PlannerSettings) => PlannerSettings | Promise<PlannerSettings>) {
-  await modifyDocument(PLANNER_BLOB_PATH, async (row) => {
-    const current = requirePlanner(row?.payload);
-    const settings = await update(current);
-    if (settings === current) return { save: null, value: null };
-    const updatedAt = new Date(Math.max(Date.now(), row!.updatedAt.getTime() + 1));
-    return { save: { payload: { updatedAt: updatedAt.toISOString(), settings }, updatedAt }, value: null };
-  }, "ui", operationId);
-}
-
-function recordTransfer(settings: PlannerSettings, transfer: SavingsTransaction): PlannerSettings {
-  const retirement = transfer.accountId === RETIREMENT_ACCOUNT_ID;
-  const existing = (retirement ? settings.depositHistory : settings.goals.transactions).find(({ id }) => id === transfer.id);
-  if (existing) {
-    if (existing.amount !== transfer.amount || existing.date !== transfer.date || (existing.note ?? "") !== transfer.note
-      || ("accountId" in existing && existing.accountId !== transfer.accountId))
-      throw new ProtocolError(409, "This savings operation was already used.");
-    return settings;
-  }
-  if (retirement) {
-    if (!Number.isFinite(settings.balance)) throw new ProtocolError(400, "Check your retirement balance on the web.");
-    const balance = savingsMoney(settings.balance + transfer.amount);
-    if (transfer.amount < 0 && balance < 0)
-      throw new ProtocolError(400, "You cannot withdraw more than this account's balance.");
-    const { id, amount, date, note } = transfer;
-    return { ...settings, balance, depositHistory: [{ id, amount, date, note, source: "manual" }, ...settings.depositHistory] };
-  }
-  try {
-    return { ...settings, goals: recordSavingsTransaction(settings.goals, transfer) };
-  } catch (error) {
-    throw new ProtocolError(400, error instanceof Error ? error.message : "Check the account, date, and amount.");
-  }
 }
 
 async function loadFinances() {

@@ -260,6 +260,16 @@ export interface DailyBankBalance {
   recordedAt: string
 }
 
+export type PauseSavingsHold = {
+  id: string
+  accountId: string
+  amount: number
+  createdAt: string
+} & (
+  | { status: 'pending' | 'cancelled' }
+  | { status: 'recording' | 'done'; date: string; receiptId?: string }
+)
+
 /** Full document persisted to Postgres (and cached locally). */
 export interface AppData {
   version: 1
@@ -271,6 +281,8 @@ export interface AppData {
   bankCategoryLabels?: { id: string; category: CategoryId }[]
   bankTransactions?: BankTransaction[]
   dailyBalances?: DailyBankBalance[]
+  /** Server-owned reservations and confirmation receipts for the pause flow. */
+  pauseSavings?: PauseSavingsHold[]
   budget: Budget
   settings: AppSettings
   revenue: RevenueConfig

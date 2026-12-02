@@ -395,6 +395,7 @@ data class BettingSummary(
 data class SpendSnapshot(
     val betting: BettingSummary? = null,
     val billAdvice: BillAdvice? = null,
+    val pauseSavingsAmount: Double = 0.0,
     val updatedAt: String = "",
     val currency: String = "MNT",
     val dailyLimit: Double = 0.0,

@@ -246,6 +246,7 @@ export function mergeAppData(args: MergeArgs<AppData>): AppData {
     // neither remove a new receipt nor bring back a corrected duplicate.
     bankTransactions: normalizeBankTransactions(remote.bankTransactions ?? base?.bankTransactions ?? local.bankTransactions),
     dailyBalances: normalizeDailyBalances(remote.dailyBalances ?? base?.dailyBalances ?? local.dailyBalances),
+    pauseSavings: remote.pauseSavings ?? base?.pauseSavings ?? local.pauseSavings,
     budget: mergeBudget(base?.budget, local.budget, remote.budget, newer),
     settings: {
       currency: pickScalar(

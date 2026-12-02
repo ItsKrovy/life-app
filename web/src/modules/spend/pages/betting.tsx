@@ -18,6 +18,7 @@ import {
 import { formatMoney } from '../lib/format'
 import { updateAppData } from '../lib/storage'
 import type { AppData, BankTransaction, Expense } from '../types'
+import { BetPauseLink } from './pause'
 import './betting.css'
 
 type Workflow = NonNullable<ReturnType<typeof betWorkflow>>
@@ -387,11 +388,14 @@ export function BettingPage() {
           <h1>Бооцоо</h1>
           <p className="v2-page-description">Бооцооны үр дүн, мөнгө таталтаа нэг дор бүртгээрэй.</p>
         </div>
-        <Button asChild variant="outline" size="lg">
-          <Link to="/$module/$" params={{ module: 'spend', _splat: 'transactions' }}>
-            Гүйлгээ харах <ArrowRight aria-hidden="true" />
-          </Link>
-        </Button>
+        <div className="page-header-actions">
+          <BetPauseLink />
+          <Button asChild variant="outline" size="lg">
+            <Link to="/$module/$" params={{ module: 'spend', _splat: 'transactions' }}>
+              Гүйлгээ харах <ArrowRight aria-hidden="true" />
+            </Link>
+          </Button>
+        </div>
       </header>
 
       <div className="betting-columns">

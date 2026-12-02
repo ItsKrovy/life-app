@@ -1,6 +1,7 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
 import { TriangleAlert } from "lucide-react";
-import { useMemo } from "react";
+import { useMemo, useSyncExternalStore } from "react";
+import { quietBetting, serverQuietBetting, subscribePausePreferences } from "@/modules/spend/lib/bet-pause-local";
 import { Button } from "@/components/ui/button";
 import { useAppData } from "@/modules/spend/hooks/useFinance";
 import { pendingBets } from "@/modules/spend/lib/bets";
@@ -8,7 +9,9 @@ import { pendingBets } from "@/modules/spend/lib/bets";
 export function BettingWarning() {
   const { data } = useAppData();
   const count = useMemo(() => pendingBets(data).length, [data]);
-  if (count === 0) return null;
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const quiet = useSyncExternalStore(subscribePausePreferences, quietBetting, serverQuietBetting);
+  if (count === 0 || quiet || /^\/spend\/pause\/?$/.test(pathname)) return null;
 
   const label = `${count} бооцоо шийдээгүй байна`;
   return (

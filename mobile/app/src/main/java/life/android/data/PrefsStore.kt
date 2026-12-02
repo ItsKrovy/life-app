@@ -20,6 +20,22 @@ class PrefsStore(context: Context) {
             prefs.edit().putString(BASE_URL, value.trim().trimEnd('/')).apply()
         }
 
+    var betPauseAction: Int
+        get() = prefs.getInt("bet_pause_action", 0)
+        set(value) { prefs.edit().putInt("bet_pause_action", value).apply() }
+
+    var betPauseContact: String
+        get() = prefs.getString("bet_pause_contact", "").orEmpty()
+        set(value) { prefs.edit().putString("bet_pause_contact", value).apply() }
+
+    var quietBetting: Boolean
+        get() = prefs.getBoolean("quiet_betting", false)
+        set(value) { prefs.edit().putBoolean("quiet_betting", value).apply() }
+
+    var betPauseCheckIns: String
+        get() = prefs.getString("bet_pause_check_ins", "").orEmpty()
+        set(value) { prefs.edit().putString("bet_pause_check_ins", value).apply() }
+
     var notificationsEnabled: Boolean
         get() = prefs.getBoolean(NOTIFS, true)
         set(value) {

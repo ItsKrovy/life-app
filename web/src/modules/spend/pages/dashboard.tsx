@@ -31,6 +31,8 @@ import { BillSpendCard } from "@/modules/subscriptions/spend-card";
 import { ForeseeSlider } from "../components/ForeseeSlider";
 import { FinanceOverviewLink } from "@/modules/ai/finance-overview-link";
 import { AddExpenseDialog } from "../components/AddExpenseDialog";
+import { BetPauseLink } from "./pause";
+import { pauseSavingsBillAdvice, pendingPauseSavings } from "../lib/pause-savings";
 import { LoanCard } from "../components/LoanCard";
 import { OverviewCard, type OverviewMetric } from "../components/OverviewCard";
 import { PaceBanner } from "../components/PaceBanner";
@@ -147,7 +149,8 @@ export function DashboardPage() {
       ? null
       : canSpend;
 
-  const bills = billAdvice(
+  const pauseSaving = pendingPauseSavings(appData)?.amount ?? 0;
+  const bills = pauseSavingsBillAdvice(billAdvice(
     subscriptions,
     availableForAdvice,
     format(viewDate, "yyyy-MM-dd"),
@@ -160,7 +163,7 @@ export function DashboardPage() {
           endDate: format(survival.endDate, "yyyy-MM-dd"),
         }
       : null,
-  );
+  ), pauseSaving);
   const afterBills = bills.spendableAfterBills;
   const nextWish = nextLoan
     ? null
@@ -368,6 +371,7 @@ export function DashboardPage() {
           </p>
         </div>
         <div className="page-header-actions">
+          <BetPauseLink />
           <FinanceOverviewLink />
           <SpendToggles compact />
           <RefreshBalanceButton />
@@ -389,6 +393,10 @@ export function DashboardPage() {
         />
       )}
 
+      {pauseSaving > 0 && <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span>Хадгаламжид нөөцөлсөн · {formatMoney(pauseSaving, currency)}</span>
+        <Link to="/$module/$" params={{ module: "spend", _splat: "pause" }} search={{ view: "savings" }} className="text-link">Харах</Link>
+      </div>}
       <SavingsReminders />
       <TrackingPausedBanner />
       <BalanceHero
