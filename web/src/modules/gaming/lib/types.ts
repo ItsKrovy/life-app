@@ -1,3 +1,4 @@
+import { EXPERTISED_SKILLS, normalizeSkillLevels, STARTING_SKILLS, type SkillLevels } from "./commander-skills";
 import { normalizeFortRallies, type FortRally } from "./fort-rewards";
 import { normalizeSpeedupSnapshots, type SpeedupSnapshot } from "./speedups";
 
@@ -10,6 +11,8 @@ export type Commander = {
   startedAt: number | null;
   maxedAt: number | null;
   pauses?: InvestmentPause[];
+  skillLevels?: SkillLevels;
+  usesGoldHeads?: boolean;
 };
 
 export type QueueNote = {
@@ -84,6 +87,10 @@ export function isActiveCommander(commander: Commander): boolean {
   return commander.startedAt !== null && commander.maxedAt === null && !isCommanderPaused(commander);
 }
 
+export function getCommanderSkillLevels(commander: Commander): SkillLevels {
+  return commander.maxedAt === null ? commander.skillLevels ?? STARTING_SKILLS : EXPERTISED_SKILLS;
+}
+
 /** Count investment time only; clipping also keeps start-date corrections accurate. */
 export function investedDuration(commander: Commander, now: number): number {
   if (commander.startedAt === null) return 0;
@@ -144,9 +151,12 @@ export function normalizePlanner(raw: unknown): GamingData {
     if (!entry || typeof entry.id !== "string" || !entry.id || typeof entry.name !== "string" || !entry.name.trim()) continue;
     const startedAt = validTime(entry.startedAt) ? entry.startedAt : null;
     const maxedAt = startedAt !== null && validTime(entry.maxedAt) && entry.maxedAt >= startedAt ? entry.maxedAt : null;
+    const skillLevels = normalizeSkillLevels(entry.skillLevels);
     commanders.push({
       id: entry.id, name: entry.name.trim(), note: typeof entry.note === "string" ? entry.note : "",
       startedAt, maxedAt, pauses: startedAt === null ? [] : normalizePauses(entry.pauses, maxedAt),
+      ...(skillLevels ? { skillLevels } : {}),
+      ...(typeof entry.usesGoldHeads === "boolean" ? { usesGoldHeads: entry.usesGoldHeads } : {}),
     });
   }
   const queueNotes: QueueNote[] = [];

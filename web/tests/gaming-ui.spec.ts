@@ -287,6 +287,65 @@ test("commander notes and pairing reminders sync once after five seconds without
   expect(state.cloud?.commanders[0].note).toBe("");
 });
 
+test("legendary commander skills track gold heads through expertise and sync across devices", async ({ page, context }) => {
+  const state = await mockPlanner(page, context, {
+    version: 1, updatedAt: "2026-11-10T09:00:00Z", commanders: [
+      { id: "alexander", name: "Alexander the Great", note: "Keep this plan.", startedAt: Date.parse("2026-11-10T09:00:00Z"), maxedAt: null },
+    ],
+  });
+  await page.clock.install({ time: new Date("2026-11-12T09:00:00Z") });
+  await page.setViewportSize({ width: 320, height: 780 });
+  await page.goto("/gaming");
+
+  const skills = page.getByRole("region", { name: "Ур чадвар · Alexander the Great" });
+  const totals = skills.locator('dl[aria-label="Алтан баримлын тооцоо"] dd');
+  const skill = (slot: number) => skills.getByRole("combobox", { name: `Чадвар ${slot}`, exact: true });
+  async function selectLevel(slot: number, option: string) {
+    await skill(slot).click();
+    await page.getByRole("option", { name: option, exact: true }).click();
+  }
+
+  await expect(totals).toHaveText(["0", "690"]);
+  await selectLevel(1, "5");
+  await expect(totals).toHaveText(["50", "640"]);
+  await selectLevel(2, "3");
+  await selectLevel(4, "0 · Түгжээтэй");
+  await expect(totals).toHaveText(["110", "580"]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.clock.runFor(5_000);
+  await expect.poll(() => state.cloud?.commanders[0].skillLevels).toEqual([5, 3, 1, 0]);
+
+  await page.evaluate(() => localStorage.removeItem("life:gaming-v1"));
+  await page.reload();
+  await expect(totals).toHaveText(["110", "580"]);
+  await expect(skill(4)).toContainText("Түгжээтэй");
+  const saves = state.saves;
+  const planner = state.cloud!;
+  state.cloud = { ...planner, updatedAt: new Date().toISOString(), commanders: [
+    { ...planner.commanders[0], skillLevels: [5, 3, 1, 3] },
+  ] };
+  await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+  await expect(totals).toHaveText(["190", "500"]);
+  await expect(skill(4)).toHaveText("3");
+  await page.clock.runFor(5_000);
+  expect(state.saves).toBe(saves);
+
+  await selectLevel(2, "5");
+  await selectLevel(3, "5");
+  await selectLevel(4, "5");
+  await expect(skills.getByText("Expertise", { exact: true })).toBeVisible();
+  await expect(totals).toHaveText(["690", "0"]);
+  await page.clock.runFor(5_000);
+  await expect.poll(() => state.cloud?.commanders[0].skillLevels).toEqual([5, 5, 5, 5]);
+  expect(state.cloud?.commanders[0]).toMatchObject({ note: "Keep this plan.", maxedAt: null });
+
+  await page.getByRole("button", { name: "Хамгийн их гэж тэмдэглэ", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Хамгийн их гэж тэмдэглэ", exact: true }).click();
+  const completed = page.locator("details").filter({ has: page.locator("summary", { hasText: "Alexander the Great" }) });
+  await completed.locator("summary").click();
+  await expect(totals).toHaveText(["690", "0"]);
+});
+
 test("plan, reorder, time and annotate commander investments on one page", async ({ page, context }) => {
   const state = await mockPlanner(page, context);
   await page.clock.setFixedTime(new Date("2026-11-10T09:00:00Z"));

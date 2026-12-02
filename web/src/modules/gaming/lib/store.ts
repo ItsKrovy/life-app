@@ -1,6 +1,7 @@
 import { createModuleStore } from "@/lib/module-store";
+import { EXPERTISED_SKILLS, isSkillLevel, STARTING_SKILLS, type SkillLevels } from "./commander-skills";
 import { isFortChestCount, type FortRally } from "./fort-rewards";
-import { emptyPlanner, isActiveCommander, isCommanderPaused, normalizePlanner, type Commander, type QueueNote } from "./types";
+import { emptyPlanner, getCommanderSkillLevels, isActiveCommander, isCommanderPaused, normalizePlanner, type Commander, type QueueNote } from "./types";
 
 export const gamingStore = createModuleStore({
   id: "gaming",
@@ -147,8 +148,29 @@ export function switchCommander(id: string) {
 export function maxCommander(id: string) {
   update(list => {
     if (!list.some(c => c.id === id && isActiveCommander(c))) return list;
-    return list.map(c => c.id === id ? { ...c, maxedAt: Math.max(c.startedAt!, Date.now(),
+    return list.map(c => c.id === id ? { ...c, skillLevels: EXPERTISED_SKILLS, maxedAt: Math.max(c.startedAt!, Date.now(),
       ...(c.pauses ?? []).map(pause => pause.resumedAt ?? pause.pausedAt)) } : c);
+  });
+}
+
+export function setCommanderSkillLevel(id: string, slot: number, level: number) {
+  if (!Number.isInteger(slot) || slot < 0 || slot >= STARTING_SKILLS.length || !isSkillLevel(level) || (slot === 0 && level === 0)) return;
+  update(list => {
+    const commander = list.find(c => c.id === id);
+    if (!commander || commander.maxedAt !== null) return list;
+    const current = getCommanderSkillLevels(commander);
+    if (current[slot] === level) return list;
+    const skillLevels: [...SkillLevels] = [...current];
+    skillLevels[slot] = level;
+    return list.map(c => c === commander ? { ...c, skillLevels } : c);
+  });
+}
+
+export function setCommanderUsesGoldHeads(id: string, usesGoldHeads: boolean) {
+  update(list => {
+    const commander = list.find(c => c.id === id);
+    if (!commander || (commander.usesGoldHeads ?? true) === usesGoldHeads) return list;
+    return list.map(c => c === commander ? { ...c, usesGoldHeads } : c);
   });
 }
 

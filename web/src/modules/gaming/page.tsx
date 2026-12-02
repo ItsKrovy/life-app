@@ -10,6 +10,7 @@ import { FortRewardsPage } from "./fort-rewards";
 import { GearingPage } from "./gearing";
 import { SpeedupsPage } from "./speedups";
 import { Textarea } from "@/components/ui/textarea";
+import { CommanderSkills } from "./commander-skills";
 import { addCommander, gamingStore, maxCommander, moveCommander, pauseCommander, removeCommander, renameQueuedCommander, setCommanderNote, setCommanderStartDate, startCommander, switchCommander } from "./lib/store";
 import { durationLabel, investedDuration, isActiveCommander, isCommanderPaused, type Commander } from "./lib/types";
 import { AddQueueNote, QueueNoteDialog, QueueNoteRow, SavedQueueNotes } from "./queue-notes";
@@ -72,7 +73,7 @@ function ConfirmAction({ commander, remove = false }: { commander: Commander; re
         <DialogTitle>{remove ? `Хасах ${commander.name}?` : `Макс ${commander.name}?`}</DialogTitle>
         <DialogDescription>{remove
           ? (queued ? "Энэ нь дараалсан командлагч болон тэдний тэмдэглэлийг устгадаг." : "Энэ нь хөрөнгө оруулалт болон түүний тэмдэгтийг дээд хэмжээгээр бүртгэхгүйгээр устгадаг.")
-          : "Энэ нь төгсгөлийн цагийг бүртгэж, командлагчийг хөрөнгө оруулалтын түүх рүү шилжүүлнэ."}</DialogDescription>
+          : "Дөрвөн ур чадварыг 5-р түвшинд бүртгэж, жанжныг хөгжүүлсэн түүх рүү шилжүүлнэ."}</DialogDescription>
       </DialogHeader>
       <DialogFooter>
         <DialogClose asChild><Button variant="outline">Цуцлах</Button></DialogClose>
@@ -184,6 +185,7 @@ function PausedCommander({ commander, hasActive, now, onEdit }: {
         <ChevronDown size={16} className="shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
       </summary>
       <div className="space-y-3 border-t border-border px-3 py-3">
+        <CommanderSkills commander={commander} />
         <CommanderNote commander={commander} />
         <div className="flex flex-wrap items-center gap-2">
           <InvestmentAction commander={commander} hasActive={hasActive} />
@@ -256,6 +258,7 @@ function QueuedCommander({ commander, index, count, canStart, estimatedFinish }:
         <ChevronDown size={16} className="shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
       </summary>
       <div className="space-y-3 border-t border-border px-3 py-3">
+        <CommanderSkills commander={commander} />
         <CommanderNote commander={commander} />
         <div className="flex flex-wrap items-center gap-1">
           <InvestmentAction commander={commander} hasActive={!canStart} />
@@ -301,6 +304,7 @@ function CommanderPlanner() {
               <span>Эхэлсэн {dateFormat.format(c.startedAt!)}</span>
             </div>
           </div>
+          <CommanderSkills commander={c} />
           <CommanderNote commander={c} />
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" onClick={() => pauseCommander(c.id)}><Pause />Зуух</Button>
@@ -365,6 +369,7 @@ function CommanderPlanner() {
         <div className="space-y-3 pb-4">
           <p className="text-xs text-muted-foreground">Эхэлсэн {dateFormat.format(c.startedAt!)} · Максимум {dateFormat.format(c.maxedAt!)}</p>
           <EditStartDateButton commander={c} onEdit={setEditingCommander} />
+          <CommanderSkills commander={c} />
           <CommanderNote commander={c} />
         </div>
       </details>)}</div> : <p className="text-sm text-muted-foreground">Хөгжүүлсэн хугацааг хадгалахын тулд жанжныг бүрэн хөгжүүлсэн гэж тэмдэглээрэй.</p>}
