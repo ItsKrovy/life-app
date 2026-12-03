@@ -1,7 +1,6 @@
 package life.android.data
 
 import java.time.Instant
-import life.android.fasting.fastingCountdown
 
 enum class NotifyTone { Good, Bad, Warn, Neutral }
 
@@ -75,10 +74,7 @@ object NotifyCopy {
             nextBill = BillCopy.nextLine(spend.billAdvice),
             billWarning = BillCopy.warning(spend.billAdvice),
             billsReserved = reservesBills,
-            heater = listOfNotNull(
-                snapshot.heater?.status(now),
-                fastingCountdown(snapshot.fasting?.active, now.toEpochMilli()),
-            ).joinToString(" · ").takeIf { it.isNotEmpty() },
+            heater = snapshot.heater?.status(now),
             trackingDisabled = !spend.trackingEnabled,
         )
     }

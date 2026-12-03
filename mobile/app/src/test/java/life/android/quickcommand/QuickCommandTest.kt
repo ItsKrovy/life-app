@@ -89,6 +89,26 @@ class QuickCommandTest {
         }
     }
 
+    @Test fun removedCommandsCannotBeSentAndHelpOmitsThem() = runTest {
+        MockWebServer().use { server ->
+            val api = QuickCommandApi()
+            val account = account(server)
+            val queued = entry()
+            for (command in listOf("  10 85", "GRADE-17/20", "fast  start 16", "06 end", "09 Inception", "movie Inception")) {
+                val retired = queued.copy(history = queued.history.copy(command = command))
+                assertEquals(Delivery.Rejected(RETIRED_COMMAND_MESSAGE, null, null), api.submit(account, retired))
+            }
+            assertEquals(0, server.requestCount)
+
+            server.enqueue(reply(200, """{"version":1,"ok":true,"code":"99","operationId":"${queued.history.operationId}",
+                "message":"00 expense · 10 grade","data":{"commands":[
+                {"code":"00","name":"Expense","aliases":["expense"],"usage":"00 <amount>"},
+                {"code":"10","name":"Grade","aliases":["grade"],"usage":"10 <score>"}]}}"""))
+            val help = queued.copy(history = queued.history.copy(command = "help"))
+            assertEquals(Delivery.Accepted("00 expense", "99", null), api.submit(account, help))
+        }
+    }
+
     @Test fun logoutAndServerSwitchInvalidateDispatchAndDisallowCredentialRedirects() = runTest {
         MockWebServer().use { server ->
             val api = QuickCommandApi()

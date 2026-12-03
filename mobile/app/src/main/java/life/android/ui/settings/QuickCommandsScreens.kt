@@ -74,6 +74,8 @@ private val moduleLabels = mapOf(
 private val severityLabels = mapOf(
     "info" to "Мэдээлэл", "success" to "Амжилттай", "warning" to "Анхааруулга", "critical" to "Яаралтай",
 )
+private val nativeModules = setOf("spend", "savings")
+private val webModules = setOf("electricity", "subscriptions", "notes", "status", "finance", "gaming", "ai")
 private val sourceLabels = mapOf(
     "android-notification" to "Android мэдэгдэл", "android-inbox" to "Android Inbox", "web-inbox" to "Вэб Inbox",
 )
@@ -348,7 +350,7 @@ private fun InboxCard(
             when (action.id) {
                 "enable-tracking" -> OutlinedButton(onClick = enable) { Text(action.label) }
                 "open-module" -> action.module?.let { module ->
-                    if (module in moduleLabels && module != "system") {
+                    if (module in nativeModules || module in webModules) {
                         OutlinedButton(onClick = { open(module) }) { Text(action.label) }
                     }
                 }
@@ -360,8 +362,8 @@ private fun InboxCard(
 
 private fun openMessageModule(context: Context, vm: LifeViewModel, module: String) {
     when (module) {
-        "spend", "savings", "fasting", "movies", "korean" -> vm.openTab(module)
-        "electricity", "subscriptions", "notes", "status", "finance", "gaming", "ai" -> {
+        in nativeModules -> vm.openTab(module)
+        in webModules -> {
             val base = vm.prefs.baseUrl.toUri()
             if (base.scheme != "https" || base.host.isNullOrEmpty()) return
             val intent = Intent(Intent.ACTION_VIEW, base.buildUpon().appendPath(module).build())

@@ -87,7 +87,7 @@ keytool -printcert -jarfile app/build/outputs/bundle/playRelease/app-play-releas
 
 ## GitHub утасны шинэчлэлтүүд
 
-`Release Life for Android` нь `mobile/**`, `shared/fasting/**` эсвэл ажлын урсгалын файл өөрчлөгдөж `master` салбарт ороход автоматаар ажиллана. **Actions → Release Life for Android → Run workflow** хэсгээс гараар ажиллуулж, хүсвэл өмнөхөөс өндөр хувилбар (жишээ нь `2.1.0`) оруулж болно.
+`Release Life for Android` нь `mobile/**` эсвэл ажлын урсгалын файл өөрчлөгдөж `master` салбарт ороход автоматаар ажиллана. **Actions → Release Life for Android → Run workflow** хэсгээс гараар ажиллуулж, хүсвэл өмнөхөөс өндөр хувилбар (жишээ нь `2.1.0`) оруулж болно.
 
 Ажлын урсгал одоогийн Android түлхүүрээр `life.android` APK-д гарын үсэг зурж, Windows-той ижил `software-releases` R2 bucket-ийн `android/` замд байршуулна. APK нийтэд татагдаж, SHA-256 таарч байгааг шалгасны дараа [шинэчлэлийн бүртгэл](https://download.glpzghoo.space/android/latest.json)-ийг шинэчилж, `android-v…` Git tag үүсгэнэ. Дараа нь одоо байгаа Vercel webhook `android-updates` сувагт `android-update-available` мэдэгдэл дамжуулна.
 

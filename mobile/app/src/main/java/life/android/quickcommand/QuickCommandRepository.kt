@@ -131,12 +131,14 @@ class QuickCommandRepository(
             val stored = checkNotNull(disk)
             if (!prefs.quickCommandsEnabled || stored.replyToken != token) return
             val text = raw?.let { sanitizeReply(it, listOfNotNull(current.secret, secrets.getSmsSecret())) }
-            val entry = text?.let { newCommand(it, "android-notification", submittedAt = submittedAt, timezone = timezone) }
+            val retired = text != null && retiredCommand.containsMatchIn(text)
+            val entry = text?.takeUnless { retired }?.let { newCommand(it, "android-notification", submittedAt = submittedAt, timezone = timezone) }
             val full = stored.queue.count { it.pending } >= MAX_PENDING
             val next = if (entry == null || full) stored.queue else stored.queue + entry
             val saved = persistLocked(stored.copy(replyToken = operationId(), queue = next))
             feedbackLocked(when {
                 !saved -> "Командыг утсанд хадгалж чадсангүй."
+                retired -> RETIRED_COMMAND_MESSAGE
                 entry == null -> "Командын бичвэрийг шалгана уу."
                 full -> "Хүлээгдэж буй командын дараалал дүүрсэн байна."
                 else -> queuedFeedback()
@@ -575,7 +577,7 @@ class QuickCommandRepository(
             enabled = prefs.quickCommandsEnabled,
             allowLocked = prefs.quickCommandsOnLockScreen,
             systemNotifications = prefs.systemMessageNotifications,
-            commands = catalog?.commands.orEmpty(),
+            commands = catalog?.commands.orEmpty().filterNot { it.code in retiredCommandCodes },
             commandAvailable = catalog?.available == true,
             history = history,
         )

@@ -5,6 +5,10 @@ import java.time.Instant
 import java.time.temporal.ChronoUnit
 import java.util.UUID
 
+internal val retiredCommandCodes = setOf("05", "06", "09", "10")
+internal val retiredCommand = Regex("^\\s*(?:05|06|09|10|fast\\s+(?:start|end)|movie|grade)(?=$|\\s|-)", RegexOption.IGNORE_CASE)
+internal const val RETIRED_COMMAND_MESSAGE = "Энэ командыг Android апп дээр ашиглах боломжгүй."
+
 @Serializable
 data class CommandDefinition(
     val code: String,
@@ -106,7 +110,11 @@ internal data class CommandResult(
     val message: String? = null,
     val operationId: String? = null,
     val executedAt: String? = null,
+    val data: CommandHelp? = null,
 )
+
+@Serializable
+internal data class CommandHelp(val commands: List<CommandDefinition> = emptyList())
 
 @Serializable
 internal data class InboxMutation(

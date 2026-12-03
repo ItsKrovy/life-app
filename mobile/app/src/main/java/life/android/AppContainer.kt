@@ -1,6 +1,11 @@
 package life.android
 
+import android.app.AlarmManager
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
+import androidx.work.WorkManager
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import life.android.data.LifeApi
@@ -20,23 +25,16 @@ class AppContainer(context: Context) {
     val secrets = SecretStore(app)
     val prefs = PrefsStore(app)
     val cache = SnapshotCache(app)
-    val korean = life.android.korean.KoreanRepository(secrets, prefs)
-    val fastingReminders = life.android.fasting.FastingReminders(app, ::refreshListenNotification)
-    val fasting = life.android.fasting.FastingRepository(app, secrets, prefs, fastingReminders)
-    val movies = life.android.movies.MovieRepository(secrets, prefs)
     val desktop = life.android.desktop.DesktopRepository(secrets, prefs)
     val api = LifeApi()
     val smsSubmitter = SmsSubmitter()
     val quickCommands: QuickCommandRepository = QuickCommandRepository(
         app, secrets, prefs, ::refreshListenNotification, ::refreshAfterQuickCommand,
     )
-    val notifier = ExpenseNotifier(app, prefs, fastingSnapshot = { fastingReminders.currentStatus }, quickCommands = quickCommands)
+    val notifier = ExpenseNotifier(app, prefs, quickCommands = quickCommands)
     val billReminders = life.android.notify.BillReminders(app, prefs)
     val steamReminders = life.android.notify.SteamReminders(app)
     val repository = LifeRepository(
-        onFastingSnapshot = { snapshot ->
-            if (!fasting.state.value.pending) fastingReminders.reconcile(snapshot)
-        },
         appContext = app,
         api = api,
         secrets = secrets,
@@ -46,7 +44,10 @@ class AppContainer(context: Context) {
         billReminders = billReminders,
         steamReminders = steamReminders,
         smsSubmitter = smsSubmitter,
-        onCredentialsCleared = { quickCommands.credentialsCleared(); korean.clear(); movies.clear(); fasting.clear(); desktop.clear() },
+        onCredentialsCleared = {
+            quickCommands.credentialsCleared()
+            desktop.clear()
+        },
         onCredentialsSaved = quickCommands::credentialsSaved,
         onRelease = updates::onRelease,
         onDocumentRefresh = { paths ->
@@ -55,24 +56,28 @@ class AppContainer(context: Context) {
                     launch { quickCommands.refresh(paths) }
                 }
                 if (desktop.state.value.loaded && (paths == null || "desktop/data.json" in paths)) desktop.refresh()
-                if (korean.state.value.loaded && (paths == null || "korean/data.json" in paths)) korean.refresh()
-                if (paths == null) fasting.refreshIfChanged(fastingReminders.cached())
-                else if ("fasting/data.json" in paths) fasting.refresh()
-                if (movies.state.value.loaded && (paths == null || "movies/data.json" in paths)) movies.refresh()
             }
         },
     )
 
     fun onCreate() {
         prefs.initializeOnboarding(secrets.hasSecret(), life.android.sms.SmsInbox(app).hasReadPermission())
-        // Retire the separate fasting notification from the previous build.
-        runCatching {
-            app.getSystemService(android.app.NotificationManager::class.java)
-                .deleteNotificationChannel("fasting-timer")
-        }
-        if (secrets.hasSecret()) fasting.restoreStatus() else fastingReminders.updateStatus(null)
+        retireFastingReminders()
         repository.start()
         quickCommands.start()
+    }
+
+    private fun retireFastingReminders() {
+        val receiver = Intent().setClassName(app, "life.android.fasting.FastingReminderReceiver")
+        PendingIntent.getBroadcast(app, 8104, receiver, PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE)
+            ?.let { pending ->
+                app.getSystemService(AlarmManager::class.java).cancel(pending)
+                pending.cancel()
+            }
+        WorkManager.getInstance(app).cancelUniqueWork("fasting-resume")
+        val notifications = app.getSystemService(NotificationManager::class.java)
+        notifications.deleteNotificationChannel("fasting")
+        notifications.deleteNotificationChannel("fasting-timer")
     }
 
     private fun refreshListenNotification() {

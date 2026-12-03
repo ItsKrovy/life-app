@@ -8,7 +8,8 @@ import {
 import { getConflicts, getServerConflicts, subscribeConflicts } from "@/lib/sync-conflict";
 import { cn } from "@/lib/utils";
 
-const services = [["blob", "Blob"], ["supabase", "Supabase"], ["coordinator", "Coordinator"]] as const;
+const services = [["blob", "Blob"], ["supabase", "Supabase"], ["coordinator", "Coordinator"], ["r2", "R2"]] as const;
+const requestFailure = "Status request failed. Check your connection and sign-in session.";
 
 export function StorageIndicator() {
   const [status, setStatus] = useState<StorageStatus | null>(null);
@@ -26,10 +27,8 @@ export function StorageIndicator() {
         const next = await getStorageStatus();
         if (!cancelled) setStatus(next);
       } catch {
-        if (!cancelled) setStatus({ blob: null, supabase: null, coordinator: null,
-          reasons: { blob: "Status request failed. Check your connection and sign-in session.",
-            supabase: "Status request failed. Check your connection and sign-in session.",
-            coordinator: "Status request failed. Check your connection and sign-in session." } });
+        if (!cancelled) setStatus({ blob: null, supabase: null, coordinator: null, r2: null,
+          reasons: { blob: requestFailure, supabase: requestFailure, coordinator: requestFailure, r2: requestFailure } });
       } finally { pending = false; }
     };
     const stopCheck = registerSyncCheck(check, 60 * 60_000);
@@ -45,6 +44,7 @@ export function StorageIndicator() {
     if (status.reasons?.[key]) return status.reasons[key];
     const service = status[key];
     if (!service) return "Үйлчилгээний төлөвийн хариу ирсэнгүй.";
+    if (service.error) return service.error;
     if (!service.configured) return "Үйлчилгээний хаяг эсвэл нэвтрэх мэдээллийг тохируулаагүй байна.";
     return service.connected ? "Үйлчилгээ хэвийн байна. Синк хийх үед цагт нэг хүртэл удаа шалгадаг. Одоо шалгах бол дарна уу."
       : "Үйлчилгээний төлөвийг шалгаж чадсангүй. Үйлчилгээ тасарсан эсвэл нэвтрэх мэдээлэл буруу байж магадгүй.";
@@ -58,7 +58,7 @@ export function StorageIndicator() {
         if (!online) return;
         void refreshDocuments(undefined, { forceChecks: true });
       }}
-      className="flex flex-col gap-0.5 rounded-lg border border-current/15 px-2 py-1 text-[10px] sm:flex-row sm:items-center sm:gap-3 sm:px-2.5 sm:text-[11px]"
+      className="flex flex-wrap items-center gap-x-3 gap-y-0.5 rounded-lg border border-current/15 px-2 py-1 text-[10px] sm:px-2.5 sm:text-[11px]"
     >
       {services.map(([key, name]) => {
         const service = status?.[key];

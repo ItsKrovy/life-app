@@ -23,20 +23,16 @@ import life.android.data.NotifyBoard
 import life.android.data.NotifyCopy
 import life.android.data.NotifyTone
 import life.android.data.PrefsStore
-import life.android.fasting.FastingSnapshot
 import life.android.quickcommand.QuickCommandReceiver
 import life.android.quickcommand.QuickCommandRepository
 
 class ExpenseNotifier(
     private val context: Context,
     private val prefs: PrefsStore,
-    private val fastingSnapshot: (() -> FastingSnapshot?)? = null,
     private val quickCommands: QuickCommandRepository? = null,
 ) {
     private data class Dashboard(
         val board: NotifyBoard?,
-        val hiddenFasting: Boolean,
-        val publicHeater: String?,
         val replyToken: String?,
         val feedback: String?,
         val showReplyWhileLocked: Boolean,
@@ -63,14 +59,10 @@ class ExpenseNotifier(
     ): Notification = render(dashboard(snapshot))
 
     private fun dashboard(snapshot: MobileSnapshot?): Dashboard {
-        val current = snapshot?.let {
-            if (fastingSnapshot != null) it.copy(fasting = fastingSnapshot.invoke()) else it
-        }
         val replyToken = quickCommands?.dashboardReplyToken()
         return Dashboard(
-            current?.let { NotifyCopy.dashboard(it) },
-            current?.fasting?.let { it.active != null && !it.settings.lockScreenDetails } == true,
-            current?.heater?.status(), replyToken, quickCommands?.dashboardFeedback(),
+            snapshot?.let { NotifyCopy.dashboard(it) },
+            replyToken, quickCommands?.dashboardFeedback(),
             replyToken != null && prefs.quickCommandsOnLockScreen && Build.VERSION.SDK_INT >= 31,
         )
     }
@@ -87,11 +79,11 @@ class ExpenseNotifier(
             token = dashboard.replyToken,
             quickFeedback = dashboard.feedback,
         )
-        if (hasCommandContent || dashboard.hiddenFasting) {
+        if (hasCommandContent) {
             notification.visibility = Notification.VISIBILITY_PRIVATE
             notification.publicVersion = build(
                 channel = CHANNEL_LISTEN,
-                board = if (hasCommandContent) null else dashboard.board?.copy(heater = dashboard.publicHeater),
+                board = null,
                 pending = openActivity("home"),
                 ongoing = true,
                 silent = true,

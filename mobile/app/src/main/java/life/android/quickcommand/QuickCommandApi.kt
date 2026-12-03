@@ -44,6 +44,9 @@ internal class QuickCommandApi(client: OkHttpClient = OkHttpClient()) {
                 operationId = history.operationId,
             ), dispatch)
         }
+        if (history.code in retiredCommandCodes || retiredCommand.containsMatchIn(history.command)) {
+            return Delivery.Rejected(RETIRED_COMMAND_MESSAGE, history.code, null)
+        }
         val payload = LifeJson.encodeToString(CommandSubmission.serializer(), CommandSubmission(
             history.operationId, history.command, history.submittedAt, entry.timezone,
         ))
@@ -133,7 +136,9 @@ private data class WireReply(val status: Int, val body: String) {
         // If a proxy lost or rewrote a successful response, retry the exact operation.
         if (parsed == null || (operationId != null && parsed.operationId != operationId))
             return Delivery.Transient(API_ERROR)
-        return if (parsed.ok) Delivery.Accepted(parsed.message?.take(2000) ?: "Үйлдлийг гүйцэтгэлээ.", parsed.code, parsed.executedAt)
+        val help = parsed.data?.commands?.takeIf { parsed.code == "99" }?.filterNot { it.code in retiredCommandCodes }
+            ?.joinToString(" · ") { listOfNotNull(it.code, it.aliases.firstOrNull()).joinToString(" ") }
+        return if (parsed.ok) Delivery.Accepted(help ?: parsed.message?.take(2000) ?: "Үйлдлийг гүйцэтгэлээ.", parsed.code, parsed.executedAt)
         else Delivery.Rejected(message(parsed), parsed.code, parsed.executedAt)
     }
 }

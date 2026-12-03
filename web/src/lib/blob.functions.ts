@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { authMiddleware } from "@/lib/auth-middleware";
+import { checkR2ReleaseStorage } from "@/lib/android-releases";
 import {
   deleteStoredFile,
   fileDownloadPath,
@@ -116,62 +117,68 @@ export type StorageStatus = {
   blob: ServiceStatus | null;
   supabase: ServiceStatus | null;
   coordinator: ServiceStatus | null;
-  reasons?: Partial<Record<"blob" | "supabase" | "coordinator", string>>;
+  r2: ServiceStatus | null;
+  reasons?: Partial<Record<"blob" | "supabase" | "coordinator" | "r2", string>>;
 };
 
 export const getStorageStatus = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .handler(async (): Promise<StorageStatus> => {
-    if (coordinatorEnabled()) {
-      const configured = documentsConfigured();
-      if (!configured) return { blob: null, supabase: null,
-        coordinator: { configured: false, connected: false },
-        reasons: { blob: "Cannot check without a configured coordinator.", supabase: "Cannot check without a configured coordinator." } };
-      try {
-        const result = await coordinatorRequest<{ ok: boolean; providers?: {
-          blob: ServiceStatus; supabase: ServiceStatus;
-        } }>("/health?check=status");
-        return { blob: result.providers?.blob ?? null, supabase: result.providers?.supabase ?? null,
-          coordinator: { configured: true, connected: result.ok === true },
-          reasons: {
-            ...(result.providers?.blob?.error && { blob: `Coordinator Blob check failed: ${result.providers.blob.error}. Check the Worker's Blob token, store status, and limits.` }),
-            ...(result.providers?.supabase?.error && { supabase: `Coordinator Supabase check failed: ${result.providers.supabase.error}.` }),
-            ...(!result.providers?.blob && { blob: "Coordinator did not report Blob health. Deploy the updated coordinator to enable provider checks." }),
-            ...(!result.providers?.supabase && { supabase: "Coordinator did not report Supabase health. Deploy the updated coordinator to enable provider checks." }),
-          } };
-      } catch {
-        // Provider reachability is unknown when the coordinator cannot report it.
-        return { blob: null, supabase: null, coordinator: { configured: true, connected: false },
-          reasons: { blob: "Cannot check: coordinator health request failed.",
-            supabase: "Cannot check: coordinator health request failed.",
-            coordinator: "Health request failed or timed out. Check coordinator availability and server credentials." } };
-      }
-    }
-    const [blob, supabase, coordinator] = await Promise.all([
-      (async (): Promise<ServiceStatus> => {
-        if (!process.env.BLOB_READ_WRITE_TOKEN) return { configured: false, connected: false };
-        try {
-          const { list } = await import("@vercel/blob");
-          await list({ limit: 1, abortSignal: AbortSignal.timeout(8_000) });
-          return { configured: true, connected: true };
-        } catch { return { configured: true, connected: false }; }
-      })(),
-      (async (): Promise<ServiceStatus> => {
-        if (!isDatabaseConfigured()) return { configured: false, connected: false };
-        const result = await pingDatabase();
-        return { configured: true, connected: result.ok };
-      })(),
-      (async (): Promise<ServiceStatus> => {
-        if (!process.env.COORDINATOR_URL || !process.env.COORDINATOR_SECRET)
-          return { configured: false, connected: false };
-        try {
-          const result = await coordinatorRequest<{ ok: boolean }>("/health");
-          return { configured: true, connected: result.ok === true };
-        } catch { return { configured: true, connected: false }; }
-      })(),
-    ]);
-    return { blob, supabase, coordinator };
+    const [documents, r2] = await Promise.all([getDocumentProviderStatus(), checkR2ReleaseStorage()]);
+    return { ...documents, r2 };
   });
+
+async function getDocumentProviderStatus(): Promise<Omit<StorageStatus, "r2">> {
+  if (coordinatorEnabled()) {
+    const configured = documentsConfigured();
+    if (!configured) return { blob: null, supabase: null,
+      coordinator: { configured: false, connected: false },
+      reasons: { blob: "Cannot check without a configured coordinator.", supabase: "Cannot check without a configured coordinator." } };
+    try {
+      const result = await coordinatorRequest<{ ok: boolean; providers?: {
+        blob: ServiceStatus; supabase: ServiceStatus;
+      } }>("/health?check=status");
+      return { blob: result.providers?.blob ?? null, supabase: result.providers?.supabase ?? null,
+        coordinator: { configured: true, connected: result.ok === true },
+        reasons: {
+          ...(result.providers?.blob?.error && { blob: `Coordinator Blob check failed: ${result.providers.blob.error}. Check the Worker's Blob token, store status, and limits.` }),
+          ...(result.providers?.supabase?.error && { supabase: `Coordinator Supabase check failed: ${result.providers.supabase.error}.` }),
+          ...(!result.providers?.blob && { blob: "Coordinator did not report Blob health. Deploy the updated coordinator to enable provider checks." }),
+          ...(!result.providers?.supabase && { supabase: "Coordinator did not report Supabase health. Deploy the updated coordinator to enable provider checks." }),
+        } };
+    } catch {
+      // Provider reachability is unknown when the coordinator cannot report it.
+      return { blob: null, supabase: null, coordinator: { configured: true, connected: false },
+        reasons: { blob: "Cannot check: coordinator health request failed.",
+          supabase: "Cannot check: coordinator health request failed.",
+          coordinator: "Health request failed or timed out. Check coordinator availability and server credentials." } };
+    }
+  }
+  const [blob, supabase, coordinator] = await Promise.all([
+    (async (): Promise<ServiceStatus> => {
+      if (!process.env.BLOB_READ_WRITE_TOKEN) return { configured: false, connected: false };
+      try {
+        const { list } = await import("@vercel/blob");
+        await list({ limit: 1, abortSignal: AbortSignal.timeout(8_000) });
+        return { configured: true, connected: true };
+      } catch { return { configured: true, connected: false }; }
+    })(),
+    (async (): Promise<ServiceStatus> => {
+      if (!isDatabaseConfigured()) return { configured: false, connected: false };
+      const result = await pingDatabase();
+      return { configured: true, connected: result.ok };
+    })(),
+    (async (): Promise<ServiceStatus> => {
+      if (!process.env.COORDINATOR_URL || !process.env.COORDINATOR_SECRET)
+        return { configured: false, connected: false };
+      try {
+        const result = await coordinatorRequest<{ ok: boolean }>("/health");
+        return { configured: true, connected: result.ok === true };
+      } catch { return { configured: true, connected: false }; }
+    })(),
+  ]);
+  return { blob, supabase, coordinator };
+}
 
 export const isBlobConfigured = createServerFn({ method: "GET" })
   .middleware([authMiddleware])

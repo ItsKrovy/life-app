@@ -21,14 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.outlined.Timer
-import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Translate
-import androidx.compose.material.icons.outlined.Movie
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Savings
@@ -44,8 +37,6 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -185,18 +176,11 @@ private fun MainShell(
     highlightedIds: Set<String>,
 ) {
     val colors = lifeColors
-    val utilityItems = listOf(
-        Triple("korean", "Солонгос хэл", Icons.Outlined.Translate),
-        Triple("fasting", "Мацаг", Icons.Outlined.Timer),
-        Triple("movies", "Кино", Icons.Outlined.Movie),
-    )
-    val utilityIndex = utilityItems.indexOfFirst { it.first == tab }
     val items = listOf(
         Triple("home", "Нүүр", Icons.Outlined.Home),
         Triple("spend", "Зарлага", Icons.Outlined.AccountBalanceWallet),
         Triple("activity", "Үйл ажиллагаа", Icons.Outlined.ReceiptLong),
         Triple("savings", "Хадгаламж", Icons.Outlined.Savings),
-        Triple("utility", "Үйлчилгээ", Icons.Outlined.Widgets),
         Triple("settings", "Тохиргоо", Icons.Outlined.Settings),
     )
     Scaffold(
@@ -207,55 +191,25 @@ private fun MainShell(
                 contentColor = colors.text,
                 modifier = Modifier.navigationBarsPadding(),
             ) {
-                Row(Modifier.horizontalScroll(rememberScrollState())) {
-                    items.forEach { (id, label, icon) ->
-                        Row(Modifier.width(80.dp)) {
-                            NavigationBarItem(
-                                selected = tab == id || (id == "utility" && utilityIndex >= 0) ||
-                                    (id == "settings" && tab in setOf("quick-commands", "life-inbox")),
-                                onClick = { vm.openTab(id) },
-                                icon = { Icon(icon, label) },
-                                label = { Text(label, fontSize = 11.sp) },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = colors.accent,
-                                    selectedTextColor = colors.accent,
-                                    indicatorColor = colors.accentDim,
-                                    unselectedIconColor = colors.muted,
-                                    unselectedTextColor = colors.muted,
-                                ),
-                            )
-                        }
-                    }
+                items.forEach { (id, label, icon) ->
+                    NavigationBarItem(
+                        selected = tab == id || (id == "settings" && tab in setOf("quick-commands", "life-inbox")),
+                        onClick = { vm.openTab(id) },
+                        icon = { Icon(icon, contentDescription = null) },
+                        label = { Text(label, fontSize = 11.sp, textAlign = TextAlign.Center) },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = colors.accent,
+                            selectedTextColor = colors.accent,
+                            indicatorColor = colors.accentDim,
+                            unselectedIconColor = colors.muted,
+                            unselectedTextColor = colors.muted,
+                        ),
+                    )
                 }
             }
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            if (utilityIndex >= 0) {
-                Text(
-                    "Үйлчилгээ",
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
-                    color = colors.text,
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-                TabRow(
-                    selectedTabIndex = utilityIndex,
-                    containerColor = colors.bg,
-                    contentColor = colors.accent,
-                ) {
-                    utilityItems.forEachIndexed { index, (id, label, icon) ->
-                        Tab(
-                            selected = utilityIndex == index,
-                            onClick = { vm.openTab(id) },
-                            text = { Text(label) },
-                            icon = { Icon(icon, contentDescription = null) },
-                            selectedContentColor = colors.accent,
-                            unselectedContentColor = colors.muted,
-                        )
-                    }
-                }
-            }
             if (tab == "home") {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) { PermissionWarnings(vm) }
             }
@@ -264,7 +218,7 @@ private fun MainShell(
                     "home" -> HomeScreen(
                         snapshot, live, lastError, refreshing,
                         fromCache, vm::refresh,
-                        onOpenFasting = { vm.openTab("fasting") },
+                        hubUrl = vm.prefs.baseUrl,
                         onOpenSpend = { vm.openTab("spend") },
                         onOpenSavings = { vm.openTab("savings") },
                         onOpenActivity = { vm.openTab("activity") },
@@ -284,9 +238,6 @@ private fun MainShell(
                         snapshot, highlightedIds, refreshing, vm::refresh, vm::clearHighlights, vm.prefs.baseUrl,
                     )
                     "savings" -> SavingsScreen(snapshot, refreshing, vm::refresh, vm.prefs.baseUrl)
-                    "korean" -> life.android.korean.KoreanScreen(vm)
-                    "fasting" -> life.android.fasting.FastingScreen(vm)
-                    "movies" -> life.android.movies.MoviesScreen(vm)
                     "quick-commands" -> QuickCommandsScreen(vm)
                     "life-inbox" -> LifeInboxScreen(vm)
                     "settings" -> {

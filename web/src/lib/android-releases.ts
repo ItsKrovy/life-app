@@ -3,8 +3,27 @@ import { readBounded, versionPattern } from "@/lib/desktop-releases/manifest";
 import { triggerPusher } from "@/lib/pusher";
 
 const origin = "https://download.glpzghoo.space";
+const androidManifestPath = "/android/latest.json";
 const options = { redirect: "error", cache: "no-store" } as const;
 const headers = { "cache-control": "no-store" };
+
+function androidManifestUrl(): URL {
+  const url = new URL(androidManifestPath, origin);
+  url.searchParams.set("check", randomUUID());
+  return url;
+}
+
+export async function checkR2ReleaseStorage(): Promise<{ configured: true; connected: boolean; error?: string }> {
+  try {
+    const response = await fetch(androidManifestUrl(), {
+      ...options, method: "HEAD", signal: AbortSignal.timeout(8_000), headers: { "cache-control": "no-cache" },
+    });
+    return response.ok ? { configured: true, connected: true }
+      : { configured: true, connected: false, error: `R2 release feed returned HTTP ${response.status}.` };
+  } catch {
+    return { configured: true, connected: false, error: "Cannot reach the R2 release feed." };
+  }
+}
 
 function reply(status: number, error: string) {
   return Response.json({ error }, { status, headers });
@@ -15,9 +34,7 @@ export async function notifyAndroidRelease(runId: string, versionCode: unknown) 
       versionCode < 1 || versionCode > 2_100_000_000) return reply(400, "Invalid Android release version.");
 
   try {
-    const manifestUrl = new URL("/android/latest.json", origin);
-    manifestUrl.searchParams.set("check", randomUUID());
-    const response = await fetch(manifestUrl, {
+    const response = await fetch(androidManifestUrl(), {
       ...options, signal: AbortSignal.timeout(8_000), headers: { "cache-control": "no-cache" },
     });
     if (!response.ok) {

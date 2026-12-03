@@ -12,7 +12,6 @@ on:
     branches: [master]
     paths:
       - "mobile/**"
-      - "shared/fasting/**"
       - ".github/workflows/android-firebase-distribution.yml"
       - "desktop-v2/release/storage*.mjs"
       - "desktop-v2/release/package*.json"

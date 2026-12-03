@@ -58,8 +58,6 @@ class MainActivity : ComponentActivity() {
             "activity" -> vm.openTab("activity")
             "spend" -> vm.openTab("spend")
             "wishlist" -> vm.showSteamWishlist()
-            "korean" -> vm.openKorean()
-            "fasting" -> vm.openTab("fasting")
             "settings" -> vm.openTab("settings")
             "quick-commands" -> vm.openTab("quick-commands")
             "life-inbox" -> vm.openLifeInbox(intent.getStringExtra("messageId"))

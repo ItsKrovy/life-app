@@ -26,24 +26,14 @@ class DocumentSyncTest {
         assertEquals(1, desktopReads)
         sync.cancel()
     }
-    @Test fun fastingChangesDoNotAlsoLoadTheDashboardAndDuplicateEventsStayIdle() = runTest {
-        var dashboardReads = 0
-        var fastingReads = 0
-        val sync = DocumentSync(this) { paths ->
-            if (paths == null || paths.any { it in DocumentSync.SNAPSHOT_DOCUMENTS }) dashboardReads++
-            if (paths == null || "fasting/data.json" in paths) fastingReads++
-        }
-        repeat(5) { sync.changed("fasting/data.json", "same-fast-change") }
+    @Test fun changesToRemovedFeaturesDoNotTriggerReads() = runTest {
+        val reads = mutableListOf<Set<String>?>()
+        val sync = DocumentSync(this) { reads.add(it) }
+        sync.changed("fasting/data.json", "fasting-change")
+        sync.changed("movies/data.json", "movie-change")
+        sync.changed("korean/data.json", "grade-change")
         advanceTimeBy(300); runCurrent()
-        assertEquals(0, dashboardReads)
-        assertEquals(1, fastingReads)
-        advanceTimeBy(3 * 60 * 60_000); runCurrent()
-        assertEquals(0, dashboardReads)
-        assertEquals(1, fastingReads)
-        sync.changed("status/data.json", "heater-change")
-        advanceTimeBy(300); runCurrent()
-        assertEquals(1, dashboardReads)
-        assertEquals(1, fastingReads)
+        assertEquals(emptyList<Set<String>?>(), reads)
         sync.cancel()
     }
 
@@ -52,10 +42,10 @@ class DocumentSyncTest {
         val sync = DocumentSync(this) { reads.add(it) }
         sync.changed("spend/data.json", "expense-1")
         sync.changed("spend/data.json", "expense-1")
-        sync.changed("korean/data.json", "grades-1")
+        sync.changed("status/data.json", "heater-1")
         sync.changed("invalid/path", "invalid")
         advanceTimeBy(300); runCurrent()
-        assertEquals(listOf(setOf("spend/data.json", "korean/data.json")), reads)
+        assertEquals(listOf(setOf("spend/data.json", "status/data.json")), reads)
         advanceTimeBy(60 * 60_000); runCurrent()
         assertEquals(1, reads.size)
         sync.cancel()

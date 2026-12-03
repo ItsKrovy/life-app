@@ -37,7 +37,6 @@ class LifeRepository(
     private val smsSubmitter: SmsSubmitter,
     private val smsInbox: SmsInbox = SmsInbox(appContext),
     private val io: CoroutineDispatcher = Dispatchers.IO,
-    private val onFastingSnapshot: (life.android.fasting.FastingSnapshot?) -> Unit = {},
     private val onCredentialsCleared: () -> Unit = {},
     private val onCredentialsSaved: () -> Unit = {},
     private val onDocumentRefresh: suspend (Set<String>?) -> Unit = {},
@@ -363,7 +362,6 @@ class LifeRepository(
         val merged = applied.snapshot
         billReminders.reconcile(merged)
         if (!fromPusher) steamReminders.reconcile(merged.steamWishlist)
-        if (!fromPusher && !fromCache) onFastingSnapshot(merged.fasting)
         connectPusher(merged.realtime)
         runCatching { notifier.updateListen(merged, applied.live) }
         if (applied.newIds.isNotEmpty()) {
