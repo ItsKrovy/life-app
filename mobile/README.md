@@ -101,7 +101,7 @@ See the [R2 release storage guide](../docs/r2-release-storage.md) for APK retent
 
 ### GitHub Actions configuration
 
-The release workflow uses the existing `ANDROID_KEYSTORE_BASE64`, `ANDROID_STORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` secrets to sign the direct APK. R2 uses `CLOUDFLARE_ACCOUNT_ID`, `DESKTOP_R2_ACCESS_KEY_ID` and `DESKTOP_R2_SECRET_ACCESS_KEY`. `RELEASE_WEBHOOK_SECRET` must match the existing Vercel webhook secret. Leave the existing R2 storage settings and desktop release public key in place.
+The release workflow uses the existing `ANDROID_KEYSTORE_BASE64`, `ANDROID_STORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` secrets to sign the direct APK. R2 uses `CLOUDFLARE_ACCOUNT_ID`, `DESKTOP_R2_ACCESS_KEY_ID` and `DESKTOP_R2_SECRET_ACCESS_KEY`. `RELEASE_WEBHOOK_SECRET` must match the existing Vercel webhook secret. Leave the existing R2 storage settings and desktop release public key in place. `ANDROID_RELEASE_TAG_SSH_KEY` holds the private half of the repository's dedicated write deploy key. Only the reservation and release-tag jobs use it. It lets queued runs tag the original commits after other workflow changes land.
 
 Set these repository **Actions variables** for Google Play:
 

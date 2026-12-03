@@ -34,7 +34,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
-      contents: write
+      contents: read
       id-token: write
     outputs:
       action: ${{ steps.plan.outputs.action }}
@@ -44,6 +44,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          ssh-key: ${{ secrets.ANDROID_RELEASE_TAG_SSH_KEY }}
       - name: Authenticate for Play inventory
         if: vars.ANDROID_PLAY_PUBLISH_INTERNAL == 'true'
         id: play-auth
@@ -319,8 +320,6 @@ jobs:
     if: always() && !cancelled()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    permissions:
-      contents: write
     env:
       VERSION_NAME: ${{ needs.plan.outputs.name }}
       VERSION_CODE: ${{ needs.plan.outputs.code }}
@@ -341,6 +340,7 @@ jobs:
         if: env.DIRECT == 'success' || env.PLAY == 'success'
         with:
           fetch-depth: 0
+          ssh-key: ${{ secrets.ANDROID_RELEASE_TAG_SSH_KEY }}
       - name: Record the published version
         if: env.DIRECT == 'success' || env.PLAY == 'success'
         run: |
@@ -348,6 +348,8 @@ jobs:
           if git show-ref --verify --quiet "refs/tags/$tag"; then
             test "$(git rev-parse "$tag^{commit}")" = "$GITHUB_SHA"
           else
-            git tag "$tag" "$GITHUB_SHA"
+            git -c user.name='github-actions[bot]' \
+                -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+                tag -a "$tag" "$GITHUB_SHA" -m "Life Android $VERSION_NAME ($VERSION_CODE)"
             git push origin "refs/tags/$tag"
           fi
