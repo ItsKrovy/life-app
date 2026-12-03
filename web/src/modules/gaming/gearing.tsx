@@ -13,8 +13,8 @@ import { isGearComplete, type GearCheckpoint, type GearItem, type GearNote } fro
 
 const dateFormat = new Intl.DateTimeFormat("mn-MN", { month: "short", day: "numeric", year: "numeric" });
 const checkpoints = [
-  { key: "blueprintsDone", label: "Уран зураг дууссан", Icon: ScrollText },
-  { key: "forgedDone", label: "Шалгаж хийсэн", Icon: Hammer },
+  { key: "blueprintsDone", label: "Blueprint", Icon: ScrollText },
+  { key: "forgedDone", label: "Forged", Icon: Hammer },
 ] as const;
 const checkpointId = (id: string, checkpoint: GearCheckpoint) => `gear-${id}-${checkpoint}`;
 
@@ -76,7 +76,7 @@ function GearCard({ item, onCheckpoint }: {
       <div className="space-y-3 rounded-lg border border-border p-3">
         {checkpoints.map(({ key, label, Icon }) => <div key={key} className="flex items-center justify-between gap-3">
           <Label htmlFor={checkpointId(item.id, key)} className="gap-2 text-sm"><Icon size={16} className="shrink-0 text-muted-foreground" />{label}</Label>
-          <Switch id={checkpointId(item.id, key)} aria-label={`${label} зориулж ${item.name}`} checked={item[key]}
+          <Switch id={checkpointId(item.id, key)} aria-label={`${label} for ${item.name}`} checked={item[key]}
             onCheckedChange={done => onCheckpoint(item, key, done)} />
         </div>)}
       </div>
