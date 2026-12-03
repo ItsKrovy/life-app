@@ -264,8 +264,58 @@ jobs:
           PLAY_ACCESS_TOKEN: ${{ steps.play-auth.outputs.access_token }}
         run: python3 mobile/scripts/play_internal.py play-artifact/Life.aab "$VERSION_CODE" "$VERSION_NAME"
 
+  verify-play-signing:
+    needs: [plan, publish-direct, publish-play-internal]
+    if: needs.publish-direct.result == 'success' && needs.publish-play-internal.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      VERSION_CODE: ${{ needs.plan.outputs.code }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: life-direct-${{ needs.plan.outputs.name }}-${{ needs.plan.outputs.code }}
+          path: direct-artifact
+      - name: Authenticate to read Play-generated APKs
+        id: play-auth
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.ANDROID_PLAY_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.ANDROID_PLAY_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+          create_credentials_file: false
+      - name: Compare Google Play and Direct signing certificates
+        env:
+          PLAY_ACCESS_TOKEN: ${{ steps.play-auth.outputs.access_token }}
+        run: |
+          apksigner="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          certificate() {
+            "$apksigner" verify --min-sdk-version 36 --max-sdk-version 36 --print-certs "$1" |
+              awk '/^Signer #1 certificate SHA-256 digest: / {print $NF}'
+          }
+          direct="$(certificate direct-artifact/Life.apk)"
+          test -n "$direct"
+          python3 mobile/scripts/play_internal.py generated-apk "$VERSION_CODE" "$direct" Life-play-verified.apk
+          if test -f Life-play-verified.apk; then
+            test "$(certificate Life-play-verified.apk)" = "$direct"
+            echo "Verified the Play-generated APK and Direct APK use the same effective signer on API 36." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Play APK metadata reports the Direct signing certificate. A universal APK was unavailable." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: hashFiles('Life-play-verified.apk') != ''
+        with:
+          name: life-play-generated-${{ needs.plan.outputs.name }}-${{ needs.plan.outputs.code }}
+          path: Life-play-verified.apk
+          retention-days: 7
+
   report:
-    needs: [plan, publish-direct, announce-direct, publish-play-internal]
+    needs: [plan, publish-direct, announce-direct, publish-play-internal, verify-play-signing]
     if: always() && !cancelled()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -277,6 +327,7 @@ jobs:
       DIRECT: ${{ needs.publish-direct.result }}
       ANNOUNCEMENT: ${{ needs.announce-direct.result }}
       PLAY: ${{ needs.publish-play-internal.result }}
+      PLAY_SIGNING: ${{ needs.verify-play-signing.result }}
       PLAN: ${{ needs.plan.result }}
     steps:
       - name: Report both release channels
@@ -284,6 +335,7 @@ jobs:
           {
             printf '### Life for Android %s (%s)\n\n' "$VERSION_NAME" "$VERSION_CODE"
             printf -- '- Release planning: %s\n- R2 APK: %s\n- Pusher announcement: %s\n- Google Play Internal Testing: %s\n' "$PLAN" "$DIRECT" "$ANNOUNCEMENT" "$PLAY"
+            printf -- '- Play App Signing certificate check: %s\n' "$PLAY_SIGNING"
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@v4
         if: env.DIRECT == 'success' || env.PLAY == 'success'

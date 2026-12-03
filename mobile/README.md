@@ -120,6 +120,8 @@ A separate Play upload key uses `ANDROID_PLAY_KEYSTORE_BASE64`, `ANDROID_PLAY_ST
 
 Each workflow run reserves a version with an annotated `android-reservation-v…` tag before building. The release tag `android-v…` is created after at least one channel publishes. Pushes to `master` are queued with other R2 release jobs. Check the workflow summary for the separate R2, Pusher and Play outcomes.
 
+When both channels publish, Actions compares the Direct signer with the signing certificates Google Play reports for its generated APKs. When Google provides a matching universal APK, Actions verifies its effective signature for Android API 36 and keeps the APK for seven days for in-place upgrade testing.
+
 Use **Re-run failed jobs** on the original run to retry a failed publication. The jobs use the original signed artifacts during their 30-day retention period. R2 and Play refuse to replace a newer release with an older one. If Play requires a permissions declaration or another review, complete that step in Play Console before retrying. A newer release can supersede a failed one after the blocker is resolved.
 
 ## Анхны нээлт

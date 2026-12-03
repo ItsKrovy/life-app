@@ -6,18 +6,19 @@ import os
 from pathlib import Path
 import re
 import sys
+import time
 from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import Request
 
-from release import CODE_LIMIT, VERSION, http
+from release import APK_LIMIT, CODE_LIMIT, VERSION, http
 
 
 ORIGIN = "https://androidpublisher.googleapis.com"
 APP = "/androidpublisher/v3/applications/life.android"
 
 
-def play_request(method, path, body=None):
+def play_request(method, path, body=None, *, binary=False):
     headers = {"Authorization": f"Bearer {os.environ['PLAY_ACCESS_TOKEN']}"}
     if isinstance(body, bytes):
         headers["Content-Type"] = "application/octet-stream"
@@ -26,6 +27,11 @@ def play_request(method, path, body=None):
         body = json.dumps(body).encode()
     try:
         with http.open(Request(ORIGIN + path, data=body, headers=headers, method=method), timeout=180) as response:
+            if binary:
+                data = response.read(APK_LIMIT + 1)
+                if not 1 <= len(data) <= APK_LIMIT:
+                    raise ValueError("Play-generated APK size is out of range")
+                return data
             data = response.read()
             return json.loads(data) if data else {}
     except HTTPError as error:
@@ -121,10 +127,43 @@ def publish(bundle, version_code, version_name, request=play_request):
     print(f"Verified Life {version_name} ({version_code}) on Google Play Internal Testing.")
 
 
+def generated_apk(version_code, signer, destination, request=play_request, pause=time.sleep):
+    signer = signer.replace(":", "").lower()
+    if not 1 <= version_code <= CODE_LIMIT or not re.fullmatch(r"[0-9a-f]{64}", signer):
+        raise ValueError("Invalid version or Direct APK signing certificate")
+    path = f"{APP}/generatedApks/{version_code}"
+    groups = []
+    for attempt in range(10):
+        try:
+            groups = request("GET", path).get("generatedApks", [])
+        except ValueError as error:
+            if not re.match(r"Google Play GET failed with HTTP (404|409|429|5[0-9]{2}):", str(error)):
+                raise
+        if groups:
+            break
+        if attempt < 9:
+            pause(20)
+    hashes = [group["certificateSha256Hash"].replace(":", "").lower() for group in groups]
+    if not hashes:
+        raise ValueError("Play has not generated signed APKs for this release yet")
+    if signer not in hashes:
+        raise ValueError(f"No Play-generated APK uses the Direct signing certificate. Play certificates: {', '.join(hashes)}")
+    matching = groups[hashes.index(signer)]
+    download_id = matching.get("generatedUniversalApk", {}).get("downloadId")
+    if not download_id:
+        print("Play reports a matching certificate. There is no universal APK available for installation testing.")
+        return
+    apk = request("GET", f"{path}/downloads/{quote(download_id, safe='')}:download?alt=media", binary=True)
+    destination.write_bytes(apk)
+    print(f"Downloaded the Play-generated universal APK for {version_code}.")
+
+
 if __name__ == "__main__":
     try:
         if sys.argv[1] == "inventory":
             inventory()
+        elif sys.argv[1] == "generated-apk":
+            generated_apk(int(sys.argv[2]), sys.argv[3], Path(sys.argv[4]))
         else:
             publish(Path(sys.argv[1]).read_bytes(), int(sys.argv[2]), sys.argv[3])
     except (KeyError, OSError, ValueError) as error:

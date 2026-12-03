@@ -1,4 +1,6 @@
 import hashlib
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import Mock
 
@@ -72,3 +74,26 @@ class PublishInternalTests(unittest.TestCase):
             {"apks": [{"versionCode": 17005}]},
         ])
         self.assertEqual(play_internal.read_inventory(self.edit, request)[2:], (17005, "2.0.63"))
+
+    def test_generated_apk_waits_for_play_and_downloads_the_matching_signer(self):
+        direct = "a" * 64
+        request = Mock(side_effect=[
+            {},
+            {"generatedApks": [
+                {"certificateSha256Hash": "c" * 64},
+                {"certificateSha256Hash": direct.upper(), "generatedUniversalApk": {"downloadId": "apk1"}},
+            ]},
+            b"play-generated apk",
+        ])
+        pause = Mock()
+        with TemporaryDirectory() as directory:
+            apk = Path(directory) / "Life.apk"
+            play_internal.generated_apk(self.code, direct, apk, request, pause)
+            self.assertEqual(apk.read_bytes(), b"play-generated apk")
+        pause.assert_called_once_with(20)
+        self.assertEqual(request.call_args.args[-1], f"{self.app}/generatedApks/17003/downloads/apk1:download?alt=media")
+
+    def test_generated_apk_refuses_an_unrelated_signing_key(self):
+        request = Mock(return_value={"generatedApks": [{"certificateSha256Hash": "b" * 64}]})
+        with self.assertRaisesRegex(ValueError, "Direct signing certificate"):
+            play_internal.generated_apk(self.code, "a" * 64, Path("unused.apk"), request)
