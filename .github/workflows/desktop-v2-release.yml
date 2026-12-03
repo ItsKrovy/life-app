@@ -19,8 +19,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: desktop-v2-production-release
-  cancel-in-progress: false
+  group: software-releases-r2
+  queue: max
 
 jobs:
   explain-skip:
@@ -98,6 +98,8 @@ jobs:
           AWS_ACCESS_KEY_ID: ${{ secrets.DESKTOP_R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.DESKTOP_R2_SECRET_ACCESS_KEY }}
           DESKTOP_RELEASE_SIGNING_KEY: ${{ secrets.DESKTOP_RELEASE_SIGNING_KEY }}
+          R2_STORAGE_LIMIT_BYTES: ${{ vars.R2_STORAGE_LIMIT_BYTES }}
+          R2_RELEASE_GRACE_DAYS: ${{ vars.R2_RELEASE_GRACE_DAYS }}
         run: node desktop-v2/release/release.mjs publish desktop-v2/dist
       - name: Notify running desktop apps
         if: steps.plan.outputs.action != 'skip'
@@ -108,10 +110,3 @@ jobs:
           RELEASE_WEBHOOK_SECRET: ${{ secrets.RELEASE_WEBHOOK_SECRET }}
           RELEASE_WEBHOOK_URL: https://glpzghoo.vercel.app/api/releases/notify
         run: node desktop-v2/release/release.mjs notify
-      - name: Remove expired desktop packages
-        if: steps.plan.outputs.action != 'skip'
-        env:
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          AWS_ACCESS_KEY_ID: ${{ secrets.DESKTOP_R2_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.DESKTOP_R2_SECRET_ACCESS_KEY }}
-        run: node desktop-v2/release/release.mjs prune

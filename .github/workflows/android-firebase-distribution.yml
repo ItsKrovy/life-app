@@ -20,9 +20,8 @@ permissions:
   contents: write
 
 concurrency:
-  # Serialize the cutover with any older Firebase release still running.
-  group: android-firebase-distribution
-  cancel-in-progress: false
+  group: software-releases-r2
+  queue: max
 
 jobs:
   release:
@@ -91,12 +90,28 @@ jobs:
             -PversionCode="$VERSION_CODE" -PversionName="$VERSION_NAME"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify app/build/outputs/apk/direct/release/app-direct-release.apk
 
+      - uses: actions/setup-node@v4
+        if: steps.plan.outputs.action == 'publish'
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: desktop-v2/release/package-lock.json
+
+      - name: Install release storage tooling and test Android publishing
+        if: steps.plan.outputs.action == 'publish'
+        run: |
+          npm ci --prefix desktop-v2/release
+          python3 -m unittest discover -s mobile/scripts -p 'test_release.py'
+
       - name: Publish the APK and promote the verified R2 manifest
         if: steps.plan.outputs.action == 'publish'
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           AWS_ACCESS_KEY_ID: ${{ secrets.DESKTOP_R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.DESKTOP_R2_SECRET_ACCESS_KEY }}
+          DESKTOP_RELEASE_PUBLIC_KEY: ${{ vars.DESKTOP_RELEASE_PUBLIC_KEY }}
+          R2_STORAGE_LIMIT_BYTES: ${{ vars.R2_STORAGE_LIMIT_BYTES }}
+          R2_RELEASE_GRACE_DAYS: ${{ vars.R2_RELEASE_GRACE_DAYS }}
         run: python3 mobile/scripts/release.py publish mobile/app/build/outputs/apk/direct/release/app-direct-release.apk
 
       - name: Record published version

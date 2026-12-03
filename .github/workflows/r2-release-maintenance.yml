@@ -1,0 +1,42 @@
+name: Maintain R2 release storage
+
+on:
+  schedule:
+    - cron: '23 3 * * 1'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Report eligible deletions without modifying R2
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: software-releases-r2
+  queue: max
+
+jobs:
+  maintenance:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: desktop-v2/release/package-lock.json
+      - run: npm ci --prefix desktop-v2/release
+      - name: Inventory and maintain the release bucket
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.DESKTOP_R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.DESKTOP_R2_SECRET_ACCESS_KEY }}
+          DESKTOP_RELEASE_PUBLIC_KEY: ${{ vars.DESKTOP_RELEASE_PUBLIC_KEY }}
+          R2_STORAGE_LIMIT_BYTES: ${{ vars.R2_STORAGE_LIMIT_BYTES }}
+          R2_RELEASE_GRACE_DAYS: ${{ vars.R2_RELEASE_GRACE_DAYS }}
+          STORAGE_MODE: ${{ inputs.dry_run && '--dry-run' || '--apply' }}
+        run: node desktop-v2/release/storage-cli.mjs maintain "$STORAGE_MODE"

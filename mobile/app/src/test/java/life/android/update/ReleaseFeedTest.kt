@@ -9,6 +9,13 @@ class ReleaseFeedTest {
     private val manifest = """{"schema":1,"versionName":"2.0.55","versionCode":20001,"size":100,"sha256":"$digest","runId":"123"}"""
 
     @Test
+    fun recoveryMetadataLeavesTheCurrentApkPathIntact() {
+        val previous = """{"versionName":"2.0.54","versionCode":19901,"sha256":"${"b".repeat(64)}"}"""
+        val published = manifest.dropLast(1) + ""","previous":$previous}"""
+        assertEquals(AndroidRelease.parse(manifest), AndroidRelease.parse(published))
+    }
+
+    @Test
     fun manifestResolvesOnlyToAnImmutableApkPath() {
         assertEquals("packages/20001/$digest/Life-2.0.55.apk", AndroidRelease.parse(manifest).path)
         assertThrows(IllegalArgumentException::class.java) {

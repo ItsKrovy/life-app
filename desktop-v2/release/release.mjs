@@ -1,17 +1,13 @@
 import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
-import { appendFile, readFile, writeFile } from "node:fs/promises";
+import { appendFile, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { DeleteObjectsCommand, GetObjectCommand, PutObjectCommand, S3Client, paginateListObjectsV2 } from "@aws-sdk/client-s3";
+import { PutObjectCommand } from "@aws-sdk/client-s3";
 import {
-  chooseRelease, expiredPackageKeys, manifestKey, noCache, origin, readManifest, sha256, signManifest, validateAsset,
+  chooseRelease, manifestKey, noCache, origin, readManifest, sha256, signManifest, validateAsset,
 } from "./format.mjs";
-
-function required(name) {
-  const value = process.env[name]?.trim();
-  if (!value) throw new Error(`Missing ${name}.`);
-  return value;
-}
+import { bucket, createR2Client, readWindowsRelease, required } from "./r2.mjs";
+import { runStorage } from "./storage-cli.mjs";
 
 const run = {
   id: required("GITHUB_RUN_ID"),
@@ -24,37 +20,12 @@ if (!/^\d+$/.test(run.id) || !/^\d+$/.test(run.attempt) ||
   throw new Error("Invalid GitHub Actions run identity.");
 }
 
-const account = required("CLOUDFLARE_ACCOUNT_ID");
-if (!/^[a-f0-9]{32}$/.test(account)) throw new Error("Invalid R2 account ID.");
-const client = new S3Client({
-  region: "auto",
-  endpoint: `https://${account}.r2.cloudflarestorage.com`,
-  forcePathStyle: true,
-  credentials: {
-    accessKeyId: required("AWS_ACCESS_KEY_ID"),
-    secretAccessKey: required("AWS_SECRET_ACCESS_KEY"),
-  },
-  requestChecksumCalculation: "WHEN_REQUIRED",
-  responseChecksumValidation: "WHEN_REQUIRED",
-  maxAttempts: 4,
-});
-const bucket = "software-releases";
+const client = createR2Client();
 const publicKey = required("DESKTOP_RELEASE_PUBLIC_KEY");
 const planFile = join(required("RUNNER_TEMP"), "life-wpf-release-plan.json");
 
-async function currentRelease() {
-  try {
-    const response = await client.send(new GetObjectCommand({ Bucket: bucket, Key: manifestKey }));
-    if (response.ContentLength > 64 * 1024 || !response.ETag) {
-      response.Body.destroy();
-      throw new Error("Invalid R2 manifest response.");
-    }
-    const bytes = Buffer.from(await response.Body.transformToByteArray());
-    return { release: readManifest(bytes, publicKey), etag: response.ETag, bytes };
-  } catch (error) {
-    if (error.name === "NoSuchKey") return null;
-    throw error;
-  }
+function currentRelease() {
+  return readWindowsRelease(client, publicKey);
 }
 
 async function retry(operation) {
@@ -100,12 +71,12 @@ async function verifyPublic(key, size, hash) {
 async function uploadAsset(directory, output, fileName, contentType, expected) {
   const body = await readFile(join(output, fileName));
   const hash = sha256(body);
-  if (expected && (expected.Size !== body.length || expected.SHA256 !== hash))
-    throw new Error(`Local package does not match the Velopack feed: ${fileName}.`);
+  if (expected.size !== body.length || expected.sha256 !== hash)
+    throw new Error(`Local file does not match release metadata: ${fileName}.`);
   const key = directory + fileName;
   // A unique directory per publication makes retries safe even with nondeterministic builds.
   await client.send(new PutObjectCommand({
-    Bucket: bucket, Key: key, Body: body, IfNoneMatch: "*", ContentType: contentType,
+    Bucket: bucket, Key: key, Body: body, IfNoneMatch: "*", ContentType: contentType, StorageClass: "STANDARD",
     ...(fileName.endsWith(".exe") && { ContentDisposition: `attachment; filename="${fileName}"` }),
     CacheControl: "public, max-age=604800, immutable",
   })).catch(error => {
@@ -113,7 +84,6 @@ async function uploadAsset(directory, output, fileName, contentType, expected) {
     if (error.$metadata?.httpStatusCode !== 412) throw error;
   });
   await verifyPublic(key, body.length, hash);
-  return { fileName, size: body.length, sha256: hash };
 }
 
 async function plan() {
@@ -138,11 +108,18 @@ async function publish(output) {
   validateAsset(asset, version);
 
   const installerName = `Life-WPF-${version}-x64-setup.exe`;
-  const installer = await uploadAsset(directory, output, installerName, "application/vnd.microsoft.portable-executable");
-  const checksum = (await readFile(join(output, installerName + ".sha256"), "utf8")).trim().split(/\s+/)[0];
-  if (installer.sha256 !== checksum) throw new Error("Invalid local installer SHA-256 file.");
-  await uploadAsset(directory, output, installerName + ".sha256", "text/plain; charset=utf-8");
-  await uploadAsset(directory, output, asset.FileName, "application/octet-stream", asset);
+  const checksumName = installerName + ".sha256";
+  const checksum = await readFile(join(output, checksumName));
+  const installer = { fileName: installerName, size: (await stat(join(output, installerName))).size,
+    sha256: checksum.toString("utf8").trim().split(/\s+/)[0] };
+  if (!/^[A-F0-9]{64}$/.test(installer.sha256)) throw new Error("Invalid local installer SHA-256 file.");
+  const update = { fileName: asset.FileName, size: (await stat(join(output, asset.FileName))).size, sha256: asset.SHA256 };
+  if (update.size !== asset.Size) throw new Error("Local update package does not match the Velopack feed.");
+  const packages = [
+    { ...installer, contentType: "application/vnd.microsoft.portable-executable" },
+    { fileName: checksumName, size: checksum.length, sha256: sha256(checksum), contentType: "text/plain; charset=utf-8" },
+    { ...update, contentType: "application/octet-stream" },
+  ];
 
   const bytes = signManifest({
     schema: 1, version, runId: run.id, runNumber: run.number, commit: run.commit,
@@ -150,10 +127,16 @@ async function publish(output) {
     history: current ? [current.release.directory, ...current.release.history].slice(0, 4) : [],
   }, required("DESKTOP_RELEASE_SIGNING_KEY"), publicKey);
   readManifest(bytes, publicKey);
+  await runStorage(client, { uploads: [
+    { key: manifestKey, size: bytes.length },
+    ...packages.map(file => ({ key: directory + file.fileName, size: file.size })),
+  ] });
+  for (const file of packages) await uploadAsset(directory, output, file.fileName, file.contentType, file);
+
   try {
     await client.send(new PutObjectCommand({
       Bucket: bucket, Key: manifestKey, Body: bytes, ContentType: "application/json",
-      CacheControl: noCache, ...(next.etag ? { IfMatch: next.etag } : { IfNoneMatch: "*" }),
+      CacheControl: noCache, StorageClass: "STANDARD", ...(next.etag ? { IfMatch: next.etag } : { IfNoneMatch: "*" }),
     }));
   } catch (error) {
     const after = await currentRelease();
@@ -195,28 +178,8 @@ async function notify() {
   await appendFile(required("GITHUB_STEP_SUMMARY"), `[Life for Windows ${version}](${urlForInstaller})\n`);
 }
 
-async function prune() {
-  const current = await currentRelease();
-  if (!current || current.release.runId !== run.id) return;
-  const objects = [];
-  for await (const page of paginateListObjectsV2({ client }, { Bucket: bucket, Prefix: "desktop-v2/packages/" })) {
-    objects.push(...(page.Contents ?? []).filter(object =>
-      /^desktop-v2\/packages\/\d+\.\d+\.\d+\/\d+-\d+-[a-f0-9]{16}\/(?:(?:Life-WPF-\d+\.\d+\.\d+-x64-setup\.exe(?:\.sha256)?)|(?:LifeWpf-\d+\.\d+\.\d+-stable-full\.nupkg))$/.test(object.Key) &&
-      object.LastModified instanceof Date));
-  }
-  const expired = expiredPackageKeys(objects, current.release, Date.now());
-  for (let start = 0; start < expired.length; start += 1000) {
-    if ((await currentRelease())?.etag !== current.etag) return;
-    const result = await client.send(new DeleteObjectsCommand({
-      Bucket: bucket, Delete: { Objects: expired.slice(start, start + 1000).map(Key => ({ Key })), Quiet: true },
-    }));
-    if (result.Errors?.length) throw new Error("R2 could not remove some expired desktop packages.");
-  }
-}
-
 const [command, output] = process.argv.slice(2);
 if (command === "plan") await plan();
 else if (command === "publish" && output) await publish(output);
 else if (command === "notify") await notify();
-else if (command === "prune") await prune();
-else throw new Error("Expected plan, publish <output>, notify, or prune.");
+else throw new Error("Expected plan, publish <output>, or notify.");

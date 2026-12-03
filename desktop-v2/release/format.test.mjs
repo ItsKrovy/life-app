@@ -1,7 +1,7 @@
 import { generateKeyPairSync } from "node:crypto";
 import { deepEqual, throws } from "node:assert/strict";
 import test from "node:test";
-import { bumpVersion, chooseRelease, expiredPackageKeys, readManifest, signManifest } from "./format.mjs";
+import { bumpVersion, chooseRelease, readManifest, signManifest } from "./format.mjs";
 
 test("published manifest controls SemVer, and the same run only retries notification", () => {
   deepEqual(["patch", "minor", "major"].map(bump => bumpVersion("1.2.3", bump)), ["1.2.4", "1.3.0", "2.0.0"]);
@@ -32,18 +32,4 @@ test("the release manifest signature covers package digest, location and version
   payload.feed.Assets[0].SHA256 = "A".repeat(64);
   modified.payload = Buffer.from(JSON.stringify(payload)).toString("base64");
   throws(() => readManifest(Buffer.from(JSON.stringify(modified)), der), /signature/);
-});
-
-test("retention keeps published history and preserves every file in a recent staging directory", () => {
-  const now = Date.now();
-  const old = new Date(now - 31 * 24 * 60 * 60 * 1000);
-  const current = { directory: "current/", history: ["previous/"] };
-  const objects = [
-    { Key: "current/app", LastModified: old },
-    { Key: "previous/app", LastModified: old },
-    { Key: "recent/app", LastModified: old },
-    { Key: "recent/checksum", LastModified: new Date(now) },
-    { Key: "abandoned/app", LastModified: old },
-  ];
-  deepEqual(expiredPackageKeys(objects, current, now), ["abandoned/app"]);
 });

@@ -86,13 +86,3 @@ export function validateAsset(asset, version) {
       asset.FileName !== `LifeWpf-${version}-stable-full.nupkg` || !/^[A-F0-9]{64}$/.test(asset.SHA256) ||
       !Number.isSafeInteger(asset.Size) || asset.Size <= 0) throw new Error("Invalid Velopack full package metadata.");
 }
-
-export function expiredPackageKeys(objects, current, now) {
-  const grace = now - 30 * 24 * 60 * 60 * 1000;
-  const keep = new Set([current.directory, ...current.history]);
-  const directoryOf = key => key.slice(0, key.lastIndexOf("/") + 1);
-  for (const object of objects) {
-    if (object.LastModified.getTime() >= grace) keep.add(directoryOf(object.Key));
-  }
-  return objects.map(object => object.Key).filter(key => !keep.has(directoryOf(key)));
-}

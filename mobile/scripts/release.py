@@ -22,6 +22,7 @@ VERSION = r"(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,3})"
 APK_LIMIT = 100_000_000
 CODE_LIMIT = 2_100_000_000
 USER_AGENT = "Life-Android-Release/1.0"
+STORAGE_CLI = Path(__file__).resolve().parents[2] / "desktop-v2/release/storage-cli.mjs"
 
 
 class NoRedirects(HTTPRedirectHandler):
@@ -55,16 +56,26 @@ def apk_key(release):
     return f'android/packages/{release["versionCode"]}/{release["sha256"]}/Life-{release["versionName"]}.apk'
 
 
+def valid_apk_reference(reference):
+    return (isinstance(reference, dict) and
+            isinstance(reference.get("versionName"), str) and re.fullmatch(VERSION, reference["versionName"]) and
+            isinstance(reference.get("sha256"), str) and re.fullmatch(r"[0-9a-f]{64}", reference["sha256"]) and
+            type(reference.get("versionCode")) is int and 1 <= reference["versionCode"] <= CODE_LIMIT)
+
+
 def validate_manifest(data):
     release = json.loads(data)
-    if (release.get("schema") != 1 or not re.fullmatch(VERSION, release.get("versionName", "")) or
-            not re.fullmatch(r"[0-9a-f]{64}", release.get("sha256", "")) or
-            not re.fullmatch(r"[1-9]\d{0,23}", release.get("runId", "")) or
+    if (not valid_apk_reference(release) or release.get("schema") != 1 or
+            not re.fullmatch(r"[1-9][0-9]{0,23}", release.get("runId", "")) or
             not re.fullmatch(r"[0-9a-f]{40}", release.get("commit", "")) or
             type(release.get("runNumber")) is not int or release["runNumber"] < 1 or
-            type(release.get("versionCode")) is not int or not 1 <= release["versionCode"] <= CODE_LIMIT or
             type(release.get("size")) is not int or not 1 <= release["size"] <= APK_LIMIT):
         raise ValueError("Invalid R2 Android release manifest")
+    previous = release.get("previous")
+    if previous is not None and (not valid_apk_reference(previous) or
+            previous["versionCode"] >= release["versionCode"] or
+            tuple(map(int, previous["versionName"].split("."))) >= tuple(map(int, release["versionName"].split(".")))):
+        raise ValueError("Invalid previous Android release in the R2 manifest")
     return release
 
 
@@ -92,6 +103,8 @@ def current_release(directory):
         data = stream.read(4097)
     if len(data) > 4096:
         raise ValueError("Android manifest exceeds its size limit")
+    if not result.get("ETag"):
+        raise ValueError("Missing R2 Android manifest ETag")
     return validate_manifest(data), result["ETag"], data
 
 
@@ -166,10 +179,20 @@ def publish(directory, run, apk):
         sha256 = hashlib.file_digest(stream, "sha256").hexdigest()
     release = dict(schema=1, versionName=planned["name"], versionCode=planned["code"],
                    size=size, sha256=sha256, **run)
+    # Record the verified predecessor in the same conditional write as the new live release.
+    release["previous"] = ({field: current[field] for field in ("versionCode", "versionName", "sha256")}
+                           if current else None)
     key = apk_key(release)
+    data = json.dumps(release, separators=(",", ":")).encode()
+    validate_manifest(data)
+    subprocess.run(["node", str(STORAGE_CLI), "preflight"], check=True, text=True, input=json.dumps([
+        {"key": MANIFEST, "size": len(data)},
+        {"key": key, "size": size},
+    ]))
     try:
         r2("put-object", key, "--body", apk, "--if-none-match", "*",
            "--content-type", "application/vnd.android.package-archive",
+           "--storage-class", "STANDARD",
            "--content-disposition", f'attachment; filename="Life-{release["versionName"]}.apk"',
            "--cache-control", "public, max-age=604800, immutable")
     except subprocess.CalledProcessError as error:
@@ -177,13 +200,12 @@ def publish(directory, run, apk):
             raise
     verify_public(key, size, sha256)
 
-    data = json.dumps(release, separators=(",", ":")).encode()
     manifest = directory / "latest.json"
     manifest.write_bytes(data)
     condition = ["--if-match", etag] if etag else ["--if-none-match", "*"]
     try:
         r2("put-object", MANIFEST, "--body", manifest, *condition,
-           "--content-type", "application/json", "--cache-control", "no-store")
+           "--content-type", "application/json", "--cache-control", "no-store", "--storage-class", "STANDARD")
     except subprocess.CalledProcessError:
         if current_release(directory)[2] != data:
             raise

@@ -87,6 +87,8 @@ cd mobile
 
 Ажлын урсгал одоогийн Android түлхүүрээр `life.android` APK-д гарын үсэг зурж, Windows-той ижил `software-releases` R2 bucket-ийн `android/` замд байршуулна. APK нийтэд татагдаж, SHA-256 таарч байгааг шалгасны дараа [шинэчлэлийн бүртгэл](https://download.glpzghoo.space/android/latest.json)-ийг шинэчилж, `android-v…` Git tag үүсгэнэ. Дараа нь одоо байгаа Vercel webhook `android-updates` сувагт `android-update-available` мэдэгдэл дамжуулна.
 
+See the [R2 release storage guide](../docs/r2-release-storage.md) for APK retention, dry runs, and storage limits.
+
 ### Firebase-ээс шилжих
 
 1. Эхний R2 хувилбар нийтлэгдсэний дараа **Actions** доторх амжилттай ажилласан release-ийн **Summary** хэсгээс APK-г утсандаа татаж суулгана. Одоогийн Firebase аппыг устгах шаардлагагүй. Ижил түлхүүртэй APK өмнөх суулгацыг өгөгдөлтэй нь шинэчилнэ.
