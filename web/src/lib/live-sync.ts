@@ -29,9 +29,10 @@ export function createLiveSync(refresh: (paths?: Iterable<string>) => Promise<un
       if (!value || typeof value !== "object") return;
       const event = value as { pathname?: unknown; operationId?: unknown };
       if (typeof event.pathname !== "string" || !DOCUMENT_PATHS.has(event.pathname) ||
-        typeof event.operationId !== "string" || !event.operationId || event.operationId.length > 256 ||
-        seen.has(event.operationId)) return;
-      seen.add(event.operationId);
+        typeof event.operationId !== "string" || !event.operationId || event.operationId.length > 256) return;
+      const key = `${event.pathname}\n${event.operationId}`;
+      if (seen.has(key)) return;
+      seen.add(key);
       if (seen.size > 1000) seen.delete(seen.values().next().value!);
       paths.add(event.pathname);
       schedule();

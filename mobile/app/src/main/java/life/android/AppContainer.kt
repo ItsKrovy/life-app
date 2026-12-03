@@ -1,6 +1,8 @@
 package life.android
 
 import android.content.Context
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import life.android.data.LifeApi
 import life.android.data.LifeRepository
 import life.android.data.PrefsStore
@@ -10,6 +12,7 @@ import life.android.data.SmsSubmitter
 import life.android.data.liveOrNull
 import life.android.data.snapshotOrNull
 import life.android.notify.ExpenseNotifier
+import life.android.quickcommand.QuickCommandRepository
 
 class AppContainer(context: Context) {
     val app = context.applicationContext
@@ -24,7 +27,10 @@ class AppContainer(context: Context) {
     val desktop = life.android.desktop.DesktopRepository(secrets, prefs)
     val api = LifeApi()
     val smsSubmitter = SmsSubmitter()
-    val notifier = ExpenseNotifier(app, prefs, fastingSnapshot = { fastingReminders.currentStatus })
+    val quickCommands: QuickCommandRepository = QuickCommandRepository(
+        app, secrets, prefs, ::refreshListenNotification, ::refreshAfterQuickCommand,
+    )
+    val notifier = ExpenseNotifier(app, prefs, fastingSnapshot = { fastingReminders.currentStatus }, quickCommands = quickCommands)
     val billReminders = life.android.notify.BillReminders(app, prefs)
     val steamReminders = life.android.notify.SteamReminders(app)
     val repository = LifeRepository(
@@ -40,14 +46,20 @@ class AppContainer(context: Context) {
         billReminders = billReminders,
         steamReminders = steamReminders,
         smsSubmitter = smsSubmitter,
-        onCredentialsCleared = { korean.clear(); movies.clear(); fasting.clear(); desktop.clear() },
+        onCredentialsCleared = { quickCommands.credentialsCleared(); korean.clear(); movies.clear(); fasting.clear(); desktop.clear() },
+        onCredentialsSaved = quickCommands::credentialsSaved,
         onRelease = updates::onRelease,
         onDocumentRefresh = { paths ->
-            if (desktop.state.value.loaded && (paths == null || "desktop/data.json" in paths)) desktop.refresh()
-            if (korean.state.value.loaded && (paths == null || "korean/data.json" in paths)) korean.refresh()
-            if (paths == null) fasting.refreshIfChanged(fastingReminders.cached())
-            else if ("fasting/data.json" in paths) fasting.refresh()
-            if (movies.state.value.loaded && (paths == null || "movies/data.json" in paths)) movies.refresh()
+            coroutineScope {
+                if (paths == null || QuickCommandRepository.COMMAND_DOCUMENT in paths || QuickCommandRepository.INBOX_DOCUMENT in paths) {
+                    launch { quickCommands.refresh(paths) }
+                }
+                if (desktop.state.value.loaded && (paths == null || "desktop/data.json" in paths)) desktop.refresh()
+                if (korean.state.value.loaded && (paths == null || "korean/data.json" in paths)) korean.refresh()
+                if (paths == null) fasting.refreshIfChanged(fastingReminders.cached())
+                else if ("fasting/data.json" in paths) fasting.refresh()
+                if (movies.state.value.loaded && (paths == null || "movies/data.json" in paths)) movies.refresh()
+            }
         },
     )
 
@@ -59,10 +71,15 @@ class AppContainer(context: Context) {
         }
         if (secrets.hasSecret()) fasting.restoreStatus() else fastingReminders.updateStatus(null)
         repository.start()
+        quickCommands.start()
     }
 
     private fun refreshListenNotification() {
         val state = repository.state.value
-        state.snapshotOrNull()?.let { notifier.updateListen(it, state.liveOrNull()) }
+        if (secrets.hasSecret()) notifier.updateListen(state.snapshotOrNull(), state.liveOrNull())
+    }
+
+    private suspend fun refreshAfterQuickCommand() {
+        repository.refreshNow()
     }
 }

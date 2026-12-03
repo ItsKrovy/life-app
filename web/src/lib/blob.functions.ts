@@ -51,7 +51,7 @@ export type PlannerCloudEnvelope = {
 };
 
 import { coordinatorEnabled, coordinatorRequest, documentsConfigured, readCoordinated, commitCoordinated, RevisionConflict, type SaveContext } from "./coordinator-client";
-import { DOCUMENT_PATHS, type Version } from "./storage-protocol";
+import { DOCUMENT_PATHS, LIFE_INBOX_DATA_PATH, QUICK_COMMAND_DATA_PATH, type Version } from "./storage-protocol";
 
 const STATE_PATH = "state/planner.json";
 
@@ -385,6 +385,9 @@ export const saveJsonBlob = createServerFn({
       try {
         if (data.pathname === AI_DATA_PATH) throw new Error("Finance overviews are saved by the report service");
         if (data.pathname === SPEND_STEAM_WISHLIST_PATH) throw new Error("Use wishlist actions to update Steam games");
+        if (data.pathname === LIFE_INBOX_DATA_PATH || data.pathname === QUICK_COMMAND_DATA_PATH) {
+          throw new Error("Use Life Inbox and Quick Command actions to update these documents");
+        }
         if (data.pathname === "fasting/data.json" && !coordinatorEnabled()) throw new Error("Fasting requires the updated storage coordinator. Update the backend before starting.");
         if (!DOCUMENT_PATHS.has(data.pathname)) throw new Error("Unregistered document path");
         if (coordinatorEnabled()) {

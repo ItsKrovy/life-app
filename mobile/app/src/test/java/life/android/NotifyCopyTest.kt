@@ -74,6 +74,16 @@ class NotifyCopyTest {
     }
 
     @Test
+    fun disablingTrackingKeepsTheExistingDashboardAmounts() {
+        val enabled = snap()
+        val disabled = enabled.copy(spend = enabled.spend.copy(trackingEnabled = false))
+        val board = NotifyCopy.dashboard(disabled)
+        assertTrue(board.trackingDisabled)
+        assertFalse(NotifyCopy.dashboard(enabled).trackingDisabled)
+        assertEquals(NotifyCopy.dashboard(enabled).copy(trackingDisabled = true), board)
+    }
+
+    @Test
     fun overspendIsRedAndSigned() {
         val board = NotifyCopy.dashboard(snap(today = 20_000.0, limit = 15_000.0))
         assertEquals("₮20,000", board.spent)

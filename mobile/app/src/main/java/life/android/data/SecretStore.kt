@@ -6,6 +6,9 @@ import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import java.io.File
 import java.security.KeyStore
+import java.util.UUID
+
+internal class MobileCredential(val sessionId: String, val secret: String)
 
 /**
  * Encrypted MOBILE_SECRET. Creation, read, and write must never crash the process:
@@ -20,9 +23,61 @@ class SecretStore(context: Context) {
 
     fun get(): String? = read(KEY)
 
-    fun save(secret: String) = write(KEY, secret)
+    fun save(secret: String) {
+        val trimmed = secret.trim()
+        if (trimmed.isEmpty()) return
+        synchronized(lock) {
+            val store = store() ?: return
+            try {
+                if (store.getString(KEY, null) == trimmed) return
+                check(store.edit().putString(KEY, trimmed)
+                    .putString(SESSION, UUID.randomUUID().toString()).remove(QUICK_COMMAND).commit())
+            } catch (_: Exception) {
+                resetLocked()
+                store()?.edit()?.putString(KEY, trimmed)
+                    ?.putString(SESSION, UUID.randomUUID().toString())?.commit()
+            }
+        }
+    }
 
-    fun clear() = remove(KEY)
+    fun clear() {
+        synchronized(lock) {
+            try {
+                store()?.let { check(it.edit().remove(KEY).remove(SESSION).remove(QUICK_COMMAND).commit()) }
+            } catch (_: Exception) {
+                resetLocked()
+            }
+        }
+    }
+
+    internal fun mobileCredential(): MobileCredential? = synchronized(lock) {
+        val secret = read(KEY) ?: return null
+        var session = read(SESSION)
+        if (session == null) {
+            session = UUID.randomUUID().toString()
+            if (store()?.edit()?.putString(SESSION, session)?.commit() != true) return null
+        }
+        MobileCredential(session, secret)
+    }
+
+    internal fun readQuickCommands(sessionId: String): String? = synchronized(lock) {
+        if (read(SESSION) == sessionId) read(QUICK_COMMAND) else null
+    }
+
+    internal fun saveQuickCommands(sessionId: String, value: String): Boolean = synchronized(lock) {
+        if (read(SESSION) != sessionId) return false
+        runCatching { store()?.edit()?.putString(QUICK_COMMAND, value)?.commit() == true }.getOrDefault(false)
+    }
+
+    internal fun invalidateQuickCommands(sessionId: String) = synchronized(lock) {
+        if (read(SESSION) != sessionId) return@synchronized
+        try {
+            check(store()?.edit()?.putString(SESSION, UUID.randomUUID().toString())
+                ?.remove(QUICK_COMMAND)?.commit() == true)
+        } catch (_: Exception) {
+            resetLocked()
+        }
+    }
 
     fun hasSMSSecret(): Boolean = !getSmsSecret().isNullOrBlank()
 
@@ -119,5 +174,7 @@ class SecretStore(context: Context) {
         const val FILE = "life_secure_prefs"
         const val KEY = "mobile_secret"
         const val SMS_KEY = "sms_secret"
+        const val SESSION = "mobile_credential_session"
+        const val QUICK_COMMAND = "quick_command_outbox_v1"
     }
 }

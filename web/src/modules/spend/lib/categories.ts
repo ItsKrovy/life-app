@@ -15,6 +15,9 @@ export function normalizeCategories(raw: unknown): Category[] | undefined {
     const item = value as Partial<Category>
     if (typeof item.id !== 'string' || !validId(item.id) || categories.has(item.id) ||
       typeof item.label !== 'string' || !item.label.trim()) continue
+    const quickCommandAliases = [...new Set((Array.isArray(item.quickCommandAliases) ? item.quickCommandAliases : [])
+      .filter((alias): alias is string => typeof alias === 'string')
+      .map((alias) => normalizeRemark(alias).slice(0, 60)).filter(Boolean))].slice(0, 20)
     categories.set(item.id, {
       id: item.id,
       label: item.label.trim().slice(0, 60),
@@ -23,6 +26,7 @@ export function normalizeCategories(raw: unknown): Category[] | undefined {
       smsRemarks: [...new Set((Array.isArray(item.smsRemarks) ? item.smsRemarks : [])
         .filter((remark): remark is string => typeof remark === 'string')
         .map((remark) => normalizeRemark(remark).slice(0, 120)).filter(Boolean))].slice(0, 100),
+      ...(quickCommandAliases.length ? { quickCommandAliases } : {}),
     })
   }
   return [...categories.values()]
@@ -51,6 +55,8 @@ export function saveCategory(data: AppData, input: Category): AppData {
   if (!/^#[0-9a-f]{6}$/i.test(input.color)) throw new Error('Зөв ангилалын өнгийг сонгоно уу.')
   const remarks = input.smsRemarks ?? []
   if (remarks.length > 100 || remarks.some((remark) => remark.length > 120)) throw new Error('100 хүртэл тэмдэглэл, тус бүр нь 120 хүртэл тэмдэгт ашиглана.')
+  const aliases = input.quickCommandAliases ?? []
+  if (aliases.length > 20 || aliases.some((alias) => alias.length > 60)) throw new Error('20 хүртэл товч нэр оруулна уу. Тус бүр 60 хүртэл тэмдэгттэй байна.')
   const category = normalizeCategories([input])![0]!
   const current = getSpendCategories(data.settings)
   for (const other of current) {
@@ -58,6 +64,11 @@ export function saveCategory(data: AppData, input: Category): AppData {
     if (normalizeRemark(other.label) === normalizeRemark(category.label)) throw new Error('Энэ нэртэй ангиллын аль хэдийн байдаг.')
     if (other.smsRemarks?.some((remark) => category.smsRemarks?.includes(normalizeRemark(remark)))) {
       throw new Error(`Санамж бичгийг аль хэдийн оноосон ${other.label}. Эхлээд тэндээс хасах.`)
+    }
+    const otherNames = [other.id, other.label, ...(other.quickCommandAliases ?? [])].map(normalizeRemark)
+    const label = normalizeRemark(category.label)
+    if (other.quickCommandAliases?.includes(label) || category.quickCommandAliases?.some((alias) => otherNames.includes(alias))) {
+      throw new Error(`Товч командын нэр ${other.label} ангилалтай давхцаж байна.`)
     }
   }
   const categories = current.some((item) => item.id === category.id)

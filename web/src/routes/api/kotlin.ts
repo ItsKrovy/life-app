@@ -30,6 +30,8 @@ import { handleHeaterMobile } from "@/modules/status/lib/service.server";
 import { loadSubscriptionsData } from "@/modules/subscriptions/lib/blob";
 import { billEditing, handleBillsMobile } from "@/modules/subscriptions/lib/mobile.server";
 import { handleExpenseBillPayment, isBillLinkableExpense } from "@/modules/subscriptions/lib/expense-payment.server";
+import { handleQuickCommandMobile } from "@/lib/quick-command/http.server";
+import { handleLifeInboxMobile } from "@/modules/life-inbox/lib/http.server";
 
 function mobileSecret(): string {
   return process.env.MOBILE_SECRET?.trim() ?? "";
@@ -137,6 +139,10 @@ export const Route = createFileRoute("/api/kotlin")({
         if (denied) return denied;
         if (new URL(request.url).searchParams.get("module") === "status")
           return handleHeaterMobile(request);
+        if (new URL(request.url).searchParams.get("module") === "quick-command")
+          return handleQuickCommandMobile(request);
+        if (new URL(request.url).searchParams.get("module") === "life-inbox")
+          return handleLifeInboxMobile(request);
         return snapshotResponse(request);
       },
       POST: async ({ request }) => {
@@ -144,6 +150,10 @@ export const Route = createFileRoute("/api/kotlin")({
         if (denied) return denied;
         if (new URL(request.url).searchParams.get("module") === "status")
           return handleHeaterMobile(request);
+        if (new URL(request.url).searchParams.get("module") === "quick-command")
+          return handleQuickCommandMobile(request);
+        if (new URL(request.url).searchParams.get("module") === "life-inbox")
+          return handleLifeInboxMobile(request);
         if (new URL(request.url).searchParams.get("module") === "expense-category")
           return handleExpenseCategory(request);
         if (new URL(request.url).searchParams.get("module") === "expense-create")

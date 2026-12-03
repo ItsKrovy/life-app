@@ -7,6 +7,25 @@
     android:paddingBottom="6dp">
 
     <TextView
+        android:id="@+id/notify_tracking"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textAppearance="@style/TextAppearance.Compat.Notification.Info"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/notify_quick_feedback"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="2"
+        android:textAppearance="@style/TextAppearance.Compat.Notification.Info"
+        android:visibility="gone" />
+
+    <TextView
         android:id="@+id/notify_heater"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

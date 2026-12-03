@@ -1,4 +1,6 @@
 import { emptyFasting, validateFasting, validateFastingTransition } from "../../web/src/modules/fasting/lib/types";
+import { SPEND_BLOB_PATH } from "../../web/src/modules/spend/lib/paths";
+import { stampTrackingState } from "../../web/src/modules/spend/lib/tracking-state";
 import {
   SALARY_LOGS_PATH, emptySalaryLogs, validateSalaryLogs, validateSalaryTransition,
 } from "../../web/src/modules/spend/lib/salary-logs";
@@ -127,8 +129,13 @@ export class DocumentCoordinator extends DurableObject<Env> {
         throw new ProtocolError(400, error instanceof Error ? error.message : "invalid_salary_logs");
       }
     }
-    const payload = c.pathname === "spend/logs.json" && !c.deleted && c.source !== "bootstrap"
+    let payload = c.pathname === "spend/logs.json" && !c.deleted && c.source !== "bootstrap"
       ? unionLogPayload(this.state<Snapshot>("head")?.payload, c.payload) : c.payload;
+    if (c.pathname === SPEND_BLOB_PATH && !c.deleted && c.source !== "bootstrap") {
+      payload = stampTrackingState(c.payload, this.state<Snapshot>("head")?.payload, {
+        operationId: c.operationId, effectiveAt: new Date().toISOString(),
+      });
+    }
     if (new TextEncoder().encode(JSON.stringify(payload)).length > 900_000) throw new ProtocolError(413, "document_too_large");
     const snapshot: Snapshot = {
       pathname: c.pathname, generation: this.state<string>("generation")!,

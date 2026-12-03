@@ -3,6 +3,8 @@ import { reset, runInDurableObject, runDurableObjectAlarm, evictDurableObject } 
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { Providers } from "../src/providers";
 import { replicaKey, type Commit, type Snapshot, type Provider } from "../src/protocol";
+import { SPEND_BLOB_PATH } from "../../web/src/modules/spend/lib/paths";
+import { trackingStateFromPayload } from "../../web/src/modules/spend/lib/tracking-state";
 
 const blobs = new Map<string, Snapshot>();
 const database = new Map<string, Snapshot>();
@@ -78,6 +80,32 @@ it("rejects simultaneous stale writers and reused operation IDs", async () => {
   expect((await s.read()).snapshot?.revision).toBe(2);
   const winner = results[0].status === "fulfilled" ? a : b;
   await expect(Promise.resolve(s.commit({ ...winner, payload: "different" }))).rejects.toThrow("operation_reused");
+});
+
+it("binds expense tracking actions to genuine Spend state transitions across unrelated edits", async () => {
+  const s = stub();
+  await runInDurableObject(s, instance => {
+    Object.assign(instance, { env: { ...env, STORAGE_MODE: "live" } });
+  });
+  const spend = (expected: Snapshot | null, enabled: boolean, extra: object = {}): Commit => ({
+    ...request(expected, { data: { settings: { trackingEnabled: enabled }, ...extra },
+      lifeTrackingState: { operationId: crypto.randomUUID(), effectiveAt: "2026-09-26T00:00:00.000Z" } }),
+    pathname: SPEND_BLOB_PATH, source: "ui",
+  });
+  const initial = (await s.commit(spend(null, true))).snapshot;
+  expect(trackingStateFromPayload(initial.payload)).toBeNull();
+  const disable = spend(initial, false);
+  const paused = (await s.commit(disable)).snapshot;
+  const state = trackingStateFromPayload(paused.payload)!;
+  expect(state.operationId).toBe(disable.operationId);
+  const sms = (await s.commit({ ...spend(paused, false, { bankTransactions: [{ id: "sms" }] }), source: "sms" })).snapshot;
+  expect(trackingStateFromPayload(sms.payload)).toEqual(state);
+  const enable = spend(sms, true);
+  const active = (await s.commit(enable)).snapshot;
+  expect(trackingStateFromPayload(active.payload)?.operationId).toBe(enable.operationId);
+  const nextPause = spend(active, false);
+  expect(trackingStateFromPayload((await s.commit(nextPause)).snapshot.payload)?.operationId).toBe(nextPause.operationId);
+  expect(await s.commit(disable)).toEqual({ snapshot: paused, state: "durablyAccepted" });
 });
 
 it("uses Supabase for Blob write failures and repairs Blob before preferring it", async () => {
@@ -375,6 +403,8 @@ it("cannot mark a superseded head verified or replace the newer D1 retry during 
 
 it("quarter-hour reads across clients use no provider reads, including after eviction", async () => {
   const s = stub(); const accepted = (await s.commit(request())).snapshot;
+  // Keep the independent replica alarm out of this read accounting check.
+  await runInDurableObject(s, (_instance, state) => state.storage.setAlarm(Date.now() + 60_000));
   for (let i = 0; i < 96; i++) {
     const results = await Promise.all([s.read(), s.read(), s.read()]);
     expect(results.map(r => r.snapshot)).toEqual([accepted, accepted, accepted]);

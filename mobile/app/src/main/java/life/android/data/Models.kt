@@ -399,6 +399,7 @@ data class SpendSnapshot(
     val updatedAt: String = "",
     val currency: String = "MNT",
     val dailyLimit: Double = 0.0,
+    val trackingEnabled: Boolean = true,
     val hasHardLimit: Boolean = false,
     val effectiveSoftCap: Double = 0.0,
     val monthlyCap: Double = 0.0,

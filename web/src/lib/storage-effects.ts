@@ -7,6 +7,8 @@ import { diffActionLogs } from "@/modules/spend/lib/action-log";
 import { appendActionLogs } from "@/modules/spend/lib/action-log-blob";
 import { expensesAddedSince, publishExpenseAdded } from "@/modules/spend/lib/realtime";
 import { finishExpenseBillPayment } from "@/modules/subscriptions/lib/expense-payment.server";
+import { trackingChangeFromSnapshot } from "@/lib/quick-command/tracking.server";
+import { deliverTrackingReminder, publishTrackingChange } from "@/modules/life-inbox/lib/tracking.server";
 
 export async function deliverStorageEffects(snapshot: Snapshot, previous: Snapshot | null, source?: string) {
   // A staging callback must never create entries in the legacy production store.
@@ -19,6 +21,9 @@ export async function deliverStorageEffects(snapshot: Snapshot, previous: Snapsh
     }
     return;
   }
+  const trackingChange = trackingChangeFromSnapshot(snapshot);
+  if (trackingChange) await publishTrackingChange(trackingChange);
+  await deliverTrackingReminder(snapshot);
   if (!await finishExpenseBillPayment(snapshot)) return;
   const before = spendDataFromDocument(previous?.payload);
   const after = spendDataFromDocument(snapshot.payload);

@@ -6,6 +6,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
     <uses-permission android:name="android.permission.READ_SMS" />
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
@@ -63,6 +64,7 @@
         <receiver android:name=".fasting.FastingReminderReceiver" android:exported="false" />
         <receiver android:name=".notify.BillReminderReceiver" android:exported="false" />
         <receiver android:name=".notify.SteamReminderReceiver" android:exported="false" />
+        <receiver android:name=".quickcommand.QuickCommandReceiver" android:exported="false" />
 
         <receiver
             android:name=".notify.BootReceiver"

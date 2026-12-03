@@ -9,7 +9,7 @@ test("document bursts fetch only affected stores and repeated operations stay id
   const live = createLiveSync(async paths => { reads.push(paths ? [...paths] : undefined); });
   const event = { pathname: "spend/data.json", operationId: "expense-1" };
   live.changed(event); live.changed(event);
-  live.changed({ pathname: "state/planner.json", operationId: "savings-1" });
+  live.changed({ pathname: "state/planner.json", operationId: "expense-1" });
   live.changed({ pathname: "notes/data.json", operationId: "note-1" });
   live.changed({ pathname: "notes/data.json", operationId: "note-1" });
   live.changed({ pathname: "fasting/data.json", operationId: "fast-1" });

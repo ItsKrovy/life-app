@@ -13,4 +13,11 @@
     <string name="notify_remaining">Үлдэгдэл</string>
     <string name="notify_days_left">Үлдсэн хоног</string>
     <string name="notify_daily_limit_fmt">Өдрийн хязгаар %1$s</string>
+    <string name="quick_command_action">Шуурхай команд</string>
+    <string name="quick_command_prompt">Команд бичих · 99 help</string>
+    <string name="quick_command_hint">00 expense · 01 meter · 99 help</string>
+    <string name="notify_tracking_disabled">Зарлагын бүртгэл унтраалттай</string>
+    <string name="life_inbox_channel">Life Inbox</string>
+    <string name="life_inbox_channel_description">Life аппын анхаарах мэдэгдэл</string>
+    <string name="life_inbox_private_text">Life Inbox-д шинэ мэдэгдэл байна</string>
 </resources>

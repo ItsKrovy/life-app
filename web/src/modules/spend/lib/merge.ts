@@ -217,12 +217,14 @@ export function mergeAppData(args: MergeArgs<AppData>): AppData {
     const left = localCategories.find((item) => item.id === category.id);
     const right = remoteCategories.find((item) => item.id === category.id);
     if (!ancestor || !left || !right) return category;
+    const quickCommandAliases = pickScalar(ancestor.quickCommandAliases ?? [], left.quickCommandAliases ?? [], right.quickCommandAliases ?? [], newer);
     return {
       id: category.id,
       label: pickScalar(ancestor.label, left.label, right.label, newer),
       emoji: pickScalar(ancestor.emoji, left.emoji, right.emoji, newer),
       color: pickScalar(ancestor.color, left.color, right.color, newer),
       smsRemarks: pickScalar(ancestor.smsRemarks ?? [], left.smsRemarks ?? [], right.smsRemarks ?? [], newer),
+      ...(quickCommandAliases.length ? { quickCommandAliases } : {}),
     };
   }) : undefined;
   // A category can be removed while another device receives its first SMS.

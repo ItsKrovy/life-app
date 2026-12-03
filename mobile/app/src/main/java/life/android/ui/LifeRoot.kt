@@ -80,6 +80,8 @@ import life.android.ui.components.Muted
 import life.android.ui.home.HomeScreen
 import life.android.ui.savings.SavingsScreen
 import life.android.ui.settings.SettingsScreen
+import life.android.ui.settings.LifeInboxScreen
+import life.android.ui.settings.QuickCommandsScreen
 import life.android.ui.setup.SetupScreen
 import life.android.ui.spend.SpendScreen
 import life.android.ui.theme.LifeTheme
@@ -234,7 +236,8 @@ private fun MainShell(
                     items.forEach { (id, label, icon) ->
                         Row(Modifier.width(80.dp)) {
                             NavigationBarItem(
-                                selected = tab == id || (id == "utility" && utilityIndex >= 0),
+                                selected = tab == id || (id == "utility" && utilityIndex >= 0) ||
+                                    (id == "settings" && tab in setOf("quick-commands", "life-inbox")),
                                 onClick = { vm.openTab(id) },
                                 icon = { Icon(icon, label) },
                                 label = { Text(label, fontSize = 11.sp) },
@@ -306,6 +309,8 @@ private fun MainShell(
                     "korean" -> life.android.korean.KoreanScreen(vm)
                     "fasting" -> life.android.fasting.FastingScreen(vm)
                     "movies" -> life.android.movies.MoviesScreen(vm)
+                    "quick-commands" -> QuickCommandsScreen(vm)
+                    "life-inbox" -> LifeInboxScreen(vm)
                     "settings" -> {
                         val darkTheme by vm.darkTheme.collectAsStateWithLifecycle()
                         SettingsScreen(vm, state, darkTheme)

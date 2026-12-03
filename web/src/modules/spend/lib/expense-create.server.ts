@@ -7,7 +7,7 @@ import { getSpendCategories, isTrackingEnabled } from "../types";
 import { addExpense } from "./apply-expense";
 import { SPEND_BLOB_PATH, spendDataFromDocument } from "./spend-blob";
 
-type ExpenseCreate = {
+export type ExpenseCreate = {
   operationId: string;
   amount: number;
   note: string;
@@ -16,15 +16,42 @@ type ExpenseCreate = {
   currency: string;
 };
 
+export function validExpenseAmount(amount: number) {
+  return amount > 0 && Number.isSafeInteger(Math.round(amount * 100)) && Math.round(amount * 100) / 100 === amount;
+}
+
+/** Preserve fields unknown to this version when writing just one new expense. */
+export function unpackSpendWrite(payload: unknown) {
+  const current = spendDataFromDocument(payload);
+  const stored = payload as { data?: Record<string, unknown>; [key: string]: unknown } | null;
+  const envelope = stored?.data === undefined ? {} : stored;
+  const storedData = stored?.data ?? stored;
+  if (!storedData) return { current, envelope, raw: { ...current } };
+  const { quickCommand: _receipt, lifeTrackingState: _state, lifeInboxReminder: _reminder, ...raw } = storedData;
+  return { current, envelope, raw };
+}
+
+export function prepareExpenseCreation(payload: unknown, command: ExpenseCreate, stamp: Date) {
+  const { current, envelope, raw } = unpackSpendWrite(payload);
+  if (!isTrackingEnabled(current.settings)) throw new ProtocolError(409, "Зарлагын бүртгэл унтраалттай байна.");
+  if (command.currency !== current.settings.currency)
+    throw new ProtocolError(409, "Зарлагын валют өөрчлөгдсөн байна. Гүйлгээгээ шинэчлээд дүнгээ шалгана уу.");
+  const category = getSpendCategories(current.settings).find(option => option.id === command.category);
+  if (!category) throw new ProtocolError(409, "Сонгосон ангилал боломжгүй болсон байна. Гүйлгээгээ шинэчилнэ үү.");
+
+  const { expense } = addExpense(current, { ...command, id: command.operationId }, stamp);
+  const expenses = Array.isArray(raw.expenses) ? raw.expenses : current.expenses;
+  const updatedAt = stamp.toISOString();
+  return { category, expense, payload: { ...envelope, updatedAt, data: { ...raw, updatedAt, expenses: [expense, ...expenses] } } };
+}
+
 function readCommand(raw: string): ExpenseCreate {
   if (raw.length > 8192) throw new ProtocolError(413, "Зарлагын мэдээлэл хэт урт байна.");
   let input: Partial<ExpenseCreate> | null;
   try { input = JSON.parse(raw); }
   catch { throw new ProtocolError(400, "Зарлагын мэдээлэл буруу байна."); }
   if (!input || typeof input.operationId !== "string" || !/^[\da-f]{32}$/.test(input.operationId)
-      || typeof input.amount !== "number" || input.amount <= 0
-      || !Number.isSafeInteger(Math.round(input.amount * 100))
-      || Math.round(input.amount * 100) / 100 !== input.amount
+      || typeof input.amount !== "number" || !validExpenseAmount(input.amount)
       || typeof input.note !== "string" || input.note.length > 1000
       || typeof input.category !== "string" || !input.category || input.category.length > 256
       || typeof input.currency !== "string" || !input.currency || input.currency.length > 32
@@ -57,28 +84,15 @@ async function createExpense({ operationId, ...command }: ExpenseCreate) {
     const head = await readCoordinatedHead(SPEND_BLOB_PATH);
     if (await hasReceipt()) return;
     if (!head) throw new ProtocolError(503, "Зарлагын хадгалалт хараахан бэлэн биш байна.");
-    const current = spendDataFromDocument(head.payload);
-    if (!isTrackingEnabled(current.settings)) throw new ProtocolError(409, "Зарлагын бүртгэл унтраалттай байна.");
-    if (command.currency !== current.settings.currency)
-      throw new ProtocolError(409, "Зарлагын валют өөрчлөгдсөн байна. Гүйлгээгээ шинэчлээд дүнгээ шалгана уу.");
-    if (!getSpendCategories(current.settings).some(option => option.id === command.category))
-      throw new ProtocolError(409, "Сонгосон ангилал боломжгүй болсон байна. Гүйлгээгээ шинэчилнэ үү.");
-
     const stamp = new Date(Math.max(Date.now(), Date.parse(head.updatedAt) + 1));
     const updatedAt = stamp.toISOString();
-    const { expense } = addExpense(current, { ...command, id: operationId }, stamp);
-    const payload = head.payload as { data?: Record<string, unknown>; [key: string]: unknown } | null;
-    const raw = payload?.data ?? payload ?? current;
-    const expenses = Array.isArray(raw.expenses) ? raw.expenses : current.expenses;
+    const { payload } = prepareExpenseCreation(head.payload, { ...command, operationId }, stamp);
     try {
       await commitCoordinated({
         pathname: SPEND_BLOB_PATH,
         operationId,
         expected: { generation: head.generation, revision: head.revision },
-        payload: {
-          ...(payload?.data === undefined ? {} : payload), updatedAt, expenseCreateHash: fingerprint,
-          data: { ...raw, updatedAt, expenses: [expense, ...expenses] },
-        },
+        payload: { ...payload, expenseCreateHash: fingerprint },
         updatedAt,
         deleted: false,
         source: "ui",

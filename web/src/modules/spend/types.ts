@@ -9,6 +9,7 @@ export interface Category {
   color: string
   /** Literal fragments to match against incoming bank SMS remarks. */
   smsRemarks?: string[]
+  quickCommandAliases?: string[]
 }
 
 export type BetStatus = 'pending' | 'won' | 'lost'

@@ -40,6 +40,11 @@ test("only new module namespaces can initialize a missing document", async () =>
       { pathname, expected, payload, deleted, source },
       { pathname: "electricity/data.json", expected: null, payload: null, deleted: true, source: "system" },
     );
+    for (const newPath of ["quick-command/data.json", "life-inbox/data.json"]) {
+      const missing = await readCoordinated(newPath);
+      assert.equal(missing.deleted, true);
+      assert.equal(JSON.parse(requests.at(-1)!.body!).pathname, newPath);
+    }
   } finally {
     globalThis.fetch = originalFetch;
     if (oldUrl === undefined) delete process.env.COORDINATOR_URL; else process.env.COORDINATOR_URL = oldUrl;

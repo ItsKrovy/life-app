@@ -50,6 +50,7 @@ class LifeViewModel(private val container: AppContainer) : ViewModel() {
     val toast = container.repository.toast
     val refreshing = container.repository.refreshing
     val notifier = container.notifier
+    val quickCommands = container.quickCommands
     val prefs get() = container.prefs
     val desktop = container.desktop
     fun refreshDesktop() { viewModelScope.launch { desktop.refresh() } }
@@ -73,6 +74,8 @@ class LifeViewModel(private val container: AppContainer) : ViewModel() {
 
     private val _tab = MutableStateFlow("home")
     val tab: StateFlow<String> = _tab.asStateFlow()
+    private val _inboxMessage = MutableStateFlow<String?>(null)
+    val inboxMessage = _inboxMessage.asStateFlow()
     private val _openSteamWishlist = MutableStateFlow(false)
     val openSteamWishlist = _openSteamWishlist.asStateFlow()
     private var lastUtilityTab = "korean"
@@ -108,6 +111,15 @@ class LifeViewModel(private val container: AppContainer) : ViewModel() {
     fun openTab(id: String) {
         if (id in listOf("korean", "fasting", "movies")) lastUtilityTab = id
         _tab.value = if (id == "utility") lastUtilityTab else id
+    }
+
+    fun openLifeInbox(messageId: String? = null) {
+        _inboxMessage.value = messageId
+        openTab("life-inbox")
+    }
+
+    fun setInboxMessageRead(messageId: String, read: Boolean) {
+        viewModelScope.launch { quickCommands.setRead(messageId, read) }
     }
 
     fun showSteamWishlist() {

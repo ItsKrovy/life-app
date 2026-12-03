@@ -130,6 +130,7 @@ fun SettingsScreen(
     }
     val ready = state as? LifeState.Ready
     val snapshot = ready?.snapshot
+    val commandState by vm.quickCommands.state.collectAsStateWithLifecycle()
     Column(
         Modifier
             .fillMaxSize()
@@ -138,6 +139,13 @@ fun SettingsScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Text("Тохиргоо", color = colors.text, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        LifeCard {
+            Eyebrow("Шуурхай команд ба мэдэгдэл")
+            OutlinedButton(onClick = { vm.openTab("quick-commands") }) { Text("Шуурхай команд") }
+            OutlinedButton(onClick = { vm.openLifeInbox() }) {
+                Text(if (commandState.unreadCount > 0) "Life Inbox · ${commandState.unreadCount} уншаагүй" else "Life Inbox")
+            }
+        }
         life.android.desktop.DesktopControls(vm)
 
         LifeCard {

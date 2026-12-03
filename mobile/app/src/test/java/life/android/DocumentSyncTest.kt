@@ -81,4 +81,15 @@ class DocumentSyncTest {
         advanceTimeBy(300); runCurrent()
         assertEquals(3, reads.size)
     }
+
+    @Test fun oneOperationCanInvalidateSpendHistoryAndInbox() = runTest {
+        val reads = mutableListOf<Set<String>?>()
+        val sync = DocumentSync(this) { reads.add(it) }
+        val paths = setOf("spend/data.json", "quick-command/data.json", "life-inbox/data.json")
+        repeat(2) { paths.forEach { path -> sync.changed(path, "a-shared-operation-id") } }
+        advanceTimeBy(300)
+        runCurrent()
+        assertEquals(listOf(paths), reads)
+        sync.cancel()
+    }
 }

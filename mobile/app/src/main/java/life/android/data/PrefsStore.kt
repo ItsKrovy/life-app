@@ -52,6 +52,18 @@ class PrefsStore(context: Context) {
             prefs.edit().putBoolean(LISTEN, value).apply()
         }
 
+    var quickCommandsEnabled: Boolean
+        get() = prefs.getBoolean("quick_commands", false)
+        set(value) { prefs.edit().putBoolean("quick_commands", value).apply() }
+
+    var quickCommandsOnLockScreen: Boolean
+        get() = prefs.getBoolean("quick_commands_lock_screen", false)
+        set(value) { prefs.edit().putBoolean("quick_commands_lock_screen", value).apply() }
+
+    var systemMessageNotifications: Boolean
+        get() = prefs.getBoolean("system_message_notifications", true)
+        set(value) { prefs.edit().putBoolean("system_message_notifications", value).apply() }
+
     var darkTheme: Boolean
         get() = prefs.getBoolean(DARK, true)
         set(value) {

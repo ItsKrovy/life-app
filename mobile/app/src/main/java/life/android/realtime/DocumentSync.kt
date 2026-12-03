@@ -9,13 +9,13 @@ import kotlinx.coroutines.launch
 /** One debounced refresh per event burst, with a trailing pass for changes during I/O. */
 class DocumentSync(private val scope: CoroutineScope, private val refresh: suspend (Set<String>?) -> Unit) {
     private val paths = mutableSetOf<String>()
-    private val seen = linkedSetOf<String>()
+    private val seen = linkedSetOf<Pair<String, String>>()
     private var all = false
     private var job: Job? = null
 
     @Synchronized
     fun changed(pathname: String, operationId: String) {
-        if (pathname !in DOCUMENTS || operationId.isBlank() || operationId.length > 256 || !seen.add(operationId)) return
+        if (pathname !in DOCUMENTS || operationId.isBlank() || operationId.length > 256 || !seen.add(pathname to operationId)) return
         if (seen.size > 1000) seen.remove(seen.first())
         paths.add(pathname)
         schedule()
@@ -56,6 +56,7 @@ class DocumentSync(private val scope: CoroutineScope, private val refresh: suspe
         val DOCUMENTS = setOf("spend/data.json", "spend/summary.json", "spend/logs.json",
             "spend/salary-logs.json", "spend/steam-wishlist.json",
             "state/planner.json", "subscriptions/data.json", "status/data.json", "korean/data.json",
-            "movies/data.json", "finance/data.json", "fasting/data.json", "desktop/data.json")
+            "movies/data.json", "finance/data.json", "fasting/data.json", "desktop/data.json",
+            "quick-command/data.json", "life-inbox/data.json")
     }
 }

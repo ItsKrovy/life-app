@@ -26,6 +26,7 @@ data class NotifyBoard(
     val billWarning: String? = null,
     val billsReserved: Boolean = false,
     val heater: String? = null,
+    val trackingDisabled: Boolean = false,
 ) {
     val hasLimit: Boolean get() = limit != null
 }
@@ -78,6 +79,7 @@ object NotifyCopy {
                 snapshot.heater?.status(now),
                 fastingCountdown(snapshot.fasting?.active, now.toEpochMilli()),
             ).joinToString(" · ").takeIf { it.isNotEmpty() },
+            trackingDisabled = !spend.trackingEnabled,
         )
     }
 

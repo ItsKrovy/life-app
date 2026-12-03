@@ -39,6 +39,7 @@ class LifeRepository(
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val onFastingSnapshot: (life.android.fasting.FastingSnapshot?) -> Unit = {},
     private val onCredentialsCleared: () -> Unit = {},
+    private val onCredentialsSaved: () -> Unit = {},
     private val onDocumentRefresh: suspend (Set<String>?) -> Unit = {},
     private val onRelease: (Int?) -> Unit = {},
 ) {
@@ -151,6 +152,7 @@ class LifeRepository(
                     withContext(io) {
                         secrets.save(trimmed)
                         ingest(result.snapshot, fromPusher = false, fromCache = false)
+                        onCredentialsSaved()
                     }
                     startListeningIfEnabled()
                     true

@@ -1,6 +1,7 @@
 package life.android.notify
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -23,12 +24,26 @@ import life.android.data.NotifyCopy
 import life.android.data.NotifyTone
 import life.android.data.PrefsStore
 import life.android.fasting.FastingSnapshot
+import life.android.quickcommand.QuickCommandReceiver
+import life.android.quickcommand.QuickCommandRepository
 
 class ExpenseNotifier(
     private val context: Context,
     private val prefs: PrefsStore,
     private val fastingSnapshot: (() -> FastingSnapshot?)? = null,
+    private val quickCommands: QuickCommandRepository? = null,
 ) {
+    private data class Dashboard(
+        val board: NotifyBoard?,
+        val hiddenFasting: Boolean,
+        val publicHeater: String?,
+        val replyToken: String?,
+        val feedback: String?,
+        val showReplyWhileLocked: Boolean,
+    )
+
+    private var lastDashboard: Dashboard? = null
+
     init {
         ensureChannels()
         // Retire expense cards left by earlier versions; the live totals card
@@ -43,36 +58,63 @@ class ExpenseNotifier(
 
     fun listenNotification(
         snapshot: MobileSnapshot? = null,
+        @Suppress("UNUSED_PARAMETER")
         live: LiveStatus? = null,
-    ): Notification {
+    ): Notification = render(dashboard(snapshot))
+
+    private fun dashboard(snapshot: MobileSnapshot?): Dashboard {
         val current = snapshot?.let {
             if (fastingSnapshot != null) it.copy(fasting = fastingSnapshot.invoke()) else it
         }
-        val board = current?.let { NotifyCopy.dashboard(it) }
+        val replyToken = quickCommands?.dashboardReplyToken()
+        return Dashboard(
+            current?.let { NotifyCopy.dashboard(it) },
+            current?.fasting?.let { it.active != null && !it.settings.lockScreenDetails } == true,
+            current?.heater?.status(), replyToken, quickCommands?.dashboardFeedback(),
+            replyToken != null && prefs.quickCommandsOnLockScreen && Build.VERSION.SDK_INT >= 31,
+        )
+    }
+
+    private fun render(dashboard: Dashboard): Notification {
+        val hasCommandContent = dashboard.replyToken != null || dashboard.feedback != null
+        val whenLocked = if (dashboard.showReplyWhileLocked) dashboard.replyToken else null
         val notification = build(
             channel = CHANNEL_LISTEN,
-            board = board,
+            board = dashboard.board,
             pending = openActivity("home"),
             ongoing = true,
             silent = true,
+            token = dashboard.replyToken,
+            quickFeedback = dashboard.feedback,
         )
-        if (board != null && current?.fasting?.active != null && !current.fasting.settings.lockScreenDetails) {
-            notification.visibility = NotificationCompat.VISIBILITY_PRIVATE
+        if (hasCommandContent || dashboard.hiddenFasting) {
+            notification.visibility = Notification.VISIBILITY_PRIVATE
             notification.publicVersion = build(
                 channel = CHANNEL_LISTEN,
-                board = board.copy(heater = current.heater?.status()),
+                board = if (hasCommandContent) null else dashboard.board?.copy(heater = dashboard.publicHeater),
                 pending = openActivity("home"),
                 ongoing = true,
                 silent = true,
+                token = whenLocked,
             )
         }
         return notification
     }
 
-    fun updateListen(snapshot: MobileSnapshot, live: LiveStatus?) {
-        if (!prefs.keepListening) return
+    @Synchronized
+    @SuppressLint("MissingPermission")
+    fun updateListen(snapshot: MobileSnapshot?, @Suppress("UNUSED_PARAMETER") live: LiveStatus?) {
+        val notifications = NotificationManagerCompat.from(context)
+        if (!prefs.keepListening || !canPost() || !notifications.areNotificationsEnabled() ||
+            notifications.getNotificationChannel(CHANNEL_LISTEN)?.importance == NotificationManager.IMPORTANCE_NONE) {
+            lastDashboard = null
+            return
+        }
+        val dashboard = dashboard(snapshot)
+        if (dashboard == lastDashboard) return
         runCatching {
-            NotificationManagerCompat.from(context).notify(LISTEN_ID, listenNotification(snapshot, live))
+            notifications.notify(LISTEN_ID, render(dashboard))
+            lastDashboard = dashboard
         }
     }
 
@@ -113,9 +155,13 @@ class ExpenseNotifier(
         pending: PendingIntent,
         ongoing: Boolean,
         silent: Boolean,
+        token: String? = null,
+        quickFeedback: String? = null,
     ): Notification {
         val spent = board?.spent ?: context.getString(R.string.listen_title)
-        val line = board?.nextBill ?: board?.delta ?: context.getString(R.string.listen_text)
+        val tracking = context.getString(R.string.notify_tracking_disabled).takeIf { board?.trackingDisabled == true }
+        val feedback = quickFeedback ?: token?.let { context.getString(R.string.quick_command_hint) }
+        val line = tracking ?: board?.nextBill ?: board?.delta ?: feedback ?: context.getString(R.string.listen_text)
         val color = if (board?.overspend == true) {
             ContextCompat.getColor(context, R.color.notify_bad)
         } else {
@@ -138,23 +184,27 @@ class ExpenseNotifier(
             .setWhen(System.currentTimeMillis())
         if (icon != null) builder.setSmallIcon(icon) else builder.setSmallIcon(R.drawable.ic_stat_life)
         if (ongoing) builder.setDeleteIntent(repostPending())
+        if (token != null) builder.addAction(QuickCommandReceiver.replyAction(context, token))
+        builder.setAllowSystemGeneratedContextualActions(false)
         if (board != null) {
             try {
                 builder
                     .setStyle(NotificationCompat.DecoratedCustomViewStyle())
                     .setCustomContentView(compactViews(board, peek = false))
-                    .setCustomBigContentView(expandedViews(board))
+                    .setCustomBigContentView(expandedViews(board, feedback))
                     .setCustomHeadsUpContentView(compactViews(board, peek = true))
             } catch (_: Throwable) {
                 builder.setStyle(
-                    NotificationCompat.BigTextStyle().bigText(plainBody(board)),
+                    NotificationCompat.BigTextStyle().bigText(plainBody(board, feedback)),
                 )
             }
         }
         return builder.build()
     }
 
-    private fun plainBody(board: NotifyBoard): String = listOfNotNull(
+    private fun plainBody(board: NotifyBoard, feedback: String?): String = listOfNotNull(
+        context.getString(R.string.notify_tracking_disabled).takeIf { board.trackingDisabled },
+        feedback,
         board.headline,
         board.heater,
         board.nextBill,
@@ -171,6 +221,8 @@ class ExpenseNotifier(
     private fun compactViews(board: NotifyBoard, peek: Boolean): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.notification_compact)
         views.setTextViewText(R.id.notify_spent, board.spent)
+        bindOptionalRow(views, R.id.notify_tracking, R.id.notify_tracking,
+            context.getString(R.string.notify_tracking_disabled).takeIf { board.trackingDisabled }, NotifyTone.Warn)
         bindOptionalRow(views, R.id.notify_heater, R.id.notify_heater, board.heater)
         bindOptionalRow(views, R.id.notify_next_bill, R.id.notify_next_bill, board.nextBill)
         if (peek || board.nextBill != null) {
@@ -188,8 +240,11 @@ class ExpenseNotifier(
         return views
     }
 
-    private fun expandedViews(board: NotifyBoard): RemoteViews {
+    private fun expandedViews(board: NotifyBoard, feedback: String?): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.notification_expanded)
+        bindOptionalRow(views, R.id.notify_tracking, R.id.notify_tracking,
+            context.getString(R.string.notify_tracking_disabled).takeIf { board.trackingDisabled }, NotifyTone.Warn)
+        bindOptionalRow(views, R.id.notify_quick_feedback, R.id.notify_quick_feedback, feedback)
         bindOptionalRow(views, R.id.notify_heater, R.id.notify_heater, board.heater)
         bindOptionalRow(views, R.id.notify_next_bill, R.id.notify_next_bill, board.nextBill)
         bindOptionalRow(views, R.id.notify_bill_warning, R.id.notify_bill_warning, board.billWarning, NotifyTone.Warn)

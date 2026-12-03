@@ -11,6 +11,7 @@ function CategoryEditor({ initial, onDone, onSaved }: { initial: Category; onDon
   const [emoji, setEmoji] = useState(initial.emoji)
   const [color, setColor] = useState(initial.color)
   const [remarks, setRemarks] = useState((initial.smsRemarks ?? []).join('\n'))
+  const [aliases, setAliases] = useState((initial.quickCommandAliases ?? []).join('\n'))
   const [error, setError] = useState('')
   const pending = save.isPending || remove.isPending
 
@@ -19,7 +20,8 @@ function CategoryEditor({ initial, onDone, onSaved }: { initial: Category; onDon
     setError('')
     try {
       await save.mutateAsync({ id: initial.id, label, emoji, color,
-        smsRemarks: remarks.split('\n').map((remark) => remark.trim()).filter(Boolean) })
+        smsRemarks: remarks.split('\n').map((remark) => remark.trim()).filter(Boolean),
+        quickCommandAliases: aliases.split('\n').map((alias) => alias.trim()).filter(Boolean) })
       onSaved('Ангиллыг хадгаллаа. Утга нь таарсан шинэ SMS-ийн зарлагыг автоматаар ангилна.')
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Ангиллыг хадгалж чадаагүй.')
@@ -54,6 +56,10 @@ function CategoryEditor({ initial, onDone, onSaved }: { initial: Category; onDon
       <p id={`${id}-help`} className="form-hint">
         Мөр бүрт гүйлгээний утга эсвэл худалдааны газрын нэрийн хэсгийг бичнэ. Том, жижиг үсэг болон нэмэлт зайг үл харгалзана. Хамгийн урт тохирлыг ашиглана. Энэ дүрэм шинэ SMS зарлагад үйлчилнэ. Төлбөр, шилжүүлгийн бүртгэл хэвээр байна.
       </p>
+      <label htmlFor={`${id}-aliases`}>Товч командын нэрүүд</label>
+      <textarea id={`${id}-aliases`} rows={2} value={aliases} disabled={pending}
+        aria-describedby={`${id}-aliases-help`} onChange={(event) => setAliases(event.target.value)} />
+      <p id={`${id}-aliases-help`} className="form-hint">Зарлагын командад ашиглах нэрийг мөр бүрт бичнэ.</p>
       {error && <p className="form-error" role="alert">{error}</p>}
       <div className="btn-row">
         <button type="submit" className="btn primary" disabled={pending}><Save size={16} />{save.isPending ? 'Хадгалж байна…' : 'Ангиллыг хадгалах'}</button>

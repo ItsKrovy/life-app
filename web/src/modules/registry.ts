@@ -22,6 +22,7 @@ import { koreanModule } from "@/modules/korean/module";
 import { notesModule } from "@/modules/notes/module";
 import { statusModule } from "@/modules/status/module";
 import { electricityModule } from "@/modules/electricity/module";
+import { lifeInboxModule } from "@/modules/life-inbox/module";
 
 export const modules: LifeModule[] = [
   financeModule,
@@ -36,6 +37,7 @@ export const modules: LifeModule[] = [
   gamingModule,
   aiModule,
   electricityModule,
+  lifeInboxModule,
 ];
 
 const byId = new Map(modules.map((m) => [m.id, m]));

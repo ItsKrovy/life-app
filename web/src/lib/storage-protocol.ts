@@ -3,12 +3,15 @@ import { SALARY_LOGS_PATH } from "../modules/spend/lib/salary-logs";
 import { AI_DATA_PATH } from "../modules/ai/lib/types";
 
 export const ELECTRICITY_DATA_PATH = "electricity/data.json";
+export const LIFE_INBOX_DATA_PATH = "life-inbox/data.json";
+export const QUICK_COMMAND_DATA_PATH = "quick-command/data.json";
 
 export const DOCUMENT_PATHS = new Set([
   "spend/data.json", "spend/summary.json", "spend/logs.json",
   SALARY_LOGS_PATH, SPEND_STEAM_WISHLIST_PATH,
   AI_DATA_PATH,
   ELECTRICITY_DATA_PATH,
+  LIFE_INBOX_DATA_PATH, QUICK_COMMAND_DATA_PATH,
   "gaming/data.json",
   "state/planner.json", "subscriptions/data.json", "status/data.json", "korean/data.json", "movies/data.json", "finance/data.json", "notes/data.json", "fasting/data.json", "desktop/data.json",
 ]);

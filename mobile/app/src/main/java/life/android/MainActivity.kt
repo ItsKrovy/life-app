@@ -61,6 +61,8 @@ class MainActivity : ComponentActivity() {
             "korean" -> vm.openKorean()
             "fasting" -> vm.openTab("fasting")
             "settings" -> vm.openTab("settings")
+            "quick-commands" -> vm.openTab("quick-commands")
+            "life-inbox" -> vm.openLifeInbox(intent.getStringExtra("messageId"))
         }
     }
 }

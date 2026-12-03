@@ -14,6 +14,7 @@ import { checkSteamWishlist } from "@/modules/spend/lib/steam-wishlist.server";
 import { saveLifetimeCache } from "@/modules/spend/lib/summary-blob";
 import { accrueSavedPlannerInterest } from "@/modules/savings/lib/planner-blob";
 import { completedBankDate } from "@/modules/savings/lib/nightly-interest";
+import { queueTrackingReminder } from "@/modules/life-inbox/lib/tracking.server";
 
 function json(body: unknown, status = 200) {
   return Response.json(body, {
@@ -64,6 +65,8 @@ async function runCron(instant = new Date()) {
   let savingsError: string | null = null;
   let balanceError: string | null = null;
   let steamError: string | null = null;
+  let trackingReminderError: string | null = null;
+  let trackingReminder: string | null = null;
   let balanceStatus: string | null = null;
   let deletedRateCount = 0;
   let retentionCutoff: string | null = null;
@@ -86,6 +89,12 @@ async function runCron(instant = new Date()) {
     console.error("Steam wishlist check failed", error);
     return null;
   });
+  try {
+    trackingReminder = await queueTrackingReminder(instant);
+  } catch (error) {
+    trackingReminderError = "Tracking reminder check failed.";
+    console.error(trackingReminderError, error);
+  }
   try {
     const cleanup = await deleteExpiredExchangeRates(rateDate);
     deletedRateCount = cleanup.deletedCount;
@@ -117,7 +126,7 @@ async function runCron(instant = new Date()) {
     const earnedCount = cache.summary.achievements.filter(
       (a) => a.earned,
     ).length;
-    const maintenanceErrors = [fxError, cleanupError, savingsError, balanceError, steamError].filter(Boolean);
+    const maintenanceErrors = [fxError, cleanupError, savingsError, balanceError, steamError, trackingReminderError].filter(Boolean);
     const cleanupDetail = cleanupError
       ? null
       : `${deletedRateCount} exchange-rate row${deletedRateCount === 1 ? "" : "s"} older than ${retentionCutoff} deleted`;
@@ -157,6 +166,8 @@ async function runCron(instant = new Date()) {
         balanceDate: interestDate,
         steam,
         steamError,
+        trackingReminder,
+        trackingReminderError,
         deletedRateCount,
         retentionCutoff,
         updatedAt,

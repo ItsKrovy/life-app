@@ -47,6 +47,8 @@ Android апп `GET /api/kotlin` дуудахдаа `x-mobile-secret` ашигл
 
 Банкны SMS-ийг MacroDroid эсвэл Android аппын сонголтоор идэвхжүүлдэг дамжуулалтаар `POST /api` руу илгээж болно. Сервер мессежийн хэшээр давхардлыг шүүнэ. Android-ийн дамжуулалт анхдагчаар унтраалттай.
 
+Шуурхай команд, Life Inbox болон Android мэдэгдлийн шалгалтыг [Quick Commands ба Life Inbox заавраас](docs/quick-commands-and-life-inbox.md) үзнэ үү.
+
 ## Windows апп бүтээх
 
 Репозиторийн үндсэн хавтсаас Windows-ийн .NET 10 SDK ашиглан бүтээнэ.
