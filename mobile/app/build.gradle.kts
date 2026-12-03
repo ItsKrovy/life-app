@@ -7,11 +7,15 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
-val keystorePropertiesFile = rootProject.file("keystore.properties")
-val keystoreProperties = Properties()
-if (keystorePropertiesFile.exists()) {
-    keystorePropertiesFile.inputStream().use { keystoreProperties.load(it) }
-}
+fun readSigningProperties(path: String): Properties? =
+    rootProject.file(path).takeIf { it.isFile }?.let { file ->
+        Properties().apply { file.inputStream().use { input -> load(input) } }
+    }
+
+val directSigning = readSigningProperties("keystore.properties")
+val playSigning = readSigningProperties(
+    providers.gradleProperty("playSigningProperties").orElse("play-keystore.properties").get(),
+)
 
 val configuredVersionCode = providers.gradleProperty("versionCode").orNull?.toIntOrNull() ?: 5
 val configuredVersionName = providers.gradleProperty("versionName").orNull ?: "1.2.1"
@@ -31,12 +35,14 @@ android {
     }
 
     signingConfigs {
-        if (keystorePropertiesFile.exists()) {
-            create("release") {
-                storeFile = rootProject.file(keystoreProperties.getProperty("storeFile"))
-                storePassword = keystoreProperties.getProperty("storePassword")
-                keyAlias = keystoreProperties.getProperty("keyAlias")
-                keyPassword = keystoreProperties.getProperty("keyPassword")
+        mapOf("directRelease" to directSigning, "playRelease" to playSigning).forEach { (name, properties) ->
+            if (properties != null) {
+                create(name) {
+                    storeFile = rootProject.file(properties.getProperty("storeFile"))
+                    storePassword = properties.getProperty("storePassword")
+                    keyAlias = properties.getProperty("keyAlias")
+                    keyPassword = properties.getProperty("keyPassword")
+                }
             }
         }
     }
@@ -54,9 +60,6 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            if (keystorePropertiesFile.exists()) {
-                signingConfig = signingConfigs.getByName("release")
-            }
         }
     }
 
@@ -64,9 +67,11 @@ android {
     productFlavors {
         create("direct") {
             dimension = "distribution"
+            signingConfig = signingConfigs.findByName("directRelease")
         }
         create("play") {
             dimension = "distribution"
+            signingConfig = signingConfigs.findByName("playRelease")
         }
     }
 
@@ -117,6 +122,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("com.pusher:pusher-java-client:2.4.4")
+    "playImplementation"("com.google.android.play:app-update:2.1.0")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")

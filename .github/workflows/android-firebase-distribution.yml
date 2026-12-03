@@ -1,4 +1,4 @@
-# Keep this workflow path so GitHub preserves the run numbers used by installed APKs.
+# Preserve this workflow path and its run numbering for existing Android installs.
 name: Release Life for Android
 
 on:
@@ -9,47 +9,66 @@ on:
         required: false
         type: string
   push:
-    branches:
-      - master
+    branches: [master]
     paths:
       - "mobile/**"
       - "shared/fasting/**"
       - ".github/workflows/android-firebase-distribution.yml"
+      - "desktop-v2/release/storage*.mjs"
+      - "desktop-v2/release/package*.json"
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: software-releases-r2
   queue: max
 
+env:
+  AWS_REQUEST_CHECKSUM_CALCULATION: WHEN_REQUIRED
+  AWS_RESPONSE_CHECKSUM_VALIDATION: WHEN_REQUIRED
+
 jobs:
-  release:
+  plan:
     if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    env:
-      AWS_REQUEST_CHECKSUM_CALCULATION: WHEN_REQUIRED
-      AWS_RESPONSE_CHECKSUM_VALIDATION: WHEN_REQUIRED
-
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+    outputs:
+      action: ${{ steps.plan.outputs.action }}
+      name: ${{ steps.plan.outputs.name }}
+      code: ${{ steps.plan.outputs.code }}
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-
-      - name: Set up Java
-        uses: actions/setup-java@v4
+      - name: Authenticate for Play inventory
+        if: vars.ANDROID_PLAY_PUBLISH_INTERNAL == 'true'
+        id: play-auth
+        continue-on-error: true
+        uses: google-github-actions/auth@v3
         with:
-          distribution: temurin
-          java-version: "21"
-          cache: gradle
-          cache-dependency-path: mobile/**/*.gradle*
-
-      - name: Plan the next Android release
+          workload_identity_provider: ${{ vars.ANDROID_PLAY_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.ANDROID_PLAY_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+          create_credentials_file: false
+      - name: Read Play uploads and tracks
+        if: steps.play-auth.outcome == 'success'
+        id: inventory
+        continue-on-error: true
+        env:
+          PLAY_ACCESS_TOKEN: ${{ steps.play-auth.outputs.access_token }}
+        run: python3 mobile/scripts/play_internal.py inventory
+      - name: Reserve the next Android release
         id: plan
         env:
           MANUAL_VERSION_NAME: ${{ inputs.version_name }}
+          ANDROID_PLAY_LAST_VERSION_CODE: ${{ vars.ANDROID_PLAY_LAST_VERSION_CODE }}
+          PLAY_INVENTORY_CODE: ${{ steps.inventory.outputs.code }}
+          PLAY_INVENTORY_NAME: ${{ steps.inventory.outputs.name }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           AWS_ACCESS_KEY_ID: ${{ secrets.DESKTOP_R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.DESKTOP_R2_SECRET_ACCESS_KEY }}
@@ -57,67 +76,221 @@ jobs:
           git fetch --tags origin
           python3 mobile/scripts/release.py plan
 
-      - name: Prepare the existing Android signing key
-        if: steps.plan.outputs.action == 'publish'
+  build:
+    needs: plan
+    if: needs.plan.outputs.action != 'skip'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - flavor: direct
+            task: ":app:testDirectDebugUnitTest :app:assembleDirectRelease"
+            file: Life.apk
+          - flavor: play
+            task: ":app:testPlayDebugUnitTest :app:bundlePlayRelease"
+            file: Life.aab
+    name: Build ${{ matrix.flavor }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      VERSION_CODE: ${{ needs.plan.outputs.code }}
+      VERSION_NAME: ${{ needs.plan.outputs.name }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore the immutable artifact on rerun
+        id: restore
+        if: github.run_attempt > 1
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: life-${{ matrix.flavor }}-${{ needs.plan.outputs.name }}-${{ needs.plan.outputs.code }}
+          path: mobile/release-artifact
+      - uses: actions/setup-java@v4
+        if: steps.restore.outcome != 'success'
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+          cache-dependency-path: mobile/**/*.gradle*
+      - name: Run release tests
+        run: python3 -m unittest discover -s mobile/scripts
+      - name: Sign, test, and verify Android artifact
+        if: steps.restore.outcome != 'success'
         working-directory: mobile
         env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          FLAVOR: ${{ matrix.flavor }}
+          BUILD_TASKS: ${{ matrix.task }}
+          PLAY_UPLOAD_CERT_SHA256: ${{ vars.ANDROID_PLAY_UPLOAD_CERT_SHA256 }}
+          SIGNING_KEYSTORE: ${{ secrets[(matrix.flavor == 'direct' || vars.ANDROID_PLAY_USE_DIRECT_SIGNING == 'true') && 'ANDROID_KEYSTORE_BASE64' || 'ANDROID_PLAY_KEYSTORE_BASE64'] }}
+          SIGNING_STORE_PASSWORD: ${{ secrets[(matrix.flavor == 'direct' || vars.ANDROID_PLAY_USE_DIRECT_SIGNING == 'true') && 'ANDROID_STORE_PASSWORD' || 'ANDROID_PLAY_STORE_PASSWORD'] }}
+          SIGNING_KEY_ALIAS: ${{ secrets[(matrix.flavor == 'direct' || vars.ANDROID_PLAY_USE_DIRECT_SIGNING == 'true') && 'ANDROID_KEY_ALIAS' || 'ANDROID_PLAY_KEY_ALIAS'] }}
+          SIGNING_KEY_PASSWORD: ${{ secrets[(matrix.flavor == 'direct' || vars.ANDROID_PLAY_USE_DIRECT_SIGNING == 'true') && 'ANDROID_KEY_PASSWORD' || 'ANDROID_PLAY_KEY_PASSWORD'] }}
         run: |
-          test -n "$ANDROID_KEYSTORE_BASE64" || { echo "Missing ANDROID_KEYSTORE_BASE64 secret"; exit 1; }
-          test -n "$ANDROID_STORE_PASSWORD" || { echo "Missing ANDROID_STORE_PASSWORD secret"; exit 1; }
-          test -n "$ANDROID_KEY_ALIAS" || { echo "Missing ANDROID_KEY_ALIAS secret"; exit 1; }
-          test -n "$ANDROID_KEY_PASSWORD" || { echo "Missing ANDROID_KEY_PASSWORD secret"; exit 1; }
+          : "${SIGNING_KEYSTORE:?Missing Android keystore secret}"
+          : "${SIGNING_STORE_PASSWORD:?Missing Android keystore password secret}"
+          : "${SIGNING_KEY_ALIAS:?Missing Android key alias secret}"
+          : "${SIGNING_KEY_PASSWORD:?Missing Android key password secret}"
+
           umask 077
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > release.keystore
-          {
-            printf 'storeFile=release.keystore\n'
-            printf 'storePassword=%s\n' "$ANDROID_STORE_PASSWORD"
-            printf 'keyAlias=%s\n' "$ANDROID_KEY_ALIAS"
-            printf 'keyPassword=%s\n' "$ANDROID_KEY_PASSWORD"
-          } > keystore.properties
+          signing_dir="$(mktemp -d)"
+          properties=keystore.properties
+          if [[ "$FLAVOR" == play ]]; then properties=play-keystore.properties; fi
+          trap 'rm -rf "$signing_dir" "$properties"' EXIT
+          printf '%s' "$SIGNING_KEYSTORE" | base64 --decode > "$signing_dir/signing.keystore"
+          python3 - "$properties" "$signing_dir/signing.keystore" <<'PY'
+          import os
+          from pathlib import Path
+          import sys
 
-      - name: Test and build signed APK
-        if: steps.plan.outputs.action == 'publish'
-        working-directory: mobile
-        env:
-          VERSION_CODE: ${{ steps.plan.outputs.code }}
-          VERSION_NAME: ${{ steps.plan.outputs.name }}
-        run: |
-          ./gradlew :app:testDirectDebugUnitTest :app:assembleDirectRelease \
-            -PversionCode="$VERSION_CODE" -PversionName="$VERSION_NAME"
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify app/build/outputs/apk/direct/release/app-direct-release.apk
+          fields = {
+              "storeFile": sys.argv[2],
+              "storePassword": os.environ["SIGNING_STORE_PASSWORD"],
+              "keyAlias": os.environ["SIGNING_KEY_ALIAS"],
+              "keyPassword": os.environ["SIGNING_KEY_PASSWORD"],
+          }
+          def escape(value):
+              encoded = value.encode("utf-16-be").hex()
+              return "".join("\\u" + encoded[index:index + 4] for index in range(0, len(encoded), 4))
+          Path(sys.argv[1]).write_text("".join(f"{key}={escape(value)}\n" for key, value in fields.items()))
+          PY
+          read -r -a tasks <<< "$BUILD_TASKS"
+          ./gradlew "${tasks[@]}" -PversionCode="$VERSION_CODE" -PversionName="$VERSION_NAME"
+          mkdir -p release-artifact
+          if [[ "$FLAVOR" == direct ]]; then
+            apk=app/build/outputs/apk/direct/release/app-direct-release.apk
+            "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"
+            "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" > "$signing_dir/apk.txt"
+            grep -F "package: name='life.android' versionCode='$VERSION_CODE' versionName='$VERSION_NAME'" "$signing_dir/apk.txt"
+            cp "$apk" release-artifact/Life.apk
+          else
+            bundle=app/build/outputs/bundle/playRelease/app-play-release.aab
+            jarsigner -verify "$bundle"
+            expected="${PLAY_UPLOAD_CERT_SHA256//:/}"
+            actual="$(keytool -J-Duser.language=en -J-Duser.country=US -printcert -jarfile "$bundle" |
+              awk '/^[[:space:]]*SHA256:/ { gsub(/:/, "", $2); print $2 }')"
+            [[ "$expected" =~ ^[0-9A-Fa-f]{64}$ && "${actual^^}" == "${expected^^}" ]] ||
+              { echo "Play bundle signer does not match ANDROID_PLAY_UPLOAD_CERT_SHA256."; exit 1; }
+            manifest=app/build/intermediates/merged_manifests/playRelease/processPlayReleaseManifest/AndroidManifest.xml
+            test -s "$manifest"
+            if grep -E 'android.permission.(REQUEST_INSTALL_PACKAGES|UPDATE_PACKAGES_WITHOUT_USER_ACTION)' "$manifest"; then
+              echo "Play flavor contains APK updater permissions."
+              exit 1
+            fi
+            cp "$bundle" release-artifact/Life.aab
+          fi
+      - name: Store the signed artifact
+        if: steps.restore.outcome != 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: life-${{ matrix.flavor }}-${{ needs.plan.outputs.name }}-${{ needs.plan.outputs.code }}
+          path: mobile/release-artifact/${{ matrix.file }}
+          if-no-files-found: error
+          retention-days: 30
 
+  publish-direct:
+    needs: [plan, build]
+    if: always() && !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.action != 'skip'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      VERSION_CODE: ${{ needs.plan.outputs.code }}
+      VERSION_NAME: ${{ needs.plan.outputs.name }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.DESKTOP_R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.DESKTOP_R2_SECRET_ACCESS_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: life-direct-${{ needs.plan.outputs.name }}-${{ needs.plan.outputs.code }}
+          path: direct-artifact
       - uses: actions/setup-node@v4
-        if: steps.plan.outputs.action == 'publish'
         with:
           node-version: '24'
           cache: npm
           cache-dependency-path: desktop-v2/release/package-lock.json
-
-      - name: Install release storage tooling and test Android publishing
-        if: steps.plan.outputs.action == 'publish'
+      - name: Verify and publish the R2 manifest and APK
+        env:
+          DESKTOP_RELEASE_PUBLIC_KEY: ${{ vars.DESKTOP_RELEASE_PUBLIC_KEY }}
+          R2_STORAGE_LIMIT_BYTES: ${{ vars.R2_STORAGE_LIMIT_BYTES }}
+          R2_RELEASE_GRACE_DAYS: ${{ vars.R2_RELEASE_GRACE_DAYS }}
         run: |
           npm ci --prefix desktop-v2/release
-          python3 -m unittest discover -s mobile/scripts -p 'test_release.py'
+          python3 mobile/scripts/release.py publish direct-artifact/Life.apk
 
-      - name: Publish the APK and promote the verified R2 manifest
-        if: steps.plan.outputs.action == 'publish'
+  announce-direct:
+    needs: [plan, publish-direct]
+    if: needs.publish-direct.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Announce the R2 release on Pusher
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           AWS_ACCESS_KEY_ID: ${{ secrets.DESKTOP_R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.DESKTOP_R2_SECRET_ACCESS_KEY }}
-          DESKTOP_RELEASE_PUBLIC_KEY: ${{ vars.DESKTOP_RELEASE_PUBLIC_KEY }}
-          R2_STORAGE_LIMIT_BYTES: ${{ vars.R2_STORAGE_LIMIT_BYTES }}
-          R2_RELEASE_GRACE_DAYS: ${{ vars.R2_RELEASE_GRACE_DAYS }}
-        run: python3 mobile/scripts/release.py publish mobile/app/build/outputs/apk/direct/release/app-direct-release.apk
+          RELEASE_WEBHOOK_SECRET: ${{ secrets.RELEASE_WEBHOOK_SECRET }}
+        run: python3 mobile/scripts/release.py notify
 
-      - name: Record published version
-        if: steps.plan.outputs.action != 'skip'
+  publish-play-internal:
+    needs: [plan, build]
+    if: always() && !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.action != 'skip' && vars.ANDROID_PLAY_PUBLISH_INTERNAL == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      VERSION_CODE: ${{ needs.plan.outputs.code }}
+      VERSION_NAME: ${{ needs.plan.outputs.name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: life-play-${{ needs.plan.outputs.name }}-${{ needs.plan.outputs.code }}
+          path: play-artifact
+      - name: Authenticate to Google Play
+        id: play-auth
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.ANDROID_PLAY_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.ANDROID_PLAY_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+          create_credentials_file: false
+      - name: Publish to Internal Testing
         env:
-          VERSION_NAME: ${{ steps.plan.outputs.name }}
+          PLAY_ACCESS_TOKEN: ${{ steps.play-auth.outputs.access_token }}
+        run: python3 mobile/scripts/play_internal.py play-artifact/Life.aab "$VERSION_CODE" "$VERSION_NAME"
+
+  report:
+    needs: [plan, publish-direct, announce-direct, publish-play-internal]
+    if: always() && !cancelled()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      VERSION_NAME: ${{ needs.plan.outputs.name }}
+      VERSION_CODE: ${{ needs.plan.outputs.code }}
+      DIRECT: ${{ needs.publish-direct.result }}
+      ANNOUNCEMENT: ${{ needs.announce-direct.result }}
+      PLAY: ${{ needs.publish-play-internal.result }}
+      PLAN: ${{ needs.plan.result }}
+    steps:
+      - name: Report both release channels
+        run: |
+          {
+            printf '### Life for Android %s (%s)\n\n' "$VERSION_NAME" "$VERSION_CODE"
+            printf -- '- Release planning: %s\n- R2 APK: %s\n- Pusher announcement: %s\n- Google Play Internal Testing: %s\n' "$PLAN" "$DIRECT" "$ANNOUNCEMENT" "$PLAY"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@v4
+        if: env.DIRECT == 'success' || env.PLAY == 'success'
+        with:
+          fetch-depth: 0
+      - name: Record the published version
+        if: env.DIRECT == 'success' || env.PLAY == 'success'
         run: |
           tag="android-v$VERSION_NAME"
           if git show-ref --verify --quiet "refs/tags/$tag"; then
@@ -126,21 +299,3 @@ jobs:
             git tag "$tag" "$GITHUB_SHA"
             git push origin "refs/tags/$tag"
           fi
-
-      - name: Save APK as workflow artifact
-        if: steps.plan.outputs.action == 'publish'
-        uses: actions/upload-artifact@v4
-        with:
-          name: life-${{ steps.plan.outputs.name }}-${{ steps.plan.outputs.code }}
-          path: mobile/app/build/outputs/apk/direct/release/app-direct-release.apk
-          if-no-files-found: error
-          retention-days: 30
-
-      - name: Announce the release on Pusher
-        if: steps.plan.outputs.action != 'skip'
-        env:
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          AWS_ACCESS_KEY_ID: ${{ secrets.DESKTOP_R2_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.DESKTOP_R2_SECRET_ACCESS_KEY }}
-          RELEASE_WEBHOOK_SECRET: ${{ secrets.RELEASE_WEBHOOK_SECRET }}
-        run: python3 mobile/scripts/release.py notify

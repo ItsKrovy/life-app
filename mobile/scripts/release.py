@@ -22,6 +22,8 @@ VERSION = r"(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]{0,3})"
 APK_LIMIT = 100_000_000
 CODE_LIMIT = 2_100_000_000
 USER_AGENT = "Life-Android-Release/1.0"
+PLAY_BASELINE = {"versionName": "2.0.63", "versionCode": 17003}
+RESERVATION_PREFIX = "android-reservation-v"
 STORAGE_CLI = Path(__file__).resolve().parents[2] / "desktop-v2/release/storage-cli.mjs"
 
 
@@ -33,11 +35,12 @@ class NoRedirects(HTTPRedirectHandler):
 http = build_opener(NoRedirects())
 
 
-def choose_version(tags, current, manual):
+def choose_version(tags, current, manual, additional=()):
     versions = [tuple(map(int, match.groups())) for tag in tags
                 if (match := re.fullmatch("android-v" + VERSION, tag))]
     if current:
         versions.append(tuple(map(int, current["versionName"].split("."))))
+    versions.extend(tuple(map(int, name.split("."))) for name in additional if name)
     previous = max(versions, default=(1, 2, 1))
     selected = (*previous[:2], previous[2] + 1)
     if manual:
@@ -108,24 +111,87 @@ def current_release(directory):
     return validate_manifest(data), result["ETag"], data
 
 
-def plan(directory, run):
-    current, etag, _ = current_release(directory)
+def configured_code(key):
+    value = os.getenv(key, "")
+    if not value:
+        return 0
+    if not re.fullmatch(r"[0-9]{1,10}", value) or int(value) > CODE_LIMIT:
+        raise ValueError(f"{key} must be between 0 and {CODE_LIMIT}")
+    return int(value)
+
+
+def public_release():
+    try:
+        request = Request(ORIGIN + MANIFEST, headers={"Cache-Control": "no-cache", "User-Agent": USER_AGENT})
+        with http.open(request, timeout=25) as response:
+            data = response.read(4097)
+    except HTTPError as error:
+        if error.code == 404:
+            return None
+        raise
+    if len(data) > 4096:
+        raise ValueError("Android manifest exceeds its size limit")
+    return validate_manifest(data)
+
+
+def git_reservations():
+    tags = subprocess.check_output(["git", "tag", "--list", RESERVATION_PREFIX + "*"], text=True).splitlines()
+    reserved = []
+    for tag in tags:
+        version = tag.removeprefix(RESERVATION_PREFIX)
+        raw = subprocess.check_output(["git", "for-each-ref", "--format=%(contents:subject)", f"refs/tags/{tag}"], text=True)
+        data = json.loads(raw)
+        if (not re.fullmatch(VERSION, version) or data["versionName"] != version or
+                not 1 <= int(data["versionCode"]) <= CODE_LIMIT or int(data["runNumber"]) <= 0):
+            raise ValueError(f"Invalid version reservation {tag}")
+        reserved.append(data)
+    return reserved
+
+
+def allocate(run, tags, current, reservations, play_code, play_name, manual, attempt):
+    original = next((entry for entry in reservations if entry["runId"] == run["runId"]), None)
+    if original:
+        if any(original[field] != value for field, value in run.items()):
+            raise ValueError("Android version reservation belongs to a different commit")
+        return "resume", original
     if current and current["runNumber"] >= run["runNumber"]:
-        action = "skip"
-        if current["runId"] == run["runId"] and current["commit"] == run["commit"]:
-            action = "resume"
-        name, code = current["versionName"], current["versionCode"]
-    else:
-        action = "publish"
-        tags = subprocess.check_output(["git", "tag", "--list", "android-v*"], text=True).splitlines()
-        name = choose_version(tags, current, os.getenv("MANUAL_VERSION_NAME", ""))
-        # Keep the existing workflow path and numbering to upgrade installed Firebase APKs.
-        code = 10_000 + run["runNumber"] * 100 + int(os.environ["GITHUB_RUN_ATTEMPT"])
-        if current:
-            code = max(code, current["versionCode"] + 1)
-        if not 1 <= code <= CODE_LIMIT:
-            raise ValueError("Android version code is out of range")
-    (directory / "plan.json").write_text(json.dumps(dict(action=action, name=name, code=code, etag=etag)))
+        action = "resume" if current["runId"] == run["runId"] and current["commit"] == run["commit"] else "skip"
+        return action, current
+    if any(entry["runNumber"] > run["runNumber"] for entry in reservations):
+        return "skip", max(reservations, key=lambda entry: entry["runNumber"])
+    releases = [PLAY_BASELINE, *reservations]
+    if current:
+        releases.append(current)
+    name = choose_version(tags, current, manual, [play_name, *(item["versionName"] for item in releases)])
+    code = max(10_000 + run["runNumber"] * 100 + attempt,
+               max(play_code, *(item["versionCode"] for item in releases)) + 1)
+    if not 1 <= code <= CODE_LIMIT:
+        raise ValueError("Android version code is out of range")
+    return "publish", dict(versionName=name, versionCode=code, **run)
+
+
+def plan(directory, run):
+    try:
+        current, _, _ = current_release(directory)
+    except (KeyError, subprocess.CalledProcessError):
+        print("Private R2 inventory unavailable; reading the public release manifest.")
+        current = public_release()
+    play_name = os.environ.get("PLAY_INVENTORY_NAME", "")
+    if play_name and not re.fullmatch(VERSION, play_name):
+        raise ValueError("Unrecognized Play version name")
+    tags = subprocess.check_output(["git", "tag", "--list", "android-v*"], text=True).splitlines()
+    action, release = allocate(
+        run, tags, current, git_reservations(),
+        max(configured_code("ANDROID_PLAY_LAST_VERSION_CODE"), configured_code("PLAY_INVENTORY_CODE")),
+        play_name, os.getenv("MANUAL_VERSION_NAME", ""), int(os.environ["GITHUB_RUN_ATTEMPT"]),
+    )
+    name, code = release["versionName"], release["versionCode"]
+    if action == "publish":
+        ref = RESERVATION_PREFIX + name
+        subprocess.run(["git", "-c", "user.name=github-actions[bot]",
+                        "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com",
+                        "tag", "-a", ref, run["commit"], "-m", json.dumps(release, separators=(",", ":"))], check=True)
+        subprocess.run(["git", "push", "origin", f"refs/tags/{ref}"], check=True)
     with Path(os.environ["GITHUB_OUTPUT"]).open("a") as output:
         output.write(f"action={action}\nname={name}\ncode={code}\n")
     print(f"Android {name} ({code}): {action}")
@@ -165,12 +231,16 @@ def verify_public(key, size, sha256):
 
 
 def publish(directory, run, apk):
-    planned = json.loads((directory / "plan.json").read_text())
+    planned = dict(name=os.environ["VERSION_NAME"], code=int(os.environ["VERSION_CODE"]))
     current, etag, _ = current_release(directory)
-    if current and current["runId"] == run["runId"]:
+    if current and current["runId"] == run["runId"] and current["commit"] == run["commit"]:
+        if current["versionCode"] != planned["code"] or current["versionName"] != planned["name"]:
+            raise ValueError("The R2 release for this run has a different version")
         return
-    if planned["action"] != "publish" or etag != planned["etag"]:
-        raise ValueError("Android release changed after planning. Retry the workflow.")
+    if current and (current["runNumber"] >= run["runNumber"] or
+                    current["versionCode"] >= planned["code"] or
+                    tuple(map(int, current["versionName"].split("."))) >= tuple(map(int, planned["name"].split(".")))):
+        raise ValueError("R2 already has an equal or newer Android release")
 
     size = apk.stat().st_size
     if not 1 <= size <= APK_LIMIT:
@@ -261,3 +331,5 @@ if __name__ == "__main__":
         main()
     except subprocess.CalledProcessError as error:
         sys.exit(error.stderr or str(error))
+    except (KeyError, OSError, ValueError) as error:
+        sys.exit(str(error))

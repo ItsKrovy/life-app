@@ -19,6 +19,7 @@ sealed class ApiResult {
 
 class LifeApi(
     private val client: OkHttpClient = OkHttpClient.Builder()
+        .followRedirects(false)
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .callTimeout(35, TimeUnit.SECONDS)
@@ -30,22 +31,22 @@ class LifeApi(
         timeZone: String = TimeZone.getDefault().id,
     ): ApiResult {
         val url = baseUrl.trim().trimEnd('/') + "/api/kotlin"
-        val request = Request.Builder()
-            .url(url)
-            .header("x-mobile-secret", secret)
-            .header("x-timezone", timeZone)
-            .header("Accept", "application/json")
-            .get()
-            .build()
         return try {
+            val request = Request.Builder()
+                .url(url)
+                .header("x-mobile-secret", secret)
+                .header("x-timezone", timeZone)
+                .header("Accept", "application/json")
+                .get()
+                .build()
             client.newCall(request).execute().use { response ->
                 val body = response.body?.string().orEmpty()
                 decode(response.code, body)
             }
         } catch (e: IOException) {
             ApiResult.Network(e.message ?: "Network error")
-        } catch (e: IllegalArgumentException) {
-            ApiResult.Network(e.message ?: "Bad server URL")
+        } catch (_: IllegalArgumentException) {
+            ApiResult.Network("Серверийн хаяг эсвэл нууц түлхүүрийн форматыг шалгана уу.")
         }
     }
 

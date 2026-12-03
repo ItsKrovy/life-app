@@ -72,16 +72,18 @@ export ANDROID_HOME=/home/adiya/Android/Sdk
 
 ## Google Play-ийн ачаалал
 
-Play Console дээр өмнө нь байршуулсан бүх кодоос илүү `versionCode`-тэй гарын үсэг зурсан Play App Bundle бүтээх. Шинэ байршуулал бүрт ашиглагдаагүй код хэрэгтэй; харагдах `versionName`-ийг өөрчлөх нь зөвхөн кодыг дахин ашиглах боломжгүй болгодог.
+Play Console-ийн **App integrity → Upload key certificate** хэсгийн SHA-256-тай таарах одоо байгаа түлхүүрийг ашиглана. `keystore.properties.example`-ийн адил дөрвөн талбартай `mobile/play-keystore.properties` файл үүсгэнэ. `versionCode` нь Play Console-д өмнө нь байршуулсан бүх хувилбар болон суулгасан APK-ийн кодоос өндөр байна.
 
 ```bash
 cd mobile
-./gradlew :app:bundlePlayRelease -PversionCode=5
+./gradlew :app:bundlePlayRelease -PversionCode="$VERSION_CODE" -PversionName="$VERSION_NAME"
+jarsigner -verify app/build/outputs/bundle/playRelease/app-play-release.aab
+keytool -printcert -jarfile app/build/outputs/bundle/playRelease/app-play-release.aab
 ```
 
 Баунд: `app/build/outputs/bundle/playRelease/app-play-release.aab`
 
-Орон нутгийн суурь код нь `5` юм. Дараагийн борлуулалтын хувьд команд дотор `5`-г дараагийн ашиглагдаагүй өндөр кодоор соль. Борлуулалтын өмнө багцыг дахин бүтээн байгуулаарай.
+Багцын SHA-256 сертификатын мөрийг Play Console-ийн upload certificate-тэй тулгаад AAB-г гараар байршуулна. SMS-ээр зардал бүртгэхэд ашигладаг `READ_SMS`, `RECEIVE_SMS` зөвшөөрлийг Play Console-д мэдүүлнэ.
 
 ## GitHub утасны шинэчлэлтүүд
 
@@ -97,17 +99,43 @@ See the [R2 release storage guide](../docs/r2-release-storage.md) for APK retent
 2. Life-ийг нээгээд **Тохиргоо → Тухай → Суулгах зөвшөөрөл өгөх** товчоор тухайн утсанд Life-д апп суулгах зөвшөөрлийг нэг удаа олгоно.
 3. Life холбогдсон үедээ шинэ хувилбарын дохиог шууд хүлээн авна. Нээх, буцаж орох эсвэл Pusher дахин холбогдох үед алдсан хувилбарыг шалгана. Android 12 ба түүнээс дээш хувилбарт Life аппыг ашиглаж дуусмагц автоматаар суулгахыг хүснэ. Android зөвшөөрөл асуувал **Тохиргоо → Тухай → Суулгах** товчийг ашиглана.
 
-GitHub Actions нь одоо байгаа Android гарын үсгийн нууц, `CLOUDFLARE_ACCOUNT_ID`, `DESKTOP_R2_ACCESS_KEY_ID`, `DESKTOP_R2_SECRET_ACCESS_KEY` болон `RELEASE_WEBHOOK_SECRET`-ийг ашиглана. Vercel дээр ижил webhook нууц болон одоо байгаа Pusher тохиргоо хэрэгтэй. Pusher алхам алдаа өгсөн бол тухайн ажлын урсгалыг дахин ажиллуулна. R2-д бүртгэгдсэн APK-г дахин бүтээхгүйгээр дохиог дахин илгээнэ.
+### GitHub Actions configuration
+
+The release workflow uses the existing `ANDROID_KEYSTORE_BASE64`, `ANDROID_STORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` secrets to sign the direct APK. R2 uses `CLOUDFLARE_ACCOUNT_ID`, `DESKTOP_R2_ACCESS_KEY_ID` and `DESKTOP_R2_SECRET_ACCESS_KEY`. `RELEASE_WEBHOOK_SECRET` must match the existing Vercel webhook secret. Leave the existing R2 storage settings and desktop release public key in place.
+
+Set these repository **Actions variables** for Google Play:
+
+| Variable | Value |
+| --- | --- |
+| `ANDROID_PLAY_WORKLOAD_IDENTITY_PROVIDER` | `projects/901930088876/locations/global/workloadIdentityPools/life-github/providers/github` |
+| `ANDROID_PLAY_SERVICE_ACCOUNT` | `life-play-publisher@my-personal-app-5eb8d.iam.gserviceaccount.com` |
+| `ANDROID_PLAY_PUBLISH_INTERNAL` | `true` |
+| `ANDROID_PLAY_USE_DIRECT_SIGNING` | `true` for the existing shared key |
+| `ANDROID_PLAY_UPLOAD_CERT_SHA256` | SHA-256 of the verified Play **upload** certificate |
+| `ANDROID_PLAY_LAST_VERSION_CODE` | Optional known Play code floor. The migration floor is 17003 and Actions reads Play inventory on every release. |
+
+A separate Play upload key uses `ANDROID_PLAY_KEYSTORE_BASE64`, `ANDROID_PLAY_STORE_PASSWORD`, `ANDROID_PLAY_KEY_ALIAS` and `ANDROID_PLAY_KEY_PASSWORD` secrets with `ANDROID_PLAY_USE_DIRECT_SIGNING=false`. The existing Play **app signing** key stays in Google Play. Workload Identity Federation issues short-lived credentials for the Life Android workflow on `master`. No Google service account JSON secret is needed. The service account needs app-scoped **Release apps to testing tracks** permission in Play Console.
+
+### Android release recovery
+
+Each workflow run reserves a version with an annotated `android-reservation-v…` tag before building. The release tag `android-v…` is created after at least one channel publishes. Pushes to `master` are queued with other R2 release jobs. Check the workflow summary for the separate R2, Pusher and Play outcomes.
+
+Use **Re-run failed jobs** on the original run to retry a failed publication. The jobs use the original signed artifacts during their 30-day retention period. R2 and Play refuse to replace a newer release with an older one. If Play requires a permissions declaration or another review, complete that step in Play Console before retrying. A newer release can supersede a failed one after the blocker is resolved.
 
 ## Анхны нээлт
 
-1. Задалсан үед мэдэгдлийн зөвшөөрлийг олгох (Android 13+).
-2. Серверийн `MOBILE_SECRET` (хабын нэвтрэх нууц үг биш)-г хавсаргана уу.
-3. 200 зургийг авах нь суудлын хавтасыг нээж өгдөг. **401** нь "Гэм буруу нууц"-тайгаар тохируулга дээр үлдэж, **хэмдэгдэхгүй**. **503/500** нь серверийн `error` дарааллыг харуулдаг.
+Серверийн URL болон `MOBILE_SECRET`-ээ оруулж, холболтыг шалгана. Дараа нь банкны SMS, мэдэгдэл, шуурхай команд, компьютерийн холболтыг тохируулна. Сонголтыг алгасаж, Тохиргооноос дараа нь өөрчилж болно. Хуучин хэрэглэгч **Тохиргоо → Тохиргоог дахин үзэх** товчоор шалгана. Алсын унтраалтыг компьютер бүрийн Life тохиргоонд зөвшөөрнө.
 
-Урьдчилсан сервер нь `https://glpzghoo.vercel.app` юм. Тохиргоо дээр та орон нутгийн хабтай ярилцаж буй эмуляторыг `http://10.0.2.2:3000` дээр зааж болно.
+### Samsung verification checklist
 
-Серверийн урьдчилсан тохируулга нь зөвхөн URL талбайг сольдог; ** Сахих ба шинэчлэх**-ээр хэрэглэнэ. Серверийг өөрчлөхөд дахин гарын үсэг зурах шаардлагатай. Өөр сервер сонгоход гарын үсэг зурах нь ** Үйлдвэрлэлийн серверийг ашиглах** боломжийг санал болгодог. 1.2.1 хувилбар нь Compose-ийн `painterResource`-д дасан зохицох эхлүүлэгч иконаг шилжүүлснээр үүссэн гарын үсэг зурах гацрыг засах; програм доторх брэнд нь PNG-ийг ашигладаг.
+- Use a spare device, emulator, or separate test profile for first-run coverage. Open Life with a wrong secret and verify the connection error. Connect to a test backend, leave the wizard mid-step, relaunch, skip optional sections and finish. Reopen setup from Settings.
+- Enable SMS relay and balance refresh separately. Deny RECEIVE_SMS or READ_SMS, confirm the corresponding status, then grant it in Android settings. Revoke one permission while Life is in the background and confirm the dashboard and Settings reflect the change on return.
+- Verify the SMS credential check creates no transaction. Test a supported bank receipt and an allowlisted electricity reply on a test backend. An OTP from an allowlisted sender should never be forwarded. Confirm the last accepted submission and independent READ_SMS status in diagnostics.
+- On Android 13+, choose the dashboard, bill reminders and Life Inbox, then allow notifications. Revoke the app permission and disable an individual channel to verify both recovery paths. Leave exact alarms disabled and confirm bill reminders report inexact timing.
+- Enable Quick Commands and expand the dashboard notification. Check the server command catalog, lock the device and confirm Android requires unlock to submit. Use `99` to test without changing financial records.
+- In desktop setup check an unregistered or disabled PC, then explicitly enable remote shutdown on a test PC from desktop Settings. Refresh the device list and confirm the recorded setting. Leave actual shutdown untested during onboarding.
+- On the existing Samsung installation, record the version and a few device-local preferences from Settings. As an enrolled tester, use Play Store **Update** in place. Verify Life opens without first-run setup, preferences remain, and diagnostics show the new code and Play distribution. Make a second Android change on the release branch and confirm the subsequent completed Internal Testing release appears in the Play Store.
+- Try an optional flexible update on a Play-installed build. Decline it, reopen Life and confirm no repeat prompt. Open Settings to download it and complete installation when ready. On a Direct build, confirm the verified R2 updater and APK-install controls remain available.
 
 ## API гэрээ
 
@@ -145,7 +173,7 @@ MacroDroid-ийг `POST /api`-ийг өөрөөр нь өөрчилнө - гур
 2. ** Бүх зүйл** хадгалагдахгүй бол энэ нь юу ч дамжуулахгүй: `RECEIVE_SMS` гүйлтийн цагийн зөвшөөрөл, "Relay банк SMS" шилжилт (санамсар ** зогсоосон**), хадгалагдсан `SMS_SECRET`, дууссан `MOBILE_SECRET` тохируулга, мөн энэ утасны ** зөвшөөрөгдсөн илгээгчдийн жагсаалтад байгаа илгээгч. Шинэ суулгахад зөвшөөрөл, шилжилт, итгэмжлэлийн баримтууд тохируулдаггүй тул утасаа юу ч гарч чадахгүй. Үүнтэй нийцээгүй илгээгчдийг бие нь гадаад хайрцагт орохоосоо өмнө хаядаг. Ажилчин нь дахин татаж авахаас өмнө одоогийн жагсаалтыг шалгадаг, үүнд шинэчлэл хийхээс өмнө дараалсан мессежүүд багтдаг.
 3. Сервер FNV-1a хэшинг (`smsKey`) ашиглан ижил мессежийг устгадаг тул та шилжүүлэхдээ MacroDroid-ийг нөөц болгон хадгалах нь аюулгүй - хоёр удаа нийтэлж, нэг удаа бүртгүүлнэ.
 
-Үүнийг **Settings → Bank SMS relay** дээр тохируулж: **Тусгай зөвшөөрөгдсөн илгээгчид**-ийг хянаж, түрүүлснээр SMS-д хандах боломжийг олгож, серверийн `SMS_SECRET`-ийг (MacroDroid ашигладаг ижил үнэ цэнийг) хавсаргаж, хадгална. `SMS_SECRET` нь EncryptedSharedPreferences-д хадгалагддаг бөгөөд хэзээ ч APK эсвэл BuildConfig-д хадгалагдахгүй.
+**Тохиргоо → Банк SMS реле** хэсэгт илгээгчдээ шалгаж, серверийн `SMS_SECRET`-ийг хадгална. Шинэ мессеж дамжуулахын тулд **SMS хүлээн авахыг зөвшөөрөх** товчийг дараад дамжуулалтыг асаана. Вэбээс үлдэгдэл шинэчлэхийн тулд **SMS уншихыг зөвшөөрөх** товчийг ашиглана. Зөвшөөрлийн цонх нээгдэхгүй бол **Аппын зөвшөөрөл нээх** товчоор Android-ийн SMS зөвшөөрлийг шалгана. `SMS_SECRET` нь EncryptedSharedPreferences-д хадгалагддаг.
 
 The sender list defaults to `TDB` when no list has been saved. Existing saved lists survive upgrades: when switching from Golomt, replace the old bank entries with `TDB` and tap **Save senders**. Retain `137004` if you already relay electricity replies. Enter numbers or alphanumeric sender IDs separated by commas, semicolons, or new lines. Matching uses the full sender, ignoring case, spaces, and punctuation; it never uses substring or phone-number suffix matching. An empty list blocks all SMS uploads.
 

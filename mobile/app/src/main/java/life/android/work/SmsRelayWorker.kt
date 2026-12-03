@@ -20,6 +20,7 @@ import life.android.data.LifeJson
 import life.android.data.SmsPayload
 import life.android.data.SmsSubmitter
 import life.android.sms.SmsSenderFilter
+import life.android.sms.SmsMatch
 import java.io.File
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
@@ -31,19 +32,21 @@ class SmsRelayWorker(context: Context, params: WorkerParameters) : CoroutineWork
         val file = File(outbox(applicationContext), name)
         val container = (applicationContext as? LifeApp)?.container ?: return@withContext Result.failure()
         val baseUrl = inputData.getString(BASE_URL)
+        val account = container.secrets.mobileCredential()
+        val session = inputData.getString(SESSION)
         // Recheck consent at execution time; queued work may run after sign-out
         // or a server change. Never persist credentials with the job.
         if (!container.prefs.smsSubmitEnabled || baseUrl != container.prefs.baseUrl ||
             ContextCompat.checkSelfPermission(applicationContext, Manifest.permission.RECEIVE_SMS) !=
-            PackageManager.PERMISSION_GRANTED || !container.secrets.hasSecret()
+            PackageManager.PERMISSION_GRANTED || account == null || (session != null && session != account.sessionId)
         ) {
             file.delete()
             return@withContext Result.success()
         }
         val payload = try {
             LifeJson.decodeFromString(SmsPayload.serializer(), file.readText())
-        } catch (e: Exception) {
-            Log.e("SmsRelayWorker", "Could not read queued SMS", e)
+        } catch (_: Exception) {
+            Log.e("SmsRelayWorker", "Could not read queued SMS")
             file.delete()
             return@withContext Result.failure()
         }
@@ -53,7 +56,9 @@ class SmsRelayWorker(context: Context, params: WorkerParameters) : CoroutineWork
             return@withContext Result.success()
         }
         // Apply the current list to retries and work queued by older versions too.
-        if (!SmsSenderFilter.isAllowed(payload.sender, container.prefs.smsAllowedSenders)) {
+        if (!SmsSenderFilter.isAllowed(payload.sender, container.prefs.smsAllowedSenders) ||
+            !SmsMatch.isRelayMessage(payload.message) || account.sessionId != container.secrets.mobileCredential()?.sessionId
+        ) {
             file.delete()
             return@withContext Result.success()
         }
@@ -65,7 +70,12 @@ class SmsRelayWorker(context: Context, params: WorkerParameters) : CoroutineWork
         }
         if (retry && runAttemptCount < 3) return@withContext Result.retry()
         file.delete()
-        if (result is SmsSubmitter.Result.Accepted) Result.success() else {
+        if (result is SmsSubmitter.Result.Accepted) {
+            if (baseUrl == container.prefs.baseUrl && secret == container.secrets.getSmsSecret() &&
+                account.sessionId == container.secrets.mobileCredential()?.sessionId
+            ) container.prefs.lastSmsSubmission = System.currentTimeMillis()
+            Result.success()
+        } else {
             Log.w("SmsRelayWorker", "SMS relay failed after ${runAttemptCount + 1} attempt(s)")
             Result.failure()
         }
@@ -74,19 +84,20 @@ class SmsRelayWorker(context: Context, params: WorkerParameters) : CoroutineWork
     companion object {
         private const val FILE = "sms_file"
         private const val BASE_URL = "base_url"
+        private const val SESSION = "credential_session"
 
         private fun outbox(context: Context) = File(context.noBackupFilesDir, "sms-outbox")
 
         // Called on an IO thread. Store the body privately in a file because
         // multipart SMS can exceed WorkManager's 10 KB input-data limit.
-        fun enqueue(context: Context, baseUrl: String, payload: SmsPayload) {
+        fun enqueue(context: Context, baseUrl: String, session: String, payload: SmsPayload) {
             val directory = outbox(context)
             check(directory.isDirectory || directory.mkdirs()) { "SMS гадаад хайрцаг үүсгэж чадаагүй" }
             val file = File.createTempFile("sms-", ".json", directory)
             try {
                 file.writeText(LifeJson.encodeToString(SmsPayload.serializer(), payload))
                 val request = OneTimeWorkRequestBuilder<SmsRelayWorker>()
-                    .setInputData(workDataOf(FILE to file.name, BASE_URL to baseUrl))
+                    .setInputData(workDataOf(FILE to file.name, BASE_URL to baseUrl, SESSION to session))
                     .apply {
                         // Earlier Android versions emulate expedited jobs with
                         // a foreground service. Use ordinary work there so SMS

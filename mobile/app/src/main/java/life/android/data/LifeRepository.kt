@@ -138,7 +138,7 @@ class LifeRepository(
         }
     }
 
-    suspend fun unlock(secret: String): Boolean {
+    suspend fun unlock(secret: String, baseUrl: String): Boolean {
         val trimmed = secret.trim()
         if (trimmed.isEmpty()) {
             _state.value = LifeState.UnlockFailed("Гар утасны нууцыг хавсаргана уу", wrongSecret = false)
@@ -146,11 +146,14 @@ class LifeRepository(
         }
         _state.value = LifeState.Unlocking
         return try {
-            val result = withContext(io) { api.fetch(prefs.baseUrl, trimmed) }
+            val result = withContext(io) { api.fetch(baseUrl, trimmed) }
             when (result) {
                 is ApiResult.Ok -> {
                     withContext(io) {
+                        if (prefs.baseUrl != baseUrl || secrets.get()?.let { it != trimmed } == true) clearSecret()
                         secrets.save(trimmed)
+                        check(secrets.get() == trimmed) { "Нууц түлхүүрийг хадгалж чадсангүй." }
+                        prefs.baseUrl = baseUrl
                         ingest(result.snapshot, fromPusher = false, fromCache = false)
                         onCredentialsSaved()
                     }
@@ -165,7 +168,7 @@ class LifeRepository(
                 }
                 is ApiResult.BadVersion -> {
                     _state.value = LifeState.UnlockFailed(
-                        "Энэ аппликейшн нь snapshot v\$SNAPSHOT_VERSION, сервер v${result.version} илгээсэн гэж ярьдаг",
+                        "Серверийн өгөгдлийн хувилбар ${result.version}. Life-ийн шинэчлэлтийг шалгана уу.",
                         wrongSecret = false,
                     )
                     false
@@ -214,6 +217,10 @@ class LifeRepository(
 
     fun clearSecret() {
         onCredentialsCleared()
+        prefs.smsSubmitEnabled = false
+        prefs.smsBalanceEnabled = false
+        prefs.lastSmsSubmission = 0L
+        secrets.clearSmsSecret()
         billReminders.clear()
         steamReminders.clear()
         RefreshWorker.cancel(appContext)
@@ -262,9 +269,10 @@ class LifeRepository(
         if (previous is LifeState.Failed && previous.cached == null) {
             _state.value = LifeState.Loading(null)
         }
-        val result = withContext(io) { api.fetch(prefs.baseUrl, secret) }
+        val baseUrl = prefs.baseUrl
+        val result = withContext(io) { api.fetch(baseUrl, secret) }
         _refreshing.value = false
-        if (secrets.get() != secret) return false
+        if (secrets.get() != secret || prefs.baseUrl != baseUrl) return false
         return when (result) {
             is ApiResult.Ok -> {
                 ingest(result.snapshot, fromPusher = false, fromCache = false)
@@ -387,6 +395,9 @@ class LifeRepository(
     }
 
     private suspend fun handleRefreshBalance(raw: String) {
+        if (!prefs.smsBalanceEnabled) return
+        val credential = secrets.mobileCredential() ?: return
+        val baseUrl = prefs.baseUrl
         val requested = runCatching {
             LifeJson.decodeFromString(RefreshBalanceEvent.serializer(), raw)
         }.getOrNull()
@@ -404,17 +415,15 @@ class LifeRepository(
             )
             return
         }
-        val secret = secrets.get()
-        if (secret.isNullOrBlank()) {
-            markRefreshError("Гар утасны нууц алга байна")
-            return
-        }
         val result = withContext(io) {
             // The list may have changed while the inbox or credentials were read.
-            if (SmsSenderFilter.isAllowed(payload.sender, prefs.smsAllowedSenders)) {
-                smsSubmitter.submitAsMobile(prefs.baseUrl, secret, payload)
+            if (prefs.smsBalanceEnabled && baseUrl == prefs.baseUrl && smsInbox.hasReadPermission() &&
+                credential.sessionId == secrets.mobileCredential()?.sessionId &&
+                SmsSenderFilter.isAllowed(payload.sender, prefs.smsAllowedSenders)) {
+                smsSubmitter.submitAsMobile(baseUrl, credential.secret, payload)
             } else null
         }
+        if (baseUrl != prefs.baseUrl || credential.sessionId != secrets.mobileCredential()?.sessionId) return
         when (result) {
             null -> markRefreshError("SMS илгээгчийг энэ утсанд зөвшөөрөөгүй байна")
             is SmsSubmitter.Result.Accepted -> refreshInternal(fromUser = false)

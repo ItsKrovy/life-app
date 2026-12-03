@@ -15,14 +15,14 @@ class SmsInbox(private val context: Context) {
 
     fun latestMatching(sender: String?, allowedSenders: String): SmsPayload? {
         if (!hasReadPermission()) return null
-        val rows = readInbox(limit = 40)
+        val rows = readInbox(limit = 40, allowedSenders = allowedSenders)
         val picked = SmsMatch.pickLatest(rows, sender.orEmpty(), allowedSenders) ?: return null
         // DATE_SENT is the service-center timestamp used by SmsReceiver.
         val timestamp = picked.sentMillis.takeIf { it > 0 } ?: picked.dateMillis
         return smsPayloadOrNull(picked.address, listOf(picked.body), timestamp)
     }
 
-    private fun readInbox(limit: Int): List<InboxSms> {
+    private fun readInbox(limit: Int, allowedSenders: String): List<InboxSms> {
         val out = ArrayList<InboxSms>(limit)
         val resolver = context.applicationContext.contentResolver
         val cursor = resolver.query(
@@ -43,10 +43,13 @@ class SmsInbox(private val context: Context) {
             val dateIdx = rows.getColumnIndex(Telephony.Sms.DATE)
             val sentIdx = rows.getColumnIndex(Telephony.Sms.DATE_SENT)
             if (addressIdx < 0 || bodyIdx < 0 || dateIdx < 0) return out
-            while (rows.moveToNext() && out.size < limit) {
+            repeat(limit) {
+                if (!rows.moveToNext()) return out
+                val address = rows.getString(addressIdx).orEmpty()
+                if (!SmsSenderFilter.isAllowed(address, allowedSenders)) return@repeat
                 out.add(
                     InboxSms(
-                        address = rows.getString(addressIdx).orEmpty(),
+                        address = address,
                         body = rows.getString(bodyIdx).orEmpty(),
                         dateMillis = rows.getLong(dateIdx),
                         sentMillis = if (sentIdx >= 0) rows.getLong(sentIdx) else 0,

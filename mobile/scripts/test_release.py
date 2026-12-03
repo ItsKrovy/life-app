@@ -1,6 +1,7 @@
 """Exercise Android publication without making network requests."""
 import hashlib
 import json
+import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -8,6 +9,30 @@ import unittest
 from unittest.mock import patch
 
 import release
+
+
+class PlanTests(unittest.TestCase):
+    run_info = dict(runId="16", runNumber=6, commit="b" * 40)
+
+    def allocate(self, current=None, reservations=(), play_code=0, play_name="", attempt=1):
+        return release.allocate(self.run_info, ["android-v2.0.62"], current, reservations, play_code, play_name, "", attempt)
+
+    def test_allocates_above_migration_and_play_floors(self):
+        self.assertEqual(self.allocate()[1]["versionCode"], 17004)
+        action, selected = self.allocate(play_code=25000, play_name="3.0.1")
+        self.assertEqual(action, "publish")
+        self.assertEqual((selected["versionName"], selected["versionCode"]), ("3.0.2", 25001))
+
+    def test_rapid_pushes_allocate_after_unpublished_reservations(self):
+        previous = dict(runId="15", runNumber=5, commit="a" * 40, versionName="2.0.64", versionCode=18000)
+        action, selected = self.allocate(reservations=[previous])
+        self.assertEqual((action, selected["versionName"], selected["versionCode"]), ("publish", "2.0.65", 18001))
+        self.assertEqual(self.allocate(reservations=[selected], attempt=2, play_code=20000), ("resume", selected))
+        self.assertEqual(self.allocate(reservations=[{**selected, "runId": "17", "runNumber": 7}])[0], "skip")
+
+    def test_refuses_codes_beyond_play_limit(self):
+        with self.assertRaises(ValueError):
+            self.allocate(play_code=release.CODE_LIMIT)
 
 
 class PublishTests(unittest.TestCase):
@@ -24,10 +49,9 @@ class PublishTests(unittest.TestCase):
         self.apk_key = release.apk_key(dict(versionName="2.0.6", versionCode=6,
                                             sha256=hashlib.sha256(b"mock APK").hexdigest()))
 
-    def publish(self, etag):
-        (self.directory / "plan.json").write_text(json.dumps(
-            dict(name="2.0.6", code=6, action="publish", etag=etag)))
-        release.publish(self.directory, self.run_info, self.apk)
+    def publish(self):
+        with patch.dict(os.environ, VERSION_NAME="2.0.6", VERSION_CODE="6"):
+            release.publish(self.directory, self.run_info, self.apk)
 
     def test_publishes_verified_apk_then_conditionally_commits_previous(self):
         calls = []
@@ -41,7 +65,7 @@ class PublishTests(unittest.TestCase):
               patch.object(release.subprocess, "run", side_effect=preflight),
               patch.object(release, "r2", side_effect=lambda *args: calls.append(args)),
               patch.object(release, "verify_public", side_effect=lambda *args: calls.append(args))):
-            self.publish('"old"')
+            self.publish()
 
         manifest = (self.directory / "latest.json").read_bytes()
         published = release.validate_manifest(manifest)
@@ -61,7 +85,7 @@ class PublishTests(unittest.TestCase):
               patch.object(release, "r2") as r2,
               patch.object(release, "verify_public") as verify):
             with self.assertRaises(subprocess.CalledProcessError):
-                self.publish('"old"')
+                self.publish()
         r2.assert_not_called()
         verify.assert_not_called()
 
@@ -80,7 +104,7 @@ class PublishTests(unittest.TestCase):
               patch.object(release.subprocess, "run"),
               patch.object(release, "r2", side_effect=r2),
               patch.object(release, "verify_public") as verify):
-            self.publish(None)
+            self.publish()
         self.assertIsNone(release.validate_manifest((self.directory / "latest.json").read_bytes())["previous"])
         self.assertEqual(verify.call_count, 2)
 
@@ -90,7 +114,7 @@ class PublishTests(unittest.TestCase):
               patch.object(release, "r2") as r2,
               patch.object(release, "verify_public", side_effect=OSError("unavailable"))):
             with self.assertRaises(OSError):
-                self.publish('"old"')
+                self.publish()
         self.assertEqual(r2.call_count, 1)
         self.assertEqual(r2.call_args.args[:2], ("put-object", self.apk_key))
 

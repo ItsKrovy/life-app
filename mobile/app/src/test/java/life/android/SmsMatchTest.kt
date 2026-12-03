@@ -53,6 +53,16 @@ class SmsMatchTest {
     }
 
     @Test
+    fun excludesAuthenticationCodesAndUnrelatedMessagesFromRelayAndRefresh() {
+        assertTrue(SmsMatch.isRelayMessage(tdbDebit.body))
+        assertTrue(SmsMatch.isRelayMessage("KOD: 21817, uldegdel: 1,000 MNT baina."))
+        assertTrue(SmsMatch.isRelayMessage("KOD: 21817, tulburiin uldegdelgui baina."))
+        assertFalse(SmsMatch.isRelayMessage(other.body))
+        assertFalse(SmsMatch.isRelayMessage("Your monthly bank newsletter"))
+        assertNull(SmsMatch.pickLatest(listOf(other), "GOLOMT", allowedSenders))
+    }
+
+    @Test
     fun senderMatchIsLoose() {
         assertTrue(SmsMatch.senderMatches("GOLOMT", "golomt"))
         assertTrue(SmsMatch.senderMatches("GOLOMT BANK", "GOLOMT"))

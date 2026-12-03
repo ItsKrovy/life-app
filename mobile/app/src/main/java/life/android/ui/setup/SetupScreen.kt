@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -33,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -56,22 +59,25 @@ import life.android.ui.theme.lifeColors
 @Composable
 fun SetupScreen(
     state: LifeState,
-    onUnlock: (String) -> Unit,
+    onUnlock: (String, String) -> Unit,
     baseUrl: String,
-    onUseProduction: () -> Unit,
+    urlError: String?,
+    guided: Boolean,
 ) {
     val colors = lifeColors
-    var secret by rememberSaveable { mutableStateOf("") }
-    var visible by rememberSaveable { mutableStateOf(false) }
+    var secret by remember { mutableStateOf("") }
+    var visible by remember { mutableStateOf(false) }
     var server by rememberSaveable(baseUrl) { mutableStateOf(baseUrl) }
     val unlocking = state is LifeState.Unlocking
-    val error = (state as? LifeState.UnlockFailed)?.message
+    val error = urlError ?: (state as? LifeState.UnlockFailed)?.message
     val wrong = (state as? LifeState.UnlockFailed)?.wrongSecret == true
 
     Box(
         Modifier
             .fillMaxSize()
             .background(colors.bg)
+            .statusBarsPadding()
+            .navigationBarsPadding()
             .imePadding(),
     ) {
         Box(
@@ -116,33 +122,25 @@ fun SetupScreen(
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(6.dp))
-            Text(
-                "Зарлага, нийлмэл хүүтэй хадгаламжийн бүртгэл",
-                color = colors.muted,
-                fontSize = 14.sp,
-                textAlign = TextAlign.Center,
+            Spacer(Modifier.height(12.dp))
+            Muted(if (guided) "Алхам 1 / 6 · Life-тэй холбогдох" else "Life-тэй холбогдох")
+            Spacer(Modifier.height(16.dp))
+            OutlinedTextField(
+                value = server,
+                onValueChange = { server = it },
+                label = { Text("Серверийн URL") },
+                modifier = Modifier.fillMaxWidth(),
+                keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Uri),
+                singleLine = true,
+                enabled = !unlocking,
+                isError = urlError != null,
             )
-            Spacer(Modifier.height(32.dp))
-            Text(
-                "Гар утасны нууцыг нэг удаа хавсаргана. Энэ нь EncryptedSharedPreferences-д хадгалагдаж, x-mobile-secret-ээр илгээгддэг - хэзээ ч бүртгэгдээгүй, хэзээ ч APK-д илгээгдээгүй.",
-                color = colors.soft,
-                fontSize = 13.sp,
-                lineHeight = 18.sp,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 8.dp),
-            )
-            Spacer(Modifier.height(22.dp))
             if (server != DEFAULT_BASE_URL) {
-                Muted("Сервер: ${server}")
-                OutlinedButton(
-                    enabled = !unlocking,
-                    onClick = {
-                        onUseProduction()
-                        server = DEFAULT_BASE_URL
-                    },
-                ) { Text("Үндсэн сервер ашиглах") }
-                Spacer(Modifier.height(12.dp))
+                OutlinedButton(enabled = !unlocking, onClick = { server = DEFAULT_BASE_URL }) {
+                    Text("Үндсэн сервер ашиглах")
+                }
             }
+            Spacer(Modifier.height(12.dp))
             OutlinedTextField(
                 value = secret,
                 onValueChange = { secret = it },
@@ -162,8 +160,8 @@ fun SetupScreen(
                         )
                     }
                 },
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { onUnlock(secret) }),
+                keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { if (!unlocking && secret.isNotBlank()) onUnlock(secret, server) }),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = colors.accent,
                     unfocusedBorderColor = colors.border,
@@ -187,7 +185,7 @@ fun SetupScreen(
             }
             Spacer(Modifier.height(18.dp))
             Button(
-                onClick = { onUnlock(secret) },
+                onClick = { onUnlock(secret, server) },
                 enabled = !unlocking && secret.isNotBlank(),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -206,11 +204,11 @@ fun SetupScreen(
                         strokeWidth = 2.dp,
                     )
                 } else {
-                    Text("Нээх", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                    Text("Холболтыг шалгах", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
                 }
             }
             Spacer(Modifier.height(28.dp))
-            Muted("Арилжааг банкны SMS-аас бүртгэдэг; мөн та вэб төв дээр зарцуулсан зардлыг бүртгэж болно. Хэрэв та тохируулга дээр нэвтрэх бол зөвхөн SMS-ийг дамжуулдаг.")
+            Muted("Холболт амжилттай болсны дараа нууц түлхүүрийг энэ утсанд шифрлэж хадгална.")
         }
     }
 }

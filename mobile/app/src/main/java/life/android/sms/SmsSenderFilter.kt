@@ -4,6 +4,8 @@ package life.android.sms
 object SmsSenderFilter {
     const val DEFAULT_SENDERS = "TDB"
 
+    fun hasSenders(allowedSenders: String) = allowedSenders.any { it.isLetterOrDigit() }
+
     fun isAllowed(address: String?, allowedSenders: String): Boolean {
         val sender = normalize(address.orEmpty())
         if (sender.isEmpty()) return false

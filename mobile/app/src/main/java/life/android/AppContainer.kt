@@ -64,6 +64,7 @@ class AppContainer(context: Context) {
     )
 
     fun onCreate() {
+        prefs.initializeOnboarding(secrets.hasSecret(), life.android.sms.SmsInbox(app).hasReadPermission())
         // Retire the separate fasting notification from the previous build.
         runCatching {
             app.getSystemService(android.app.NotificationManager::class.java)

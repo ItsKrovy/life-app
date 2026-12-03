@@ -17,6 +17,16 @@ export const Route = createFileRoute("/api/")({
           ok: true,
           hint: "JSON { sender, number, message, timestamp } өгөгдлийг x-sms-secret толгойтой POST хүсэлтээр илгээнэ.",
         }),
+      HEAD: async ({ request }) => {
+        const expected = smsSecret();
+        const status = !expected || !documentsConfigured()
+          ? 503
+          : secretsMatch(request.headers.get("x-sms-secret"), expected) ? 204 : 401;
+        return new Response(null, {
+          status,
+          headers: { "Cache-Control": "no-store", "X-Life-Sms-Check": "1" },
+        });
+      },
       POST: async ({ request }) => {
         const expected = smsSecret();
         if (!expected) {

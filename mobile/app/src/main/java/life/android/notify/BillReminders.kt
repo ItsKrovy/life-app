@@ -106,7 +106,7 @@ class BillReminders(private val context: Context, private val prefs: PrefsStore)
 
     companion object {
         const val ACTION = "life.android.BILL_REMINDER"
-        private const val CHANNEL = "bill-reminders"
+        internal const val CHANNEL = "bill-reminders"
         private const val TAG = "bill:"
         private const val ID = 80
     }

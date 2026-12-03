@@ -36,6 +36,7 @@ class ListenService : Service() {
     }
 
     override fun onDestroy() {
+        active.value = false
         scope.cancel()
         super.onDestroy()
     }
@@ -62,10 +63,11 @@ class ListenService : Service() {
             notification,
             ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
         )
-        if (app == null) {
+        if (app == null || !app.container.prefs.keepListening || !app.container.notifier.canPost()) {
             stopSelf()
             return START_NOT_STICKY
         }
+        active.value = true
         app.container.repository.ensureRealtime()
         return START_STICKY
     }
@@ -94,12 +96,16 @@ class ListenService : Service() {
             .build()
 
     companion object {
+        private val active = kotlinx.coroutines.flow.MutableStateFlow(false)
+        internal val running: kotlinx.coroutines.flow.StateFlow<Boolean> = active
         const val ACTION_REPOST = "life.android.REPOST_LISTEN"
 
         fun start(context: Context) {
             val appCtx = context.applicationContext
             val app = appCtx as? LifeApp
-            if (app != null && Build.VERSION.SDK_INT >= 33 && !app.container.notifier.canPost()) {
+            if (app != null && (!app.container.notifier.canPost() ||
+                    appCtx.getSystemService(NotificationManager::class.java)
+                        .getNotificationChannel(ExpenseNotifier.CHANNEL_LISTEN)?.importance == NotificationManager.IMPORTANCE_NONE)) {
                 return
             }
             val intent = Intent(appCtx, ListenService::class.java)

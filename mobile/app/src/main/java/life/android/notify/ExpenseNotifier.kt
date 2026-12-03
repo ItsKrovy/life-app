@@ -119,11 +119,11 @@ class ExpenseNotifier(
     }
 
     fun canPost(): Boolean {
-        if (Build.VERSION.SDK_INT < 33) return true
-        return ContextCompat.checkSelfPermission(
+        return NotificationManagerCompat.from(context).areNotificationsEnabled() &&
+            (Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(
             context,
             Manifest.permission.POST_NOTIFICATIONS,
-        ) == PackageManager.PERMISSION_GRANTED
+        ) == PackageManager.PERMISSION_GRANTED)
     }
 
     private fun smallIcon(board: NotifyBoard?): androidx.core.graphics.drawable.IconCompat? {

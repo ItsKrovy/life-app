@@ -1,11 +1,5 @@
 package life.android.ui
 
-import android.Manifest
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.ui.platform.LocalContext
-import life.android.notify.BatteryExemption
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -55,9 +49,6 @@ import androidx.compose.material3.TabRow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -83,6 +74,8 @@ import life.android.ui.settings.SettingsScreen
 import life.android.ui.settings.LifeInboxScreen
 import life.android.ui.settings.QuickCommandsScreen
 import life.android.ui.setup.SetupScreen
+import life.android.ui.setup.OnboardingScreen
+import life.android.ui.settings.PermissionWarnings
 import life.android.ui.spend.SpendScreen
 import life.android.ui.theme.LifeTheme
 import life.android.ui.theme.lifeColors
@@ -105,38 +98,18 @@ fun LifeRoot(vm: LifeViewModel) {
             }
         }
 
-        val context = LocalContext.current
-        val permission = rememberLauncherForActivityResult(
-            ActivityResultContracts.RequestPermission(),
-        ) { granted -> if (granted) vm.restoreFastingStatus() }
-        var batteryStarted by rememberSaveable { mutableStateOf(false) }
-        var batterySettled by rememberSaveable { mutableStateOf(false) }
-        val batteryPrompt = rememberLauncherForActivityResult(
-            ActivityResultContracts.StartActivityForResult(),
-        ) { batterySettled = true }
-
-        LaunchedEffect(Unit) {
-            if (BatteryExemption.isUnrestricted(context)) {
-                batterySettled = true
-                return@LaunchedEffect
-            }
-            if (batteryStarted || batterySettled) return@LaunchedEffect
-            batteryStarted = true
-            runCatching { batteryPrompt.launch(BatteryExemption.requestIntent(context)) }
-                .onFailure { batterySettled = true }
-        }
-
-        LaunchedEffect(state is LifeState.Ready, batterySettled) {
-            if (batterySettled && state is LifeState.Ready && Build.VERSION.SDK_INT >= 33) {
-                runCatching { permission.launch(Manifest.permission.POST_NOTIFICATIONS) }
-            }
+        val onboarding by vm.onboarding.collectAsStateWithLifecycle()
+        val urlError by vm.authError.collectAsStateWithLifecycle()
+        val step = onboarding.step
+        LaunchedEffect(state is LifeState.Ready) {
+            if (state is LifeState.Ready) vm.refreshPermissions()
         }
 
         Box(Modifier.fillMaxSize().background(lifeColors.bg)) {
             when (val s = state) {
                 LifeState.Booting -> Splash("Эхлэл…")
-                LifeState.NeedsSecret, LifeState.Unlocking -> SetupScreen(s, vm::unlock, vm.prefs.baseUrl, vm::useProduction)
-                is LifeState.UnlockFailed -> SetupScreen(s, vm::unlock, vm.prefs.baseUrl, vm::useProduction)
+                LifeState.NeedsSecret, LifeState.Unlocking -> SetupScreen(s, vm::unlock, vm.prefs.baseUrl, urlError, step != null)
+                is LifeState.UnlockFailed -> SetupScreen(s, vm::unlock, vm.prefs.baseUrl, urlError, step != null)
                 is LifeState.Loading -> {
                     if (s.cached != null) {
                         MainShell(vm, s, s.cached, LiveStatus.Connecting, null, true, tab, refreshing, emptySet())
@@ -144,14 +117,16 @@ fun LifeRoot(vm: LifeViewModel) {
                         Splash("Зураг авалтын ачаалал…")
                     }
                 }
-                is LifeState.Ready -> MainShell(
-                    vm, s, s.snapshot, s.live, s.lastError, s.fromCache, tab, refreshing, s.highlightedIds,
-                )
+                is LifeState.Ready -> if (step != null) {
+                    OnboardingScreen(vm, s, step, onboarding.skipped)
+                } else {
+                    MainShell(vm, s, s.snapshot, s.live, s.lastError, s.fromCache, tab, refreshing, s.highlightedIds)
+                }
                 is LifeState.Failed -> {
                     if (s.cached != null) {
                         MainShell(vm, s, s.cached, LiveStatus.Offline, s.message, true, tab, refreshing, emptySet())
                     } else if (s.unauthorized) {
-                        SetupScreen(LifeState.UnlockFailed("Гэмт нууц", true), vm::unlock, vm.prefs.baseUrl, vm::useProduction)
+                        SetupScreen(LifeState.UnlockFailed("Гэмт нууц", true), vm::unlock, vm.prefs.baseUrl, urlError, step != null)
                     } else {
                         ErrorPane(s.message, vm::refresh)
                     }
@@ -280,6 +255,9 @@ private fun MainShell(
                         )
                     }
                 }
+            }
+            if (tab == "home") {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) { PermissionWarnings(vm) }
             }
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 when (tab) {

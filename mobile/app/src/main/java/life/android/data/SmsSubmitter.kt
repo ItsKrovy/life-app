@@ -43,11 +43,33 @@ fun smsPayloadOrNull(
 
 class SmsSubmitter(
     private val client: OkHttpClient = OkHttpClient.Builder()
+        .followRedirects(false)
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
         .callTimeout(20, TimeUnit.SECONDS)
         .build(),
 ) {
+    enum class CredentialStatus { Unchecked, Checking, Valid, Rejected, Unavailable, Unsupported }
+
+    fun checkCredential(baseUrl: String, secret: String): CredentialStatus {
+        return try {
+            val request = Request.Builder().url("$baseUrl/api")
+                .header("x-sms-secret", secret).head().build()
+            client.newCall(request).execute().use { response ->
+                if (response.header("X-Life-Sms-Check") != "1") {
+                    if (response.code >= 500) CredentialStatus.Unavailable else CredentialStatus.Unsupported
+                } else when (response.code) {
+                    204 -> CredentialStatus.Valid
+                    401 -> CredentialStatus.Rejected
+                    else -> CredentialStatus.Unavailable
+                }
+            }
+        } catch (_: IOException) {
+            CredentialStatus.Unavailable
+        } catch (_: IllegalArgumentException) {
+            CredentialStatus.Unavailable
+        }
+    }
     sealed class Result {
         data class Accepted(val duplicate: Boolean, val skipped: String?) : Result()
         data class Rejected(val code: Int, val message: String) : Result()

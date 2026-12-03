@@ -30,6 +30,8 @@ class SmsReceiver : BroadcastReceiver() {
         scope.launch {
             try {
                 if (!container.prefs.smsSubmitEnabled) return@launch
+                val session = container.secrets.mobileCredential()?.sessionId ?: return@launch
+                val server = container.prefs.baseUrl
                 val messages = Telephony.Sms.Intents.getMessagesFromIntent(intent) ?: return@launch
                 if (messages.isEmpty()) return@launch
                 val sender = messages.first().originatingAddress
@@ -39,15 +41,15 @@ class SmsReceiver : BroadcastReceiver() {
                     parts = messages.map { it.messageBody },
                     timestampMillis = messages.first().timestampMillis,
                 ) ?: return@launch
-                // Only persist the handoff here. Network I/O and encrypted
-                // credential reads must not hold Android's broadcast open.
+                if (!SmsMatch.isRelayMessage(payload.message)) return@launch
                 SmsRelayWorker.enqueue(
                     context = context.applicationContext,
-                    baseUrl = container.prefs.baseUrl,
+                    baseUrl = server,
+                    session = session,
                     payload = payload,
                 )
-            } catch (e: Exception) {
-                Log.e("SmsReceiver", "Could not queue SMS relay", e)
+            } catch (_: Exception) {
+                Log.e("SmsReceiver", "Could not queue SMS relay")
             } finally {
                 pending.finish()
             }

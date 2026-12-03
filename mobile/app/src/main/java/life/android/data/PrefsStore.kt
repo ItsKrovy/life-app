@@ -6,6 +6,45 @@ import life.android.sms.SmsSenderFilter
 class PrefsStore(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("life_prefs", Context.MODE_PRIVATE)
 
+    internal fun initializeOnboarding(existingCredentials: Boolean, balancePermission: Boolean) {
+        if (prefs.contains("onboarding_version")) return
+        val initial = OnboardingState.initial(existingCredentials)
+        prefs.edit().apply {
+            writeOnboarding(initial)
+            putBoolean("sms_balance_refresh", existingCredentials && balancePermission)
+            if (!existingCredentials) {
+                for (key in listOf(NOTIFS, LISTEN, "bill_reminders", "system_message_notifications")) {
+                    if (!prefs.contains(key)) putBoolean(key, false)
+                }
+            }
+        }.commit()
+    }
+
+    internal var onboarding: OnboardingState
+        get() = OnboardingState(
+            SetupStep.entries.firstOrNull { it.name == prefs.getString("onboarding_step", null) },
+            SetupStep.entries.filterTo(mutableSetOf()) {
+                it.name in prefs.getStringSet("onboarding_skipped", emptySet()).orEmpty()
+            },
+        )
+        set(value) { prefs.edit().apply { writeOnboarding(value) }.commit() }
+
+    private fun android.content.SharedPreferences.Editor.writeOnboarding(value: OnboardingState) {
+        putInt("onboarding_version", OnboardingState.VERSION)
+        putString("onboarding_step", value.step?.name)
+        putStringSet("onboarding_skipped", value.skipped.mapTo(mutableSetOf()) { it.name })
+    }
+
+    internal fun permissionDenied(permission: String) = prefs.getBoolean("denied:$permission", false)
+
+    internal fun recordPermission(permission: String, granted: Boolean) {
+        prefs.edit().putBoolean("denied:$permission", !granted).apply()
+    }
+
+    internal var lastSmsSubmission: Long
+        get() = prefs.getLong("last_sms_submission", 0L)
+        set(value) { prefs.edit().putLong("last_sms_submission", value).apply() }
+
     var financeEmailRequest: String?
         get() = prefs.getString("finance_email_request_v1", null)
         set(value) { prefs.edit().putString("finance_email_request_v1", value).commit() }
@@ -75,6 +114,10 @@ class PrefsStore(context: Context) {
         set(value) {
             prefs.edit().putBoolean(SMS_SUBMIT, value).apply()
         }
+
+    var smsBalanceEnabled: Boolean
+        get() = prefs.getBoolean("sms_balance_refresh", false)
+        set(value) { prefs.edit().putBoolean("sms_balance_refresh", value).apply() }
 
     // Keep SMS upload consent on this device; remote settings cannot widen it.
     var smsAllowedSenders: String

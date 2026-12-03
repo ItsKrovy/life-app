@@ -12,6 +12,12 @@ object SmsMatch {
         """^TDB:\s*Tanii\s+\d+\s+(?:dansand\s+[\d,.]+\s+MNT\s+orlogo|dansnaas\s+-[\d,.]+\s+MNT\s+zarlaga)\s+hiigdej\s+bolomjit\s+uldegdel\s+[\d,.]+\s+bolloo\.\s*\d{2}\.\d{2}\.\d{2}\.?$""",
         RegexOption.IGNORE_CASE,
     )
+    private val electricityReceipt = Regex(
+        """^KOD:\s*\d{1,20}\s*,\s*(?:tulburiin\s+uldegdelgui\s+baina|uldegdel:\s*[\d,.]+\s*MNT\s+baina)\s*\.""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    fun isRelayMessage(body: String): Boolean = looksLikeBank(body) || electricityReceipt.containsMatchIn(body.trim())
 
     fun looksLikeBank(body: String): Boolean {
         val text = body.trim()
@@ -33,7 +39,7 @@ object SmsMatch {
 
     /**
      * `rows` must already be newest-first. Prefer a bank SMS from the configured
-     * sender; otherwise any bank SMS; otherwise the newest row from that sender.
+     * sender; otherwise any supported bank SMS.
      * Every candidate must pass this phone's upload allowlist first.
      */
     fun pickLatest(rows: List<InboxSms>, sender: String, allowedSenders: String): InboxSms? {
@@ -44,10 +50,6 @@ object SmsMatch {
         if (filter.isNotEmpty()) {
             bank.firstOrNull { senderMatches(it.address, filter) }?.let { return it }
         }
-        bank.firstOrNull()?.let { return it }
-        if (filter.isNotEmpty()) {
-            return allowedRows.firstOrNull { senderMatches(it.address, filter) }
-        }
-        return null
+        return bank.firstOrNull()
     }
 }
