@@ -11,7 +11,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -24,7 +23,6 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
@@ -42,13 +40,12 @@ private val actions = listOf(
 )
 
 @Composable
-fun BetPauseDialog(prefs: PrefsStore, baseUrl: String, onDismiss: () -> Unit, onQuietChanged: (Boolean) -> Unit) {
+fun BetPauseDialog(prefs: PrefsStore, baseUrl: String, onDismiss: () -> Unit) {
     var phase by rememberSaveable { mutableStateOf("pause") }
     var seconds by rememberSaveable { mutableIntStateOf(PAUSE_SECONDS) }
     var deadline by rememberSaveable { mutableLongStateOf(SystemClock.elapsedRealtime() + PAUSE_SECONDS * 1000) }
     var action by rememberSaveable { mutableIntStateOf(prefs.betPauseAction.coerceIn(actions.indices)) }
     var contact by rememberSaveable { mutableStateOf(prefs.betPauseContact) }
-    var quiet by rememberSaveable { mutableStateOf(prefs.quietBetting) }
     var checkIns by rememberSaveable { mutableStateOf(prefs.betPauseCheckIns) }
     var saved by rememberSaveable { mutableStateOf(false) }
     var intentError by rememberSaveable { mutableStateOf(false) }
@@ -135,10 +132,6 @@ fun BetPauseDialog(prefs: PrefsStore, baseUrl: String, onDismiss: () -> Unit, on
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
                         )
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(checked = quiet, onCheckedChange = { quiet = it })
-                            Text("Энэ төхөөрөмж дээр бооцооны статистикийг нуух")
-                        }
                         if (recent.isNotEmpty()) {
                             Text("Сүүлийн 14 хоногт хариулсан ${recent.size} удаагаас ${recent.count { it.endsWith(":1") }} удаа бооцоо тавьсан.")
                             TextButton(onClick = { prefs.betPauseCheckIns = ""; checkIns = "" }) { Text("Тэмдэглэл арилгах") }
@@ -154,8 +147,6 @@ fun BetPauseDialog(prefs: PrefsStore, baseUrl: String, onDismiss: () -> Unit, on
                 onClick = {
                     prefs.betPauseAction = action
                     prefs.betPauseContact = number.orEmpty()
-                    prefs.quietBetting = quiet
-                    onQuietChanged(quiet)
                     restart()
                 },
             ) { Text("Хадгалах") }

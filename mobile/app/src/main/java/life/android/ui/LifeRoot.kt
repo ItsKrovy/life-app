@@ -296,7 +296,7 @@ private fun MainShell(
                             onOpenActivity = { vm.openTab("activity") },
                             emailPending = emailPending, emailMessage = emailMessage,
                             emailHasRequest = vm.emailHasRequest, onEmailOverview = vm::emailOverview,
-                            baseUrl = vm.prefs.baseUrl, pausePrefs = vm.prefs,
+                            baseUrl = vm.prefs.baseUrl,
                             openSteamWishlist = openSteamWishlist, onWishlistOpened = vm::steamWishlistOpened)
                     }
                     "activity" -> ActivityScreen(

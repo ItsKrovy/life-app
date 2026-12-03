@@ -32,6 +32,7 @@ import { formatMoney } from '../lib/format'
 import { survivalWithBillHold } from '../lib/bill-hold'
 import { latestRevenue } from '../lib/revenue'
 import { DEFAULT_CURRENCY } from '../types'
+import { BetPauseLink } from './pause'
 
 const CURRENCIES = ['MNT', 'USD', 'EUR', 'GBP', 'CAD', 'AUD', 'JPY', 'INR', 'CHF']
 
@@ -450,6 +451,8 @@ export function SettingsPage() {
           </div>
           {exportError && <p role="alert" className="text-sm text-destructive">Зарлагын нөөц файлыг татаж чадсангүй. Дахин оролдоно уу.</p>}
         </section>
+
+        <div><BetPauseLink /></div>
 
         <section className="card danger-zone">
           <h2>Аюултай бүс</h2>

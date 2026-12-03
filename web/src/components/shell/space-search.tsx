@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowUpRight, CircleDollarSign, CloudSun, Dice5, Flame, Gift, GraduationCap, PiggyBank, ReceiptText, Search, Wallet } from "lucide-react";
+import { ArrowUpRight, CircleDollarSign, CloudSun, Flame, Gift, GraduationCap, PiggyBank, ReceiptText, Search, Wallet } from "lucide-react";
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { spaceDestinations, spaceGroupLabels } from "./space-navigation";
@@ -16,12 +16,6 @@ const destinations: SearchDestination[] = [
     id: "spend", segment: "transactions", title: "Гүйлгээ",
     description: "Зарлага · Банкны гүйлгээ, зарлага", group: "finance",
     keywords: "баримт төлбөр гүйлгээний түүх receipts payments history", icon: ReceiptText,
-  },
-  {
-    id: "spend", segment: "betting", title: "Бооцоо",
-    description: "Зарлага · Бооцооны үр дүн, татан авалт", group: "finance",
-    keywords: "бет мөрий бооцооны түүх bets betting gambling",
-    icon: Dice5,
   },
   {
     id: "spend", segment: "wishlist", title: "Авах жагсаалт",

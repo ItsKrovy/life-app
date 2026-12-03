@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { PauseSavingsPanel } from "../components/PauseSavingsPanel";
-import { ArrowLeft, MessageCircle, PauseCircle } from "lucide-react";
+import { ArrowLeft, MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,9 +13,9 @@ import {
 
 export function BetPauseLink() {
   return (
-    <Button asChild variant="outline" size="lg">
+    <Button asChild variant="ghost" className="text-muted-foreground">
       <Link to="/$module/$" params={{ module: "spend", _splat: "pause" }}>
-        <PauseCircle aria-hidden="true" />{PAUSE_LABEL}
+        {PAUSE_LABEL}
       </Link>
     </Button>
   );
@@ -143,10 +143,6 @@ export function BetPausePage() {
           </select>
           <Label htmlFor="pause-contact">Итгэдэг хүний утас (заавал биш)</Label>
           <Input id="pause-contact" type="tel" value={contact} maxLength={24} onChange={(event) => setContact(event.target.value)} />
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={preferences.quiet} onChange={(event) => setPreferences({ ...preferences, quiet: event.target.checked })} />
-            Энэ хөтөч дээр шийдээгүй бооцооны сануулгыг нуух
-          </label>
           <Button type="submit" variant="outline" className="w-fit" disabled={Boolean(contact.trim() && !number)}>Хадгалах</Button>
         </form>
         <details className="mt-4 border-t pt-3" onToggle={(event) => setSavingsSetup(event.currentTarget.open)}>

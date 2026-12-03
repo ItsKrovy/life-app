@@ -1,5 +1,3 @@
-import { FlagBetDialog } from './FlagBetDialog'
-import { canFlagBet } from '../lib/bets'
 import clsx from 'clsx'
 import { format, parseISO } from 'date-fns'
 import { ArrowDownLeft, Pencil, PiggyBank, RotateCcw, Trash2 } from 'lucide-react'
@@ -31,7 +29,6 @@ import { transactionRows } from '../lib/bank-ledger'
 import { formatMoney } from '../lib/format'
 import {
   useAppData,
-  useSetIncomeBetFlag,
   useDeleteExpense,
   useMarkExpenseAsSavings,
   useSetExpenseRefunded,
@@ -41,7 +38,6 @@ import { ExpenseForm } from './ExpenseForm'
 import { RefundDialog } from './RefundDialog'
 import { ExpenseActionsMenu } from './ExpenseActionsMenu'
 
-const betStatuses = { pending: 'Хүлээгдэж байна', won: 'Хожсон', lost: 'Хожигдсон' } as const
 
 const bankTime = new Intl.DateTimeFormat('en-GB', {
   timeZone: DEFAULT_TIME_ZONE, hour: '2-digit', minute: '2-digit',
@@ -67,10 +63,7 @@ export function ExpenseList({
   editableIds,
 }: ExpenseListProps) {
   const { data: appData } = useAppData()
-  const incomeBetFlags = appData?.incomeBetFlags
   const bankCategoryLabels = appData?.bankCategoryLabels
-  const setIncomeBetFlag = useSetIncomeBetFlag()
-  const [incomeBetError, setIncomeBetError] = useState('')
   const del = useDeleteExpense()
   const markAsSavings = useMarkExpenseAsSavings()
   const setRefunded = useSetExpenseRefunded()
@@ -84,14 +77,12 @@ export function ExpenseList({
   const listRef = useRef<HTMLDivElement>(null)
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState<string>('all')
-  const [betExpenseId, setBetExpenseId] = useState<string | null>(null)
-  const pendingBet = expenses.find((expense) => expense.id === betExpenseId)
   const [refundExpenseId, setRefundExpenseId] = useState<string | null>(null)
   const [openActionsId, setOpenActionsId] = useState<string | null>(null)
   const pendingRefund = expenses.find((expense) => expense.id === refundExpenseId)
 
-  const rows = useMemo(() => transactionRows(expenses, transactions ?? [], incomeBetFlags, bankCategoryLabels),
-    [expenses, transactions, incomeBetFlags, bankCategoryLabels])
+  const rows = useMemo(() => transactionRows(expenses, transactions ?? [], [], bankCategoryLabels),
+    [expenses, transactions, bankCategoryLabels])
   const filtered = useMemo(() => {
     let list = rows
     if (category !== 'all') {
@@ -104,7 +95,7 @@ export function ExpenseList({
       list = list.filter(
         (e) =>
           e.note.toLowerCase().includes(q) ||
-          (e.bank?.direction === 'income' ? `income${e.betIncome ? ' боодол боодол' : ''}`
+          (e.bank?.direction === 'income' ? 'income'
             : e.bankOnly && !e.bankCategorized ? 'банкны төлбөр' : getCategory(e.category, appData?.settings).label.toLowerCase()).includes(q),
       )
     }
@@ -114,7 +105,6 @@ export function ExpenseList({
 
   return (
     <div className="expense-list-wrap" ref={listRef} tabIndex={-1}>
-      {incomeBetError && <p role="alert">{incomeBetError}</p>}
       {showFilters && (
         <div className="list-filters">
           <input
@@ -160,7 +150,6 @@ export function ExpenseList({
             const loanPayment = isLoanPaymentExpense(e)
             const refunded = isRefundedExpense(e)
             const recovered = isRecoveryIncome(e)
-            const incomeBetEditable = !readOnly && income && Boolean(e.bank)
             const recoveryEditable = !readOnly && income && (!recovered || !editableIds || editableIds.has(e.id))
             return (
               <li
@@ -171,7 +160,7 @@ export function ExpenseList({
                   selfTax && 'self-tax',
                   refunded && 'refunded',
                   recovered && 'recovered',
-                  rowReadOnly && !recoveryEditable && !incomeBetEditable && 'read-only',
+                  rowReadOnly && !recoveryEditable && 'read-only',
                 )}
               >
                 <div
@@ -183,8 +172,6 @@ export function ExpenseList({
                 <div className="expense-meta">
                   <div className="expense-title">
                     {e.note || cat.label}
-                    {e.betIncome && <span className="self-tax-badge">Тоглолтын орлого</span>}
-                    {e.bet && <span className="self-tax-badge">Бооцоо · {betStatuses[e.bet.status]} · {e.bet.odds}</span>}
                     {income && <span className="savings-badge">Орлого</span>}
                     {refunded && <span className="refund-badge">Буцаасан</span>}
                     {recovered && <span className="recovery-badge">Боломж авах · Зардлыг нөхөх</span>}
@@ -199,9 +186,7 @@ export function ExpenseList({
                     {loanPayment && <span className="savings-badge">Зээлийн төлбөр · зарцуулалт биш</span>}
                   </div>
                   <div className="expense-sub">
-                    {e.bet
-                      ? e.bet.status === 'lost' ? 'Бооцоо · Алдсан дүн зарлагад тооцогдсон' : 'Бооцоо · Банкнаас гарсан гүйлгээ'
-                      : recovered
+                    {recovered
                       ? 'Орлого · зардал, нөхөн сэргээх өдрүүдийг бууруулдаг'
                       : refunded
                       ? `${cat.label} · зарцуулалтын нийт дүнгээс хасагдсан`
@@ -227,18 +212,9 @@ export function ExpenseList({
                 <div className="expense-amount">
                   {income ? '+' : transactions ? '−' : ''}{formatMoney(e.bank?.amount ?? e.amount, currency, { precise: Boolean(e.bank) })}
                 </div>
-                {(!rowReadOnly || recoveryEditable || incomeBetEditable) && (
+                {(!rowReadOnly || recoveryEditable) && (
                   <ExpenseActionsMenu label={e.note || cat.label} open={openActionsId === e.id}
                     onOpenChange={(open) => setOpenActionsId(open ? e.id : null)}>
-                    {!rowReadOnly && canFlagBet(e) && <button type="button" onClick={() => setBetExpenseId(e.id)}>{e.bet ? 'Бооцооны коэффициент засах' : 'Бооцоо гэж тэмдэглэх'}</button>}
-                    {incomeBetEditable && e.bank && <button type="button" role="switch" aria-checked={Boolean(e.betIncome)}
-                      disabled={setIncomeBetFlag.isPending}
-                      title="Энэ орлогыг зөвхөн тодорхойлолт болгон тэмдэглэ. Нийт дүн эсвэл бооцооны үр дүнг өөрчлөхгүй."
-                      onClick={() => {
-                        setIncomeBetError('')
-                        void setIncomeBetFlag.mutateAsync({ transactionId: e.bank!.id, flagged: !e.betIncome })
-                          .catch((err) => setIncomeBetError(err instanceof Error ? err.message : 'Орлогын тэмдэгтийг хадгалах боломжгүй.'))
-                      }}>{e.betIncome ? 'Тоглолтын орлогын далбааг хасах' : 'Тоглолтын орлого болгон туг'}</button>}
                     {recoveryEditable && e.bank && (
                       <button type="button" role="switch" aria-checked={recovered}
                         aria-label="Боломж авах" className="expense-recover-action"
@@ -335,7 +311,6 @@ export function ExpenseList({
         </DialogContent>
       </Dialog>
 
-      {pendingBet && !readOnly && <FlagBetDialog key={pendingBet.id} expense={pendingBet} onClose={() => setBetExpenseId(null)} />}
 
       {pendingRefund && !readOnly && (
         <RefundDialog key={pendingRefund.id} expense={pendingRefund} currency={currency}
