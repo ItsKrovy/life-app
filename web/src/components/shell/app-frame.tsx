@@ -87,7 +87,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
       <Link to="/" className={cn("v2-nav-link", pathname === "/" && "active")} aria-current={pathname === "/" ? "page" : undefined}><Home size={20} /><span>Нүүр</span></Link>
       <Link to="/$module" params={{ module: "finance" }} className={cn("v2-nav-link", inFinance && "active")}><Wallet size={20} /><span>Санхүү</span></Link>
       <Link to="/$module" params={{ module: "notes" }} className={cn("v2-nav-link", currentModule === "notes" && "active")}><NotebookPen size={20} /><span>Тэмдэглэл</span></Link>
-      <Dialog open={mobileOpen} onOpenChange={setMobileOpen}><DialogTrigger asChild><button className="v2-nav-link"><LayoutGrid size={20} /><span>Бусад</span></button></DialogTrigger><DialogContent className="space-mobile-sheet"><DialogTitle>Таны хэсгүүд</DialogTitle><DialogDescription>Таны өдрийг бүрдүүлдэг бүх зүйл.</DialogDescription><SpaceNavigation onNavigate={() => setMobileOpen(false)} /></DialogContent></Dialog>
+      <Dialog open={mobileOpen} onOpenChange={setMobileOpen}><DialogTrigger asChild><button className="v2-nav-link" disabled={!interactive}><LayoutGrid size={20} /><span>Бусад</span></button></DialogTrigger><DialogContent className="space-mobile-sheet"><DialogTitle>Таны хэсгүүд</DialogTitle><DialogDescription>Таны өдрийг бүрдүүлдэг бүх зүйл.</DialogDescription><SpaceNavigation onNavigate={() => setMobileOpen(false)} /></DialogContent></Dialog>
     </nav>
     <SyncConflictDialog />
   </div>;

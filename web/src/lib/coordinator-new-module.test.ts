@@ -33,6 +33,13 @@ test("only new module namespaces can initialize a missing document", async () =>
     assert.equal(JSON.parse(requests[12].body!).pathname, "gaming/data.json");
     await readCoordinated("ai/data.json");
     assert.equal(JSON.parse(requests[14].body!).pathname, "ai/data.json");
+    await readCoordinated("electricity/data.json");
+    assert.match(requests[15].url, /pathname=electricity%2Fdata\.json$/);
+    const { pathname, expected, payload, deleted, source } = JSON.parse(requests[16].body!);
+    assert.deepEqual(
+      { pathname, expected, payload, deleted, source },
+      { pathname: "electricity/data.json", expected: null, payload: null, deleted: true, source: "system" },
+    );
   } finally {
     globalThis.fetch = originalFetch;
     if (oldUrl === undefined) delete process.env.COORDINATOR_URL; else process.env.COORDINATOR_URL = oldUrl;

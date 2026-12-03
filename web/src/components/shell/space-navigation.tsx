@@ -1,5 +1,5 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Home, Wallet, PiggyBank, ReceiptText, NotebookPen, Languages, Clapperboard, Timer, CloudSun, Gamepad2, Settings, Sparkles, type LucideIcon } from "lucide-react";
+import { Home, Wallet, PiggyBank, ReceiptText, NotebookPen, Languages, Clapperboard, Timer, CloudSun, Gamepad2, Settings, Sparkles, Zap, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export const spaceGroupLabels = { finance: "Санхүү", personal: "Хувийн", utilities: "Хэрэгслүүд" } as const;
@@ -15,6 +15,7 @@ export const spaceDestinations: { id: string; title: string; description: string
   { id: "fasting", title: "Мацаг", description: "Мацгийн хугацаа, зорилго, түүх", group: "personal", icon: Timer },
   { id: "ai", title: "AI", description: "Хадгаламжийн санал, санхүүгийн тойм", group: "utilities", icon: Sparkles },
   { id: "status", title: "Хэрэгслүүд", description: "Цаг агаар, халаагуурын хуваарь", group: "utilities", icon: CloudSun },
+  { id: "electricity", title: "Цахилгааны хэрэглээ", description: "Тоолуурын заалт, өдрийн дундаж, сарын хэрэглээ", group: "utilities", icon: Zap },
   { id: "gaming", title: "Тоглоом", description: "Rise of Kingdoms-ийн жанжин, хэрэгсэл, хурдасгуур", group: "utilities", icon: Gamepad2 },
 ];
 

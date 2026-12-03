@@ -128,6 +128,47 @@ it("denies unauthenticated HTTP access before reading documents", async () => {
   expect([401, 503]).toContain(response.status);
 });
 
+it("initializes the electricity document and retries delivery of the committed reading", async () => {
+  const pathname = "electricity/data.json";
+  const s = env.DOCUMENTS.getByName(pathname);
+  await runInDurableObject(s, instance => {
+    Object.assign(instance, { env: { ...env, STORAGE_MODE: "live" } });
+  });
+  const effect = vi.spyOn(Providers.prototype, "effect").mockResolvedValue(undefined);
+  const auth = { authorization: `Bearer ${env.COORDINATOR_SECRET}` };
+  const read = async () => {
+    const response = await exports.default.fetch(`https://coordinator.test/document?pathname=${encodeURIComponent(pathname)}`, { headers: auth });
+    expect(response.status).toBe(200);
+    return (await response.json<{ snapshot: Snapshot | null }>()).snapshot;
+  };
+  const post = async (input: Commit) => {
+    const response = await exports.default.fetch("https://coordinator.test/commit", {
+      method: "POST", headers: auth, body: JSON.stringify(input),
+    });
+    expect(response.status).toBe(200);
+    return (await response.json<{ snapshot: Snapshot }>()).snapshot;
+  };
+
+  expect(await read()).toBeNull();
+  const initial = await post({ ...request(null, null), pathname, deleted: true, source: "system" });
+  await due(s);
+  effect.mockClear();
+
+  const input = { ...request(initial, { updatedAt: initial.updatedAt, data: {
+    version: 1, updatedAt: initial.updatedAt,
+    series: [{ id: "household", readings: [{ id: "baseline", date: "2026-09-26", kwh: 123.4 }] }],
+  } }), pathname, source: "ui" as const };
+  effect.mockRejectedValueOnce(new Error("Pusher unavailable"));
+  const accepted = await post(input);
+  expect(await read()).toEqual(accepted);
+  await due(s);
+  expect((await s.status()).pending.map(job => job.provider)).toContain("effects");
+  expect(await post(input)).toEqual(accepted);
+  await due(s);
+  expect(effect.mock.calls.map(([snapshot]) => snapshot.operationId)).toEqual([input.operationId, input.operationId]);
+  expect((await s.status()).pending).toEqual([]);
+});
+
 it("rejects ordinary commits during bootstrap without writing providers", async () => {
   const s = stub();
   await expect(Promise.resolve(s.commit({ ...request(), source: "ui" }))).rejects.toThrow("bootstrap_only");
