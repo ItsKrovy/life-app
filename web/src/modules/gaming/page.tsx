@@ -61,16 +61,16 @@ function StartDialog() {
 
 function ConfirmAction({ commander, remove = false }: { commander: Commander; remove?: boolean }) {
   const queued = commander.startedAt === null;
-  const action = remove ? (queued ? "Дарааллаас хасах" : "Командыг устгах") : "Хамгийн их гэж тэмдэглэ";
+  const action = remove ? (queued ? "Дарааллаас хасах" : "Устгах") : "Дууссан";
   return <Dialog>
     <DialogTrigger asChild>{remove
       ? <Button size={queued ? "icon" : "default"} variant="ghost" title={action}
-          aria-label={`Хасах ${commander.name}${queued ? " дарааллаас" : ""}`}><Trash2 />{!queued && "Хасах"}</Button>
+          aria-label={queued ? `Хасах ${commander.name} дарааллаас` : `${action} ${commander.name}`}><Trash2 />{!queued && action}</Button>
       : <Button variant="outline"><Check />{action}</Button>}
     </DialogTrigger>
     <DialogContent>
       <DialogHeader>
-        <DialogTitle>{remove ? `Хасах ${commander.name}?` : `Макс ${commander.name}?`}</DialogTitle>
+        <DialogTitle>{remove ? `${action} · ${commander.name}?` : `${commander.name} · Дууссан?`}</DialogTitle>
         <DialogDescription>{remove
           ? (queued ? "Энэ нь дараалсан командлагч болон тэдний тэмдэглэлийг устгадаг." : "Энэ нь хөрөнгө оруулалт болон түүний тэмдэгтийг дээд хэмжээгээр бүртгэхгүйгээр устгадаг.")
           : "Дөрвөн ур чадварыг 5-р түвшинд бүртгэж, жанжныг хөгжүүлсэн түүх рүү шилжүүлнэ."}</DialogDescription>
@@ -90,7 +90,7 @@ function localDateTime(timestamp: number) {
 
 function EditStartDateButton({ commander, onEdit }: { commander: Commander; onEdit: (commander: Commander) => void }) {
   return <Button id={`edit-start-date-${commander.id}`} variant="outline" onClick={() => onEdit(commander)}>
-    <CalendarDays />Хэвлэх эхлэлийн өдөр
+    <CalendarDays />Огноо өөрчлөх
   </Button>;
 }
 
@@ -120,7 +120,7 @@ function EditStartDate({ commander, onClose }: { commander: Commander; onClose: 
       trigger?.focus();
     }}>
       <DialogHeader>
-        <DialogTitle>Эдгээрийн эхлэлийн өдрийг засварлах {commander.name}</DialogTitle>
+        <DialogTitle>Огноо өөрчлөх · {commander.name}</DialogTitle>
         <DialogDescription>Энэ төхөөрөмжийн орон нутгийн өдөр, цагийг ашиглан хөрөнгө оруулалт эхлүүлсэн цагийг тохируулах.</DialogDescription>
       </DialogHeader>
       <form onSubmit={submit} noValidate className="space-y-4">
@@ -307,7 +307,7 @@ function CommanderPlanner() {
           <CommanderSkills commander={c} />
           <CommanderNote commander={c} />
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" onClick={() => pauseCommander(c.id)}><Pause />Зуух</Button>
+            <Button variant="outline" onClick={() => pauseCommander(c.id)}><Pause />Түр завсарлах</Button>
             <ConfirmAction commander={c} />
             <EditStartDateButton commander={c} onEdit={setEditingCommander} />
             <ConfirmAction commander={c} remove />

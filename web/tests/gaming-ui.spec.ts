@@ -339,8 +339,8 @@ test("legendary commander skills track gold heads through expertise and sync acr
   await expect.poll(() => state.cloud?.commanders[0].skillLevels).toEqual([5, 5, 5, 5]);
   expect(state.cloud?.commanders[0]).toMatchObject({ note: "Keep this plan.", maxedAt: null });
 
-  await page.getByRole("button", { name: "Хамгийн их гэж тэмдэглэ", exact: true }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Хамгийн их гэж тэмдэглэ", exact: true }).click();
+  await page.getByRole("button", { name: "Дууссан", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Дууссан", exact: true }).click();
   const completed = page.locator("details").filter({ has: page.locator("summary", { hasText: "Alexander the Great" }) });
   await completed.locator("summary").click();
   await expect(totals).toHaveText(["690", "0"]);
@@ -369,8 +369,8 @@ test("plan, reorder, time and annotate commander investments on one page", async
   await expect(page.getByLabel("Үүнд тэмдэглэл Sun Tzu")).toHaveValue("Save sculptures for the last skill.");
   expect(state.saves).toBe(beforeReload);
   await page.clock.setFixedTime(new Date("2026-11-13T11:00:00Z"));
-  await page.getByRole("button", { name: "Хамгийн их гэж тэмдэглэ" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Хамгийн их гэж тэмдэглэ" }).click();
+  await page.getByRole("button", { name: "Дууссан" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Дууссан" }).click();
   const completed = page.locator("details").filter({ has: page.locator("summary", { hasText: "Sun Tzu" }) });
   await expect(completed.locator("summary")).toContainText("3d 2h");
   await completed.locator("summary").click();
@@ -402,12 +402,12 @@ test("remove an accidental active commander without starting or changing queued 
   });
   await page.clock.setFixedTime(new Date("2026-11-12T09:00:00Z"));
   await page.goto("/gaming");
-  await page.getByRole("button", { name: "Хасах Sun Tzu", exact: true }).click();
+  await page.getByRole("button", { name: "Устгах Sun Tzu", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Цуцлах", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Sun Tzu", exact: true })).toBeVisible();
   expect(state.saves).toBe(0);
-  await page.getByRole("button", { name: "Хасах Sun Tzu", exact: true }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Командыг устгах", exact: true }).click();
+  await page.getByRole("button", { name: "Устгах Sun Tzu", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Устгах", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Sun Tzu", exact: true })).toHaveCount(0);
   await expect.poll(() => state.cloud?.commanders.map(c => c.id)).toEqual(["queued"]);
   expect(state.cloud?.commanders[0]).toMatchObject({ name: "Joan of Arc", note: "Keep this plan.", startedAt: null });
@@ -435,8 +435,8 @@ test("correct active and completed start dates while preserving valid investment
   await page.setViewportSize({ width: 320, height: 900 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.screenshot({ path: "/tmp/agent-browser/gaming-active-mobile.png", fullPage: true });
-  await active.getByRole("button", { name: "Хэвлэх эхлэлийн өдөр", exact: true }).click();
-  const editor = page.getByRole("dialog", { name: "Засах start date for Sun Tzu" });
+  await active.getByRole("button", { name: "Огноо өөрчлөх", exact: true }).click();
+  const editor = page.getByRole("dialog", { name: "Огноо өөрчлөх · Sun Tzu" });
   await expect(editor.getByLabel("Эхлэх огноо", { exact: true })).toHaveValue("2026-11-10T16:59");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.screenshot({ path: "/tmp/agent-browser/gaming-start-date-mobile.png", fullPage: true });
@@ -444,7 +444,7 @@ test("correct active and completed start dates while preserving valid investment
   await expect(editor).toHaveCount(0);
   expect(state.cloud?.commanders[0].startedAt).toBe(originalStart);
   expect(state.saves).toBe(0);
-  await active.getByRole("button", { name: "Хэвлэх эхлэлийн өдөр", exact: true }).click();
+  await active.getByRole("button", { name: "Огноо өөрчлөх", exact: true }).click();
   await editor.getByLabel("Эхлэх огноо", { exact: true }).fill("");
   await editor.getByRole("button", { name: "Өөрчлөлт хадгалах", exact: true }).click();
   await expect(editor.getByRole("alert")).toHaveText("Enter a valid start date.");
@@ -453,11 +453,11 @@ test("correct active and completed start dates while preserving valid investment
   await expect(active).toContainText("2d");
   expect(state.cloud?.commanders[0].startedAt).toBe(originalStart);
   expect(state.saves).toBe(0);
-  await active.getByRole("button", { name: "Хэвлэх эхлэлийн өдөр", exact: true }).click();
+  await active.getByRole("button", { name: "Огноо өөрчлөх", exact: true }).click();
   await editor.getByLabel("Эхлэх огноо", { exact: true }).fill("2026-11-13T17:00");
   await editor.getByRole("button", { name: "Өөрчлөлт хадгалах", exact: true }).click();
   await expect(editor).toBeVisible();
-  await expect(editor.getByRole("alert")).toHaveText("Эхлэх огноо cannot be in the future.");
+  await expect(editor.getByRole("alert")).toHaveText("Start date cannot be in the future.");
   expect(state.cloud?.commanders[0].startedAt).toBe(originalStart);
   await editor.getByLabel("Эхлэх огноо", { exact: true }).fill("2026-11-09T17:00");
   await editor.getByRole("button", { name: "Өөрчлөлт хадгалах", exact: true }).click();
@@ -469,25 +469,25 @@ test("correct active and completed start dates while preserving valid investment
   await page.reload();
   await expect(active).toContainText("3d");
   expect(state.saves).toBe(afterEdit);
-  await active.getByRole("button", { name: "Хамгийн их гэж тэмдэглэ", exact: true }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Хамгийн их гэж тэмдэглэ", exact: true }).click();
+  await active.getByRole("button", { name: "Дууссан", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Дууссан", exact: true }).click();
   const completed = page.locator("details").filter({ has: page.locator("summary", { hasText: "Sun Tzu" }) });
   await completed.locator("summary").click();
   await expect(completed.locator("summary")).toContainText("3d");
   const queued = page.getByRole("listitem").filter({ hasText: "Joan of Arc" });
   await expect(queued).toContainText("Est. макс Nov 15, 2026");
-  await completed.getByRole("button", { name: "Хэвлэх эхлэлийн өдөр", exact: true }).click();
+  await completed.getByRole("button", { name: "Огноо өөрчлөх", exact: true }).click();
   await editor.getByLabel("Эхлэх огноо", { exact: true }).fill("2026-11-11T17:00");
   await editor.getByRole("button", { name: "Өөрчлөлт хадгалах", exact: true }).click();
   await expect(completed.locator("summary")).toContainText("1d");
   await expect(queued).toContainText("Est. макс Nov 13, 2026");
   await expect.poll(() => state.cloud?.commanders[0].startedAt).toBe(Date.parse("2026-11-11T09:00:00Z"));
   await page.clock.setFixedTime(new Date("2026-11-14T09:00:00Z"));
-  await completed.getByRole("button", { name: "Хэвлэх эхлэлийн өдөр", exact: true }).click();
+  await completed.getByRole("button", { name: "Огноо өөрчлөх", exact: true }).click();
   await editor.getByLabel("Эхлэх огноо", { exact: true }).fill("2026-11-13T17:00");
   await editor.getByRole("button", { name: "Өөрчлөлт хадгалах", exact: true }).click();
   await expect(editor).toBeVisible();
-  await expect(editor.getByRole("alert")).toHaveText("Эхлэх огноо cannot be after the maxed date.");
+  await expect(editor.getByRole("alert")).toHaveText("Start date cannot be after the maxed date.");
   expect(state.cloud?.commanders[0].startedAt).toBe(Date.parse("2026-11-11T09:00:00Z"));
   await editor.getByRole("button", { name: "Цуцлах", exact: true }).click();
 });
@@ -500,8 +500,8 @@ test("date editor preserves remote corrections and keeps an edited draft during 
   });
   await page.clock.setFixedTime(new Date("2026-11-12T09:00:00Z"));
   await page.goto("/gaming");
-  await page.getByRole("button", { name: "Хэвлэх эхлэлийн өдөр", exact: true }).click();
-  const editor = page.getByRole("dialog", { name: "Засах start date for Sun Tzu" });
+  await page.getByRole("button", { name: "Огноо өөрчлөх", exact: true }).click();
+  const editor = page.getByRole("dialog", { name: "Огноо өөрчлөх · Sun Tzu" });
   const correctedStart = Date.parse("2026-11-09T09:00:12.345Z");
   state.cloud = { ...state.cloud!, updatedAt: "2026-11-12T08:00:00Z", commanders: [
     { ...state.cloud!.commanders[0], startedAt: correctedStart, note: "Corrected on another device." },
@@ -513,7 +513,7 @@ test("date editor preserves remote corrections and keeps an edited draft during 
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("life:gaming-v1")!).commanders[0].startedAt)).toBe(correctedStart);
   expect(state.saves).toBe(0);
 
-  await page.getByRole("button", { name: "Хэвлэх эхлэлийн өдөр", exact: true }).click();
+  await page.getByRole("button", { name: "Огноо өөрчлөх", exact: true }).click();
   await expect(editor.getByLabel("Эхлэх огноо", { exact: true })).toHaveValue("2026-11-09T17:00");
   await editor.getByLabel("Эхлэх огноо", { exact: true }).fill("2026-11-08T17:00");
   state.cloud = { ...state.cloud!, updatedAt: "2026-11-12T08:30:00Z", commanders: [
@@ -541,7 +541,7 @@ test("pause, switch and resume preserve invested time while excluding paused day
   const active = page.locator("article");
   await expect(active).toContainText("Sun Tzu");
   await expect(active).toContainText("2d");
-  await active.getByRole("button", { name: "Зуух", exact: true }).click();
+  await active.getByRole("button", { name: "Түр завсарлах", exact: true }).click();
   const paused = page.getByRole("list", { name: "Саарсан хөрөнгө оруулалт", exact: true });
   const pausedSun = paused.locator("details").filter({ has: page.locator("summary", { hasText: "Sun Tzu" }) });
   await expect(pausedSun.locator("summary")).toContainText("2d");
@@ -552,7 +552,7 @@ test("pause, switch and resume preserve invested time while excluding paused day
   await page.clock.setFixedTime(new Date("2026-11-13T09:00:00Z"));
   await page.reload();
   await expect(pausedSun.locator("summary")).toContainText("2d");
-  await expect(page.getByRole("button", { name: "Зуух", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Түр завсарлах", exact: true })).toHaveCount(0);
   expect(state.saves).toBe(afterPause);
 
   const queuedJoan = page.getByRole("listitem").filter({ hasText: "Joan of Arc" });
@@ -584,8 +584,8 @@ test("pause, switch and resume preserve invested time while excluding paused day
   await expect(active).toContainText("Sun Tzu");
   await expect(active).toContainText("3d");
   expect(state.saves).toBe(afterSwitch);
-  await active.getByRole("button", { name: "Хамгийн их гэж тэмдэглэ", exact: true }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Хамгийн их гэж тэмдэглэ", exact: true }).click();
+  await active.getByRole("button", { name: "Дууссан", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Дууссан", exact: true }).click();
   const maxed = page.getByRole("heading", { name: "Бүрэн хөгжүүлсэн жанжид", exact: true }).locator("..").locator("..");
   await expect(maxed).toContainText("Макс хүртэлх дундаж цаг · 3d");
   await expect(maxed.locator("summary").filter({ hasText: "Sun Tzu" })).toContainText("3d");
@@ -715,8 +715,8 @@ test("an open start-date draft survives a remote switch and returns focus to the
   });
   await page.clock.setFixedTime(new Date("2026-11-12T09:00:00Z"));
   await page.goto("/gaming");
-  await page.locator("article").getByRole("button", { name: "Хэвлэх эхлэлийн өдөр", exact: true }).click();
-  const editor = page.getByRole("dialog", { name: "Засах start date for Sun Tzu" });
+  await page.locator("article").getByRole("button", { name: "Огноо өөрчлөх", exact: true }).click();
+  const editor = page.getByRole("dialog", { name: "Огноо өөрчлөх · Sun Tzu" });
   const date = editor.getByLabel("Эхлэх огноо", { exact: true });
   await date.fill("2026-11-09T17:00");
   await expect(date).toHaveAttribute("max", "2026-11-12T17:00");
@@ -735,7 +735,7 @@ test("an open start-date draft survives a remote switch and returns focus to the
   await expect(editor).toHaveCount(0);
   const pausedSun = page.getByRole("list", { name: "Саарсан хөрөнгө оруулалт", exact: true }).locator("details")
     .filter({ has: page.locator("summary", { hasText: "Sun Tzu" }) });
-  await expect(pausedSun.getByRole("button", { name: "Хэвлэх эхлэлийн өдөр", exact: true })).toBeFocused();
+  await expect(pausedSun.getByRole("button", { name: "Огноо өөрчлөх", exact: true })).toBeFocused();
   await expect(pausedSun.getByLabel("Үүнд тэмдэглэл Sun Tzu")).toHaveValue("Updated while paused on another device.");
   await expect(page.locator("article")).toContainText("Joan of Arc");
   await expect.poll(() => state.cloud?.commanders.find(c => c.id === "sun")?.startedAt).toBe(Date.parse("2026-11-09T09:00:00Z"));
