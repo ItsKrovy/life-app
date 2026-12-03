@@ -26,7 +26,6 @@ import androidx.compose.material.icons.outlined.TrackChanges
 import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
@@ -51,7 +50,6 @@ import life.android.data.Copy
 import life.android.data.ForeseeDay
 import life.android.data.MobileSnapshot
 import life.android.data.Money
-import life.android.data.PrefsStore
 import life.android.data.SpendSnapshot
 import life.android.data.SteamWishlist
 import life.android.data.steamPriceInMnt
@@ -92,7 +90,6 @@ fun SpendScreen(
     emailHasRequest: Boolean = false,
     onEmailOverview: () -> Unit = {},
     baseUrl: String,
-    pausePrefs: PrefsStore,
     openSteamWishlist: Boolean = false,
     onWishlistOpened: () -> Unit = {},
 ) {
@@ -100,9 +97,6 @@ fun SpendScreen(
     val currency = snapshot.currency
     val colors = lifeColors
     var pane by rememberSaveable { mutableStateOf("overview") }
-    var pauseOpen by rememberSaveable { mutableStateOf(false) }
-    var quietBetting by rememberSaveable { mutableStateOf(pausePrefs.quietBetting) }
-    if (pauseOpen) BetPauseDialog(pausePrefs, baseUrl, onDismiss = { pauseOpen = false }, onQuietChanged = { quietBetting = it })
     LaunchedEffect(openSteamWishlist) {
         if (openSteamWishlist) {
             pane = "wishlist"
@@ -123,12 +117,6 @@ fun SpendScreen(
                     Text("Өдрийн дундаж зарлага", color = colors.text, fontSize = 28.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp)
                 }
                 TextButton(onClick = onOpenActivity) { Text("Гүйлгээ", color = colors.accent) }
-            }
-
-            OutlinedButton(onClick = { pauseOpen = true }, modifier = Modifier.fillMaxWidth()) {
-                Icon(Icons.Outlined.PauseCircle, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text("Бооцоо тавимаар байна")
             }
 
             if (spend.pauseSavingsAmount > 0) {
@@ -163,17 +151,6 @@ fun SpendScreen(
                         }
                     }
                     life.android.ui.components.BillsCard(spend.billAdvice, snapshot.bills?.fxStatus)
-                    spend.betting?.takeIf { !quietBetting && it.bets.isNotEmpty() }?.let { bets ->
-                        LifeCard {
-                            Eyebrow("БООЦОО · БҮХ ХУГАЦАА")
-                            MoneyText("${if (bets.net > 0) "+" else ""}${Money.format(bets.net, currency)}", size = 24.sp)
-                            Muted("Хожсон ${bets.wins} · Хожигдсон ${bets.lossesCount} · Хожлын хувь ${bets.winRate?.let { "${kotlin.math.round(it)}%" } ?: "—"}")
-                            Muted("Ялалтаас олсон ашиг ${Money.format(bets.profit, currency)} · алдсан хувьцаа ${Money.format(bets.losses, currency)}")
-                            Muted("Тоглогдох ${Money.format(bets.staked, currency)} · Эрсдэлтэй ${Money.format(bets.atRisk, currency)}")
-                            Muted("Бодлогын өгөөж ${Money.format(bets.expectedReturns, currency)} · хувьцааг багтаасан · дансанд нэмээгүй")
-                            if (bets.pending.isNotEmpty()) Muted("${bets.pending.size} тэмдэглэгдсэн бооцоо нь үр дүнг шаарддаг. Ялагдсан эсвэл ялагдсан гэж тэмдэглэхийн тулд вэб дээр зарцуулалтыг нээнэ.")
-                        }
-                    }
                     SurvivalBlock(spend, currency)
                     comparison?.let { BalanceComparisonCard(it, currency) }
 

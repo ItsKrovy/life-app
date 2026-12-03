@@ -31,7 +31,6 @@ import { BillSpendCard } from "@/modules/subscriptions/spend-card";
 import { ForeseeSlider } from "../components/ForeseeSlider";
 import { FinanceOverviewLink } from "@/modules/ai/finance-overview-link";
 import { AddExpenseDialog } from "../components/AddExpenseDialog";
-import { BetPauseLink } from "./pause";
 import { pauseSavingsBillAdvice, pendingPauseSavings } from "../lib/pause-savings";
 import { LoanCard } from "../components/LoanCard";
 import { OverviewCard, type OverviewMetric } from "../components/OverviewCard";
@@ -371,7 +370,6 @@ export function DashboardPage() {
           </p>
         </div>
         <div className="page-header-actions">
-          <BetPauseLink />
           <FinanceOverviewLink />
           <SpendToggles compact />
           <RefreshBalanceButton />

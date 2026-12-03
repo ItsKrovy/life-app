@@ -34,6 +34,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -65,6 +66,7 @@ import life.android.ui.LifeViewModel
 import life.android.ui.components.Eyebrow
 import life.android.ui.components.LifeCard
 import life.android.ui.components.Muted
+import life.android.ui.spend.BetPauseDialog
 import life.android.ui.theme.lifeColors
 import life.android.update.AppUpdates
 import life.android.update.UpdateStatus
@@ -77,6 +79,8 @@ fun SettingsScreen(
 ) {
     val colors = lifeColors
     val prefs = vm.prefs
+    var pauseOpen by rememberSaveable { mutableStateOf(false) }
+    if (pauseOpen) BetPauseDialog(prefs, prefs.baseUrl, onDismiss = { pauseOpen = false })
     val context = LocalContext.current
     var url by rememberSaveable(prefs.baseUrl) { mutableStateOf(prefs.baseUrl) }
     var notifs by rememberSaveable { mutableStateOf(prefs.notificationsEnabled) }
@@ -377,6 +381,9 @@ fun SettingsScreen(
             Muted("Life-ийн Android апп. Үндсэн валют ₮.")
             if (vm.updates.enabled) AppUpdateControls(vm.updates)
             snapshot?.spend?.archives?.size?.let { Muted("Сервер дээр ${it} архивчилсан цикл${if (it == 1) "" else "s"}") }
+        }
+        TextButton(onClick = { pauseOpen = true }) {
+            Text("Бооцоо тавимаар байна", color = colors.muted)
         }
         Spacer(Modifier.height(28.dp))
     }

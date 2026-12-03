@@ -14,7 +14,6 @@ type PausePreferences = { action: PauseAction; contact: string; quiet: boolean }
 const defaults: PausePreferences = { action: "walk", contact: "", quiet: false };
 const settingsKey = "life:bet-pause-settings-v1";
 const checkInsKey = "life:bet-pause-check-ins-v1";
-const changeEvent = "life:bet-pause-settings";
 const twoWeeks = 14 * 24 * 60 * 60 * 1000;
 
 export function pauseContact(value: string): string {
@@ -37,23 +36,10 @@ export function loadPausePreferences(): PausePreferences {
 export function savePausePreferences(preferences: PausePreferences) {
   try {
     localStorage.setItem(settingsKey, JSON.stringify(preferences));
-    window.dispatchEvent(new Event(changeEvent));
   } catch {
     // The current session still uses the selected action.
   }
 }
-
-export function subscribePausePreferences(notify: () => void) {
-  window.addEventListener(changeEvent, notify);
-  window.addEventListener("storage", notify);
-  return () => {
-    window.removeEventListener(changeEvent, notify);
-    window.removeEventListener("storage", notify);
-  };
-}
-
-export function quietBetting() { return loadPausePreferences().quiet; }
-export function serverQuietBetting() { return false; }
 
 export function loadPauseCheckIns(now = Date.now()): PauseCheckIn[] {
   try {

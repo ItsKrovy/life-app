@@ -24,7 +24,7 @@ test("the quiet pause can finish and save an optional check-in offline", async (
   const heading = page.getByRole("heading", { name: "Түр завсарлая" });
   const timer = page.getByRole("timer");
   await expect(heading).toBeVisible();
-  await expect(page.getByRole("button", { name: "Гарах", exact: true })).toBeEnabled();
+  await expect(page.getByRole("link", { name: "Зарлагын тойм", exact: true })).toBeEnabled();
   await expect(timer).toBeVisible();
   await expect(page.getByRole("button", { name: "Үргэлжлүүлэх", exact: true })).toBeEnabled();
   await expect(page.getByText("Энэ бооцоо хожсон уу?")).toHaveCount(0);
