@@ -1,0 +1,13 @@
+# Configure ref protection to require code-owner approval on these paths.
+/.github/ @ItsKrovy
+/security-v2/ @ItsKrovy
+/shared/ @ItsKrovy
+/mobile/ @ItsKrovy
+/web/src/lib/auth* @ItsKrovy
+/web/src/lib/session* @ItsKrovy
+/web/src/routes/api/ @ItsKrovy
+/web/src/lib/db/ @ItsKrovy
+/web/package*.json @ItsKrovy
+/storage-coordinator/ @ItsKrovy
+/desktop-v2/ @ItsKrovy
+/desktop/ @ItsKrovy

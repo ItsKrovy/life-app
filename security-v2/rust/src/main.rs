@@ -68,6 +68,18 @@ fn exchange() -> Result<(), Box<dyn std::error::Error>> {
             )?;
             URL_SAFE_NO_PAD.encode(finish.message.serialize())
         }
+        "login-production" => {
+            let key = Zeroizing::new(URL_SAFE_NO_PAD.decode(input.as_bytes())?);
+            let started = life_security_pake::start(&key).map_err(|_| "Native start rejected")?;
+            let (wire, state) = started
+                .split_once('\n')
+                .ok_or("Missing native OPAQUE state")?;
+            writeln!(output, "{wire}")?;
+            output.flush()?;
+            let response = lines.next().transpose()?.ok_or("Missing server response")?;
+            life_security_pake::finish_production(&key, state.as_bytes(), response.as_bytes())
+                .map_err(|_| "Native finish rejected")?
+        }
         _ => return Err("Unknown operation".into()),
     };
     writeln!(output, "{final_message}")?;

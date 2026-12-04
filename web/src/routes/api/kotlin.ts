@@ -189,12 +189,12 @@ export const Route = createFileRoute("/api/kotlin")({
         }
         try {
           const now = nowInTimeZone(requestTimeZone(request));
-          const ingested = await ingestIncomingSms(body, now, "balance-refresh");
+          const source = new URL(request.url).searchParams.get("module") === "sms-relay" &&
+            authPilotEnabled() && request.headers.has("authorization") ? "relay" : "balance-refresh";
+          const ingested = await ingestIncomingSms(body, now, source);
           return json(ingested.json, ingested.status);
-        } catch (error) {
-          const message =
-            error instanceof Error ? error.message : "SMS-г хэрэгжүүлэхгүй байна";
-          return json({ error: message }, 500);
+        } catch {
+          return json({ error: "SMS-г хэрэгжүүлэхгүй байна" }, 500);
         }
       },
     },

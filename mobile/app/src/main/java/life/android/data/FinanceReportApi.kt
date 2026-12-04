@@ -1,6 +1,7 @@
 package life.android.data
 
 import kotlinx.serialization.Serializable
+import life.android.security.withDeviceAuthorization
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -33,7 +34,7 @@ class FinanceReportApi(
             }
             val request = Request.Builder()
                 .url(baseUrl.trimEnd('/') + if (reportId == null) "/api/reports/request" else "/api/reports/retry")
-                .header("x-mobile-secret", secret)
+                .withDeviceAuthorization(secret)
                 .post(payload.toString().toRequestBody("application/json".toMediaType()))
                 .build()
             client.newCall(request).execute().use { response ->

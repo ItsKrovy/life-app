@@ -1,0 +1,79 @@
+import { createServer } from "node:https";
+import { lstat, readFile } from "node:fs/promises";
+import { ready } from "@serenity-kit/opaque";
+import { AuthAuthority } from "../authority/auth.ts";
+import { authorityHandler } from "../authority/http.ts";
+import { GoogleOwnerProof } from "../owner.ts";
+import { configuration, connect, httpsOrigin, portalAssets } from "./runtime.ts";
+
+async function privateFile(path: string | undefined) {
+  if (!path) throw new Error("Missing private issuer file");
+  const info = await lstat(path);
+  if (!info.isFile() || (info.mode & 0o077) !== 0) throw new Error("Issuer private files must be owner-only");
+  return readFile(path, "utf8");
+}
+
+async function main() {
+  const config = configuration();
+  const origin = httpsOrigin(process.env.LIFE_ISSUER_ORIGIN ?? "");
+  const hub = httpsOrigin(process.env.LIFE_ISSUER_WEB_ORIGIN ?? "");
+  const audience = process.env.LIFE_ISSUER_GOOGLE_CLIENT_ID?.trim();
+  if (!audience || !/^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/u.test(audience)) throw new Error("Invalid Google audience");
+  const port = Number(process.env.LIFE_ISSUER_PORT ?? (origin.port || "443"));
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("Invalid issuer port");
+  const [state, key, cert, assets] = await Promise.all([
+    privateFile(process.env.LIFE_ISSUER_STATE_FILE),
+    privateFile(process.env.LIFE_ISSUER_TLS_KEY_FILE),
+    readFile(process.env.LIFE_ISSUER_TLS_CERT_FILE ?? "", "utf8"),
+    portalAssets(),
+    ready,
+  ]);
+  const { setup, stateKey } = JSON.parse(state);
+  if (typeof setup !== "string" || !/^[A-Za-z0-9_-]{171}$/u.test(setup)
+    || typeof stateKey !== "string" || !/^[0-9a-f]{64}$/u.test(stateKey)) throw new Error("Invalid issuer state");
+  const sql = await connect(config);
+  try {
+    const [valid] = await sql`select exists (
+      select 1 from life_auth.deployment d cross join life_auth.account a
+      where d.singleton and a.singleton and d.id=${config.authority} and a.recovery_digest is not null
+    ) as ready`;
+    if (!valid?.ready) throw new Error("Authority database identity does not match");
+    const auth = new AuthAuthority(sql, setup, Buffer.from(stateKey, "hex"),
+      { audience, proof: new GoogleOwnerProof(audience) }, "production");
+    const service = createServer({ cert, key, minVersion: "TLSv1.2", requestTimeout: 10_000, headersTimeout: 10_000 },
+      authorityHandler(auth, [origin.origin, hub.origin], assets, true));
+    service.maxHeadersCount = 48;
+    const counts = new Map<number, number>();
+    let timer: ReturnType<typeof setInterval> | undefined;
+    if (process.env.LIFE_ISSUER_DIAGNOSTICS === "1") {
+      service.on("request", (_request, response) => {
+        response.once("finish", () => {
+          const status = response.statusCode;
+          counts.set(status, (counts.get(status) ?? 0) + 1);
+        });
+      });
+      timer = setInterval(() => {
+        if (counts.size) console.log(JSON.stringify({ issuerStatusCounts: Object.fromEntries(counts) }));
+        counts.clear();
+      }, 60_000).unref();
+    }
+    await new Promise<void>((resolve, reject) => {
+      service.once("error", reject);
+      service.listen(port, process.env.LIFE_ISSUER_BIND ?? "127.0.0.1", resolve);
+    });
+    console.log("Life HTTPS authorization issuer is listening");
+    await new Promise<void>(resolve => {
+      process.once("SIGTERM", resolve);
+      process.once("SIGINT", resolve);
+    });
+    await new Promise<void>(resolve => service.close(() => resolve()));
+    clearInterval(timer);
+  } finally {
+    await sql.end({ timeout: 5 });
+  }
+}
+
+main().catch(() => {
+  console.error("Issuer startup failed. Check the HTTPS, private state, database and authority settings.");
+  process.exitCode = 1;
+});

@@ -1,22 +1,11 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { StageError, type Platform, type SessionTokens, type StagingAuth } from "./auth.ts";
-import { stagingMarker } from "./profile.ts";
+import { AuthError, type Platform, type SessionTokens, type AuthAuthority } from "./auth.ts";
 
-const accessCookie = "__Host-life-staging-access";
-const refreshCookie = "__Host-life-staging-refresh";
-const bad = () => new StageError(400, "invalid_request");
+const bad = () => new AuthError(400, "invalid_request");
 
 function cookie(request: IncomingMessage, name: string) {
   const pair = request.headers.cookie?.split(";").map(value => value.trim()).find(value => value.startsWith(name + "="));
   return pair?.slice(name.length + 1) ?? "";
-}
-
-function cookies(response: ServerResponse, session?: SessionTokens) {
-  const suffix = "; Path=/; HttpOnly; Secure; SameSite=Strict";
-  response.setHeader("Set-Cookie", [
-    `${accessCookie}=${session?.access ?? ""}; Max-Age=${session ? 900 : 0}${suffix}`,
-    `${refreshCookie}=${session?.refresh ?? ""}; Max-Age=${session ? 604800 : 0}${suffix}`,
-  ]);
 }
 
 async function fields(request: IncomingMessage) {
@@ -27,7 +16,7 @@ async function fields(request: IncomingMessage) {
     bytes += chunk.length;
     if (bytes > 8192) {
       request.resume();
-      throw new StageError(413, "request_too_large");
+      throw new AuthError(413, "request_too_large");
     }
     chunks.push(chunk);
   }
@@ -61,13 +50,27 @@ function json(response: ServerResponse, status: number, body: unknown) {
 
 export type Assets = Readonly<Record<string, { contentType: string; content: string }>>;
 
-export function stagingHandler(auth: StagingAuth, port: number, assets: Assets = {}) {
-  const hosts = new Set([`localhost:${port}`, `127.0.0.1:${port}`]);
+export function stagingHandler(auth: AuthAuthority, port: number, assets: Assets = {}) {
+  return authorityHandler(auth, [`http://localhost:${port}`, `http://127.0.0.1:${port}`], assets);
+}
+
+export function authorityHandler(auth: AuthAuthority, origins: readonly string[], assets: Assets = {}, production = false) {
+  const hosts = new Map(origins.map(origin => [new URL(origin).host, origin]));
+  const accessCookie = production ? "__Host-life-v2-access" : "__Host-life-staging-access";
+  const refreshCookie = production ? "__Host-life-v2-refresh" : "__Host-life-staging-refresh";
+  function cookies(response: ServerResponse, session?: SessionTokens) {
+    const suffix = "; Path=/; HttpOnly; Secure; SameSite=Strict";
+    response.setHeader("Set-Cookie", [
+      `${accessCookie}=${session?.access ?? ""}; Max-Age=${session ? 900 : 0}${suffix}`,
+      `${refreshCookie}=${session?.refresh ?? ""}; Max-Age=${session ? 604800 : 0}${suffix}`,
+    ]);
+  }
   return async (request: IncomingMessage, response: ServerResponse) => {
     securityHeaders(response);
     try {
-      const host = request.headers.host;
-      if (!host || !hosts.has(host)) throw new StageError(403, "local_origin_required");
+      const origin = hosts.get(request.headers.host ?? "");
+      if (!origin) throw new AuthError(403, "invalid_host");
+      if (production) response.setHeader("Strict-Transport-Security", "max-age=31536000");
       const path = request.url ?? "";
       const asset = Object.hasOwn(assets, path) ? assets[path] : null;
       if (request.method === "GET" && asset) {
@@ -75,34 +78,43 @@ export function stagingHandler(auth: StagingAuth, port: number, assets: Assets =
         response.end(asset.content);
         return;
       }
-      const route = /^\/api\/(web|android|windows)\/([a-z/-]+)$/u.exec(path);
-      if (!route || route[0] !== path) throw new StageError(404, "not_found");
+      const route = /^\/api\/(web|android|windows|tauri)\/([a-z/-]+)$/u.exec(path);
+      if (!route || route[0] !== path || (!production && route[1] === "tauri")) throw new AuthError(404, "not_found");
       const platform = route[1] as Platform;
       const action = route[2];
       const isWeb = platform === "web";
       const bearer = /^Bearer ([A-Za-z0-9_-]{43})$/u.exec(request.headers.authorization ?? "")?.[1] ?? "";
       const access = isWeb ? cookie(request, accessCookie) : bearer;
       if (!isWeb && (request.headers.origin || request.headers["sec-fetch-site"])) {
-        throw new StageError(403, "native_client_required");
+        throw new AuthError(403, "native_client_required");
       }
       if (request.method === "GET") {
         if (action === "status") return json(response, 200, await auth.status());
         if (action === "me") {
           const active = await auth.access(platform, access);
-          return json(response, 200, { environment: stagingMarker, device: active.device, platform });
+          return json(response, 200, {
+            environment: auth.environment, device: active.device, platform, expiresAt: active.access_expires_at,
+            serverTime: new Date(),
+          });
         }
         if (isWeb && action === "devices") return json(response, 200, await auth.devices(access));
         if (isWeb && action === "owners") return json(response, 200, await auth.owners(access));
-        throw new StageError(404, "not_found");
+        if (isWeb && action === "machines") return json(response, 200, await auth.smsMachines(access));
+        throw new AuthError(404, "not_found");
       }
-      if (request.method !== "POST") throw new StageError(405, "method_not_allowed");
-      if (isWeb && request.headers.origin !== `http://${host}`) throw new StageError(403, "same_origin_required");
+      if (request.method !== "POST") throw new AuthError(405, "method_not_allowed");
+      if (isWeb && request.headers.origin !== origin && (!production || !origins.includes(request.headers.origin ?? ""))) {
+        throw new AuthError(403, "same_origin_required");
+      }
       const field = await fields(request);
       if (action === "login/start") return json(response, 200, await auth.loginStart(platform, field("request")));
       if (action === "login/finish" || action === "session/refresh") {
         const session = action === "login/finish"
-          ? await auth.loginFinish(platform, field("challenge", 43), field("proof"), field("grant", 43, true))
+          ? await auth.loginFinish(platform, field("challenge", 43), field("proof"), field("grant", 43, true), field("deviceGrant", 43, true))
           : await auth.refresh(platform, isWeb ? cookie(request, refreshCookie) : field("refresh", 43));
+        if (production && isWeb && action === "login/finish") {
+          await auth.logout(platform, access, cookie(request, refreshCookie));
+        }
         if (isWeb) cookies(response, session);
         return json(response, 200, isWeb ? { ok: true } : session);
       }
@@ -115,23 +127,43 @@ export function stagingHandler(auth: StagingAuth, port: number, assets: Assets =
       if (platform === "android" && action === "google/finish") {
         return json(response, 200, await auth.googleFinish(field("nonce", 43), field("idToken", 6000)));
       }
+      if (platform === "android" && action === "google/renew") {
+        return json(response, 200, await auth.renewGoogle(field("refresh", 43), field("grant", 43)));
+      }
       if (isWeb) {
         if (action === "register/start") return json(response, 200, await auth.registerStart(field("bootstrap", 43), field("request")));
         if (action === "register/finish") await auth.registerFinish(field("challenge", 43), field("record"));
         else if (action === "device/revoke") await auth.revokeDevice(access, field("device", 36));
+        else if (action === "device/approve") {
+          const selected = field("platform", 10);
+          if (selected !== "android" && selected !== "windows" && selected !== "tauri") throw bad();
+          return json(response, 200, { deviceGrant: await auth.approveDevice(access, selected) });
+        }
+        else if (action === "credential/start") {
+          const recovery = field("recovery", 43, true);
+          return json(response, 200, await auth.replacementStart(field("request"), recovery
+            ? { recovery }
+            : { access, challenge: field("challenge", 43), proof: field("proof") }));
+        }
+        else if (action === "credential/finish") {
+          await auth.replacementFinish(field("challenge", 43), field("record"), field("nextRecovery", 43, true));
+          cookies(response);
+        }
         else if (action === "owner/revoke") await auth.revokeOwner(access, field("subject", 255));
+        else if (action === "machine/issue") return json(response, 200, await auth.issueSmsMachine(access, field("label", 48)));
+        else if (action === "machine/revoke") await auth.revokeMachine(access, field("id", 36));
         else if (action === "owner/pair") return json(response, 200, { pairingCode: await auth.pair(access, field("email", 254), field("label", 48)) });
-        else throw new StageError(404, "not_found");
+        else throw new AuthError(404, "not_found");
         return json(response, 200, { ok: true });
       }
-      throw new StageError(404, "not_found");
+      throw new AuthError(404, "not_found");
     } catch (error) {
-      if (error instanceof StageError) {
+      if (error instanceof AuthError) {
         if (error.status === 429) response.setHeader("Retry-After", "60");
         return json(response, error.status, { error: error.message });
       }
       // Keep vendor exceptions, protocol state, Google claims and input off the request log.
-      return json(response, 503, { error: "staging_unavailable" });
+      return json(response, 503, { error: production ? "authority_unavailable" : "staging_unavailable" });
     }
   };
 }

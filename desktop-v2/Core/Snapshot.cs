@@ -1,9 +1,12 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Life.Core;
 
 public sealed record LifeConnection(Uri Server, string Secret, Guid Scope)
 {
+    [JsonIgnore]
+    public Func<CancellationToken, Task<string>>? SessionAccess { get; init; }
     public const string DefaultServer = "https://glpzghoo.vercel.app";
     public const string TimeZone = "Asia/Ulaanbaatar";
 

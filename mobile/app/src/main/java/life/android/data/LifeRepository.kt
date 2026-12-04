@@ -5,6 +5,7 @@ import android.os.Looper
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,6 +41,7 @@ class LifeRepository(
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val onCredentialsCleared: () -> Unit = {},
     private val onCredentialsSaved: () -> Unit = {},
+    private val onAuthorizationExpired: () -> Unit = {},
     private val onDocumentRefresh: suspend (Set<String>?) -> Unit = {},
     private val onRelease: (Int?) -> Unit = {},
 ) {
@@ -85,7 +87,7 @@ class LifeRepository(
         },
         onSubscribed = { documentSync.reconnect() },
         releaseEvent = if (life.android.BuildConfig.FLAVOR == "play") "android-play-update-available" else "android-update-available",
-        onRelease = onRelease.takeUnless { life.android.BuildConfig.DEBUG },
+        onRelease = onRelease.takeUnless { life.android.BuildConfig.DEBUG || life.android.BuildConfig.SECURITY_V2_ISOLATED },
         onState = { connected ->
             pusherConnected = connected
             val current = _state.value
@@ -106,7 +108,22 @@ class LifeRepository(
     fun start() {
         // Retire WorkManager jobs left by earlier versions of the app.
         RefreshWorker.cancel(appContext)
+        bootJob?.cancel()
         bootJob = scope.launch { boot() }
+    }
+
+    fun lockSecuritySession() {
+        bootJob?.cancel()
+        documentSync.cancel()
+        pusher.disconnect()
+        ListenService.stop(appContext)
+        billReminders.cancel()
+        steamReminders.cancel()
+        electricityReminders.cancel()
+        synchronized(ingestLock) {
+            _state.value = LifeState.NeedsSecret
+            _toast.value = null
+        }
     }
 
     private suspend fun boot() {
@@ -130,6 +147,8 @@ class LifeRepository(
             // First setup needs a snapshot; subsequent starts use the cache.
             if (cached == null) refreshInternal(fromUser = false)
             startListeningIfEnabled()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (t: Throwable) {
             _state.value = LifeState.Failed(
                 message = t.message?.takeIf { it.isNotBlank() } ?: "Эхлэх боломжгүй боллоо",
@@ -141,6 +160,7 @@ class LifeRepository(
     }
 
     suspend fun unlock(secret: String, baseUrl: String): Boolean {
+        if (life.android.BuildConfig.SECURITY_V2) return false
         val trimmed = secret.trim()
         if (trimmed.isEmpty()) {
             _state.value = LifeState.UnlockFailed("Гар утасны нууцыг хавсаргана уу", wrongSecret = false)
@@ -284,6 +304,10 @@ class LifeRepository(
             }
             is ApiResult.HttpError -> {
                 if (result.unauthorized) {
+                    if (life.android.BuildConfig.SECURITY_V2) {
+                        onAuthorizationExpired()
+                        return false
+                    }
                     onCredentialsCleared()
                     billReminders.cancel()
                     steamReminders.cancel()
@@ -345,6 +369,7 @@ class LifeRepository(
         // Pusher and a refresh can land together. Merging both from the same
         // previous snapshot dropped one copy and posted two notifications.
         val applied = synchronized(ingestLock) {
+            if (life.android.BuildConfig.SECURITY_V2 && !secrets.hasSecret()) return
             val previousSnap = _state.value.snapshotOrNull()
             val merged = if (fromPusher) {
                 SnapshotMerge.mergeRealtime(previousSnap, incoming)
@@ -391,6 +416,7 @@ class LifeRepository(
     )
 
     private suspend fun handlePusher(raw: String) {
+        if (life.android.BuildConfig.SECURITY_V2 && !secrets.hasSecret()) return
         try {
             val snapshot = api.decodePusher(raw)
             ingest(snapshot, fromPusher = true, fromCache = false)

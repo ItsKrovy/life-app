@@ -23,5 +23,16 @@
     <ProjectReference Include="Core/Life.Core.csproj" />
     <PackageReference Include="Velopack" Version="1.2.161" />
     <AssemblyMetadata Include="DesktopReleasePublicKey" Value="$(DesktopReleasePublicKey)" />
+    <AssemblyMetadata Include="SecurityV2Issuer" Value="$(SecurityV2Issuer)" />
+    <AssemblyMetadata Include="SecurityV2Hub" Value="$(SecurityV2Hub)" />
+    <AssemblyMetadata Include="SecurityV2Isolated" Value="$(SecurityV2Isolated)" />
+    <Compile Include="../security-v2/dotnet/Vault.cs" Link="Windows/SecurityVault.cs" />
+    <Compile Include="../security-v2/windows/NativePake.cs" Link="Windows/NativePake.cs" />
+    <Content Include="$(SecurityV2NativeLibrary)" Link="life_security_pake.dll" CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="PreserveNewest" Condition="'$(SecurityV2NativeLibrary)' != ''" />
   </ItemGroup>
+  <Target Name="ValidateSecurityV2Inputs" BeforeTargets="PrepareForBuild" Condition="'$(SecurityV2Issuer)' != '' or '$(SecurityV2Hub)' != ''">
+    <Error Condition="'$(SecurityV2Issuer)' == '' or '$(SecurityV2Hub)' == '' or !Exists('$(SecurityV2NativeLibrary)')"
+           Text="Security V2 requires both HTTPS origins and the production-capable native library." />
+  </Target>
 </Project>

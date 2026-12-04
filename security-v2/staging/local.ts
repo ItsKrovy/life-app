@@ -10,8 +10,8 @@ import postgres from "postgres";
 import { GoogleOwnerProof } from "../owner.ts";
 import { startRegistration } from "../pake-client.ts";
 import { decodeBase64Url, deriveAccountKeys, generateSecretKey } from "../vault.ts";
-import { installAccount, StagingAuth } from "./auth.ts";
-import { stagingHandler } from "./http.ts";
+import { installAccount, AuthAuthority } from "../authority/auth.ts";
+import { stagingHandler } from "../authority/http.ts";
 import { stagingIdentity } from "./profile.ts";
 
 const directory = fileURLToPath(new URL(".", import.meta.url));
@@ -62,7 +62,7 @@ const sql = postgres({
   host: "127.0.0.1", port: pgPort, user: "postgres", database: "postgres", password: state.databasePassword,
   connection: { application_name: "life-security-staging" }, onnotice() {},
 });
-const auth = new StagingAuth(sql, state.serverSetup, Buffer.from(state.stateKey, "hex"), google);
+const auth = new AuthAuthority(sql, state.serverSetup, Buffer.from(state.stateKey, "hex"), google);
 const [html, css, bundle] = await Promise.all([
   readFile(join(directory, "index.html"), "utf8"),
   readFile(join(directory, "style.css"), "utf8"),

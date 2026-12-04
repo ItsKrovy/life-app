@@ -215,6 +215,14 @@ public sealed class SyncSession : IDisposable
                 {
                     if (disposed)
                         return;
+                    if (connection.SessionAccess is not null)
+                    {
+                        Current = null;
+                        Heater = null;
+                        usableFasting = null;
+                        provisional.Clear();
+                        EnsureSocket(null);
+                    }
                     State = error is LifeApiException { Unauthorized: true } ? SyncState.Unauthorized
                         : Current is not null || Heater is not null ? SyncState.Stale : SyncState.Failed;
                     Error = error is LifeApiException ? error.Message : "Life серверт холбогдож чадсангүй.";

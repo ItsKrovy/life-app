@@ -5,7 +5,7 @@ import {
   passwordMatches,
   createSessionToken,
 } from "@/lib/auth";
-import { authPilotEnabled, authorizeWeb, revokeV2WebSession, webProtectionEnabled } from "@/lib/auth-v2.server";
+import { authPilotEnabled, authV2Required, authorizeWeb, revokeV2WebSession, sameV2WebOrigin, webProtectionEnabled } from "@/lib/auth-v2.server";
 import {
   clearSessionCookie,
   clearV2SessionCookies,
@@ -24,6 +24,7 @@ export const login = createServerFn({ method: "POST" })
     return { password: data.password };
   })
   .handler(async ({ data }): Promise<LoginResult> => {
+    if (authV2Required()) return { ok: false, error: "Secret Key ашиглан нэвтэрнэ үү." };
     if (!isAuthEnabled()) {
       return authPilotEnabled() ? { ok: false, error: "Нэвтрэх боломжгүй байна." } : { ok: true };
     }
@@ -42,7 +43,7 @@ export const login = createServerFn({ method: "POST" })
     if (access !== undefined || refresh !== undefined) {
       if (authPilotEnabled()) {
         const request = getRequest();
-        if (request.headers.get("origin") !== new URL(request.url).origin) throw new Error("Unauthorized");
+        if (!sameV2WebOrigin(request)) throw new Error("Unauthorized");
         if (!await revokeV2WebSession(access, refresh)) throw new Error("Unable to revoke session");
       }
       clearV2SessionCookies();
@@ -57,7 +58,7 @@ export const logout = createServerFn({ method: "POST" }).handler(async () => {
   if (access !== undefined || refresh !== undefined) {
     if (authPilotEnabled()) {
       const request = getRequest();
-      if (request.headers.get("origin") !== new URL(request.url).origin) throw new Error("Unauthorized");
+      if (!sameV2WebOrigin(request)) throw new Error("Unauthorized");
       if (!await revokeV2WebSession(access, refresh)) throw new Error("Unable to revoke session");
     }
     clearV2SessionCookies();
@@ -68,10 +69,14 @@ export const logout = createServerFn({ method: "POST" }).handler(async () => {
 export const getAuthStatus = createServerFn({ method: "GET" }).handler(
   async () => {
     const enabled = webProtectionEnabled();
+    const securityV2 = authPilotEnabled();
+    const requiresV2 = authV2Required();
     if (!enabled) {
-      return { enabled: false, authenticated: true };
+      return { enabled: false, authenticated: true, securityV2, requiresV2, hasV2Session: false };
     }
-    const authenticated = await authorizeWeb(readSessionToken(), readV2SessionTokens().access) === "allowed";
-    return { enabled, authenticated };
+    const { access, refresh } = readV2SessionTokens();
+    const authenticated = await authorizeWeb(readSessionToken(), access, { v2Refresh: refresh }) === "allowed";
+    return { enabled, authenticated, securityV2, requiresV2,
+      hasV2Session: securityV2 && (access !== undefined || refresh !== undefined) };
   }
 );

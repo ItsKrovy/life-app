@@ -6,11 +6,12 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { ready, server } from "@serenity-kit/opaque";
 import { identifiers, startLogin, startRegistration } from "../pake-client.ts";
+import { productionIdentity } from "../authority/profile.ts";
 import { encodeBase64Url, newVaultKey } from "../vault.ts";
 
 const nativeProbe = fileURLToPath(new URL("../rust/target/release/life-security-pake-probe", import.meta.url));
 
-async function probe(operation: "register" | "login", authentication: Uint8Array, respond: (request: string) => string) {
+async function probe(operation: "register" | "login" | "login-production", authentication: Uint8Array, respond: (request: string) => string) {
   const process = spawn(nativeProbe, [], { stdio: ["pipe", "pipe", "inherit"] });
   const closed = once(process, "close");
   const output = createInterface({ input: process.stdout });
@@ -58,4 +59,28 @@ test("native Rust and JS/WASM OPAQUE clients can open each other's registrations
   });
   assert.ok(state);
   assert.ok(server.finishLogin({ serverLoginState: state, finishLoginRequest: proof, identifiers }).sessionKey);
+});
+
+test("the shipping Rust client accepts a production-profile WASM registration", { timeout: 20_000 }, async () => {
+  await ready;
+  const authentication = newVaultKey();
+  const serverSetup = server.createSetup();
+  const userIdentifier = productionIdentity.client;
+  const init = await startRegistration(authentication, productionIdentity);
+  const { registrationResponse } = server.createRegistrationResponse({
+    serverSetup, userIdentifier, registrationRequest: init.registrationRequest,
+  });
+  const registrationRecord = init.finish(registrationResponse);
+  let state: string | undefined;
+  const proof = await probe("login-production", authentication, startLoginRequest => {
+    const pending = server.startLogin({ serverSetup, userIdentifier, identifiers: productionIdentity,
+      registrationRecord, startLoginRequest });
+    state = pending.serverLoginState;
+    return pending.loginResponse;
+  });
+  assert.ok(state);
+  assert.ok(server.finishLogin({
+    serverLoginState: state, finishLoginRequest: proof, identifiers: productionIdentity,
+  }).sessionKey);
+  authentication.fill(0);
 });

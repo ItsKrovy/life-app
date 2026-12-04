@@ -16,8 +16,8 @@ import postgres, { type Sql } from "postgres";
 import { GoogleOwnerProof } from "../owner.ts";
 import { startLogin } from "../pake-client.ts";
 import { decodeBase64Url, deriveAccountKeys, generateSecretKey } from "../vault.ts";
-import { installAccount, StagingAuth } from "./auth.ts";
-import { stagingHandler } from "./http.ts";
+import { installAccount, AuthAuthority } from "../authority/auth.ts";
+import { stagingHandler } from "../authority/http.ts";
 import { stagingIdentity } from "./profile.ts";
 
 const audience = "fictional-google-client.apps.googleusercontent.com";
@@ -43,7 +43,7 @@ function portOf(server: ReturnType<typeof tcpServer>) {
   return address.port;
 }
 
-test("staging web, native authorization, transactional replay, durable sessions, and three Google subjects", { timeout: 45_000 }, async () => {
+test("staging web, durable sessions, replay, and revocation of a fourth Google owner", { timeout: 45_000 }, async () => {
   await ready;
   const stateKey = randomBytes(32), setup = server.createSetup(), password = "Fictional only 🌙";
   const secretKey = generateSecretKey(), bootstrap = randomBytes(32).toString("base64url");
@@ -76,7 +76,7 @@ test("staging web, native authorization, transactional replay, durable sessions,
       "/": { contentType: "text/html", content: await readFile(join(folder, "index.html"), "utf8") },
       "/app.js": { contentType: "application/javascript", content: bundle.outputFiles[0].text },
     };
-    let route = stagingHandler(new StagingAuth(sql, setup, stateKey, { audience, proof }), port, assets);
+    let route = stagingHandler(new AuthAuthority(sql, setup, stateKey, { audience, proof }), port, assets);
     service.on("request", (request, response) => void route(request, response));
     const base = `http://localhost:${port}`;
     const call = (platform: string, path: string, body?: object, headers: Record<string, string> = {}) =>
@@ -123,7 +123,7 @@ test("staging web, native authorization, transactional replay, durable sessions,
     const native = await begin("windows");
     await sql.end();
     sql = connect();
-    route = stagingHandler(new StagingAuth(sql, setup, stateKey, { audience, proof }), port, assets);
+    route = stagingHandler(new AuthAuthority(sql, setup, stateKey, { audience, proof }), port, assets);
     const competing = await Promise.all([
       call("windows", "login/finish", native), call("windows", "login/finish", native),
     ]);
@@ -158,7 +158,7 @@ test("staging web, native authorization, transactional replay, durable sessions,
       nonce: pending.nonce, idToken: assertion("wrong", "other@example.invalid", pending.nonce),
     })).status, 403);
     const android: { access: string; refresh: string }[] = [];
-    for (const identity of ["a", "b", "c"]) {
+    for (const identity of ["a", "b", "c", "random"]) {
       const email = `owner-${identity}@example.invalid`;
       pending = await issuePair(email, `Fictional ${identity}`);
       const accepted = await call("android", "google/finish", {
@@ -172,9 +172,17 @@ test("staging web, native authorization, transactional replay, durable sessions,
       android.push(await session.json());
     }
     assert.equal((await call("android", "login/finish", await begin("android"))).status, 401);
-    assert.equal((await call("web", "owner/revoke", { subject: "a" }, web)).status, 200);
-    assert.equal((await call("android", "session/refresh", { refresh: android[0].refresh })).status, 401);
-    assert.equal((await call("android", "me", undefined, { Authorization: `Bearer ${android[1].access}` })).status, 200);
+    assert.equal((await call("android", "me", undefined, { Authorization: `Bearer ${android[3].access}` })).status, 200);
+    assert.equal((await call("web", "owner/revoke", { subject: "random" }, web)).status, 200);
+    assert.equal((await call("android", "session/refresh", { refresh: android[3].refresh })).status, 401);
+    assert.equal((await call("android", "me", undefined, { Authorization: `Bearer ${android[3].access}` })).status, 401);
+    pending = await (await call("android", "google/start", {})).json();
+    assert.equal((await call("android", "google/finish", {
+      nonce: pending.nonce, idToken: assertion("random", "owner-random@example.invalid", pending.nonce),
+    })).status, 403);
+    for (const primary of android.slice(0, 3)) {
+      assert.equal((await call("android", "me", undefined, { Authorization: `Bearer ${primary.access}` })).status, 200);
+    }
     await sql`update life_auth.device set owner_expires_at = clock_timestamp() - interval '1 hour' where subject = 'c'`;
     assert.equal((await call("android", "session/refresh", { refresh: android[2].refresh })).status, 401);
     const stored = await sql`select encode(access_digest, 'hex') as digest from life_auth.session`;

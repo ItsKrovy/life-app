@@ -36,7 +36,7 @@ import java.io.IOException
 class MainActivity : ComponentActivity() {
     private lateinit var root: LinearLayout
     private lateinit var credentials: CredentialManager
-    private lateinit var storage: RefreshStore
+    private lateinit var storage: life.security.AndroidRefreshStore
     private val api = StageApi()
     private var access: String? = null
     private var busy = false

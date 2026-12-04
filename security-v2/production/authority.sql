@@ -21,7 +21,7 @@ AS $$
       CROSS JOIN authorized
       WHERE s.access_digest = digest AND s.access_expires_at > clock_timestamp()
         AND s.refresh_expires_at > clock_timestamp()
-        AND (CASE WHEN native THEN d.platform IN ('android', 'windows') ELSE d.platform = 'web' END)
+        AND (CASE WHEN native THEN d.platform IN ('android', 'windows', 'tauri') ELSE d.platform = 'web' END)
         AND (
           d.platform <> 'android' OR (
             d.owner_expires_at > clock_timestamp() AND

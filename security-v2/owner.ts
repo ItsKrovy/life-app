@@ -2,10 +2,19 @@ import { timingSafeEqual } from "node:crypto";
 import { OAuth2Client, type TokenPayload } from "google-auth-library";
 
 export type GoogleTokenVerifier = (idToken: string, audience: string) => Promise<TokenPayload | undefined>;
+export class GoogleUnavailable extends Error {}
 
 const google = new OAuth2Client();
-const verifyGoogleToken: GoogleTokenVerifier = async (idToken, audience) =>
-  (await google.verifyIdToken({ idToken, audience })).getPayload();
+const verifyGoogleToken: GoogleTokenVerifier = async (idToken, audience) => {
+  try {
+    return (await google.verifyIdToken({ idToken, audience })).getPayload();
+  } catch (error) {
+    if (error instanceof Error && error.message.startsWith("Failed to retrieve verification certificates:")) {
+      throw new GoogleUnavailable();
+    }
+    throw error;
+  }
+};
 
 export class GoogleOwnerProof {
   private readonly audience: string;

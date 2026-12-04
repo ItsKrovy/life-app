@@ -7,6 +7,9 @@ import androidx.security.crypto.MasterKey
 import java.io.File
 import java.security.KeyStore
 import java.util.UUID
+import android.os.SystemClock
+import life.android.BuildConfig
+import life.android.security.VerifiedDevice
 
 internal class MobileCredential(val sessionId: String, val secret: String)
 
@@ -18,12 +21,22 @@ class SecretStore(context: Context) {
     private val app = context.applicationContext
     private val lock = Any()
     private var prefs: SharedPreferences? = null
+    @Volatile private var verifiedDevice: VerifiedDevice? = null
+
+    internal fun verifiedDevice(value: VerifiedDevice?): VerifiedDevice? = synchronized(lock) {
+        val previous = verifiedDevice
+        verifiedDevice = value
+        previous
+    }
+
+    private fun activeDevice() = verifiedDevice?.takeIf { it.expiresAt > SystemClock.elapsedRealtime() }
 
     fun hasSecret(): Boolean = !get().isNullOrBlank()
 
-    fun get(): String? = read(KEY)
+    fun get(): String? = if (BuildConfig.SECURITY_V2) activeDevice()?.access else read(KEY)
 
     fun save(secret: String) {
+        check(!BuildConfig.SECURITY_V2)
         val trimmed = secret.trim()
         if (trimmed.isEmpty()) return
         synchronized(lock) {
@@ -51,6 +64,7 @@ class SecretStore(context: Context) {
     }
 
     internal fun mobileCredential(): MobileCredential? = synchronized(lock) {
+        if (BuildConfig.SECURITY_V2) return activeDevice()?.let { MobileCredential(it.id, it.access) }
         val secret = read(KEY) ?: return null
         var session = read(SESSION)
         if (session == null) {
@@ -61,10 +75,18 @@ class SecretStore(context: Context) {
     }
 
     internal fun readQuickCommands(sessionId: String): String? = synchronized(lock) {
+        if (BuildConfig.SECURITY_V2) {
+            return if (activeDevice()?.id == sessionId && read(V2_QUICK_SESSION) == sessionId) read(V2_QUICK_COMMAND) else null
+        }
         if (read(SESSION) == sessionId) read(QUICK_COMMAND) else null
     }
 
     internal fun saveQuickCommands(sessionId: String, value: String): Boolean = synchronized(lock) {
+        if (BuildConfig.SECURITY_V2) {
+            if (activeDevice()?.id != sessionId) return false
+            return runCatching { store()?.edit()?.putString(V2_QUICK_SESSION, sessionId)
+                ?.putString(V2_QUICK_COMMAND, value)?.commit() == true }.getOrDefault(false)
+        }
         if (read(SESSION) != sessionId) return false
         runCatching { store()?.edit()?.putString(QUICK_COMMAND, value)?.commit() == true }.getOrDefault(false)
     }
@@ -176,5 +198,7 @@ class SecretStore(context: Context) {
         const val SMS_KEY = "sms_secret"
         const val SESSION = "mobile_credential_session"
         const val QUICK_COMMAND = "quick_command_outbox_v1"
+        const val V2_QUICK_COMMAND = "security_v2_quick_command_outbox"
+        const val V2_QUICK_SESSION = "security_v2_quick_command_device"
     }
 }

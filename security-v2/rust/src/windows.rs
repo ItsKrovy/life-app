@@ -34,6 +34,29 @@ pub unsafe extern "C" fn life_pake_start(
 
 /// The buffers follow the same lifetime and disjoint-output contract as life_pake_start.
 #[no_mangle]
+pub unsafe extern "C" fn life_pake_finish_production(
+    authentication: *const u8,
+    state: *const u8,
+    state_size: usize,
+    response: *const u8,
+    response_size: usize,
+    output: *mut u8,
+    capacity: usize,
+) -> i32 {
+    finish(
+        authentication,
+        state,
+        state_size,
+        response,
+        response_size,
+        output,
+        capacity,
+        super::finish_production,
+    )
+}
+
+/// The buffers follow the same lifetime and disjoint-output contract as life_pake_start.
+#[no_mangle]
 pub unsafe extern "C" fn life_pake_finish(
     authentication: *const u8,
     state: *const u8,
@@ -42,6 +65,29 @@ pub unsafe extern "C" fn life_pake_finish(
     response_size: usize,
     output: *mut u8,
     capacity: usize,
+) -> i32 {
+    finish(
+        authentication,
+        state,
+        state_size,
+        response,
+        response_size,
+        output,
+        capacity,
+        super::finish,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+unsafe fn finish(
+    authentication: *const u8,
+    state: *const u8,
+    state_size: usize,
+    response: *const u8,
+    response_size: usize,
+    output: *mut u8,
+    capacity: usize,
+    exchange: fn(&[u8], &[u8], &[u8]) -> Result<String, super::Rejected>,
 ) -> i32 {
     if authentication.is_null()
         || state.is_null()
@@ -57,11 +103,7 @@ pub unsafe extern "C" fn life_pake_finish(
         let authentication = unsafe { slice::from_raw_parts(authentication, 32) };
         let state = unsafe { slice::from_raw_parts(state, state_size) };
         let response = unsafe { slice::from_raw_parts(response, response_size) };
-        reply(
-            output,
-            capacity,
-            super::finish(authentication, state, response),
-        )
+        reply(output, capacity, exchange(authentication, state, response))
     })
     .unwrap_or(FAILED)
 }

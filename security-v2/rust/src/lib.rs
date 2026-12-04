@@ -1,4 +1,4 @@
-//! Client-only OPAQUE adapter for the isolated staging environment.
+//! Client-only OPAQUE adapter for Life's fixed authentication realms.
 use argon2::{Algorithm, Argon2, Params, Version};
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD as BASE64, Engine};
 use opaque_ke::{
@@ -16,9 +16,13 @@ impl CipherSuite for Suite {
     type Ksf = Argon2<'static>;
 }
 
-const IDS: Identifiers<'static> = Identifiers {
+const STAGING: Identifiers<'static> = Identifiers {
     client: Some(b"fictional"),
     server: Some(b"life-security-v2-staging/opaque-ristretto255-argon2id-v1"),
+};
+const PRODUCTION: Identifiers<'static> = Identifiers {
+    client: Some(b"owner"),
+    server: Some(b"life-security-v2-production/opaque-ristretto255-argon2id-v1"),
 };
 
 #[derive(Debug)]
@@ -48,6 +52,23 @@ pub fn start(authentication: &[u8]) -> Result<Zeroizing<String>, Rejected> {
 }
 
 pub fn finish(authentication: &[u8], state: &[u8], response: &[u8]) -> Result<String, Rejected> {
+    finish_for(authentication, state, response, STAGING)
+}
+
+pub fn finish_production(
+    authentication: &[u8],
+    state: &[u8],
+    response: &[u8],
+) -> Result<String, Rejected> {
+    finish_for(authentication, state, response, PRODUCTION)
+}
+
+fn finish_for(
+    authentication: &[u8],
+    state: &[u8],
+    response: &[u8],
+    identifiers: Identifiers<'static>,
+) -> Result<String, Rejected> {
     let input = authentication_input(authentication)?;
     if state.len() > 512 || response.len() != 427 {
         return Err(Rejected);
@@ -63,7 +84,7 @@ pub fn finish(authentication: &[u8], state: &[u8], response: &[u8]) -> Result<St
             &mut OsRng,
             input.as_bytes(),
             response,
-            ClientLoginFinishParameters::new(None, IDS, Some(&ksf)),
+            ClientLoginFinishParameters::new(None, identifiers, Some(&ksf)),
         )
         .map_err(|_| Rejected)?;
     Ok(BASE64.encode(finished.message.serialize()))

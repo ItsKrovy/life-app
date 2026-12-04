@@ -91,3 +91,28 @@ The cloud identity checks were read-only. Standard Google Sign-in clients have a
 No existing data has entered this lab. Today, every production balance and the plaintext and reconstructible surfaces in the dependency map remain under the legacy security model. The lab covers one fictional MNT value and some associated metadata, including IDs, revision, key epoch and ciphertext length, remains visible to the lab storage layer. Deployment configuration, provider backups, live contents and client runtime behavior must be checked against the audit before approving a real migration.
 
 Validation passed for seven lab component tests, three interoperability and storage tests, the cross-runtime vault script and the upstream OPAQUE RFC vectors. Existing suites passed for the web (533), coordinator (43), Android Direct (109) and Play (107), Tauri core and release tooling (24), and WPF fixtures. These regression suites exercise existing SMS, Quick Commands, notification and financial code using test inputs. Signed-device Credential Manager sign-in, full mixed-version synchronization, and production restore and rollback remain pending.
+
+## Prepared balance record format
+
+The fictional migration now seals immutable observations individually. A batch
+supports up to 256 rows and has a version, epoch, revision, authenticated sealed
+inventory, and opaque record identifiers. The application-side context binds
+the account, record ID, key epoch, revision and record purpose. The v1 wire is
+`1.{base64url 96-bit nonce}.{base64url ciphertext and 128-bit tag}`. Each record
+uses a fresh WebCrypto random nonce and AES-256-GCM. The shared envelope vectors
+cover WebCrypto, .NET and Kotlin. The lab persists nonce uniqueness by key
+epoch in its vault database. Production must enforce per-key write limits and
+rehearse epoch rotation across clients before adopting this format.
+
+A batch manifest uses a separate `manifest-` record ID. It seals ciphertext
+hashes in order and the preceding manifest digest. Authorized clients compare
+against their verified previous head. The server still sees batch sizes, timing,
+revisions and opaque identifiers. A new device without a trusted current
+checkpoint needs a reviewed way to distinguish a current head from an old,
+internally valid chain. Server deletion remains an availability risk.
+The balance ledger preserves occurred and received timestamps, sequence,
+direction, exact minor units and the signed balance. Compute comparisons,
+spending runway, transfers, bill reserves, interest and reports locally where
+they depend on protected facts. Stage C still needs authenticated ciphertext
+transport, writer coordination, trusted checkpoint recovery and the full
+plaintext cleanup plan.

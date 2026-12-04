@@ -38,11 +38,49 @@ pub extern "system" fn Java_life_security_stage_NativePake_start(
 
 #[no_mangle]
 pub extern "system" fn Java_life_security_stage_NativePake_finish(
-    mut env: JNIEnv,
+    env: JNIEnv,
     _: JClass,
     authentication: JByteArray,
     state: JString,
     response: JString,
+) -> jstring {
+    finish(env, authentication, state, response, super::finish)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_life_android_security_NativePake_start(
+    env: JNIEnv,
+    class: JClass,
+    authentication: JByteArray,
+) -> jstring {
+    Java_life_security_stage_NativePake_start(env, class, authentication)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_life_android_security_NativePake_finish(
+    env: JNIEnv,
+    _: JClass,
+    authentication: JByteArray,
+    state: JString,
+    response: JString,
+) -> jstring {
+    finish(
+        env,
+        authentication,
+        state,
+        response,
+        super::finish_production,
+    )
+}
+
+type Finish = fn(&[u8], &[u8], &[u8]) -> Result<String, super::Rejected>;
+
+fn finish(
+    mut env: JNIEnv,
+    authentication: JByteArray,
+    state: JString,
+    response: JString,
+    exchange: Finish,
 ) -> jstring {
     let result = (|| {
         let authentication = Zeroizing::new(
@@ -53,7 +91,7 @@ pub extern "system" fn Java_life_security_stage_NativePake_finish(
             env.get_string(&state).map_err(|_| super::Rejected)?,
         ));
         let response = String::from(env.get_string(&response).map_err(|_| super::Rejected)?);
-        super::finish(&authentication, state.as_bytes(), response.as_bytes())
+        exchange(&authentication, state.as_bytes(), response.as_bytes())
     })();
     reply(env, result)
 }

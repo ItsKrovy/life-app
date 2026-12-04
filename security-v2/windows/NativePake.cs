@@ -1,16 +1,22 @@
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 
-[assembly: DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory | DllImportSearchPath.SafeDirectories)]
-
 internal static class NativePake
 {
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory | DllImportSearchPath.System32)]
     [DllImport("life_security_pake", EntryPoint = "life_pake_start", CallingConvention = CallingConvention.Cdecl)]
     private static extern int StartRaw([In] byte[] authentication, [Out] byte[] output, nuint capacity);
 
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory | DllImportSearchPath.System32)]
     [DllImport("life_security_pake", EntryPoint = "life_pake_finish", CallingConvention = CallingConvention.Cdecl)]
     private static extern int FinishRaw([In] byte[] authentication, [In] byte[] state, nuint stateSize,
+        [In] byte[] response, nuint responseSize, [Out] byte[] output, nuint capacity);
+
+    [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory | DllImportSearchPath.System32)]
+    [DllImport("life_security_pake", EntryPoint = "life_pake_finish_production", CallingConvention = CallingConvention.Cdecl)]
+    private static extern int FinishProduction([In] byte[] authentication, [In] byte[] state, nuint stateSize,
         [In] byte[] response, nuint responseSize, [Out] byte[] output, nuint capacity);
 
     internal static (string Request, string State) Start(byte[] authentication)
@@ -27,7 +33,7 @@ internal static class NativePake
         finally { CryptographicOperations.ZeroMemory(output); }
     }
 
-    internal static string Finish(byte[] authentication, string clientState, string serverResponse)
+    internal static string Finish(byte[] authentication, string clientState, string serverResponse, bool production = false)
     {
         EnsureKey(authentication);
         var state = Encoding.ASCII.GetBytes(clientState);
@@ -35,8 +41,9 @@ internal static class NativePake
         var output = new byte[1024];
         try
         {
-            var length = FinishRaw(authentication, state, (nuint)state.Length, response, (nuint)response.Length,
-                output, (nuint)output.Length);
+            var length = production
+                ? FinishProduction(authentication, state, (nuint)state.Length, response, (nuint)response.Length, output, (nuint)output.Length)
+                : FinishRaw(authentication, state, (nuint)state.Length, response, (nuint)response.Length, output, (nuint)output.Length);
             return ReadOutput(output, length);
         }
         finally

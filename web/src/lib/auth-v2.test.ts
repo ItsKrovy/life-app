@@ -7,22 +7,29 @@ import { join } from "node:path";
 import test from "node:test";
 import EmbeddedPostgres from "embedded-postgres";
 import postgres from "postgres";
-import { authorizeDevice, authorizeWeb, verifyV2Access } from "./auth-v2.server";
+import { authorizeDevice, authorizeSmsRelay, authorizeWeb, verifyV2Access } from "./auth-v2.server";
 import { createSessionToken } from "./auth";
 
 test("legacy access stays available and an explicit V2 credential fails closed", async () => {
   const original = { ...process.env };
   try {
     delete process.env.LIFE_AUTH_V2_PILOT;
+    delete process.env.LIFE_AUTH_V2_POLICY;
+    delete process.env.LIFE_AUTH_V2_LEGACY_UNTIL;
+    delete process.env.LIFE_SMS_AUTH_POLICY;
     delete process.env.LIFE_AUTH_V2_DATABASE_URL;
     process.env.APP_PASSWORD = "fictional-web-password";
     process.env.MOBILE_SECRET = "fictional-native-secret";
+    process.env.SMS_SECRET = "fictional-relay-secret";
     const legacy = await createSessionToken(process.env.APP_PASSWORD);
     const native = new Request("https://example.invalid/api/kotlin", { headers: { "x-mobile-secret": process.env.MOBILE_SECRET } });
     assert.equal(await authorizeDevice(native), "allowed");
     assert.equal(await authorizeWeb(legacy, "invalid"), "allowed");
     process.env.LIFE_AUTH_V2_PILOT = "1";
+    assert.equal(await authorizeWeb(legacy, undefined), "denied");
+    process.env.LIFE_AUTH_V2_LEGACY_UNTIL = new Date(Date.now() + 60_000).toISOString();
     assert.equal(await authorizeWeb(legacy, undefined), "allowed");
+    assert.equal(await authorizeWeb(legacy, undefined, { v2Refresh: "expired" }), "denied");
     assert.equal(await authorizeWeb(legacy, "invalid"), "denied");
     const explicit = new Request(native, { headers: {
       ...Object.fromEntries(native.headers), authorization: `Bearer ${randomBytes(32).toString("base64url")}`,
@@ -32,8 +39,21 @@ test("legacy access stays available and an explicit V2 credential fails closed",
     assert.equal(await authorizeDevice(explicit), "denied");
     delete process.env.APP_PASSWORD;
     assert.equal(await authorizeWeb(undefined, undefined), "unavailable");
+    const relay = new Request("https://example.invalid/api", { headers: { "x-sms-secret": process.env.SMS_SECRET } });
+    assert.equal(await authorizeSmsRelay(relay, null), "allowed");
+    process.env.LIFE_AUTH_V2_POLICY = "required";
+    assert.equal(await authorizeWeb(legacy, undefined), "denied");
+    assert.equal(await authorizeDevice(native), "denied");
+    assert.equal(await authorizeSmsRelay(relay, null), "allowed");
+    process.env.LIFE_SMS_AUTH_POLICY = "required";
+    assert.equal(await authorizeSmsRelay(relay, null), "denied");
+    delete process.env.LIFE_AUTH_V2_POLICY;
+    process.env.LIFE_AUTH_V2_LEGACY_UNTIL = "2000-01-01T00:00:00Z";
+    assert.equal(await authorizeDevice(native), "denied");
   } finally {
-    for (const name of ["LIFE_AUTH_V2_PILOT", "LIFE_AUTH_V2_DATABASE_URL", "APP_PASSWORD", "MOBILE_SECRET"]) {
+    for (const name of ["LIFE_AUTH_V2_PILOT", "LIFE_AUTH_V2_POLICY", "LIFE_AUTH_V2_LEGACY_UNTIL",
+      "LIFE_AUTH_V2_DATABASE_URL", "LIFE_SMS_AUTH_POLICY",
+      "APP_PASSWORD", "MOBILE_SECRET", "SMS_SECRET"]) {
       if (original[name] === undefined) delete process.env[name];
       else process.env[name] = original[name];
     }

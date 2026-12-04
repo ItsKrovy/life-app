@@ -3,6 +3,7 @@ package life.android.quickcommand
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.KSerializer
 import life.android.data.LifeJson
+import life.android.security.withDeviceAuthorization
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -72,7 +73,7 @@ internal class QuickCommandApi(client: OkHttpClient = OkHttpClient()) {
             ?.apply { query.forEach { (key, value) -> if (value != null) addQueryParameter(key, value) } }
             ?.build() ?: return WireReply(400, "")
         val request = runCatching { Request.Builder().url(url)
-            .header("x-mobile-secret", account.secret)
+            .withDeviceAuthorization(account.secret)
             .header("Accept", "application/json")
             .apply {
                 if (timezone != null) header("x-timezone", timezone)

@@ -20,6 +20,7 @@ android {
         release { isMinifyEnabled = false }
     }
     sourceSets["main"].java.srcDir("../kotlin/src/main/kotlin")
+    sourceSets["main"].java.srcDir("../android-common/src/main/kotlin")
     sourceSets["main"].java.exclude("**/Vectors.kt")
     sourceSets["main"].jniLibs.srcDir(layout.buildDirectory.dir("staging-jni"))
     compileOptions {

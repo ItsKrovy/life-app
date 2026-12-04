@@ -4,10 +4,19 @@ import viteReact from "@vitejs/plugin-react";
 import { nitro } from "nitro/vite";
 import { defineConfig } from "vite";
 import { fileURLToPath } from "node:url";
+import { readFileSync } from "node:fs";
+
+const pilotCertificate = process.env.LIFE_SYNTHETIC_WEB_TLS_CERT;
+const pilotKey = process.env.LIFE_SYNTHETIC_WEB_TLS_KEY;
 
 export default defineConfig({
+  ...(pilotCertificate && pilotKey ? { envDir: false as const } : {}),
   server: {
     port: 3000,
+    ...(pilotCertificate && pilotKey ? {
+      host: "127.0.0.1", strictPort: true,
+      https: { cert: readFileSync(pilotCertificate), key: readFileSync(pilotKey) },
+    } : {}),
   },
   resolve: {
     tsconfigPaths: true,
