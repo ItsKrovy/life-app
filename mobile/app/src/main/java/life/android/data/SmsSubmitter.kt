@@ -2,6 +2,7 @@ package life.android.data
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
+import life.android.security.withDeviceAuthorization
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -77,17 +78,20 @@ class SmsSubmitter(
     }
 
     fun submit(baseUrl: String, smsSecret: String, payload: SmsPayload): Result =
-        post(baseUrl, "/api", "x-sms-secret", smsSecret, payload)
+        post(baseUrl, "/api", smsSecret, payload, mobile = false)
 
     fun submitAsMobile(baseUrl: String, mobileSecret: String, payload: SmsPayload): Result =
-        post(baseUrl, "/api/kotlin", "x-mobile-secret", mobileSecret, payload)
+        post(baseUrl, "/api/kotlin", mobileSecret, payload, mobile = true)
+
+    fun relayAsDevice(baseUrl: String, access: String, payload: SmsPayload): Result =
+        post(baseUrl, "/api/kotlin?module=sms-relay", access, payload, mobile = true)
 
     private fun post(
         baseUrl: String,
         path: String,
-        secretHeader: String,
         secret: String,
         payload: SmsPayload,
+        mobile: Boolean,
     ): Result {
         val url = baseUrl.trim().trimEnd('/') + path
         val body = try {
@@ -99,7 +103,7 @@ class SmsSubmitter(
         return try {
             val request = Request.Builder()
                 .url(url)
-                .header(secretHeader, secret)
+                .apply { if (mobile) withDeviceAuthorization(secret) else header("x-sms-secret", secret) }
                 .header("Accept", "application/json")
                 .post(body)
                 .build()

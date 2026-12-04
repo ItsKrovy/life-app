@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Net.Http.Headers;
 using System.Text.Json;
 
 namespace Life.Core;
@@ -179,7 +180,10 @@ public sealed class LifeApi : ILifeApi, IDisposable
         CancellationToken token, string? pcCredential = null, TimeSpan? timeout = null)
     {
         using var request = new HttpRequestMessage(data is null ? HttpMethod.Get : HttpMethod.Post, new Uri(connection.Server, path));
-        request.Headers.Add("x-mobile-secret", connection.Secret);
+        if (connection.SessionAccess is { } v2)
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await v2(token));
+        else
+            request.Headers.Add("x-mobile-secret", connection.Secret);
         request.Headers.Add("x-timezone", LifeConnection.TimeZone);
         if (pcCredential is not null)
             request.Headers.Add("x-desktop-token", pcCredential);
@@ -191,7 +195,7 @@ public sealed class LifeApi : ILifeApi, IDisposable
         if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
         {
             response.Dispose();
-            throw new LifeApiException("Сервер гар утасны нууц түлхүүрийг хүлээн авсангүй.", unauthorized: true);
+            throw new LifeApiException("Life сервер холболтын эрхийг хүлээн авсангүй.", unauthorized: true);
         }
         if ((int)response.StatusCode is >= 300 and < 400)
         {

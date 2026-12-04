@@ -1,13 +1,16 @@
 import { createServerFn } from "@tanstack/react-start";
+import { getRequest } from "@tanstack/react-start/server";
 import {
   isAuthEnabled,
   passwordMatches,
-  verifySessionToken,
   createSessionToken,
 } from "@/lib/auth";
+import { authPilotEnabled, authV2Required, authorizeWeb, revokeV2WebSession, sameV2WebOrigin, webProtectionEnabled } from "@/lib/auth-v2.server";
 import {
   clearSessionCookie,
+  clearV2SessionCookies,
   readSessionToken,
+  readV2SessionTokens,
   setSessionCookie,
 } from "@/lib/session.server";
 
@@ -21,8 +24,9 @@ export const login = createServerFn({ method: "POST" })
     return { password: data.password };
   })
   .handler(async ({ data }): Promise<LoginResult> => {
+    if (authV2Required()) return { ok: false, error: "Secret Key ашиглан нэвтэрнэ үү." };
     if (!isAuthEnabled()) {
-      return { ok: true };
+      return authPilotEnabled() ? { ok: false, error: "Нэвтрэх боломжгүй байна." } : { ok: true };
     }
 
     const input = data.password ?? "";
@@ -35,23 +39,44 @@ export const login = createServerFn({ method: "POST" })
       return { ok: false, error: "Нууц үг буруу байна." };
     }
 
+    const { access, refresh } = readV2SessionTokens();
+    if (access !== undefined || refresh !== undefined) {
+      if (authPilotEnabled()) {
+        const request = getRequest();
+        if (!sameV2WebOrigin(request)) throw new Error("Unauthorized");
+        if (!await revokeV2WebSession(access, refresh)) throw new Error("Unable to revoke session");
+      }
+      clearV2SessionCookies();
+    }
     const token = await createSessionToken(input.trim());
     setSessionCookie(token);
     return { ok: true };
   });
 
 export const logout = createServerFn({ method: "POST" }).handler(async () => {
+  const { access, refresh } = readV2SessionTokens();
+  if (access !== undefined || refresh !== undefined) {
+    if (authPilotEnabled()) {
+      const request = getRequest();
+      if (!sameV2WebOrigin(request)) throw new Error("Unauthorized");
+      if (!await revokeV2WebSession(access, refresh)) throw new Error("Unable to revoke session");
+    }
+    clearV2SessionCookies();
+  }
   clearSessionCookie();
 });
 
 export const getAuthStatus = createServerFn({ method: "GET" }).handler(
   async () => {
-    const enabled = isAuthEnabled();
+    const enabled = webProtectionEnabled();
+    const securityV2 = authPilotEnabled();
+    const requiresV2 = authV2Required();
     if (!enabled) {
-      return { enabled: false, authenticated: true };
+      return { enabled: false, authenticated: true, securityV2, requiresV2, hasV2Session: false };
     }
-    const token = readSessionToken();
-    const authenticated = await verifySessionToken(token);
-    return { enabled, authenticated };
+    const { access, refresh } = readV2SessionTokens();
+    const authenticated = await authorizeWeb(readSessionToken(), access, { v2Refresh: refresh }) === "allowed";
+    return { enabled, authenticated, securityV2, requiresV2,
+      hasV2Session: securityV2 && (access !== undefined || refresh !== undefined) };
   }
 );

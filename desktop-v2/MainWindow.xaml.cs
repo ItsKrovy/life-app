@@ -29,7 +29,11 @@ public partial class MainWindow : Window
         get
         {
             using var secret = Secret.SecurePassword;
-            return secret.Length != 0 || OwnedWindows.Cast<Window>().Any(item => item.IsVisible);
+            using var password = AccountPassword.SecurePassword;
+            using var accountKey = AccountKey.SecurePassword;
+            using var grant = DeviceGrant.SecurePassword;
+            return secret.Length != 0 || password.Length != 0 || accountKey.Length != 0 || grant.Length != 0
+                || OwnedWindows.Cast<Window>().Any(item => item.IsVisible);
         }
     }
 
@@ -141,5 +145,18 @@ public partial class MainWindow : Window
     {
         if (await viewModel.ConnectAsync(Secret.Password))
             Secret.Clear();
+    }
+
+    private void OpenSecurityPortal(object sender, RoutedEventArgs e) => viewModel.OpenSecurityPortal();
+
+    private async void ConnectSecurity(object sender, RoutedEventArgs e)
+    {
+        var password = AccountPassword.Password;
+        var secret = AccountKey.Password;
+        var grant = DeviceGrant.Password.Trim();
+        AccountPassword.Clear();
+        AccountKey.Clear();
+        DeviceGrant.Clear();
+        await viewModel.ConnectSecurityAsync(password, secret, grant);
     }
 }

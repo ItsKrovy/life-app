@@ -1,4 +1,4 @@
-use super::{storage, Inner, Shared, WorkerConfig};
+use super::{security, storage, Cache, Inner, Shared, WorkerConfig};
 use crate::{
     alerts::{document_label, Alert},
     model::{Expense, Snapshot},
@@ -18,26 +18,23 @@ use tokio::{
 };
 use tokio_tungstenite::{connect_async, tungstenite::Message};
 
-pub async fn fetch_snapshot(server: &str, secret: &str) -> Result<Snapshot, String> {
+pub async fn fetch_snapshot(config: &WorkerConfig) -> Result<Snapshot, String> {
     let client = reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())
         .timeout(Duration::from_secs(20))
         .build()
         .map_err(|_| "Холбоог эхлүүлж чадаагүй.")?;
-    let response = client
-        .get(format!("{server}/api/kotlin"))
-        .header("x-mobile-secret", secret)
-        .header("x-timezone", "Asia/Ulaanbaatar")
+    let pending = client
+        .get(format!("{}/api/kotlin", config.preferences.server))
+        .header("x-timezone", "Asia/Ulaanbaatar");
+    let response = security::authorize(config, pending)
+        .await?
         .send()
         .await
         .map_err(|_| "Серверт холбогдож чадсангүй. Хадгалсан халаагуурын хуваарь ажиллаж байна.")?;
     match response.status().as_u16() {
         200 => (),
-        401 | 403 => {
-            return Err(
-                "Гар утасны нууц түлхүүр буруу байна. Тохиргооноос дахин холбогдоно уу.".into(),
-            )
-        }
+        401 | 403 => return Err("Холбох эрхгүй байна. Тохиргооноос дахин холбогдоно уу.".into()),
         503 => return Err("Гар утас, компьютерын синкийг сервер дээр тохируулаагүй байна.".into()),
         300..=399 => {
             return Err(
@@ -119,9 +116,9 @@ pub fn apply_snapshot(inner: &mut Inner, snapshot: Snapshot, directory: &Path) -
 }
 
 async fn synchronize(app: &tauri::AppHandle, shared: &Shared, config: &WorkerConfig) {
-    let Some(secret) = config.secret.as_deref() else {
+    if !config.authorized_configuration() {
         return;
-    };
+    }
     {
         let mut inner = shared.inner.lock().unwrap();
         if inner.generation != config.generation {
@@ -129,7 +126,7 @@ async fn synchronize(app: &tauri::AppHandle, shared: &Shared, config: &WorkerCon
         }
         inner.sync_status = "Шинэчилж байна…".into();
     }
-    match fetch_snapshot(&config.preferences.server, secret).await {
+    match fetch_snapshot(config).await {
         Ok(snapshot) => {
             let alert = {
                 let mut inner = shared.inner.lock().unwrap();
@@ -145,9 +142,23 @@ async fn synchronize(app: &tauri::AppHandle, shared: &Shared, config: &WorkerCon
             }
         }
         Err(message) => {
-            let mut inner = shared.inner.lock().unwrap();
-            if inner.generation == config.generation {
+            {
+                let mut inner = shared.inner.lock().unwrap();
+                if inner.generation != config.generation {
+                    return;
+                }
                 inner.sync_status = message;
+                if security::enabled() {
+                    inner.cache = Cache::default();
+                    inner.realtime = Default::default();
+                    inner.heater_tracker = Default::default();
+                    inner.fasting_anchor = None;
+                    inner.last_sync = None;
+                }
+            }
+            if security::enabled() {
+                super::remote::suspend(shared);
+                return;
             }
         }
     }
@@ -274,6 +285,10 @@ async fn session(app: &tauri::AppHandle, shared: &Shared, config: &WorkerConfig)
         tokio::select! {
             _ = shared.refresh.notified() => { synchronize(app, shared, config).await; fasting_reconciled = shared.inner.lock().unwrap().sync_status == "Connected"; },
             _ = interval.tick() => {
+                let has_snapshot = shared.inner.lock().unwrap().last_sync.is_some();
+                if has_snapshot && security::access_expired().await {
+                    synchronize(app, shared, config).await;
+                }
                 let now = Utc::now().timestamp_millis();
                 let resumed = now < previous_tick || now - previous_tick > 90_000;
                 previous_tick = now;
@@ -406,7 +421,7 @@ pub async fn run(
     });
     loop {
         let config = config_rx.borrow_and_update().clone();
-        if config.preferences.connected && config.secret.is_some() {
+        if config.authorized_configuration() {
             tokio::select! { _ = session(&app, &shared, &config) => (), changed = config_rx.changed() => if changed.is_err() { return; } }
         } else if config_rx.changed().await.is_err() {
             return;

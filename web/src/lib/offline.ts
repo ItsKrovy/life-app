@@ -17,6 +17,9 @@ const AUTH_CACHE_KEY = "life:auth-status-v1";
 export type CachedAuthStatus = {
   enabled: boolean;
   authenticated: boolean;
+  securityV2?: boolean;
+  requiresV2?: boolean;
+  hasV2Session?: boolean;
 };
 
 let runtimeStarted = false;
@@ -109,10 +112,11 @@ export function readCachedAuthStatus(): CachedAuthStatus | null {
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object") return null;
-    const obj = parsed as { enabled?: unknown; authenticated?: unknown };
+    const obj = parsed as Partial<Record<keyof CachedAuthStatus, unknown>>;
     if (typeof obj.enabled !== "boolean") return null;
     if (typeof obj.authenticated !== "boolean") return null;
-    return { enabled: obj.enabled, authenticated: obj.authenticated };
+    return { enabled: obj.enabled, authenticated: obj.authenticated, securityV2: obj.securityV2 === true,
+      requiresV2: obj.requiresV2 === true, hasV2Session: obj.hasV2Session === true };
   } catch {
     return null;
   }
@@ -134,9 +138,49 @@ export async function readAuthStatus(): Promise<CachedAuthStatus> {
     return status;
   } catch (err) {
     const cached = readCachedAuthStatus();
-    if (cached) return cached;
+    if (cached) return cached.hasV2Session || cached.requiresV2 ? { ...cached, authenticated: false } : cached;
     throw err;
   }
+}
+
+function monitorV2Session() {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const root = "/api/security-v2/";
+  const isHub = () => location.pathname !== "/login" && !location.pathname.startsWith(root);
+  const lock = () => { location.replace("/login?" + new URLSearchParams({ from: location.pathname + location.search })); };
+  const check = async () => {
+    clearTimeout(timer);
+    if (!isHub() || document.visibilityState !== "visible") return;
+    const current = await readAuthStatus();
+    if (!current.hasV2Session && !current.requiresV2) return;
+    if (!navigator.onLine) { lock(); return; }
+    const response = await fetch(root + "me", { cache: "no-store" });
+    if (response.status === 401) {
+      if (!navigator.locks) { lock(); return; }
+      const renewed = await navigator.locks.request("life-v2-session", async () => {
+        const state = await fetch(root + "me", { cache: "no-store" });
+        if (state.ok || state.status !== 401) return state;
+        return fetch(root + "session/refresh", { method: "POST", headers: { "Content-Type": "application/json" },
+          body: "{}", cache: "no-store" });
+      });
+      if (!renewed.ok) { lock(); return; }
+      timer = setTimeout(run, 800_000);
+    } else if (response.ok) {
+      const { expiresAt } = await response.json();
+      const remaining = Date.parse(expiresAt) - Date.now();
+      if (Number.isFinite(remaining)) timer = setTimeout(run, Math.max(1_000, Math.min(remaining + 250, 900_000)));
+    } else {
+      lock();
+    }
+  };
+  const run = () => { void check().catch(() => {
+    const cached = readCachedAuthStatus();
+    if (isHub() && (cached?.hasV2Session || cached?.requiresV2)) lock();
+  }); };
+  window.addEventListener("online", run);
+  window.addEventListener("offline", run);
+  document.addEventListener("visibilitychange", run);
+  run();
 }
 
 function isCacheableUrl(url: URL): boolean {
@@ -192,9 +236,10 @@ async function registerServiceWorker(): Promise<void> {
 
 export function startOfflineRuntime(): void {
   if (typeof window === "undefined") return;
-  if (import.meta.env.DEV) return;
   if (runtimeStarted) return;
   runtimeStarted = true;
+  monitorV2Session();
+  if (import.meta.env.DEV) return;
   void (async () => {
     try {
       await registerServiceWorker();

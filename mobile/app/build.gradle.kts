@@ -1,4 +1,5 @@
 import java.util.Properties
+import java.net.URI
 
 plugins {
     id("com.android.application")
@@ -12,26 +13,53 @@ fun readSigningProperties(path: String): Properties? =
         Properties().apply { file.inputStream().use { input -> load(input) } }
     }
 
-val directSigning = readSigningProperties("keystore.properties")
-val playSigning = readSigningProperties(
+val isolatedPilot = providers.gradleProperty("securityV2IsolatedPackage").orNull == "true"
+val directSigning = if (isolatedPilot) null else readSigningProperties("keystore.properties")
+val playSigning = if (isolatedPilot) null else readSigningProperties(
     providers.gradleProperty("playSigningProperties").orElse("play-keystore.properties").get(),
 )
 
 val configuredVersionCode = providers.gradleProperty("versionCode").orNull?.toIntOrNull() ?: 5
 val configuredVersionName = providers.gradleProperty("versionName").orNull ?: "1.2.1"
+val issuer = providers.gradleProperty("securityV2Issuer").orElse("").get()
+val securityHub = providers.gradleProperty("securityV2Hub").orElse("").get()
+val securityGoogleId = providers.gradleProperty("securityV2GoogleClientId").orElse("").get()
+val securityV2 = listOf(issuer, securityHub, securityGoogleId).any { it.isNotEmpty() }
+require(!isolatedPilot || securityV2)
+if (securityV2) {
+    for (value in listOf(issuer, securityHub)) {
+        val uri = URI(value)
+        require(uri.scheme == "https" && uri.host != null && uri.rawPath.isEmpty() &&
+            uri.rawQuery == null && uri.rawFragment == null && uri.rawUserInfo == null) {
+            "Security V2 requires exact HTTPS origins"
+        }
+    }
+    require(issuer != securityHub && securityGoogleId.matches(Regex("[0-9]+-[a-z0-9]+\\.apps\\.googleusercontent\\.com")))
+    for (abi in listOf("arm64-v8a", "x86_64")) {
+        require(layout.buildDirectory.file("security-v2-jni/$abi/liblife_security_pake.so").get().asFile.isFile) {
+            "Build the locked Security V2 native libraries before compiling an enabled app."
+        }
+    }
+}
 
 android {
     namespace = "life.android"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "life.android"
+        applicationId = if (isolatedPilot) "life.android.security.pilot" else "life.android"
         minSdk = 26
         targetSdk = 36
         versionCode = configuredVersionCode
         versionName = configuredVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
+        buildConfigField("boolean", "SECURITY_V2", securityV2.toString())
+        buildConfigField("boolean", "SECURITY_V2_ISOLATED", isolatedPilot.toString())
+        buildConfigField("String", "SECURITY_V2_ISSUER", "\"$issuer\"")
+        buildConfigField("String", "SECURITY_V2_HUB", "\"$securityHub\"")
+        buildConfigField("String", "SECURITY_V2_GOOGLE_ID", "\"$securityGoogleId\"")
+        if (securityV2) ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
 
     signingConfigs {
@@ -50,7 +78,7 @@ android {
     buildTypes {
         debug {
             isMinifyEnabled = false
-            manifestPlaceholders["usesCleartext"] = "true"
+            manifestPlaceholders["usesCleartext"] = (!securityV2).toString()
         }
         release {
             isMinifyEnabled = true
@@ -79,20 +107,23 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions {
-        jvmTarget = "17"
-    }
     buildFeatures {
         compose = true
         buildConfig = true
     }
     packaging {
-        resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        resources.excludes += "/META-INF/{AL2.0,LGPL2.1,versions/9/OSGI-INF/MANIFEST.MF}"
     }
+    sourceSets["main"].java.srcDir("../../security-v2/kotlin/src/main/kotlin")
+    sourceSets["main"].java.srcDir("../../security-v2/android-common/src/main/kotlin")
+    sourceSets["main"].java.exclude("**/Vectors.kt")
+    if (securityV2) sourceSets["main"].jniLibs.srcDir(layout.buildDirectory.dir("security-v2-jni"))
     testOptions {
         unitTests.isIncludeAndroidResources = false
     }
 }
+
+kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
 
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
@@ -113,6 +144,10 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-service:2.8.7")
     implementation("androidx.navigation:navigation-compose:2.8.5")
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
+    implementation("androidx.credentials:credentials:1.6.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.6.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.2.1")
+    implementation("org.bouncycastle:bcprov-jdk18on:1.85")
     implementation("androidx.work:work-runtime-ktx:2.10.0")
 
     implementation("com.squareup.okhttp3:okhttp:4.12.0")

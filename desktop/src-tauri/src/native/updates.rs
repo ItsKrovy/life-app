@@ -33,11 +33,17 @@ pub struct Updates {
 }
 impl Default for Updates {
     fn default() -> Self {
-        let token = storage::get_secret(TOKEN_ACCOUNT);
+        let token = if super::security::isolated() {
+            None
+        } else {
+            storage::get_secret(TOKEN_ACCOUNT)
+        };
         Self {
             inner: Mutex::new(UpdateState {
                 view: UpdateView {
-                    status: if token.is_some() {
+                    status: if super::security::isolated() {
+                        "Туршилтын хувилбарын автомат шинэчлэлт идэвхгүй."
+                    } else if token.is_some() {
                         "Шинэчлэлийг шалгахыг хүлээж байна"
                     } else {
                         "Хувийн хувилбарын шинэчлэлтийг идэвхжүүлэхийн тулд GitHub токен нэмнэ үү"
@@ -177,6 +183,9 @@ pub async fn save_update_token(
     token: String,
 ) -> Result<(), String> {
     windows::require_settings(&window)?;
+    if super::security::isolated() {
+        return Err("Туршилтын хувилбарын автомат шинэчлэлт идэвхгүй.".into());
+    }
     let token = token.trim().to_owned();
     if token.is_empty() {
         return Err(
@@ -203,6 +212,9 @@ pub async fn forget_update_token(
     state: State<'_, Arc<Shared>>,
 ) -> Result<(), String> {
     windows::require_settings(&window)?;
+    if super::security::isolated() {
+        return Err("Туршилтын хувилбарын автомат шинэчлэлт идэвхгүй.".into());
+    }
     let _guard = state.updates.lock.lock().await;
     storage::forget_secret(TOKEN_ACCOUNT)?;
     let mut inner = state.updates.inner.lock().unwrap();
@@ -252,6 +264,9 @@ pub async fn install_update(
 }
 
 pub async fn periodic(app: tauri::AppHandle, shared: Arc<Shared>) {
+    if super::security::isolated() {
+        return;
+    }
     tokio::time::sleep(Duration::from_secs(30)).await;
     loop {
         if shared.updates.view().has_token {

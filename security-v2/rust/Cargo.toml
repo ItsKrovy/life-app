@@ -1,0 +1,20 @@
+[package]
+name = "life-security-pake-probe"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "life_security_pake"
+crate-type = ["rlib", "cdylib"]
+
+[dependencies]
+opaque-ke = { version = "=4.0.1", default-features = false, features = ["argon2", "ristretto255", "std"] }
+argon2 = { version = "=0.5.3", features = ["std"] }
+base64 = "=0.22.1"
+rand_core = { version = "=0.6.4", features = ["getrandom"] }
+sha2 = "=0.10.9"
+zeroize = "=1.9.0"
+
+[target.'cfg(any(target_os = "android", target_os = "linux"))'.dependencies]
+jni = "=0.21.1"

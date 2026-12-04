@@ -24,9 +24,10 @@ internal sealed class LocalSettings
 {
     private const string ConnectionTarget = "Life.Wpf.Connection";
     private const string StartupKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    private const string StartupName = "Life WPF";
+    private static readonly string StartupName = SecuritySession.IsolatedPilot ? "Life WPF Security Pilot" : "Life WPF";
     private static readonly string DirectoryPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Life", "Windows");
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Life",
+        SecuritySession.IsolatedPilot ? "WindowsSecurityPilot" : "Windows");
     private static readonly string CachePath = Path.Combine(DirectoryPath, "background.json");
     private static readonly string WorkspaceCachePath = Path.Combine(DirectoryPath, "workspace-cache.json");
     private static readonly string LegacyDirectory = Path.Combine(
@@ -131,7 +132,7 @@ internal sealed class LocalSettings
 
     public void WritePc(PcRegistration state) => Write(PcFile(state.Scope), state);
 
-    public static bool HasLegacySettings => File.Exists(Path.Combine(LegacyDirectory, "preferences.json"));
+    public static bool HasLegacySettings => !SecuritySession.IsolatedPilot && File.Exists(Path.Combine(LegacyDirectory, "preferences.json"));
 
     public static (LegacyPreferences Preferences, string? Shortcut) ReadLegacySettings()
     {
