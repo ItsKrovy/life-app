@@ -19,8 +19,6 @@ internal sealed class DesktopUpdates : INotifyPropertyChanged, IDisposable
     private readonly CancellationTokenSource lifetime = new();
     private readonly VerifiedUpdateManager manager;
     private readonly string publicKey;
-    private static readonly bool IsolatedPilot = typeof(DesktopUpdates).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
-        .Any(item => item.Key == "SecurityV2Isolated" && item.Value == "true");
     private bool checking;
     private bool checkQueued;
     private bool installing;
@@ -51,7 +49,7 @@ internal sealed class DesktopUpdates : INotifyPropertyChanged, IDisposable
     public ActionCommand RestartCommand { get; }
     public bool HasUpdate => ready is not null;
     public bool CanApplyAutomatically => automaticRestartPending && HasUpdate && !checking && !installing && !disposed;
-    private bool Available => !IsolatedPilot && publicKey.Length != 0 && manager.IsInstalled;
+    private bool Available => publicKey.Length != 0 && manager.IsInstalled;
     public string Message
     {
         get => message;

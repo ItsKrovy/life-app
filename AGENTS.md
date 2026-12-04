@@ -29,17 +29,3 @@ next patch version to preserve earlier installers.
 ```powershell
 dotnet build desktop-v2/desktop-v2.slnx -c Release
 ```
-
-# Security V2 development
-
-Use the synthetic HTTPS pilot and fixtures in `security-v2` for authentication,
-vault, financial, and sync work. Start them with
-`npm --prefix security-v2 run pilot -- review`. Use a new pilot name for a fresh
-account. Use the fixture SMS commands in `docs/security-v2-review.md` to reproduce
-financial cases. Keep test credentials and private data outside Git.
-
-Never ask the owner to enter production passwords, Secret Keys, session grants,
-or vault and recovery keys in chat. Investigate production through approved,
-privacy-safe diagnostics such as status codes, event counts and synthetic
-reproduction. Treat real balance encryption, legacy retirement, and production
-authentication deployment as separately approved operations.

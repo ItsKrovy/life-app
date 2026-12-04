@@ -126,10 +126,6 @@ class LifeViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     internal fun verifySms() {
-        if (BuildConfig.SECURITY_V2) {
-            _smsCredential.value = if (container.secrets.hasSecret()) CredentialStatus.Valid else CredentialStatus.Unchecked
-            return
-        }
         smsCheck?.cancel()
         val secret = container.secrets.getSmsSecret()
         if (secret == null || !container.secrets.hasSecret() || !prefs.smsSubmitEnabled) {
@@ -180,7 +176,7 @@ class LifeViewModel(private val container: AppContainer) : ViewModel() {
     val updates = container.updates
 
     fun onResume() {
-        if (!BuildConfig.SECURITY_V2_ISOLATED) updates.check()
+        updates.check()
         // Delay foreground work until the stored session has a usable snapshot.
         if (state.value is LifeState.Ready) {
             refreshPermissions()
@@ -259,13 +255,12 @@ class LifeViewModel(private val container: AppContainer) : ViewModel() {
     fun clearSecret() {
         smsCheck?.cancel()
         _smsCredential.value = CredentialStatus.Unchecked
-        if (BuildConfig.SECURITY_V2) viewModelScope.launch { container.security.signOut() }
-        else container.repository.clearSecret()
+        container.repository.clearSecret()
         configurationChanged()
         openTab("home")
     }
 
-    val smsSecretSet: Boolean get() = if (BuildConfig.SECURITY_V2) container.secrets.hasSecret() else container.secrets.hasSMSSecret()
+    val smsSecretSet: Boolean get() = container.secrets.hasSMSSecret()
 
     fun setSmsSubmit(enabled: Boolean) {
         container.prefs.smsSubmitEnabled = enabled

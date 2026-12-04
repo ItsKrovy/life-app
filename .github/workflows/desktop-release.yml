@@ -12,10 +12,6 @@ on:
         description: "Optional higher desktop version (for example, 1.1.0); otherwise bump the patch"
         required: false
         type: string
-      security_reviewed_commit:
-        description: Full master commit SHA approved for a sensitive release
-        required: false
-        type: string
 
 permissions:
   contents: write
@@ -25,31 +21,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release-policy:
-    if: github.ref == 'refs/heads/master'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    outputs:
-      environment: ${{ steps.review.outputs.environment }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - id: review
-        env:
-          REVIEWED_COMMIT: ${{ inputs.security_reviewed_commit }}
-        run: |
-          manual=()
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then manual=(--manual); fi
-          python3 mobile/scripts/security_release.py --channel tauri --commit "$GITHUB_SHA" \
-            --reviewed-commit "$REVIEWED_COMMIT" "${manual[@]}" >> "$GITHUB_OUTPUT"
-
   release:
-    needs: release-policy
-    environment: ${{ needs.release-policy.outputs.environment }}
     runs-on: windows-latest
     timeout-minutes: 40
     defaults:

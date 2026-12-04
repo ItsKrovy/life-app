@@ -4,9 +4,8 @@ import { isNetworkFailure, readAuthStatus } from "@/lib/offline";
 import { safeInternalPath } from "@/lib/safe-path";
 
 export const Route = createFileRoute("/login")({
-  validateSearch: (search: Record<string, unknown>): { from?: string; legacy?: boolean } => ({
+  validateSearch: (search: Record<string, unknown>) => ({
     from: typeof search.from === "string" ? search.from : undefined,
-    legacy: search.legacy === "1" || search.legacy === 1,
   }),
   beforeLoad: async ({ search }) => {
     try {
@@ -14,11 +13,6 @@ export const Route = createFileRoute("/login")({
       if (!status.enabled || status.authenticated) {
         const target = safeInternalPath(search.from) ?? "/";
         throw redirect({ href: target });
-      }
-      if (status.securityV2 && (!search.legacy || status.requiresV2)) {
-        const target = safeInternalPath(search.from);
-        const suffix = target ? "?" + new URLSearchParams({ from: target }) : "";
-        throw redirect({ href: "/api/security-v2/portal" + suffix, reloadDocument: true });
       }
     } catch (err) {
       if (isRedirect(err)) throw err;

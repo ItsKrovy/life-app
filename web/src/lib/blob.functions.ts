@@ -22,7 +22,7 @@ import {
 import { SPEND_BLOB_PATH, SPEND_LOGS_PATH, SPEND_STEAM_WISHLIST_PATH } from "@/modules/spend/lib/paths";
 import { SALARY_LOGS_PATH } from "@/modules/spend/lib/salary-logs";
 import { AI_DATA_PATH } from "@/modules/ai/lib/types";
-import { webProtectionEnabled } from "./auth-v2.server";
+import { isAuthEnabled } from "./auth";
 
 export type BlobFileMeta = {
   url: string;
@@ -347,7 +347,7 @@ export const loadJsonBlob = createServerFn({
           const { loadSalaryLogs } = await import("@/modules/spend/lib/salary-log-blob");
           return { ok: true, source: "blob", ...await loadSalaryLogs() };
         }
-        if (data.pathname === AI_DATA_PATH && !webProtectionEnabled()) {
+        if (data.pathname === AI_DATA_PATH && !isAuthEnabled()) {
           return { ok: false, error: "Finance overview access requires APP_PASSWORD", configured: true };
         }
         const row = await loadDocumentState(data.pathname);

@@ -6,7 +6,7 @@ import { handleMoviesMobile } from "@/modules/movies/lib/service.server";
 import { handleDesktopMobile } from "@/modules/desktop/lib/service.server";
 import { createFileRoute } from "@tanstack/react-router";
 import { coordinatorEnabled, documentsConfigured } from "@/lib/coordinator-client";
-import { authPilotEnabled, authorizeDevice } from "@/lib/auth-v2.server";
+import { secretsMatch } from "@/lib/secrets";
 import { loadDocument } from "@/lib/db/storage";
 import { ELECTRICITY_DATA_PATH } from "@/lib/storage-protocol";
 import { meterReminderState } from "@/modules/electricity/lib/cycle-calendar";
@@ -37,6 +37,10 @@ import { handleExpenseBillPayment, isBillLinkableExpense } from "@/modules/subsc
 import { handleQuickCommandMobile } from "@/lib/quick-command/http.server";
 import { handleLifeInboxMobile } from "@/modules/life-inbox/lib/http.server";
 
+function mobileSecret(): string {
+  return process.env.MOBILE_SECRET?.trim() ?? "";
+}
+
 function json(body: unknown, status = 200) {
   return Response.json(body, {
     status,
@@ -46,12 +50,15 @@ function json(body: unknown, status = 200) {
   });
 }
 
-async function authorize(request: Request): Promise<Response | null> {
-  const result = await authorizeDevice(request, { legacyMissing: "unavailable" });
-  if (result === "allowed") return null;
-  if (result === "denied") return json({ error: "unauthorized" }, 401);
-  return json({ error: authPilotEnabled() && request.headers.has("authorization")
-    ? "Authentication unavailable" : "MOBILE_SECRET not set" }, 503);
+function authorize(request: Request): Response | null {
+  const expected = mobileSecret();
+  if (!expected) {
+    return json({ error: "MOBILE_SECRET not set" }, 503);
+  }
+  if (!secretsMatch(request.headers.get("x-mobile-secret"), expected)) {
+    return json({ error: "unauthorized" }, 401);
+  }
+  return null;
 }
 
 function requestTimeZone(request: Request): string {
@@ -141,7 +148,7 @@ export const Route = createFileRoute("/api/kotlin")({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        const denied = await authorize(request);
+        const denied = authorize(request);
         if (denied) return denied;
         if (new URL(request.url).searchParams.get("module") === "status")
           return handleHeaterMobile(request);
@@ -152,7 +159,7 @@ export const Route = createFileRoute("/api/kotlin")({
         return snapshotResponse(request);
       },
       POST: async ({ request }) => {
-        const denied = await authorize(request);
+        const denied = authorize(request);
         if (denied) return denied;
         if (new URL(request.url).searchParams.get("module") === "status")
           return handleHeaterMobile(request);
@@ -189,12 +196,12 @@ export const Route = createFileRoute("/api/kotlin")({
         }
         try {
           const now = nowInTimeZone(requestTimeZone(request));
-          const source = new URL(request.url).searchParams.get("module") === "sms-relay" &&
-            authPilotEnabled() && request.headers.has("authorization") ? "relay" : "balance-refresh";
-          const ingested = await ingestIncomingSms(body, now, source);
+          const ingested = await ingestIncomingSms(body, now, "balance-refresh");
           return json(ingested.json, ingested.status);
-        } catch {
-          return json({ error: "SMS-г хэрэгжүүлэхгүй байна" }, 500);
+        } catch (error) {
+          const message =
+            error instanceof Error ? error.message : "SMS-г хэрэгжүүлэхгүй байна";
+          return json({ error: message }, 500);
         }
       },
     },

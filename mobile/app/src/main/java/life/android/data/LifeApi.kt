@@ -1,7 +1,6 @@
 package life.android.data
 
 import kotlinx.serialization.SerializationException
-import life.android.security.withDeviceAuthorization
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
@@ -35,7 +34,7 @@ class LifeApi(
         return try {
             val request = Request.Builder()
                 .url(url)
-                .withDeviceAuthorization(secret)
+                .header("x-mobile-secret", secret)
                 .header("x-timezone", timeZone)
                 .header("Accept", "application/json")
                 .get()

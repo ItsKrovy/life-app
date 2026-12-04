@@ -111,26 +111,24 @@ internal fun SmsSettings(vm: LifeViewModel, state: LifeState) {
         state.snapshotOrNull()?.spend?.settings?.smsSender?.takeIf { it.isNotBlank() }?.let {
             Muted("Вебээс үлдэгдэл шинэчлэхэд сонгосон илгээгч · $it")
         }
-        if (!life.android.BuildConfig.SECURITY_V2) {
-            OutlinedTextField(
-                value = secret,
-                onValueChange = { secret = it },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(if (saved) "SMS_SECRET · хадгалсан" else "SMS_SECRET") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                visualTransformation = PasswordVisualTransformation(),
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(enabled = secret.isNotBlank(), onClick = {
-                    vm.saveSmsSecret(secret)
-                    if (vm.smsSecretSet) secret = ""
-                }) { Text("Хадгалах") }
-                if (saved) OutlinedButton(onClick = vm::clearSmsSecret) { Text("Арилгах") }
-            }
-            if (enabled && saved && status != SmsRelayStatus.Checking) {
-                OutlinedButton(onClick = vm::verifySms) { Text("SMS холболт шалгах") }
-            }
+        OutlinedTextField(
+            value = secret,
+            onValueChange = { secret = it },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text(if (saved) "SMS_SECRET · хадгалсан" else "SMS_SECRET") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            visualTransformation = PasswordVisualTransformation(),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(enabled = secret.isNotBlank(), onClick = {
+                vm.saveSmsSecret(secret)
+                if (vm.smsSecretSet) secret = ""
+            }) { Text("Хадгалах") }
+            if (saved) OutlinedButton(onClick = vm::clearSmsSecret) { Text("Арилгах") }
+        }
+        if (enabled && saved && status != SmsRelayStatus.Checking) {
+            OutlinedButton(onClick = vm::verifySms) { Text("SMS холболт шалгах") }
         }
     }
 }

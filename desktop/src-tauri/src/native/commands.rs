@@ -1,4 +1,4 @@
-use super::{monitor, security, storage, windows, Cache, Shared, View, WorkerConfig};
+use super::{monitor, storage, windows, Cache, Shared, View, WorkerConfig};
 use crate::{
     alerts::{Alert, HeaterTracker},
     model::{normalize_server, Preferences},
@@ -7,14 +7,6 @@ use chrono::Utc;
 use std::sync::Arc;
 use tauri::{Manager, State, WebviewWindow};
 use tauri_plugin_autostart::ManagerExt;
-
-#[derive(serde::Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Enrollment {
-    password: String,
-    secret_key: String,
-    device_code: String,
-}
 
 #[tauri::command]
 pub fn get_state(
@@ -41,7 +33,6 @@ pub fn get_state(
         updates: state.updates.view(),
         shortcut: state.shortcuts.lock().unwrap().view(),
         remote: state.remote.lock().unwrap().view(),
-        security_v2: security::enabled(),
     })
 }
 
@@ -52,49 +43,30 @@ pub async fn save_settings(
     state: State<'_, Arc<Shared>>,
     mut preferences: Preferences,
     secret: String,
-    enrollment: Option<Enrollment>,
 ) -> Result<(), String> {
     windows::require_settings(&window)?;
     let _guard = state.config_lock.lock().await;
-    preferences.server = if security::enabled() {
-        security::hub()?
-    } else {
-        normalize_server(&preferences.server)?
-    };
+    preferences.server = normalize_server(&preferences.server)?;
     let previous = state.config_tx.borrow().clone();
     let changed_server = previous.preferences.server != preferences.server;
-    let secret = if security::enabled() {
-        if let Some(input) = enrollment {
-            if !input.password.is_empty()
-                || !input.secret_key.is_empty()
-                || !input.device_code.is_empty()
-            {
-                security::sign_in(input.password, input.secret_key, input.device_code).await?;
-            }
-        }
-        None
+    let secret = if secret.trim().is_empty() && !changed_server {
+        previous
+            .secret
+            .clone()
+            .ok_or("Мэдээлэл холбохын тулд гар утасны нууцыг оруулна уу.")?
     } else {
-        let credential = if secret.trim().is_empty() && !changed_server {
-            previous.secret.clone()
-        } else {
-            let input = secret.trim();
-            (!input.is_empty()).then(|| input.to_owned())
-        };
-        Some(credential.ok_or("Мэдээлэл холбохын тулд гар утасны нууцыг оруулна уу.")?)
+        secret.trim().to_owned()
     };
-    preferences.connected = true;
-    let next = WorkerConfig {
-        generation: previous.generation + 1,
-        preferences: preferences.clone(),
-        secret,
-    };
-    let snapshot = monitor::fetch_snapshot(&next).await?;
-    if let Some(secret) = &next.secret {
-        storage::set_secret(&storage::mobile_account(&preferences.server), secret)?;
+    if secret.is_empty() {
+        return Err("Мэдээлэл холбохын тулд гар утасны нууцыг оруулна уу.".into());
     }
+    // Validate first. Wrong secrets and failed servers never replace working settings.
+    let snapshot = monitor::fetch_snapshot(&preferences.server, &secret).await?;
+    storage::set_secret(&storage::mobile_account(&preferences.server), &secret)?;
     if changed_server {
         super::remote::suspend(&state);
     }
+    preferences.connected = true;
     let old_startup = app.autolaunch().is_enabled().unwrap_or(false);
     if preferences.start_with_windows {
         app.autolaunch().enable()
@@ -121,7 +93,11 @@ pub async fn save_settings(
         inner.generation = previous.generation + 1;
         monitor::apply_snapshot(&mut inner, snapshot, &state.directory);
     }
-    state.config_tx.send_replace(next);
+    state.config_tx.send_replace(WorkerConfig {
+        generation: previous.generation + 1,
+        preferences,
+        secret: Some(secret),
+    });
     if changed_server {
         if let Some(life) = app.get_webview_window("life") {
             let _ = life.destroy();
@@ -140,11 +116,7 @@ pub async fn disconnect(
     let generation = state.config_tx.borrow().generation + 1;
     super::remote::suspend(&state);
     let mut preferences = state.inner.lock().unwrap().preferences.clone();
-    if security::enabled() {
-        security::sign_out().await?;
-    } else {
-        storage::forget_secret(&storage::mobile_account(&preferences.server))?;
-    }
+    storage::forget_secret(&storage::mobile_account(&preferences.server))?;
     preferences.connected = false;
     storage::write(&state.directory.join("preferences.json"), &preferences)?;
     {
@@ -157,9 +129,7 @@ pub async fn disconnect(
         inner.last_sync = None;
         inner.sync_status = "Мэдээлэл холбоогүй болсон".into();
         inner.realtime_status = "Холболт тасарсан".into();
-        if !security::enabled() {
-            storage::write(&state.directory.join("cache.json"), &inner.cache)?;
-        }
+        storage::write(&state.directory.join("cache.json"), &inner.cache)?;
     }
     state.config_tx.send_replace(WorkerConfig {
         generation,

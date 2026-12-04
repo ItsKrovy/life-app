@@ -1,5 +1,6 @@
-import { authorizeDevice, authorizeWebRequest, hasDeviceAuthorization } from "../auth-v2.server";
+import { isAuthEnabled, SESSION_COOKIE, verifySessionToken } from "../auth";
 import { cronAuthorized, cronSecret } from "../cron";
+import { secretsMatch } from "../secrets";
 import { reportConfig, reportSetup } from "./config";
 import { calculateReport } from "./calculate";
 import { aiBudgetLedger, generateBudgetedOverview } from "./budget";
@@ -14,15 +15,13 @@ import type { ReportRun } from "./types";
 
 export const reportJson = (body: unknown, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
 export async function authorizeReports(request: Request, mobileAllowed = false): Promise<Response | null> {
-  if (hasDeviceAuthorization(request)) {
-    if (!mobileAllowed) return reportJson({ error: "unauthorized" }, 401);
-    const device = await authorizeDevice(request);
-    if (device === "unavailable") return reportJson({ error: "authentication_unavailable" }, 503);
-    return device === "allowed" ? null : reportJson({ error: "unauthorized" }, 401);
+  if (request.headers.has("x-mobile-secret")) {
+    const expected = process.env.MOBILE_SECRET?.trim();
+    return mobileAllowed && expected && secretsMatch(request.headers.get("x-mobile-secret"), expected) ? null : reportJson({ error: "unauthorized" }, 401);
   }
-  const web = await authorizeWebRequest(request, { requireProtection: true });
-  if (web === "unavailable") return reportJson({ error: "authentication_unavailable" }, 503);
-  if (web === "denied") return reportJson({ error: "unauthorized" }, 401);
+  if (!isAuthEnabled()) return reportJson({ error: "Report access requires APP_PASSWORD" }, 503);
+  const token = request.headers.get("cookie")?.split(";").map(c => c.trim()).find(c => c.startsWith(`${SESSION_COOKIE}=`))?.slice(SESSION_COOKIE.length + 1);
+  if (!await verifySessionToken(token)) return reportJson({ error: "unauthorized" }, 401);
   if (request.method !== "GET" && request.headers.get("origin") !== new URL(request.url).origin) return reportJson({ error: "same_origin_required" }, 403);
   return null;
 }

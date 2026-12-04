@@ -76,7 +76,6 @@ class AppUpdates(private val app: Context) {
     }
 
     fun check(userRequested: Boolean = false) {
-        if (life.android.BuildConfig.SECURITY_V2_ISOLATED) return
         if (!enabled) return
         if (userRequested) manual.set(true)
         checks.trySend(Unit)

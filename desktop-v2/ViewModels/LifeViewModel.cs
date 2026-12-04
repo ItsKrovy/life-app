@@ -32,7 +32,6 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
     private readonly GlobalShortcut shortcut;
     private readonly LifeApi api = new();
     private readonly Pusher pusher = new();
-    private readonly SecuritySession? security = SecuritySession.FromBuild();
     private readonly CancellationTokenSource lifetime = new();
     private LifeConnection? connection;
     private SyncSession? session;
@@ -60,7 +59,7 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
         this.settings = settings;
         this.shortcut = shortcut;
         RefreshCommand = new ActionCommand(Refresh, () => IsConnected);
-        DisconnectCommand = new ActionCommand(Disconnect, () => (IsConnected || SecurityV2) && !Connecting);
+        DisconnectCommand = new ActionCommand(Disconnect, () => IsConnected && !Connecting);
         SavePreferencesCommand = new ActionCommand(SavePreferences);
         SaveShortcutCommand = new ActionCommand(SaveShortcut);
         DisableShortcutCommand = new ActionCommand(DisableShortcut);
@@ -74,8 +73,6 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
 
     public ActionCommand RefreshCommand { get; }
     public ActionCommand DisconnectCommand { get; }
-    public bool SecurityV2 => security is not null;
-    public bool LegacyConnection => security is null;
     public ActionCommand SavePreferencesCommand { get; }
     public ActionCommand SaveShortcutCommand { get; }
     public ActionCommand DisableShortcutCommand { get; }
@@ -388,11 +385,6 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
 
         try
         {
-            if (security is not null)
-            {
-                _ = ResumeSecurityAsync();
-                return;
-            }
             if (settings.ReadConnection() is { } saved)
             {
                 Server = savedServer = saved.ToString();
@@ -407,7 +399,7 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
 
     public async Task<bool> ConnectAsync(string enteredSecret)
     {
-        if (SecurityV2 || Connecting || disposed)
+        if (Connecting || disposed)
             return false;
         Connecting = true;
         ConnectionMessage = "Холболтыг шалгаж байна…";
@@ -438,53 +430,6 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
         {
             ConnectionMessage = error is HttpRequestException or OperationCanceledException
                 ? "Life серверт холбогдож чадсангүй." : error.Message;
-            return false;
-        }
-        finally { Connecting = false; }
-    }
-
-    public void OpenSecurityPortal()
-    {
-        if (security is not null)
-            Process.Start(new ProcessStartInfo(security.Portal.AbsoluteUri) { UseShellExecute = true });
-    }
-
-    public Task<bool> ConnectSecurityAsync(string password, string secretKey, string deviceCode) =>
-        OpenSecurityAsync(token => security!.SignIn(password, secretKey, deviceCode, token));
-
-    private async Task ResumeSecurityAsync()
-    {
-        try
-        {
-            if (security is { HasRefresh: true }) await OpenSecurityAsync(security.Reconnect);
-        }
-        catch (Exception error) when (IsStorageError(error))
-        {
-            ConnectionMessage = "Windows хадгалсан сессийг уншиж чадсангүй.";
-        }
-    }
-
-    private async Task<bool> OpenSecurityAsync(Func<CancellationToken, Task<LifeConnection>> connect)
-    {
-        if (security is null || Connecting || disposed)
-            return false;
-        Connecting = true;
-        ConnectionMessage = "Бүртгэлийг баталгаажуулж байна…";
-        try
-        {
-            var next = await connect(lifetime.Token);
-            var snapshot = await api.SnapshotAsync(next, lifetime.Token);
-            if (disposed) return false;
-            Server = savedServer = next.ToString();
-            OpenSession(next, snapshot);
-            ConnectionMessage = "Холболт баталгаажлаа.";
-            return true;
-        }
-        catch (OperationCanceledException) when (disposed) { return false; }
-        catch (Exception error) when (IsStorageError(error) || error is LifeApiException or HttpRequestException
-            or OperationCanceledException or CryptographicException or FormatException or DllNotFoundException or EntryPointNotFoundException)
-        {
-            ConnectionMessage = "Life бүртгэлээр нэвтэрч чадсангүй. Холболт, нууц үг, түлхүүр болон төхөөрөмжийн кодоо шалгана уу.";
             return false;
         }
         finally { Connecting = false; }
@@ -559,40 +504,12 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
 
     private void Disconnect()
     {
-        if (security is not null)
-        {
-            _ = DisconnectSecurityAsync(security);
-            return;
-        }
         try { settings.ClearConnection(); }
         catch (Exception error) when (IsStorageError(error))
         {
             ConnectionMessage = "Windows Credential Manager-ээс холболтыг устгаж чадсангүй.";
             return;
         }
-        CloseConnection();
-        ConnectionMessage = TryClearCache() ? "Холболтыг салгалаа." : "Холболтыг салгалаа. Түр хадгалсан өгөгдлийг устгаж чадсангүй.";
-    }
-
-    private async Task DisconnectSecurityAsync(SecuritySession active)
-    {
-        Connecting = true;
-        CloseConnection();
-        try
-        {
-            await active.SignOut(lifetime.Token);
-            ConnectionMessage = "Life бүртгэлээс гарлаа.";
-        }
-        catch (OperationCanceledException) when (disposed) { }
-        catch (Exception error) when (IsStorageError(error) || error is LifeApiException or HttpRequestException or OperationCanceledException)
-        {
-            ConnectionMessage = "Сессийг хааж чадсангүй. Холболтоо сэргээгээд дахин гарна уу.";
-        }
-        finally { Connecting = false; }
-    }
-
-    private void CloseConnection()
-    {
         session?.Dispose();
         session = null;
         Transactions = [];
@@ -609,6 +526,7 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
         pendingExpense = null;
         expenseJournalError = "";
         workspaceCacheError = "";
+        ConnectionMessage = TryClearCache() ? "Холболтыг салгалаа." : "Холболтыг салгалаа. Түр хадгалсан өгөгдлийг устгаж чадсангүй.";
         ConnectionChanged?.Invoke();
         UpdateSnapshot();
         UpdateRemote();
@@ -645,7 +563,6 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
 
     public void Resume()
     {
-        if (security is not null && session is null) _ = ResumeSecurityAsync();
         Tick(resumed: true);
         remote?.Resume();
         session?.Refresh();
@@ -655,8 +572,6 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
 
     public void Tick(bool resumed = false)
     {
-        if (security?.AccessExpired == true && session is { Current: not null, IsRefreshing: false })
-            session.Refresh();
         var now = DateTimeOffset.UtcNow;
         remote?.Tick(resumed);
         session?.Tick(now, resumed, preferences.FastingAlerts);
@@ -680,8 +595,6 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
 
     private void UpdateSnapshot()
     {
-        if (security is not null && session is { State: SyncState.Unauthorized or SyncState.Failed })
-            remote?.Suspend();
         RefreshClock(DateTimeOffset.UtcNow);
         UpdateTransactions();
         UpdateSteamGames(DateTimeOffset.UtcNow);
@@ -956,6 +869,5 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
         remote?.Dispose();
         api.Dispose();
         lifetime.Dispose();
-        security?.Dispose();
     }
 }

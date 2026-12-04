@@ -29,8 +29,7 @@ public partial class App : Application
     {
         base.OnStartup(e);
         using var identity = WindowsIdentity.GetCurrent();
-        var appInstance = SecuritySession.IsolatedPilot ? "Life.Wpf.SecurityPilot" : "Life.Wpf";
-        var instanceName = $@"Local\{appInstance}.{identity.User!.Value}";
+        var instanceName = $@"Local\Life.Wpf.{identity.User!.Value}";
         activation = new EventWaitHandle(false, EventResetMode.AutoReset, instanceName + ".Activate");
         instance = new Mutex(true, instanceName, out ownsInstance);
         if (e.Args.Contains("--installer-status"))
