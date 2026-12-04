@@ -21,7 +21,11 @@ data class MobileSnapshot(
     val heater: HeaterSchedule? = null,
     val salaryLogs: SalaryLogsSnapshot? = null,
     val steamWishlist: SteamWishlist? = null,
+    val electricity: ElectricityMeter? = null,
 )
+
+@Serializable
+data class ElectricityMeter(val startedOn: String? = null, val latestReading: String? = null)
 
 @Serializable
 data class SalaryLogsSnapshot(

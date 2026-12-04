@@ -31,6 +31,7 @@ using (var context = new TestContext())
     context.Run(async () =>
     {
         await TestSync();
+        await TestElectricityReminder();
         await TestWorkspaceCache();
         await TestTransactionCategory();
         await TestHeaterEditor();
@@ -291,6 +292,36 @@ static async Task TestSync()
     await WaitFor(() => !session.IsRefreshing);
     Check(session.Expenses.Single().Id == "bank", "A late response must not be applied after session disposal.");
     Check(api.Reads == 4, "Exactly one trailing read follows the burst; reconnect and manual refresh each trigger one read.");
+}
+
+static async Task TestElectricityReminder()
+{
+    var due = DateTimeOffset.Parse("2026-12-15T13:00:00Z");
+    var cycle = new DateOnly(2026, 12, 15);
+    var meter = new ElectricityMeter(new(2026, 12, 2), new(2026, 12, 2));
+    var realtime = new FixtureRealtime();
+    var api = new FixtureApi();
+    var connection = LifeConnection.Create("https://example.invalid", "fixture");
+    var snapshot = new Snapshot(true, 1, due, cycle, "MNT", null, null,
+        new(true, "key", "ap1", "spend", "expense-added"), null, null, null, Electricity: meter);
+    var alerts = new List<Alert>();
+    BackgroundCache? cache = null;
+    using var session = new SyncSession(connection, api, realtime, null, value => cache = value);
+    session.Notify += alerts.Add;
+    session.Start(snapshot);
+    session.Tick(due.AddSeconds(-1));
+    Check(alerts.Count == 0, "Wait until 21:00 Ulaanbaatar before reminding about the meter.");
+    session.Tick(due);
+    session.Tick(due.AddMinutes(10), resumed: true);
+    Check(alerts.Count == 1 && alerts[0].Kind == AlertKind.Electricity && cache?.LastElectricityReminder == cycle,
+        "Deliver one electricity reminder per cycle and persist it across restarts.");
+
+    var nextDue = due.AddMonths(1);
+    realtime.Emit(new(Document: new("electricity/data.json", "meter-reading")));
+    (await api.Next()).SetResult(snapshot with { Electricity = meter with { LatestReading = new(2027, 1, 15) } });
+    await WaitFor(() => !session.IsRefreshing);
+    session.Tick(nextDue);
+    Check(alerts.Count == 1, "A synced reading clears the outstanding reminder before the next cycle alert.");
 }
 
 static async Task TestWorkspaceCache()

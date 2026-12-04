@@ -12,6 +12,39 @@ async function authenticate(context: BrowserContext) {
     .update("mnt-session-v1:fixture-password").digest("hex"), url: origin, httpOnly: true }]);
 }
 
+test("the hub reminds at 21:00 and a late reading closes the cycle with an estimate", async ({ page, context }) => {
+  await authenticate(context);
+  await page.clock.install({ time: new Date("2027-01-15T12:58:00Z") });
+  await page.goto("/electricity");
+  const date = page.getByLabel("Заалт авсан огноо");
+  const register = page.getByLabel("Тоолуурын нийт заалт (кВт·ц)", { exact: true });
+  const save = page.getByRole("button", { name: "Заалт хадгалах", exact: true });
+  const reminder = page.getByText("Цахилгааны заалт оруулах цаг боллоо.", { exact: true });
+  await date.fill("2026-12-15");
+  await register.fill("800");
+  await save.click();
+  await expect(page.getByRole("region", { name: "Заалтын түүх" })).toContainText("800 кВт·ц");
+  await expect(reminder).toHaveCount(0);
+
+  await page.goto("/");
+  await page.clock.fastForward("02:00");
+  await expect(reminder).toBeVisible();
+  await page.getByRole("link", { name: "Заалт оруулах", exact: true }).click();
+  await expect(page).toHaveURL(/\/electricity#electricity-reading$/);
+  await page.clock.fastForward(2 * 86_400_000);
+  await date.fill("2027-01-17");
+  await register.fill("1130");
+  await save.click();
+
+  const cycles = page.getByRole("region", { name: "Төлбөрийн мөчлөг" });
+  const [progress, closed] = [cycles.getByRole("listitem").nth(0), cycles.getByRole("listitem").nth(1)];
+  await expect(progress).toContainText("2027-01-15 – 2027-01-17");
+  await expect(progress).toContainText("20 кВт·ц · Мөчлөг үргэлжилж байна");
+  await expect(closed).toContainText("2026-12-15 – 2027-01-15");
+  await expect(closed).toContainText("Тооцоолсон хэрэглээ · 310 кВт·ц · Бүтэн мөчлөг · Төлбөр гараагүй");
+  await expect(reminder).toHaveCount(0);
+});
+
 test("a phone can open Utilities and manage dated decimal readings, including a reset", async ({ page, context }) => {
   await authenticate(context);
   await page.setViewportSize({ width: 360, height: 800 });

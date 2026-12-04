@@ -57,7 +57,9 @@ public sealed record Snapshot(
     Spend? Spend, HeaterSchedule? Heater, RealtimeConfig? Realtime, FastingSnapshot? Fasting,
     Savings? Savings, Bills? Bills,
     ActionLog? ActionLog = null, SalaryLog? SalaryLogs = null, SteamWishlist? SteamWishlist = null,
-    Capabilities? Capabilities = null);
+    Capabilities? Capabilities = null, ElectricityMeter? Electricity = null);
+
+public sealed record ElectricityMeter(DateOnly? StartedOn, DateOnly? LatestReading);
 
 public sealed record ActionLog(ActionLogEntry[]? Entries);
 public sealed record ActionLogEntry(string Id, DateTimeOffset? At, string Title, string? Detail, string? Source);

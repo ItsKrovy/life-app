@@ -34,6 +34,7 @@ class LifeRepository(
     private val notifier: ExpenseNotifier,
     private val billReminders: life.android.notify.BillReminders,
     private val steamReminders: life.android.notify.SteamReminders,
+    private val electricityReminders: life.android.notify.ElectricityReminders,
     private val smsSubmitter: SmsSubmitter,
     private val smsInbox: SmsInbox = SmsInbox(appContext),
     private val io: CoroutineDispatcher = Dispatchers.IO,
@@ -117,6 +118,7 @@ class LifeRepository(
             if (cached != null) {
                 billReminders.reconcile(cached)
                 steamReminders.reconcile(cached.steamWishlist)
+                electricityReminders.reconcile(cached.electricity)
                 knownIds = cached.allExpenseIds()
                 knownSmsKeys = cached.smsKeys()
                 _state.value = LifeState.Ready(snapshot = cached, fromCache = true, live = liveStatus(cached))
@@ -204,6 +206,7 @@ class LifeRepository(
             val snapshot = _state.value.snapshotOrNull() ?: cache.load()
             billReminders.reconcile(snapshot)
             steamReminders.reconcile(snapshot?.steamWishlist)
+            electricityReminders.reconcile(snapshot?.electricity)
             // Share one recovery pass with a simultaneous Pusher re-subscription.
             documentSync.reconnect()
         }
@@ -222,6 +225,7 @@ class LifeRepository(
         secrets.clearSmsSecret()
         billReminders.clear()
         steamReminders.clear()
+        electricityReminders.cancel()
         RefreshWorker.cancel(appContext)
         secrets.clear()
         cache.clear()
@@ -282,6 +286,7 @@ class LifeRepository(
                     onCredentialsCleared()
                     billReminders.cancel()
                     steamReminders.cancel()
+                    electricityReminders.cancel()
                     _state.value = LifeState.UnlockFailed("Гэмт нууц", wrongSecret = true)
                     false
                 } else {
@@ -361,7 +366,10 @@ class LifeRepository(
         }
         val merged = applied.snapshot
         billReminders.reconcile(merged)
-        if (!fromPusher) steamReminders.reconcile(merged.steamWishlist)
+        if (!fromPusher) {
+            steamReminders.reconcile(merged.steamWishlist)
+            electricityReminders.reconcile(merged.electricity)
+        }
         connectPusher(merged.realtime)
         runCatching { notifier.updateListen(merged, applied.live) }
         if (applied.newIds.isNotEmpty()) {

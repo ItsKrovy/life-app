@@ -18,19 +18,22 @@ export function parseRegister(value: string) {
 }
 
 function checkUnchanged(current: MeterReading | undefined, original: MeterReading) {
-  if (!current || current.date !== original.date || current.kwh !== original.kwh) {
+  if (!current || current.date !== original.date || current.kwh !== original.kwh || current.cycleEstimate !== original.cycleEstimate) {
     throw new Error("Энэ заалт өөрчлөгдсөн байна. Түүхээс заалтаа дахин сонгоно уу.");
   }
 }
 
 export function saveReading(
   data: ElectricityData,
-  input: { date: string; kwh: number; seriesId?: string; original?: MeterReading; newBaseline?: boolean },
+  input: { date: string; kwh: number; seriesId?: string; original?: MeterReading; newBaseline?: boolean; cycleEstimate?: number },
   today: string,
 ): ElectricityData {
-  const { date, kwh, seriesId, original, newBaseline } = input;
+  const { date, kwh, seriesId, original, newBaseline, cycleEstimate } = input;
   if (!isReadingDate(date) || date > today) throw new Error("Өнөөдрийн эсвэл өмнөх хүчинтэй огноо сонгоно уу.");
   if (!Number.isFinite(kwh) || kwh < 0) throw new Error("Заалт 0 буюу түүнээс их тоо байх ёстой.");
+  if (cycleEstimate !== undefined && (!Number.isFinite(cycleEstimate) || cycleEstimate < 0)) {
+    throw new Error("Мөчлөгийн тооцоо 0 буюу түүнээс их тоо байх ёстой.");
+  }
 
   if (!data.series.length && !seriesId && !original) {
     const baseline = { id: crypto.randomUUID(), date, kwh };
@@ -63,9 +66,10 @@ export function saveReading(
   if (next && kwh > next.kwh) {
     throw new Error(`${next.date}-ны дараагийн заалт ${next.kwh} кВт·ц байна. Утгаа шалгана уу.`);
   }
-  if (original && !newBaseline && original.date === date && original.kwh === kwh) return data;
+  if (original && !newBaseline && original.date === date && original.kwh === kwh && original.cycleEstimate === cycleEstimate) return data;
 
-  const reading = { id: original?.id ?? crypto.randomUUID(), date, kwh };
+  const reading = { id: original?.id ?? crypto.randomUUID(), date, kwh,
+    ...(!newBaseline && cycleEstimate !== undefined ? { cycleEstimate } : {}) };
   const replacement = newBaseline
     ? [{ ...meter, readings: before }, { id: crypto.randomUUID(), readings: [reading, ...after] }]
     : [{ ...meter, readings: [...before, reading, ...after] }];

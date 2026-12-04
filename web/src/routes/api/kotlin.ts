@@ -7,6 +7,10 @@ import { handleDesktopMobile } from "@/modules/desktop/lib/service.server";
 import { createFileRoute } from "@tanstack/react-router";
 import { coordinatorEnabled, documentsConfigured } from "@/lib/coordinator-client";
 import { secretsMatch } from "@/lib/secrets";
+import { loadDocument } from "@/lib/db/storage";
+import { ELECTRICITY_DATA_PATH } from "@/lib/storage-protocol";
+import { meterReminderState } from "@/modules/electricity/lib/cycle-calendar";
+import { normalizeElectricityData } from "@/modules/electricity/lib/types";
 import {
   calendarDateInTimeZone,
   nowInTimeZone,
@@ -72,7 +76,7 @@ async function snapshotResponse(request: Request) {
     const timeZone = requestTimeZone(request);
     const instant = new Date();
     const now = nowInTimeZone(timeZone, instant);
-    const [spend, savings, actionLog, subscriptions, heater, fasting, salaryLogs, steamWishlist] =
+    const [spend, savings, actionLog, subscriptions, heater, fasting, salaryLogs, steamWishlist, electricity] =
       await Promise.all([
         loadSpendData(),
         loadPlannerSettings(),
@@ -84,6 +88,14 @@ async function snapshotResponse(request: Request) {
         loadSteamWishlist().catch((error: unknown) => {
           console.error("Unable to load the Steam wishlist for mobile", error);
           return null;
+        }),
+        loadDocument(ELECTRICITY_DATA_PATH).then(row => {
+          const payload = row?.payload;
+          const data = payload && typeof payload === "object" && "data" in payload ? payload.data : payload;
+          return meterReminderState(normalizeElectricityData(data));
+        }).catch((error: unknown) => {
+          console.error("Unable to load the electricity meter for mobile", error);
+          return undefined;
         }),
       ]);
     const snapshot = buildMobileSnapshot({
@@ -115,6 +127,7 @@ async function snapshotResponse(request: Request) {
       heater,
       fasting,
       salaryLogs,
+      electricity: electricity === null ? { startedOn: null, latestReading: null } : electricity,
       steamWishlist: steamWishlist ? {
         items: steamWishlist.items,
         usdToMntRate: subscriptions.fxStatus?.rates?.find((rate) => rate.baseCurrency === "USD")?.rate ?? null,

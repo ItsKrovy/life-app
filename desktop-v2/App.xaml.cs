@@ -63,7 +63,7 @@ public partial class App : Application
             }
         };
         tray = new Tray(() => { window.OpenToday(); Open(); }, () => Open(settings: true), () => viewModel.RefreshCommand.Execute(null),
-            () => viewModel.CancelPcCommand.Execute(null), () => RequestExit(restartToUpdate: false));
+            () => viewModel.CancelPcCommand.Execute(null), () => RequestExit(restartToUpdate: false), viewModel.OpenElectricityOnWeb);
         viewModel.Notify += tray.Show;
         viewModel.ReleaseAvailable += version => updates.Check(version);
         updates.UpdateReady += version => tray.Show("Life-ийн шинэчлэлт бэлэн", $"{version} хувилбарыг суулгахаар Life автоматаар дахин эхэлнэ.");

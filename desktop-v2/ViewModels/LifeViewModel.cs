@@ -330,6 +330,12 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
             OpenBrowser(new Uri(saved.Server, "/spend/wishlist"));
     }
 
+    public void OpenElectricityOnWeb()
+    {
+        if (connection is { } saved)
+            OpenBrowser(new Uri(saved.Server, "/electricity#electricity-reading"));
+    }
+
     private void OpenBrowser(Uri address)
     {
         try
@@ -483,6 +489,7 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
                 AlertKind.Expense => preferences.ExpenseAlerts,
                 AlertKind.Heater => preferences.HeaterAlerts,
                 AlertKind.Fasting => preferences.FastingAlerts,
+                AlertKind.Electricity => true,
                 _ => preferences.DocumentAlerts,
             };
             if (enabled)

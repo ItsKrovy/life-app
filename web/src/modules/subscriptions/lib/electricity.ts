@@ -1,5 +1,6 @@
 import { calendarDateInTimeZone } from "@/lib/timezone";
-import type { Bill, ElectricityReading, SubscriptionsData } from "./types";
+import { cycleBoundary } from "@/modules/electricity/lib/cycle-calendar";
+import type { Bill, ElectricityInvoice, ElectricityReading, SubscriptionsData } from "./types";
 
 export const ELECTRICITY_SMS_NUMBER = "137004";
 
@@ -33,6 +34,14 @@ export type ElectricityResult = {
   updatedBill: boolean;
 };
 
+export function closedElectricityInvoice(reading: ElectricityReading): ElectricityInvoice | undefined {
+  if (!reading.dueDate || reading.balance <= 0) return undefined;
+  const receivedOn = calendarDateInTimeZone(undefined, new Date(reading.receivedAt));
+  const cycleEnd = cycleBoundary(receivedOn);
+  if (receivedOn < cycleEnd || reading.dueDate.slice(0, 7) !== cycleEnd.slice(0, 7)) return undefined;
+  return { ...reading, dueDate: reading.dueDate, cycleEnd };
+}
+
 export function applyElectricityBalance(
   data: SubscriptionsData,
   parsed: { accountCode: string; balance: number },
@@ -50,7 +59,9 @@ export function applyElectricityBalance(
   }
   const at = receivedAt.toISOString();
   const smsId = `electricity:${parsed.accountCode}:${at}:${parsed.balance}`;
-  if (bill.electricityReading?.smsId === smsId) return { ...result, duplicate: true };
+  if (bill.electricityReading?.smsId === smsId || data.electricityInvoices?.some(invoice => invoice.smsId === smsId)) {
+    return { ...result, duplicate: true };
+  }
   if (bill.electricityReading && Date.parse(bill.electricityReading.receivedAt) >= receivedAt.getTime()) {
     return { ...result, skipped: "older electricity reading" };
   }
@@ -61,11 +72,19 @@ export function applyElectricityBalance(
   const updatedBill = parsed.balance > 0 && !paid && bill.nextDue.slice(0, 7) === month;
   const reading: ElectricityReading = { ...parsed, smsId, receivedAt: at,
     dueDate: updatedBill ? bill.nextDue : undefined };
+  const invoices = [...(data.electricityInvoices ?? [])];
+  // Keep the first accepted invoice amount. Later balance checks may reflect partial payment.
+  for (const observation of [bill.electricityReading, reading]) {
+    const invoice = observation && closedElectricityInvoice(observation);
+    if (invoice && !invoices.some(row => row.accountCode === invoice.accountCode && row.cycleEnd === invoice.cycleEnd)) {
+      invoices.push(invoice);
+    }
+  }
   return {
     billId: bill.id,
     updatedBill,
     skipped: parsed.balance > 0 && !updatedBill ? "electricity reading does not match unpaid month" : undefined,
-    data: { ...data, updatedAt: instant.toISOString(), bills: data.bills.map(b => b.id === bill.id
+    data: { ...data, ...(invoices.length ? { electricityInvoices: invoices } : {}), updatedAt: instant.toISOString(), bills: data.bills.map(b => b.id === bill.id
       ? { ...b, amount: updatedBill ? parsed.balance : b.amount, conversion: undefined, electricityReading: reading } : b) },
   };
 }

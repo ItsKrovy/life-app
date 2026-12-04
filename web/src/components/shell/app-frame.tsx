@@ -12,6 +12,7 @@ import { HeaterIndicator } from "@/modules/status/indicator";
 import { WeatherIndicator } from "@/modules/status/weather";
 import { WeatherSync } from "@/modules/status/use-weather";
 import { FastingIndicator } from "@/modules/fasting/indicator";
+import { ElectricityReadingReminder } from "@/modules/electricity/reading-reminder";
 import { DocumentSyncIndicator } from "./document-sync-indicator";
 import { StorageIndicator } from "./storage-indicator";
 import { SyncConflictDialog } from "./sync-conflict-dialog";
@@ -79,6 +80,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
         <div className="space-context-row"><div className="space-context-meta"><span className="space-context-label">{pathname === "/" ? "ЕРӨНХИЙ ТОЙМ" : destination ? spaceGroupLabels[destination.group] : "ТАНЫ ОРОН ЗАЙ"}</span><div className="space-storage"><StorageIndicator /></div></div><div className="v2-statusbar" aria-label="Идэвхтэй хэсгүүд"><WeatherIndicator /><HeaterIndicator /><FastingIndicator /></div></div>
         {inFinance && <FinanceNavigation current={currentModule} />}
         {inUtility && <UtilityNavigation module={currentModule} segment={currentSegment} />}
+        <ElectricityReadingReminder />
         <ModuleDataBoundary module={currentModule === "spend" ? "" : currentModule} segment={currentSegment}>{children}</ModuleDataBoundary>
         <footer className="space-footer"><span>Life</span></footer>
       </main>

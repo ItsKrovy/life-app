@@ -2,6 +2,7 @@ export type MeterReading = {
   id: string;
   date: string;
   kwh: number;
+  cycleEstimate?: number;
 };
 
 export type MeterSeries = {
@@ -44,6 +45,7 @@ export function normalizeElectricityData(raw: unknown): ElectricityData {
     for (const reading of meter.readings) {
       if (!reading || typeof reading.id !== "string" || !reading.id || readingIds.has(reading.id) ||
         !isReadingDate(reading.date) || !Number.isFinite(reading.kwh) || reading.kwh < 0 ||
+        (reading.cycleEstimate !== undefined && (!Number.isFinite(reading.cycleEstimate) || reading.cycleEstimate < 0)) ||
         reading.date < lastDate || (previous && (reading.date === previous.date || reading.kwh < previous.kwh))) {
         throw invalid();
       }

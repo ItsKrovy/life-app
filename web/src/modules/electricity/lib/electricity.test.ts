@@ -4,8 +4,68 @@ import { calendarDateInTimeZone } from "../../../lib/timezone";
 import { deleteReading, parseRegister, saveReading, seriesForDate } from "./readings";
 import { createDefaultElectricityData, normalizeElectricityData, type ElectricityData } from "./types";
 import { calculateUsage } from "./usage";
+import { billingCycles } from "./billing";
+import { reminderCalendar } from "./cycle-calendar";
+import { applyElectricityBalance } from "@/modules/subscriptions/lib/electricity";
+import { recordPayment } from "@/modules/subscriptions/lib/calc";
+import { createDefaultSubscriptionsData, normalizeSubscriptionsData, type SubscriptionsData } from "@/modules/subscriptions/lib/types";
 
 const today = "2026-12-03";
+
+test("started mid-cycle usage and subsequent full cycle match their own SMS invoices", () => {
+  const jan15 = "2027-01-15";
+  const dec15 = "2026-12-15";
+  let meter = saveReading(createDefaultElectricityData(), { date: "2026-12-02", kwh: 450 }, jan15);
+  const seriesId = meter.series[0].id;
+  meter = saveReading(meter, { date: dec15, kwh: 800, seriesId, cycleEstimate: 700 }, jan15);
+  meter = saveReading(meter, { date: "2026-12-24", kwh: 1050, seriesId }, jan15);
+  let subscriptions: SubscriptionsData = { ...createDefaultSubscriptionsData(), bills: [{
+    id: "power", name: "Electricity", amount: 100000, category: "Utilities", frequency: "monthly",
+    nextDue: "2026-12-25", anchorDay: 25, paused: false, autopay: false, notes: "", electricityAccountCode: "1234",
+  }] };
+  function sms(balance: number, instant: string) {
+    const date = new Date(instant);
+    subscriptions = applyElectricityBalance(subscriptions, { accountCode: "1234", balance }, date, date).data;
+  }
+  sms(125000, "2026-12-21T02:00:00Z");
+  const [progress, december] = billingCycles(meter, subscriptions, "2026-12-24");
+  assert.deepEqual([progress.from, progress.to, progress.kwh, progress.status, progress.estimated, progress.billed],
+    [dec15, "2026-12-24", 250, "in-progress", false, undefined]);
+  assert.deepEqual([december.from, december.to, december.kwh, december.status, december.billed, december.estimate],
+    ["2026-12-02", dec15, 350, "partial", 125000, 700]);
+
+  subscriptions = recordPayment(subscriptions, "power", 125000, "2026-12-25", "2026-12-25");
+  meter = saveReading(meter, { date: jan15, kwh: 1600, seriesId }, jan15);
+  assert.deepEqual(billingCycles(meter, subscriptions, jan15).map(cycle => cycle.billed), [undefined, 125000]);
+  sms(140000, "2027-01-21T02:00:00Z");
+  sms(0, "2027-01-22T02:00:00Z");
+  subscriptions = normalizeSubscriptionsData(JSON.parse(JSON.stringify(subscriptions)));
+  const [january, previous] = billingCycles(meter, subscriptions, "2027-01-22");
+  assert.deepEqual([january.from, january.to, january.kwh, january.status, january.billed, january.estimated],
+    [dec15, jan15, 800, "full", 140000, false]);
+  assert.equal(previous.billed, 125000);
+});
+
+test("a late reading splits estimated usage across the 15th and preserves the total", () => {
+  const date = "2027-01-17";
+  let meter = saveReading(createDefaultElectricityData(), { date: "2026-12-15", kwh: 800 }, date);
+  meter = saveReading(meter, { date, kwh: 1130, seriesId: meter.series[0].id }, date);
+  const cycles = billingCycles(meter, createDefaultSubscriptionsData(), date);
+  assert.deepEqual(cycles.map(({ from, to, kwh, status, estimated }) => [from, to, Math.round(kwh), status, estimated]), [
+    ["2027-01-15", date, 20, "in-progress", true],
+    ["2026-12-15", "2027-01-15", 310, "full", true],
+  ]);
+  assert.equal(cycles.reduce((sum, cycle) => sum + cycle.kwh, 0), 330);
+});
+
+test("the reminder changes due month at 21:00 in Ulaanbaatar", () => {
+  const before = reminderCalendar(new Date("2026-12-15T12:59:59Z"));
+  assert.equal(before.due, "2026-11-15");
+  assert.equal(before.next.toISOString(), "2026-12-15T13:00:00.000Z");
+  const due = reminderCalendar(before.next);
+  assert.equal(due.due, "2026-12-15");
+  assert.equal(due.next.toISOString(), "2027-01-15T13:00:00.000Z");
+});
 function add(data: ElectricityData, date: string, kwh: number, newBaseline = false) {
   return saveReading(data, { date, kwh, newBaseline, seriesId: seriesForDate(data.series, date)?.id }, today);
 }

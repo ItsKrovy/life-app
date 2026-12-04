@@ -34,6 +34,7 @@ class AppContainer(context: Context) {
     val notifier = ExpenseNotifier(app, prefs, quickCommands = quickCommands)
     val billReminders = life.android.notify.BillReminders(app, prefs)
     val steamReminders = life.android.notify.SteamReminders(app)
+    val electricityReminders = life.android.notify.ElectricityReminders(app, prefs)
     val repository = LifeRepository(
         appContext = app,
         api = api,
@@ -43,6 +44,7 @@ class AppContainer(context: Context) {
         notifier = notifier,
         billReminders = billReminders,
         steamReminders = steamReminders,
+        electricityReminders = electricityReminders,
         smsSubmitter = smsSubmitter,
         onCredentialsCleared = {
             quickCommands.credentialsCleared()

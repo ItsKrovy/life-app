@@ -11,9 +11,14 @@ internal sealed class Tray : IDisposable
     private readonly Forms.NotifyIcon tray;
     private readonly Forms.ToolStripMenuItem refreshItem;
     private readonly Forms.ToolStripMenuItem cancelItem;
+    private readonly Action open;
+    private readonly Action openElectricity;
+    private Action? openBalloon;
 
-    public Tray(Action open, Action settings, Action refresh, Action cancel, Action quit)
+    public Tray(Action open, Action settings, Action refresh, Action cancel, Action quit, Action openElectricity)
     {
+        this.open = open;
+        this.openElectricity = openElectricity;
         icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!) ?? (Icon)SystemIcons.Application.Clone();
         menu.Items.Add("Life нээх", null, (_, _) => open());
         menu.Items.Add("Тохиргоо", null, (_, _) => settings());
@@ -25,7 +30,7 @@ internal sealed class Tray : IDisposable
         menu.Items.Add("Life-ийг хаах", null, (_, _) => quit());
         tray = new() { Icon = icon, Text = "Life", ContextMenuStrip = menu, Visible = true };
         tray.MouseClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) open(); };
-        tray.BalloonTipClicked += (_, _) => open();
+        tray.BalloonTipClicked += (_, _) => (openBalloon ?? open)();
     }
 
     public void Update(string heater, bool connected, bool countdown)
@@ -35,9 +40,13 @@ internal sealed class Tray : IDisposable
         cancelItem.Visible = countdown;
     }
 
-    public void Show(Alert alert) => Show(alert.Title, alert.Body);
+    public void Show(Alert alert) => Show(alert.Title, alert.Body, alert.Kind == AlertKind.Electricity ? openElectricity : open);
 
-    public void Show(string title, string body) => tray.ShowBalloonTip(5000, title, body, Forms.ToolTipIcon.None);
+    public void Show(string title, string body, Action? onClick = null)
+    {
+        openBalloon = onClick;
+        tray.ShowBalloonTip(5000, title, body, Forms.ToolTipIcon.None);
+    }
 
     public void Dispose()
     {

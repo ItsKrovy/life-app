@@ -3,11 +3,11 @@ using System.Diagnostics;
 namespace Life.Core;
 
 public enum SyncState { Loading, Ready, Stale, Unauthorized, Failed }
-public enum AlertKind { Expense, Heater, Fasting, Document }
+public enum AlertKind { Expense, Heater, Fasting, Document, Electricity }
 public sealed record Alert(AlertKind Kind, string Title, string Body);
 public sealed record CachedWorkspace(Guid Scope, DateTimeOffset LastSync, Snapshot Snapshot);
 public sealed record BackgroundCache(Guid Scope, HeaterSchedule? Heater, string[]? ExpenseIds,
-    DateTimeOffset? ExpenseBaseline, string[]? FastingReminderIds);
+    DateTimeOffset? ExpenseBaseline, string[]? FastingReminderIds, DateOnly? LastElectricityReminder = null);
 
 public sealed class IdHistory
 {
@@ -42,7 +42,7 @@ public sealed class SyncSession : IDisposable
     private static readonly HashSet<string> SnapshotPaths = new(StringComparer.Ordinal)
     {
         "spend/data.json", "spend/logs.json", "spend/salary-logs.json", "spend/steam-wishlist.json",
-        "state/planner.json", "subscriptions/data.json", "status/data.json", "fasting/data.json",
+        "state/planner.json", "subscriptions/data.json", "status/data.json", "fasting/data.json", "electricity/data.json",
     };
 
     private static readonly Dictionary<string, string> DocumentLabels = new(StringComparer.Ordinal)
@@ -56,6 +56,7 @@ public sealed class SyncSession : IDisposable
     };
 
     private readonly LifeConnection connection;
+    private static readonly TimeZoneInfo Ulaanbaatar = TimeZoneInfo.FindSystemTimeZoneById(LifeConnection.TimeZone);
     private readonly ILifeApi api;
     private readonly IRealtime realtime;
     private readonly Action<BackgroundCache> saveCache;
@@ -68,6 +69,7 @@ public sealed class SyncSession : IDisposable
     private CancellationTokenSource? socket;
     private Uri? socketUri;
     private DateTimeOffset? expenseBaseline;
+    private DateOnly? lastElectricityReminder;
     private HeaterStatus? previousHeater;
     private DateTimeOffset fastingServerTime;
     private long fastingAnchor;
@@ -115,6 +117,7 @@ public sealed class SyncSession : IDisposable
         previousHeater = Heater?.At(DateTimeOffset.UtcNow);
         expenses = new(10000, cache?.ExpenseIds);
         expenseBaseline = cache?.ExpenseBaseline;
+        lastElectricityReminder = cache?.LastElectricityReminder;
         fasting = new(cache?.FastingReminderIds ?? []);
     }
 
@@ -164,6 +167,20 @@ public sealed class SyncSession : IDisposable
                 PersistCache();
             if (alert is not null)
                 Notify?.Invoke(alert);
+        }
+        if (State is SyncState.Ready or SyncState.Stale && Current?.Electricity is { StartedOn: { } started, LatestReading: { } latest })
+        {
+            var local = TimeZoneInfo.ConvertTime(now, Ulaanbaatar);
+            var due = new DateOnly(local.Year, local.Month, 15);
+            if (local.Day < 15 || (local.Day == 15 && local.Hour < 21))
+                due = due.AddMonths(-1);
+            if (started <= due && latest < due && (lastElectricityReminder is null || lastElectricityReminder < due))
+            {
+                lastElectricityReminder = due;
+                PersistCache();
+                Notify?.Invoke(new(AlertKind.Electricity, "Цахилгааны заалт оруулах цаг боллоо",
+                    $"{due:yyyy-MM-dd}-ны мөчлөгийг хаахын тулд тоолуурын нийт заалтыг оруулна уу."));
+            }
         }
     }
 
@@ -231,8 +248,11 @@ public sealed class SyncSession : IDisposable
             previousHeater = Heater?.At(DateTimeOffset.UtcNow);
         }
 
-        Current = snapshot.SteamWishlist is null && Current?.SteamWishlist is { } previousWishlist
-            ? snapshot with { SteamWishlist = previousWishlist } : snapshot;
+        Current = snapshot with
+        {
+            SteamWishlist = snapshot.SteamWishlist ?? Current?.SteamWishlist,
+            Electricity = snapshot.Electricity ?? Current?.Electricity,
+        };
         usableFasting = snapshot.Fasting;
         fastingServerTime = snapshot.Fasting?.ServerTime is { } serverTime && serverTime != default ? serverTime : snapshot.GeneratedAt;
         fastingAnchor = Stopwatch.GetTimestamp();
@@ -245,7 +265,7 @@ public sealed class SyncSession : IDisposable
         LastSync = syncedAt;
         PersistCache();
         EnsureSocket(snapshot.Realtime?.SocketUri());
-        SnapshotConfirmed?.Invoke(new(connection.Scope, syncedAt, snapshot));
+        SnapshotConfirmed?.Invoke(new(connection.Scope, syncedAt, Current));
         Changed?.Invoke();
     }
 
@@ -359,7 +379,7 @@ public sealed class SyncSession : IDisposable
     {
         try
         {
-            saveCache(new(connection.Scope, Heater, expenses.Values, expenseBaseline, fasting.Delivered));
+            saveCache(new(connection.Scope, Heater, expenses.Values, expenseBaseline, fasting.Delivered, lastElectricityReminder));
             CacheError = null;
         }
         catch (IOException) { CacheError = "Өгөгдлийг түр хадгалж чадсангүй."; }

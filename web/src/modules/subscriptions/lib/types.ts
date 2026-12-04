@@ -31,6 +31,7 @@ export type ElectricityReading = {
   /** Set only when this reading priced this unpaid occurrence. */
   dueDate?: string;
 };
+export type ElectricityInvoice = ElectricityReading & { cycleEnd: string; dueDate: string };
 export type Bill = {
   id: string;
   name: string;
@@ -80,6 +81,7 @@ export type Payment = {
 };
 export type SubscriptionsData = {
   fxStatus?: FxStatus;
+  electricityInvoices?: ElectricityInvoice[];
   version: 1;
   updatedAt: string;
   bills: Bill[];
@@ -151,6 +153,15 @@ export function normalizeSubscriptionsData(raw: unknown): SubscriptionsData {
   const data = raw as Partial<SubscriptionsData>;
   return {
     ...base,
+    ...(Array.isArray(data.electricityInvoices) ? {
+      electricityInvoices: data.electricityInvoices.flatMap(invoice => {
+        const reading = normalizeElectricityReading(invoice, typeof invoice?.accountCode === "string" && /^\d{1,20}$/.test(invoice.accountCode)
+          ? invoice.accountCode : undefined);
+        if (!reading?.dueDate || reading.balance <= 0 || !validDate(invoice.cycleEnd) ||
+          !invoice.cycleEnd.endsWith("-15") || invoice.cycleEnd.slice(0, 7) !== reading.dueDate.slice(0, 7)) return [];
+        return [{ ...reading, dueDate: reading.dueDate, cycleEnd: invoice.cycleEnd }];
+      }),
+    } : {}),
     updatedAt:
       typeof data.updatedAt === "string" ? data.updatedAt : base.updatedAt,
     bills: Array.isArray(data.bills)

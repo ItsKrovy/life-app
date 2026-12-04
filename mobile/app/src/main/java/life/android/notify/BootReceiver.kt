@@ -17,6 +17,7 @@ class BootReceiver : BroadcastReceiver() {
             val snapshot = container.cache.load()
             container.billReminders.reconcile(snapshot)
             container.steamReminders.reconcile(snapshot?.steamWishlist)
+            container.electricityReminders.reconcile(snapshot?.electricity)
         }
         // Start while still handling the broadcast — delaying loses the FGS exemption.
         if (action in setOf(Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED) && container.prefs.keepListening && container.secrets.hasSecret()) {

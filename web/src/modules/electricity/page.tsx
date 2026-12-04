@@ -8,6 +8,8 @@ import { deleteReading, parseRegister, saveReading, seriesForDate } from "./lib/
 import { electricityStore } from "./lib/store";
 import type { MeterReading } from "./lib/types";
 import { UsageOverview } from "./usage-overview";
+import { BillingOverview } from "./billing-overview";
+import { isCycleEnd } from "./lib/cycle-calendar";
 
 type Edit = { seriesId: string; reading: MeterReading };
 const registerFormat = new Intl.NumberFormat("mn-MN", { maximumFractionDigits: 20 });
@@ -18,7 +20,7 @@ export function ElectricityPage() {
       <header className="life-page-header">
         <div>
           <h1>Цахилгааны хэрэглээ</h1>
-          <p className="mt-2 text-muted-foreground">Гэрийн тоолуурын заалтаар өдөр, сарын хэрэглээгээ тооцоорой.</p>
+          <p className="mt-2 text-muted-foreground">Сар бүрийн 15-ны 21:00 цагт (Улаанбаатар) тоолуурын нийт заалтыг оруулна уу.</p>
         </div>
       </header>
       <DataBoundary source={electricityStore} label="Тоолуурын заалтыг ачаалж байна…">
@@ -34,6 +36,7 @@ function ElectricityTracker() {
   const today = calendarDateInTimeZone();
   const [date, setDate] = useState(today);
   const [register, setRegister] = useState("");
+  const [estimate, setEstimate] = useState("");
   const [selectedSeriesId, setSelectedSeriesId] = useState("");
   const [editing, setEditing] = useState<Edit>();
   const [newBaseline, setNewBaseline] = useState(false);
@@ -48,6 +51,7 @@ function ElectricityTracker() {
   const canSplit = selected?.readings.some(reading => reading.id !== editing?.reading.id && reading.date <= date);
   const startingSeries = !!canSplit && newBaseline;
   const needsEdit = !!duplicate && !startingSeries;
+  const showEstimate = isCycleEnd(date) && !startingSeries && selected?.readings.some(reading => reading.date < date);
 
   function clearFeedback() {
     setError("");
@@ -59,6 +63,7 @@ function ElectricityTracker() {
     setSelectedSeriesId("");
     setDate(calendarDateInTimeZone());
     setRegister("");
+    setEstimate("");
     setNewBaseline(false);
     clearFeedback();
   }
@@ -67,6 +72,7 @@ function ElectricityTracker() {
     setEditing({ seriesId, reading });
     setDate(reading.date);
     setRegister(String(reading.kwh));
+    setEstimate(reading.cycleEstimate === undefined ? "" : String(reading.cycleEstimate));
     setNewBaseline(false);
     clearFeedback();
     registerInput.current?.focus();
@@ -80,6 +86,7 @@ function ElectricityTracker() {
       const kwh = parseRegister(register);
       electricityStore.set(current => saveReading(current, {
         date, kwh, seriesId: editing?.seriesId ?? selected?.id, original: editing?.reading, newBaseline: startingSeries,
+        cycleEstimate: showEstimate && estimate.trim() ? parseRegister(estimate) : undefined,
       }, calendarDateInTimeZone()));
       resetForm();
       setMessage(`${date}-ны заалтыг бүртгэлээ.`);
@@ -102,7 +109,7 @@ function ElectricityTracker() {
 
   return (
     <div className="space-y-6">
-      <form className="life-surface max-w-2xl space-y-4 p-4 sm:p-6" onSubmit={submit}>
+      <form id="electricity-reading" className="life-surface max-w-2xl scroll-mt-20 space-y-4 p-4 sm:p-6" onSubmit={submit}>
         <h2 className="text-xl font-semibold">{editing ? "Заалт засах" : "Тоолуурын заалт нэмэх"}</h2>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="min-w-0 space-y-2">
@@ -139,6 +146,13 @@ function ElectricityTracker() {
             Энэ заалт шинэ цувааны суурь болно. Сонгосон цувааны үүнээс хойших заалтууд шинэ цуваанд шилжинэ.
           </p>
         )}
+        {showEstimate && (
+          <div className="space-y-2">
+            <Label htmlFor="electricity-estimate">Хэсэгчилсэн мөчлөгийн бүтэн хэрэглээний тооцоо (кВт·ц, сонголтоор)</Label>
+            <Input id="electricity-estimate" className="h-11" inputMode="decimal" value={estimate}
+              onChange={event => { setEstimate(event.target.value); clearFeedback(); }} />
+          </div>
+        )}
         {needsEdit && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted p-3 text-sm">
             <p>Энэ өдөр {registerFormat.format(duplicate.kwh)} кВт·ц бүртгэгдсэн байна.</p>
@@ -169,6 +183,7 @@ function ElectricityTracker() {
         </div>
       </form>
 
+      <BillingOverview data={data} today={today} />
       <UsageOverview data={data} today={today} />
 
       <section className="life-surface space-y-4 p-4 sm:p-6" aria-labelledby="electricity-history">

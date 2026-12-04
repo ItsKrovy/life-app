@@ -38,6 +38,7 @@ object SnapshotMerge {
             heater = incoming.heater ?: previous.heater,
             salaryLogs = incoming.salaryLogs ?: previous.salaryLogs,
             steamWishlist = incoming.steamWishlist ?: previous.steamWishlist,
+            electricity = incoming.electricity ?: previous.electricity,
             latestExpense = incoming.latestExpense
                 ?: incoming.spend.latestExpense
                 ?: previous.latestExpense,
@@ -59,6 +60,7 @@ object SnapshotMerge {
                 heater = incoming.heater,
                 salaryLogs = incoming.salaryLogs ?: previous.salaryLogs,
                 steamWishlist = incoming.steamWishlist ?: previous.steamWishlist,
+                electricity = incoming.electricity ?: previous.electricity,
                 // Compact expense events can be newer, but only a full GET carries goal accounts.
                 savings = merged.savings?.copy(goals = incoming.savings?.goals),
                 // A full response owns bill edits/deletions; a later expense event may
