@@ -91,6 +91,8 @@ keytool -printcert -jarfile app/build/outputs/bundle/playRelease/app-play-releas
 
 Ажлын урсгал одоогийн Android түлхүүрээр `life.android` APK-д гарын үсэг зурж, Windows-той ижил `software-releases` R2 bucket-ийн `android/` замд байршуулна. APK нийтэд татагдаж, SHA-256 таарч байгааг шалгасны дараа [шинэчлэлийн бүртгэл](https://download.glpzghoo.space/android/latest.json)-ийг шинэчилж, `android-v…` Git tag үүсгэнэ. Дараа нь одоо байгаа Vercel webhook `android-updates` сувагт `android-update-available` мэдэгдэл дамжуулна.
 
+After a completed Google Play Internal Testing release is verified, the webhook sends `android-play-update-available` on the same channel. The Play build asks Google Play for the update on that signal, on reconnect, and when Life opens. Google Play prompts for approval while Life is open. Once the download finishes, Life requests installation automatically. Google Play restarts Life if it is open and installs silently if it is in the background.
+
 See the [R2 release storage guide](../docs/r2-release-storage.md) for APK retention, dry runs, and storage limits.
 
 ### Firebase-ээс шилжих

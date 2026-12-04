@@ -84,7 +84,8 @@ class LifeRepository(
             }
         },
         onSubscribed = { documentSync.reconnect() },
-        onRelease = onRelease.takeIf { life.android.BuildConfig.FLAVOR == "direct" && !life.android.BuildConfig.DEBUG },
+        releaseEvent = if (life.android.BuildConfig.FLAVOR == "play") "android-play-update-available" else "android-update-available",
+        onRelease = onRelease.takeUnless { life.android.BuildConfig.DEBUG },
         onState = { connected ->
             pusherConnected = connected
             val current = _state.value

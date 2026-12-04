@@ -11,11 +11,17 @@ import { billExpenseFields } from "@/modules/spend/lib/link-expense-bill";
 import { SPEND_BLOB_PATH, spendDataFromDocument } from "@/modules/spend/lib/spend-blob";
 import { subscriptionsFromPayload } from "./blob";
 import { occurrenceId, recordPayment, unpaidSchedules } from "./calc";
-import { validDate, type SubscriptionsData } from "./types";
+import { validDate, type Bill, type SubscriptionsData } from "./types";
 
 const billsPath = "subscriptions/data.json";
 type Change = { operationId: string; billId: string; dueDate: string; expenseId: string; amount: number; date: string };
-type PaymentIntent = Change & { expectedBills: Version; originalCategory: string; originalKind?: Expense["kind"]; linkedKind: Expense["kind"] };
+type MatchRequest = {
+  operationId: string;
+  fingerprint: string;
+  select: (bills: Bill[], expenses: Expense[]) => { bill: Bill; expense: Expense };
+};
+type PaymentIntent = Change & { expectedBills: Version; originalCategory: string; originalKind?: Expense["kind"];
+  linkedKind: Expense["kind"]; command?: { fingerprint: string; billName: string } };
 type SpendRows = { expenses?: Expense[]; archives?: { expenses?: Expense[] }[] };
 
 function unpack<T>(payload: unknown) {
@@ -55,12 +61,14 @@ function paymentIntent(snapshot: Snapshot): PaymentIntent | undefined {
   return intent?.operationId === snapshot.operationId ? intent : undefined;
 }
 
-async function linkExpense(change: Change): Promise<Snapshot> {
-  const { operationId, billId, dueDate, expenseId, amount, date } = change;
+async function linkExpense(request: Change | MatchRequest): Promise<Snapshot> {
+  const { operationId } = request;
   function alreadyLinked(saved: Receipt) {
     const intent = paymentIntent(saved.snapshot);
-    if (!intent || intent.billId !== billId || intent.dueDate !== dueDate || intent.expenseId !== expenseId
-      || intent.amount !== amount || intent.date !== date) {
+    const same = "select" in request ? intent?.command?.fingerprint === request.fingerprint
+      : intent && !intent.command && intent.billId === request.billId && intent.dueDate === request.dueDate
+        && intent.expenseId === request.expenseId && intent.amount === request.amount && intent.date === request.date;
+    if (!same) {
       throw new ProtocolError(409, "This payment operation was already used.");
     }
     return saved.snapshot;
@@ -71,34 +79,47 @@ async function linkExpense(change: Change): Promise<Snapshot> {
     try {
       const [spend, bills] = await Promise.all([readCoordinated(SPEND_BLOB_PATH), readCoordinated(billsPath)]);
       const current = subscriptionsFromPayload(bills.payload);
-      const bill = unpaidSchedules(current).find(row => row.id === billId && row.nextDue === dueDate);
-      if (!bill || current.bills.filter(row => row.id === billId).length !== 1)
-        throw new ProtocolError(409, "This bill changed. Select the latest bill.");
-
+      const schedules = unpaidSchedules(current);
       const normalized = spendDataFromDocument(spend.payload);
-      const expense = normalized.expenses.find(row => row.id === expenseId);
-      if (normalized.settings.currency !== "MNT" || !expense || !isBillLinkableExpense(expense)
-        || expense.amount !== amount || expense.date !== date
-        || normalized.bankTransactions?.some(row => row.id === expense.smsKey && row.direction === "income")) {
+      const expenses = lifetimeExpenses(normalized);
+      const incomeIds = new Set(normalized.bankTransactions?.filter(row => row.direction === "income").map(row => row.id));
+      const eligible = (row: Expense) => normalized.settings.currency === "MNT" && isBillLinkableExpense(row)
+        && (!row.smsKey || !incomeIds.has(row.smsKey));
+      const { bill, expense } = "select" in request ? request.select(schedules, expenses.filter(eligible)) : {
+        bill: schedules.find(row => row.id === request.billId && row.nextDue === request.dueDate),
+        expense: normalized.expenses.find(row => row.id === request.expenseId
+          && row.amount === request.amount && row.date === request.date),
+      };
+      if (!bill || current.bills.filter(row => row.id === bill.id).length !== 1)
+        throw new ProtocolError(409, "This bill changed. Select the latest bill.");
+      if (!expense || !eligible(expense)) {
         throw new ProtocolError(409, "This expense changed or cannot be linked. Select another expense.");
       }
+      const { id: expenseId, amount, date } = expense;
       const fields = billExpenseFields(bill);
-      if (lifetimeExpenses(normalized).some(row => row.billOccurrenceId === fields.billOccurrenceId))
+      if (expenses.some(row => row.billOccurrenceId === fields.billOccurrenceId))
         throw new ProtocolError(409, "This bill already has a linked expense.");
 
       const { envelope, data } = unpack<SpendRows>(spend.payload);
-      const raw = data.expenses?.find(row => row?.id === expenseId && row.createdAt === expense.createdAt
-        && (row.smsKey || undefined) === expense.smsKey);
-      if (!raw || data.expenses?.filter(row => row?.id === expenseId).length !== 1)
+      const containers = "select" in request ? [data, ...(data.archives ?? [])] : [data];
+      const rows = containers.flatMap(container => (container?.expenses ?? [])
+        .filter(row => row?.id === expenseId).map(raw => ({ container, raw })));
+      const [{ container, raw } = {}] = rows;
+      if (rows.length !== 1 || !container || !raw || raw.createdAt !== expense.createdAt
+        || (raw.smsKey || undefined) !== expense.smsKey)
         throw new ProtocolError(409, "This expense is no longer available.");
-      const expenseBillPayment: PaymentIntent = { ...change, expectedBills: { generation: bills.generation, revision: bills.revision },
-        originalCategory: raw.category, originalKind: raw.kind, linkedKind: fields.kind };
+      const expenseBillPayment: PaymentIntent = { operationId, billId: bill.id, dueDate: bill.nextDue, expenseId, amount, date,
+        expectedBills: { generation: bills.generation, revision: bills.revision },
+        originalCategory: raw.category, originalKind: raw.kind, linkedKind: fields.kind,
+        ...("select" in request ? { command: { fingerprint: request.fingerprint, billName: bill.name } } : {}) };
+      const linked = { ...container, expenses: container.expenses!.map(row => row === raw
+        ? { ...row, ...fields, billLinkOperationId: operationId } : row) };
+      const next = container === data ? linked : { ...data, archives: data.archives!.map(archive => archive === container ? linked : archive) };
       const updatedAt = new Date(Math.max(Date.now(), Date.parse(spend.updatedAt) + 1)).toISOString();
       return await commitCoordinated({ pathname: SPEND_BLOB_PATH, operationId,
         expected: { generation: spend.generation, revision: spend.revision },
         deleted: false, updatedAt, source: "ui", payload: { ...envelope, updatedAt, expenseBillPayment,
-          data: { ...data, updatedAt, expenses: data.expenses!.map(row => row === raw
-            ? { ...row, ...fields, billLinkOperationId: operationId } : row) } },
+          data: { ...next, updatedAt } },
       });
     } catch (error) {
       const concurrent = await receipt(SPEND_BLOB_PATH, operationId);
@@ -171,6 +192,14 @@ export async function finishExpenseBillPayment(snapshot: Snapshot) {
   if (await receipt(billsPath, operationId)) return true;
   await unlinkRejectedPayment(snapshot, intent);
   return false;
+}
+
+export async function recordMatchedExpenseBillPayment(request: MatchRequest) {
+  const snapshot = await linkExpense(request);
+  if (!await finishExpenseBillPayment(snapshot))
+    throw new ProtocolError(409, "Төлбөрийн мэдээлэл өөрчлөгдсөн байна. Дахин оролдоно уу.");
+  const { command, billId, dueDate, amount, date } = paymentIntent(snapshot)!;
+  return { billName: command!.billName, billId, dueDate, amount, date, executedAt: snapshot.updatedAt };
 }
 
 export async function handleExpenseBillPayment(request: Request) {

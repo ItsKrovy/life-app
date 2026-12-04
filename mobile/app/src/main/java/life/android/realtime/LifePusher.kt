@@ -20,6 +20,7 @@ class LifePusher(
     private val onError: (String) -> Unit,
     private val onDocumentChanged: (String) -> Unit,
     private val onSubscribed: () -> Unit,
+    private val releaseEvent: String,
     private val onRelease: ((Int?) -> Unit)? = null,
 ) {
     private val current = AtomicReference<Pusher?>(null)
@@ -97,15 +98,15 @@ class LifePusher(
             if (onRelease != null && channelName != updateChannel) {
                 pusher.subscribe(updateChannel, object : ChannelEventListener {
                     override fun onSubscriptionSucceeded(channelName: String) {
-                        if (current.get() === pusher) onRelease.invoke(null)
+                        main.post { if (current.get() === pusher) onRelease.invoke(null) }
                     }
 
                     override fun onEvent(event: PusherEvent) {
                         if (current.get() !== pusher) return
                         val version = runCatching { JSONObject(event.data).opt("versionCode") as? Int }.getOrNull()
-                        if (version != null) onRelease.invoke(version)
+                        if (version != null) main.post { if (current.get() === pusher) onRelease.invoke(version) }
                     }
-                }, "android-update-available")
+                }, releaseEvent)
             }
         } catch (t: Throwable) {
             disconnect()

@@ -29,9 +29,24 @@ function reply(status: number, error: string) {
   return Response.json({ error }, { status, headers });
 }
 
+function validVersionCode(versionCode: unknown): versionCode is number {
+  return typeof versionCode === "number" && Number.isInteger(versionCode) && versionCode >= 1 && versionCode <= 2_100_000_000;
+}
+
+export async function notifyPlayRelease(versionCode: unknown) {
+  if (!validVersionCode(versionCode)) return reply(400, "Invalid Android release version.");
+  try {
+    if (!await triggerPusher("android-updates", "android-play-update-available", { versionCode }))
+      throw new Error("Android release Pusher is unavailable.");
+    return Response.json({ status: "sent", versionCode }, { headers });
+  } catch (error) {
+    console.error("Google Play release notification failed", error instanceof Error ? error.message : "unknown error");
+    return reply(503, "Could not notify Google Play devices. Retry this release.");
+  }
+}
+
 export async function notifyAndroidRelease(runId: string, versionCode: unknown) {
-  if (typeof versionCode !== "number" || !Number.isInteger(versionCode) ||
-      versionCode < 1 || versionCode > 2_100_000_000) return reply(400, "Invalid Android release version.");
+  if (!validVersionCode(versionCode)) return reply(400, "Invalid Android release version.");
 
   try {
     const response = await fetch(androidManifestUrl(), {

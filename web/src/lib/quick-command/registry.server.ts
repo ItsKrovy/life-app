@@ -3,6 +3,7 @@ import { ProtocolError } from "@/lib/storage-protocol";
 import { recordMeterReading } from "@/modules/electricity/lib/reading-write.server";
 import { parseRegister } from "@/modules/electricity/lib/readings";
 import { parseGradeArguments, recordCommandGrade } from "@/modules/korean/lib/grade-write.server";
+import { parseBillName, recordCommandBill } from "./bill.server";
 import { parseExpenseArguments, recordCommandExpense } from "./expense.server";
 import { setExpenseTracking } from "./tracking.server";
 import type { CommandContext, QuickCommandDefinition, QuickCommandOutcome } from "./types";
@@ -76,7 +77,13 @@ const registry = [
   reserved("05", "Мацаг эхлүүлэх", ["fast start"], "05 start 16", "Мацгийн бүртгэл эхлүүлэх."),
   reserved("06", "Мацаг дуусгах", ["fast end"], "06 end", "Мацгийн бүртгэл дуусгах."),
   reserved("07", "Тэмдэглэл нэмэх", ["note"], "07 buy milk tomorrow", "Шинэ тэмдэглэл үүсгэх."),
-  reserved("08", "Төлбөр бүртгэх", ["bill"], "08 Starlink", "Төлбөр төлснийг бүртгэх."),
+  define({
+    code: "08", name: "Төлбөр бүртгэх", aliases: ["bill"],
+    description: "Төлбөрийн нэр, дүнгээр тохирох зарлагыг олж, төлсөнд тооцно.",
+    usage: "08 <bill name>",
+    examples: ["08 Starlink", "bill Starlink"],
+    security: "device-auth", changesData: true, generatesMessage: false,
+  }, parseBillName, recordCommandBill),
   reserved("09", "Кино нэмэх", ["movie"], "09 Inception", "Үзэх жагсаалтад кино нэмэх."),
   define({
     code: "10", name: "Дүн бүртгэх", aliases: ["grade"],

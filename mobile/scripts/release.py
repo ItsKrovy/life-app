@@ -290,10 +290,14 @@ def notify(directory, run):
     with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a") as summary:
         summary.write(f'Published [Life Android {release["versionName"]}]({ORIGIN}{apk_key(release)}).\n')
 
+    announce("android", run["runId"], release["versionCode"])
+
+
+def announce(platform, run_id, version_code):
     secret = os.environ["RELEASE_WEBHOOK_SECRET"].strip().encode()
     if len(secret) < 32:
         raise ValueError("RELEASE_WEBHOOK_SECRET must be at least 32 characters")
-    body = json.dumps(dict(platform="android", runId=run["runId"], versionCode=release["versionCode"])).encode()
+    body = json.dumps(dict(platform=platform, runId=run_id, versionCode=version_code)).encode()
 
     def send():
         timestamp = str(int(time.time()))
@@ -304,7 +308,7 @@ def notify(directory, run):
         })
         with http.open(request, timeout=25) as response:
             result = json.loads(response.read(4096))
-            if result != {"status": "sent", "versionCode": release["versionCode"]}:
+            if result != {"status": "sent", "versionCode": version_code}:
                 raise OSError("Unexpected Android release notification response")
     retry(send, attempts=8)
     print("Android update announced through Pusher.")
@@ -322,6 +326,8 @@ def main():
         publish(directory, run, Path(sys.argv[2]))
     elif command == "notify":
         notify(directory, run)
+    elif command == "notify-play":
+        announce("android-play", run["runId"], int(sys.argv[2]))
     else:
         raise ValueError(f"Unknown release command: {command}")
 

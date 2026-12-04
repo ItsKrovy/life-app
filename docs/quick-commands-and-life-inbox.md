@@ -10,12 +10,15 @@ On web, open **Life Inbox** from the navigation or hub search. Its **Шуурх�
 | --- | --- | --- | --- |
 | 00 | `expense` | `00 12500 food`, `expense 25000 food Lunch with friends` | Records an expense in the current spending currency when tracking is enabled. |
 | 01 | `meter` | `01-15.3`, `meter 15.3` | Records a cumulative kWh reading for the submission date. |
+| 08 | `bill` | `08 Starlink`, `bill Starlink` | Matches a named bill to an existing expense and records its payment. |
 | 10 | `grade` | `10 85`, `grade 18/20` | Records a Korean exam grade for the submission week on the web. The default maximum is 100. |
 | 11 | `enable`, `enable expense` | `11`, `enable expense` | Enables expense tracking. |
 | 12 | `disable`, `disable expense` | `12`, `disable` | Disables expense tracking. |
 | 99 | `help`, `commands` | `99`, `help` | Lists the commands available on this server. |
 
-Command names ignore case. For example, `00 - 12500 food`, `00 12500 food`, `00-12500 food` and `EXPENSE 12500 food` are equivalent. Categories can be IDs, display labels or aliases configured in Spend settings. Quote multiword labels when you want to mark the exact end of the category, as in `expense 8500 "Public transport" Return trip`. Text after the category is the note. Amounts support up to two decimal places. Codes 02–09 are reserved. The Android catalog omits the fasting, movie and grade commands.
+Command names ignore case. For example, `00 - 12500 food`, `00 12500 food`, `00-12500 food` and `EXPENSE 12500 food` are equivalent. Categories can be IDs, display labels or aliases configured in Spend settings. Quote multiword labels when you want to mark the exact end of the category, as in `expense 8500 "Public transport" Return trip`. Text after the category is the note. Amounts support up to two decimal places. Codes 02–07 and 09 are reserved. The Android catalog omits the fasting, movie and grade commands.
+
+The `bill` command uses the full active bill name and its current amount in MNT, including any discount. It links a single eligible expense with the same amount within three days of the bill's due date and on or before the command's submission date. The expense date becomes the payment date. If the name or expense is ambiguous, select the payment manually in Spend.
 
 Use `expense` for an entry you intend to add manually. Bank SMS receipts and reported balances remain available while tracking is paused. A manual expense and an automatically recorded bank expense can both exist for the same purchase. A matching amount alone does not establish that they represent the same transaction. Set up the first meter reading in the Electricity module. The meter command checks the existing series for the local submission date, rejects a second reading for that day and uses the module's cumulative-reading validation.
 

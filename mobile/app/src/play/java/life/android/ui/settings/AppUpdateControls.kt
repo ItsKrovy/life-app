@@ -7,12 +7,33 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import life.android.ui.components.Muted
 import life.android.update.AppUpdates
 import life.android.update.PlayUpdateStatus
+
+@Composable
+internal fun AppUpdatePrompt(updates: AppUpdates) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
+        updates.updateResult(it.resultCode)
+    }
+    LaunchedEffect(updates, lifecycle, launcher) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            updates.state.collect { state ->
+                if (state.status == PlayUpdateStatus.Available) {
+                    updates.download(launcher, automatic = true) { lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 internal fun UpdateStatusText(updates: AppUpdates) {
@@ -45,7 +66,7 @@ internal fun AppUpdateControls(updates: AppUpdates) {
         PlayUpdateStatus.Downloaded ->
             OutlinedButton(onClick = updates::complete) { Text("Шинэчлээд дахин нээх") }
         PlayUpdateStatus.Idle, PlayUpdateStatus.Current, PlayUpdateStatus.Unavailable -> {
-            OutlinedButton(onClick = updates::query) { Text("Шинэчлэл шалгах") }
+            OutlinedButton(onClick = { updates.query() }) { Text("Шинэчлэл шалгах") }
             if (state.status == PlayUpdateStatus.Unavailable) {
                 OutlinedButton(onClick = {
                     val store = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=${context.packageName}"))

@@ -19,7 +19,7 @@ test("release webhook authenticates the exact body and rejects stale or modified
   await assert.rejects(authenticateReleaseRequest(request("x".repeat(1025)), secret, timestamp), /size limit/);
 });
 
-test("Android webhook only sends a version after the published manifest and APK match", async t => {
+test("Android webhook checks direct release assets and sends a separate Google Play event", async t => {
   const secret = "fixture-secret-of-adequate-length";
   const previousEnv = process.env;
   process.env = {
@@ -39,9 +39,9 @@ test("Android webhook only sends a version after the published manifest and APK 
     return new Response(null, { headers: { "content-length": String(apkSize) } });
   });
   const pusher = t.mock.method(Pusher.prototype, "trigger", async () => {});
-  const send = (runId: string) => {
+  const send = (runId: string, platform = "android", versionCode = 20001) => {
     const timestamp = Math.floor(Date.now() / 1000);
-    const body = JSON.stringify({ platform: "android", runId, versionCode: 20001 });
+    const body = JSON.stringify({ platform, runId, versionCode });
     const signature = createHmac("sha256", secret).update(`${timestamp}.${body}`).digest("hex");
     return notifyRelease(new Request("https://example.test/api/releases/notify", {
       method: "POST", body,
@@ -55,4 +55,8 @@ test("Android webhook only sends a version after the published manifest and APK 
   apkSize = 100;
   assert.equal((await send("12")).status, 200);
   assert.deepEqual(pusher.mock.calls[0]?.arguments, ["android-updates", "android-update-available", { versionCode: 20001 }]);
+
+  assert.equal((await send("13", "android-play", 0)).status, 400);
+  assert.equal((await send("13", "android-play", 20002)).status, 200);
+  assert.deepEqual(pusher.mock.calls[1]?.arguments, ["android-updates", "android-play-update-available", { versionCode: 20002 }]);
 });

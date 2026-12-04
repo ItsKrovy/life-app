@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import { Route } from "@/routes/api/kotlin";
-import { createDefaultAppData, isTrackingEnabled, type AppSettings, type BankTransaction } from "@/modules/spend/types";
+import { createDefaultAppData, isTrackingEnabled, type AppSettings, type BankTransaction, type Expense } from "@/modules/spend/types";
+import { createCycleArchive } from "@/modules/spend/lib/archive";
 import { SPEND_BLOB_PATH, spendDataFromDocument } from "@/modules/spend/lib/spend-blob";
 import { stampTrackingState, trackingStateFromPayload } from "@/modules/spend/lib/tracking-state";
+import { subscriptionsFromPayload } from "@/modules/subscriptions/lib/blob";
+import { createDefaultSubscriptionsData, type Bill } from "@/modules/subscriptions/lib/types";
 import { normalizeElectricityData } from "@/modules/electricity/lib/types";
 import { normalizeGrades, weekStart } from "@/modules/korean/lib/types";
 import { hash, matches, ELECTRICITY_DATA_PATH, QUICK_COMMAND_DATA_PATH,
@@ -128,6 +131,8 @@ test("registry recognizes numeric codes, aliases, optional separators and whole 
   assert.equal(parseCommand("enable \t EXPENSE")?.definition.code, "11");
   assert.equal(parseCommand("disable expense")?.args, "");
   assert.equal(parseCommand("fast start 16")?.definition.code, "05");
+  assert.equal(parseCommand("08 Starlink")?.args, "Starlink");
+  assert.equal(parseCommand("BILL Starlink")?.definition.code, "08");
   assert.equal(parseCommand("expenses 12500 food"), null);
   assert.equal(parseCommand("000 12500 food"), null);
   assert.equal(parseCommand("commands")?.definition.code, "99");
@@ -215,6 +220,88 @@ test("coordinated expenses use submission day, keep SMS receipts and replay a lo
   assert.equal(catalog.history.find(row => row.operationId === command.operationId)?.command, "00 expense");
   assert.doesNotMatch(JSON.stringify(heads.get(QUICK_COMMAND_DATA_PATH)), /Lunch/);
   assert.ok(catalog.history.some(row => row.status === "rejected"));
+});
+
+const billsPath = "subscriptions/data.json";
+
+function setupBill(t: TestContext) {
+  const coordinator = setupCoordinator(t);
+  const { heads } = coordinator;
+  const submitted = new Date();
+  const dateAt = (days: number) => calendarDateInTimeZone("Asia/Ulaanbaatar", new Date(+submitted + days * 86_400_000));
+  const command = operation("08 Starlink", submitted.toISOString());
+  const bill: Bill = { id: "starlink", name: "Starlink", amount: 118_000, currency: "MNT", category: "Internet & phone",
+    frequency: "monthly", nextDue: dateAt(1), anchorDay: Number(dateAt(1).slice(8)), paused: false, autopay: true,
+    notes: "", essential: true, discount: { percent: 20, startsOn: dateAt(-20), endsOn: dateAt(20) } };
+  const expense: Expense = { id: "debit", amount: 94_400, date: dateAt(0), createdAt: command.submittedAt,
+    category: "other", note: "CARD PURCHASE", smsKey: "receipt" };
+  const bank: BankTransaction = { id: expense.smsKey!, direction: "expense", amount: expense.amount, balance: 100_000,
+    date: expense.date, occurredAt: expense.createdAt, recordedAt: expense.createdAt, sequence: 0, note: expense.note };
+  const spend = { ...createDefaultAppData(), expenses: [expense], bankTransactions: [bank] };
+  const spendHead = heads.get(SPEND_BLOB_PATH)!;
+  function setSpend(data = spend) {
+    heads.set(SPEND_BLOB_PATH, { ...spendHead, payload: JSON.parse(JSON.stringify({ data })) });
+  }
+  function setBills(bills = [bill]) {
+    const data = { ...createDefaultSubscriptionsData(), bills };
+    heads.set(billsPath, { ...spendHead, pathname: billsPath, generation: "bills", payload: JSON.parse(JSON.stringify({ data })) });
+  }
+  setSpend();
+  setBills();
+  return { ...coordinator, command, bill, expense, spend, dateAt, setSpend, setBills };
+}
+
+test("08 Starlink links the discounted bill to its existing expense and replays a lost response", async t => {
+  const { command, bill, expense, spend, heads, commits, disconnectOn, reconnect } = setupBill(t);
+  const catalog = await (await get()).json() as QuickCommandCatalog;
+  assert.equal(catalog.commands.find(row => row.code === "08")?.available, true);
+  assert.match((await reply(await send(operation("help")), 200)).message, /08 bill/);
+  disconnectOn(commit => commit.pathname === SPEND_BLOB_PATH && commit.operationId === command.operationId);
+  await reply(await send(command), 503);
+  reconnect();
+
+  const accepted = await reply(await send(command), 200);
+  assert.match(accepted.message, /Starlink.*94,400/);
+  assert.deepEqual(accepted.data, { billId: bill.id, amount: expense.amount, currency: "MNT", date: expense.date, dueDate: bill.nextDue });
+  assert.deepEqual(await reply(await send(command), 200), accepted);
+  await reply(await send(operation("bill STARLINK")), 409);
+
+  const paid = subscriptionsFromPayload(heads.get(billsPath)!.payload);
+  assert.equal(paid.payments.length, 1);
+  assert.equal(paid.payments[0].paidOn, expense.date);
+  assert.equal(paid.payments[0].amount, expense.amount);
+  assert.equal(paid.bills[0].nextDue, paid.payments[0].nextDue);
+  const linked = spendDataFromDocument(heads.get(SPEND_BLOB_PATH)!.payload);
+  assert.equal(linked.expenses.length, 1);
+  assert.equal(linked.expenses[0].billOccurrenceId, paid.payments[0].occurrenceId);
+  assert.equal(linked.expenses[0].kind, "reserved");
+  assert.deepEqual(linked.bankTransactions, spend.bankTransactions);
+  assert.equal(commits.filter(commit => commit.pathname === SPEND_BLOB_PATH).length, 1);
+});
+
+test("bill rejects ambiguous and ineligible matches and can link an archived expense", async t => {
+  const { bill, expense, spend, dateAt, setSpend, setBills, heads, commits } = setupBill(t);
+  await reply(await send(operation("08")), 400);
+  setBills([bill, { ...bill, id: "other-bill", name: "STARLINK" }]);
+  await reply(await send(operation("08 Starlink")), 409);
+  setBills();
+  setSpend({ ...spend, expenses: [expense, { ...expense, id: "another", smsKey: undefined }] });
+  await reply(await send(operation("08 Starlink")), 409);
+  const excluded = [
+    { ...expense, id: "future", date: dateAt(1) },
+    { ...expense, id: "stale", date: dateAt(-31) },
+    { ...expense, id: "refunded", refundedAt: expense.createdAt },
+    { ...expense, id: "base-price", amount: bill.amount },
+  ];
+  setSpend({ ...spend, expenses: excluded });
+  await reply(await send(operation("08 Starlink")), 409);
+  assert.equal(commits.filter(commit => commit.pathname === SPEND_BLOB_PATH || commit.pathname === billsPath).length, 0);
+
+  setSpend({ ...spend, expenses: [], archives: [createCycleArchive(spend)] });
+  await reply(await send(operation("bill STARLINK")), 200);
+  const linked = spendDataFromDocument(heads.get(SPEND_BLOB_PATH)!.payload);
+  assert.equal(linked.expenses.length, 0);
+  assert.equal(linked.archives[0].expenses[0].billId, bill.id);
 });
 
 test("meter commands select the dated series, fence concurrent writes, and preserve monotonic history", async t => {

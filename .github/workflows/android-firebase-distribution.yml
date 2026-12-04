@@ -264,6 +264,18 @@ jobs:
           PLAY_ACCESS_TOKEN: ${{ steps.play-auth.outputs.access_token }}
         run: python3 mobile/scripts/play_internal.py play-artifact/Life.aab "$VERSION_CODE" "$VERSION_NAME"
 
+  announce-play:
+    needs: [plan, publish-play-internal]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Announce the Google Play release on Pusher
+        env:
+          RELEASE_WEBHOOK_SECRET: ${{ secrets.RELEASE_WEBHOOK_SECRET }}
+          VERSION_CODE: ${{ needs.plan.outputs.code }}
+        run: python3 mobile/scripts/release.py notify-play "$VERSION_CODE"
+
   verify-play-signing:
     needs: [plan, publish-direct, publish-play-internal]
     if: needs.publish-direct.result == 'success' && needs.publish-play-internal.result == 'success'
@@ -315,7 +327,7 @@ jobs:
           retention-days: 7
 
   report:
-    needs: [plan, publish-direct, announce-direct, publish-play-internal, verify-play-signing]
+    needs: [plan, publish-direct, announce-direct, publish-play-internal, announce-play, verify-play-signing]
     if: always() && !cancelled()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -325,6 +337,7 @@ jobs:
       DIRECT: ${{ needs.publish-direct.result }}
       ANNOUNCEMENT: ${{ needs.announce-direct.result }}
       PLAY: ${{ needs.publish-play-internal.result }}
+      PLAY_ANNOUNCEMENT: ${{ needs.announce-play.result }}
       PLAY_SIGNING: ${{ needs.verify-play-signing.result }}
       PLAN: ${{ needs.plan.result }}
     steps:
@@ -333,6 +346,7 @@ jobs:
           {
             printf '### Life for Android %s (%s)\n\n' "$VERSION_NAME" "$VERSION_CODE"
             printf -- '- Release planning: %s\n- R2 APK: %s\n- Pusher announcement: %s\n- Google Play Internal Testing: %s\n' "$PLAN" "$DIRECT" "$ANNOUNCEMENT" "$PLAY"
+            printf -- '- Google Play Pusher announcement: %s\n' "$PLAY_ANNOUNCEMENT"
             printf -- '- Play App Signing certificate check: %s\n' "$PLAY_SIGNING"
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@v4

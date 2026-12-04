@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { notifyAndroidRelease } from "@/lib/android-releases";
+import { notifyAndroidRelease, notifyPlayRelease } from "@/lib/android-releases";
 import { ensureSchema, getSql } from "@/lib/db/client";
 import { triggerPusher } from "@/lib/pusher";
 import {
@@ -41,6 +41,7 @@ export async function notifyRelease(request: Request) {
   if (typeof input?.runId !== "string" || !/^\d{1,24}$/.test(input.runId))
     return reply(400, "Invalid release run ID.");
   if (input.platform === "android") return notifyAndroidRelease(input.runId, input.versionCode);
+  if (input.platform === "android-play") return notifyPlayRelease(input.versionCode);
   if (input.platform !== undefined || typeof input.version !== "string" || !versionPattern.test(input.version))
     return reply(400, "Invalid desktop release version.");
   return notifyDesktopRelease(input);

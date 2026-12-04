@@ -14,6 +14,7 @@ import com.google.android.play.core.install.model.InstallStatus
 import com.google.android.play.core.install.model.UpdateAvailability
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import life.android.BuildConfig
 
 internal enum class PlayUpdateStatus {
     Idle, Checking, Current, Available, Downloading, Downloaded, Installing, Declined, Unavailable,
@@ -29,6 +30,8 @@ class AppUpdates(app: Context) {
     private val options = AppUpdateOptions.newBuilder(AppUpdateType.FLEXIBLE).build()
     private var checkedAt = -CHECK_INTERVAL
     private var promptedCode = 0
+    private var automaticallyPromptedCode = 0
+    private var announcedCode = BuildConfig.VERSION_CODE
     private val listener = InstallStateUpdatedListener { update ->
         val status = when (update.installStatus()) {
             InstallStatus.PENDING, InstallStatus.DOWNLOADING -> PlayUpdateStatus.Downloading
@@ -37,7 +40,12 @@ class AppUpdates(app: Context) {
             InstallStatus.FAILED, InstallStatus.CANCELED -> PlayUpdateStatus.Unavailable
             else -> return@InstallStateUpdatedListener
         }
-        mutable.value = mutable.value.copy(status = status)
+        applyState(mutable.value.copy(status = status))
+    }
+
+    init {
+        // Keep receiving progress while this application process is in the background.
+        manager.registerListener(listener)
     }
 
     fun check() {
@@ -45,31 +53,43 @@ class AppUpdates(app: Context) {
         if (now - checkedAt >= CHECK_INTERVAL) query()
     }
 
-    @Suppress("UNUSED_PARAMETER")
-    fun onRelease(versionCode: Int?) = Unit
+    fun onRelease(versionCode: Int?) {
+        if (versionCode == null) {
+            check()
+        } else if (versionCode > announcedCode && query()) {
+            announcedCode = versionCode
+        }
+    }
 
     fun foregroundChanged(visible: Boolean) {
-        if (visible) manager.registerListener(listener) else manager.unregisterListener(listener)
-        // Recover a download that finished while the activity was stopped.
         if (visible && mutable.value.status == PlayUpdateStatus.Downloading) query()
     }
 
-    internal fun query() {
-        if (mutable.value.status == PlayUpdateStatus.Checking) return
+    internal fun query(): Boolean {
+        val status = mutable.value.status
+        if (status == PlayUpdateStatus.Checking || status == PlayUpdateStatus.Installing || promptedCode != 0) return false
         checkedAt = SystemClock.elapsedRealtime()
         mutable.value = mutable.value.copy(status = PlayUpdateStatus.Checking)
         manager.appUpdateInfo
-            .addOnSuccessListener { mutable.value = describe(it) }
+            .addOnSuccessListener { applyState(describe(it)) }
             .addOnFailureListener { mutable.value = PlayUpdateState(PlayUpdateStatus.Unavailable) }
+        return true
     }
 
-    internal fun download(launcher: ActivityResultLauncher<IntentSenderRequest>) {
-        if (mutable.value.status == PlayUpdateStatus.Checking || promptedCode != 0) return
+    internal fun download(
+        launcher: ActivityResultLauncher<IntentSenderRequest>,
+        automatic: Boolean = false,
+        canLaunch: () -> Boolean = { true },
+    ) {
+        val current = mutable.value
+        if (current.status == PlayUpdateStatus.Checking || promptedCode != 0) return
+        if (automatic && (current.status != PlayUpdateStatus.Available || automaticallyPromptedCode == current.code)) return
         mutable.value = mutable.value.copy(status = PlayUpdateStatus.Checking)
         manager.appUpdateInfo.addOnSuccessListener { info ->
             val update = describe(info)
-            mutable.value = update
-            if (update.status in listOf(PlayUpdateStatus.Available, PlayUpdateStatus.Declined)) {
+            applyState(update)
+            if (canLaunch() && (update.status == PlayUpdateStatus.Available || !automatic && update.status == PlayUpdateStatus.Declined)) {
+                if (automatic) automaticallyPromptedCode = update.code
                 promptedCode = update.code
                 val started = runCatching { manager.startUpdateFlowForResult(info, launcher, options) }.getOrDefault(false)
                 if (!started) {
@@ -97,6 +117,12 @@ class AppUpdates(app: Context) {
         }
     }
 
+    private fun applyState(update: PlayUpdateState) {
+        if (update.status == PlayUpdateStatus.Downloaded && mutable.value.status == PlayUpdateStatus.Installing) return
+        mutable.value = update
+        if (update.status == PlayUpdateStatus.Downloaded) complete()
+    }
+
     private fun describe(info: AppUpdateInfo): PlayUpdateState {
         val code = info.availableVersionCode()
         val status = when (info.installStatus()) {
@@ -115,6 +141,6 @@ class AppUpdates(app: Context) {
     }
 
     private companion object {
-        const val CHECK_INTERVAL = 30 * 60_000L
+        const val CHECK_INTERVAL = 60_000L
     }
 }

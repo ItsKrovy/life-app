@@ -14,6 +14,10 @@ import life.android.ui.components.Muted
 import life.android.update.AppUpdates
 import life.android.update.UpdateStatus
 
+@Suppress("UNUSED_PARAMETER")
+@Composable
+internal fun AppUpdatePrompt(updates: AppUpdates) = Unit
+
 @Composable
 internal fun AppUpdateControls(updates: AppUpdates) {
     if (!updates.enabled) return

@@ -61,6 +61,7 @@ import life.android.ui.activity.ActivityScreen
 import life.android.ui.components.Muted
 import life.android.ui.home.HomeScreen
 import life.android.ui.savings.SavingsScreen
+import life.android.ui.settings.AppUpdatePrompt
 import life.android.ui.settings.SettingsScreen
 import life.android.ui.settings.LifeInboxScreen
 import life.android.ui.settings.QuickCommandsScreen
@@ -73,6 +74,7 @@ import life.android.ui.theme.lifeColors
 
 @Composable
 fun LifeRoot(vm: LifeViewModel) {
+    AppUpdatePrompt(vm.updates)
     val dark by vm.darkTheme.collectAsStateWithLifecycle()
     LifeTheme(darkTheme = dark) {
         val state by vm.state.collectAsStateWithLifecycle()
