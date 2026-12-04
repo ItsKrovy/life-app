@@ -6,6 +6,7 @@ import { SpendPreview } from "../components/SpendPreview";
 import { BalanceCalendar } from "../components/BalanceCalendar";
 import { useAppData } from "../hooks/useFinance";
 import { survivalWithBillHold } from "../lib/bill-hold";
+import { currentDailyLimit } from "../lib/revenue";
 
 export function SpendPreviewPage() {
   const { data } = useAppData();
@@ -18,9 +19,7 @@ export function SpendPreviewPage() {
   const { data: subscriptions } = useEstimates(rawSubscriptions);
   const now = new Date();
   const survival = survivalWithBillHold(data, now, subscriptions);
-  const dailyLimit = survival.status === "active"
-    ? Math.max(0, survival.dailySurvival)
-    : Math.max(0, budget?.dailyLimit ?? 0);
+  const dailyLimit = currentDailyLimit(survival, budget?.dailyLimit);
 
   return (
     <div className="page">

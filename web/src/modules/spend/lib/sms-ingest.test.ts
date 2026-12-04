@@ -230,13 +230,15 @@ test('SMS ingestion and the morning snapshot persist atomically through real Pos
     assert.equal(rolledOver.bankTransactions?.length, 3)
     const view = buildMobileSnapshot({ spend: rolledOver, now: payday }).spend
     assert.equal(view.survival.cycleStart, '2026-11-26')
-    assert.equal(view.survival.endDate, '2026-12-22')
+    assert.equal(view.survival.endDate, '2026-12-21')
+    assert.equal(view.survival.nextPayday, '2026-12-22')
     assert.equal(view.survival.balance, 2_525_843)
-    assert.equal(view.trackingEnabled, false)
+    assert.equal(view.trackingEnabled, true)
     const cycleLogs = (await loadActionLogs()).entries.filter(entry =>
       entry.type === 'cycle_started' && entry.cycleId === view.survival.entry?.id)
     assert.equal(cycleLogs.length, 1)
     assert.equal(cycleLogs[0]?.source, 'sms')
+    assert.equal(cycleLogs[0]?.detail, '2026.11.26 – 2026.12.21')
 
     await t.test('salary logs start empty after SMS and protect manual locks in Postgres', async () => {
       assert.deepEqual(await loadSalaryLogs(), { envelope: null, version: null })
@@ -264,18 +266,25 @@ test('SMS ingestion and the morning snapshot persist atomically through real Pos
 
     const nextDebit = (time: string, balance: string) => ({ sender: 'TDB', timestamp: time,
       message: `TDB: Tanii 4000000000 dansnaas -5,000.00 MNT zarlaga hiigdej bolomjit uldegdel ${balance} bolloo. 11.26.26` })
-    const pausedDebit = await ingestIncomingSms(nextDebit('2026-11-26T05:01:00Z', '2,520,843.35'), payday)
+    const firstDebit = await ingestIncomingSms(nextDebit('2026-11-26T05:01:00Z', '2,520,843.35'), payday)
+    assert.ok(firstDebit.json.expenseId)
+    assert.equal(firstDebit.json.remaining, 2_520_843)
+    const trackingOn = await loadSpendData()
+    assert.deepEqual(trackingOn.expenses.map(expense => expense.id), [firstDebit.json.expenseId])
+
+    await saveDocument('spend/data.json', { data: { ...trackingOn, settings: { ...trackingOn.settings, trackingEnabled: false } } })
+    const pausedDebit = await ingestIncomingSms(nextDebit('2026-11-26T05:02:00Z', '2,515,843.35'), payday)
     assert.equal(pausedDebit.json.skipped, 'tracking_off')
     assert.equal(pausedDebit.json.expenseId, null)
-    assert.equal(pausedDebit.json.remaining, 2_520_843)
+    assert.equal(pausedDebit.json.remaining, 2_515_843)
     const paused = await loadSpendData()
-    assert.equal(paused.expenses.length, 0)
+    assert.equal(paused.expenses.length, 1)
     assert.equal(paused.bankTransactions?.[0]?.direction, 'expense')
 
     await saveDocument('spend/data.json', { data: { ...paused, settings: { ...paused.settings, trackingEnabled: true } } })
-    const resumedDebit = await ingestIncomingSms(nextDebit('2026-11-26T05:02:00Z', '2,515,843.35'), payday)
+    const resumedDebit = await ingestIncomingSms(nextDebit('2026-11-26T05:03:00Z', '2,510,843.35'), payday)
     assert.ok(resumedDebit.json.expenseId)
-    assert.deepEqual((await loadSpendData()).expenses.map(expense => expense.id), [resumedDebit.json.expenseId])
+    assert.deepEqual((await loadSpendData()).expenses.map(expense => expense.id), [resumedDebit.json.expenseId, firstDebit.json.expenseId])
   } finally {
     if (connected) {
       await getDb().$client.end({ timeout: 1 })

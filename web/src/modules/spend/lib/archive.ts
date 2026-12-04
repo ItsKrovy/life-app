@@ -7,7 +7,7 @@ import {
   type Expense,
 } from '../types'
 import { createLoan, isLoanPaid } from './loans'
-import { latestRevenue, recalculateHardLimit, withNewRevenueEntry } from './revenue'
+import { latestRevenue, recalculateHardLimit, resolveEndDate, withNewRevenueEntry } from './revenue'
 import { paydayKeep, savingsAmountFor, upsertCycleSavings } from './savings'
 
 export type NewBalanceInput = {
@@ -15,6 +15,7 @@ export type NewBalanceInput = {
   income?: number
   endDate: string
   receivedOn?: string
+  spendFrom?: string
   createdAt?: string
   openingBalance?: number
   saveThisMonth: boolean
@@ -98,7 +99,7 @@ export function createCycleArchive(data: AppData, now = new Date()): CycleArchiv
  * - Past expenses move into `archives` (never deleted).
  * - Pending loans are dropped from live data (copied into the archive).
  * - Paid loans and wishlist items stay.
- * - Tracking defaults to on for manual setup. SMS rollover overrides it.
+ * - Expense tracking starts enabled.
  */
 export function applyNewBalance(data: AppData, input: NewBalanceInput): AppData {
   const now = input.now ?? new Date()
@@ -124,7 +125,7 @@ export function applyNewBalance(data: AppData, input: NewBalanceInput): AppData 
       payday: data.revenue.payday,
       entries: [],
       endDate: input.endDate,
-      spendFrom: format(today, 'yyyy-MM-dd'),
+      spendFrom: input.spendFrom ?? format(today, 'yyyy-MM-dd'),
       setupMode: 'balance',
       saveThisMonth: input.saveThisMonth,
       savePercent,
@@ -200,14 +201,14 @@ export function lifetimeExpenses(data: AppData): Expense[] {
 
 export function archivePeriodLabel(archive: CycleArchive): string {
   const from = archive.revenue.spendFrom
-  const end = archive.revenue.endDate
+  const end = archive.revenue.endDate && resolveEndDate(archive.revenue)
   const fmt = (iso: string) => {
     const d = parseISO(iso.length === 10 ? `${iso}T12:00:00` : iso)
     if (Number.isNaN(d.getTime())) return iso
     return format(d, "yyyy.MM.dd")
   }
-  if (from && end) return `${fmt(from)} – ${fmt(end)}`
-  if (end) return `Through ${fmt(end)}`
+  if (from && end) return `${fmt(from)} – ${format(end, 'yyyy.MM.dd')}`
+  if (end) return `Through ${format(end, 'yyyy.MM.dd')}`
   if (from) return `From ${fmt(from)}`
   return fmt(archive.archivedAt)
 }

@@ -105,17 +105,17 @@ export interface RevenueEntry {
 }
 
 /**
- * Current balance + the date it must last through.
+ * Current balance and the boundary of its spending window.
  * Remaining = balance − spendings from `spendFrom` (not from the day you typed it in).
  */
 export interface RevenueConfig {
   /**
-   * Legacy day-of-month payday (1–31). Used only to infer an end date
-   * when `endDate` is missing on older documents.
+   * Day-of-month payday (1–31). Also used to infer the boundary when
+   * `endDate` is missing on older documents.
    */
   payday: number
   entries: RevenueEntry[]
-  /** Inclusive last day the current balance must last (yyyy-MM-dd). */
+  /** Payday boundary or inclusive custom end date (yyyy-MM-dd). */
   endDate?: string
   /**
    * Expenses on/after this date (yyyy-MM-dd) count against the balance.

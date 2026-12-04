@@ -4,6 +4,7 @@ import {
   differenceInCalendarDays,
   format,
   getDaysInMonth,
+  isSameDay,
   parseISO,
   startOfDay,
 } from 'date-fns'
@@ -14,7 +15,7 @@ import type {
   RevenueEntry,
   SetupMode,
 } from '../types'
-import { isRecoveryIncome, isSavingsExpense } from '../types'
+import { DEFAULT_PAYDAY, isRecoveryIncome, isSavingsExpense } from '../types'
 import { compareBankTransactions } from './bank-ledger'
 import {
   absorbedSpend,
@@ -98,11 +99,17 @@ export function earliestExpenseDate(expenses: Expense[]): Date | null {
   return startOfDay(parseISO(raw))
 }
 
-/**
- * Date the current balance must last through.
- * Prefers an explicit `endDate`; falls back to the next payday for old data.
- */
-export function resolveEndDate(
+/** A saved payday starts the next cycle. Other end dates include that day. */
+function lastSpendingDay(end: Date, payday: number): Date {
+  if (!Number.isFinite(payday) || payday < 1 || payday > 31) return end
+  const nominal = lastPaydayOnOrBefore(end, payday)
+  return isSameDay(end, nominal) || isSameDay(end, nextWeekdayOnOrAfter(nominal))
+    ? addDays(end, -1)
+    : end
+}
+
+/** The saved end date, or the next payday for older documents. */
+function resolveCycleBoundary(
   config: RevenueConfig,
   now = new Date(),
 ): Date | null {
@@ -119,6 +126,12 @@ export function resolveEndDate(
     return nextPaydayAfter(startOfDay(parseISO(entry.receivedOn)), payday)
   }
   return nextPaydayAfter(startOfDay(now), payday)
+}
+
+/** The final spending day, inclusive. */
+export function resolveEndDate(config: RevenueConfig, now = new Date()): Date | null {
+  const boundary = resolveCycleBoundary(config, now)
+  return boundary && lastSpendingDay(boundary, config.payday)
 }
 
 /**
@@ -186,7 +199,7 @@ export interface SurvivalSnapshot {
   budgetReset?: BankTransaction
   /** Inclusive last day the money must last. */
   endDate: Date | null
-  /** @deprecated alias of endDate — kept so older call sites still type-check during edits */
+  /** Payday boundary, or the selected end date for a custom window. */
   nextPayday: Date | null
   /** Full days in this window (spendFrom → endDate, inclusive). */
   cycleDays: number
@@ -225,13 +238,18 @@ export interface SurvivalSnapshot {
   paydayKeep: number
 }
 
+export function currentDailyLimit(
+  survival: Pick<SurvivalSnapshot, 'status' | 'dailySurvival'>,
+  defaultLimit = 0,
+): number {
+  if (survival.status === 'awaiting_balance') return 0
+  return Math.max(0, survival.status === 'active' ? survival.dailySurvival : defaultLimit)
+}
+
 function emptySnapshot(
   config: RevenueConfig,
-  now: Date,
-  extras: Partial<SurvivalSnapshot> = {},
+  extras: Partial<SurvivalSnapshot> & Pick<SurvivalSnapshot, 'endDate' | 'nextPayday'>,
 ): SurvivalSnapshot {
-  const resolvedEnd =
-    extras.endDate !== undefined ? extras.endDate : resolveEndDate(config, now)
   const balance = extras.balance ?? extras.revenue ?? 0
   const awaiting = extras.awaitingBalance ?? extras.awaitingRevenue ?? false
   const saveThisMonth = extras.saveThisMonth ?? Boolean(config.saveThisMonth)
@@ -254,8 +272,8 @@ function emptySnapshot(
     entry: extras.entry ?? null,
     cycleStart: extras.cycleStart ?? null,
     budgetReset: extras.budgetReset,
-    endDate: resolvedEnd,
-    nextPayday: extras.nextPayday !== undefined ? extras.nextPayday : resolvedEnd,
+    endDate: extras.endDate,
+    nextPayday: extras.nextPayday,
     cycleDays: extras.cycleDays ?? 0,
     daysLeft: extras.daysLeft ?? 0,
     balance,
@@ -275,14 +293,6 @@ function emptySnapshot(
   }
 }
 
-/**
- * Survival budget from today through the end date.
- *
- * - Set a current balance + end date → active until that date.
- * - Spendings from `spendFrom` (or the earliest expense) count, including
- *   ones logged before the balance was saved.
- * - After the end date, status becomes `awaiting_balance`.
- */
 function heldBillReserve(options?: { billReserve?: number }): number {
   const reserve = options?.billReserve
   return typeof reserve === 'number' && Number.isFinite(reserve) && reserve > 0
@@ -330,6 +340,7 @@ function incomeBudgetReset(
   return reset
 }
 
+/** The recorded balance covers spending through the final spending day. */
 export function survivalSnapshot(
   config: RevenueConfig,
   expenses: Expense[],
@@ -340,24 +351,29 @@ export function survivalSnapshot(
   const setupMode =
     config.setupMode ?? (config.entries.length > 0 ? 'balance' : undefined)
   const entry = latestRevenue(config)
-  const endDate = resolveEndDate(config, now)
+  const nextPayday = resolveCycleBoundary(config, now)
+  const endDate = nextPayday && lastSpendingDay(nextPayday, config.payday)
+  const dates = { endDate, nextPayday }
 
   if (setupMode === 'daily_default' && !entry) {
-    return emptySnapshot(config, now, {
+    return emptySnapshot(config, {
+      ...dates,
       status: 'daily_only',
       setupMode: 'daily_default',
     })
   }
 
   if (!entry) {
-    return emptySnapshot(config, now, {
+    return emptySnapshot(config, {
+      ...dates,
       status: 'no_setup',
       setupMode,
     })
   }
 
   if (!endDate) {
-    return emptySnapshot(config, now, {
+    return emptySnapshot(config, {
+      ...dates,
       status: 'no_setup',
       setupMode: setupMode ?? 'balance',
       entry,
@@ -367,30 +383,29 @@ export function survivalSnapshot(
   }
 
   const spendFrom = resolveSpendFrom(config, expenses, now)
-  const cycleDays = Math.max(1, daysInclusive(spendFrom, endDate))
+  const cycleDays = daysInclusive(spendFrom, endDate)
   const through = endDate < today ? endDate : today
   const bankTransactions = options?.bankTransactions
   const budgetReset = incomeBudgetReset(entry, config, expenses, spendFrom, through, bankTransactions)
   const budgetStart = budgetReset ? parseISO(budgetReset.date) : spendFrom
   const windowExpenses = liveWindowExpenses(expenses, config, budgetReset, bankTransactions)
-  const netSpentThisCycle = totalInRange(windowExpenses, budgetStart, through)
+  const netSpentThisCycle = through >= budgetStart ? totalInRange(windowExpenses, budgetStart, through) : 0
   const spentThisCycle = Math.max(0, netSpentThisCycle)
   const billReserve = heldBillReserve(options)
   const planningPot = Math.max(0, planningAmount(entry.amount, config) - absorbedSpend(config) - billReserve)
   const balance = budgetReset?.balance ?? entry.amount
   const spendable = budgetReset ? Math.max(0, balance - paydayKeep(config) - billReserve) : planningPot
-  const cashSpent = cashSpentInWindow(expenses, config, spendFrom, through)
+  const cashSpent = through >= spendFrom ? cashSpentInWindow(expenses, config, spendFrom, through) : 0
   const remaining = planningPot - cashSpent
 
   if (endDate < today) {
-    return emptySnapshot(config, now, {
+    return emptySnapshot(config, {
       status: 'awaiting_balance',
       setupMode: 'balance',
       entry,
       cycleStart: spendFrom,
       budgetReset,
-      endDate,
-      nextPayday: endDate,
+      ...dates,
       cycleDays,
       daysLeft: 0,
       balance,
@@ -425,7 +440,7 @@ export function survivalSnapshot(
     cycleStart: spendFrom,
     budgetReset,
     endDate,
-    nextPayday: endDate,
+    nextPayday,
     cycleDays,
     daysLeft,
     balance,
@@ -462,7 +477,7 @@ export function recalculateHardLimit(
   const spendable = Math.max(0, planningAmount(amount, config) - absorbedSpend(config))
   const remaining = spendable - spent
   const pot = remaining > 0 ? remaining : spendable > 0 ? spendable : amount
-  return hardLimitFromBalance(pot, endDate, today)
+  return hardLimitFromBalance(pot, endDate, today, config.payday)
 }
 
 export function formatPaydayLabel(payday: number): string {
@@ -522,16 +537,18 @@ export function withNewRevenueEntry(
 }
 
 /**
- * Hard daily limit: pot ÷ remaining days (today through end date, inclusive).
+ * Hard daily limit: pot ÷ remaining spending days, including today.
  */
 export function hardLimitFromBalance(
   amount: number,
   endDate: string,
   now = new Date(),
+  payday = DEFAULT_PAYDAY,
 ): number {
   if (amount <= 0) return 0
   const end = startOfDay(parseISO(endDate))
-  const days = daysInclusive(startOfDay(now), end)
+  if (!Number.isFinite(end.getTime())) return 0
+  const days = daysInclusive(now, lastSpendingDay(end, payday))
   if (days <= 0) return 0
   return Math.max(1, Math.round(amount / days))
 }

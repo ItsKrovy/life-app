@@ -10,6 +10,7 @@ import { useAppData, useLoans, useWishes } from "../hooks/useFinance";
 import { survivalWithBillHold } from "../lib/bill-hold";
 import { activeLoans } from "../lib/loans";
 import { afterPauseSavings, pendingPauseSavings } from "../lib/pause-savings";
+import { currentDailyLimit } from "../lib/revenue";
 import { billFundingWindow, confidentSpendBuffer, spendingPlanDaily } from "../lib/stats";
 import { DEFAULT_CURRENCY } from "../types";
 
@@ -20,7 +21,7 @@ function useWishlistBudget(now = new Date()) {
   const { data: subscriptions } = useEstimates(raw);
   const currency = settings?.currency ?? DEFAULT_CURRENCY;
   const survival = survivalWithBillHold(data, now, subscriptions);
-  const daily = survival.status === "active" ? Math.max(0, survival.dailySurvival) : Math.max(0, budget?.dailyLimit ?? 0);
+  const daily = currentDailyLimit(survival, budget?.dailyLimit);
   const buffer = survival.awaitingBalance ? null : confidentSpendBuffer(survival, expenses, spendingPlanDaily(survival, daily), now);
   return { buffer, currency, daily, subscriptions, survival, pauseSaving: pendingPauseSavings(data)?.amount ?? 0 };
 }

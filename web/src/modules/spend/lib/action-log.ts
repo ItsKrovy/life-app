@@ -13,7 +13,7 @@ import {
   type Wish,
 } from "../types";
 import { archivePeriodLabel } from "./archive";
-import { latestRevenue } from "./revenue";
+import { latestRevenue, resolveEndDate } from "./revenue";
 import {
   paydayKeep,
   savingsReserve,
@@ -478,6 +478,7 @@ export function diffActionLogs(
   const cycleStarted = Boolean(nextCycleId && nextCycleId !== prevCycleId);
   if (cycleStarted && nextCycleId) {
     const rev = latestRevenue(next.revenue)!;
+    const lastDay = next.revenue.endDate && resolveEndDate(next.revenue);
     const savings = savingsReserve(rev.amount, next.revenue);
     const selfTax = next.revenue.selfTaxDeducted ?? 0;
     logs.push(
@@ -490,7 +491,7 @@ export function diffActionLogs(
         title: "Дугуй эхэллээ",
         detail: periodLabel(
           next.revenue.spendFrom ?? rev.receivedOn,
-          next.revenue.endDate,
+          lastDay ? format(lastDay, "yyyy-MM-dd") : undefined,
           rev.receivedOn,
         ),
         amounts: {

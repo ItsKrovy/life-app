@@ -13,6 +13,7 @@ import {
 } from '../types'
 import { evaluateAchievements, type Achievement } from './achievements'
 import { archivePeriodLabel, lifetimeExpenses } from './archive'
+import { resolveEndDate } from './revenue'
 import { planningAmount } from './savings'
 import { spendingExpenses, sum, totalOnDate } from './stats'
 
@@ -176,20 +177,19 @@ function cycleFromExpenses(
 }
 
 function cycleWindow(
-  spendFrom: string | undefined,
-  endDate: string | undefined,
+  revenue: AppData['revenue'],
   expenses: Expense[],
   now: Date,
 ): { from: Date | null; to: Date | null } {
   const today = startOfDay(now)
   const fromIso =
-    spendFrom ??
+    revenue.spendFrom ??
     expenses.reduce<string | undefined>(
       (min, e) => (!min || e.date < min ? e.date : min),
       undefined,
     )
   const from = fromIso ? parseDay(fromIso) : null
-  const end = endDate ? parseDay(endDate) : today
+  const end = (revenue.endDate && resolveEndDate(revenue, now)) || today
   const to = end < today ? end : today
   return { from, to }
 }
@@ -201,8 +201,7 @@ function archiveCycle(archive: CycleArchive, now: Date): LifetimeCycle {
     ? planningAmount(entry.amount, archive.revenue)
     : 0
   const { from, to } = cycleWindow(
-    archive.revenue.spendFrom,
-    archive.revenue.endDate,
+    archive.revenue,
     archive.expenses,
     now,
   )
@@ -226,8 +225,7 @@ function liveCycle(data: AppData, now: Date): LifetimeCycle | null {
   const entry = data.revenue.entries[0]
   const spendable = entry ? planningAmount(entry.amount, data.revenue) : 0
   const { from, to } = cycleWindow(
-    data.revenue.spendFrom,
-    data.revenue.endDate,
+    data.revenue,
     data.expenses,
     now,
   )

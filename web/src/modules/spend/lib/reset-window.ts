@@ -86,12 +86,12 @@ export function resetWindowPreview(
     currentKeep,
     currentDailyLimit,
     daysLeft,
-    endDate: data.revenue.endDate,
+    endDate: format(survival.endDate, 'yyyy-MM-dd'),
     recoveryDays: windowRecover,
     spentThisCycle: Math.round(survival.spentThisCycle),
     newKeep,
     newPot,
-    newDailyLimit: hardLimitFromBalance(newPot, data.revenue.endDate, now),
+    newDailyLimit: hardLimitFromBalance(newPot, data.revenue.endDate, now, data.revenue.payday),
   }
 }
 

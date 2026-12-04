@@ -92,13 +92,13 @@ test('TDB receipts open one cycle per monthly payday window', () => {
   assert.equal(second.data.archives.length, 1)
   assert.equal(latestRevenue(second.data.revenue)?.id, latestRevenue(first.data.revenue)?.id)
   assert.equal(latestRevenue(second.data.revenue)?.amount, 5_100_001)
-  assert.equal(second.data.settings.trackingEnabled, false)
+  assert.equal(second.data.settings.trackingEnabled, true)
   assert.equal(second.data.bankTransactions?.length, 2)
 
-  const resumed = { ...second.data, settings: { ...second.data.settings, trackingEnabled: true } }
-  const nextMonth = applySms(resumed, paydayReceipt('12.22.26'), new Date(2026, 11, 22, 12))
+  const paused = { ...second.data, settings: { ...second.data.settings, trackingEnabled: false } }
+  const nextMonth = applySms(paused, paydayReceipt('12.22.26'), new Date(2026, 11, 22, 12))
   assert.equal(nextMonth.startedCycle, true)
-  assert.equal(nextMonth.data.settings.trackingEnabled, false)
+  assert.equal(nextMonth.data.settings.trackingEnabled, true)
   assert.equal(nextMonth.data.archives.length, 2)
   assert.equal(nextMonth.data.revenue.endDate, '2027-01-22')
 
@@ -108,6 +108,60 @@ test('TDB receipts open one cycle per monthly payday window', () => {
   const afterManual = applySms(manual, paydayReceipt('11.26.26'), new Date(2026, 10, 26, 12))
   assert.equal(afterManual.startedCycle, undefined)
   assert.equal(latestRevenue(afterManual.data.revenue)?.id, latestRevenue(manual.revenue)?.id)
+})
+
+test('the payday starts a fresh cycle and is outside the previous spending window', () => {
+  const at = (date: string) => new Date(`${date}T12:00:00`)
+  const saved = applyNewBalance(createDefaultAppData(), {
+    amount: 1_800_000, endDate: '2026-12-22', saveThisMonth: false, now: at('2026-11-22'),
+  })
+  const previous = normalizeAppData(saved)
+  assert.equal(saved.budget.dailyLimit, 60_000)
+  const today = buildMobileSnapshot({ spend: previous, now: at('2026-12-04') }).spend
+  assert.equal(today.survival.daysLeft, 18)
+  assert.equal(today.survival.dailySurvival, 100_000)
+  assert.equal(today.survival.endDate, '2026-12-21')
+  assert.equal(today.survival.nextPayday, '2026-12-22')
+  assert.equal(today.foresee.at(-1)?.date, '2026-12-21')
+  assert.equal(buildMobileSnapshot({ spend: previous, now: at('2026-12-21') }).spend.survival.daysLeft, 1)
+
+  const payday = at('2026-12-22')
+  const beforeSalary = buildMobileSnapshot({ spend: previous, now: payday }).spend
+  assert.equal(beforeSalary.survival.status, 'awaiting_balance')
+  assert.equal(beforeSalary.survival.daysLeft, 0)
+  assert.equal(beforeSalary.survival.dailySurvival, 0)
+  assert.equal(beforeSalary.dailyLimit, 0)
+  assert.equal(beforeSalary.hasHardLimit, false)
+
+  const paid = applySms(previous, paydayReceipt('12.22.26', '2,500,000.00', '4,299,900.00'), payday)
+  assert.equal(paid.startedCycle, true)
+  assert.equal(paid.data.archives.length, 1)
+  assert.equal(paid.data.missingAmounts, 100)
+  const afterSalary = buildMobileSnapshot({ spend: paid.data, now: payday }).spend
+  assert.equal(afterSalary.survival.status, 'active')
+  assert.equal(afterSalary.survival.cycleStart, '2026-12-22')
+  assert.equal(afterSalary.survival.spentThisCycle, 0)
+  assert.equal(afterSalary.todayTotal, 0)
+  assert.equal(afterSalary.survival.daysLeft, 31)
+  assert.equal(afterSalary.trackingEnabled, true)
+
+  const firstDebit = debit.replace('11.15.26', '12.22.26').replace('50,950.00', '4,294,900.00')
+  const spent = applySms(paid.data, firstDebit, new Date(2026, 11, 22, 13))
+  assert.equal(spent.expense?.amount, 5_000)
+  assert.equal(spent.data.expenses.length, 1)
+
+  const delayed = applySms(previous, paydayReceipt('12.22.26'), at('2026-12-23'))
+  assert.equal(delayed.data.revenue.spendFrom, '2026-12-22')
+})
+
+test('the spending window ends before a weekend-shifted payday and includes a custom end day', () => {
+  const now = new Date(2026, 10, 15, 12)
+  const shifted = active()
+  assert.equal(survivalSnapshot(shifted.revenue, [], now).daysLeft, 8)
+  const custom = { ...shifted.revenue, endDate: '2026-11-24' }
+  assert.equal(survivalSnapshot(custom, [], now).daysLeft, 10)
+  const legacy = { ...shifted.revenue, endDate: undefined }
+  assert.equal(survivalSnapshot(legacy, [], now).daysLeft, 7)
 })
 
 test('An older qualifying TDB receipt stays in history when the budget has newer activity', () => {

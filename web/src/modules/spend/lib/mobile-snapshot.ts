@@ -17,7 +17,7 @@ import { afterPauseSavings, pauseSavingsBillAdvice, pendingPauseSavings } from "
 import { buildBalanceComparison } from "./balance-comparison";
 import { lifetimeExpenses } from "./archive";
 import { transactionRows } from "./bank-ledger";
-import { latestRevenue, resolveEndDate, type SurvivalSnapshot } from "./revenue";
+import { currentDailyLimit, latestRevenue, type SurvivalSnapshot } from "./revenue";
 import {
   biggestExpense,
   categoryBreakdown,
@@ -131,12 +131,10 @@ export function buildSpendView(
   const settings = data.settings;
   const currency = settings.currency || "MNT";
   const survival = survivalWithBillHold(data, now, subscriptions);
-  const dailyLimit = survival.status === "active"
-    ? Math.max(0, survival.dailySurvival)
-    : Math.max(0, budget?.dailyLimit ?? 0);
+  const dailyLimit = currentDailyLimit(survival, budget?.dailyLimit);
   const hasHardLimit = survival.status === "active" || dailyLimit > 0;
   const muteWarnings = survival.awaitingBalance;
-  const needsSetup = !hasHardLimit && survival.status !== "active";
+  const needsSetup = !hasHardLimit && !muteWarnings;
   const effectiveSoftCap =
     survival.status === "active" && survival.dailySurvival > 0
       ? hasHardLimit
@@ -387,10 +385,9 @@ export function buildMobileSnapshot(input: {
   const view = buildSpendView(input.spend, now, input.subscriptions);
   const savings = buildSavingsSnapshot(input.savings, now);
   const cycle = latestRevenue(input.spend.revenue);
-  const endDate = resolveEndDate(input.spend.revenue, now);
   const goals = input.savings?.goals;
   const retirementTargetDate = savings && targetDateAtAge(savings.birthday, savings.targetRetirementAge);
-  const plan = goals && cycle && endDate && format(now, "yyyy-MM-dd") <= format(endDate, "yyyy-MM-dd")
+  const plan = goals && cycle && view.survival.status === "active"
     ? latestSavingsPlan(goals, cycle.id) : undefined;
   const savingsAccounts = (goals?.accounts ?? []).map(account => ({
     id: account.id,

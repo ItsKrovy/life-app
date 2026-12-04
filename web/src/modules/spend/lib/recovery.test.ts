@@ -18,7 +18,7 @@ function buildSpendView(data: AppData, date: Date) {
 function fixture() {
   const data = createDefaultAppData();
   data.revenue = {
-    payday: 22, setupMode: "balance", spendFrom: "2026-09-26", endDate: "2026-10-22",
+    payday: 23, setupMode: "balance", spendFrom: "2026-09-26", endDate: "2026-10-23",
     entries: [{ id: "cycle", amount: 2345802, receivedOn: "2026-09-26", createdAt: "2026-09-26T00:00:00Z" }],
   };
   data.expenses = [{ id: "spend", amount: 1896482, category: "food", note: "", date: "2026-09-26", createdAt: "2026-09-26T01:00:00Z" }];
@@ -98,7 +98,7 @@ test("default daily budgets retain fixed-allowance recovery without a recorded b
 function cashLimitedFixture() {
   const data = createDefaultAppData();
   data.revenue = {
-    payday: 22, setupMode: "balance", spendFrom: "2026-10-23", endDate: "2026-11-23",
+    payday: 24, setupMode: "balance", spendFrom: "2026-10-23", endDate: "2026-11-24",
     entries: [{ id: "cycle", amount: 2_157_008, receivedOn: "2026-10-23", createdAt: "2026-10-23T00:00:00Z" }],
   };
   data.expenses = [

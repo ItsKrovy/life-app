@@ -2,6 +2,7 @@ import { HandCoins } from 'lucide-react'
 import {
   endOfMonth,
   format,
+  parseISO,
   startOfMonth,
   subDays,
 } from 'date-fns'
@@ -16,6 +17,7 @@ import { TrendChart } from '../components/TrendChart'
 import { useAppData } from '../hooks/useFinance'
 import { formatMoney, pluralDays } from '../lib/format'
 import { survivalWithBillHold } from '../lib/bill-hold'
+import { currentDailyLimit } from '../lib/revenue'
 import {
   biggestExpense,
   categoryBreakdown,
@@ -45,14 +47,13 @@ export function AnalyticsPage() {
   )
   const { data: subscriptions } = useEstimates(rawSubscriptions)
   const [range, setRange] = useState<7 | 14 | 30 | 90>(30)
-  const now = useMemo(() => new Date(), [])
+  const today = format(new Date(), 'yyyy-MM-dd')
+  const now = useMemo(() => parseISO(today), [today])
   const survival = survivalWithBillHold(data, now, subscriptions)
-  const dailyLimit = survival.status === 'active'
-    ? Math.max(0, survival.dailySurvival)
-    : Math.max(0, budget?.dailyLimit ?? 0)
+  const dailyLimit = currentDailyLimit(survival, budget?.dailyLimit)
   const hasHardLimit = survival.status === "active" || dailyLimit > 0
   const muteWarnings = survival.awaitingBalance
-  const needsSetup = !hasHardLimit && survival.status !== 'active'
+  const needsSetup = !hasHardLimit && !muteWarnings
 
   const series = useMemo(
     () => dailySeries(expenses, range, now),

@@ -62,7 +62,7 @@ export function CycleStartDialog({
   const preview = cycleStartPreview(amount, { sentSavings: false })
   const willArchive = willArchiveOnNewBalance(data)
   const impact = describeArchiveImpact(data)
-  const dailyLimit = hardLimitFromBalance(preview.finalBalance, endDate)
+  const dailyLimit = hardLimitFromBalance(preview.finalBalance, endDate, new Date(), data.revenue.payday)
   const todayIso = format(startOfDay(new Date()), 'yyyy-MM-dd')
   const resolvedLoanDue =
     loanDueDate || endDate || format(addDays(startOfDay(new Date()), 7), 'yyyy-MM-dd')

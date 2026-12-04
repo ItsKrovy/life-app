@@ -10,7 +10,8 @@ import {
 } from '../hooks/useFinance'
 import { formatMoney } from '../lib/format'
 import { willArchiveOnNewBalance } from '../lib/archive'
-import { createDefaultAppData } from '../types'
+import { resolveEndDate } from '../lib/revenue'
+import { createDefaultAppData, type RevenueConfig } from '../types'
 import {
   CycleStartDialog,
   type CycleStartCommit,
@@ -22,13 +23,12 @@ interface RevenueFormProps {
   onDone?: () => void
 }
 
-function defaultEndDate(existing?: string): string {
-  const today = startOfDay(new Date())
-  const todayIso = format(today, 'yyyy-MM-dd')
-  if (existing && existing >= todayIso) return existing
+function defaultEndDate(config: RevenueConfig, today: Date): string {
+  const lastDay = resolveEndDate(config, today)
+  if (config.endDate && lastDay && lastDay >= today) return config.endDate
   const monthEnd = startOfDay(endOfMonth(today))
-  if (monthEnd > today) return format(monthEnd, 'yyyy-MM-dd')
-  return format(addDays(today, 30), 'yyyy-MM-dd')
+  const next = monthEnd > today ? monthEnd : addDays(today, 30)
+  return format(next, 'yyyy-MM-dd')
 }
 
 export function RevenueForm({
@@ -49,7 +49,8 @@ export function RevenueForm({
   const [ok, setOk] = useState('')
   const [asking, setAsking] = useState(false)
 
-  const endDate = endDateDraft || defaultEndDate(config?.endDate)
+  const revenue = config ?? live.revenue
+  const endDate = endDateDraft || defaultEndDate(revenue, startOfDay(new Date()))
   const parsedAmount = Number(amount)
   const pending = addRevenue.isPending
 
@@ -94,8 +95,10 @@ export function RevenueForm({
       setError('Эцсийн өдрийг сонгоно уу')
       return
     }
-    if (endDate < format(new Date(), 'yyyy-MM-dd')) {
-      setError('Төгсөх хугацаа өнөөдөр эсвэл хожим байх ёстой')
+    const today = startOfDay(new Date())
+    const lastDay = resolveEndDate({ ...revenue, endDate }, today)
+    if (!lastDay || lastDay < today) {
+      setError('Өнөөдрийг багтаах дуусах огноо сонгоно уу')
       return
     }
     setAsking(true)

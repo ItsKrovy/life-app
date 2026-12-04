@@ -15,7 +15,7 @@ import {
   type AppData,
   type Expense,
 } from "../types";
-import { latestRevenue, nextSalaryCreditAfter, survivalSnapshot } from "./revenue";
+import { latestRevenue, nextSalaryCreditAfter, resolveEndDate, survivalSnapshot } from "./revenue";
 import { compareBankTransactions, refreshDailyBalances, validBankDate } from "./bank-ledger";
 import type { BankTransaction } from "../types";
 import { categoryForSmsRemarks } from "./categories";
@@ -386,12 +386,13 @@ function applyBankCreditSms(
   }
 
   const endDate = cycleEndDateFromPayday(data.revenue.payday, endOfMonth(parseISO(parsed.date)));
-  if (endDate < format(now, "yyyy-MM-dd")) {
+  if (endDate <= format(now, "yyyy-MM-dd")) {
     return applyCreditSms(data, parsed, message, now, smsKey);
   }
   // Capture fees revealed by a salary SMS before resetting the cycle. Keep the
   // previous cycle's planning settings; only carry over the lifetime counter.
-  const reconciled = retargetStartBalance(data, amount, now, {
+  const previousEnd = data.revenue.endDate === parsed.date ? resolveEndDate(data.revenue, now) : null;
+  const reconciled = retargetStartBalance(data, amount, previousEnd ?? now, {
     allowIncrease: true,
     expectedBankChange: Math.round(parsed.amount),
   });
@@ -399,6 +400,7 @@ function applyBankCreditSms(
     amount,
     endDate,
     receivedOn: parsed.date,
+    spendFrom: parsed.date,
     createdAt: occurredAt,
     openingBalance: parsed.balance,
     saveThisMonth: false,
@@ -408,7 +410,6 @@ function applyBankCreditSms(
   return {
     data: {
       ...next,
-      settings: { ...next.settings, trackingEnabled: false },
       missingAmounts: reconciled.missingAmounts,
       seenSmsKeys: rememberSeenSmsKey(next, smsKey),
     },

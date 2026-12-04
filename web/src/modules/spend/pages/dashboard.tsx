@@ -55,6 +55,7 @@ import {
 } from "../lib/wishes";
 import { formatMoney, formatShortAmount, pluralDays } from "../lib/format";
 import { survivalWithBillHold } from "../lib/bill-hold";
+import { currentDailyLimit } from "../lib/revenue";
 import {
   confidentSpendBuffer,
   spendingPlanDaily,
@@ -93,12 +94,10 @@ export function DashboardPage() {
   const pendingWishes = activeWishes(allWishes);
 
   const survival = survivalWithBillHold(appData, now, subscriptions);
-  const dailyLimit = survival.status === "active"
-    ? Math.max(0, survival.dailySurvival)
-    : Math.max(0, budget?.dailyLimit ?? 0);
+  const dailyLimit = currentDailyLimit(survival, budget?.dailyLimit);
   const hasHardLimit = survival.status === "active" || dailyLimit > 0;
   const muteWarnings = survival.awaitingBalance;
-  const needsSetup = !hasHardLimit && survival.status !== "active";
+  const needsSetup = !hasHardLimit && !muteWarnings;
 
   const windowExpenses = liveWindowExpenses(expenses, revenueConfig, survival.budgetReset, bankTransactions);
   const todayTotal = totalOnDate(windowExpenses, now);
