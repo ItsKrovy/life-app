@@ -1,13 +1,16 @@
 import { createServerFn } from "@tanstack/react-start";
+import { getRequest } from "@tanstack/react-start/server";
 import {
   isAuthEnabled,
   passwordMatches,
-  verifySessionToken,
   createSessionToken,
 } from "@/lib/auth";
+import { authPilotEnabled, authorizeWeb, revokeV2WebSession, webProtectionEnabled } from "@/lib/auth-v2.server";
 import {
   clearSessionCookie,
+  clearV2SessionCookies,
   readSessionToken,
+  readV2SessionTokens,
   setSessionCookie,
 } from "@/lib/session.server";
 
@@ -22,7 +25,7 @@ export const login = createServerFn({ method: "POST" })
   })
   .handler(async ({ data }): Promise<LoginResult> => {
     if (!isAuthEnabled()) {
-      return { ok: true };
+      return authPilotEnabled() ? { ok: false, error: "Нэвтрэх боломжгүй байна." } : { ok: true };
     }
 
     const input = data.password ?? "";
@@ -35,23 +38,40 @@ export const login = createServerFn({ method: "POST" })
       return { ok: false, error: "Нууц үг буруу байна." };
     }
 
+    const { access, refresh } = readV2SessionTokens();
+    if (access !== undefined || refresh !== undefined) {
+      if (authPilotEnabled()) {
+        const request = getRequest();
+        if (request.headers.get("origin") !== new URL(request.url).origin) throw new Error("Unauthorized");
+        if (!await revokeV2WebSession(access, refresh)) throw new Error("Unable to revoke session");
+      }
+      clearV2SessionCookies();
+    }
     const token = await createSessionToken(input.trim());
     setSessionCookie(token);
     return { ok: true };
   });
 
 export const logout = createServerFn({ method: "POST" }).handler(async () => {
+  const { access, refresh } = readV2SessionTokens();
+  if (access !== undefined || refresh !== undefined) {
+    if (authPilotEnabled()) {
+      const request = getRequest();
+      if (request.headers.get("origin") !== new URL(request.url).origin) throw new Error("Unauthorized");
+      if (!await revokeV2WebSession(access, refresh)) throw new Error("Unable to revoke session");
+    }
+    clearV2SessionCookies();
+  }
   clearSessionCookie();
 });
 
 export const getAuthStatus = createServerFn({ method: "GET" }).handler(
   async () => {
-    const enabled = isAuthEnabled();
+    const enabled = webProtectionEnabled();
     if (!enabled) {
       return { enabled: false, authenticated: true };
     }
-    const token = readSessionToken();
-    const authenticated = await verifySessionToken(token);
+    const authenticated = await authorizeWeb(readSessionToken(), readV2SessionTokens().access) === "allowed";
     return { enabled, authenticated };
   }
 );

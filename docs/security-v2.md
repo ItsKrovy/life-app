@@ -1,6 +1,6 @@
 # Life App Security V2
 
-The [staging and owner enrollment guide](security-v2-staging.md) covers the subsequent staging authentication implementation. The audit and lab results below record the initial architecture phase.
+The [staging and owner enrollment guide](security-v2-staging.md) covers the subsequent staging authentication implementation. The [acceptance and cutover record](security-v2-cutover.md) tracks backup verification, the production-side pilot and the remaining gates. The audit and lab results below record the initial architecture phase.
 
 ## Scope and current authority
 

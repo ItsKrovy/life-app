@@ -135,6 +135,12 @@ test("staging web, native authorization, transactional replay, durable sessions,
       call("windows", "session/refresh", { refresh: windows.refresh }),
     ]);
     assert.deepEqual(refreshes.map(value => value.status).sort(), [200, 401]);
+    const rotated = await refreshes.find(value => value.ok)!.json();
+    const active = await call("windows", "me", undefined, { Authorization: `Bearer ${rotated.access}` });
+    assert.equal(active.status, 200);
+    const revoked = await call("web", "device/revoke", { device: (await active.json()).device }, web);
+    assert.equal(revoked.status, 200);
+    assert.equal((await call("windows", "session/refresh", { refresh: rotated.refresh })).status, 401);
 
     let pending = await (await call("android", "google/start", {})).json();
     const unknown = { nonce: pending.nonce, idToken: assertion("unknown", "no@example.invalid", pending.nonce) };
@@ -176,6 +182,15 @@ test("staging web, native authorization, transactional replay, durable sessions,
     assert.ok(!JSON.stringify(stored).includes(windows.access));
     assert.equal((await call("web", "session/logout", {}, web)).status, 200);
     assert.equal((await call("web", "me", undefined, web)).status, 401);
+    // Incorrect locally derived keys fail against the durable account through the real HTTP endpoint.
+    for (const [attemptPassword, attemptSecret] of [[password + " wrong", secretKey], [password, generateSecretKey()]]) {
+      const incorrect = await deriveAccountKeys(attemptPassword, attemptSecret, decodeBase64Url(salt));
+      const client = await startLogin(incorrect.authentication, stagingIdentity);
+      const start = await call("windows", "login/start", { request: client.startLoginRequest });
+      assert.equal(start.status, 200);
+      const { response } = await start.json();
+      assert.throws(() => client.finish(response), /Authentication failed/u);
+    }
   } finally {
     await browser?.close();
     await new Promise<void>(resolve => service.close(() => resolve()));
