@@ -44,12 +44,7 @@
       <p class="muted small">Android дээр ашигладаг гар утасны нууцаар нэг удаа холбогдоорой. Life цонх руу өөрийн ердийн вэбсайтын нууц үгээр тусдаа нэвтрээрэй.</p>
       <form id="settings-form">
         <label class="field">Life сервер<input name="server" id="server" type="url" required placeholder="https://glpzghoo.vercel.app" spellcheck="false" autocomplete="url"></label>
-        <label class="field" id="legacy-credential"><span id="secret-label">Гар утасны нууц түлхүүр</span><input name="secret" id="secret" type="password" autocomplete="off" spellcheck="false" placeholder="MOBILE_SECRET-ээ хавсаргана уу"><span class="small muted" id="secret-hint">Windows Credential Manager дээр аюулгүй хадгалагдсан.</span></label>
-        <div id="security-credential" hidden>
-          <label class="field">Нууц үг<input id="security-password" type="password" autocomplete="off" maxlength="1024"></label>
-          <label class="field">Secret Key<input id="security-key" type="password" autocomplete="off" maxlength="51"></label>
-          <label class="field">Төхөөрөмж зөвшөөрөх код<input id="security-device" type="password" autocomplete="off" maxlength="43"></label>
-        </div>
+        <label class="field"><span id="secret-label">Гар утасны нууц түлхүүр</span><input name="secret" id="secret" type="password" autocomplete="off" spellcheck="false" placeholder="MOBILE_SECRET-ээ хавсаргана уу"><span class="small muted" id="secret-hint">Windows Credential Manager дээр аюулгүй хадгалагдсан.</span></label>
         <div class="options">
           <label><input name="heaterAlerts" id="heaterAlerts" type="checkbox"><span><strong>Дулаан онгоц АЖЛАХ / АЖЛАХ</strong><span class="small muted">Онлайн үедээ ч гэсэн шилжилт тутамд нэг сэрэмжлүүлэг.</span></span></label>
           <label><input name="fastingAlerts" id="fastingAlerts" type="checkbox"><span><strong>Өндөр хоолны төлөвлөсөн цаг хугацаа</strong><span class="small muted">Life хавтан дээр ажиллаж байх үед энэ төхөөрөмжийг санагдуулна уу. Нийтэлсэн чимээгүй цаг мөрдөгдөж байна.</span></span></label>

@@ -49,7 +49,6 @@ class AppUpdates(app: Context) {
     }
 
     fun check() {
-        if (life.android.BuildConfig.SECURITY_V2_ISOLATED) return
         val now = SystemClock.elapsedRealtime()
         if (now - checkedAt >= CHECK_INTERVAL) query()
     }

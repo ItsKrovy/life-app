@@ -16,7 +16,6 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import life.android.LifeApp
-import life.android.BuildConfig
 import life.android.R
 import life.android.data.liveOrNull
 import life.android.data.snapshotOrNull
@@ -30,10 +29,6 @@ class ListenService : Service() {
             while (true) {
                 kotlinx.coroutines.delay(15_000)
                 val container = (application as? LifeApp)?.container ?: continue
-                if (BuildConfig.SECURITY_V2 && !container.secrets.hasSecret()) {
-                    stopSelf()
-                    break
-                }
                 val state = container.repository.state.value
                 state.snapshotOrNull()?.let { container.notifier.updateListen(it, state.liveOrNull()) }
             }
@@ -53,8 +48,7 @@ class ListenService : Service() {
         // or the system kills the process. Do not return / stopSelf first.
         ensureChannel()
         val app = application as? LifeApp
-        val authorized = !BuildConfig.SECURITY_V2 || app?.container?.secrets?.hasSecret() == true
-        val state = app?.container?.repository?.state?.value.takeIf { authorized }
+        val state = app?.container?.repository?.state?.value
         val notification = try {
             app?.container?.notifier?.listenNotification(
                 state?.snapshotOrNull(),
@@ -69,7 +63,7 @@ class ListenService : Service() {
             notification,
             ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
         )
-        if (!authorized || app == null || !app.container.prefs.keepListening || !app.container.notifier.canPost()) {
+        if (app == null || !app.container.prefs.keepListening || !app.container.notifier.canPost()) {
             stopSelf()
             return START_NOT_STICKY
         }

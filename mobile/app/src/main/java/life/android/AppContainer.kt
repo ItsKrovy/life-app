@@ -6,9 +6,6 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import androidx.work.WorkManager
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import life.android.data.LifeApi
@@ -21,15 +18,11 @@ import life.android.data.liveOrNull
 import life.android.data.snapshotOrNull
 import life.android.notify.ExpenseNotifier
 import life.android.quickcommand.QuickCommandRepository
-import life.android.security.SecuritySession
-import life.android.security.VerifiedDevice
 
 class AppContainer(context: Context) {
     val app = context.applicationContext
     val updates = life.android.update.AppUpdates(app)
     val secrets = SecretStore(app)
-    private val securityScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    internal val security by lazy { SecuritySession(app, ::applySecuritySession) }
     val prefs = PrefsStore(app)
     val cache = SnapshotCache(app)
     val desktop = life.android.desktop.DesktopRepository(secrets, prefs)
@@ -58,7 +51,6 @@ class AppContainer(context: Context) {
             desktop.clear()
         },
         onCredentialsSaved = quickCommands::credentialsSaved,
-        onAuthorizationExpired = { securityScope.launch { security.resume() } },
         onRelease = updates::onRelease,
         onDocumentRefresh = { paths ->
             coroutineScope {
@@ -71,28 +63,10 @@ class AppContainer(context: Context) {
     )
 
     fun onCreate() {
-        if (!BuildConfig.SECURITY_V2) prefs.initializeOnboarding(secrets.hasSecret(), life.android.sms.SmsInbox(app).hasReadPermission())
+        prefs.initializeOnboarding(secrets.hasSecret(), life.android.sms.SmsInbox(app).hasReadPermission())
         retireFastingReminders()
-        if (!BuildConfig.SECURITY_V2) {
-            repository.start()
-            quickCommands.start()
-        }
-    }
-
-    private fun applySecuritySession(device: VerifiedDevice?) {
-        val previous = secrets.verifiedDevice(device)
-        if (device == null) {
-            if (previous != null) {
-                quickCommands.credentialsCleared(preservePending = true)
-                desktop.clear()
-                repository.lockSecuritySession()
-            }
-        } else if (previous?.id != device.id) {
-            prefs.initializeOnboarding(existingCredentials = true, life.android.sms.SmsInbox(app).hasReadPermission())
-            repository.start()
-            repository.onResume()
-            quickCommands.credentialsSaved()
-        }
+        repository.start()
+        quickCommands.start()
     }
 
     private fun retireFastingReminders() {

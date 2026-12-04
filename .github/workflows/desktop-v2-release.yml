@@ -14,10 +14,6 @@ on:
         type: choice
         options: [patch, minor, major]
         default: patch
-      security_reviewed_commit:
-        description: Full master commit SHA approved for a sensitive release
-        required: false
-        type: string
 
 permissions:
   contents: read
@@ -41,32 +37,7 @@ jobs:
           fi
           printf '%s\n' "$message" | tee -a "$GITHUB_STEP_SUMMARY"
 
-  release-policy:
-    if: github.ref == 'refs/heads/master' && vars.DESKTOP_RELEASE_ENABLED == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    outputs:
-      environment: ${{ steps.review.outputs.environment }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - id: review
-        env:
-          REVIEWED_COMMIT: ${{ inputs.security_reviewed_commit }}
-          REVIEWED_BASELINE: ${{ vars.WPF_SECURITY_REVIEW_BASE }}
-        run: |
-          manual=()
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then manual=(--manual); fi
-          python3 mobile/scripts/security_release.py --channel wpf --commit "$GITHUB_SHA" \
-            --reviewed-commit "$REVIEWED_COMMIT" --baseline "$REVIEWED_BASELINE" "${manual[@]}" >> "$GITHUB_OUTPUT"
-
   release:
-    needs: release-policy
-    environment: ${{ needs.release-policy.outputs.environment }}
     if: github.ref == 'refs/heads/master' && vars.DESKTOP_RELEASE_ENABLED == 'true'
     runs-on: windows-latest
     timeout-minutes: 45

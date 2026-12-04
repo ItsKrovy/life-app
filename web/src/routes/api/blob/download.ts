@@ -1,5 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { authorizeWebRequest } from "@/lib/auth-v2.server";
+import {
+  SESSION_COOKIE,
+  isAuthEnabled,
+  verifySessionToken,
+} from "@/lib/auth";
 import { getStoredFile, isDatabaseConfigured } from "@/lib/db/storage";
 
 export const Route = createFileRoute("/api/blob/download")({
@@ -13,10 +17,20 @@ export const Route = createFileRoute("/api/blob/download")({
           );
         }
 
-        const authorized = await authorizeWebRequest(request);
-        if (authorized !== "allowed") {
-          return Response.json({ error: authorized === "denied" ? "Unauthorized" : "Authentication unavailable" },
-            { status: authorized === "denied" ? 401 : 503 });
+        if (isAuthEnabled()) {
+          const header = request.headers.get("cookie") ?? "";
+          let token: string | undefined;
+          for (const part of header.split(/;\s*/)) {
+            const eq = part.indexOf("=");
+            if (eq === -1) continue;
+            if (part.slice(0, eq) === SESSION_COOKIE) {
+              token = part.slice(eq + 1);
+              break;
+            }
+          }
+          if (!(await verifySessionToken(token))) {
+            return Response.json({ error: "Unauthorized" }, { status: 401 });
+          }
         }
 
         const url = new URL(request.url);

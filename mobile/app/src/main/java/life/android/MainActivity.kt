@@ -1,10 +1,6 @@
 package life.android
 
 import android.os.Bundle
-import android.os.SystemClock
-import android.net.ConnectivityManager
-import android.net.Network
-import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -14,23 +10,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.LaunchedEffect
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import life.android.ui.LifeRoot
 import life.android.ui.LifeViewModel
-import life.android.security.SecurityGate
-import life.android.security.SecurityState
 
 class MainActivity : ComponentActivity() {
-    private val container get() = (application as LifeApp).container
-    private val updates get() = container.updates
-    private val network = object : ConnectivityManager.NetworkCallback() {
-        override fun onAvailable(network: Network) { checkSession() }
-        override fun onLost(network: Network) { checkSession() }
-    }
+    private val updates get() = (application as LifeApp).container.updates
     private val vm: LifeViewModel by viewModels {
         object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
@@ -43,32 +28,13 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        if (BuildConfig.SECURITY_V2) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         handleIntent(intent)
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                if (BuildConfig.SECURITY_V2) container.security.resume()
-                if (!BuildConfig.SECURITY_V2 || container.security.state.value is SecurityState.Active) vm.onResume()
+                vm.onResume()
             }
         }
-        setContent {
-            if (BuildConfig.SECURITY_V2) {
-                val state by container.security.state.collectAsStateWithLifecycle()
-                val active = state as? SecurityState.Active
-                if (active == null) SecurityGate(this, container.security, state)
-                else {
-                    LaunchedEffect(active.expiresAt) {
-                        delay((active.expiresAt - SystemClock.elapsedRealtime() + 250).coerceAtLeast(250))
-                        container.security.resume()
-                    }
-                    LifeRoot(vm)
-                }
-            } else LifeRoot(vm)
-        }
-    }
-
-    private fun checkSession() {
-        lifecycleScope.launch { container.security.resume() }
+        setContent { LifeRoot(vm) }
     }
 
     override fun onNewIntent(intent: android.content.Intent) {
@@ -79,13 +45,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        if (BuildConfig.SECURITY_V2) getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(network)
         updates.foregroundChanged(true)
     }
 
     override fun onStop() {
         super.onStop()
-        if (BuildConfig.SECURITY_V2) getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(network)
         if (!isChangingConfigurations) updates.foregroundChanged(false)
     }
 

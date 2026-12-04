@@ -34,9 +34,6 @@ function render(state) {
   $("notification-error").textContent = state.notificationError ?? "";
   $("save").textContent = state.preferences.connected ? "Хадгалж шинэчлэх" : "Мэдээлэл холбох";
   $("disconnect").hidden = !state.preferences.connected;
-  $("legacy-credential").hidden = !!state.securityV2;
-  $("security-credential").hidden = !state.securityV2;
-  $("server").readOnly = !!state.securityV2;
   $("secret-label").textContent = state.preferences.connected ? "Гар утасны нууц (захиалсан нууцыг хадгалахын тулд хоосон байлгана)" : "Гар утасны нууц түлхүүр";
   $("secret").placeholder = state.preferences.connected ? "Аюулгүй хадгалагдсан · хоосон нь одоогийн нууцыг хадгалдаг" : "MOBILE_SECRET-ээ хавсаргана уу";
   $("version").textContent = `v${state.version}`;
@@ -118,10 +115,7 @@ $("settings-form").addEventListener("submit", (event) => {
   action(async () => {
     const preferences = { server: $("server").value, connected: true };
     for (const key of ["heaterAlerts", "fastingAlerts", "expenseAlerts", "changeAlerts", "startWithWindows"]) preferences[key] = $(key).checked;
-    const input = { preferences, secret: $("secret").value, enrollment: { password: $("security-password").value,
-      secretKey: $("security-key").value, deviceCode: $("security-device").value.trim() } };
-    for (const id of ["security-password", "security-key", "security-device"]) $(id).value = "";
-    await invoke("save_settings", input);
+    await invoke("save_settings", { preferences, secret: $("secret").value });
     $("secret").value = "";
     initialized = false;
   }, "Мэдээлэл холбогдсон. Life нь хавтан дээр сонсож байх болно.");

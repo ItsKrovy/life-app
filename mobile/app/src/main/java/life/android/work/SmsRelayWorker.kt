@@ -16,7 +16,6 @@ import androidx.work.workDataOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import life.android.LifeApp
-import life.android.BuildConfig
 import life.android.data.LifeJson
 import life.android.data.SmsPayload
 import life.android.data.SmsSubmitter
@@ -35,9 +34,6 @@ class SmsRelayWorker(context: Context, params: WorkerParameters) : CoroutineWork
         val baseUrl = inputData.getString(BASE_URL)
         val account = container.secrets.mobileCredential()
         val session = inputData.getString(SESSION)
-        if (BuildConfig.SECURITY_V2 && account == null && container.prefs.smsSubmitEnabled && baseUrl == container.prefs.baseUrl) {
-            return@withContext Result.retry()
-        }
         // Recheck consent at execution time; queued work may run after sign-out
         // or a server change. Never persist credentials with the job.
         if (!container.prefs.smsSubmitEnabled || baseUrl != container.prefs.baseUrl ||
@@ -54,7 +50,7 @@ class SmsRelayWorker(context: Context, params: WorkerParameters) : CoroutineWork
             file.delete()
             return@withContext Result.failure()
         }
-        val secret = if (BuildConfig.SECURITY_V2) account.secret else container.secrets.getSmsSecret()
+        val secret = container.secrets.getSmsSecret()
         if (secret == null) {
             file.delete()
             return@withContext Result.success()
@@ -66,21 +62,16 @@ class SmsRelayWorker(context: Context, params: WorkerParameters) : CoroutineWork
             file.delete()
             return@withContext Result.success()
         }
-        val result = if (BuildConfig.SECURITY_V2) container.smsSubmitter.relayAsDevice(baseUrl!!, secret, payload)
-        else container.smsSubmitter.submit(baseUrl!!, secret, payload)
+        val result = container.smsSubmitter.submit(baseUrl!!, secret, payload)
         val retry = when (result) {
             is SmsSubmitter.Result.Accepted -> false
             is SmsSubmitter.Result.Network -> true
             is SmsSubmitter.Result.Rejected -> result.code == 429 || result.code >= 500
         }
-        if (BuildConfig.SECURITY_V2 && result is SmsSubmitter.Result.Rejected && result.code == 401) {
-            withContext(Dispatchers.Main.immediate) { container.security.resume() }
-            if (container.secrets.mobileCredential()?.sessionId == account.sessionId) return@withContext Result.retry()
-        }
         if (retry && runAttemptCount < 3) return@withContext Result.retry()
         file.delete()
         if (result is SmsSubmitter.Result.Accepted) {
-            if (baseUrl == container.prefs.baseUrl && (BuildConfig.SECURITY_V2 || secret == container.secrets.getSmsSecret()) &&
+            if (baseUrl == container.prefs.baseUrl && secret == container.secrets.getSmsSecret() &&
                 account.sessionId == container.secrets.mobileCredential()?.sessionId
             ) container.prefs.lastSmsSubmission = System.currentTimeMillis()
             Result.success()

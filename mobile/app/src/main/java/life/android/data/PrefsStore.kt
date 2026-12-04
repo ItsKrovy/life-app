@@ -1,7 +1,6 @@
 package life.android.data
 
 import android.content.Context
-import life.android.BuildConfig
 import life.android.sms.SmsSenderFilter
 
 class PrefsStore(context: Context) {
@@ -55,10 +54,8 @@ class PrefsStore(context: Context) {
         set(value) { prefs.edit().putString("finance_email_report_id_v1", value).commit() }
 
     var baseUrl: String
-        get() = if (BuildConfig.SECURITY_V2) BuildConfig.SECURITY_V2_HUB
-        else prefs.getString(BASE_URL, DEFAULT_BASE_URL)?.trim()?.ifEmpty { DEFAULT_BASE_URL } ?: DEFAULT_BASE_URL
+        get() = prefs.getString(BASE_URL, DEFAULT_BASE_URL)?.trim()?.ifEmpty { DEFAULT_BASE_URL } ?: DEFAULT_BASE_URL
         set(value) {
-            if (BuildConfig.SECURITY_V2) return
             prefs.edit().putString(BASE_URL, value.trim().trimEnd('/')).apply()
         }
 

@@ -8,8 +8,6 @@ bug/
 **/.env.*
 **/.dev.vars*
 **/.storage-backups/
-**/.staging/
-/security-v2/android/
 **/node_modules/
 **/.output/
 **/.nitro/

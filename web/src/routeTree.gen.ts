@@ -31,7 +31,6 @@ import { Route as ApiReportsRequestRouteImport } from './routes/api/reports/requ
 import { Route as ApiReportsRetryRouteImport } from './routes/api/reports/retry'
 import { Route as ApiReportsStatusRouteImport } from './routes/api/reports/status'
 import { Route as ApiReportsWebhookRouteImport } from './routes/api/reports/webhook'
-import { Route as ApiSecurityV2SplatRouteImport } from './routes/api/security-v2/$'
 
 const HubRoute = HubRouteImport.update({
   id: '/_hub',
@@ -142,11 +141,6 @@ const ApiReportsWebhookRoute = ApiReportsWebhookRouteImport.update({
   path: '/api/reports/webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiSecurityV2SplatRoute = ApiSecurityV2SplatRouteImport.update({
-  id: '/api/security-v2/$',
-  path: '/api/security-v2/$',
-  getParentRoute: () => rootRouteImport,
-} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof HubIndexRoute
@@ -169,7 +163,6 @@ export interface FileRoutesByFullPath {
   '/api/reports/retry': typeof ApiReportsRetryRoute
   '/api/reports/status': typeof ApiReportsStatusRoute
   '/api/reports/webhook': typeof ApiReportsWebhookRoute
-  '/api/security-v2/$': typeof ApiSecurityV2SplatRoute
   '/$module/': typeof HubModuleIndexRoute
 }
 export interface FileRoutesByTo {
@@ -192,7 +185,6 @@ export interface FileRoutesByTo {
   '/api/reports/retry': typeof ApiReportsRetryRoute
   '/api/reports/status': typeof ApiReportsStatusRoute
   '/api/reports/webhook': typeof ApiReportsWebhookRoute
-  '/api/security-v2/$': typeof ApiSecurityV2SplatRoute
   '/$module': typeof HubModuleIndexRoute
 }
 export interface FileRoutesById {
@@ -218,7 +210,6 @@ export interface FileRoutesById {
   '/api/reports/retry': typeof ApiReportsRetryRoute
   '/api/reports/status': typeof ApiReportsStatusRoute
   '/api/reports/webhook': typeof ApiReportsWebhookRoute
-  '/api/security-v2/$': typeof ApiSecurityV2SplatRoute
   '/_hub/$module/': typeof HubModuleIndexRoute
 }
 export interface FileRouteTypes {
@@ -244,7 +235,6 @@ export interface FileRouteTypes {
     | '/api/reports/retry'
     | '/api/reports/status'
     | '/api/reports/webhook'
-    | '/api/security-v2/$'
     | '/$module/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -267,7 +257,6 @@ export interface FileRouteTypes {
     | '/api/reports/retry'
     | '/api/reports/status'
     | '/api/reports/webhook'
-    | '/api/security-v2/$'
     | '/$module'
   id:
     | '__root__'
@@ -292,7 +281,6 @@ export interface FileRouteTypes {
     | '/api/reports/retry'
     | '/api/reports/status'
     | '/api/reports/webhook'
-    | '/api/security-v2/$'
     | '/_hub/$module/'
   fileRoutesById: FileRoutesById
 }
@@ -315,7 +303,6 @@ export interface RootRouteChildren {
   ApiReportsRetryRoute: typeof ApiReportsRetryRoute
   ApiReportsStatusRoute: typeof ApiReportsStatusRoute
   ApiReportsWebhookRoute: typeof ApiReportsWebhookRoute
-  ApiSecurityV2SplatRoute: typeof ApiSecurityV2SplatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -474,13 +461,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiReportsWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/security-v2/$': {
-      id: '/api/security-v2/$'
-      path: '/api/security-v2/$'
-      fullPath: '/api/security-v2/$'
-      preLoaderRoute: typeof ApiSecurityV2SplatRouteImport
-      parentRoute: typeof rootRouteImport
-    }
   }
 }
 
@@ -529,7 +509,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiReportsRetryRoute: ApiReportsRetryRoute,
   ApiReportsStatusRoute: ApiReportsStatusRoute,
   ApiReportsWebhookRoute: ApiReportsWebhookRoute,
-  ApiSecurityV2SplatRoute: ApiSecurityV2SplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

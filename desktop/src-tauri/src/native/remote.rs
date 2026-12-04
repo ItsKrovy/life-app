@@ -77,20 +77,23 @@ fn persist(shared: &Shared, settings: &RemoteSettings) -> Result<(), String> {
     storage::write(&shared.directory.join("remote.json"), settings)
 }
 async fn request(config: &WorkerConfig, token: &str, body: Value) -> Result<Value, String> {
+    let secret = config
+        .secret
+        .as_deref()
+        .ok_or("Анх мэдэгдлийг холбоно уу.")?;
     let client = reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())
         .timeout(Duration::from_secs(15))
         .build()
         .map_err(|_| "Алсын хяналтыг холбож чадаагүй.")?;
-    let pending = client
+    let response = client
         .post(format!(
             "{}/api/kotlin?module=desktop",
             config.preferences.server
         ))
+        .header("x-mobile-secret", secret)
         .header("x-desktop-token", token)
-        .json(&body);
-    let response = super::security::authorize(config, pending)
-        .await?
+        .json(&body)
         .send()
         .await
         .map_err(|_| "Алсын хяналт ашиглагдахгүй байна. Дахин туршихын тулд сэргээх.")?;
@@ -130,7 +133,7 @@ pub async fn save_remote_settings(
         remote.cancel("Алсын тохиргоо өөрчлөгдсөн. Ямар ч тоолуулалтыг цуцалсан.");
         persist(&state, &remote.settings)?;
     }
-    if !config.authorized_configuration() {
+    if !config.preferences.connected || config.secret.is_none() {
         return if enabled {
             Err("Анх мэдэгдлийг холбоно уу.".into())
         } else {

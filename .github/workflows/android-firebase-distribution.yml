@@ -8,10 +8,6 @@ on:
         description: Optional higher version (for example, 2.1.0)
         required: false
         type: string
-      security_reviewed_commit:
-        description: Full master commit SHA approved for a sensitive release
-        required: false
-        type: string
   push:
     branches: [master]
     paths:
@@ -32,30 +28,8 @@ env:
   AWS_RESPONSE_CHECKSUM_VALIDATION: WHEN_REQUIRED
 
 jobs:
-  release-policy:
-    if: github.ref == 'refs/heads/master'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    outputs:
-      environment: ${{ steps.review.outputs.environment }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Check the complete change set since the last release
-        id: review
-        env:
-          REVIEWED_COMMIT: ${{ inputs.security_reviewed_commit }}
-        run: |
-          manual=()
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then manual=(--manual); fi
-          python3 mobile/scripts/security_release.py --commit "$GITHUB_SHA" \
-            --reviewed-commit "$REVIEWED_COMMIT" "${manual[@]}" >> "$GITHUB_OUTPUT"
-
   plan:
-    needs: release-policy
-    environment: ${{ needs.release-policy.outputs.environment }}
+    if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -103,7 +77,7 @@ jobs:
           python3 mobile/scripts/release.py plan
 
   build:
-    needs: [release-policy, plan]
+    needs: plan
     if: needs.plan.outputs.action != 'skip'
     strategy:
       fail-fast: false
@@ -116,7 +90,6 @@ jobs:
             task: ":app:testPlayDebugUnitTest :app:bundlePlayRelease"
             file: Life.aab
     name: Build ${{ matrix.flavor }}
-    environment: ${{ needs.release-policy.outputs.environment }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -215,10 +188,9 @@ jobs:
           retention-days: 30
 
   publish-direct:
-    needs: [release-policy, plan, build]
+    needs: [plan, build]
     if: always() && !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.action != 'skip'
     runs-on: ubuntu-24.04
-    environment: ${{ needs.release-policy.outputs.environment }}
     timeout-minutes: 15
     env:
       VERSION_CODE: ${{ needs.plan.outputs.code }}
@@ -262,10 +234,9 @@ jobs:
         run: python3 mobile/scripts/release.py notify
 
   publish-play-internal:
-    needs: [release-policy, plan, build]
+    needs: [plan, build]
     if: always() && !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.action != 'skip' && vars.ANDROID_PLAY_PUBLISH_INTERNAL == 'true'
     runs-on: ubuntu-24.04
-    environment: ${{ needs.release-policy.outputs.environment }}
     timeout-minutes: 15
     permissions:
       contents: read
