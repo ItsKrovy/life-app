@@ -2,6 +2,8 @@
 
 The lab is outside the production web, mobile, desktop and coordinator build trees. Use its generated fixtures. It needs no application database URL, Google account, real financial record, or production secret. The [architecture audit and rollout plan](../docs/security-v2.md) describes the intended production changes and approval gates.
 
+The [staging and enrollment guide](../docs/security-v2-staging.md) covers the separate phone and development environments, the signed Android APK, and the staging Windows client. Run `npm run test:staging` for the real Postgres and browser integration test.
+
 ## Run the checks
 
 Run on x64 Linux or WSL with Node.js 24, Rust, JDK 21 and the .NET 10 SDK. The optional Windows .NET executable works from WSL. The browser check uses Playwright Chromium. The database check starts a temporary local Postgres cluster and removes its databases and files when it finishes. The lockfiles pin the lab dependencies.

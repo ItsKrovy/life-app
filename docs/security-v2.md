@@ -1,5 +1,7 @@
 # Life App Security V2
 
+The [staging and owner enrollment guide](security-v2-staging.md) covers the subsequent staging authentication implementation. The audit and lab results below record the initial architecture phase.
+
 ## Scope and current authority
 
 The first candidate for protection is the **bank-observed spending account balance**. The compound savings planner balance and the spending-cycle budget balance are distinct values. The proof of concept uses one fictional balance in a separate vault. It has no production storage adapter. Treat the repository audit as an inventory of code paths, including optional ones. The runtime storage mode, data and backup generations, provider retention, and deployed environment variables require a separate pre-cutover inventory.

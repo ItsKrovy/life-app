@@ -9,7 +9,9 @@ export const identifiers = {
 };
 const keyStretching = "memory-constrained";
 
-export async function startRegistration(authentication: Uint8Array) {
+type Identifiers = { client: string; server: string };
+
+export async function startRegistration(authentication: Uint8Array, identity: Identifiers = identifiers) {
   await ready;
   const { clientRegistrationState, registrationRequest } = client.startRegistration({
     password: encodeBase64Url(authentication),
@@ -18,21 +20,21 @@ export async function startRegistration(authentication: Uint8Array) {
     registrationRequest,
     finish(registrationResponse: string) {
       const { registrationRecord } = client.finishRegistration({
-        clientRegistrationState, registrationResponse, password: encodeBase64Url(authentication), identifiers, keyStretching,
+        clientRegistrationState, registrationResponse, password: encodeBase64Url(authentication), identifiers: identity, keyStretching,
       });
       return registrationRecord;
     },
   };
 }
 
-export async function startLogin(authentication: Uint8Array) {
+export async function startLogin(authentication: Uint8Array, identity: Identifiers = identifiers) {
   await ready;
   const { clientLoginState, startLoginRequest } = client.startLogin({ password: encodeBase64Url(authentication) });
   return {
     startLoginRequest,
     finish(loginResponse: string) {
       const result = client.finishLogin({
-        clientLoginState, loginResponse, password: encodeBase64Url(authentication), identifiers, keyStretching,
+        clientLoginState, loginResponse, password: encodeBase64Url(authentication), identifiers: identity, keyStretching,
       });
       if (!result) throw new Error("Authentication failed");
       return result.finishLoginRequest;
