@@ -436,14 +436,6 @@ export const saveJsonBlob = createServerFn({
         }
         await saveDocument(data.pathname, envelope, updatedAt);
         if (data.pathname === SPEND_BLOB_PATH) {
-          try {
-            const { publishSpendIfNewExpenses } = await import(
-              "@/modules/spend/lib/realtime"
-            );
-            await publishSpendIfNewExpenses(previousSpend, data.value);
-          } catch (error) {
-            console.error("Pusher after spend save failed", error);
-          }
           if (previousSpend !== undefined) {
             try {
               const { normalizeAppData } = await import(

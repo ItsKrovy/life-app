@@ -1,7 +1,5 @@
 import { coordinatorEnabled } from "@/lib/coordinator-client";
 import { modifyDocument } from "@/lib/db/storage";
-import { isPusherConfigured } from "@/lib/pusher";
-import { loadPlannerSettings } from "@/modules/savings/lib/planner-blob";
 import { readSubscriptionsData, subscriptionsFromPayload } from "@/modules/subscriptions/lib/blob";
 import { createDefaultSubscriptionsData } from "@/modules/subscriptions/lib/types";
 import { projectSubscriptions } from "@/modules/subscriptions/lib/projection";
@@ -18,7 +16,6 @@ import {
 import { appendActionLogs } from "./action-log-blob";
 import { SPEND_BLOB_PATH } from "./paths";
 import { latestRevenue, survivalSnapshot } from "./revenue";
-import { publishExpenseAdded } from "./realtime";
 import { spendDataFromDocument } from "./spend-blob";
 import {
   applySms,
@@ -136,18 +133,6 @@ export async function ingestBankSms(
     };
   }
 
-  if (outcome.saved && !coordinatorEnabled() && isPusherConfigured()) {
-    const addedNew =
-      !result.skipped &&
-      Boolean(result.expense) &&
-      result.data.expenses.length > current.expenses.length;
-    const savings = await loadPlannerSettings().catch(() => null);
-    await publishExpenseAdded(result.data, {
-      addedExpenses: addedNew && result.expense ? [result.expense] : [],
-      savings,
-      now,
-    });
-  }
   await logSmsIngest(
     current,
     result,
