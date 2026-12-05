@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { gzipSync } from "node:zlib";
-import { loadModule } from "hunspell-asm";
+import { createHunspellFromStrings } from "hunspell-wasm";
 import ko from "dictionary-ko";
 import { decodeDictionary, findMisspellings } from "./spelling";
 
@@ -13,19 +13,15 @@ test("dictionary downloads support raw gzip and HTTP-decoded responses", async (
 });
 
 test("the real Korean dictionary checks words and endings without evaluating sentence grammar", async () => {
-  const factory = await loadModule();
-  const aff = factory.mountBuffer(ko.aff);
-  const dic = factory.mountBuffer(ko.dic);
-  const checker = factory.create(aff, dic);
+  const decoder = new TextDecoder();
+  const checker = await createHunspellFromStrings(decoder.decode(ko.aff), decoder.decode(ko.dic));
   try {
     const text = "안녕하세요! 학교에 가요. 안녕하세욯, 됬어요 / 됐어요.";
-    const ranges = findMisspellings(text, word => checker.spell(word));
+    const ranges = findMisspellings(text, word => checker.testSpelling(word));
     assert.deepEqual(ranges.map(({ start, end }) => text.slice(start, end)), ["안녕하세욯", "됬어요"]);
-    assert.deepEqual(findMisspellings("먹어요 밥을 나는", word => checker.spell(word)), []);
+    assert.deepEqual(findMisspellings("먹어요 밥을 나는", word => checker.testSpelling(word)), []);
   } finally {
     checker.dispose();
-    factory.unmount(aff);
-    factory.unmount(dic);
   }
 });
 

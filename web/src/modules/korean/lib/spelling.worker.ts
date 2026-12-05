@@ -1,4 +1,4 @@
-import { loadModule } from "hunspell-asm";
+import { createHunspellFromStrings } from "hunspell-wasm";
 import { decodeDictionary, findMisspellings, type SpellingRequest, type SpellingResponse } from "./spelling";
 
 function reply(message: SpellingResponse) {
@@ -8,27 +8,22 @@ function reply(message: SpellingResponse) {
 async function dictionaryFile(url: string) {
   const response = await fetch(url, { cache: "force-cache" });
   if (!response.ok) throw new Error("Гэгээрлийн толь бичиг ачаалалгүй байна");
-  return decodeDictionary(await response.arrayBuffer());
+  return new TextDecoder().decode(await decodeDictionary(await response.arrayBuffer()));
 }
 
 async function start() {
-  const [factory, aff, dic] = await Promise.all([
-    loadModule(),
+  const [aff, dic] = await Promise.all([
     dictionaryFile("/dictionaries/korean/2.0.0/index.aff.gz"),
     dictionaryFile("/dictionaries/korean/2.0.0/index.dic.gz"),
   ]);
-  const affPath = factory.mountBuffer(aff);
-  const dicPath = factory.mountBuffer(dic);
-  const checker = factory.create(affPath, dicPath);
-  factory.unmount(affPath);
-  factory.unmount(dicPath);
+  const checker = await createHunspellFromStrings(aff, dic);
   const cache = new Map<string, boolean>();
   self.onmessage = (event: MessageEvent<SpellingRequest>) => {
     try {
       const ranges = findMisspellings(event.data.text, word => {
         const cached = cache.get(word);
         if (cached !== undefined) return cached;
-        const correct = checker.spell(word);
+        const correct = checker.testSpelling(word);
         if (cache.size >= 4000) cache.clear();
         cache.set(word, correct);
         return correct;

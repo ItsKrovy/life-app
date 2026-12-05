@@ -47,7 +47,7 @@
     "drizzle-orm": "^0.45.4",
     "framer-motion": "^12.43.0",
     "html-to-image": "^1.11.13",
-    "hunspell-asm": "4.0.2",
+    "hunspell-wasm": "0.3.0",
     "jspdf": "^4.2.1",
     "lucide-react": "^1.55.0",
     "nitro": "^3.0.260903-beta",
@@ -80,5 +80,10 @@
     "tailwindcss": "^4.3.3",
     "typescript": "^5.9.3",
     "vite": "^8.3.4"
+  },
+  "overrides": {
+    "@vercel/cli-config": {
+      "zod": "4.6.6"
+    }
   }
 }
