@@ -1,4 +1,17 @@
 import Pusher from "pusher";
+import { DOCUMENT_PATHS } from "./storage-protocol";
+
+export const PUBLIC_DOCUMENT_CHANNEL = "spend";
+
+export function isDocumentSignal(event: string, payload: unknown): boolean {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return false;
+  const fields = Object.keys(payload);
+  if (event === "refresh-balance") return fields.length === 0;
+  if (event !== "document-changed" || fields.length !== 2) return false;
+  const { pathname, operationId } = payload as Record<string, unknown>;
+  return typeof pathname === "string" && DOCUMENT_PATHS.has(pathname) &&
+    typeof operationId === "string" && /^[a-zA-Z0-9_-]{16,100}$/.test(operationId);
+}
 
 /** Trim and drop wrapping quotes so `.env` / Vercel values like `"ap4"` still work. */
 export function sanitizeEnvValue(raw: string | undefined | null): string {
@@ -63,6 +76,9 @@ export async function triggerPusher(
   event: string,
   payload: unknown,
 ): Promise<boolean> {
+  if (channel === PUBLIC_DOCUMENT_CHANNEL && !isDocumentSignal(event, payload)) {
+    throw new Error("Public document channels accept only synchronization signals");
+  }
   const pusher = getClient();
   if (!pusher) return false;
   await pusher.trigger(channel, event, payload);

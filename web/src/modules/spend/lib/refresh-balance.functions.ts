@@ -24,7 +24,7 @@ export const requestBalanceRefresh = createServerFn({ method: "POST" })
     }
     const spend = await loadSpendData();
     const sender = data.sender || spend.settings.smsSender?.trim() || "";
-    const sent = await publishRefreshBalance(sender);
+    const sent = await publishRefreshBalance();
     const at = new Date().toISOString();
     try {
       await appendActionLogs([

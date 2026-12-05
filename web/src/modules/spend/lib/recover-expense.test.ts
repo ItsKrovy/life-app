@@ -9,7 +9,6 @@ import { transactionRows } from './bank-ledger'
 import { lifetimeSummary } from './lifetime'
 import { mergeAppData } from './merge'
 import { buildMobileSnapshot, buildRealtimePayload, buildSpendView } from './mobile-snapshot'
-import { expensesAddedSince } from './realtime'
 import { setIncomeRecovered } from './recover-expense'
 import { resetSpendWindow, resetWindowPreview, restoreSpendWindow } from './reset-window'
 import { survivalSnapshot } from './revenue'
@@ -155,7 +154,6 @@ test('income joins its receipt once and never becomes a spending notification on
   const rows = transactionRows(result.expenses, result.bankTransactions!)
   assert.equal(rows.length, 3)
   assert.equal(rows.find(row => row.bank?.direction === 'income')?.kind, 'recovery')
-  assert.deepEqual(expensesAddedSince(input, result), [])
   const mobile = buildMobileSnapshot({ spend: result, now })
   assert.equal(mobile.spend.monthTotal, 100_000)
   assert.equal(mobile.spend.survival.spentThisCycle, 100_000)
