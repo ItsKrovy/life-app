@@ -5,15 +5,22 @@ import { connect, createServer, type Server, type Socket } from "node:net";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { rejectInheritedCredentials } from "./isolation.ts";
+import { createTestPusherProxy, readTestPusherApp } from "./realtime-acceptance.ts";
 import { mirrorDependencies, mirrorSource, sandboxCommand, sandboxWork } from "./sandbox.ts";
 
-if (process.platform !== "linux" || process.argv.length > 3) throw new Error("The synthetic pilot requires Linux or WSL");
+if (process.platform !== "linux") throw new Error("The synthetic pilot requires Linux or WSL");
 rejectInheritedCredentials(process.env);
-const name = process.argv[2] ?? "default";
+const [, , name = "default", mode, pusherFile, productionAppId, ...unexpected] = process.argv;
+if (unexpected.length || (mode !== undefined &&
+    (mode !== "--realtime" || !pusherFile || !/^[1-9]\d*$/u.test(productionAppId ?? "")))) {
+  throw new Error("Use a pilot name, optionally followed by --realtime <test-app.json> <production-app-id>");
+}
+const pusher = pusherFile ? await readTestPusherApp(pusherFile) : null;
+if (pusher && pusher.appId === productionAppId) throw new Error("The realtime app must be distinct from production");
 if (!/^[a-z0-9-]{1,30}$/u.test(name)) throw new Error("Use a short synthetic pilot name");
 const lab = fileURLToPath(new URL("..", import.meta.url));
 const repo = join(lab, "..");
-const state = join(lab, ".staging", "isolated-https-pilots", name);
+const state = join(lab, ".staging", pusher ? "realtime-https-pilots" : "isolated-https-pilots", name);
 await mkdir(state, { recursive: true, mode: 0o700 });
 for (const path of [join(lab, ".staging"), join(state, ".."), state]) {
   const metadata = await lstat(path);
@@ -28,6 +35,7 @@ const pendingLocator = join(state, "bridge-" + randomUUID());
 let located = false;
 const sockets = new Set<Socket>();
 const gateways: Server[] = [];
+const pusherProxy = pusher && createTestPusherProxy(pusher.cluster);
 
 async function gateway(port: number, connectionPath: string) {
   const server = createServer(connection => {
@@ -59,6 +67,13 @@ try {
   // The host and sandboxed test clients can reach these TLS listeners.
   await gateway(8790, join(bridge, "issuer.sock"));
   await gateway(8791, join(bridge, "web.sock"));
+  if (pusher && pusherProxy) {
+    await writeFile(join(run, "realtime-pusher.json"), JSON.stringify(pusher), { mode: 0o600, flag: "wx" });
+    await new Promise<void>((resolve, reject) => {
+      pusherProxy.once("error", reject);
+      pusherProxy.listen(join(bridge, "pusher.sock"), resolve);
+    });
+  }
   await writeFile(pendingLocator, bridge, { mode: 0o600, flag: "wx" });
   await rename(pendingLocator, locator);
   located = true;
@@ -76,5 +91,6 @@ try {
   await rm(pendingLocator, { force: true });
   for (const socket of sockets) socket.destroy();
   for (const server of gateways) server.close();
+  pusherProxy?.close();
   await rm(run, { recursive: true, force: true });
 }

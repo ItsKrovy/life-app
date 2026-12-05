@@ -62,7 +62,8 @@ function pusherSecret(): string {
 }
 
 export function isPusherConfigured(): boolean {
-  if (syntheticEnvironment()) return false;
+  const synthetic = syntheticEnvironment();
+  if (synthetic && !synthetic.realtime) return false;
   return Boolean(
     pusherAppId() && pusherAppKey() && pusherSecret() && pusherCluster(),
   );

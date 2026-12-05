@@ -7,7 +7,7 @@ import { appOrigin, verifiedPilot } from "./pilot-target.ts";
 const tz = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ulaanbaatar", year: "numeric", month: "2-digit", day: "2-digit" });
 const day = (date: Date) => tz.format(date);
 
-export async function seedSyntheticDocuments(sql: Sql, marker: string) {
+export async function seedSyntheticDocuments(sql: Sql, marker: string, seedFinancialDocuments = true) {
   if (!/^[a-f0-9]{64}$/u.test(marker)) throw new Error("Invalid synthetic database marker");
   await sql.begin(async tx => {
     const [target] = await tx`select current_database() as database, host(inet_server_addr()) as address,
@@ -26,6 +26,7 @@ export async function seedSyntheticDocuments(sql: Sql, marker: string) {
     await tx`create table if not exists documents (
       pathname text primary key, payload jsonb not null, updated_at timestamptz not null default now()
     )`;
+    if (!seedFinancialDocuments) return;
     const current = new Date();
     const now = current.toISOString(), today = day(current), tomorrow = day(new Date(current.getTime() + 86_400_000));
     const spend = createDefaultAppData();

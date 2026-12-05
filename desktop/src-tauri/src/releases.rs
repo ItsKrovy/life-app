@@ -1,7 +1,7 @@
 use semver::Version;
 use serde_json::Value;
 
-pub const RELEASE_API: &str = "https://api.github.com/repos/adiyakhuu67/life-app/releases";
+pub const RELEASE_API: &str = "https://api.github.com/repos/ItsKrovy/life-app/releases";
 
 pub fn latest_manifest(releases: &[Value]) -> Option<(Version, u64)> {
     releases
@@ -35,10 +35,16 @@ pub fn is_release_asset(url: &url::Url) -> bool {
         && url.query().is_none()
         && url.fragment().is_none()
         && url.port().is_none()
-        && url
-            .path()
-            .strip_prefix("/repos/adiyakhuu67/life-app/releases/assets/")
-            .is_some_and(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()))
+        && [
+            "/repos/ItsKrovy/life-app/releases/assets/",
+            "/repos/adiyakhuu67/life-app/releases/assets/",
+        ]
+        .into_iter()
+        .any(|prefix| {
+            url.path()
+                .strip_prefix(prefix)
+                .is_some_and(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()))
+        })
 }
 
 #[cfg(test)]
@@ -68,6 +74,10 @@ mod tests {
     fn tokens_are_never_sent_to_manifest_selected_external_hosts() {
         assert!(is_release_asset(
             &url::Url::parse(&format!("{RELEASE_API}/assets/123")).unwrap()
+        ));
+        assert!(is_release_asset(
+            &url::Url::parse("https://api.github.com/repos/adiyakhuu67/life-app/releases/assets/123")
+                .unwrap()
         ));
         for bad in [
             "https://evil.test/a.exe",

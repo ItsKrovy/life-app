@@ -938,6 +938,7 @@
                         <TextBlock x:Name="ShutdownStatus" Text="{Binding RemoteStatus}" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite"/>
                         <StackPanel x:Name="UpdatesPanel">
                             <TextBlock x:Name="UpdatesSection" Focusable="True" Text="Аппын шинэчлэлт" Style="{StaticResource SectionTitle}"/>
+                            <TextBlock Text="{Binding InstalledVersion, StringFormat='Life {0}'}"/>
                             <TextBlock Text="{Binding Message}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
                             <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                                 <Button Content="Шинэчлэлт шалгах" Command="{Binding CheckCommand}" Margin="0,0,8,0"/>

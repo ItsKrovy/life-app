@@ -42,6 +42,7 @@ test("settings connection, secrets, unsaved preferences, and update controls", a
         }
         if (command === "save_settings") {
           if (arguments_.secret === "wrong-test") throw "Mobile secret rejected · reconnect in desktop settings.";
+          if (arguments_.enrollment.deviceCode === "rejected-code") throw "Tauri approval rejected [login/finish]";
           window.fixture.preferences = arguments_.preferences;
           window.fixture.syncStatus = "Connected"; window.fixture.realtimeStatus = "Live";
           window.fixture.lastSync = Date.now();
@@ -138,6 +139,22 @@ test("settings connection, secrets, unsaved preferences, and update controls", a
     assert.equal(await page.locator("#check-updates").isDisabled(), true);
     await page.locator("#disconnect").click();
     await page.locator("#connection-badge").filter({ hasText: "Холбогдоогүй" }).waitFor();
+    await page.evaluate(() => { window.fixture.securityV2 = true; });
+    await page.locator("#security-credential").waitFor();
+    await page.locator("#security-password").fill("  synthetic password  ");
+    await page.locator("#security-key").fill("LA1-01234-56789-ABCDE-F0123-45678-9ABCD-EF012-34567");
+    await page.locator("#security-device").fill("  rejected-code  ");
+    await page.locator("#save").click();
+    await page.locator("#message").filter({ hasText: "Tauri approval rejected [login/finish]" }).waitFor();
+    const enrollment = await page.evaluate(() => window.calls.filter(call => call.command === "save_settings").at(-1).arguments_.enrollment);
+    assert.deepEqual(enrollment, {
+      password: "  synthetic password  ",
+      secretKey: "LA1-01234-56789-ABCDE-F0123-45678-9ABCD-EF012-34567",
+      deviceCode: "rejected-code",
+    });
+    for (const id of ["security-password", "security-key", "security-device"]) {
+      assert.equal(await page.locator("#" + id).inputValue(), "");
+    }
     assert.deepEqual(errors, []);
   } finally { await browser?.close(); await new Promise((resolve) => server.close(resolve)); }
 });

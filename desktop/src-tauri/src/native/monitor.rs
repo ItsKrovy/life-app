@@ -31,7 +31,13 @@ pub async fn fetch_snapshot(config: &WorkerConfig) -> Result<Snapshot, String> {
         .await?
         .send()
         .await
-        .map_err(|_| "Серверт холбогдож чадсангүй. Хадгалсан халаагуурын хуваарь ажиллаж байна.")?;
+        .map_err(|error| {
+            if security::enabled() {
+                security::hub_connection_error(&error)
+            } else {
+                "Серверт холбогдож чадсангүй. Хадгалсан халаагуурын хуваарь ажиллаж байна.".into()
+            }
+        })?;
     match response.status().as_u16() {
         200 => (),
         401 | 403 => return Err("Холбох эрхгүй байна. Тохиргооноос дахин холбогдоно уу.".into()),

@@ -10,7 +10,7 @@ using Velopack.Sources;
 
 namespace desktop_v2.Windows;
 
-internal sealed class SignedReleaseSource(HttpClient http, Uri origin, string publicKey, CancellationToken lifetime)
+internal sealed class SignedReleaseSource(HttpClient http, Uri origin, string publicKey, CancellationToken lifetime, bool updateTest = false)
     : IUpdateSource
 {
     private readonly Uri manifest = new(origin, "desktop-v2/latest.json");
@@ -49,13 +49,14 @@ internal sealed class SignedReleaseSource(HttpClient http, Uri origin, string pu
         var version = root.GetProperty("version").GetString();
         var path = root.GetProperty("directory").GetString();
         var feed = VelopackAssetFeed.FromJson(root.GetProperty("feed").GetRawText());
+        string expectedChannel = updateTest ? "security-pilot" : "stable";
         if (root.GetProperty("schema").GetInt32() != 1 || path is null ||
             !Regex.IsMatch(path, @"\Adesktop-v2/packages/[0-9]+\.[0-9]+\.[0-9]+/[0-9]+-[0-9]+-[0-9a-f]{16}/\z") ||
             !path.StartsWith($"desktop-v2/packages/{version}/", StringComparison.Ordinal) ||
-            feed.Assets.Length != 1 || channel != "stable" ||
+            feed.Assets.Length != 1 || channel != expectedChannel ||
             feed.Assets[0] is not { Type: VelopackAssetType.Full, Size: > 0 } asset ||
             asset.PackageId != appId || asset.Version.ToString() != version ||
-            asset.FileName != $"{appId}-{version}-stable-full.nupkg" ||
+            asset.FileName != $"{appId}-{version}-{expectedChannel}-full.nupkg" ||
             asset.SHA256 is null || !Regex.IsMatch(asset.SHA256, @"\A[0-9A-F]{64}\z"))
             throw new InvalidDataException("Шинэчлэлийн мэдээллийн файл хүчингүй байна.");
 

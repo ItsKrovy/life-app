@@ -1,6 +1,6 @@
 import { spawn, execFileSync, type ChildProcess } from "node:child_process";
 import { randomBytes, randomUUID, X509Certificate } from "node:crypto";
-import { chmod, lstat, readFile, rm, writeFile } from "node:fs/promises";
+import { chmod, lstat, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { createServer, connect as connectSocket, type Server } from "node:net";
 import { fileURLToPath } from "node:url";
@@ -9,6 +9,7 @@ import EmbeddedPostgres from "embedded-postgres";
 import postgres from "postgres";
 import { seedSyntheticDocuments } from "./fixtures.ts";
 import { assertSyntheticSandbox, namespaceId, syntheticProfile, validateSyntheticWeb } from "./isolation.ts";
+import { readTestPusherApp, realtimeProfile, realtimeProxy } from "./realtime-acceptance.ts";
 import { installAccount } from "../authority/auth.ts";
 import { productionIdentity } from "../authority/profile.ts";
 import { startRegistration } from "../pake-client.ts";
@@ -51,9 +52,27 @@ const state: Pilot = await exists(bundle) ? JSON.parse(await readFile(bundle, "u
 if (!await exists(bundle)) await writeFile(bundle, JSON.stringify(state, null, 2) + "\n", { mode: 0o600, flag: "wx" });
 if (!await exists(cert) || !await exists(key) || new Date(new X509Certificate(await readFile(cert)).validTo).getTime() < Date.now()) {
   execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "30", "-subj",
-    "/CN=localhost", "-addext", "subjectAltName=DNS:localhost,IP:127.0.0.1", "-keyout", key, "-out", cert], { stdio: "ignore" });
+    "/CN=localhost", "-addext", "basicConstraints=critical,CA:TRUE",
+    "-addext", "subjectAltName=DNS:localhost,IP:127.0.0.1", "-keyout", key, "-out", cert], { stdio: "ignore" });
   await chmod(key, 0o600);
 }
+// Keep the installed pilot CA as the trust anchor. Rust TLS requires a separate
+// end-entity certificate for each HTTPS listener, even on localhost.
+const tls = await mkdtemp(join(mirror, ".pilot-tls-"));
+const serverCert = join(tls, "server.pem"), serverKey = join(tls, "server-key.pem");
+const csr = join(tls, "server.csr"), extensions = join(tls, "extensions");
+await writeFile(extensions, `basicConstraints=critical,CA:FALSE
+keyUsage=critical,digitalSignature,keyEncipherment
+extendedKeyUsage=serverAuth
+subjectAltName=DNS:localhost,IP:127.0.0.1
+`, { mode: 0o600 });
+execFileSync("openssl", ["req", "-new", "-newkey", "rsa:2048", "-nodes", "-subj", "/CN=localhost",
+  "-keyout", serverKey, "-out", csr], { stdio: "ignore" });
+await chmod(serverKey, 0o600);
+execFileSync("openssl", ["x509", "-req", "-in", csr, "-CA", cert, "-CAkey", key, "-days", "7",
+  "-set_serial", "0x" + randomBytes(16).toString("hex"), "-extfile", extensions, "-out", serverCert], { stdio: "ignore" });
+execFileSync("openssl", ["verify", "-CAfile", cert, "-purpose", "sslserver", "-verify_hostname", "localhost", serverCert],
+  { stdio: "ignore" });
 await ready;
 if (!await exists(issuerState)) await writeFile(issuerState,
   JSON.stringify({ setup: server.createSetup(), stateKey: randomBytes(32).toString("hex") }) + "\n", { mode: 0o600, flag: "wx" });
@@ -61,6 +80,12 @@ if (!await exists(issuerState)) await writeFile(issuerState,
 const pgPort = 58790;
 const socketServers: Server[] = [];
 const syntheticIdentity = join(directory, "web-identity-" + randomUUID() + ".json");
+const realtimeFile = join(mirror, "realtime-pusher.json");
+const realtime = await exists(realtimeFile) ? await readTestPusherApp(realtimeFile) : undefined;
+const activeProfile = realtime ? realtimeProfile : syntheticProfile;
+if (Boolean(realtime) !== (basename(join(directory, "..")) === "realtime-https-pilots")) {
+  throw new Error("Use separate state for Pusher acceptance");
+}
 
 const pg = new EmbeddedPostgres({ databaseDir: pgPath, port: pgPort, password: state.databasePassword, persistent: true,
   onLog() {}, onError() {} });
@@ -143,33 +168,64 @@ try {
   } finally { await sql.end(); }
 
   const appDatabase = connect("life_pilot_data");
-  try { await seedSyntheticDocuments(appDatabase, state.nonce); }
+  try { await seedSyntheticDocuments(appDatabase, state.nonce, !realtime); }
   finally { await appDatabase.end(); }
 
+  if (realtime) {
+    const proxy = createServer(client => {
+      const upstream = connectSocket(join(mirror, "bridge", "pusher.sock"));
+      for (const peer of [client, upstream]) {
+        peer.on("error", () => peer.destroy());
+        peer.on("close", () => { client.destroy(); upstream.destroy(); });
+      }
+      client.pipe(upstream).pipe(client);
+    });
+    socketServers.push(proxy);
+    await new Promise<void>((resolve, reject) => {
+      proxy.once("error", reject);
+      proxy.listen(58791, "127.0.0.1", resolve);
+    });
+  }
   child(lab, ["production/serve.ts"], {
     LIFE_ISSUER_DATABASE_URL: owner("life_pilot_auth"), LIFE_ISSUER_AUTHORITY: state.authority, LIFE_ISSUER_DATABASE_CA_FILE: cert,
     LIFE_ISSUER_ORIGIN: issuerOrigin, LIFE_ISSUER_WEB_ORIGIN: appOrigin, LIFE_ISSUER_GOOGLE_CLIENT_ID: audience,
-    LIFE_ISSUER_TLS_CERT_FILE: cert, LIFE_ISSUER_TLS_KEY_FILE: key, LIFE_ISSUER_STATE_FILE: issuerState,
+    LIFE_ISSUER_TLS_CERT_FILE: serverCert, LIFE_ISSUER_TLS_KEY_FILE: serverKey, LIFE_ISSUER_STATE_FILE: issuerState,
+    ...(realtime ? {
+      ...realtimeProxy,
+      LIFE_ISSUER_PUSHER_APP_ID: realtime.appId,
+      LIFE_ISSUER_PUSHER_KEY: realtime.key,
+      LIFE_ISSUER_PUSHER_SECRET: realtime.secret,
+      LIFE_ISSUER_PUSHER_CLUSTER: realtime.cluster,
+    } : {}),
   });
   const databaseUrl = owner("life_pilot_data");
   const verifierUrl = dbUrl("life_pilot_verifier", state.verifierPassword, "life_pilot_auth");
   await writeFile(syntheticIdentity, JSON.stringify({
-    profile: syntheticProfile, id: state.nonce, runtime: directory, network: namespaceId(),
+    profile: activeProfile, id: state.nonce, runtime: directory, network: namespaceId(),
     databaseUrl, verifierUrl, authority: state.authority, legacyWeb: state.legacyWeb,
-    legacyMobile: state.legacyMobile, legacySms: state.legacySms, certificate: cert, certificateKey: key,
+    legacyMobile: state.legacyMobile, legacySms: state.legacySms, caCertificate: cert,
+    certificate: serverCert, certificateKey: serverKey, realtime,
   }), { flag: "wx", mode: 0o600 });
   const webEnv = {
     NODE_EXTRA_CA_CERTS: cert, DOCUMENT_STORAGE: "legacy",
-    LIFE_SYNTHETIC_PROFILE: syntheticProfile, LIFE_SYNTHETIC_IDENTITY_FILE: syntheticIdentity,
+    LIFE_SYNTHETIC_PROFILE: activeProfile, LIFE_SYNTHETIC_IDENTITY_FILE: syntheticIdentity,
     LIFE_SYNTHETIC_PARENT_NETWORK: process.env.LIFE_SYNTHETIC_PARENT_NETWORK,
     LIFE_SYNTHETIC_PARENT_MOUNT: process.env.LIFE_SYNTHETIC_PARENT_MOUNT,
     LIFE_SYNTHETIC_PARENT_PID: process.env.LIFE_SYNTHETIC_PARENT_PID,
-    LIFE_SYNTHETIC_WEB_TLS_CERT: cert, LIFE_SYNTHETIC_WEB_TLS_KEY: key, DATABASE_URL: owner("life_pilot_data"),
+    LIFE_SYNTHETIC_WEB_TLS_CERT: serverCert, LIFE_SYNTHETIC_WEB_TLS_KEY: serverKey, DATABASE_URL: owner("life_pilot_data"),
     APP_PASSWORD: state.legacyWeb, SMS_SECRET: state.legacySms, MOBILE_SECRET: state.legacyMobile,
     LIFE_AUTH_V2_PILOT: "1", LIFE_AUTH_V2_LEGACY_UNTIL: new Date(Date.now() + 86_400_000).toISOString(),
     LIFE_AUTH_V2_ISSUER_ORIGIN: issuerOrigin, LIFE_AUTH_V2_WEB_ORIGIN: appOrigin,
     LIFE_AUTH_V2_AUTHORITY: state.authority, LIFE_AUTH_V2_CA_PEM: await readFile(cert, "utf8"),
     LIFE_AUTH_V2_DATABASE_URL: verifierUrl,
+    ...(realtime ? {
+      ...realtimeProxy,
+      LIFE_PUSHER_PRIVATE: "1",
+      PUSHER_APP_ID: realtime.appId,
+      PUSHER_KEY: realtime.key,
+      PUSHER_SECRET: realtime.secret,
+      PUSHER_CLUSTER: realtime.cluster,
+    } : {}),
   };
   validateSyntheticWeb(webEnv, web);
   child(web, ["node_modules/vite/bin/vite.js", "dev", "--port", "8791"], webEnv);
@@ -186,7 +242,7 @@ try {
       server.listen(join(mirror, "bridge", name + ".sock"), resolve);
     });
   }
-  console.log(`Synthetic pilot: ${appOrigin} · credentials under .staging/isolated-https-pilots/${pilotName}`);
+  console.log("HTTPS pilot: " + appOrigin + " · profile: " + activeProfile);
   await new Promise<void>((resolve, reject) => {
     for (const processRunner of children) {
       processRunner.once("error", reject);

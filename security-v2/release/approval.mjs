@@ -7,6 +7,8 @@ const digestPattern = /^[a-f0-9]{64}$/u;
 const artifactName = /^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/u;
 const approvalContext = "life-app-release-approval/v1\n";
 const maxApprovalLifetimeMs = 48 * 60 * 60 * 1000;
+export const buildEvidenceName = "build-evidence.json";
+const maxBuildEvidenceBytes = 4 * 1024 * 1024;
 
 function canonicalApproval(value) {
   const artifacts = value.artifacts.map(({ name, bytes, sha256 }) => ({ name, bytes, sha256 }));
@@ -45,31 +47,34 @@ function verifyApproval(payload, signature, policy, now) {
   const expectedNames = Object.keys(policy.artifacts).sort();
   if (!expectedNames.length || approval.artifacts.length !== expectedNames.length ||
       approval.artifacts.some(({ name, bytes, sha256 }, index) => name !== expectedNames[index] ||
-        !artifactName.test(name) || !Number.isSafeInteger(bytes) || bytes < 1 || bytes > policy.artifacts[name] ||
+        name === buildEvidenceName || !artifactName.test(name) || !Number.isSafeInteger(bytes) || bytes < 1 || bytes > policy.artifacts[name] ||
         !digestPattern.test(sha256))) throw new Error("Release artifact inventory does not match publisher policy");
   return approval;
 }
 
-async function stageArtifact(inbox, stage, artifact) {
+async function stageArtifact(inbox, stage, artifact, maxBytes) {
   const input = await open(join(inbox, artifact.name), constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
   try {
     const info = await input.stat();
-    if (!info.isFile() || info.size !== artifact.bytes) throw new Error("Release artifact size or type differs from approval");
+    const expectedBytes = artifact.bytes ?? info.size;
+    if (!info.isFile() || info.size !== expectedBytes || expectedBytes < 1 || expectedBytes > maxBytes) {
+      throw new Error("Release artifact size or type differs from approval or publisher limits");
+    }
     const output = await open(join(stage, artifact.name), "wx", 0o400);
     const hash = createHash("sha256");
     let bytes = 0;
-    const buffer = Buffer.allocUnsafe(Math.min(1024 * 1024, artifact.bytes));
+    const buffer = Buffer.allocUnsafe(Math.min(1024 * 1024, expectedBytes));
     try {
       while (true) {
         const { bytesRead } = await input.read(buffer);
         if (bytesRead === 0) break;
         bytes += bytesRead;
-        if (bytes > artifact.bytes) throw new Error("Release artifact grew while staging");
+        if (bytes > expectedBytes) throw new Error("Release artifact grew while staging");
         const chunk = buffer.subarray(0, bytesRead);
         hash.update(chunk);
         await output.writeFile(chunk);
       }
-      if (bytes !== artifact.bytes || hash.digest("hex") !== artifact.sha256) throw new Error("Release artifact digest differs from approval");
+      if (bytes !== expectedBytes || hash.digest("hex") !== artifact.sha256) throw new Error("Release artifact digest differs from approval");
       await output.sync();
     } finally {
       await output.close();
@@ -110,7 +115,8 @@ export async function publishApproved({ payload, signature, inbox, state, policy
   try {
     if (JSON.parse(await readFile(head, "utf8")) !== approval.previousReceipt) throw new Error("Release approval is stale or out of order");
     await mkdir(staged, { mode: 0o700 });
-    for (const artifact of approval.artifacts) await stageArtifact(inbox, staged, artifact);
+    for (const artifact of approval.artifacts) await stageArtifact(inbox, staged, artifact, artifact.bytes);
+    await stageArtifact(inbox, staging, { name: buildEvidenceName, sha256: approval.buildEvidence }, maxBuildEvidenceBytes);
     if (await resolveRef(policy.repository, policy.ref) !== approval.commit) throw new Error("Approved commit is no longer at the trusted ref");
     if (Date.now() >= approval.expiresAt) throw new Error("Release approval expired during staging");
     await writeFile(join(staging, "approval.json"), payload, { mode: 0o400, flag: "wx", flush: true });

@@ -16,6 +16,7 @@ export const Route = createFileRoute("/api/")({
           hint: "JSON { sender, number, message, timestamp } өгөгдлийг x-sms-secret толгойтой POST хүсэлтээр илгээнэ.",
         }, { headers: { "Cache-Control": "no-store" } }),
       HEAD: async ({ request }) => {
+        if (syntheticEnvironment()?.realtime) return new Response(null, { status: 403 });
         const auth = await authorizeSmsRelay(request);
         const status = !documentsConfigured() || auth === "unavailable" ? 503 : auth === "allowed" ? 204 : 401;
         return new Response(null, {
@@ -24,7 +25,8 @@ export const Route = createFileRoute("/api/")({
         });
       },
       POST: async ({ request }) => {
-        if (!matchesSyntheticRequest(syntheticEnvironment(), request.headers.get("x-life-synthetic-id"))) {
+        const synthetic = syntheticEnvironment();
+        if (synthetic?.realtime || !matchesSyntheticRequest(synthetic, request.headers.get("x-life-synthetic-id"))) {
           return Response.json({ error: "environment_mismatch" }, { status: 403 });
         }
         const auth = await authorizeSmsRelay(request);

@@ -13,6 +13,12 @@ use tauri::{State, WebviewWindow};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
 const TOKEN_ACCOUNT: &str = "github-updates:adiyakhuu67/life-app";
+const TEST_MANIFEST: &str = "https://localhost:8793/tauri/latest.json";
+const TEST_INSTALLER: &str = "https://localhost:8793/tauri/update.exe";
+
+fn update_test() -> bool {
+    super::security::isolated() && option_env!("LIFE_TAURI_SECURITY_UPDATE_TEST") == Some("1")
+}
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -20,6 +26,7 @@ pub struct UpdateView {
     pub status: String,
     pub available_version: Option<String>,
     pub has_token: bool,
+    pub test_feed: bool,
 }
 struct UpdateState {
     view: UpdateView,
@@ -41,7 +48,9 @@ impl Default for Updates {
         Self {
             inner: Mutex::new(UpdateState {
                 view: UpdateView {
-                    status: if super::security::isolated() {
+                    status: if update_test() {
+                        "Туршилтын шинэчлэлийг шалгахыг хүлээж байна"
+                    } else if super::security::isolated() {
                         "Туршилтын хувилбарын автомат шинэчлэлт идэвхгүй."
                     } else if token.is_some() {
                         "Шинэчлэлийг шалгахыг хүлээж байна"
@@ -51,6 +60,7 @@ impl Default for Updates {
                     .into(),
                     available_version: None,
                     has_token: token.is_some(),
+                    test_feed: update_test(),
                 },
                 token,
                 pending: None,
@@ -96,41 +106,44 @@ async fn discover(token: &str) -> Result<Option<u64>, String> {
 
 async fn check(app: &tauri::AppHandle, shared: &Shared) -> Result<(), String> {
     let _guard = shared.updates.lock.lock().await;
-    let token = shared
-        .updates
-        .inner
-        .lock()
-        .unwrap()
-        .token
-        .clone()
-        .ok_or("Хувийн шинэчлэлтийг идэвхжүүлэхийн тулд GitHub токен нэмнэ үү.")?;
     shared.updates.status("Шинэчлэлийг шалгаж байна…");
     let result: Result<(), String> = async {
-        let Some(asset) = discover(&token).await? else {
-            shared.updates.status("Ажлын байрны хувилбар хэвлэгдээгүй байна");
-            return Ok(());
+        let builder = app.updater_builder().timeout(Duration::from_secs(120));
+        let builder = if update_test() {
+            builder.no_proxy()
+                .pubkey(option_env!("LIFE_TAURI_SECURITY_UPDATE_PUBLIC_KEY").unwrap_or_default())
+                .endpoints(vec![TEST_MANIFEST.parse().unwrap()])
+                .map_err(|_| "Шинэчлүүлэгчийг тохируулж чадаагүй.")?
+        } else {
+            let token = shared.updates.inner.lock().unwrap().token.clone()
+                .ok_or("Хувийн шинэчлэлтийг идэвхжүүлэхийн тулд GitHub токен нэмнэ үү.")?;
+            let Some(asset) = discover(&token).await? else {
+                shared.updates.status("Ажлын байрны хувилбар хэвлэгдээгүй байна");
+                return Ok(());
+            };
+            let endpoint = url::Url::parse(&format!("{RELEASE_API}/assets/{asset}"))
+                .map_err(|_| "Санамсаргүй шинэчлэлийн төгсгөлийн цэг.")?;
+            builder.endpoints(vec![endpoint])
+                .map_err(|_| "Шинэчлүүлэгчийг тохируулж чадаагүй.")?
+                .header("Authorization", format!("Bearer {token}"))
+                .map_err(|_| "ГитХубын хүчингүй тэмдэгт.")?
+                .header("Accept", "application/octet-stream")
+                .map_err(|_| "Шинэчлэлийн хүсэлтүүдийг тохируулж чадаагүй.")?
         };
-        let endpoint = url::Url::parse(&format!("{RELEASE_API}/assets/{asset}"))
-            .map_err(|_| "Санамсаргүй шинэчлэлийн төгсгөлийн цэг.")?;
-        let updater = app
-            .updater_builder()
-            .endpoints(vec![endpoint])
-            .map_err(|_| "Шинэчлүүлэгчийг тохируулж чадаагүй.")?
-            .header("Authorization", format!("Bearer {token}"))
-            .map_err(|_| "ГитХубын хүчингүй тэмдэгт.")?
-            .header("Accept", "application/octet-stream")
-            .map_err(|_| "Шинэчлэлийн хүсэлтүүдийг тохируулж чадаагүй.")?
-            .timeout(Duration::from_secs(120))
+        let updater = builder
             .build()
             .map_err(|_| "Бүртгэгдсэн шинэчлүүлэгчийг эхлүүлж чадаагүй.")?;
         let pending = updater
             .check()
             .await
             .map_err(|_| "Гэрээ байгуулсан шинэчлэлийн манифестийг уншиж чадаагүй. Дараа нь дахин туршаарай.")?;
-        if pending
-            .as_ref()
-            .is_some_and(|update| !is_release_asset(&update.download_url))
-        {
+        if pending.as_ref().is_some_and(|update| {
+            if update_test() {
+                update.download_url.as_str() != TEST_INSTALLER
+            } else {
+                !is_release_asset(&update.download_url)
+            }
+        }) {
             return Err(
                 "Шинэчлэл татгалзсан: суулгагч нь энэ хадгаламжийн суулгац биш юм."
                     .into(),

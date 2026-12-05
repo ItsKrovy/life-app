@@ -14,6 +14,10 @@ on:
         type: choice
         options: [patch, minor, major]
         default: patch
+      version_name:
+        description: Exact stable version (optional, overrides increment)
+        required: false
+        type: string
       security_reviewed_commit:
         description: Full master commit SHA approved for a sensitive release
         required: false
@@ -88,6 +92,7 @@ jobs:
         id: plan
         env:
           RELEASE_BUMP: ${{ inputs.bump }}
+          RELEASE_VERSION_NAME: ${{ inputs.version_name }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           AWS_ACCESS_KEY_ID: ${{ secrets.DESKTOP_R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.DESKTOP_R2_SECRET_ACCESS_KEY }}

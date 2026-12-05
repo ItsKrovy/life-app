@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
-import { createServer } from "node:http";
+import { createServer, request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -11,6 +11,7 @@ import {
   rejectDotenv, rejectInheritedCredentials, validateSyntheticWeb,
 } from "./isolation.ts";
 import { mirrorSource, sandboxCommand } from "./sandbox.ts";
+import { createTestPusherProxy } from "./realtime-acceptance.ts";
 
 const execute = promisify(execFile);
 
@@ -20,7 +21,7 @@ test("production provider and authentication settings refuse synthetic startup",
     "REPLICA_URL", "REPLICA_NAMESPACE", "STORAGE_NAMESPACE", "BLOB_READ_WRITE_TOKEN",
     "CLOUDFLARE_API_TOKEN", "PUSHER_CLUSTER", "PUSHER_SECRET", "RESEND_API_KEY", "APP_PASSWORD",
     "MOBILE_SECRET", "SMS_SECRET", "LIFE_AUTH_V2_DATABASE_URL", "LIFE_ISSUER_DATABASE_URL", "LIFE_ISSUER_PUSHER_SECRET",
-    "LIFE_SYNTHETIC_PROFILE", "NODE_TLS_REJECT_UNAUTHORIZED",
+    "LIFE_SYNTHETIC_PROFILE", "NODE_TLS_REJECT_UNAUTHORIZED", "HTTPS_PROXY", "https_proxy", "NODE_USE_ENV_PROXY",
   ]) {
     assert.throws(() => rejectInheritedCredentials({ [key]: "fixture" }), { message: new RegExp(key) });
   }
@@ -118,7 +119,7 @@ test("synthetic processes cannot read host environment files, home directories o
     await writeFile(join(checkout, "app.txt"), "synthetic fixture");
     await symlink(hostSecret, join(checkout, "symlink-to-host"));
     await mirrorSource(directory, mirror, ["checkout"]);
-    await mirrorSource(".", mirror, ["development/isolation.ts"]);
+    await mirrorSource(".", mirror, ["development/isolation.ts", "development/realtime-acceptance.ts"]);
     const check = `
       import assert from "node:assert/strict";
       import { readFileSync, readlinkSync } from "node:fs";
@@ -142,5 +143,31 @@ test("synthetic processes cannot read host environment files, home directories o
     assert.equal(await readFile(hostSecret, "utf8"), "fake production credential");
   } finally {
     await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("realtime proxy refuses arbitrary hosts, non-TLS ports and ordinary HTTP", async () => {
+  const proxy = createTestPusherProxy("ap1");
+  try {
+    await new Promise<void>(resolve => proxy.listen(0, "127.0.0.1", resolve));
+    const address = proxy.address();
+    assert.ok(address && typeof address !== "string");
+    const base = "http://127.0.0.1:" + address.port;
+    assert.equal((await fetch(base)).status, 405);
+    for (const target of ["127.0.0.1:443", "www.googleapis.com:443", "api-ap1.pusher.com:80"]) {
+      const status = await new Promise<number | undefined>((resolve, reject) => {
+        const probe = request(base, { method: "CONNECT", path: target, signal: AbortSignal.timeout(2000) });
+        probe.once("error", reject);
+        probe.once("connect", (response, socket) => {
+          socket.destroy();
+          resolve(response.statusCode);
+        });
+        probe.end();
+      });
+      assert.equal(status, 403);
+    }
+  } finally {
+    proxy.closeAllConnections();
+    await new Promise<void>(resolve => proxy.close(() => resolve()));
   }
 });

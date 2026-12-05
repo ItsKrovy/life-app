@@ -20,7 +20,7 @@ val playSigning = if (isolatedPilot) null else readSigningProperties(
 )
 
 val configuredVersionCode = providers.gradleProperty("versionCode").orNull?.toIntOrNull() ?: 5
-val configuredVersionName = providers.gradleProperty("versionName").orNull ?: "1.2.1"
+val configuredVersionName = providers.gradleProperty("versionName").orNull ?: "3.0.0"
 val issuer = providers.gradleProperty("securityV2Issuer").orElse("").get()
 val securityHub = providers.gradleProperty("securityV2Hub").orElse("").get()
 val securityGoogleId = providers.gradleProperty("securityV2GoogleClientId").orElse("").get()

@@ -8,22 +8,25 @@ param(
     [string]$SecurityV2Hub,
     [string]$SecurityV2NativeLibrary,
     [switch]$IsolatedPilot,
+    [switch]$UpdateTest,
     [string]$SignParameters
 )
 
 $ErrorActionPreference = 'Stop'
+if ($UpdateTest -and (!$IsolatedPilot -or !$PublicKey)) { throw 'The update test requires an isolated pilot and its release public key.' }
 $desktop = Split-Path $PSScriptRoot -Parent
 $dist = Join-Path $desktop 'dist'
+$name = if ($IsolatedPilot) { "Life-WPF-Security-Pilot" } else { "Life-WPF" }
 if (!$Version) {
-    $last = Get-ChildItem -LiteralPath $dist -Filter 'Life-WPF-*-x64-setup.exe' -ErrorAction SilentlyContinue |
+    $versionPattern = '^' + [regex]::Escape($name) + '-(\d+\.\d+\.\d+)-x64-setup\.exe$'
+    $last = Get-ChildItem -LiteralPath $dist -Filter "$name-*-x64-setup.exe" -ErrorAction SilentlyContinue |
         ForEach-Object {
-            if ($_.Name -match '^Life-WPF-(?:Security-Pilot-)?(\d+\.\d+\.\d+)-x64-setup\.exe$') { [version]$Matches[1] }
+            if ($_.Name -match $versionPattern) { [version]$Matches[1] }
         } | Sort-Object -Descending | Select-Object -First 1
     $Version = if ($last) { "$($last.Major).$($last.Minor).$($last.Build + 1)" } else { '0.1.7' }
 }
 if (!$OutputDirectory) { $OutputDirectory = $dist }
 $OutputDirectory = [System.IO.Path]::GetFullPath($OutputDirectory)
-$name = if ($IsolatedPilot) { "Life-WPF-Security-Pilot" } else { "Life-WPF" }
 $packId = if ($IsolatedPilot) { "LifeWpfSecurityPilot" } else { "LifeWpf" }
 $channel = if ($IsolatedPilot) { "security-pilot" } else { "stable" }
 $title = if ($IsolatedPilot) { "Life Security Pilot" } else { "Life for Windows" }
@@ -46,6 +49,7 @@ try {
         $security = @("-p:SecurityV2Issuer=$SecurityV2Issuer", "-p:SecurityV2Hub=$SecurityV2Hub",
             "-p:SecurityV2NativeLibrary=$SecurityV2NativeLibrary")
         if ($IsolatedPilot) { $security += "-p:SecurityV2Isolated=true" }
+        if ($UpdateTest) { $security += "-p:SecurityV2UpdateTest=true" }
     }
     dotnet publish desktop-v2.csproj -c Release -r win-x64 --self-contained true `
         "-p:Version=$Version" "-p:DesktopReleasePublicKey=$PublicKey" -p:DebugType=None -o $publish @security

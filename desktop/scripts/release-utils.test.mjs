@@ -40,6 +40,8 @@ test("manual versions cannot downgrade or reuse a published version", () => {
 test("update manifest points to the authenticated asset API and requires a signature", () => {
   const output = manifest("1.0.1", "adiyakhuu67/life-app", 123, "signed-data", "2026-10-12T00:00:00Z");
   assert.equal(output.platforms["windows-x86_64"].url, "https://api.github.com/repos/adiyakhuu67/life-app/releases/assets/123");
+  assert.equal(manifest("3.0.0", "ItsKrovy/life-app", 123, "signed-data").platforms["windows-x86_64"].url,
+    output.platforms["windows-x86_64"].url);
   assert.throws(() => manifest("1.0.1", "adiyakhuu67/life-app", 123, ""));
 });
 test("all build version sources and locks agree without changing another package", () => {

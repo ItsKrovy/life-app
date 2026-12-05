@@ -3,6 +3,7 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <AssemblyName>Life</AssemblyName>
+    <Version>3.0.0</Version>
     <RootNamespace>desktop_v2</RootNamespace>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -26,6 +27,7 @@
     <AssemblyMetadata Include="SecurityV2Issuer" Value="$(SecurityV2Issuer)" />
     <AssemblyMetadata Include="SecurityV2Hub" Value="$(SecurityV2Hub)" />
     <AssemblyMetadata Include="SecurityV2Isolated" Value="$(SecurityV2Isolated)" />
+    <AssemblyMetadata Include="SecurityV2UpdateTest" Value="$(SecurityV2UpdateTest)" />
     <Compile Include="../security-v2/dotnet/Vault.cs" Link="Windows/SecurityVault.cs" />
     <Compile Include="../security-v2/windows/NativePake.cs" Link="Windows/NativePake.cs" />
     <Content Include="$(SecurityV2NativeLibrary)" Link="life_security_pake.dll" CopyToOutputDirectory="PreserveNewest"
@@ -36,5 +38,9 @@
            Text="Isolated pilots require the local HTTPS issuer and Web app." />
     <Error Condition="'$(SecurityV2Issuer)' == '' or '$(SecurityV2Hub)' == '' or !Exists('$(SecurityV2NativeLibrary)')"
            Text="Security V2 requires both HTTPS origins and the production-capable native library." />
+  </Target>
+  <Target Name="ValidateSecurityV2UpdateTest" BeforeTargets="PrepareForBuild" Condition="'$(SecurityV2UpdateTest)' == 'true'">
+    <Error Condition="'$(SecurityV2Isolated)' != 'true' or '$(DesktopReleasePublicKey)' == ''"
+           Text="The loopback update test requires an isolated pilot and a test release public key." />
   </Target>
 </Project>

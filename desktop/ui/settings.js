@@ -41,12 +41,13 @@ function render(state) {
   $("secret").placeholder = state.preferences.connected ? "Аюулгүй хадгалагдсан · хоосон нь одоогийн нууцыг хадгалдаг" : "MOBILE_SECRET-ээ хавсаргана уу";
   $("version").textContent = `v${state.version}`;
   $("update-status").textContent = state.updates.status;
+  $("token-form").hidden = !!state.updates.testFeed;
   $("save-token").textContent = state.updates.hasToken ? "Шинэчлэлийн тэмдэгтийг солих" : "Шинэчлэлийг холбох";
   $("forget-token").hidden = !state.updates.hasToken;
   $("install-update").hidden = !state.updates.availableVersion;
   $("install-update").textContent = state.updates.availableVersion ? `${state.updates.availableVersion}-г суулгаж, дахин эхлүүлнэ үү` : "Шинэчлэлийг суулгаж, дахин эхлүүлнэ";
   if (!busy) {
-    $("check-updates").disabled = !state.updates.hasToken;
+    $("check-updates").disabled = !(state.updates.hasToken || state.updates.testFeed);
     $("refresh").disabled = !state.preferences.connected;
     $("enable-remote").disabled = !state.preferences.connected;
   }
