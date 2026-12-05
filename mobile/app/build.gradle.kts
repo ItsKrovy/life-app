@@ -25,7 +25,12 @@ val issuer = providers.gradleProperty("securityV2Issuer").orElse("").get()
 val securityHub = providers.gradleProperty("securityV2Hub").orElse("").get()
 val securityGoogleId = providers.gradleProperty("securityV2GoogleClientId").orElse("").get()
 val securityV2 = listOf(issuer, securityHub, securityGoogleId).any { it.isNotEmpty() }
-require(!isolatedPilot || securityV2)
+if (isolatedPilot) {
+    require(issuer == "https://localhost:8790" && securityHub == "https://localhost:8791" &&
+        securityGoogleId == "100000000000-fictionalpilot.apps.googleusercontent.com") {
+        "Isolated pilots require the local HTTPS issuer, Web app, and fictional Google audience."
+    }
+}
 if (securityV2) {
     for (value in listOf(issuer, securityHub)) {
         val uri = URI(value)

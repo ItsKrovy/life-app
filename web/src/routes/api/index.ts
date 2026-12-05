@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { documentsConfigured } from "@/lib/coordinator-client";
 import { authorizeSmsRelay } from "@/lib/auth-v2.server";
+import { matchesSyntheticRequest, syntheticEnvironment } from "@/lib/synthetic-environment.server";
 import { nowInTimeZone } from "@/lib/timezone";
 import { ingestIncomingSms } from "@/modules/spend/lib/incoming-sms";
 import type { IncomingSms } from "@/modules/spend/lib/sms";
@@ -11,8 +12,9 @@ export const Route = createFileRoute("/api/")({
       GET: async () =>
         Response.json({
           ok: true,
+          syntheticId: syntheticEnvironment()?.id,
           hint: "JSON { sender, number, message, timestamp } өгөгдлийг x-sms-secret толгойтой POST хүсэлтээр илгээнэ.",
-        }),
+        }, { headers: { "Cache-Control": "no-store" } }),
       HEAD: async ({ request }) => {
         const auth = await authorizeSmsRelay(request);
         const status = !documentsConfigured() || auth === "unavailable" ? 503 : auth === "allowed" ? 204 : 401;
@@ -22,6 +24,9 @@ export const Route = createFileRoute("/api/")({
         });
       },
       POST: async ({ request }) => {
+        if (!matchesSyntheticRequest(syntheticEnvironment(), request.headers.get("x-life-synthetic-id"))) {
+          return Response.json({ error: "environment_mismatch" }, { status: 403 });
+        }
         const auth = await authorizeSmsRelay(request);
         if (auth === "unavailable") {
           return Response.json(

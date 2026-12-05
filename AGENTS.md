@@ -38,6 +38,17 @@ vault, financial, and sync work. Start them with
 account. Use the fixture SMS commands in `docs/security-v2-review.md` to reproduce
 financial cases. Keep test credentials and private data outside Git.
 
+Run synthetic financial work on Linux or WSL through the pilot's loopback-only
+network namespace. Run `npm --prefix security-v2 run test:isolation` before using
+changed pilot code. The launcher requires an owner-only runtime, independent
+local data and authority databases, generated credentials, and a source copy
+without dotenv files. It checks the actual PostgreSQL target and verifies HTTPS
+pilot identity before an SMS fixture is submitted. Preserve these controls if
+changing how tests, migration rehearsals, or pilot builds run. Normal Web
+development can explicitly use production. Keep synthetic work out of that
+process. Vite's `envDir` setting alone does not control Nitro's dotenv loader.
+See [the December 5 incident](docs/security-v2-incident-2026-12-05.md).
+
 Never ask the owner to enter production passwords, Secret Keys, session grants,
 or vault and recovery keys in chat. Investigate production through approved,
 privacy-safe diagnostics such as status codes, event counts and synthetic

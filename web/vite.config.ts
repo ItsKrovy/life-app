@@ -5,17 +5,17 @@ import { nitro } from "nitro/vite";
 import { defineConfig } from "vite";
 import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
+import { validateSyntheticWeb } from "../security-v2/development/isolation.ts";
 
-const pilotCertificate = process.env.LIFE_SYNTHETIC_WEB_TLS_CERT;
-const pilotKey = process.env.LIFE_SYNTHETIC_WEB_TLS_KEY;
+const pilot = validateSyntheticWeb(process.env);
 
 export default defineConfig({
-  ...(pilotCertificate && pilotKey ? { envDir: false as const } : {}),
+  ...(pilot ? { envDir: false as const } : {}),
   server: {
     port: 3000,
-    ...(pilotCertificate && pilotKey ? {
+    ...(pilot ? {
       host: "127.0.0.1", strictPort: true,
-      https: { cert: readFileSync(pilotCertificate), key: readFileSync(pilotKey) },
+      https: { cert: readFileSync(pilot.certificate), key: readFileSync(pilot.certificateKey) },
     } : {}),
   },
   resolve: {

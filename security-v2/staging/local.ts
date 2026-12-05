@@ -13,7 +13,9 @@ import { decodeBase64Url, deriveAccountKeys, generateSecretKey } from "../vault.
 import { installAccount, AuthAuthority } from "../authority/auth.ts";
 import { stagingHandler } from "../authority/http.ts";
 import { stagingIdentity } from "./profile.ts";
+import { rejectInheritedCredentials } from "../development/isolation.ts";
 
+rejectInheritedCredentials(process.env);
 const directory = fileURLToPath(new URL(".", import.meta.url));
 const mode = process.argv[2] ?? "development";
 if ((mode !== "development" && mode !== "phone") || process.argv.length > 3) {

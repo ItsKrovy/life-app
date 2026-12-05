@@ -1,4 +1,5 @@
 import Pusher from "pusher";
+import { syntheticEnvironment } from "./synthetic-environment.server";
 
 /** Trim and drop wrapping quotes so `.env` / Vercel values like `"ap4"` still work. */
 export function sanitizeEnvValue(raw: string | undefined | null): string {
@@ -38,6 +39,7 @@ function pusherSecret(): string {
 }
 
 export function isPusherConfigured(): boolean {
+  if (syntheticEnvironment()) return false;
   return Boolean(
     pusherAppId() && pusherAppKey() && pusherSecret() && pusherCluster(),
   );

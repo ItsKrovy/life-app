@@ -2,6 +2,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import * as schema from "./schema";
 import { FINANCE_REPORT_SCHEMA_SQL } from "../finance-reports/schema";
+import { syntheticEnvironment } from "../synthetic-environment.server";
 
 const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS exchange_rates (
@@ -51,6 +52,8 @@ ${FINANCE_REPORT_SCHEMA_SQL}
 `;
 
 export function databaseUrl(): string | undefined {
+  const sandbox = syntheticEnvironment();
+  if (sandbox) return sandbox.databaseUrl;
   const raw = process.env.DATABASE_URL?.trim();
   return raw || undefined;
 }
@@ -97,9 +100,18 @@ export async function ensureSchema(): Promise<void> {
     throw new Error("DATABASE_URL not set");
   }
   if (!schemaReady) {
-    schemaReady = getSql()
-      .unsafe(SCHEMA_SQL)
-      .then(() => undefined)
+    schemaReady = (async () => {
+      const sandbox = syntheticEnvironment();
+      const sql = getSql();
+      if (sandbox) {
+        const [row] = await sql`select marker, current_database() as database, host(inet_server_addr()) as address
+          from life_synthetic_fixture`;
+        if (row?.marker !== sandbox.id || row.database !== "life_pilot_data" || row.address !== "127.0.0.1") {
+          throw new Error("Synthetic database identity verification failed");
+        }
+      }
+      await sql.unsafe(SCHEMA_SQL);
+    })()
       .catch((error) => {
         schemaReady = null;
         throw error;

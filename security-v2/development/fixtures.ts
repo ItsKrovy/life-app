@@ -1,17 +1,28 @@
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { request as httpsRequest } from "node:https";
 import { fileURLToPath } from "node:url";
 import type { Sql, JSONValue } from "postgres";
 import { createDefaultAppData } from "../../web/src/modules/spend/types.ts";
+import { appOrigin, verifiedPilot } from "./pilot-target.ts";
 
-const appOrigin = "https://localhost:8791";
 const tz = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ulaanbaatar", year: "numeric", month: "2-digit", day: "2-digit" });
 const day = (date: Date) => tz.format(date);
 
 export async function seedSyntheticDocuments(sql: Sql, marker: string) {
+  if (!/^[a-f0-9]{64}$/u.test(marker)) throw new Error("Invalid synthetic database marker");
   await sql.begin(async tx => {
-    await tx`create table if not exists life_synthetic_fixture (marker text primary key)`;
-    await tx`insert into life_synthetic_fixture(marker) values (${marker}) on conflict do nothing`;
+    const [target] = await tx`select current_database() as database, host(inet_server_addr()) as address,
+      to_regclass('public.documents') is not null as has_documents,
+      to_regclass('public.life_synthetic_fixture') is not null as has_marker`;
+    if (target.database !== "life_pilot_data" || target.address !== "127.0.0.1" || (!target.has_marker && target.has_documents)) {
+      throw new Error("Refusing to initialize an unexpected synthetic database");
+    }
+    if (target.has_marker) {
+      const markers = await tx`select marker from public.life_synthetic_fixture`;
+      if (markers.length !== 1 || markers[0].marker !== marker) throw new Error("Synthetic database belongs to a different pilot");
+    } else {
+      await tx`create table public.life_synthetic_fixture (marker text primary key)`;
+      await tx`insert into public.life_synthetic_fixture(marker) values (${marker})`;
+    }
     await tx`create table if not exists documents (
       pathname text primary key, payload jsonb not null, updated_at timestamptz not null default now()
     )`;
@@ -51,25 +62,22 @@ export async function seedSyntheticDocuments(sql: Sql, marker: string) {
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const scenario = process.argv[2] ?? "expense";
   const name = process.argv[3] ?? "default";
-  if (!/^[a-z0-9-]{1,30}$/u.test(name) || !["expense", "income", "late", "duplicate"].includes(scenario)) {
+  if (!["expense", "income", "late", "duplicate"].includes(scenario) || process.argv.length > 4) {
     throw new Error("Choose expense, income, late or duplicate and a synthetic pilot name");
   }
-  const directory = fileURLToPath(new URL(`../.staging/https-pilots/${name}/`, import.meta.url));
-  const state = JSON.parse(await readFile(join(directory, "test-login.json"), "utf8"));
-  const cert = await readFile(join(directory, "localhost.pem"), "utf8");
-  const tls = await import("node:https");
+  const { fixture, ca } = await verifiedPilot(name);
   const instant = new Date(Date.now() - (scenario === "late" ? 2 * 86_400_000 : 0));
   const postedOn = day(instant);
   const credit = scenario === "income";
   const message = `000*****00 has been ${credit ? "credited" : "debited"} with ${credit ? "51,230.75" : "7,890.25"}. Date: ${postedOn}. Remarks: ${credit ? "FICTIONAL BONUS" : "FICTIONAL CAFE"} Balance: 987,654.32,`;
   const raw = JSON.stringify({ number: "999001", sender: "999001", timestamp: instant.toISOString(), message });
   const post = () => new Promise<number>((resolve, reject) => {
-    const request = tls.request(appOrigin + "/api", { method: "POST", ca: cert,
-      headers: { "Content-Type": "application/json", "x-sms-secret": state.legacySms } }, response => {
+    const request = httpsRequest(appOrigin + "/api", { method: "POST", ca, rejectUnauthorized: true, signal: AbortSignal.timeout(10_000),
+      headers: { "Content-Type": "application/json", "x-sms-secret": fixture.legacySms, "x-life-synthetic-id": fixture.nonce } }, response => {
       response.resume();
+      response.once("error", reject);
       response.once("end", () => resolve(response.statusCode ?? 0));
     });
-    request.setTimeout(10_000, () => request.destroy());
     request.once("error", reject);
     request.end(raw);
   });

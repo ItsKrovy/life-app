@@ -1,6 +1,6 @@
 # Security V2 review handoff
 
-Security V2 is on `codex/security-v2`, based on `ffa7adf`. This branch is for isolated testing and independent review. Production authentication, the Google allowlist, the release channels, and financial records remain at their current live configuration.
+Security V2 is on `codex/security-v2` for isolated testing and independent review. The December 5 production financial repair and the pilot isolation fix are recorded in the [incident report](security-v2-incident-2026-12-05.md). Production authentication and release changes require separate approval.
 
 ## Authentication and authorization
 
@@ -28,7 +28,7 @@ The issuer uses challenge IDs and token digests, encrypted short-lived OPAQUE st
 
 ## Isolated developer environment
 
-Use Node.js 24 and install the locked dependencies in `security-v2` and `web`. Install Chromium for Playwright if missing. Commands from the repository root:
+Use Node.js 24 on Linux or WSL with user and network namespaces enabled. Install the locked dependencies in `security-v2` and `web` and install Chromium for Playwright. Run these commands from the repository root.
 
 ```bash
 npm --prefix security-v2 run pilot -- review
@@ -37,14 +37,19 @@ npm --prefix security-v2 run pilot:sms -- expense review
 npm --prefix security-v2 run pilot:sms -- income review
 npm --prefix security-v2 run pilot:sms -- late review
 npm --prefix security-v2 run pilot:sms -- duplicate review
+npm --prefix security-v2 run test:isolation
 npm --prefix security-v2 test
 npm --prefix security-v2 run test:issuer
 npm --prefix security-v2 run test:staging
 ```
 
-The launcher creates distinct loopback Postgres databases and uses the actual HTTPS issuer and the actual Web app on `https://localhost:8790` and `https://localhost:8791`. It loads only explicitly generated environment values and never reads the application's production `.env`. New runs seed synthetic expenses, payroll and cycle state, savings, bills and subscriptions. Keep generated credentials, the test vault key, and local CA material under `security-v2/.staging/https-pilots/review`. For a fresh test account stop the launcher and pick a new name, such as `review-2`. To rebuild the isolated Android artifacts, set the JDK, SDK and NDK paths and run `security-v2/development/build-pilot-android.sh`. Old fixtures remain available to reproduce earlier tests. Browser automation uses an ephemeral context for the loopback certificate. Native devices need a trusted HTTPS endpoint for full pilot acceptance. The synthetic account uses a fictional Google audience. Signed Google JWT fixtures exercise Google verification in the staging suite. For the real online pilot, use a separately enrolled OAuth audience and a trusted HTTPS certificate. Register the pilot package and pilot signer separately from `life.android`.
+The launcher rejects inherited provider and authentication configuration. It copies the Web source and dependencies to a fresh owner-only directory without dotenv files. It starts the HTTPS issuer, Web app, and separate Postgres data and authority databases in a loopback-only network namespace. Only the issuer and Web TLS listeners are forwarded to host loopback on ports 8790 and 8791. The database checks its actual cluster directory and records a pilot-specific marker before seeding. Before sending an SMS fixture, the caller verifies both the pilot TLS certificate and the Web instance's identity. The unshipped Web change also rejects fixture-tagged SMS requests on the normal Web path.
 
-Coordinator tests exercise Pusher effect retry and convergence with fake providers. This local launcher uses its own storage and no external Pusher, email or AI credentials. Use an isolated realtime provider and a fresh test Google audience for the cross-device online pilot. Exercise senders and retries using the same document IDs, operation receipts and refresh/reconnection paths. Production support should work from sanitized metadata, synthetic reproducers and aggregate outcomes.
+New accounts seed fictional expenses, payroll and cycle data, savings, bills, and subscriptions. Generated credentials and CA material live under `security-v2/.staging/isolated-https-pilots/review`. Stop the launcher and use a fresh name such as `review-2` to create a new account. Treat the former `.staging/https-pilots/` directory as incident evidence and leave it outside the runtime. Keep `web/.env` for explicitly intended normal Web development. Do synthetic work from the launcher, including when the normal Web server has a different local port.
+
+The launcher disables external providers and has no outbound route to production coordination, replicas, Pusher, email, or AI. Coordinator tests use fake providers for delivery retry and convergence. The synthetic account uses a fictional Google audience. The staging suite verifies signed test JWTs. A separate phone staging test with real Google verification uses the staging-only authority, package, audience, and database. Keep financial fixtures on the loopback pilot. To rebuild isolated Android artifacts, set the SDK, NDK and JDK paths and run `security-v2/development/build-pilot-android.sh`. Keep its pilot package and signer separate from `life.android`.
+
+Isolated Android, WPF and Tauri builds require the two exact localhost HTTPS origins above. Android also requires the fictional Google audience. WPF uses the `security-pilot` channel. Give the Tauri build the bundle identifier `life.desktop.security.pilot` through its configuration override. It checks the identifier before loading application settings. For a native test on another device, use loopback forwarding for the two pilot ports and trust the pilot certificate in that test profile.
 
 ## Evidence and remaining acceptance
 

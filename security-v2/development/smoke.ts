@@ -1,18 +1,25 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import { chromium } from "playwright";
+import { appOrigin as app, issuerOrigin, verifiedPilot } from "./pilot-target.ts";
 
-const name = process.argv[2] ?? "default";
-if (!/^[a-z0-9-]{1,30}$/u.test(name)) throw new Error("Invalid synthetic pilot name");
-const input = new URL(`../.staging/https-pilots/${name}/test-login.json`, import.meta.url);
-const fixture = JSON.parse(await readFile(input, "utf8"));
-const app = "https://localhost:8791";
+const { fixture } = await verifiedPilot(process.argv[2] ?? "default");
 const browser = await chromium.launch();
 try {
-  const context = await browser.newContext({ ignoreHTTPSErrors: true });
+  const context = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block" });
+  await context.route("**/*", route => {
+    const origin = new URL(route.request().url()).origin;
+    return origin === app || origin === issuerOrigin ? route.continue() : route.abort();
+  });
   const page = await context.newPage();
   const unauthenticated = await context.request.get(app + "/api/kotlin");
   assert.equal(unauthenticated.status(), 401);
+  for (const identity of [undefined, "wrong"]) {
+    const headers: Record<string, string> = { "x-sms-secret": fixture.legacySms };
+    if (identity) headers["x-life-synthetic-id"] = identity;
+    const rejected = await context.request.post(app + "/api", { headers, data: {} });
+    assert.equal(rejected.status(), 403);
+    assert.equal((await rejected.json()).error, "environment_mismatch");
+  }
   await page.goto(app + "/login");
   await page.locator('#login input[name="password"]').fill(fixture.password, { timeout: 12_000 });
   await page.locator('#login input[name="key"]').fill(fixture.secretKey);

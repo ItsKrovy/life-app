@@ -105,6 +105,14 @@ pub fn notify(app: &tauri::AppHandle, shared: &Shared, alert: Alert) {
 }
 
 pub fn run() {
+    let context = tauri::generate_context!();
+    if security::isolated() {
+        assert_eq!(
+            context.config().identifier,
+            "life.desktop.security.pilot",
+            "The isolated pilot requires its own bundle identifier."
+        );
+    }
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             windows::open_life_async(app.clone())
@@ -256,6 +264,6 @@ pub fn run() {
                 let _ = window.hide();
             }
         })
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("Life ширээг эхлүүлэхгүй байна");
 }

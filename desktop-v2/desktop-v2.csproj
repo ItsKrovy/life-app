@@ -31,7 +31,9 @@
     <Content Include="$(SecurityV2NativeLibrary)" Link="life_security_pake.dll" CopyToOutputDirectory="PreserveNewest"
              CopyToPublishDirectory="PreserveNewest" Condition="'$(SecurityV2NativeLibrary)' != ''" />
   </ItemGroup>
-  <Target Name="ValidateSecurityV2Inputs" BeforeTargets="PrepareForBuild" Condition="'$(SecurityV2Issuer)' != '' or '$(SecurityV2Hub)' != ''">
+  <Target Name="ValidateSecurityV2Inputs" BeforeTargets="PrepareForBuild" Condition="'$(SecurityV2Isolated)' == 'true' or '$(SecurityV2Issuer)' != '' or '$(SecurityV2Hub)' != ''">
+    <Error Condition="'$(SecurityV2Isolated)' == 'true' and ('$(SecurityV2Issuer)' != 'https://localhost:8790' or '$(SecurityV2Hub)' != 'https://localhost:8791')"
+           Text="Isolated pilots require the local HTTPS issuer and Web app." />
     <Error Condition="'$(SecurityV2Issuer)' == '' or '$(SecurityV2Hub)' == '' or !Exists('$(SecurityV2NativeLibrary)')"
            Text="Security V2 requires both HTTPS origins and the production-capable native library." />
   </Target>
