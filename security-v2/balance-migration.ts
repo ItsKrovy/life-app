@@ -24,7 +24,7 @@ type SourceReceipt = {
 
 type Context = Omit<RecordContext, "purpose" | "recordId">;
 type EncryptedObservation = { id: string; ciphertext: string };
-export type ObservationBatch = { version: 1; keyEpoch: number; revision: number; manifest: string; items: EncryptedObservation[] };
+export type ObservationBatch = { version: 1 | 2; keyEpoch: number; revision: number; manifest: string; items: EncryptedObservation[] };
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8", { fatal: true });
@@ -48,13 +48,23 @@ function context(metadata: Context, recordId: string): RecordContext {
   return { ...metadata, purpose: "balance", recordId };
 }
 
+function validDate(value: string) {
+  return datePattern.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
+}
+
 function validate(receipt: Observation) {
   if (typeof receipt.receiptId !== "string" || !receipt.receiptId.length || receipt.receiptId.length > 256 ||
-    typeof receipt.localDate !== "string" || !datePattern.test(receipt.localDate) ||
+    typeof receipt.localDate !== "string" || !validDate(receipt.localDate) ||
     !Number.isFinite(Date.parse(receipt.occurredAt)) || !Number.isFinite(Date.parse(receipt.recordedAt)) ||
     !Number.isSafeInteger(receipt.sequence) || receipt.sequence < 0 || receipt.amountMinor < 0 ||
     (receipt.direction !== "income" && receipt.direction !== "expense")) throw new Error("Invalid balance observation");
   return receipt;
+}
+
+function checkUniqueReceipts(observations: readonly Observation[]) {
+  if (new Set(observations.map(({ receiptId }) => receiptId)).size !== observations.length) {
+    throw new Error("Duplicate balance receipt");
+  }
 }
 
 // The caller supplies a stable batch ID and the revision from an isolated source
@@ -76,17 +86,20 @@ async function sealObservations(key: Uint8Array<ArrayBuffer>, metadata: Context,
       (previousManifestDigest !== null && !idPattern.test(previousManifestDigest))) {
     throw new Error("Invalid observation batch");
   }
+  checkUniqueReceipts(observations);
   const items = await Promise.all(observations.map(async observation => {
-    const id = await digest(observation.receiptId);
+    // An opaque identifier keeps the public inventory from linking receipt IDs
+    // across batches or matching them against a separate plaintext export.
+    const id = Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, "0")).join("");
     const payload = JSON.stringify({ ...observation, amountMinor: observation.amountMinor.toString(),
       balanceMinor: encodeBase64Url(encodeBalance(observation.balanceMinor)) });
     return { id, ciphertext: await seal(key, context(metadata, id), encoder.encode(payload)) };
   }));
   const hashes = await inventory(items);
   const manifest = await seal(key, context(metadata, batchId), encoder.encode(JSON.stringify({
-    previousManifestDigest, hashes,
+    version: 2, previousManifestDigest, hashes,
   })));
-  return { version: 1, keyEpoch: metadata.keyEpoch, revision: metadata.revision, manifest, items };
+  return { version: 2, keyEpoch: metadata.keyEpoch, revision: metadata.revision, manifest, items };
 }
 
 async function inventory(items: readonly EncryptedObservation[]) {
@@ -101,10 +114,11 @@ async function inventory(items: readonly EncryptedObservation[]) {
 
 export async function decryptObservations(key: Uint8Array<ArrayBuffer>, metadata: Context, batchId: string,
   previousManifestDigest: string | null, batch: ObservationBatch) {
-  if (!manifestPattern.test(batchId) || batch.version !== 1 || batch.keyEpoch !== metadata.keyEpoch || batch.revision !== metadata.revision ||
+  if (!manifestPattern.test(batchId) || (batch.version !== 1 && batch.version !== 2) ||
+      batch.keyEpoch !== metadata.keyEpoch || batch.revision !== metadata.revision ||
       !Array.isArray(batch.items) || batch.items.length > maxBatch) throw new Error("Unexpected observation batch");
   const manifest = JSON.parse(decoder.decode(await open(key, context(metadata, batchId), batch.manifest)));
-  if (manifest.previousManifestDigest !== previousManifestDigest ||
+  if ((manifest.version ?? 1) !== batch.version || manifest.previousManifestDigest !== previousManifestDigest ||
       JSON.stringify(manifest.hashes) !== JSON.stringify(await inventory(batch.items))) throw new Error("Observation inventory mismatch");
   const observations = await Promise.all(batch.items.map(async entry => {
     const payload = JSON.parse(decoder.decode(await open(key, context(metadata, entry.id), entry.ciphertext)));
@@ -113,10 +127,26 @@ export async function decryptObservations(key: Uint8Array<ArrayBuffer>, metadata
     }
     const observation = validate({ ...payload, amountMinor: BigInt(payload.amountMinor),
       balanceMinor: decodeBalance(decodeBase64Url(payload.balanceMinor)) });
-    if (await digest(observation.receiptId) !== entry.id) throw new Error("Observation identifier mismatch");
+    if (batch.version === 1 && await digest(observation.receiptId) !== entry.id) throw new Error("Observation identifier mismatch");
     return observation;
   }));
+  checkUniqueReceipts(observations);
   return { observations, manifestDigest: await digest(batch.manifest) };
+}
+
+// Project only after authenticating and opening the selected batch chain locally.
+// A delayed receipt repairs the day it belongs to and any later carried values.
+export function projectDailyBalances(observations: readonly Observation[], dates: readonly string[]) {
+  if (dates.some(date => !validDate(date))) throw new Error("Invalid projection date");
+  checkUniqueReceipts(observations);
+  const ordered = observations.toSorted((a, b) => a.localDate.localeCompare(b.localDate) ||
+    Date.parse(a.occurredAt) - Date.parse(b.occurredAt) || a.sequence - b.sequence || a.receiptId.localeCompare(b.receiptId));
+  let index = 0;
+  return [...new Set(dates)].sort().map(date => {
+    while (index < ordered.length && ordered[index].localDate <= date) index++;
+    const latest = ordered[index - 1];
+    return { date, balanceMinor: latest?.balanceMinor ?? null, observedOn: latest?.localDate ?? null };
+  });
 }
 
 export async function rotateObservationBatch(

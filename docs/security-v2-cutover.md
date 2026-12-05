@@ -4,7 +4,7 @@
 
 | Check | Outcome |
 | --- | --- |
-| Physical Google and OPAQUE sign-in | The owner reported success on the Samsung. The staging database showed four distinct enrolled subjects and zero Android sessions when checked. The intended production allowlist is three independently verified identities. The fourth staging entry, `adiya random`, was intentionally enrolled for the revocation test. Keep the production allowlist separate. |
+| Physical Google and OPAQUE sign-in | The owner reported success on the Samsung. An earlier staging check showed four distinct enrolled subjects. Subsequent staging acceptance verified revocation of the fourth. The intended production allowlist is three independently verified identities. The fourth staging entry, `adiya random`, was intentionally enrolled for the revocation test. Keep the production allowlist separate. |
 | Unauthorized identity and incorrect secrets | HTTP staging tests rejected a signed Google token for an unlisted subject, rejected the wrong pairing email, and rejected incorrect password and Secret Key separately. Those checks used fictional subjects and test signing keys. |
 | Persistence, expiry and revocation | The physical Samsung restored the same staging device after a cold app start and rotated its refresh grant. The HTTP test completed an in-progress OPAQUE exchange after a database reconnect, admitted a single winner for concurrent proof and refresh submissions, revoked a device, and denied its refresh. Removing an owner or expiring its approval also denied Android sessions. |
 | Offline and uninstall | The physical Samsung stayed locked without its staging USB route and retained the refresh grant. Android displayed the system uninstall confirmation. Cancel left both apps installed. After reconnect the same staging device resumed without re-entering credentials. The emulator independently passed the offline lock and uninstall confirmation checks. |
@@ -21,14 +21,7 @@ The [review handoff](security-v2-review.md) records the branch implementation, c
 
 ## Production OAuth preparation
 
-Use [Google Auth Platform Clients](https://console.cloud.google.com/auth/clients?project=my-personal-app-5eb8d) after approval of the production enrollment preparation.
-
-| Client | Input |
-| --- | --- |
-| Life App Security Production Web | Create a distinct **Web application** client in `my-personal-app-5eb8d`. Record the public client ID as the production Android ID-token audience. The planned native Credential Manager flow uses empty browser origins and redirect URI lists. |
-| Life App Security Production Android | Use the existing **Android** client if Google already has this package and certificate in the same project. Otherwise create a client for package `life.android` and SHA-1 `70:51:E8:76:B1:6B:BA:DE:8F:B0:01:94:2E:A9:80:E6:1F:35:97:32`. |
-
-The APK installed on the Samsung and the local Direct release APK both reported that fingerprint. The verified release workflow also compared the actual Play and Direct signing certificates successfully. Confirm it again against the exact signed build that will ship. The staging package, certificate, and OAuth audience stay in the staging realm. [Google client configuration](https://support.google.com/cloud/answer/15549257) · [Credential Manager](https://developer.android.com/identity/sign-in/credential-manager-siwg-implementation)
+The dedicated Web OAuth audience and shared effective Direct and current Play signing certificate are recorded in the [integration checkpoint](security-v2-final-integration.md#android-oauth-and-on-device-acceptance). Use its locally prepared build and issuer inputs. Confirm the Android client’s package and signer in Google Auth Platform and verify Play’s active signing lineage before the restricted test rollout. Complete three real account selections and signed-client acceptance in the isolated acceptance authority before approving Stage A. Production enrollment instructions and the review package define evidence and remaining permissions. [Enrollment and acceptance](security-v2-final-integration.md) · [Independent review](security-v2-independent-review.md)
 
 ## Approval sequence and rollback
 

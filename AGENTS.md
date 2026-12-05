@@ -60,3 +60,10 @@ authentication deployment as separately approved operations.
 Keep automated Vercel deployments disabled for the Security V2 development
 branch. Publish checkpoints to that branch only after verifying its GitHub and
 Vercel triggers and scanning the outgoing commits for credentials and real data.
+Keep real Google identity acceptance separate from the synthetic financial
+pilot. The Web OAuth audience is a public ID. Keep downloaded OAuth JSON out of
+Git and verify the Android package and effective signing certificate on each
+distribution channel. Keep release approval keys and publisher credentials out
+of ordinary CI and developer sessions. Use the isolated rehearsal before asking
+to change production publishing permissions. See the [acceptance checkpoint](docs/security-v2-final-integration.md)
+and [release approval rehearsal](docs/security-v2-release-approval.md).

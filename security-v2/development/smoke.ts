@@ -1,15 +1,23 @@
 import assert from "node:assert/strict";
-import { chromium } from "playwright";
+import { chromium, type BrowserContextOptions } from "playwright";
 import { appOrigin as app, issuerOrigin, verifiedPilot } from "./pilot-target.ts";
 
 const { fixture } = await verifiedPilot(process.argv[2] ?? "default");
 const browser = await chromium.launch();
-try {
-  const context = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block" });
+const portal = app + "/api/security-v2/portal";
+const session = app + "/api/security-v2/me";
+
+async function newContext(storageState?: BrowserContextOptions["storageState"]) {
+  const context = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: "block", storageState });
   await context.route("**/*", route => {
     const origin = new URL(route.request().url()).origin;
     return origin === app || origin === issuerOrigin ? route.continue() : route.abort();
   });
+  return context;
+}
+
+try {
+  const context = await newContext();
   const page = await context.newPage();
   const unauthenticated = await context.request.get(app + "/api/kotlin");
   assert.equal(unauthenticated.status(), 401);
@@ -21,8 +29,18 @@ try {
     assert.equal((await rejected.json()).error, "environment_mismatch");
   }
   await page.goto(app + "/login");
-  await page.locator('#login input[name="password"]').fill(fixture.password, { timeout: 12_000 });
-  await page.locator('#login input[name="key"]').fill(fixture.secretKey);
+  const password = page.locator('#login input[name="password"]');
+  const key = page.locator('#login input[name="key"]');
+  const invalidKey = fixture.secretKey.slice(0, -1) + (fixture.secretKey.endsWith("0") ? "1" : "0");
+  for (const [attemptPassword, attemptKey] of [[fixture.password + "-invalid", fixture.secretKey], [fixture.password, invalidKey]]) {
+    await password.fill(attemptPassword, { timeout: 12_000 });
+    await key.fill(attemptKey);
+    await page.locator("#submit").click();
+    await page.locator("#status").filter({ hasText: /\S/u }).waitFor({ state: "visible", timeout: 12_000 });
+    assert.equal((await context.request.get(session)).status(), 401);
+  }
+  await password.fill(fixture.password);
+  await key.fill(fixture.secretKey);
   await page.locator("#submit").click();
   await page.locator("#account").waitFor({ state: "visible", timeout: 12_000 });
   const cookies = (await context.cookies()).filter(cookie => cookie.name.startsWith("__Host-life-v2-"));
@@ -34,15 +52,30 @@ try {
   assert.equal(wrongOrigin.status(), 403);
   await page.getByRole("link", { name: "Life-ийг нээх" }).click();
   await page.waitForURL(app + "/");
-  assert.equal((await context.request.get(app + "/api/security-v2/me")).status(), 200);
-  await page.goto(app + "/api/security-v2/portal");
-  await page.locator("#logout").click();
-  await page.locator("#login").waitFor({ state: "visible" });
-  assert.equal((await context.request.get(app + "/api/security-v2/me")).status(), 401);
-  assert.equal((await context.request.get(app + "/api/security-v2/me", {
-    headers: { Cookie: cookies.map(cookie => cookie.name + "=" + cookie.value).join("; ") },
+  assert.equal((await context.request.get(session)).status(), 200);
+
+  const saved = await context.storageState();
+  const restarted = await newContext({ ...saved, cookies: saved.cookies.filter(cookie => cookie.name !== "__Host-life-v2-access") });
+  const reopened = await restarted.newPage();
+  await restarted.route(session, route => route.abort());
+  await reopened.goto(portal);
+  await reopened.locator("#status").filter({ hasText: /\S/u }).waitFor({ state: "visible", timeout: 12_000 });
+  assert.equal(await reopened.locator("#account").isVisible(), false);
+  await restarted.unroute(session);
+  await reopened.reload();
+  await reopened.locator("#account").waitFor({ state: "visible", timeout: 12_000 });
+  const rotated = (await restarted.cookies()).filter(cookie => cookie.name.startsWith("__Host-life-v2-"));
+  assert.equal(rotated.length, 2);
+  assert.ok(rotated.every(cookie => cookies.every(previous => previous.value !== cookie.value)));
+  assert.equal((await context.request.get(session)).status(), 401);
+  assert.equal((await restarted.request.get(session)).status(), 200);
+  await reopened.locator("#logout").click();
+  await reopened.locator("#login").waitFor({ state: "visible" });
+  assert.equal((await restarted.request.get(session)).status(), 401);
+  assert.equal((await restarted.request.get(session, {
+    headers: { Cookie: rotated.map(cookie => cookie.name + "=" + cookie.value).join("; ") },
   })).status(), 401);
-  console.log("Shipping Web completed HTTPS sign-in, protected navigation, cookie verification, CSRF rejection and logout");
+  console.log("Shipping Web passed credential rejection, sign-in, protected navigation, session restart and rotation, offline retry and logout");
 } finally {
   await browser.close();
 }
