@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { decryptObservations, encryptObservations } from "./balance-migration.ts";
+import { decryptObservations, encryptObservations, rotateObservationBatch } from "./balance-migration.ts";
 import { newVaultKey } from "./vault.ts";
 
 test("a fictional observation batch authenticates its inventory, ordering, revision and predecessor", async () => {
@@ -24,5 +24,18 @@ test("a fictional observation batch authenticates its inventory, ordering, revis
   await assert.rejects(encryptObservations(key, context, "manifest-1", null, [record, record]));
   await assert.rejects(encryptObservations(key, context, "manifest-1", null, [{ ...record, balance: 1.001 }]));
   assert.equal((await decryptObservations(key, next, "manifest-2", result.manifestDigest, second)).observations.length, 1);
+  const replacementKey = newVaultKey();
+  const source = { key, metadata: context, batchId: "manifest-1", predecessor: null, batch: first };
+  const replacement = { key: replacementKey, metadata: { ...context, keyEpoch: 2, revision: 2 }, batchId: "manifest-rotated" };
+  const rotated = await rotateObservationBatch(source, replacement);
+  assert.equal(rotated.predecessor, result.manifestDigest);
+  assert.deepEqual(
+    (await decryptObservations(replacementKey, replacement.metadata, replacement.batchId, rotated.predecessor, rotated.batch)).observations,
+    result.observations,
+  );
+  await assert.rejects(decryptObservations(key, replacement.metadata, replacement.batchId, rotated.predecessor, rotated.batch));
+  await assert.rejects(rotateObservationBatch(source, { ...replacement, key: key.slice() }), /Invalid balance key rotation/);
+  await assert.rejects(rotateObservationBatch({ ...source, batch: { ...first, items: [] } }, replacement), /inventory mismatch/);
+  replacementKey.fill(0);
   key.fill(0);
 });

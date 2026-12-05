@@ -61,16 +61,22 @@ function validate(receipt: Observation) {
 // head. Keep shard sizes bounded independently of overall ledger size.
 export async function encryptObservations(key: Uint8Array<ArrayBuffer>, metadata: Context, batchId: string,
   previousManifestDigest: string | null, receipts: readonly SourceReceipt[]): Promise<ObservationBatch> {
-  if (!manifestPattern.test(batchId) || receipts.length > maxBatch ||
+  if (receipts.length > maxBatch) throw new Error("Invalid observation batch");
+  const observations = receipts.map(receipt => validate({
+    receiptId: receipt.id, localDate: receipt.date, occurredAt: receipt.occurredAt, recordedAt: receipt.recordedAt,
+    sequence: receipt.sequence, direction: receipt.direction, amountMinor: minorUnits(receipt.amount),
+    balanceMinor: minorUnits(receipt.balance),
+  }));
+  return sealObservations(key, metadata, batchId, previousManifestDigest, observations);
+}
+
+async function sealObservations(key: Uint8Array<ArrayBuffer>, metadata: Context, batchId: string,
+  previousManifestDigest: string | null, observations: readonly Observation[]): Promise<ObservationBatch> {
+  if (!manifestPattern.test(batchId) ||
       (previousManifestDigest !== null && !idPattern.test(previousManifestDigest))) {
     throw new Error("Invalid observation batch");
   }
-  const items = await Promise.all(receipts.map(async receipt => {
-    const observation = validate({
-      receiptId: receipt.id, localDate: receipt.date, occurredAt: receipt.occurredAt, recordedAt: receipt.recordedAt,
-      sequence: receipt.sequence, direction: receipt.direction, amountMinor: minorUnits(receipt.amount),
-      balanceMinor: minorUnits(receipt.balance),
-    });
+  const items = await Promise.all(observations.map(async observation => {
     const id = await digest(observation.receiptId);
     const payload = JSON.stringify({ ...observation, amountMinor: observation.amountMinor.toString(),
       balanceMinor: encodeBase64Url(encodeBalance(observation.balanceMinor)) });
@@ -111,4 +117,21 @@ export async function decryptObservations(key: Uint8Array<ArrayBuffer>, metadata
     return observation;
   }));
   return { observations, manifestDigest: await digest(batch.manifest) };
+}
+
+export async function rotateObservationBatch(
+  from: { key: Uint8Array<ArrayBuffer>; metadata: Context; batchId: string; predecessor: string | null; batch: ObservationBatch },
+  to: { key: Uint8Array<ArrayBuffer>; metadata: Context; batchId: string },
+) {
+  if (to.metadata.accountId !== from.metadata.accountId ||
+      to.metadata.keyEpoch !== from.metadata.keyEpoch + 1 ||
+      to.metadata.revision <= from.metadata.revision ||
+      (from.key.length === to.key.length && from.key.every((byte, index) => byte === to.key[index]))) {
+    throw new Error("Invalid balance key rotation");
+  }
+  const verified = await decryptObservations(from.key, from.metadata, from.batchId, from.predecessor, from.batch);
+  return {
+    predecessor: verified.manifestDigest,
+    batch: await sealObservations(to.key, to.metadata, to.batchId, verified.manifestDigest, verified.observations),
+  };
 }
