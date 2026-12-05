@@ -6,7 +6,8 @@ namespace Life.Core;
 
 public interface IRealtime
 {
-    Task RunAsync(Uri endpoint, Action<RealtimeMessage> notify, CancellationToken cancellationToken);
+    Task RunAsync(Uri endpoint, string documentChannel, Func<string, CancellationToken, Task<string>> authorize,
+        Action<RealtimeMessage> notify, CancellationToken cancellationToken);
 }
 
 public enum RealtimeState { Unavailable, Connecting, Subscribed, Reconnecting }
@@ -15,7 +16,8 @@ public sealed record RealtimeMessage(RealtimeState? State = null, DocumentChange
 
 public sealed class Pusher : IRealtime
 {
-    public async Task RunAsync(Uri endpoint, Action<RealtimeMessage> notify, CancellationToken cancellationToken)
+    public async Task RunAsync(Uri endpoint, string documentChannel, Func<string, CancellationToken, Task<string>> authorize,
+        Action<RealtimeMessage> notify, CancellationToken cancellationToken)
     {
         var attempts = 0;
         while (!cancellationToken.IsCancellationRequested)
@@ -23,7 +25,7 @@ public sealed class Pusher : IRealtime
             notify(new(attempts == 0 ? RealtimeState.Connecting : RealtimeState.Reconnecting));
             try
             {
-                await ListenAsync(endpoint, message =>
+                await ListenAsync(endpoint, documentChannel, authorize, message =>
                 {
                     if (message.State == RealtimeState.Subscribed)
                         attempts = 0;
@@ -31,7 +33,7 @@ public sealed class Pusher : IRealtime
                 }, cancellationToken);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { return; }
-            catch (Exception error) when (error is WebSocketException or IOException or OperationCanceledException or HttpRequestException) { }
+            catch (Exception error) when (error is WebSocketException or IOException or OperationCanceledException or HttpRequestException or LifeApiException or JsonException) { }
 
             notify(new(RealtimeState.Reconnecting));
             var delay = Math.Min(60, Math.Pow(2, Math.Min(attempts++, 6)));
@@ -39,7 +41,8 @@ public sealed class Pusher : IRealtime
         }
     }
 
-    private static async Task ListenAsync(Uri endpoint, Action<RealtimeMessage> notify, CancellationToken cancellationToken)
+    private static async Task ListenAsync(Uri endpoint, string documentChannel, Func<string, CancellationToken, Task<string>> authorize,
+        Action<RealtimeMessage> notify, CancellationToken cancellationToken)
     {
         using var socket = new ClientWebSocket();
         socket.Options.KeepAliveInterval = TimeSpan.FromSeconds(20);
@@ -73,15 +76,25 @@ public sealed class Pusher : IRealtime
                 var channel = ReadString(envelope, "channel");
                 if (name == "pusher:connection_established" && !requested)
                 {
-                    await SendAsync(socket, "pusher:subscribe", new { channel = "spend" }, token);
                     await SendAsync(socket, "pusher:subscribe", new { channel = "desktop-updates" }, token);
+                    if (documentChannel == "private-life-documents")
+                    {
+                        if (!envelope.TryGetProperty("data", out var connected) || connected.ValueKind != JsonValueKind.String)
+                            throw new IOException("Pusher omitted the socket ID.");
+                        using var info = JsonDocument.Parse(connected.GetString()!);
+                        var socketId = ReadString(info.RootElement, "socket_id") ?? throw new IOException("Invalid Pusher socket ID.");
+                        var auth = await authorize(socketId, token);
+                        await SendAsync(socket, "pusher:subscribe", new { channel = documentChannel, auth }, token);
+                    }
+                    else
+                        await SendAsync(socket, "pusher:subscribe", new { channel = documentChannel }, token);
                     requested = true;
                 }
                 else if (name == "pusher:ping")
                     await SendAsync(socket, "pusher:pong", new { }, token);
                 else if (name == "pusher:error")
                     throw new IOException("Pusher reported a connection error.");
-                else if (channel == "spend" && requested)
+                else if (channel == documentChannel && requested)
                 {
                     if (name == "pusher_internal:subscription_succeeded" && !subscribed)
                     {

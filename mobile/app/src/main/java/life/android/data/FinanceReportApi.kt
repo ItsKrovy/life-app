@@ -20,12 +20,14 @@ data class FinanceReportStatus(
 )
 
 class FinanceReportApi(
-    private val client: OkHttpClient = OkHttpClient.Builder()
+    client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(240, TimeUnit.SECONDS)
         .callTimeout(250, TimeUnit.SECONDS)
         .build(),
 ) {
+    private val client = client.newBuilder().followRedirects(false).followSslRedirects(false).build()
+
     /** Caller retains the same requestId across network errors and process restarts. */
     fun request(baseUrl: String, secret: String, requestId: String, reportId: String? = null): Result<FinanceReportStatus> {
         return runCatching {

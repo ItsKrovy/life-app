@@ -23,11 +23,11 @@ function httpsOrigin(value = "") {
   return parsed.origin;
 }
 
-async function readLimitedBody(request: Request) {
+export async function readLimitedBody(request: Request, maxBytes = 8192) {
   if (request.headers.get("content-type")?.split(";")[0] !== "application/json") return { status: 400 } as const;
   const reader = request.body?.getReader();
   if (!reader) return { status: 400 } as const;
-  const bytes = new Uint8Array(8192);
+  const bytes = new Uint8Array(maxBytes);
   let offset = 0;
   try {
     for (;;) {

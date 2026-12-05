@@ -17,7 +17,25 @@ export function BackgroundSync() {
       connecting = true;
       void getRealtimeConfig().then(config => {
         if (stopped || !config.enabled || !config.key || !config.cluster) return;
-        pusher = new Pusher(config.key, { cluster: config.cluster, forceTLS: true });
+        pusher = new Pusher(config.key, {
+          cluster: config.cluster,
+          forceTLS: true,
+          channelAuthorization: {
+            customHandler: ({ socketId, channelName }, callback) => {
+              void fetch("/api/realtime/authorize", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ socket_id: socketId, channel_name: channelName }),
+                cache: "no-store",
+                redirect: "error",
+                signal: AbortSignal.timeout(12_000),
+              }).then(async response => {
+                if (!response.ok) throw new Error("Realtime subscription was declined");
+                return response.json();
+              }).then(data => callback(null, data), error => callback(error, null));
+            },
+          },
+        });
         const channel = pusher.subscribe(config.channel);
         channel.bind("document-changed", live.changed);
         // Initial subscription and every re-subscribe catch missed events.

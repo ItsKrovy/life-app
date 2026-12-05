@@ -1,8 +1,8 @@
 import {
   isPusherConfigured,
+  documentChannel,
   pusherAppKey,
   pusherCluster,
-  PUBLIC_DOCUMENT_CHANNEL,
   triggerPusher,
 } from "@/lib/pusher";
 export const SPEND_PUSHER_EVENT = "expense-added";
@@ -13,7 +13,7 @@ export function realtimePublicConfig() {
     enabled: isPusherConfigured(),
     key: pusherAppKey() || null,
     cluster: pusherCluster() || null,
-    channel: PUBLIC_DOCUMENT_CHANNEL,
+    channel: documentChannel(),
     event: SPEND_PUSHER_EVENT,
     refreshEvent: SPEND_PUSHER_REFRESH_EVENT,
   };
@@ -22,7 +22,7 @@ export function realtimePublicConfig() {
 export async function publishRefreshBalance(): Promise<boolean> {
   try {
     const sent = await triggerPusher(
-      PUBLIC_DOCUMENT_CHANNEL,
+      documentChannel(),
       SPEND_PUSHER_REFRESH_EVENT,
       {},
     );

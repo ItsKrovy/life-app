@@ -8,6 +8,7 @@ namespace Life.Core;
 public interface ILifeApi
 {
     Task<Snapshot> SnapshotAsync(LifeConnection connection, CancellationToken cancellationToken);
+    Task<string> AuthorizeRealtimeAsync(LifeConnection connection, string channel, string socketId, CancellationToken token);
 }
 
 public sealed class LifeApi : ILifeApi, IDisposable
@@ -36,6 +37,19 @@ public sealed class LifeApi : ILifeApi, IDisposable
             throw new LifeApiException("Серверээс буруу өгөгдөл ирлээ.");
         }
     }
+
+    public async Task<string> AuthorizeRealtimeAsync(LifeConnection connection, string channel, string socketId, CancellationToken token)
+    {
+        using var response = await SendAsync(connection, "/api/realtime/authorize",
+            new { channel_name = channel, socket_id = socketId }, token, timeout: TimeSpan.FromSeconds(12));
+        if (!response.IsSuccessStatusCode)
+            throw new LifeApiException("Realtime subscription was declined.");
+        var signature = await response.Content.ReadFromJsonAsync<RealtimeSignature>(LifeJson.Options, token);
+        return signature?.Auth is { Length: > 0 and <= 160 } value
+            ? value : throw new LifeApiException("Realtime authorization was missing.");
+    }
+
+    private sealed record RealtimeSignature(string? Auth);
 
     public async Task<HeaterDocument> HeaterAsync(LifeConnection connection, HeaterWrite? write, CancellationToken token)
     {

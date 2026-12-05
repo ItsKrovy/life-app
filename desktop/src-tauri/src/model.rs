@@ -69,7 +69,7 @@ impl Realtime {
         if !self.enabled
             || !safe(key)
             || !safe(cluster)
-            || self.channel != "spend"
+            || !matches!(self.channel.as_str(), "spend" | "private-life-documents")
             || self.event != "expense-added"
         {
             return None;

@@ -3,6 +3,11 @@ import { syntheticEnvironment } from "./synthetic-environment.server";
 import { DOCUMENT_PATHS } from "./storage-protocol";
 
 export const PUBLIC_DOCUMENT_CHANNEL = "spend";
+export const PRIVATE_DOCUMENT_CHANNEL = "private-life-documents";
+
+export function documentChannel() {
+  return process.env.LIFE_PUSHER_PRIVATE === "1" ? PRIVATE_DOCUMENT_CHANNEL : PUBLIC_DOCUMENT_CHANNEL;
+}
 
 export function isDocumentSignal(event: string, payload: unknown): boolean {
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) return false;
@@ -73,13 +78,17 @@ function getClient(): Pusher | null {
   return client;
 }
 
+export function signDocumentSubscription(socketId: string) {
+  return getClient()?.authorizeChannel(socketId, PRIVATE_DOCUMENT_CHANNEL) ?? null;
+}
+
 export async function triggerPusher(
   channel: string,
   event: string,
   payload: unknown,
 ): Promise<boolean> {
-  if (channel === PUBLIC_DOCUMENT_CHANNEL && !isDocumentSignal(event, payload)) {
-    throw new Error("Public document channels accept only synchronization signals");
+  if ((channel === PUBLIC_DOCUMENT_CHANNEL || channel === PRIVATE_DOCUMENT_CHANNEL) && !isDocumentSignal(event, payload)) {
+    throw new Error("Document channels accept only synchronization signals");
   }
   const pusher = getClient();
   if (!pusher) return false;

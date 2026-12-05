@@ -2,10 +2,13 @@ package life.android.realtime
 
 import android.os.Handler
 import android.os.Looper
+import com.pusher.client.AuthorizationFailureException
+import com.pusher.client.ChannelAuthorizer
 import com.pusher.client.Pusher
 import com.pusher.client.PusherOptions
 import com.pusher.client.channel.ChannelEventListener
 import com.pusher.client.channel.PusherEvent
+import com.pusher.client.channel.PrivateChannelEventListener
 import com.pusher.client.connection.ConnectionEventListener
 import com.pusher.client.connection.ConnectionState
 import com.pusher.client.connection.ConnectionStateChange
@@ -14,6 +17,7 @@ import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicReference
 
 class LifePusher(
+    private val authorize: (String, String) -> String,
     private val onEvent: (String) -> Unit,
     private val onRefreshBalance: (String) -> Unit,
     private val onState: (Boolean) -> Unit,
@@ -43,7 +47,7 @@ class LifePusher(
         val channelName = config.channel.trim().ifEmpty { "spend" }
         val eventName = config.event.trim().ifEmpty { "expense-added" }
         val refreshName = config.refreshEvent.trim().ifEmpty { "refresh-balance" }
-        if (key.isEmpty() || cluster.isEmpty()) {
+        if (key.isEmpty() || cluster.isEmpty() || channelName !in supportedChannels) {
             disconnect()
             emitState(false)
             return
@@ -61,6 +65,16 @@ class LifePusher(
             val options = PusherOptions().apply {
                 setCluster(cluster)
                 setUseTLS(true)
+                if (channelName == privateChannel) {
+                    setChannelAuthorizer(ChannelAuthorizer { channel, socket ->
+                        if (channel != privateChannel) throw AuthorizationFailureException("Invalid realtime channel")
+                        try {
+                            authorize(channel, socket)
+                        } catch (e: Exception) {
+                            throw AuthorizationFailureException("Realtime authorization failed", e)
+                        }
+                    })
+                }
             }
             val pusher = Pusher(key, options)
             current.set(pusher)
@@ -72,7 +86,7 @@ class LifePusher(
             pusher.connect(object : ConnectionEventListener {
                 override fun onConnectionStateChange(change: ConnectionStateChange) {
                     if (current.get() !== pusher) return
-                    emitState(change.currentState == ConnectionState.CONNECTED)
+                    if (change.currentState != ConnectionState.CONNECTED) emitState(false)
                 }
 
                 override fun onError(message: String?, code: String?, e: Exception?) {
@@ -81,9 +95,19 @@ class LifePusher(
                     emitState(false)
                 }
             }, ConnectionState.ALL)
-            pusher.subscribe(channelName, object : ChannelEventListener {
+            val listener = object : PrivateChannelEventListener {
                 override fun onSubscriptionSucceeded(channelName: String) {
-                    if (current.get() === pusher) onSubscribed()
+                    if (current.get() !== pusher) return
+                    emitState(true)
+                    onSubscribed()
+                }
+
+                override fun onAuthenticationFailure(message: String?, e: Exception?) {
+                    main.post {
+                        if (current.get() !== pusher) return@post
+                        disconnect()
+                        onError("Realtime subscription was declined")
+                    }
                 }
 
                 override fun onEvent(event: PusherEvent) {
@@ -94,7 +118,10 @@ class LifePusher(
                         "document-changed" -> event.data?.let(onDocumentChanged)
                     }
                 }
-            }, eventName, refreshName, "document-changed")
+            }
+            val events = arrayOf(eventName, refreshName, "document-changed")
+            if (channelName == privateChannel) pusher.subscribePrivate(channelName, listener, *events)
+            else pusher.subscribe(channelName, listener, *events)
             if (onRelease != null && channelName != updateChannel) {
                 pusher.subscribe(updateChannel, object : ChannelEventListener {
                     override fun onSubscriptionSucceeded(channelName: String) {
@@ -136,6 +163,8 @@ class LifePusher(
 
     companion object {
         private const val updateChannel = "android-updates"
+        private const val privateChannel = "private-life-documents"
+        private val supportedChannels = setOf("spend", privateChannel)
 
         internal fun cleanToken(value: String?): String {
             var token = value?.trim().orEmpty()

@@ -172,12 +172,40 @@ enum SocketEvent {
     Payload(Value),
 }
 
-async fn socket_loop(url: String, sender: mpsc::Sender<SocketEvent>) {
+const SUBSCRIBED_STATUS: &str = "Шууд";
+
+async fn private_subscription(
+    config: &WorkerConfig,
+    channel: &str,
+    established: &Value,
+) -> Option<Value> {
+    let data = event_data(established)?;
+    let socket_id = data["socket_id"].as_str()?;
+    let client = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(Duration::from_secs(12))
+        .build()
+        .ok()?;
+    let pending = client
+        .post(format!("{}/api/realtime/authorize", config.preferences.server))
+        .json(&json!({ "channel_name": channel, "socket_id": socket_id }));
+    let request = security::authorize(config, pending).await.ok()?;
+    let response = request.send().await.ok()?;
+    if !response.status().is_success() {
+        return None;
+    }
+    let data = response.json::<Value>().await.ok()?;
+    let auth = data["auth"].as_str().filter(|value| !value.is_empty() && value.len() <= 160)?;
+    Some(json!({ "channel": channel, "auth": auth }))
+}
+
+async fn socket_loop(url: String, channel: String, config: WorkerConfig, sender: mpsc::Sender<SocketEvent>) {
     let mut delay = 1;
     loop {
         let _ = sender.send(SocketEvent::Status("Холбогдож байна…")).await;
         let connected = tokio::time::timeout(Duration::from_secs(20), connect_async(&url)).await;
         if let Ok(Ok((mut socket, _))) = connected {
+            let mut subscribed = false;
             let mut keepalive = tokio::time::interval(Duration::from_secs(30));
             keepalive.set_missed_tick_behavior(MissedTickBehavior::Skip);
             let mut last_message = Instant::now();
@@ -197,17 +225,27 @@ async fn socket_loop(url: String, sender: mpsc::Sender<SocketEvent>) {
                                 let Ok(payload) = serde_json::from_str::<Value>(&text) else { continue; };
                                 match payload["event"].as_str().unwrap_or_default() {
                                     "pusher:connection_established" => {
-                                        if socket.send(Message::Text(json!({"event":"pusher:subscribe","data":{"channel":"spend"}}).to_string().into())).await.is_err() { break; }
+                                        let data = if channel == "private-life-documents" {
+                                            let Some(data) = private_subscription(&config, &channel, &payload).await else { break; };
+                                            data
+                                        } else {
+                                            json!({ "channel": channel })
+                                        };
+                                        if socket.send(Message::Text(json!({"event":"pusher:subscribe","data":data}).to_string().into())).await.is_err() { break; }
                                     }
-                                    "pusher_internal:subscription_succeeded" => {
+                                    "pusher_internal:subscription_succeeded" if payload["channel"] == channel => {
+                                        subscribed = true;
                                         delay = 1;
-                                        if sender.send(SocketEvent::Status("Шууд")).await.is_err() { return; }
+                                        if sender.send(SocketEvent::Status(SUBSCRIBED_STATUS)).await.is_err() { return; }
                                     }
                                     "pusher:ping" => {
                                         if socket.send(Message::Text(json!({"event":"pusher:pong","data":{}}).to_string().into())).await.is_err() { break; }
                                     }
                                     "pusher:error" => break,
-                                    _ => if sender.send(SocketEvent::Payload(payload)).await.is_err() { return; },
+                                    _ if subscribed && payload["channel"] == channel => {
+                                        if sender.send(SocketEvent::Payload(payload)).await.is_err() { return; }
+                                    }
+                                    _ => (),
                                 }
                             }
                             Message::Ping(bytes) => if socket.send(Message::Pong(bytes)).await.is_err() { break; },
@@ -243,7 +281,7 @@ async fn session(app: &tauri::AppHandle, shared: &Shared, config: &WorkerConfig)
     synchronize(app, shared, config).await;
     let (sender, mut receiver) = mpsc::channel(32);
     let mut socket_task: Option<tokio::task::JoinHandle<()>> = None;
-    let mut socket_url = None;
+    let mut socket_target = None;
     let mut interval = tokio::time::interval(Duration::from_secs(1));
     interval.set_missed_tick_behavior(MissedTickBehavior::Skip);
     let mut previous_tick = Utc::now().timestamp_millis();
@@ -267,20 +305,23 @@ async fn session(app: &tauri::AppHandle, shared: &Shared, config: &WorkerConfig)
         if shared.inner.lock().unwrap().generation != config.generation {
             return;
         }
-        let wanted = shared.inner.lock().unwrap().realtime.socket_url();
-        if wanted != socket_url {
+        let wanted = {
+            let inner = shared.inner.lock().unwrap();
+            inner.realtime.socket_url().map(|url| (url, inner.realtime.channel.clone()))
+        };
+        if wanted != socket_target {
             if let Some(task) = socket_task.take() {
                 task.abort();
             }
-            if let Some(url) = &wanted {
-                let task = tokio::spawn(socket_loop(url.clone(), sender.clone()));
+            if let Some((url, channel)) = &wanted {
+                let task = tokio::spawn(socket_loop(url.clone(), channel.clone(), config.clone(), sender.clone()));
                 abort.0 = Some(task.abort_handle());
                 socket_task = Some(task);
             } else {
                 shared.inner.lock().unwrap().realtime_status =
                     "Байнгын үйл явдлууд байхгүй · синхронжуулахад шинэчлэх".into();
             }
-            socket_url = wanted;
+            socket_target = wanted;
         }
         tokio::select! {
             _ = shared.refresh.notified() => { synchronize(app, shared, config).await; fasting_reconciled = shared.inner.lock().unwrap().sync_status == "Connected"; },
@@ -323,12 +364,13 @@ async fn session(app: &tauri::AppHandle, shared: &Shared, config: &WorkerConfig)
                     shared.inner.lock().unwrap().realtime_status = status.into();
                     fasting_reconciled = false;
                     // Re-subscribe catch-up replaces periodic storage polling.
-                    if status == "Live" && document_refresh_at.is_none() {
+                    if status == SUBSCRIBED_STATUS && document_refresh_at.is_none() {
                         document_refresh_at = Some(Utc::now().timestamp_millis() + 300);
                     }
                 },
                 SocketEvent::Payload(payload) => {
-                    if payload["channel"] != "spend" { continue; }
+                    let Some((_, channel)) = &socket_target else { continue; };
+                    if payload["channel"] != *channel { continue; }
                     let Some(data) = event_data(&payload) else { continue; };
                     match payload["event"].as_str().unwrap_or_default() {
                         "expense-added" => {

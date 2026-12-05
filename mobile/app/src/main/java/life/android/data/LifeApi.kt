@@ -1,9 +1,14 @@
 package life.android.data
 
 import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import life.android.security.withDeviceAuthorization
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
 import java.util.TimeZone
 import java.util.concurrent.TimeUnit
@@ -26,6 +31,24 @@ class LifeApi(
         .callTimeout(35, TimeUnit.SECONDS)
         .build(),
 ) {
+    fun authorizeRealtime(baseUrl: String, secret: String, channel: String, socketId: String): String {
+        val url = (baseUrl.trim().trimEnd('/') + "/api/realtime/authorize").toHttpUrl()
+        require(url.isHttps && url.username.isEmpty() && url.password.isEmpty())
+        val data = buildJsonObject {
+            put("channel_name", channel)
+            put("socket_id", socketId)
+        }.toString()
+        val request = Request.Builder()
+            .url(url)
+            .withDeviceAuthorization(secret)
+            .post(data.toRequestBody("application/json".toMediaType()))
+            .build()
+        return client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw IOException("Realtime subscription was declined")
+            response.body?.string()?.takeIf(String::isNotBlank) ?: throw IOException("Missing realtime authorization")
+        }
+    }
+
     fun fetch(
         baseUrl: String,
         secret: String,

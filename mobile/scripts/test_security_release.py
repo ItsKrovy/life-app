@@ -15,6 +15,10 @@ class ReleasePolicyTests(unittest.TestCase):
             "security-v2/rust/Cargo.lock",
             "web/src/routes/api/kotlin.ts",
             "web/src/lib/auth-v2.server.ts",
+            "web/src/lib/realtime-auth.server.ts",
+            "web/src/lib/pusher.ts",
+            "web/vercel.json",
+            "mobile/app/src/main/java/life/android/realtime/LifePusher.kt",
             "shared/life-protocol/manifest.json",
         ):
             with self.subTest(path=path):

@@ -4,9 +4,9 @@ import { isNetworkFailure, readAuthStatus } from "@/lib/offline";
 import { safeInternalPath } from "@/lib/safe-path";
 
 export const Route = createFileRoute("/login")({
-  validateSearch: (search: Record<string, unknown>): { from?: string; legacy?: boolean } => ({
+  validateSearch: (search: Record<string, unknown>): { from?: string; legacy?: 1 } => ({
     from: typeof search.from === "string" ? search.from : undefined,
-    legacy: search.legacy === "1" || search.legacy === 1,
+    legacy: search.legacy === "1" || search.legacy === 1 ? 1 : undefined,
   }),
   beforeLoad: async ({ search }) => {
     try {

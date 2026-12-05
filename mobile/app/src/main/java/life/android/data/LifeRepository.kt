@@ -75,6 +75,10 @@ class LifeRepository(
     }
 
     private val pusher = LifePusher(
+        authorize = { channel, socket ->
+            val credential = secrets.mobileCredential() ?: throw IllegalStateException("Device authorization is unavailable")
+            api.authorizeRealtime(prefs.baseUrl, credential.secret, channel, socket)
+        },
         onEvent = { raw -> scope.launch { handlePusher(raw) } },
         onRefreshBalance = { raw -> scope.launch { handleRefreshBalance(raw) } },
         onDocumentChanged = { raw ->

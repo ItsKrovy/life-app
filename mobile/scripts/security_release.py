@@ -29,6 +29,7 @@ SENSITIVE_SEGMENTS = {
     "authentication",
     "desktop",
     "quickcommand",
+    "realtime",
     "sms",
     "work",
 }
@@ -37,6 +38,10 @@ SENSITIVE_FILES = {
     "mobile/gradle.properties", "mobile/settings.gradle.kts", "mobile/build.gradle.kts",
     "mobile/app/build.gradle.kts", "mobile/app/proguard-rules.pro",
     "package.json", "pnpm-lock.yaml", "web/package.json", "web/package-lock.json",
+    "web/vercel.json", "web/vite.config.ts", "web/src/routes/login.tsx",
+    "web/src/components/shell/background-sync.tsx", "web/src/lib/document-events.ts",
+    "web/src/lib/pusher.ts", "web/src/lib/realtime-auth.server.ts", "web/src/lib/storage-effects.ts",
+    "web/src/modules/spend/lib/realtime.ts",
     "storage-coordinator/package.json", "storage-coordinator/package-lock.json",
     "SecretStore.kt", "PrefsStore.kt", "LifeApi.kt", "LifeRepository.kt", "SnapshotCache.kt",
     "FinanceReportApi.kt", "MainActivity.kt", "LifeApp.kt", "AppContainer.kt",

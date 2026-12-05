@@ -99,7 +99,7 @@ class SmsSubmitterTest {
     }
 
     @Test
-    fun postsPayloadWithMobileSecretToKotlin() {
+    fun postsPayloadWithDeviceAuthorizationToKotlin() {
         val server = MockWebServer()
         server.enqueue(
             MockResponse()
@@ -108,10 +108,9 @@ class SmsSubmitterTest {
         )
         server.start()
         try {
-            val url = server.url("/").toString().trimEnd('/')
-            val result = SmsSubmitter().submitAsMobile(
-                baseUrl = url,
-                mobileSecret = "mobile",
+            val result = SmsSubmitter(server.deviceClient()).submitAsMobile(
+                baseUrl = server.deviceOrigin(),
+                mobileSecret = fixtureDeviceCredential,
                 payload = SmsPayload("GOLOMT", "GOLOMT", "credited", "2026-09-08T00:00:00Z"),
             )
             assertTrue(result is SmsSubmitter.Result.Accepted)
@@ -120,7 +119,7 @@ class SmsSubmitterTest {
 
             val request = server.takeRequest()
             assertEquals("/api/kotlin", request.path)
-            assertEquals("mobile", request.getHeader("x-mobile-secret"))
+            request.assertDeviceAuthorization()
             assertNull(request.getHeader("x-sms-secret"))
         } finally {
             server.shutdown()

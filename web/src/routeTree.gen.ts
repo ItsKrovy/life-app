@@ -21,6 +21,7 @@ import { Route as HubModuleIndexRouteImport } from './routes/_hub/$module/index'
 import { Route as HubModuleSplatRouteImport } from './routes/_hub/$module/$'
 import { Route as ApiBlobDownloadRouteImport } from './routes/api/blob/download'
 import { Route as ApiKoreanOperationRouteImport } from './routes/api/korean/operation'
+import { Route as ApiRealtimeAuthorizeRouteImport } from './routes/api/realtime/authorize'
 import { Route as ApiReleasesDownloadRouteImport } from './routes/api/releases/download'
 import { Route as ApiReleasesNotifyRouteImport } from './routes/api/releases/notify'
 import { Route as ApiReportsCorrectRouteImport } from './routes/api/reports/correct'
@@ -92,6 +93,11 @@ const ApiKoreanOperationRoute = ApiKoreanOperationRouteImport.update({
   path: '/api/korean/operation',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiRealtimeAuthorizeRoute = ApiRealtimeAuthorizeRouteImport.update({
+  id: '/api/realtime/authorize',
+  path: '/api/realtime/authorize',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiReleasesDownloadRoute = ApiReleasesDownloadRouteImport.update({
   id: '/api/releases/download',
   path: '/api/releases/download',
@@ -159,6 +165,7 @@ export interface FileRoutesByFullPath {
   '/$module/$': typeof HubModuleSplatRoute
   '/api/blob/download': typeof ApiBlobDownloadRoute
   '/api/korean/operation': typeof ApiKoreanOperationRoute
+  '/api/realtime/authorize': typeof ApiRealtimeAuthorizeRoute
   '/api/releases/download': typeof ApiReleasesDownloadRoute
   '/api/releases/notify': typeof ApiReleasesNotifyRoute
   '/api/reports/correct': typeof ApiReportsCorrectRoute
@@ -182,6 +189,7 @@ export interface FileRoutesByTo {
   '/$module/$': typeof HubModuleSplatRoute
   '/api/blob/download': typeof ApiBlobDownloadRoute
   '/api/korean/operation': typeof ApiKoreanOperationRoute
+  '/api/realtime/authorize': typeof ApiRealtimeAuthorizeRoute
   '/api/releases/download': typeof ApiReleasesDownloadRoute
   '/api/releases/notify': typeof ApiReleasesNotifyRoute
   '/api/reports/correct': typeof ApiReportsCorrectRoute
@@ -208,6 +216,7 @@ export interface FileRoutesById {
   '/_hub/$module/$': typeof HubModuleSplatRoute
   '/api/blob/download': typeof ApiBlobDownloadRoute
   '/api/korean/operation': typeof ApiKoreanOperationRoute
+  '/api/realtime/authorize': typeof ApiRealtimeAuthorizeRoute
   '/api/releases/download': typeof ApiReleasesDownloadRoute
   '/api/releases/notify': typeof ApiReleasesNotifyRoute
   '/api/reports/correct': typeof ApiReportsCorrectRoute
@@ -234,6 +243,7 @@ export interface FileRouteTypes {
     | '/$module/$'
     | '/api/blob/download'
     | '/api/korean/operation'
+    | '/api/realtime/authorize'
     | '/api/releases/download'
     | '/api/releases/notify'
     | '/api/reports/correct'
@@ -257,6 +267,7 @@ export interface FileRouteTypes {
     | '/$module/$'
     | '/api/blob/download'
     | '/api/korean/operation'
+    | '/api/realtime/authorize'
     | '/api/releases/download'
     | '/api/releases/notify'
     | '/api/reports/correct'
@@ -282,6 +293,7 @@ export interface FileRouteTypes {
     | '/_hub/$module/$'
     | '/api/blob/download'
     | '/api/korean/operation'
+    | '/api/realtime/authorize'
     | '/api/releases/download'
     | '/api/releases/notify'
     | '/api/reports/correct'
@@ -305,6 +317,7 @@ export interface RootRouteChildren {
   ApiIndexRoute: typeof ApiIndexRoute
   ApiBlobDownloadRoute: typeof ApiBlobDownloadRoute
   ApiKoreanOperationRoute: typeof ApiKoreanOperationRoute
+  ApiRealtimeAuthorizeRoute: typeof ApiRealtimeAuthorizeRoute
   ApiReleasesDownloadRoute: typeof ApiReleasesDownloadRoute
   ApiReleasesNotifyRoute: typeof ApiReleasesNotifyRoute
   ApiReportsCorrectRoute: typeof ApiReportsCorrectRoute
@@ -402,6 +415,13 @@ declare module '@tanstack/react-router' {
       path: '/api/korean/operation'
       fullPath: '/api/korean/operation'
       preLoaderRoute: typeof ApiKoreanOperationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/realtime/authorize': {
+      id: '/api/realtime/authorize'
+      path: '/api/realtime/authorize'
+      fullPath: '/api/realtime/authorize'
+      preLoaderRoute: typeof ApiRealtimeAuthorizeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/releases/download': {
@@ -519,6 +539,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiIndexRoute: ApiIndexRoute,
   ApiBlobDownloadRoute: ApiBlobDownloadRoute,
   ApiKoreanOperationRoute: ApiKoreanOperationRoute,
+  ApiRealtimeAuthorizeRoute: ApiRealtimeAuthorizeRoute,
   ApiReleasesDownloadRoute: ApiReleasesDownloadRoute,
   ApiReleasesNotifyRoute: ApiReleasesNotifyRoute,
   ApiReportsCorrectRoute: ApiReportsCorrectRoute,
