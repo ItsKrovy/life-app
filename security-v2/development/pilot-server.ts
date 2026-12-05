@@ -8,7 +8,7 @@ import { ready, server } from "@serenity-kit/opaque";
 import EmbeddedPostgres from "embedded-postgres";
 import postgres from "postgres";
 import { seedSyntheticDocuments } from "./fixtures.ts";
-import { assertIsolatedNetwork, namespaceId, syntheticProfile, validateSyntheticWeb } from "./isolation.ts";
+import { assertSyntheticSandbox, namespaceId, syntheticProfile, validateSyntheticWeb } from "./isolation.ts";
 import { installAccount } from "../authority/auth.ts";
 import { productionIdentity } from "../authority/profile.ts";
 import { startRegistration } from "../pake-client.ts";
@@ -17,7 +17,7 @@ import { decodeBase64Url, encodeBase64Url, deriveAccountKeys, generateSecretKey,
 const lab = fileURLToPath(new URL("..", import.meta.url));
 const web = join(lab, "..", "web");
 const pilotName = process.argv[2] ?? "";
-assertIsolatedNetwork(process.env.LIFE_SYNTHETIC_PARENT_NETWORK ?? "");
+assertSyntheticSandbox(process.env);
 const directory = process.env.LIFE_SYNTHETIC_RUNTIME ?? "";
 const mirror = process.env.LIFE_SYNTHETIC_MIRROR ?? "";
 if (!directory || !mirror || !/^[a-z0-9-]{1,30}$/u.test(pilotName) || basename(directory) !== pilotName) {
@@ -160,6 +160,8 @@ try {
     NODE_EXTRA_CA_CERTS: cert, DOCUMENT_STORAGE: "legacy",
     LIFE_SYNTHETIC_PROFILE: syntheticProfile, LIFE_SYNTHETIC_IDENTITY_FILE: syntheticIdentity,
     LIFE_SYNTHETIC_PARENT_NETWORK: process.env.LIFE_SYNTHETIC_PARENT_NETWORK,
+    LIFE_SYNTHETIC_PARENT_MOUNT: process.env.LIFE_SYNTHETIC_PARENT_MOUNT,
+    LIFE_SYNTHETIC_PARENT_PID: process.env.LIFE_SYNTHETIC_PARENT_PID,
     LIFE_SYNTHETIC_WEB_TLS_CERT: cert, LIFE_SYNTHETIC_WEB_TLS_KEY: key, DATABASE_URL: owner("life_pilot_data"),
     APP_PASSWORD: state.legacyWeb, SMS_SECRET: state.legacySms, MOBILE_SECRET: state.legacyMobile,
     LIFE_AUTH_V2_PILOT: "1", LIFE_AUTH_V2_LEGACY_UNTIL: new Date(Date.now() + 86_400_000).toISOString(),
@@ -179,7 +181,7 @@ try {
     socketServers.push(server);
     await new Promise<void>((resolve, reject) => {
       server.once("error", reject);
-      server.listen(join(mirror, name + ".sock"), resolve);
+      server.listen(join(mirror, "bridge", name + ".sock"), resolve);
     });
   }
   console.log(`Synthetic pilot: ${appOrigin} · credentials under .staging/isolated-https-pilots/${pilotName}`);
@@ -190,6 +192,8 @@ try {
     }
     process.once("SIGINT", resolve);
     process.once("SIGTERM", resolve);
+    process.stdin.once("end", resolve);
+    process.stdin.resume();
   });
 } finally {
   closing = true;

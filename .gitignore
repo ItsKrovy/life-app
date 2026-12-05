@@ -5,6 +5,14 @@
 keystore.properties
 *.keystore
 *.jks
+*.p12
+*.pfx
+*-key.pem
+*.key
+client_secret*.json
+*.dump
+*.dump.gpg
+*.sql.gpg
 local.properties
 
 # Deps / build

@@ -38,11 +38,13 @@ vault, financial, and sync work. Start them with
 account. Use the fixture SMS commands in `docs/security-v2-review.md` to reproduce
 financial cases. Keep test credentials and private data outside Git.
 
-Run synthetic financial work on Linux or WSL through the pilot's loopback-only
-network namespace. Run `npm --prefix security-v2 run test:isolation` before using
-changed pilot code. The launcher requires an owner-only runtime, independent
+Run synthetic financial work on Linux or WSL with Bubblewrap and Linux user
+namespaces enabled. Run `npm --prefix security-v2 run test:isolation` before using
+changed pilot code. The launcher requires a loopback-only network, separate
+mount and process namespaces, an owner-only runtime, independent
 local data and authority databases, generated credentials, and a source copy
-without dotenv files. It checks the actual PostgreSQL target and verifies HTTPS
+without dotenv files. Keep the checkout, host home directory, provider sockets,
+and credentials outside the sandbox mounts. It checks the actual PostgreSQL target and verifies HTTPS
 pilot identity before an SMS fixture is submitted. Preserve these controls if
 changing how tests, migration rehearsals, or pilot builds run. Normal Web
 development can explicitly use production. Keep synthetic work out of that
@@ -54,3 +56,7 @@ or vault and recovery keys in chat. Investigate production through approved,
 privacy-safe diagnostics such as status codes, event counts and synthetic
 reproduction. Treat real balance encryption, legacy retirement, and production
 authentication deployment as separately approved operations.
+
+Keep automated Vercel deployments disabled for the Security V2 development
+branch. Publish checkpoints to that branch only after verifying its GitHub and
+Vercel triggers and scanning the outgoing commits for credentials and real data.

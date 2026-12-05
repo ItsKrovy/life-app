@@ -7,13 +7,21 @@ cd "$root"
 : "${ANDROID_HOME:?Set ANDROID_HOME to the Android SDK}"
 : "${JAVA_HOME:?Set JAVA_HOME to JDK 21}"
 tools="$ANDROID_HOME/build-tools/35.0.0"
-signing="$root/security-v2/.staging/https-pilots/android-signing"
-dist="$root/security-v2/dist"
+signing="${LIFE_ANDROID_PILOT_SIGNING_DIR:-$root/security-v2/.staging/signing/isolated-pilot}"
+dist="${LIFE_ANDROID_PILOT_DIST:-$root/security-v2/dist}"
 mkdir -p "$signing" "$dist"
 chmod 700 "$signing"
+version=()
+if [[ -n "${LIFE_ANDROID_PILOT_VERSION_CODE:-}" ]]; then
+  version+=("-PversionCode=$LIFE_ANDROID_PILOT_VERSION_CODE")
+fi
+if [[ -n "${LIFE_ANDROID_PILOT_VERSION_NAME:-}" ]]; then
+  version+=("-PversionName=$LIFE_ANDROID_PILOT_VERSION_NAME")
+fi
 
 security-v2/production/build-android-native.sh "$root/mobile/app/build/security-v2-jni"
 bash mobile/gradlew -p mobile --console=plain \
+  "${version[@]}" \
   -PsecurityV2Issuer=https://localhost:8790 -PsecurityV2Hub=https://localhost:8791 \
   -PsecurityV2GoogleClientId=100000000000-fictionalpilot.apps.googleusercontent.com -PsecurityV2IsolatedPackage=true \
   :app:assembleDirectRelease :app:assemblePlayRelease :app:bundlePlayRelease

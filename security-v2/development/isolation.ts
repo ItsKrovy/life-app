@@ -2,7 +2,7 @@ import { lstatSync, readFileSync, readdirSync, readlinkSync } from "node:fs";
 import { networkInterfaces } from "node:os";
 import { isAbsolute } from "node:path";
 
-const systemCredentials = /^(DATABASE_URL|PG(?:HOST|PORT|USER|PASSWORD|DATABASE|SERVICE|OPTIONS|SSL)|DOCUMENT_STORAGE|APP_PASSWORD|SMS_SECRET|MOBILE_SECRET|COORDINATOR_|REPLICA_|STORAGE_NAMESPACE|BLOB_|CLOUDFLARE_|PUSHER_|RESEND_|OPENAI_|OPENROUTER_|TMDB_|CRON_SECRET|X_CRON_SECRET|FINANCE_REPORT|LIFE_AUTH_V2_|LIFE_ISSUER_|AWS_|VERCEL_|NODE_OPTIONS|NODE_EXTRA_CA_CERTS|NODE_TLS_REJECT_UNAUTHORIZED)/u;
+const systemCredentials = /^(DATABASE_URL|PG(?:HOST|PORT|USER|PASSWORD|DATABASE|SERVICE|OPTIONS|SSL)|DOCUMENT_STORAGE|APP_PASSWORD|SMS_SECRET|MOBILE_SECRET|COORDINATOR_|REPLICA_|STORAGE_NAMESPACE|BLOB_|CLOUDFLARE_|PUSHER_|RESEND_|OPENAI_|OPENROUTER_|TMDB_|CRON_SECRET|X_CRON_SECRET|FINANCE_REPORT|LIFE_AUTH_V2_|LIFE_ISSUER_|LIFE_PUSHER_|AWS_|VERCEL_|NODE_OPTIONS|NODE_EXTRA_CA_CERTS|NODE_TLS_REJECT_UNAUTHORIZED)/u;
 const profile = "life-synthetic-isolated-v1";
 const fixtureId = /^[a-f0-9]{64}$/u;
 
@@ -11,8 +11,8 @@ export function rejectInheritedCredentials(env: NodeJS.ProcessEnv) {
   if (conflicting.length) throw new Error("Remove inherited settings before starting the synthetic pilot: " + conflicting.sort().join(", "));
 }
 
-export function namespaceId() {
-  return readlinkSync("/proc/self/ns/net");
+export function namespaceId(kind: "net" | "mnt" | "pid" = "net") {
+  return readlinkSync("/proc/self/ns/" + kind);
 }
 
 export function assertIsolatedNetwork(parentNetwork: string) {
@@ -22,9 +22,13 @@ export function assertIsolatedNetwork(parentNetwork: string) {
   }
 }
 
-export function namespaceCommand(command: string, args: string[]) {
-  return ["/usr/bin/unshare", ["--user", "--map-current-user", "--net", "--keep-caps",
-    "/bin/sh", "-c", '/usr/sbin/ip link set lo up && exec "$@"', "life-synthetic", command, ...args]] as const;
+export function assertSyntheticSandbox(env: NodeJS.ProcessEnv) {
+  assertIsolatedNetwork(env.LIFE_SYNTHETIC_PARENT_NETWORK ?? "");
+  for (const [kind, outside] of [["mnt", env.LIFE_SYNTHETIC_PARENT_MOUNT], ["pid", env.LIFE_SYNTHETIC_PARENT_PID]] as const) {
+    if (!outside || !new RegExp(`^${kind}:\\[\\d+\\]$`, "u").test(outside) || outside === namespaceId(kind)) {
+      throw new Error("The synthetic pilot requires separate filesystem and process namespaces");
+    }
+  }
 }
 
 export function rejectDotenv(directory: string) {
@@ -52,7 +56,7 @@ export function validateSyntheticWeb(env: NodeJS.ProcessEnv, directory = process
   const requested = Object.keys(env).some(key => key.startsWith("LIFE_SYNTHETIC_"));
   if (!requested) return null;
   if (env.LIFE_SYNTHETIC_PROFILE !== profile) throw new Error("Unrecognized synthetic environment");
-  assertIsolatedNetwork(env.LIFE_SYNTHETIC_PARENT_NETWORK ?? "");
+  assertSyntheticSandbox(env);
   rejectDotenv(directory);
   const file = env.LIFE_SYNTHETIC_IDENTITY_FILE ?? "";
   if (!isAbsolute(file)) throw new Error("Synthetic identity file is missing");

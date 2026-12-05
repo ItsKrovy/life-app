@@ -12,8 +12,8 @@
     "test:issuer": "tsc --noEmit && node development/run-synthetic-tests.ts production",
     "test:isolation": "node --test development/isolation.test.ts",
     "pilot": "node development/pilot.ts",
-    "pilot:sms": "node development/fixtures.ts",
-    "pilot:smoke": "node development/smoke.ts"
+    "pilot:sms": "node development/run-pilot-client.ts sms",
+    "pilot:smoke": "node development/run-pilot-client.ts smoke"
   },
   "engines": {
     "node": ">=24"

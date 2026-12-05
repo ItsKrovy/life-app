@@ -1,15 +1,16 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { promisify } from "node:util";
 import {
-  assertIsolatedNetwork, matchesSyntheticRequest, namespaceCommand, namespaceId,
+  assertIsolatedNetwork, matchesSyntheticRequest, namespaceId,
   rejectDotenv, rejectInheritedCredentials, validateSyntheticWeb,
 } from "./isolation.ts";
+import { mirrorSource, sandboxCommand } from "./sandbox.ts";
 
 const execute = promisify(execFile);
 
@@ -48,6 +49,10 @@ test("dotenv variants and a synthetic profile outside the namespace are rejected
       env: { PATH: process.env.PATH, LIFE_SYNTHETIC_PARENT_NETWORK: namespaceId() },
       timeout: 5000,
     }), { stderr: /separate loopback-only network namespace/ });
+    await assert.rejects(execute(process.execPath, ["development/fixtures.ts", "expense", "misconfigured"], {
+      env: { PATH: process.env.PATH },
+      timeout: 5000,
+    }), { stderr: /separate loopback-only network namespace/ });
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
@@ -68,6 +73,7 @@ test("the launcher namespace cannot reach host database, coordinator or Pusher l
     requests.push(request.url ?? "");
     response.end("host");
   });
+  const mirror = await mkdtemp(join(tmpdir(), "life-network-check-"));
   await new Promise<void>((resolve, reject) => {
     host.once("error", reject);
     host.listen(0, "127.0.0.1", resolve);
@@ -89,13 +95,52 @@ test("the launcher namespace cannot reach host database, coordinator or Pusher l
           error => error.cause?.code === "ECONNREFUSED");
       }
     `;
-    const [binary, args] = namespaceCommand(process.execPath, ["--input-type=module", "-e", check, namespaceId(), ...urls]);
-    await execute(binary, args, { env: { PATH: process.env.PATH }, timeout: 8000 });
+    const [binary, args] = sandboxCommand(mirror, ["--input-type=module", "-e", check, namespaceId(), ...urls]);
+    await execute(binary, args, { env: {}, timeout: 8000 });
     assert.deepEqual(requests, []);
     for (const url of urls) assert.equal(await (await fetch(url)).text(), "host");
     assert.deepEqual(requests, endpoints);
   } finally {
+    await rm(mirror, { recursive: true, force: true });
     host.closeAllConnections();
     await new Promise<void>(resolve => host.close(() => resolve()));
+  }
+});
+
+test("synthetic processes cannot read host environment files, home directories or process roots", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "life-filesystem-check-"));
+  try {
+    const checkout = join(directory, "checkout");
+    const hostSecret = join(checkout, ".env");
+    const mirror = join(directory, "mirror");
+    await mkdir(checkout);
+    await writeFile(hostSecret, "fake production credential", { mode: 0o600 });
+    await writeFile(join(checkout, "app.txt"), "synthetic fixture");
+    await symlink(hostSecret, join(checkout, "symlink-to-host"));
+    await mirrorSource(directory, mirror, ["checkout"]);
+    await mirrorSource(".", mirror, ["development/isolation.ts"]);
+    const check = `
+      import assert from "node:assert/strict";
+      import { readFileSync, readlinkSync } from "node:fs";
+      import { assertSyntheticSandbox } from "/work/development/isolation.ts";
+      const [secret, hostPid, hostNetwork, hostMount, hostPidNamespace] = process.argv.slice(1);
+      assert.equal(process.env.FAKE_HOST_CREDENTIAL, undefined);
+      assert.equal(readFileSync("/work/checkout/app.txt", "utf8"), "synthetic fixture");
+      assert.notEqual(readlinkSync("/proc/self/ns/mnt"), hostMount);
+      assert.notEqual(readlinkSync("/proc/self/ns/pid"), hostPidNamespace);
+      assert.doesNotThrow(() => assertSyntheticSandbox({ LIFE_SYNTHETIC_PARENT_NETWORK: hostNetwork,
+        LIFE_SYNTHETIC_PARENT_MOUNT: hostMount, LIFE_SYNTHETIC_PARENT_PID: hostPidNamespace }));
+      assert.throws(() => assertSyntheticSandbox({ LIFE_SYNTHETIC_PARENT_NETWORK: hostNetwork }),
+        /separate filesystem and process namespaces/);
+      for (const path of [secret, "/work/checkout/.env", "/work/checkout/symlink-to-host", "/proc/" + hostPid + "/root" + secret]) {
+        assert.throws(() => readFileSync(path), { code: "ENOENT" });
+      }
+    `;
+    const [binary, args] = sandboxCommand(mirror, ["--input-type=module", "-e", check,
+      hostSecret, String(process.pid), namespaceId(), namespaceId("mnt"), namespaceId("pid")]);
+    await execute(binary, args, { env: { FAKE_HOST_CREDENTIAL: "fake" }, timeout: 8000 });
+    assert.equal(await readFile(hostSecret, "utf8"), "fake production credential");
+  } finally {
+    await rm(directory, { recursive: true, force: true });
   }
 });

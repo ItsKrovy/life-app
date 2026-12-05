@@ -1,12 +1,12 @@
 import { get } from "node:https";
 import { readFile } from "node:fs/promises";
-import { rejectInheritedCredentials } from "./isolation.ts";
+import { assertSyntheticSandbox } from "./isolation.ts";
 
 export const appOrigin = "https://localhost:8791";
 export const issuerOrigin = "https://localhost:8790";
 
 export async function verifiedPilot(name: string) {
-  rejectInheritedCredentials(process.env);
+  assertSyntheticSandbox(process.env);
   if (!/^[a-z0-9-]{1,30}$/u.test(name)) throw new Error("Invalid synthetic pilot name");
   const directory = new URL(`../.staging/isolated-https-pilots/${name}/`, import.meta.url);
   const [credentials, ca] = await Promise.all([
