@@ -4,6 +4,7 @@ import { ready } from "@serenity-kit/opaque";
 import { AuthAuthority } from "../authority/auth.ts";
 import { authorityHandler } from "../authority/http.ts";
 import { GoogleOwnerProof } from "../owner.ts";
+import { startRealtimeRevocations } from "./realtime-revocation.ts";
 import { configuration, connect, httpsOrigin, portalAssets } from "./runtime.ts";
 
 async function privateFile(path: string | undefined) {
@@ -32,12 +33,14 @@ async function main() {
   if (typeof setup !== "string" || !/^[A-Za-z0-9_-]{171}$/u.test(setup)
     || typeof stateKey !== "string" || !/^[0-9a-f]{64}$/u.test(stateKey)) throw new Error("Invalid issuer state");
   const sql = await connect(config);
+  let stopRealtime: (() => Promise<void>) | undefined;
   try {
     const [valid] = await sql`select exists (
       select 1 from life_auth.deployment d cross join life_auth.account a
       where d.singleton and a.singleton and d.id=${config.authority} and a.recovery_digest is not null
     ) as ready`;
     if (!valid?.ready) throw new Error("Authority database identity does not match");
+    stopRealtime = await startRealtimeRevocations(sql);
     const auth = new AuthAuthority(sql, setup, Buffer.from(stateKey, "hex"),
       { audience, proof: new GoogleOwnerProof(audience) }, "production");
     const service = createServer({ cert, key, minVersion: "TLSv1.2", requestTimeout: 10_000, headersTimeout: 10_000 },
@@ -69,7 +72,11 @@ async function main() {
     await new Promise<void>(resolve => service.close(() => resolve()));
     clearInterval(timer);
   } finally {
-    await sql.end({ timeout: 5 });
+    try {
+      await stopRealtime?.();
+    } finally {
+      await sql.end({ timeout: 5 });
+    }
   }
 }
 

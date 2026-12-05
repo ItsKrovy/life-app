@@ -164,6 +164,7 @@ function monitorV2Session() {
           body: "{}", cache: "no-store" });
       });
       if (!renewed.ok) { lock(); return; }
+      window.dispatchEvent(new Event("life-v2-session-renewed"));
       timer = setTimeout(run, 800_000);
     } else if (response.ok) {
       const { expiresAt } = await response.json();

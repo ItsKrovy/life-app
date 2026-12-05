@@ -1,9 +1,14 @@
 import Pusher from "pusher";
+import { withRealtimeRecipients } from "./auth-v2.server";
 import { syntheticEnvironment } from "./synthetic-environment.server";
 import { DOCUMENT_PATHS } from "./storage-protocol";
 
 export const PUBLIC_DOCUMENT_CHANNEL = "spend";
-export const PRIVATE_DOCUMENT_CHANNEL = "private-life-documents";
+export const PRIVATE_DOCUMENT_CHANNEL = "presence-life-documents";
+
+export function realtimeDeviceChannel(principal: string) {
+  return `${PRIVATE_DOCUMENT_CHANNEL}-${principal}`;
+}
 
 export function documentChannel() {
   return process.env.LIFE_PUSHER_PRIVATE === "1" ? PRIVATE_DOCUMENT_CHANNEL : PUBLIC_DOCUMENT_CHANNEL;
@@ -74,12 +79,17 @@ function getClient(): Pusher | null {
     secret: pusherSecret(),
     cluster: pusherCluster(),
     useTLS: true,
+    timeout: 5000,
   });
   return client;
 }
 
-export function signDocumentSubscription(socketId: string) {
-  return getClient()?.authorizeChannel(socketId, PRIVATE_DOCUMENT_CHANNEL) ?? null;
+export function signDocumentSubscription(socketId: string, channel: string) {
+  return getClient()?.authorizeChannel(socketId, channel) ?? null;
+}
+
+export function signRealtimeUser(socketId: string, principal: string) {
+  return getClient()?.authenticateUser(socketId, { id: principal }) ?? null;
 }
 
 export async function triggerPusher(
@@ -92,6 +102,13 @@ export async function triggerPusher(
   }
   const pusher = getClient();
   if (!pusher) return false;
+  if (channel === PRIVATE_DOCUMENT_CHANNEL) {
+    return withRealtimeRecipients(async principals => {
+      for (let start = 0; start < principals.length; start += 100) {
+        await pusher.trigger(principals.slice(start, start + 100).map(realtimeDeviceChannel), event, payload);
+      }
+    });
+  }
   await pusher.trigger(channel, event, payload);
   return true;
 }

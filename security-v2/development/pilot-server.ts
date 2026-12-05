@@ -134,6 +134,8 @@ try {
         }
         await tx.unsafe(`grant usage on schema life_auth to life_pilot_verifier;
           grant execute on function life_auth.check_app_session(uuid,bytea,boolean) to life_pilot_verifier;
+          grant execute on function life_auth.authorize_realtime_session(uuid,bytea,boolean) to life_pilot_verifier;
+          grant execute on function life_auth.realtime_recipients(uuid) to life_pilot_verifier;
           grant execute on function life_auth.revoke_app_web_session(uuid,bytea,bytea) to life_pilot_verifier;
           grant execute on function life_auth.check_sms_machine(uuid,bytea) to life_pilot_verifier`);
       });

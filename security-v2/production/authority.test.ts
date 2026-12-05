@@ -18,6 +18,7 @@ import { GoogleOwnerProof } from "../owner.ts";
 import { startLogin, startRegistration } from "../pake-client.ts";
 import { decodeBase64Url, deriveAccountKeys, generateSecretKey } from "../vault.ts";
 import { portalAssets } from "./runtime.ts";
+import { deliverRealtimeRevocation } from "./realtime-revocation.ts";
 
 test("HTTPS issuer protects enrollment, device grants, refresh families, recovery and realm separation", { timeout: 45_000 }, async () => {
   await ready;
@@ -127,10 +128,38 @@ test("HTTPS issuer protects enrollment, device grants, refresh families, recover
     await expect(native("tauri", "login/finish", { ...tauriProof, deviceGrant: tauriGrant }), 401);
     await expect(native("windows", "me", undefined, tauri.access), 401);
     await expect(native("tauri", "me", undefined, tauri.access), 200);
+    const realtimePrincipal = async (access: string, realm = authority, nativeClient = true) => {
+      const digest = createHash("sha256").update(access).digest();
+      const [row] = await sql`select * from life_auth.authorize_realtime_session(${realm}, ${digest}, ${nativeClient})`;
+      return row.principal as string | null;
+    };
+    assert.equal(await realtimePrincipal(tauri.access, randomUUID()), null);
+    assert.equal(await realtimePrincipal(tauri.access, authority, false), null);
+    const tauriPrincipal = await realtimePrincipal(tauri.access);
+    assert.ok(tauriPrincipal);
+    const realtimeRecipients = async () => (await sql`select principal from life_auth.realtime_recipients(${authority})`)
+      .flatMap(row => row.principal ? [row.principal] : []);
+    assert.deepEqual(await realtimeRecipients(), [tauriPrincipal]);
     const renewed = await expect(native("tauri", "session/refresh", { refresh: tauri.refresh }), 200);
     await expect(native("tauri", "me", undefined, tauri.access), 401);
+    assert.equal(await realtimePrincipal(renewed.access), tauriPrincipal);
     await expect(native("tauri", "session/refresh", { refresh: tauri.refresh }), 401);
     await expect(native("tauri", "me", undefined, renewed.access), 401);
+    assert.equal(await realtimePrincipal(renewed.access), null);
+    assert.deepEqual(await realtimeRecipients(), []);
+    const failed: string[] = [];
+    assert.equal(await deliverRealtimeRevocation(sql, async device => {
+      failed.push(device);
+      throw new Error("provider unavailable");
+    }), true);
+    assert.deepEqual(failed, [tauriPrincipal]);
+    const [pendingDisconnect] = await sql`select attempts from life_auth.realtime_disconnect where device = ${tauriPrincipal}`;
+    assert.equal(pendingDisconnect.attempts, 1);
+    await sql`update life_auth.realtime_disconnect set retry_at = clock_timestamp() where device = ${tauriPrincipal}`;
+    const disconnected: string[] = [];
+    assert.equal(await deliverRealtimeRevocation(sql, async device => { disconnected.push(device); }), true);
+    assert.deepEqual(disconnected, [tauriPrincipal]);
+    assert.equal(await deliverRealtimeRevocation(sql, async () => assert.fail("duplicate disconnection")), false);
 
     async function googleProof(subject: string, pairingCode?: string, status = 200) {
       const { nonce } = await expect(native("android", "google/start", pairingCode ? { pairingCode } : {}), 200);
@@ -154,8 +183,12 @@ test("HTTPS issuer protects enrollment, device grants, refresh families, recover
     android = await expect(native("android", "google/renew", {
       refresh: android.refresh, grant: (await googleProof("owner-a")).grant,
     }), 200);
+    const androidPrincipal = await realtimePrincipal(android.access);
+    assert.ok(androidPrincipal);
     const staleGoogleGrant = (await googleProof("owner-a")).grant;
     await expect(web("owner/revoke", { subject: "owner-a" }), 200);
+    assert.equal(await realtimePrincipal(android.access), null);
+    assert.equal(await deliverRealtimeRevocation(sql, async device => { assert.equal(device, androidPrincipal); }), true);
     await expect(native("android", "me", undefined, android.access), 401);
     await expect(native("android", "session/refresh", { refresh: android.refresh }), 401);
     await googleProof("owner-a", undefined, 403);

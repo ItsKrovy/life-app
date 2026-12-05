@@ -85,6 +85,8 @@ test("verifier enforces the deployment identity, caller role, expiry and durable
     await sql.unsafe(`create role fictional_verifier login password '${password}';
       grant usage on schema life_auth to fictional_verifier;
       grant execute on function life_auth.check_app_session(uuid,bytea,boolean) to fictional_verifier;
+      grant execute on function life_auth.authorize_realtime_session(uuid,bytea,boolean) to fictional_verifier;
+      grant execute on function life_auth.realtime_recipients(uuid) to fictional_verifier;
       grant execute on function life_auth.revoke_app_web_session(uuid,bytea,bytea) to fictional_verifier`);
     verifier = postgres({ host: "127.0.0.1", port: address.port, user: "fictional_verifier", password, database: "postgres" });
     const config = { authority: randomUUID(), sql: verifier };
@@ -105,6 +107,16 @@ test("verifier enforces the deployment identity, caller role, expiry and durable
     assert.equal(await verifyV2Access(androidToken, "native", config), "allowed");
     assert.equal(await verifyV2Access(webToken, "web", { ...config, authority: randomUUID() }), "unavailable");
     await assert.rejects(verifier`select * from life_auth.session`, { code: "42501" });
+    await assert.rejects(verifier`select * from life_auth.realtime_disconnect`, { code: "42501" });
+    const webDigest = createHash("sha256").update(webToken).digest();
+    const [wrongRealtimeAudience] = await verifier`select * from life_auth.authorize_realtime_session(
+      ${config.authority}, ${webDigest}, true)`;
+    assert.equal(wrongRealtimeAudience.principal, null);
+    const [realtimeIdentity] = await verifier`select * from life_auth.authorize_realtime_session(
+      ${config.authority}, ${webDigest}, false)`;
+    assert.equal(realtimeIdentity.principal, device);
+    const [realtimeRecipient] = await verifier`select * from life_auth.realtime_recipients(${config.authority})`;
+    assert.equal(realtimeRecipient.principal, device);
     const [revoked] = await verifier`select life_auth.revoke_app_web_session(
       ${config.authority}, ${createHash("sha256").update(androidToken).digest()}, null) as authority`;
     assert.equal(revoked.authority, true);
@@ -115,6 +127,10 @@ test("verifier enforces the deployment identity, caller role, expiry and durable
       ${config.authority}, ${createHash("sha256").update(webToken).digest()}, null)`;
     const [deleted] = await sql`select not exists(select 1 from life_auth.session where device=${device}) as revoked`;
     assert.ok(deleted.revoked);
+    const [recipientAfterLogout] = await verifier`select * from life_auth.realtime_recipients(${config.authority})`;
+    assert.equal(recipientAfterLogout.principal, null);
+    const [job] = await sql`select device from life_auth.realtime_disconnect where device=${device}`;
+    assert.equal(job.device, device);
     await sql`delete from life_auth.owner where subject='fictional-owner'`;
     assert.equal(await verifyV2Access(androidToken, "native", config), "denied");
   } finally {

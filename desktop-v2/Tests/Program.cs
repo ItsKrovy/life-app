@@ -600,7 +600,7 @@ sealed class FixtureApi : ILifeApi
 {
     private readonly Channel<TaskCompletionSource<Snapshot>> reads = Channel.CreateUnbounded<TaskCompletionSource<Snapshot>>();
     public int Reads { get; private set; }
-    public Task<string> AuthorizeRealtimeAsync(LifeConnection connection, string channel, string socketId, CancellationToken token)
+    public Task<RealtimeSignature> AuthorizeRealtimeAsync(LifeConnection connection, string? channel, string socketId, CancellationToken token)
         => throw new InvalidOperationException("Fixture realtime does not use HTTP authorization.");
     public Task<Snapshot> SnapshotAsync(LifeConnection connection, CancellationToken cancellationToken)
     {
@@ -620,7 +620,7 @@ sealed class FixtureApi : ILifeApi
 sealed class FixtureRealtime : IRealtime
 {
     private Action<RealtimeMessage>? callback;
-    public Task RunAsync(Uri endpoint, string documentChannel, Func<string, CancellationToken, Task<string>> authorize,
+    public Task RunAsync(Uri endpoint, string documentChannel, Func<string?, string, CancellationToken, Task<RealtimeSignature>> authorize,
         Action<RealtimeMessage> notify, CancellationToken cancellationToken)
     {
         callback = notify;

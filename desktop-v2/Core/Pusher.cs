@@ -1,22 +1,24 @@
 using System.IO;
 using System.Net.WebSockets;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Life.Core;
 
 public interface IRealtime
 {
-    Task RunAsync(Uri endpoint, string documentChannel, Func<string, CancellationToken, Task<string>> authorize,
+    Task RunAsync(Uri endpoint, string documentChannel, Func<string?, string, CancellationToken, Task<RealtimeSignature>> authorize,
         Action<RealtimeMessage> notify, CancellationToken cancellationToken);
 }
 
 public enum RealtimeState { Unavailable, Connecting, Subscribed, Reconnecting }
+public sealed record RealtimeSignature(string? Auth, [property: JsonPropertyName("user_data")] string? UserData);
 public sealed record RealtimeMessage(RealtimeState? State = null, DocumentChange? Document = null, ExpenseEvent? Expense = null,
     bool UpdatesSubscribed = false, string? ReleaseVersion = null);
 
 public sealed class Pusher : IRealtime
 {
-    public async Task RunAsync(Uri endpoint, string documentChannel, Func<string, CancellationToken, Task<string>> authorize,
+    public async Task RunAsync(Uri endpoint, string documentChannel, Func<string?, string, CancellationToken, Task<RealtimeSignature>> authorize,
         Action<RealtimeMessage> notify, CancellationToken cancellationToken)
     {
         var attempts = 0;
@@ -41,7 +43,7 @@ public sealed class Pusher : IRealtime
         }
     }
 
-    private static async Task ListenAsync(Uri endpoint, string documentChannel, Func<string, CancellationToken, Task<string>> authorize,
+    private static async Task ListenAsync(Uri endpoint, string documentChannel, Func<string?, string, CancellationToken, Task<RealtimeSignature>> authorize,
         Action<RealtimeMessage> notify, CancellationToken cancellationToken)
     {
         using var socket = new ClientWebSocket();
@@ -53,6 +55,8 @@ public sealed class Pusher : IRealtime
         bool subscribed = false;
         bool updatesSubscribed = false;
         bool requested = false;
+        string? signedSocket = null;
+        var eventChannel = documentChannel;
         var bytes = new byte[4096];
         using var frame = new MemoryStream();
         while (socket.State == WebSocketState.Open)
@@ -77,24 +81,34 @@ public sealed class Pusher : IRealtime
                 if (name == "pusher:connection_established" && !requested)
                 {
                     await SendAsync(socket, "pusher:subscribe", new { channel = "desktop-updates" }, token);
-                    if (documentChannel == "private-life-documents")
+                    if (documentChannel == "presence-life-documents")
                     {
                         if (!envelope.TryGetProperty("data", out var connected) || connected.ValueKind != JsonValueKind.String)
                             throw new IOException("Pusher omitted the socket ID.");
                         using var info = JsonDocument.Parse(connected.GetString()!);
-                        var socketId = ReadString(info.RootElement, "socket_id") ?? throw new IOException("Invalid Pusher socket ID.");
-                        var auth = await authorize(socketId, token);
-                        await SendAsync(socket, "pusher:subscribe", new { channel = documentChannel, auth }, token);
+                        signedSocket = ReadString(info.RootElement, "socket_id") ?? throw new IOException("Invalid Pusher socket ID.");
+                        var signature = await authorize(null, signedSocket, token);
+                        using var user = JsonDocument.Parse(signature.UserData ?? "null");
+                        if (!Guid.TryParseExact(ReadString(user.RootElement, "id"), "D", out var principal))
+                            throw new IOException("Pusher omitted the authenticated device.");
+                        eventChannel = $"{documentChannel}-{principal:D}";
+                        await SendAsync(socket, "pusher:signin", new { auth = signature.Auth, user_data = signature.UserData }, token);
                     }
                     else
                         await SendAsync(socket, "pusher:subscribe", new { channel = documentChannel }, token);
                     requested = true;
                 }
+                else if (name == "pusher:signin_success" && signedSocket is { } socketId)
+                {
+                    signedSocket = null;
+                    var signature = await authorize(eventChannel, socketId, token);
+                    await SendAsync(socket, "pusher:subscribe", new { channel = eventChannel, auth = signature.Auth }, token);
+                }
                 else if (name == "pusher:ping")
                     await SendAsync(socket, "pusher:pong", new { }, token);
                 else if (name == "pusher:error")
                     throw new IOException("Pusher reported a connection error.");
-                else if (channel == documentChannel && requested)
+                else if (channel == eventChannel && requested)
                 {
                     if (name == "pusher_internal:subscription_succeeded" && !subscribed)
                     {

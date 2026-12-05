@@ -8,7 +8,7 @@ namespace Life.Core;
 public interface ILifeApi
 {
     Task<Snapshot> SnapshotAsync(LifeConnection connection, CancellationToken cancellationToken);
-    Task<string> AuthorizeRealtimeAsync(LifeConnection connection, string channel, string socketId, CancellationToken token);
+    Task<RealtimeSignature> AuthorizeRealtimeAsync(LifeConnection connection, string? channel, string socketId, CancellationToken token);
 }
 
 public sealed class LifeApi : ILifeApi, IDisposable
@@ -38,18 +38,19 @@ public sealed class LifeApi : ILifeApi, IDisposable
         }
     }
 
-    public async Task<string> AuthorizeRealtimeAsync(LifeConnection connection, string channel, string socketId, CancellationToken token)
+    public async Task<RealtimeSignature> AuthorizeRealtimeAsync(LifeConnection connection, string? channel, string socketId, CancellationToken token)
     {
         using var response = await SendAsync(connection, "/api/realtime/authorize",
-            new { channel_name = channel, socket_id = socketId }, token, timeout: TimeSpan.FromSeconds(12));
+            channel is null ? (object)new { socket_id = socketId } : new { channel_name = channel, socket_id = socketId },
+            token, timeout: TimeSpan.FromSeconds(12));
         if (!response.IsSuccessStatusCode)
             throw new LifeApiException("Realtime subscription was declined.");
         var signature = await response.Content.ReadFromJsonAsync<RealtimeSignature>(LifeJson.Options, token);
-        return signature?.Auth is { Length: > 0 and <= 160 } value
-            ? value : throw new LifeApiException("Realtime authorization was missing.");
+        if (signature?.Auth is not { Length: > 0 and <= 160 } ||
+            (channel is null && signature.UserData is not { Length: > 0 and <= 128 }))
+            throw new LifeApiException("Realtime authorization was missing.");
+        return signature;
     }
-
-    private sealed record RealtimeSignature(string? Auth);
 
     public async Task<HeaterDocument> HeaterAsync(LifeConnection connection, HeaterWrite? write, CancellationToken token)
     {

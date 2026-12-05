@@ -174,21 +174,19 @@ enum SocketEvent {
 
 const SUBSCRIBED_STATUS: &str = "Шууд";
 
-async fn private_subscription(
+async fn authorize_socket(
     config: &WorkerConfig,
-    channel: &str,
-    established: &Value,
+    socket_id: &str,
+    channel: Option<&str>,
 ) -> Option<Value> {
-    let data = event_data(established)?;
-    let socket_id = data["socket_id"].as_str()?;
     let client = reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())
         .timeout(Duration::from_secs(12))
         .build()
         .ok()?;
-    let pending = client
-        .post(format!("{}/api/realtime/authorize", config.preferences.server))
-        .json(&json!({ "channel_name": channel, "socket_id": socket_id }));
+    let mut body = json!({ "socket_id": socket_id });
+    if let Some(channel) = channel { body["channel_name"] = json!(channel); }
+    let pending = client.post(format!("{}/api/realtime/authorize", config.preferences.server)).json(&body);
     let request = security::authorize(config, pending).await.ok()?;
     let response = request.send().await.ok()?;
     if !response.status().is_success() {
@@ -196,7 +194,13 @@ async fn private_subscription(
     }
     let data = response.json::<Value>().await.ok()?;
     let auth = data["auth"].as_str().filter(|value| !value.is_empty() && value.len() <= 160)?;
-    Some(json!({ "channel": channel, "auth": auth }))
+    match channel {
+        Some(channel) => Some(json!({ "channel": channel, "auth": auth })),
+        None => {
+            let user = data["user_data"].as_str().filter(|value| !value.is_empty() && value.len() <= 128)?;
+            Some(json!({ "auth": auth, "user_data": user }))
+        }
+    }
 }
 
 async fn socket_loop(url: String, channel: String, config: WorkerConfig, sender: mpsc::Sender<SocketEvent>) {
@@ -206,6 +210,8 @@ async fn socket_loop(url: String, channel: String, config: WorkerConfig, sender:
         let connected = tokio::time::timeout(Duration::from_secs(20), connect_async(&url)).await;
         if let Ok(Ok((mut socket, _))) = connected {
             let mut subscribed = false;
+            let mut signing_socket = None;
+            let mut event_channel = channel.clone();
             let mut keepalive = tokio::time::interval(Duration::from_secs(30));
             keepalive.set_missed_tick_behavior(MissedTickBehavior::Skip);
             let mut last_message = Instant::now();
@@ -225,15 +231,23 @@ async fn socket_loop(url: String, channel: String, config: WorkerConfig, sender:
                                 let Ok(payload) = serde_json::from_str::<Value>(&text) else { continue; };
                                 match payload["event"].as_str().unwrap_or_default() {
                                     "pusher:connection_established" => {
-                                        let data = if channel == "private-life-documents" {
-                                            let Some(data) = private_subscription(&config, &channel, &payload).await else { break; };
-                                            data
-                                        } else {
-                                            json!({ "channel": channel })
-                                        };
+                                        let (event, data) = if channel == "presence-life-documents" {
+                                            let Some(id) = event_data(&payload).and_then(|data| data["socket_id"].as_str().map(str::to_owned)) else { break; };
+                                            let Some(data) = authorize_socket(&config, &id, None).await else { break; };
+                                            let Some(user) = data["user_data"].as_str().and_then(|raw| serde_json::from_str::<Value>(raw).ok()) else { break; };
+                                            let Some(principal) = user["id"].as_str().filter(|value| value.len() == 36 && value.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-')) else { break; };
+                                            event_channel = format!("{channel}-{principal}");
+                                            signing_socket = Some(id);
+                                            ("pusher:signin", data)
+                                        } else { ("pusher:subscribe", json!({ "channel": channel })) };
+                                        if socket.send(Message::Text(json!({"event":event,"data":data}).to_string().into())).await.is_err() { break; }
+                                    }
+                                    "pusher:signin_success" => {
+                                        let Some(id) = signing_socket.take() else { continue; };
+                                        let Some(data) = authorize_socket(&config, &id, Some(&event_channel)).await else { break; };
                                         if socket.send(Message::Text(json!({"event":"pusher:subscribe","data":data}).to_string().into())).await.is_err() { break; }
                                     }
-                                    "pusher_internal:subscription_succeeded" if payload["channel"] == channel => {
+                                    "pusher_internal:subscription_succeeded" if payload["channel"] == event_channel => {
                                         subscribed = true;
                                         delay = 1;
                                         if sender.send(SocketEvent::Status(SUBSCRIBED_STATUS)).await.is_err() { return; }
@@ -242,7 +256,7 @@ async fn socket_loop(url: String, channel: String, config: WorkerConfig, sender:
                                         if socket.send(Message::Text(json!({"event":"pusher:pong","data":{}}).to_string().into())).await.is_err() { break; }
                                     }
                                     "pusher:error" => break,
-                                    _ if subscribed && payload["channel"] == channel => {
+                                    _ if subscribed && payload["channel"] == event_channel => {
                                         if sender.send(SocketEvent::Payload(payload)).await.is_err() { return; }
                                     }
                                     _ => (),

@@ -298,8 +298,8 @@ public sealed class SyncSession : IDisposable
     {
         try
         {
-            await realtime.RunAsync(wanted, channel, (socketId, deadline) =>
-                api.AuthorizeRealtimeAsync(connection, channel, socketId, deadline), message =>
+            await realtime.RunAsync(wanted, channel, (requestedChannel, socketId, deadline) =>
+                api.AuthorizeRealtimeAsync(connection, requestedChannel, socketId, deadline), message =>
             {
                 if (!disposed && !token.IsCancellationRequested)
                     OnRealtime(message);

@@ -89,6 +89,37 @@ export function authorizeWebRequest(request: Request, options?: { requireProtect
   });
 }
 
+export async function authorizeRealtimePrincipal(request: Request, browser: boolean) {
+  const access = browser
+    ? readAuthCookie(request, V2_ACCESS_COOKIE)
+    : request.headers.get("authorization")?.match(/^Bearer ([A-Za-z0-9_-]{43})$/u)?.[1];
+  if (!authPilotEnabled() || !access || !token.test(access) || (!browser && request.headers.has("sec-fetch-site"))) {
+    return "denied";
+  }
+  const config = configuration();
+  if (!config) return "unavailable";
+  try {
+    const [row] = await config.sql<{ authority: boolean; principal: string | null }[]>`
+      select * from life_auth.authorize_realtime_session(${config.authority}, ${digest(access)}, ${!browser})`;
+    return row?.authority ? row.principal ?? "denied" : "unavailable";
+  } catch {
+    return "unavailable";
+  }
+}
+
+export async function withRealtimeRecipients(publish: (principals: string[]) => Promise<void>) {
+  const config = configuration();
+  if (!config) return false;
+  return config.sql.begin(async tx => {
+    const rows = await tx<{ authority: boolean; principal: string | null }[]>`
+      select * from life_auth.realtime_recipients(${config.authority})`;
+    if (!rows[0]?.authority) return false;
+    // Keep the grants locked through provider delivery so a completed revocation excludes that device.
+    await publish(rows.flatMap(row => row.principal ? [row.principal] : []));
+    return true;
+  });
+}
+
 export function hasDeviceAuthorization(request: Request) {
   return request.headers.has("x-mobile-secret") || (authPilotEnabled() && request.headers.has("authorization"));
 }
