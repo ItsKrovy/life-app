@@ -176,7 +176,7 @@ jobs:
         if: steps.restore.outcome != 'success'
         run: |
           ndk_version=30.0.16248370
-          sdkmanager --channel=3 "ndk;$ndk_version"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --channel=3 "ndk;$ndk_version"
           ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$ndk_version" \
             bash security-v2/production/build-android-native.sh mobile/app/build/security-v2-jni
       - name: Sign, test, and verify Android artifact
@@ -404,7 +404,7 @@ jobs:
 
   report:
     needs: [plan, publish-direct, announce-direct, publish-play-internal, announce-play, verify-play-signing]
-    if: always() && !cancelled()
+    if: always() && !cancelled() && inputs.acceptance_code == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     env:
