@@ -1,5 +1,7 @@
 # Independent Security V2 review handoff
 
+This document records deferred commercialization work. The [personal v3.0.0 release checklist](life-v3.0.0-release-plan.md) governs the current release.
+
 ## Scope and evidence
 
 Review the exact candidate commit and record its SHA on every acceptance result. This handoff includes the revocable realtime checkpoint at `99cf788` and the subsequent integration evidence. Production received the separately approved Web hotfix at `5c070dc`. Stage A requires a separate authorization to deploy production authentication. Stage B legacy retirement and Stage C real balance encryption each require their own authorization. [Integration evidence and owner enrollment](security-v2-final-integration.md)

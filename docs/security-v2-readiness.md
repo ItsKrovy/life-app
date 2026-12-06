@@ -2,9 +2,9 @@
 
 ## Production decision
 
-The [integration checkpoint](security-v2-final-integration.md) records the latest OAuth, signed-client and synthetic results. MacroDroid acceptance is deferred by the owner. The [release approval rehearsal](security-v2-release-approval.md) is the GitHub Free path.
+The [integration checkpoint](security-v2-final-integration.md) records the latest signed-client and synthetic results. Follow the [personal release checklist](life-v3.0.0-release-plan.md) for v3.0.0. The enterprise release rehearsal below records deferred work.
 
-**NO-GO for Stage A and stable v3.0.0.** The production repair, development isolation, Windows session persistence and isolated signed-update acceptance passed. Production authentication still requires independently enforced release approval, real OAuth on both Android distribution paths, native signed-client private realtime revocation and independent review. The Web private realtime lifecycle passed against the separate Pusher application. Stage B legacy retirement and Stage C balance encryption each require separate owner approval. [Independent review package](security-v2-independent-review.md) · [Enrollment and platform guide](security-v2-review.md) · [Cutover, rollback and restore runbook](security-v2-cutover.md)
+The historical evidence below predates the personal release decision and the completed Hyper-V pilot. Real Google and private sync acceptance on Android, a fresh verified recovery point, and the owner cutover approval remain open.
 
 ## Incident and backups
 

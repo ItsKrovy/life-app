@@ -1,5 +1,7 @@
 # Production release approval on GitHub Free
 
+This document records deferred commercialization work. The [personal v3.0.0 release checklist](life-v3.0.0-release-plan.md) governs the current release.
+
 The private repository can keep GitHub Free. GitHub Actions can build and test candidates, and the owner can authorize exact production releases from a separately controlled workstation. GitHub Free provides neither private-repository environment reviewers nor private-repository artifact attestations. A workflow input, status check, or repository secret cannot serve as the independent approval. Keep the present publishing setup until the owner approves the cutover below. [Deployment environments](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments) · [Artifact attestations](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations)
 
 ## Isolated implementation

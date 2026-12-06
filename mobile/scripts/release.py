@@ -171,9 +171,15 @@ def allocate(run, tags, current, reservations, play_code, play_name, manual, att
 
 
 def plan(directory, run):
+    require_live_inventory = os.getenv("REQUIRE_LIVE_INVENTORY") == "true"
+    live_play_code = configured_code("PLAY_INVENTORY_CODE")
+    if require_live_inventory and not live_play_code:
+        raise ValueError("A live Google Play inventory is required for the coordinated release")
     try:
         current, _, _ = current_release(directory)
     except (KeyError, subprocess.CalledProcessError):
+        if require_live_inventory:
+            raise
         print("Private R2 inventory unavailable; reading the public release manifest.")
         current = public_release()
     play_name = os.environ.get("PLAY_INVENTORY_NAME", "")
@@ -182,7 +188,7 @@ def plan(directory, run):
     tags = subprocess.check_output(["git", "tag", "--list", "android-v*"], text=True).splitlines()
     action, release = allocate(
         run, tags, current, git_reservations(),
-        max(configured_code("ANDROID_PLAY_LAST_VERSION_CODE"), configured_code("PLAY_INVENTORY_CODE")),
+        max(configured_code("ANDROID_PLAY_LAST_VERSION_CODE"), live_play_code),
         play_name, os.getenv("MANUAL_VERSION_NAME", ""), int(os.environ["GITHUB_RUN_ATTEMPT"]),
     )
     name, code = release["versionName"], release["versionCode"]

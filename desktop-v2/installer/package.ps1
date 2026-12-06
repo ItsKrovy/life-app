@@ -59,6 +59,7 @@ try {
         '--outputDir', $releases, '--channel', $channel, '--runtime', 'win-x64',
         '--packTitle', $title, '--mainExe', 'Life.exe', '--icon', (Join-Path $desktop 'Life.ico'),
         '--instLocation', 'PerUser', '--shortcuts', 'StartMenuRoot', '--delta', 'None', '--noPortable')
+    if ($SecurityV2NativeLibrary) { $pack += @('--framework', 'vcredist144-x64') }
     if ($SignParameters) { $pack += @('--signParams', $SignParameters) }
     if ($Vpk -and $Vpk.EndsWith(".dll", [StringComparison]::OrdinalIgnoreCase)) {
         dotnet $Vpk @pack
