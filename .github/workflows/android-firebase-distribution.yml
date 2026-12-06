@@ -188,6 +188,7 @@ jobs:
           SECURITY_ISSUER: ${{ needs.acceptance.result == 'success' && inputs.acceptance_issuer || vars.LIFE_SECURITY_ISSUER }}
           SECURITY_HUB: ${{ needs.acceptance.result == 'success' && inputs.acceptance_hub || vars.LIFE_SECURITY_HUB }}
           SECURITY_GOOGLE_CLIENT_ID: ${{ needs.acceptance.result == 'success' && '901930088876-dvofee643pb2th03f5jgsi5kont3m5np.apps.googleusercontent.com' || vars.LIFE_SECURITY_GOOGLE_CLIENT_ID }}
+          SECURITY_ACCEPTANCE: ${{ needs.acceptance.result == 'success' && 'true' || 'false' }}
           PLAY_UPLOAD_CERT_SHA256: ${{ vars.ANDROID_PLAY_UPLOAD_CERT_SHA256 }}
           SIGNING_KEYSTORE: ${{ secrets[(matrix.flavor == 'direct' || vars.ANDROID_PLAY_USE_DIRECT_SIGNING == 'true') && 'ANDROID_KEYSTORE_BASE64' || 'ANDROID_PLAY_KEYSTORE_BASE64'] }}
           SIGNING_STORE_PASSWORD: ${{ secrets[(matrix.flavor == 'direct' || vars.ANDROID_PLAY_USE_DIRECT_SIGNING == 'true') && 'ANDROID_STORE_PASSWORD' || 'ANDROID_PLAY_STORE_PASSWORD'] }}
@@ -227,7 +228,7 @@ jobs:
           read -r -a tasks <<< "$BUILD_TASKS"
           ./gradlew "${tasks[@]}" -PversionCode="$VERSION_CODE" -PversionName="$VERSION_NAME" \
             -PsecurityV2Issuer="$SECURITY_ISSUER" -PsecurityV2Hub="$SECURITY_HUB" \
-            -PsecurityV2GoogleClientId="$SECURITY_GOOGLE_CLIENT_ID"
+            -PsecurityV2GoogleClientId="$SECURITY_GOOGLE_CLIENT_ID" -PsecurityV2Acceptance="$SECURITY_ACCEPTANCE"
           mkdir -p release-artifact
           if [[ "$FLAVOR" == direct ]]; then
             apk=app/build/outputs/apk/direct/release/app-direct-release.apk

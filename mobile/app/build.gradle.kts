@@ -14,6 +14,7 @@ fun readSigningProperties(path: String): Properties? =
     }
 
 val isolatedPilot = providers.gradleProperty("securityV2IsolatedPackage").orNull == "true"
+val acceptanceBuild = providers.gradleProperty("securityV2Acceptance").orNull == "true"
 val directSigning = if (isolatedPilot) null else readSigningProperties("keystore.properties")
 val playSigning = if (isolatedPilot) null else readSigningProperties(
     providers.gradleProperty("playSigningProperties").orElse("play-keystore.properties").get(),
@@ -25,6 +26,7 @@ val issuer = providers.gradleProperty("securityV2Issuer").orElse("").get()
 val securityHub = providers.gradleProperty("securityV2Hub").orElse("").get()
 val securityGoogleId = providers.gradleProperty("securityV2GoogleClientId").orElse("").get()
 val securityV2 = listOf(issuer, securityHub, securityGoogleId).any { it.isNotEmpty() }
+require(!acceptanceBuild || securityV2) { "Android acceptance requires a Security V2 issuer and hub." }
 if (isolatedPilot) {
     require(issuer == "https://localhost:8790" && securityHub == "https://localhost:8791" &&
         securityGoogleId == "100000000000-fictionalpilot.apps.googleusercontent.com") {
@@ -60,7 +62,7 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
         buildConfigField("boolean", "SECURITY_V2", securityV2.toString())
-        buildConfigField("boolean", "SECURITY_V2_ISOLATED", isolatedPilot.toString())
+        buildConfigField("boolean", "SECURITY_V2_ISOLATED", (isolatedPilot || acceptanceBuild).toString())
         buildConfigField("String", "SECURITY_V2_ISSUER", "\"$issuer\"")
         buildConfigField("String", "SECURITY_V2_HUB", "\"$securityHub\"")
         buildConfigField("String", "SECURITY_V2_GOOGLE_ID", "\"$securityGoogleId\"")
