@@ -52,6 +52,9 @@ internal fun SecurityGate(activity: ComponentActivity, session: SecuritySession,
                     }
                     is SecurityState.Locked -> {
                         Text(state.message)
+                        if (state.googleAccountDenied) {
+                            Text("Life түгжээтэй байна. Зөвшөөрөгдсөн Google хаяг байхгүй бол аппыг устгана уу.")
+                        }
                         OutlinedTextField(pairing, { if (it.length <= 43) pairing = it },
                             label = { Text("Google холбох код (анхны бүртгэлд)") }, singleLine = true,
                             visualTransformation = PasswordVisualTransformation())
@@ -60,7 +63,9 @@ internal fun SecurityGate(activity: ComponentActivity, session: SecuritySession,
                             pairing = ""
                             scope.launch { session.verifyGoogle(activity, code) }
                         }) { Text("Google хаяг сонгох") }
-                        TextButton(onClick = { scope.launch { session.resume() } }) { Text("Дахин шалгах") }
+                        if (!state.googleAccountDenied) {
+                            TextButton(onClick = { scope.launch { session.resume() } }) { Text("Дахин шалгах") }
+                        }
                         TextButton(onClick = { scope.launch { session.signOut() } }) { Text("Төхөөрөмжийн сессээс гарах") }
                         TextButton(onClick = {
                             activity.startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:${activity.packageName}")))

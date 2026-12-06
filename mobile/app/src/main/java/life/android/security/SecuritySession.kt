@@ -66,7 +66,7 @@ private class AndroidAuthority {
 
 internal sealed interface SecurityState {
     data object Checking : SecurityState
-    data class Locked(val message: String) : SecurityState
+    data class Locked(val message: String, val googleAccountDenied: Boolean = false) : SecurityState
     data object GoogleVerified : SecurityState
     data class Active(val expiresAt: Long) : SecurityState
 }
@@ -91,16 +91,19 @@ internal class SecuritySession(
     private var accountSalt: String? = null
     private var renewGoogle = false
 
-    private fun lock(message: String) {
+    private fun lock(message: String, googleAccountDenied: Boolean = false) {
         current = null
         ownerProof = null
         accountSalt = null
         changed(null)
-        mutable.value = SecurityState.Locked(message)
+        mutable.value = SecurityState.Locked(message, googleAccountDenied)
     }
 
     suspend fun resume() = operations.withLock {
-        if (mutable.value is SecurityState.GoogleVerified) return@withLock
+        val state = mutable.value
+        if (state is SecurityState.GoogleVerified || (state is SecurityState.Locked && state.googleAccountDenied)) {
+            return@withLock
+        }
         try {
             val access = current?.access
             if (access != null) {
@@ -161,7 +164,7 @@ internal class SecuritySession(
             lock("Google баталгаажуулалтыг дахин эхлүүлнэ үү.")
             throw cancelled
         } catch (error: Exception) {
-            lock(message(error))
+            lock(message(error), googleAccountDenied = error is AuthorityFailure && error.code == "google_account_not_enrolled")
         }
     }
 
