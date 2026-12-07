@@ -41,7 +41,7 @@ class LifeRepository(
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val onCredentialsCleared: () -> Unit = {},
     private val onCredentialsSaved: () -> Unit = {},
-    private val onAuthorizationExpired: () -> Unit = {},
+    private val onAuthorizationExpired: (String?) -> Unit = {},
     private val onDocumentRefresh: suspend (Set<String>?) -> Unit = {},
     private val onRelease: (Int?) -> Unit = {},
 ) {
@@ -78,13 +78,13 @@ class LifeRepository(
         authorize = { channel, socket ->
             val credential = secrets.mobileCredential()
             if (credential == null) {
-                onAuthorizationExpired()
+                onAuthorizationExpired(null)
                 throw IllegalStateException("Device authorization is unavailable")
             }
             try {
                 api.authorizeRealtime(prefs.baseUrl, credential.secret, channel, socket)
             } catch (error: RealtimeAuthorizationFailure) {
-                if (error.status == 401) onAuthorizationExpired()
+                if (error.status == 401) onAuthorizationExpired(credential.secret)
                 throw error
             }
         },
@@ -318,7 +318,7 @@ class LifeRepository(
             is ApiResult.HttpError -> {
                 if (result.unauthorized) {
                     if (life.android.BuildConfig.SECURITY_V2) {
-                        onAuthorizationExpired()
+                        onAuthorizationExpired(secret)
                         return false
                     }
                     onCredentialsCleared()

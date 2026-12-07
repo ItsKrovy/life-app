@@ -58,8 +58,8 @@ class MainActivity : ComponentActivity() {
                 if (active == null) SecurityGate(this, container.security, state)
                 else {
                     LaunchedEffect(active.expiresAt) {
-                        delay((active.expiresAt - SystemClock.elapsedRealtime() + 250).coerceAtLeast(250))
-                        container.security.resume()
+                        delay((active.expiresAt - SystemClock.elapsedRealtime()).coerceAtLeast(0))
+                        checkSession()
                     }
                     LifeRoot(vm)
                 }

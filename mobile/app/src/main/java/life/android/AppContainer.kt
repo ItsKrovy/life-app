@@ -58,7 +58,7 @@ class AppContainer(context: Context) {
             desktop.clear()
         },
         onCredentialsSaved = quickCommands::credentialsSaved,
-        onAuthorizationExpired = { securityScope.launch { security.resume() } },
+        onAuthorizationExpired = { access -> securityScope.launch { security.resume(access) } },
         onRelease = updates::onRelease,
         onDocumentRefresh = { paths ->
             coroutineScope {
