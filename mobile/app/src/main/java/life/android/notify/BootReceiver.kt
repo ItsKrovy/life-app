@@ -19,9 +19,11 @@ class BootReceiver : BroadcastReceiver() {
             container.steamReminders.reconcile(snapshot?.steamWishlist)
             container.electricityReminders.reconcile(snapshot?.electricity)
         }
-        // Start while still handling the broadcast — delaying loses the FGS exemption.
-        if (action in setOf(Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED) && container.prefs.keepListening && container.secrets.hasSecret()) {
-            ListenService.start(app)
+        if (action == Intent.ACTION_BOOT_COMPLETED || action == Intent.ACTION_MY_PACKAGE_REPLACED) {
+            // Start during the broadcast while the foreground-service exemption applies.
+            if (container.prefs.keepListening && (container.secrets.hasSecret() || container.canRestoreSession())) {
+                ListenService.start(app)
+            }
         }
     }
 }

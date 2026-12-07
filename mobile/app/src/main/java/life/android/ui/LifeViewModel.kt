@@ -73,6 +73,7 @@ class LifeViewModel(private val container: AppContainer) : ViewModel() {
     internal val configurationRevision = _configurationRevision.asStateFlow()
     private val _smsCredential = MutableStateFlow(CredentialStatus.Unchecked)
     internal val smsCredential = _smsCredential.asStateFlow()
+    internal val heldSms = container.smsOutbox.held
     private val _authError = MutableStateFlow<String?>(null)
     internal val authError = _authError.asStateFlow()
     private var smsCheck: Job? = null
@@ -128,6 +129,7 @@ class LifeViewModel(private val container: AppContainer) : ViewModel() {
     internal fun verifySms() {
         if (BuildConfig.SECURITY_V2) {
             _smsCredential.value = if (container.secrets.hasSecret()) CredentialStatus.Valid else CredentialStatus.Unchecked
+            if (prefs.smsSubmitEnabled) container.recoverSms()
             return
         }
         smsCheck?.cancel()

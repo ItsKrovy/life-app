@@ -151,6 +151,28 @@ class SmsSubmitterTest {
     }
 
     @Test
+    fun backgroundDeviceRelayRequiresAnAcknowledgement() {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody("<html></html>"))
+            server.enqueue(MockResponse().setResponseCode(503))
+            server.enqueue(MockResponse().setBody("""{"ok":true,"duplicate":true}"""))
+            val relay = SmsSubmitter(server.deviceClient())
+            val baseUrl = server.deviceOrigin()
+            val payload = SmsPayload("4336", "4336", "fictional debit", "2026-09-08T00:00:00Z")
+
+            assertTrue(relay.relayAsDevice(baseUrl, fixtureDeviceCredential, payload) is SmsSubmitter.Result.Network)
+            assertEquals(503, (relay.relayAsDevice(baseUrl, fixtureDeviceCredential, payload) as SmsSubmitter.Result.Rejected).code)
+            assertEquals(SmsSubmitter.Result.Accepted(true, null), relay.relayAsDevice(baseUrl, fixtureDeviceCredential, payload))
+            repeat(3) {
+                val request = server.takeRequest()
+                assertEquals("/api/kotlin?module=sms-relay", request.path)
+                request.assertDeviceAuthorization()
+                assertNull(request.getHeader("x-sms-secret"))
+            }
+        }
+    }
+
+    @Test
     fun rejectsUnauthorized() {
         val server = MockWebServer()
         server.enqueue(

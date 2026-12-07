@@ -7,126 +7,168 @@ import android.os.Build
 import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.work.BackoffPolicy
+import androidx.work.Constraints
 import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
+import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import life.android.LifeApp
+import life.android.AppContainer
 import life.android.BuildConfig
-import life.android.data.LifeJson
-import life.android.data.SmsPayload
+import life.android.LifeApp
+import life.android.data.MobileCredential
 import life.android.data.SmsSubmitter
+import life.android.security.SecurityState
 import life.android.sms.SmsSenderFilter
-import life.android.sms.SmsMatch
-import java.io.File
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.TimeoutException
 
 class SmsRelayWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
-        val name = inputData.getString(FILE) ?: return@withContext Result.failure()
-        if (!name.matches(Regex("sms-[a-zA-Z0-9-]+\\.json"))) return@withContext Result.failure()
-        val file = File(outbox(applicationContext), name)
-        val container = (applicationContext as? LifeApp)?.container ?: return@withContext Result.failure()
-        val baseUrl = inputData.getString(BASE_URL)
-        val account = container.secrets.mobileCredential()
-        val session = inputData.getString(SESSION)
-        if (BuildConfig.SECURITY_V2 && account == null && container.prefs.smsSubmitEnabled && baseUrl == container.prefs.baseUrl) {
-            return@withContext Result.retry()
-        }
-        // Recheck consent at execution time; queued work may run after sign-out
-        // or a server change. Never persist credentials with the job.
-        if (!container.prefs.smsSubmitEnabled || baseUrl != container.prefs.baseUrl ||
-            ContextCompat.checkSelfPermission(applicationContext, Manifest.permission.RECEIVE_SMS) !=
-            PackageManager.PERMISSION_GRANTED || account == null || (session != null && session != account.sessionId)
-        ) {
-            file.delete()
-            return@withContext Result.success()
-        }
-        val payload = try {
-            LifeJson.decodeFromString(SmsPayload.serializer(), file.readText())
+        val container = (applicationContext as LifeApp).container
+        try {
+            val id = inputData.getString(ID) ?: migrate(container) ?: return@withContext Result.success()
+            if (!SmsOutbox.validId(id)) return@withContext Result.failure()
+            deliver(container, id)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (_: Exception) {
-            Log.e("SmsRelayWorker", "Could not read queued SMS")
-            file.delete()
-            return@withContext Result.failure()
+            Log.w("SmsRelayWorker", "SMS outbox is temporarily unavailable")
+            Result.retry()
         }
-        val secret = if (BuildConfig.SECURITY_V2) account.secret else container.secrets.getSmsSecret()
-        if (secret == null) {
-            file.delete()
-            return@withContext Result.success()
+    }
+
+    private fun migrate(container: AppContainer): String? {
+        val name = inputData.getString("sms_file") ?: return null
+        val baseUrl = inputData.getString("base_url") ?: return null
+        val device = inputData.getString("credential_session") ?: return null
+        return container.smsOutbox.migrate(name, baseUrl, device, container.prefs.smsCaptureId)
+    }
+
+    private suspend fun deliver(container: AppContainer, id: String): Result {
+        val entry = container.smsOutbox.read(id) ?: return Result.success()
+        val prefs = container.prefs
+        if (entry.captureId != prefs.smsCaptureId || entry.baseUrl != prefs.baseUrl) {
+            container.smsOutbox.hold(id)
+            return Result.success()
         }
-        // Apply the current list to retries and work queued by older versions too.
-        if (!SmsSenderFilter.isAllowed(payload.sender, container.prefs.smsAllowedSenders) ||
-            !SmsMatch.isRelayMessage(payload.message) || account.sessionId != container.secrets.mobileCredential()?.sessionId
-        ) {
-            file.delete()
-            return@withContext Result.success()
+        if (!prefs.smsSubmitEnabled || ContextCompat.checkSelfPermission(applicationContext, Manifest.permission.RECEIVE_SMS)
+            != PackageManager.PERMISSION_GRANTED
+        ) return Result.success()
+        if (!SmsSenderFilter.isAllowed(entry.payload.sender, prefs.smsAllowedSenders)) {
+            container.smsOutbox.hold(id)
+            return Result.success()
         }
-        val result = if (BuildConfig.SECURITY_V2) container.smsSubmitter.relayAsDevice(baseUrl!!, secret, payload)
-        else container.smsSubmitter.submit(baseUrl!!, secret, payload)
-        val retry = when (result) {
-            is SmsSubmitter.Result.Accepted -> false
-            is SmsSubmitter.Result.Network -> true
-            is SmsSubmitter.Result.Rejected -> result.code == 429 || result.code >= 500
+
+        val account = if (BuildConfig.SECURITY_V2) credential(container) else container.secrets.mobileCredential()
+        if (account == null) {
+            // Keep the SMS in the outbox through issuer failures and while genuine sign-in
+            // is required. A usable session also wakes the local outbox on restoration.
+            return if (BuildConfig.SECURITY_V2 && container.security.state.value is SecurityState.Locked) {
+                Result.success()
+            } else {
+                Result.retry()
+            }
         }
-        if (BuildConfig.SECURITY_V2 && result is SmsSubmitter.Result.Rejected && result.code == 401) {
-            withContext(Dispatchers.Main.immediate) { container.security.resume() }
-            if (container.secrets.mobileCredential()?.sessionId == account.sessionId) return@withContext Result.retry()
+        if ((entry.device != null && entry.device != account.sessionId) || entry.captureId != prefs.smsCaptureId) {
+            container.smsOutbox.hold(id)
+            return Result.success()
         }
-        if (retry && runAttemptCount < 3) return@withContext Result.retry()
-        file.delete()
-        if (result is SmsSubmitter.Result.Accepted) {
-            if (baseUrl == container.prefs.baseUrl && (BuildConfig.SECURITY_V2 || secret == container.secrets.getSmsSecret()) &&
-                account.sessionId == container.secrets.mobileCredential()?.sessionId
-            ) container.prefs.lastSmsSubmission = System.currentTimeMillis()
-            Result.success()
+        if (!prefs.smsSubmitEnabled || prefs.baseUrl != entry.baseUrl ||
+            container.secrets.mobileCredential()?.sessionId != account.sessionId
+        ) return Result.retry()
+        val result = if (BuildConfig.SECURITY_V2) {
+            container.smsSubmitter.relayAsDevice(entry.baseUrl, account.secret, entry.payload)
         } else {
-            Log.w("SmsRelayWorker", "SMS relay failed after ${runAttemptCount + 1} attempt(s)")
-            Result.failure()
+            val secret = container.secrets.getSmsSecret() ?: return Result.success()
+            container.smsSubmitter.submit(entry.baseUrl, secret, entry.payload)
+        }
+        return when (result) {
+            is SmsSubmitter.Result.Accepted -> {
+                container.smsOutbox.remove(id)
+                if (entry.captureId == prefs.smsCaptureId) prefs.lastSmsSubmission = System.currentTimeMillis()
+                Result.success()
+            }
+            is SmsSubmitter.Result.Network -> Result.retry()
+            is SmsSubmitter.Result.Rejected -> when (result.code) {
+                400, 422 -> {
+                    container.smsOutbox.hold(id)
+                    Log.w("SmsRelayWorker", "SMS retained after validation rejection")
+                    Result.success()
+                }
+                401 -> {
+                    if (BuildConfig.SECURITY_V2) withContext(Dispatchers.Main.immediate) {
+                        container.maintainSession(rejectedAccess = account.secret)
+                    }
+                    if (BuildConfig.SECURITY_V2 && container.security.state.value is SecurityState.Locked) {
+                        Result.success()
+                    } else {
+                        Result.retry()
+                    }
+                }
+                else -> Result.retry()
+            }
+        }
+    }
+
+    private suspend fun credential(container: AppContainer): MobileCredential? {
+        container.secrets.mobileCredential()?.let { return it }
+        return withContext(Dispatchers.Main.immediate) {
+            container.maintainSession()
+            container.secrets.mobileCredential()
         }
     }
 
     companion object {
-        private const val FILE = "sms_file"
-        private const val BASE_URL = "base_url"
-        private const val SESSION = "credential_session"
+        private const val ID = "id"
 
-        private fun outbox(context: Context) = File(context.noBackupFilesDir, "sms-outbox")
-
-        // Called on an IO thread. Store the body privately in a file because
-        // multipart SMS can exceed WorkManager's 10 KB input-data limit.
-        fun enqueue(context: Context, baseUrl: String, session: String, payload: SmsPayload) {
-            val directory = outbox(context)
-            check(directory.isDirectory || directory.mkdirs()) { "SMS гадаад хайрцаг үүсгэж чадаагүй" }
-            val file = File.createTempFile("sms-", ".json", directory)
-            try {
-                file.writeText(LifeJson.encodeToString(SmsPayload.serializer(), payload))
-                val request = OneTimeWorkRequestBuilder<SmsRelayWorker>()
-                    .setInputData(workDataOf(FILE to file.name, BASE_URL to baseUrl, SESSION to session))
+        internal fun schedule(context: Context, id: String, immediate: Boolean = false) =
+            WorkManager.getInstance(context).enqueueUniqueWork(
+                "life.sms.$id", ExistingWorkPolicy.KEEP,
+                OneTimeWorkRequestBuilder<SmsRelayWorker>()
+                    .setInputData(workDataOf(ID to id))
+                    .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                    .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 10, TimeUnit.SECONDS)
                     .apply {
-                        // Earlier Android versions emulate expedited jobs with
-                        // a foreground service. Use ordinary work there so SMS
-                        // relay does not need to start another foreground service.
-                        if (Build.VERSION.SDK_INT >= 31) {
+                        if (immediate && Build.VERSION.SDK_INT >= 31) {
                             setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
                         }
-                    }
-                    .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 10, TimeUnit.SECONDS)
-                    .build()
-                try {
-                    WorkManager.getInstance(context).enqueue(request).result.get(5, TimeUnit.SECONDS)
-                } catch (_: TimeoutException) {
-                    // Enqueue continues independently. Keep its file and release
-                    // the broadcast instead of waiting past its time budget.
-                    Log.w("SmsRelayWorker", "SMS queue persistence is taking longer than expected")
-                }
-            } catch (e: Exception) {
-                file.delete()
-                throw e
+                    }.build(),
+            )
+    }
+}
+
+// Only looks for local files. It covers a process death between encrypting a message and the
+// WorkManager transaction, including when the app is never opened after the broadcast.
+class SmsOutboxRecoveryWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        recover((applicationContext as LifeApp).container)
+        Result.success()
+    }
+
+    companion object {
+        internal fun install(context: Context) {
+            WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+                "life.sms.recover", ExistingPeriodicWorkPolicy.KEEP,
+                PeriodicWorkRequestBuilder<SmsOutboxRecoveryWorker>(15, TimeUnit.MINUTES).build(),
+            )
+        }
+
+        internal fun recover(container: AppContainer) {
+            try {
+                container.smsOutbox.updateHeldCount()
+                if (!container.prefs.smsSubmitEnabled) return
+                if (BuildConfig.SECURITY_V2 && container.security.state.value is SecurityState.Locked) return
+                container.smsOutbox.pendingIds().forEach { SmsRelayWorker.schedule(container.app, it) }
+            } catch (_: Exception) {
+                Log.w("SmsRelayWorker", "Could not resume the local SMS outbox")
             }
         }
     }

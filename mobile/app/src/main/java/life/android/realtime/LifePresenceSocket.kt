@@ -40,6 +40,12 @@ internal class LifePresenceSocket(
         main.postDelayed({ if (!listener.ready) end(socket) }, 25_000)
     }
 
+    @Synchronized fun retryOnNetworkAvailable() {
+        if (stopped || current != null) return
+        main.removeCallbacks(reconnect)
+        start()
+    }
+
     @Synchronized fun stop() {
         stopped = true
         main.removeCallbacks(reconnect)

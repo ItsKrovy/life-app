@@ -112,6 +112,26 @@ class PrefsStore(context: Context) {
             prefs.edit().putBoolean(DARK, value).apply()
         }
 
+    internal val smsCaptureId: String
+        @Synchronized get() {
+            prefs.getString("sms_capture", null)?.let { return it }
+            val id = java.util.UUID.randomUUID().toString()
+            check(prefs.edit().putString("sms_capture", id).commit())
+            return id
+        }
+
+    internal var smsEnrollment: String?
+        get() = prefs.getString("sms_enrollment", null)
+        @Synchronized set(value) {
+            check(prefs.edit().putString("sms_enrollment", value).commit())
+        }
+
+    @Synchronized
+    internal fun endSmsEnrollment() {
+        check(prefs.edit().putBoolean(SMS_SUBMIT, false).remove("sms_enrollment")
+            .putString("sms_capture", java.util.UUID.randomUUID().toString()).commit())
+    }
+
     var smsSubmitEnabled: Boolean
         get() = prefs.getBoolean(SMS_SUBMIT, false)
         set(value) {

@@ -16,20 +16,20 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import life.android.ui.LifeRoot
 import life.android.ui.LifeViewModel
 import life.android.security.SecurityGate
+import life.android.security.SecuritySession
 import life.android.security.SecurityState
 
 class MainActivity : ComponentActivity() {
     private val container get() = (application as LifeApp).container
     private val updates get() = container.updates
     private val network = object : ConnectivityManager.NetworkCallback() {
-        override fun onAvailable(network: Network) { checkSession() }
-        override fun onLost(network: Network) { checkSession() }
+        override fun onAvailable(network: Network) { container.networkAvailable() }
     }
     private val vm: LifeViewModel by viewModels {
         object : ViewModelProvider.Factory {
@@ -47,8 +47,19 @@ class MainActivity : ComponentActivity() {
         handleIntent(intent)
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                if (BuildConfig.SECURITY_V2) container.security.resume()
+                if (BuildConfig.SECURITY_V2) {
+                    container.security.restore()
+                    checkSession()
+                }
                 if (!BuildConfig.SECURITY_V2 || container.security.state.value is SecurityState.Active) vm.onResume()
+                if (BuildConfig.SECURITY_V2) {
+                    container.security.state.collectLatest { state ->
+                        if (state is SecurityState.Active) {
+                            delay(SecuritySession.renewalDelay(state.expiresAt, SystemClock.elapsedRealtime()))
+                            checkSession()
+                        }
+                    }
+                }
             }
         }
         setContent {
@@ -56,19 +67,13 @@ class MainActivity : ComponentActivity() {
                 val state by container.security.state.collectAsStateWithLifecycle()
                 val active = state as? SecurityState.Active
                 if (active == null) SecurityGate(this, container.security, state)
-                else {
-                    LaunchedEffect(active.expiresAt) {
-                        delay((active.expiresAt - SystemClock.elapsedRealtime()).coerceAtLeast(0))
-                        checkSession()
-                    }
-                    LifeRoot(vm)
-                }
+                else LifeRoot(vm)
             } else LifeRoot(vm)
         }
     }
 
     private fun checkSession() {
-        lifecycleScope.launch { container.security.resume() }
+        container.checkSession()
     }
 
     override fun onNewIntent(intent: android.content.Intent) {

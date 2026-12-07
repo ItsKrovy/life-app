@@ -5,10 +5,14 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
 import androidx.work.WorkManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import life.android.data.LifeApi
@@ -20,16 +24,24 @@ import life.android.data.SmsSubmitter
 import life.android.data.liveOrNull
 import life.android.data.snapshotOrNull
 import life.android.notify.ExpenseNotifier
+import life.android.notify.ListenService
 import life.android.quickcommand.QuickCommandRepository
 import life.android.security.SecuritySession
+import life.android.security.SecurityState
 import life.android.security.VerifiedDevice
+import life.android.work.SecurityMaintenanceWorker
+import life.android.work.SmsOutbox
+import life.android.work.SmsOutboxRecoveryWorker
 
 class AppContainer(context: Context) {
     val app = context.applicationContext
     val updates = life.android.update.AppUpdates(app)
     val secrets = SecretStore(app)
     private val securityScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    internal val security by lazy { SecuritySession(app, ::applySecuritySession) }
+    private var expires: Job? = null
+    private var sessionCheck: Job? = null
+    internal val security by lazy { SecuritySession(app, ::applySecuritySession, ::endEnrollment) }
+    internal val smsOutbox = SmsOutbox(app)
     val prefs = PrefsStore(app)
     val cache = SnapshotCache(app)
     val desktop = life.android.desktop.DesktopRepository(secrets, prefs)
@@ -58,7 +70,7 @@ class AppContainer(context: Context) {
             desktop.clear()
         },
         onCredentialsSaved = quickCommands::credentialsSaved,
-        onAuthorizationExpired = { access -> securityScope.launch { security.resume(access) } },
+        onAuthorizationExpired = { access -> checkSession(access) },
         onRelease = updates::onRelease,
         onDocumentRefresh = { paths ->
             coroutineScope {
@@ -73,26 +85,89 @@ class AppContainer(context: Context) {
     fun onCreate() {
         if (!BuildConfig.SECURITY_V2) prefs.initializeOnboarding(secrets.hasSecret(), life.android.sms.SmsInbox(app).hasReadPermission())
         retireFastingReminders()
+        if (prefs.smsSubmitEnabled) recoverSms()
         if (!BuildConfig.SECURITY_V2) {
             repository.start()
             quickCommands.start()
         }
     }
 
+    internal fun canRestoreSession(): Boolean = BuildConfig.SECURITY_V2 && security.hasRefresh()
+
+    internal fun networkAvailable() {
+        checkSession()
+        repository.reconnectRealtime()
+    }
+
+    internal fun checkSession(rejectedAccess: String? = null) {
+        if (!BuildConfig.SECURITY_V2) return
+        securityScope.launch {
+            if (rejectedAccess != null) {
+                maintainSession(rejectedAccess = rejectedAccess)
+            } else {
+                if (sessionCheck?.isActive == true) return@launch
+                sessionCheck = launch {
+                    if (!maintainSession()) SecurityMaintenanceWorker.enqueue(app)
+                }
+            }
+        }
+    }
+
+    internal suspend fun maintainSession(background: Boolean = false, rejectedAccess: String? = null): Boolean {
+        if (background && (!security.hasRefresh() || (!prefs.keepListening && !prefs.smsSubmitEnabled))) return true
+        security.resume(rejectedAccess)
+        when (val state = security.state.value) {
+            is SecurityState.Locked -> {
+                ListenService.stop(app)
+                return true
+            }
+            is SecurityState.Active -> {
+                if (!security.issuerAvailable) return false
+                if (prefs.keepListening) SecurityMaintenanceWorker.enqueue(app, state.expiresAt)
+                return true
+            }
+            SecurityState.GoogleVerified -> return true
+            else -> return false
+        }
+    }
+
+    internal fun recoverSms() {
+        if (!prefs.smsSubmitEnabled) return
+        SmsOutboxRecoveryWorker.install(app)
+        securityScope.launch(Dispatchers.IO) { SmsOutboxRecoveryWorker.recover(this@AppContainer) }
+    }
+
     private fun applySecuritySession(device: VerifiedDevice?) {
         val previous = secrets.verifiedDevice(device)
+        expires?.cancel()
         if (device == null) {
             if (previous != null) {
                 quickCommands.credentialsCleared(preservePending = true)
                 desktop.clear()
-                repository.lockSecuritySession()
+                repository.lockSecuritySession(stopListening = false)
             }
-        } else if (previous?.id != device.id) {
+            return
+        }
+        if (previous?.id != device.id) {
+            if (prefs.smsEnrollment != device.id) prefs.smsEnrollment = device.id
             prefs.initializeOnboarding(existingCredentials = true, life.android.sms.SmsInbox(app).hasReadPermission())
             repository.start()
             repository.onResume()
             quickCommands.credentialsSaved()
+            recoverSms()
         }
+        if (prefs.keepListening) SecurityMaintenanceWorker.enqueue(app, device.expiresAt)
+        expires = securityScope.launch {
+            delay((device.expiresAt - SystemClock.elapsedRealtime()).coerceAtLeast(0L))
+            security.expire(device.access)
+            checkSession()
+        }
+    }
+
+    private fun endEnrollment() {
+        prefs.endSmsEnrollment()
+        cache.clear()
+        ListenService.stop(app)
     }
 
     private fun retireFastingReminders() {
