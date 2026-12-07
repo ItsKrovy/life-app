@@ -279,7 +279,8 @@ async fn socket_loop(
                                     }
                                     "pusher:error" => break,
                                     _ if subscribed && payload["channel"] == event_channel => {
-                                        if sender.send(SocketEvent::Payload(payload)).await.is_err() { return; }
+                                        let delivery = sender.send(SocketEvent::Payload(payload)).await;
+                                        if delivery.is_err() { return; }
                                     }
                                     _ => (),
                                 }
