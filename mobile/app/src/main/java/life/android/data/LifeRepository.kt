@@ -125,11 +125,11 @@ class LifeRepository(
         bootJob = scope.launch { boot() }
     }
 
-    fun lockSecuritySession() {
+    fun lockSecuritySession(stopListening: Boolean = true) {
         bootJob?.cancel()
         documentSync.cancel()
         pusher.disconnect()
-        ListenService.stop(appContext)
+        if (stopListening) ListenService.stop(appContext)
         billReminders.cancel()
         steamReminders.cancel()
         electricityReminders.cancel()
@@ -244,6 +244,10 @@ class LifeRepository(
             // Share one recovery pass with a simultaneous Pusher re-subscription.
             documentSync.reconnect()
         }
+    }
+
+    fun reconnectRealtime() {
+        if (secrets.hasSecret()) pusher.retryOnNetworkAvailable()
     }
 
     fun ensureRealtime() {

@@ -14,8 +14,10 @@ import javax.crypto.spec.GCMParameterSpec
 class AndroidRefreshStore(context: Context, namespace: String, legacyStaging: Boolean = false) {
     private val alias = if (legacyStaging) "life-security-staging-refresh-v1" else "$namespace/refresh/v1"
     private val storage = AtomicFile(File(context.noBackupFilesDir, if (legacyStaging) "refresh-v1" else "$namespace-refresh-v1"))
-    private val keys = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+    private val keys by lazy { KeyStore.getInstance("AndroidKeyStore").apply { load(null) } }
     private val aad = "$namespace/refresh/v1".toByteArray(Charsets.US_ASCII)
+
+    fun exists(): Boolean = storage.baseFile.isFile
 
     fun read(): String? {
         val encrypted = try { storage.readFully() } catch (_: java.io.FileNotFoundException) { return null }

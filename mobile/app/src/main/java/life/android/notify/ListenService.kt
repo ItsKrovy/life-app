@@ -10,6 +10,8 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.ConnectivityManager
+import android.net.Network
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
@@ -24,16 +26,31 @@ import life.android.data.snapshotOrNull
 class ListenService : Service() {
     private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main)
 
+    private val container get() = (application as LifeApp).container
+    private val connectivity get() = getSystemService(ConnectivityManager::class.java)
+    private val network = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) { container.networkAvailable() }
+    }
+
     override fun onCreate() {
         super.onCreate()
+        if (BuildConfig.SECURITY_V2) {
+            connectivity.registerDefaultNetworkCallback(network)
+            scope.launch {
+                container.security.state.collect {
+                    if (it is life.android.security.SecurityState.Locked) stopSelf()
+                    else if (active.value && !container.secrets.hasSecret()) {
+                        ServiceCompat.startForeground(this@ListenService, ExpenseNotifier.LISTEN_ID,
+                            fallbackNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+                    }
+                }
+            }
+        }
         scope.launch {
             while (true) {
                 kotlinx.coroutines.delay(15_000)
                 val container = (application as? LifeApp)?.container ?: continue
-                if (BuildConfig.SECURITY_V2 && !container.secrets.hasSecret()) {
-                    stopSelf()
-                    break
-                }
+                if (BuildConfig.SECURITY_V2 && !container.secrets.hasSecret()) continue
                 val state = container.repository.state.value
                 state.snapshotOrNull()?.let { container.notifier.updateListen(it, state.liveOrNull()) }
             }
@@ -41,6 +58,7 @@ class ListenService : Service() {
     }
 
     override fun onDestroy() {
+        if (BuildConfig.SECURITY_V2) connectivity.unregisterNetworkCallback(network)
         active.value = false
         scope.cancel()
         super.onDestroy()
@@ -69,11 +87,14 @@ class ListenService : Service() {
             notification,
             ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
         )
-        if (!authorized || app == null || !app.container.prefs.keepListening || !app.container.notifier.canPost()) {
+        if (app == null || (!authorized && !app.container.canRestoreSession()) ||
+            !app.container.prefs.keepListening || !app.container.notifier.canPost()
+        ) {
             stopSelf()
             return START_NOT_STICKY
         }
         active.value = true
+        app.container.checkSession()
         app.container.repository.ensureRealtime()
         return START_STICKY
     }

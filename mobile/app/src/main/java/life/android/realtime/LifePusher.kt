@@ -147,6 +147,10 @@ class LifePusher(
         }
     }
 
+    fun retryOnNetworkAvailable() {
+        currentPresence.get()?.retryOnNetworkAvailable()
+    }
+
     @Synchronized
     fun disconnect() {
         currentPresence.getAndSet(null)?.stop()

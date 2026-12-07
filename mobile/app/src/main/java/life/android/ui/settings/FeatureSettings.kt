@@ -81,10 +81,12 @@ internal fun SmsSettings(vm: LifeViewModel, state: LifeState) {
     var senders by rememberSaveable(savedSenders) { mutableStateOf(savedSenders) }
     var secret by remember { mutableStateOf("") }
     val status = relayStatus(vm, state)
+    val heldSms by vm.heldSms.collectAsStateWithLifecycle()
     LifeCard {
         Eyebrow("Банкны SMS")
         Muted("Зөвшөөрсөн илгээгчдийн дэмжигдсэн гүйлгээ болон цахилгааны SMS-ийг таны сервер рүү дамжуулна. Зөвшөөрсөн банкны SMS-ээр вебээс үлдэгдэл шинэчилж болно.")
         ToggleRow("Шинэ SMS дамжуулах", status.label, enabled, vm::setSmsSubmit)
+        if (heldSms > 0) Muted("Дамжуулаагүй SMS · $heldSms. Эдгээр SMS төхөөрөмж дээр шифрлэгдсэн хэвээр байна.")
         ToggleRow("Вебээс үлдэгдэл шинэчлэх",
             if (!balance) "Унтраалттай" else if (!access.readSms) "SMS унших зөвшөөрөл дутуу"
             else "Веб хүсэлт ирэхэд дэмжигдсэн банкны SMS-ийг уншина.",

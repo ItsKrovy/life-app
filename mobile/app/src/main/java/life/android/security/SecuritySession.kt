@@ -3,6 +3,7 @@ package life.android.security
 import android.app.Activity
 import android.content.Context
 import android.os.SystemClock
+import android.provider.Settings
 import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
@@ -15,12 +16,15 @@ import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
 import life.android.BuildConfig
+import life.android.data.LifeJson
 import life.security.AndroidRefreshStore
 import life.securitylab.Vault
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -30,6 +34,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONException
 import org.json.JSONObject
+import java.io.File
 import java.io.IOException
 import java.time.Instant
 import java.util.concurrent.TimeUnit
@@ -45,7 +50,7 @@ internal class AuthorityFailure(val status: Int, val code: String) : Exception(c
 internal class AuthorityNetworkFailure(cause: IOException) : Exception(cause)
 
 internal fun Exception.isIssuerOutage(): Boolean = when (this) {
-    is AuthorityFailure -> status in 500..599
+    is AuthorityFailure -> status in 500..599 || status == 429
     is AuthorityNetworkFailure -> true
     else -> false
 }
@@ -95,11 +100,16 @@ internal sealed interface SecurityState {
     data class Active(val expiresAt: Long) : SecurityState
 }
 
+@Serializable
 internal data class VerifiedDevice(val id: String, val access: String, val expiresAt: Long)
 
+@Serializable
+private data class SavedAccess(val boot: Int, val device: VerifiedDevice)
+
 internal class SecuritySession(
-    context: Context,
+    private val context: Context,
     private val changed: (VerifiedDevice?) -> Unit,
+    private val endEnrollment: () -> Unit,
 ) {
     private val storage by lazy {
         val scope = BuildConfig.SECURITY_V2_ISSUER.toHttpUrl().host + "-" + BuildConfig.SECURITY_V2_ISSUER.toHttpUrl().port
@@ -107,7 +117,14 @@ internal class SecuritySession(
     }
     private val google by lazy { CredentialManager.create(context.applicationContext) }
     private val api = AndroidAuthority()
+    private val accessFiles by lazy { DeviceFiles(context, "session-access") }
+    private val accessFile = File(context.noBackupFilesDir, "session-access")
+    private val bootCount get() = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
     private val operations = Mutex()
+    private var restored = false
+    private var lastConfirmed = 0L
+    var issuerAvailable = true
+        private set
     private val mutable = MutableStateFlow<SecurityState>(SecurityState.Checking)
     val state = mutable.asStateFlow()
     private var current: VerifiedDevice? = null
@@ -127,48 +144,100 @@ internal class SecuritySession(
         mutable.value = SecurityState.Locked(message, googleAccountDenied)
     }
 
+    private fun publish(device: VerifiedDevice) {
+        current = device
+        changed(device)
+        mutable.value = SecurityState.Active(device.expiresAt)
+    }
+
+    fun hasRefresh(): Boolean = storage.exists()
+
+    suspend fun restore() = operations.withLock { restoreAccess() }
+
+    private suspend fun restoreAccess() {
+        if (restored) return
+        val saved = withContext(Dispatchers.IO) {
+            runCatching {
+                accessFiles.read(accessFile)?.let { LifeJson.decodeFromString(SavedAccess.serializer(), it) }
+            }.getOrNull()
+        }
+        restored = true
+        val boot = bootCount
+        if (boot >= 0 && saved?.boot == boot && saved.device.expiresAt > SystemClock.elapsedRealtime()) {
+            publish(saved.device)
+        }
+    }
+
+    private suspend fun forgetAccess() {
+        withContext(Dispatchers.IO) { accessFiles.delete(accessFile) }
+        clearActiveSession()
+    }
+
     suspend fun resume(rejectedAccess: String? = null) = operations.withLock {
-        // A delayed hub response must not invalidate a replacement access grant.
+        restoreAccess()
+        // A delayed response must not invalidate a replacement grant.
         if (rejectedAccess != null && current?.access != rejectedAccess) return@withLock
         val state = mutable.value
         if (state is SecurityState.GoogleVerified || (state is SecurityState.Locked && state.googleAccountDenied)) {
             return@withLock
         }
         try {
-            val active = current
-            if (rejectedAccess != null) clearActiveSession()
-            val access = current?.takeIf { it.expiresAt > SystemClock.elapsedRealtime() }?.access
-            if (active != null && access == null) mutable.value = SecurityState.Checking
-            if (access != null) {
-                try {
-                    confirm(access)
+            val now = SystemClock.elapsedRealtime()
+            var active = current
+            if (rejectedAccess != null) {
+                forgetAccess()
+                mutable.value = SecurityState.Unavailable("Нэвтрэх эрхийг шинэчилж байна.")
+                active = null
+            }
+            if (active != null && active.expiresAt - now > RENEW_BEFORE) {
+                if (!issuerAvailable || lastConfirmed == 0L || now - lastConfirmed > 30_000L) {
+                    try {
+                        confirm(active.access)
+                        return@withLock
+                    } catch (error: AuthorityFailure) {
+                        if (error.status != 401 || error.code != "authentication_failed") throw error
+                        forgetAccess()
+                        mutable.value = SecurityState.Unavailable("Нэвтрэх эрхийг шинэчилж байна.")
+                    }
+                } else {
                     return@withLock
-                } catch (error: AuthorityFailure) {
-                    if (error.status != 401) throw error
-                    clearActiveSession()
-                    mutable.value = SecurityState.Checking
                 }
             }
             val refresh = withContext(Dispatchers.IO) { storage.read() }
             if (refresh == null) {
+                forgetAccess()
                 lock("Үргэлжлүүлэхийн тулд Google хаягаа баталгаажуулна уу.")
                 return@withLock
             }
-            activate(api.request("session/refresh", JSONObject().put("refresh", refresh)))
+            // Commit a returned refresh rotation even if the Activity or worker loses its scope.
+            withContext(NonCancellable) {
+                activate(api.request("session/refresh", JSONObject().put("refresh", refresh)))
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            if (error.isIssuerOutage()) {
+            renewGoogle = error is AuthorityFailure && error.code == "google_reverification_required"
+            val rejected = error is AuthorityFailure && error.status == 401 && error.code == "authentication_failed"
+            if (rejected || renewGoogle) {
+                forgetAccess()
+                if (rejected) withContext(Dispatchers.IO) { storage.clear() }
+                lock(message(error))
+            } else {
+                issuerAvailable = false
                 if (current?.let { it.expiresAt > SystemClock.elapsedRealtime() } == true) return@withLock
                 clearActiveSession()
-                mutable.value = SecurityState.Unavailable(message(error))
-                return@withLock
+                mutable.value = SecurityState.Unavailable(
+                    if (error.isIssuerOutage() || error is SSLException) message(error)
+                    else "Нэвтрэх эрхийг шалгаж чадсангүй. Дахин оролдоно уу.",
+                )
             }
-            renewGoogle = error is AuthorityFailure && error.code == "google_reverification_required"
-            if (error is AuthorityFailure && error.status == 401 && error.code == "authentication_failed") {
-                withContext(Dispatchers.IO) { storage.clear() }
-            }
-            lock(message(error))
+        }
+    }
+
+    suspend fun expire(access: String) = operations.withLock {
+        if (current?.let { it.access == access && it.expiresAt <= SystemClock.elapsedRealtime() } == true) {
+            clearActiveSession()
+            mutable.value = SecurityState.Unavailable("Нэвтрэх эрхийг шинэчилж байна.")
         }
     }
 
@@ -196,7 +265,9 @@ internal class SecuritySession(
             if (renewGoogle) {
                 val refresh = withContext(Dispatchers.IO) { storage.read() }
                     ?: throw AuthorityFailure(401, "authentication_failed")
-                activate(api.request("google/renew", JSONObject().put("refresh", refresh).put("grant", proof.getString("grant"))))
+                withContext(NonCancellable) {
+                    activate(api.request("google/renew", JSONObject().put("refresh", refresh).put("grant", proof.getString("grant"))))
+                }
                 renewGoogle = false
                 return@withLock
             }
@@ -252,19 +323,19 @@ internal class SecuritySession(
     }
 
     suspend fun signOut() = operations.withLock {
-        val access = current?.access
-        try {
-            val refresh = withContext(Dispatchers.IO) { storage.read() }
-            val body = JSONObject()
-            if (refresh != null) body.put("refresh", refresh)
-            api.request("session/logout", body, access)
+        withContext(NonCancellable) {
+            val access = current?.access
+            val refresh = withContext(Dispatchers.IO) { runCatching { storage.read() }.getOrNull() }
+            endEnrollment()
+            forgetAccess()
             withContext(Dispatchers.IO) { storage.clear() }
             renewGoogle = false
             lock("Бүртгэлээс гарлаа.")
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (error: Exception) {
-            lock("Сервер дээрх сессийг хааж чадсангүй. Интернэтэд холбогдоод дахин гарна уу.")
+            val body = JSONObject()
+            if (refresh != null) body.put("refresh", refresh)
+            if (runCatching { api.request("session/logout", body, access) }.isFailure) {
+                lock("Энэ төхөөрөмжөөс гарлаа. Серверийн төхөөрөмжийн эрхийг бүртгэлийн порталаас цуцална уу.")
+            }
         }
     }
 
@@ -285,9 +356,27 @@ internal class SecuritySession(
         val expires = Instant.parse(self.getString("expiresAt")).toEpochMilli()
         val serverTime = Instant.parse(self.getString("serverTime")).toEpochMilli()
         val verified = VerifiedDevice(self.getString("device"), access, requestedAt + (expires - serverTime).coerceIn(0, 900_000))
-        current = verified
-        changed(verified)
-        mutable.value = SecurityState.Active(verified.expiresAt)
+        check(verified.expiresAt > SystemClock.elapsedRealtime())
+        val boot = bootCount
+        if (boot >= 0) {
+            withContext(Dispatchers.IO) {
+                accessFiles.write(accessFile, LifeJson.encodeToString(SavedAccess.serializer(), SavedAccess(boot, verified)))
+            }
+        }
+        issuerAvailable = true
+        lastConfirmed = requestedAt
+        publish(verified)
+    }
+
+    internal companion object {
+        const val RENEW_BEFORE = 120_000L
+
+        fun renewalDelay(expiresAt: Long, now: Long): Long {
+            val remaining = expiresAt - now
+            // An issuer cap can leave a freshly rotated access grant shorter than
+            // the normal renewal lead time. Wait for that cap instead of rotating in a loop.
+            return if (remaining > RENEW_BEFORE) remaining - RENEW_BEFORE else remaining.coerceAtLeast(0)
+        }
     }
 
     private fun message(error: Exception) = when (error) {

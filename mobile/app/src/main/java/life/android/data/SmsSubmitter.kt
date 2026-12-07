@@ -114,7 +114,13 @@ class SmsSubmitter(
                     val parsed = runCatching {
                         LifeJson.decodeFromString(SmsServerResponse.serializer(), raw)
                     }.getOrNull()
-                    Result.Accepted(parsed?.duplicate ?: false, parsed?.skipped)
+                    if (parsed?.ok == true || parsed?.duplicate == true) {
+                        Result.Accepted(parsed.duplicate, parsed.skipped)
+                    } else if (parsed?.skipped != null) {
+                        Result.Rejected(422, "SMS was skipped")
+                    } else {
+                        Result.Network("SMS acknowledgement missing")
+                    }
                 } else {
                     val message = runCatching {
                         LifeJson.decodeFromString(ErrorBody.serializer(), raw).error

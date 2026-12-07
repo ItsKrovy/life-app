@@ -12,9 +12,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import life.android.BuildConfig
 import life.android.LifeApp
 import life.android.data.smsPayloadOrNull
+import life.android.work.PendingSms
 import life.android.work.SmsRelayWorker
+import java.util.concurrent.TimeUnit
 
 class SmsReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
@@ -30,7 +33,9 @@ class SmsReceiver : BroadcastReceiver() {
         scope.launch {
             try {
                 if (!container.prefs.smsSubmitEnabled) return@launch
-                val session = container.secrets.mobileCredential()?.sessionId ?: return@launch
+                val device = if (BuildConfig.SECURITY_V2) container.prefs.smsEnrollment
+                    else container.secrets.mobileCredential()?.sessionId
+                val captureId = container.prefs.smsCaptureId
                 val server = container.prefs.baseUrl
                 val messages = Telephony.Sms.Intents.getMessagesFromIntent(intent) ?: return@launch
                 if (messages.isEmpty()) return@launch
@@ -42,12 +47,8 @@ class SmsReceiver : BroadcastReceiver() {
                     timestampMillis = messages.first().timestampMillis,
                 ) ?: return@launch
                 if (!SmsMatch.isRelayMessage(payload.message)) return@launch
-                SmsRelayWorker.enqueue(
-                    context = context.applicationContext,
-                    baseUrl = server,
-                    session = session,
-                    payload = payload,
-                )
+                val id = container.smsOutbox.add(PendingSms(server, device, captureId, payload))
+                SmsRelayWorker.schedule(container.app, id, immediate = true).result.get(5, TimeUnit.SECONDS)
             } catch (_: Exception) {
                 Log.e("SmsReceiver", "Could not queue SMS relay")
             } finally {
