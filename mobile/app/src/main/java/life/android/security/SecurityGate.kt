@@ -50,6 +50,11 @@ internal fun SecurityGate(activity: ComponentActivity, session: SecuritySession,
                         Text("Баталгаажуулж байна.")
                         LinearProgressIndicator(Modifier.fillMaxWidth())
                     }
+                    is SecurityState.Unavailable -> {
+                        Text(state.message)
+                        Button(onClick = { scope.launch { session.resume() } }) { Text("Дахин шалгах") }
+                        TextButton(onClick = { activity.finishAndRemoveTask() }) { Text("Гарах") }
+                    }
                     is SecurityState.Locked -> {
                         Text(state.message)
                         if (state.googleAccountDenied) {

@@ -28,10 +28,12 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
 import java.time.Instant
 import java.util.concurrent.TimeUnit
+import javax.net.ssl.SSLException
 
 internal object NativePake {
     init { System.loadLibrary("life_security_pake") }
@@ -40,6 +42,13 @@ internal object NativePake {
 }
 
 internal class AuthorityFailure(val status: Int, val code: String) : Exception(code)
+internal class AuthorityNetworkFailure(cause: IOException) : Exception(cause)
+
+internal fun Exception.isIssuerOutage(): Boolean = when (this) {
+    is AuthorityFailure -> status in 500..599
+    is AuthorityNetworkFailure -> true
+    else -> false
+}
 
 private class AndroidAuthority {
     private val client = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
@@ -54,12 +63,26 @@ private class AndroidAuthority {
                     if (access != null) header("Authorization", "Bearer $access")
                     if (body != null) post(body.toString().toRequestBody("application/json".toMediaType()))
                 }.build()
-            client.newCall(request).execute().use { response ->
-                val source = response.body?.source() ?: throw AuthorityFailure(response.code, "invalid_response")
-                if (source.request(8193L)) throw AuthorityFailure(response.code, "invalid_response")
-                val result = JSONObject(source.readUtf8())
-                if (!response.isSuccessful) throw AuthorityFailure(response.code, result.optString("error"))
-                result
+            try {
+                client.newCall(request).execute().use { response ->
+                    if (response.code in 500..599) throw AuthorityFailure(response.code, "authority_unavailable")
+                    val invalid = AuthorityFailure(response.code, "invalid_response")
+                    val source = response.body?.source() ?: throw invalid
+                    val result = try {
+                        if (source.request(8193L)) throw invalid
+                        JSONObject(source.readUtf8())
+                    } catch (_: JSONException) {
+                        throw invalid
+                    } catch (error: IOException) {
+                        if (response.code == 401 || response.code == 403) throw invalid
+                        throw error
+                    }
+                    if (!response.isSuccessful) throw AuthorityFailure(response.code, result.optString("error"))
+                    result
+                }
+            } catch (error: IOException) {
+                if (error is SSLException) throw error
+                throw AuthorityNetworkFailure(error)
             }
         }
 }
@@ -67,6 +90,7 @@ private class AndroidAuthority {
 internal sealed interface SecurityState {
     data object Checking : SecurityState
     data class Locked(val message: String, val googleAccountDenied: Boolean = false) : SecurityState
+    data class Unavailable(val message: String) : SecurityState
     data object GoogleVerified : SecurityState
     data class Active(val expiresAt: Long) : SecurityState
 }
@@ -91,27 +115,38 @@ internal class SecuritySession(
     private var accountSalt: String? = null
     private var renewGoogle = false
 
-    private fun lock(message: String, googleAccountDenied: Boolean = false) {
+    private fun clearActiveSession() {
         current = null
         ownerProof = null
         accountSalt = null
         changed(null)
+    }
+
+    private fun lock(message: String, googleAccountDenied: Boolean = false) {
+        clearActiveSession()
         mutable.value = SecurityState.Locked(message, googleAccountDenied)
     }
 
-    suspend fun resume() = operations.withLock {
+    suspend fun resume(rejectedAccess: String? = null) = operations.withLock {
+        // A delayed hub response must not invalidate a replacement access grant.
+        if (rejectedAccess != null && current?.access != rejectedAccess) return@withLock
         val state = mutable.value
         if (state is SecurityState.GoogleVerified || (state is SecurityState.Locked && state.googleAccountDenied)) {
             return@withLock
         }
         try {
-            val access = current?.access
+            val active = current
+            if (rejectedAccess != null) clearActiveSession()
+            val access = current?.takeIf { it.expiresAt > SystemClock.elapsedRealtime() }?.access
+            if (active != null && access == null) mutable.value = SecurityState.Checking
             if (access != null) {
                 try {
                     confirm(access)
                     return@withLock
                 } catch (error: AuthorityFailure) {
                     if (error.status != 401) throw error
+                    clearActiveSession()
+                    mutable.value = SecurityState.Checking
                 }
             }
             val refresh = withContext(Dispatchers.IO) { storage.read() }
@@ -123,8 +158,16 @@ internal class SecuritySession(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
+            if (error.isIssuerOutage()) {
+                if (current?.let { it.expiresAt > SystemClock.elapsedRealtime() } == true) return@withLock
+                clearActiveSession()
+                mutable.value = SecurityState.Unavailable(message(error))
+                return@withLock
+            }
             renewGoogle = error is AuthorityFailure && error.code == "google_reverification_required"
-            if (error is AuthorityFailure && error.status == 401) withContext(Dispatchers.IO) { storage.clear() }
+            if (error is AuthorityFailure && error.status == 401 && error.code == "authentication_failed") {
+                withContext(Dispatchers.IO) { storage.clear() }
+            }
             lock(message(error))
         }
     }
@@ -234,14 +277,14 @@ internal class SecuritySession(
     }
 
     private suspend fun confirm(access: String) {
+        val requestedAt = SystemClock.elapsedRealtime()
         val self = api.request("me", access = access)
         if (self.optString("environment") != "life-security-v2-production" || self.optString("platform") != "android") {
             throw SecurityException()
         }
         val expires = Instant.parse(self.getString("expiresAt")).toEpochMilli()
         val serverTime = Instant.parse(self.getString("serverTime")).toEpochMilli()
-        val verified = VerifiedDevice(self.getString("device"), access,
-            SystemClock.elapsedRealtime() + (expires - serverTime).coerceIn(0, 900_000))
+        val verified = VerifiedDevice(self.getString("device"), access, requestedAt + (expires - serverTime).coerceIn(0, 900_000))
         current = verified
         changed(verified)
         mutable.value = SecurityState.Active(verified.expiresAt)
@@ -252,7 +295,8 @@ internal class SecuritySession(
         is NoCredentialException -> "Сонгох боломжтой Google хаяг олдсонгүй."
         is GetCredentialProviderConfigurationException -> "Google Play үйлчилгээ эсвэл OAuth тохиргоог шалгана уу."
         is GetCredentialException -> "Google баталгаажуулалтыг дахин оролдох эсвэл өөр хаяг сонгоно уу."
-        is IOException -> "Сүлжээнд холбогдсонгүй. Өгөгдөл хадгалагдсан хэвээр байна."
+        is SSLException -> "Баталгаажуулах серверийн аюулгүй холболтыг шалгаж чадсангүй."
+        is AuthorityNetworkFailure -> "Сүлжээнд холбогдсонгүй. Өгөгдөл хадгалагдсан хэвээр байна."
         is AuthorityFailure -> when (error.code) {
             "google_account_not_enrolled" -> "Энэ Google хаягт Life ашиглах эрх олгоогүй."
             "google_identity_mismatch" -> "Сонгосон Google хаяг холбох кодтой таарахгүй байна."
