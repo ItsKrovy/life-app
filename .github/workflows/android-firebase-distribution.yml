@@ -297,7 +297,7 @@ jobs:
 
   announce-direct:
     needs: [plan, publish-direct]
-    if: needs.publish-direct.result == 'success'
+    if: always() && !cancelled() && needs.plan.result == 'success' && needs.publish-direct.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -343,6 +343,7 @@ jobs:
 
   announce-play:
     needs: [plan, publish-play-internal]
+    if: always() && !cancelled() && needs.plan.result == 'success' && needs.publish-play-internal.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -355,7 +356,7 @@ jobs:
 
   verify-play-signing:
     needs: [plan, publish-direct, publish-play-internal]
-    if: needs.publish-direct.result == 'success' && needs.publish-play-internal.result == 'success'
+    if: always() && !cancelled() && needs.plan.result == 'success' && needs.publish-direct.result == 'success' && needs.publish-play-internal.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
