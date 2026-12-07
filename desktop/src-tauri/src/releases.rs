@@ -76,8 +76,10 @@ mod tests {
             &url::Url::parse(&format!("{RELEASE_API}/assets/123")).unwrap()
         ));
         assert!(is_release_asset(
-            &url::Url::parse("https://api.github.com/repos/adiyakhuu67/life-app/releases/assets/123")
-                .unwrap()
+            &url::Url::parse(
+                "https://api.github.com/repos/adiyakhuu67/life-app/releases/assets/123"
+            )
+            .unwrap()
         ));
         for bad in [
             "https://evil.test/a.exe",

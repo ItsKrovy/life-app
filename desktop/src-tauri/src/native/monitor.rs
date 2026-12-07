@@ -191,25 +191,41 @@ async fn authorize_socket(
         .build()
         .ok()?;
     let mut body = json!({ "socket_id": socket_id });
-    if let Some(channel) = channel { body["channel_name"] = json!(channel); }
-    let pending = client.post(format!("{}/api/realtime/authorize", config.preferences.server)).json(&body);
+    if let Some(channel) = channel {
+        body["channel_name"] = json!(channel);
+    }
+    let pending = client
+        .post(format!(
+            "{}/api/realtime/authorize",
+            config.preferences.server
+        ))
+        .json(&body);
     let request = security::authorize(config, pending).await.ok()?;
     let response = request.send().await.ok()?;
     if !response.status().is_success() {
         return None;
     }
     let data = response.json::<Value>().await.ok()?;
-    let auth = data["auth"].as_str().filter(|value| !value.is_empty() && value.len() <= 160)?;
+    let auth = data["auth"]
+        .as_str()
+        .filter(|value| !value.is_empty() && value.len() <= 160)?;
     match channel {
         Some(channel) => Some(json!({ "channel": channel, "auth": auth })),
         None => {
-            let user = data["user_data"].as_str().filter(|value| !value.is_empty() && value.len() <= 128)?;
+            let user = data["user_data"]
+                .as_str()
+                .filter(|value| !value.is_empty() && value.len() <= 128)?;
             Some(json!({ "auth": auth, "user_data": user }))
         }
     }
 }
 
-async fn socket_loop(url: String, channel: String, config: WorkerConfig, sender: mpsc::Sender<SocketEvent>) {
+async fn socket_loop(
+    url: String,
+    channel: String,
+    config: WorkerConfig,
+    sender: mpsc::Sender<SocketEvent>,
+) {
     let mut delay = 1;
     loop {
         let _ = sender.send(SocketEvent::Status("Холбогдож байна…")).await;
@@ -327,14 +343,22 @@ async fn session(app: &tauri::AppHandle, shared: &Shared, config: &WorkerConfig)
         }
         let wanted = {
             let inner = shared.inner.lock().unwrap();
-            inner.realtime.socket_url().map(|url| (url, inner.realtime.channel.clone()))
+            inner
+                .realtime
+                .socket_url()
+                .map(|url| (url, inner.realtime.channel.clone()))
         };
         if wanted != socket_target {
             if let Some(task) = socket_task.take() {
                 task.abort();
             }
             if let Some((url, channel)) = &wanted {
-                let task = tokio::spawn(socket_loop(url.clone(), channel.clone(), config.clone(), sender.clone()));
+                let task = tokio::spawn(socket_loop(
+                    url.clone(),
+                    channel.clone(),
+                    config.clone(),
+                    sender.clone(),
+                ));
                 abort.0 = Some(task.abort_handle());
                 socket_task = Some(task);
             } else {
