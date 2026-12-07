@@ -83,6 +83,8 @@ export async function listReleases(repository, token) {
 export function manifest(version, repository, installerAssetId, signature, date = new Date().toISOString()) {
   parseVersion(version);
   if (!signature.trim() || !Number.isSafeInteger(installerAssetId) || installerAssetId < 1) throw new Error("Signed installer and valid asset ID are required.");
+  // Older clients require the original repository path before downloading.
+  const downloadRepository = repository.toLowerCase() === "itskrovy/life-app" ? "adiyakhuu67/life-app" : repository;
   return { version, notes: `Life ${version} for Windows.`, pub_date: date,
-    platforms: { "windows-x86_64": { signature: signature.trim(), url: `https://api.github.com/repos/${repository}/releases/assets/${installerAssetId}` } } };
+    platforms: { "windows-x86_64": { signature: signature.trim(), url: `https://api.github.com/repos/${downloadRepository}/releases/assets/${installerAssetId}` } } };
 }

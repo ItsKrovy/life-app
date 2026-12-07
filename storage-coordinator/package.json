@@ -15,11 +15,19 @@
     "@vercel/blob": "2.8.1"
   },
   "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.10.3",
     "@types/node": "^20.19.43",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",
-    "wrangler": "4.149.0",
-    "@cloudflare/vitest-plugin": "1.4.0",
-    "vitest": "4.1.12"
+    "vitest": "4.1.12",
+    "wrangler": "4.171.0"
+  },
+  "overrides": {
+    "@vercel/cli-config": {
+      "zod": "4.6.6"
+    },
+    "@vercel/blob": {
+      "undici": "6.29.1"
+    }
   }
 }

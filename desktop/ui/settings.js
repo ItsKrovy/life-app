@@ -34,16 +34,20 @@ function render(state) {
   $("notification-error").textContent = state.notificationError ?? "";
   $("save").textContent = state.preferences.connected ? "Хадгалж шинэчлэх" : "Мэдээлэл холбох";
   $("disconnect").hidden = !state.preferences.connected;
+  $("legacy-credential").hidden = !!state.securityV2;
+  $("security-credential").hidden = !state.securityV2;
+  $("server").readOnly = !!state.securityV2;
   $("secret-label").textContent = state.preferences.connected ? "Гар утасны нууц (захиалсан нууцыг хадгалахын тулд хоосон байлгана)" : "Гар утасны нууц түлхүүр";
   $("secret").placeholder = state.preferences.connected ? "Аюулгүй хадгалагдсан · хоосон нь одоогийн нууцыг хадгалдаг" : "MOBILE_SECRET-ээ хавсаргана уу";
   $("version").textContent = `v${state.version}`;
   $("update-status").textContent = state.updates.status;
+  $("token-form").hidden = !!state.updates.testFeed;
   $("save-token").textContent = state.updates.hasToken ? "Шинэчлэлийн тэмдэгтийг солих" : "Шинэчлэлийг холбох";
   $("forget-token").hidden = !state.updates.hasToken;
   $("install-update").hidden = !state.updates.availableVersion;
   $("install-update").textContent = state.updates.availableVersion ? `${state.updates.availableVersion}-г суулгаж, дахин эхлүүлнэ үү` : "Шинэчлэлийг суулгаж, дахин эхлүүлнэ";
   if (!busy) {
-    $("check-updates").disabled = !state.updates.hasToken;
+    $("check-updates").disabled = !(state.updates.hasToken || state.updates.testFeed);
     $("refresh").disabled = !state.preferences.connected;
     $("enable-remote").disabled = !state.preferences.connected;
   }
@@ -115,7 +119,10 @@ $("settings-form").addEventListener("submit", (event) => {
   action(async () => {
     const preferences = { server: $("server").value, connected: true };
     for (const key of ["heaterAlerts", "fastingAlerts", "expenseAlerts", "changeAlerts", "startWithWindows"]) preferences[key] = $(key).checked;
-    await invoke("save_settings", { preferences, secret: $("secret").value });
+    const input = { preferences, secret: $("secret").value, enrollment: { password: $("security-password").value,
+      secretKey: $("security-key").value, deviceCode: $("security-device").value.trim() } };
+    for (const id of ["security-password", "security-key", "security-device"]) $(id).value = "";
+    await invoke("save_settings", input);
     $("secret").value = "";
     initialized = false;
   }, "Мэдээлэл холбогдсон. Life нь хавтан дээр сонсож байх болно.");

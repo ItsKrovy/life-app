@@ -1,6 +1,7 @@
 import { DOCUMENT_PATHS, ELECTRICITY_DATA_PATH, LIFE_INBOX_DATA_PATH, QUICK_COMMAND_DATA_PATH, type Commit, type Snapshot, type Version } from "./storage-protocol";
 import { SPEND_STEAM_WISHLIST_PATH } from "@/modules/spend/lib/paths";
 import { AI_DATA_PATH } from "@/modules/ai/lib/types";
+import { syntheticEnvironment } from "./synthetic-environment.server";
 
 const initializeOnFirstRead = new Set([
   "status/data.json", "korean/data.json", "movies/data.json", "finance/data.json", "notes/data.json",
@@ -12,13 +13,16 @@ export type SaveContext = { operationId: string; expected: Version | null; updat
 export class RevisionConflict extends Error {
   constructor() { super("Another device changed this document. Refresh and retry your edit."); }
 }
-export function coordinatorEnabled() { return process.env.DOCUMENT_STORAGE === "coordinator"; }
+export function coordinatorEnabled() {
+  return !syntheticEnvironment() && process.env.DOCUMENT_STORAGE === "coordinator";
+}
 export function documentsConfigured() {
   return coordinatorEnabled()
     ? Boolean(process.env.COORDINATOR_URL && process.env.COORDINATOR_SECRET)
     : Boolean(process.env.DATABASE_URL);
 }
 export async function coordinatorRequest<T>(path: string, body?: unknown): Promise<T> {
+  if (syntheticEnvironment()) throw new Error("The synthetic environment cannot use a storage coordinator");
   const base = process.env.COORDINATOR_URL;
   const secret = process.env.COORDINATOR_SECRET;
   if (!base || !secret) throw new Error("Coordinator not configured");

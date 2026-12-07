@@ -3,7 +3,11 @@ package life.android.quickcommand
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import life.android.assertDeviceAuthorization
 import life.android.data.LifeJson
+import life.android.deviceClient
+import life.android.deviceOrigin
+import life.android.fixtureDeviceCredential
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.Assert.assertEquals
@@ -57,7 +61,7 @@ class QuickCommandTest {
             server.enqueue(reply(503, """{"version":1,"ok":false,"message":"Temporary outage"}"""))
             server.enqueue(reply(200, """{"version":1,"ok":true,"code":"00","message":"Expense recorded",
                 "operationId":"${"a".repeat(32)}","executedAt":"2026-12-03T16:05:00Z"}"""))
-            val api = QuickCommandApi()
+            val api = QuickCommandApi(server.deviceClient())
             val account = account(server)
             val queued = entry()
             assertTrue(api.submit(account, queued) is Delivery.Transient)
@@ -66,11 +70,11 @@ class QuickCommandTest {
             val second = server.takeRequest()
             assertEquals("/api/kotlin?module=quick-command", first.path)
             assertEquals("POST", first.method)
-            assertEquals("opaque-auth-header", first.getHeader("x-mobile-secret"))
+            first.assertDeviceAuthorization()
             assertEquals("Asia/Ulaanbaatar", first.getHeader("x-timezone"))
             val body = first.body.readUtf8()
             assertEquals(body, second.body.readUtf8())
-            assertFalse(body.contains("opaque-auth-header"))
+            assertFalse(body.contains(fixtureDeviceCredential))
             val json = LifeJson.parseToJsonElement(body).jsonObject
             assertEquals(queued.history.operationId, json["operationId"]?.jsonPrimitive?.content)
             assertEquals(queued.history.submittedAt, json["submittedAt"]?.jsonPrimitive?.content)
@@ -82,7 +86,7 @@ class QuickCommandTest {
         MockWebServer().use { server ->
             server.enqueue(reply(409, """{"version":1,"ok":false,"code":"01","message":"Reading already exists"}"""))
             server.enqueue(reply(200, """{"version":1,"ok":true,"operationId":"different"}"""))
-            val api = QuickCommandApi()
+            val api = QuickCommandApi(server.deviceClient())
             val account = account(server)
             assertEquals(Delivery.Rejected("Reading already exists", "01", null), api.submit(account, entry()))
             assertTrue(api.submit(account, entry()) is Delivery.Transient)
@@ -91,7 +95,7 @@ class QuickCommandTest {
 
     @Test fun removedCommandsCannotBeSentAndHelpOmitsThem() = runTest {
         MockWebServer().use { server ->
-            val api = QuickCommandApi()
+            val api = QuickCommandApi(server.deviceClient())
             val account = account(server)
             val queued = entry()
             for (command in listOf("  10 85", "GRADE-17/20", "fast  start 16", "06 end", "09 Inception", "movie Inception")) {
@@ -111,7 +115,7 @@ class QuickCommandTest {
 
     @Test fun logoutAndServerSwitchInvalidateDispatchAndDisallowCredentialRedirects() = runTest {
         MockWebServer().use { server ->
-            val api = QuickCommandApi()
+            val api = QuickCommandApi(server.deviceClient())
             val current = account(server)
             assertFalse(current.matches(CommandAccount("another-session", current.baseUrl, current.secret)))
             assertFalse(current.matches(CommandAccount(current.sessionId, "https://other.example", current.secret)))
@@ -131,7 +135,7 @@ class QuickCommandTest {
     @Test fun oldServerSnapshotCannotEnableTheCommandSurface() = runTest {
         MockWebServer().use { server ->
             server.enqueue(reply(200, """{"version":1,"ok":true,"spend":{}}"""))
-            assertTrue(QuickCommandApi().catalog(account(server)) is ApiRead.Error)
+            assertTrue(QuickCommandApi(server.deviceClient()).catalog(account(server)) is ApiRead.Error)
         }
     }
 
@@ -141,7 +145,7 @@ class QuickCommandTest {
                 "modules":["spend"],"nextCursor":"next-page"}"""))
             server.enqueue(reply(200, """{"version":1,"ok":true}"""))
             server.enqueue(reply(200, """{"version":1,"ok":true}"""))
-            val api = QuickCommandApi()
+            val api = QuickCommandApi(server.deviceClient())
             val account = account(server)
             val inbox = api.inbox(account, "spend", "warning", "prior")
             assertTrue(inbox is ApiRead.Ok<InboxPage>)
@@ -165,7 +169,8 @@ class QuickCommandTest {
         }
     }
 
-    private fun account(server: MockWebServer) = CommandAccount("active-session", server.url("/").toString(), "opaque-auth-header")
+    private fun account(server: MockWebServer) =
+        CommandAccount("active-session", server.deviceOrigin(), fixtureDeviceCredential)
 
     private fun entry(id: String = "a".repeat(32), submittedAt: String = "2026-12-03T15:55:00Z", status: String = "pending") =
         QueuedCommand(CommandHistoryEntry(id, "00 12500 food Lunch", submittedAt = submittedAt,

@@ -23,12 +23,24 @@ export function bumpVersion(version, bump) {
   return next;
 }
 
-export function chooseRelease(latest, run, bump) {
+export function chooseRelease(latest, run, bump, requestedVersion = "") {
+  if (requestedVersion && !versionPattern.test(requestedVersion)) {
+    throw new Error("Enter an exact stable release version.");
+  }
   if (latest?.runId === run.id) {
     if (latest.commit !== run.commit) throw new Error("The published run belongs to a different commit.");
+    if (requestedVersion && requestedVersion !== latest.version) {
+      throw new Error("The run already published a different version.");
+    }
     return { action: "notify", version: latest.version };
   }
   if (latest && latest.runNumber >= run.number) return { action: "skip", version: latest.version };
+  if (requestedVersion) {
+    if (compareVersions(requestedVersion, latest?.version ?? baseline) <= 0) {
+      throw new Error("The requested version must advance the current release.");
+    }
+    return { action: "publish", version: requestedVersion };
+  }
   return { action: "publish", version: bumpVersion(latest?.version ?? baseline, bump) };
 }
 

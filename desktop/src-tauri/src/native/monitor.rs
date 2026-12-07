@@ -1,4 +1,4 @@
-use super::{storage, Inner, Shared, WorkerConfig};
+use super::{security, storage, Cache, Inner, Shared, WorkerConfig};
 use crate::{
     alerts::{document_label, Alert},
     model::{Expense, Snapshot},
@@ -18,26 +18,29 @@ use tokio::{
 };
 use tokio_tungstenite::{connect_async, tungstenite::Message};
 
-pub async fn fetch_snapshot(server: &str, secret: &str) -> Result<Snapshot, String> {
+pub async fn fetch_snapshot(config: &WorkerConfig) -> Result<Snapshot, String> {
     let client = reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())
         .timeout(Duration::from_secs(20))
         .build()
         .map_err(|_| "Холбоог эхлүүлж чадаагүй.")?;
-    let response = client
-        .get(format!("{server}/api/kotlin"))
-        .header("x-mobile-secret", secret)
-        .header("x-timezone", "Asia/Ulaanbaatar")
+    let pending = client
+        .get(format!("{}/api/kotlin", config.preferences.server))
+        .header("x-timezone", "Asia/Ulaanbaatar");
+    let response = security::authorize(config, pending)
+        .await?
         .send()
         .await
-        .map_err(|_| "Серверт холбогдож чадсангүй. Хадгалсан халаагуурын хуваарь ажиллаж байна.")?;
+        .map_err(|error| {
+            if security::enabled() {
+                security::hub_connection_error(&error)
+            } else {
+                "Серверт холбогдож чадсангүй. Хадгалсан халаагуурын хуваарь ажиллаж байна.".into()
+            }
+        })?;
     match response.status().as_u16() {
         200 => (),
-        401 | 403 => {
-            return Err(
-                "Гар утасны нууц түлхүүр буруу байна. Тохиргооноос дахин холбогдоно уу.".into(),
-            )
-        }
+        401 | 403 => return Err("Холбох эрхгүй байна. Тохиргооноос дахин холбогдоно уу.".into()),
         503 => return Err("Гар утас, компьютерын синкийг сервер дээр тохируулаагүй байна.".into()),
         300..=399 => {
             return Err(
@@ -119,9 +122,9 @@ pub fn apply_snapshot(inner: &mut Inner, snapshot: Snapshot, directory: &Path) -
 }
 
 async fn synchronize(app: &tauri::AppHandle, shared: &Shared, config: &WorkerConfig) {
-    let Some(secret) = config.secret.as_deref() else {
+    if !config.authorized_configuration() {
         return;
-    };
+    }
     {
         let mut inner = shared.inner.lock().unwrap();
         if inner.generation != config.generation {
@@ -129,7 +132,7 @@ async fn synchronize(app: &tauri::AppHandle, shared: &Shared, config: &WorkerCon
         }
         inner.sync_status = "Шинэчилж байна…".into();
     }
-    match fetch_snapshot(&config.preferences.server, secret).await {
+    match fetch_snapshot(config).await {
         Ok(snapshot) => {
             let alert = {
                 let mut inner = shared.inner.lock().unwrap();
@@ -145,9 +148,23 @@ async fn synchronize(app: &tauri::AppHandle, shared: &Shared, config: &WorkerCon
             }
         }
         Err(message) => {
-            let mut inner = shared.inner.lock().unwrap();
-            if inner.generation == config.generation {
+            {
+                let mut inner = shared.inner.lock().unwrap();
+                if inner.generation != config.generation {
+                    return;
+                }
                 inner.sync_status = message;
+                if security::enabled() {
+                    inner.cache = Cache::default();
+                    inner.realtime = Default::default();
+                    inner.heater_tracker = Default::default();
+                    inner.fasting_anchor = None;
+                    inner.last_sync = None;
+                }
+            }
+            if security::enabled() {
+                super::remote::suspend(shared);
+                return;
             }
         }
     }
@@ -161,12 +178,46 @@ enum SocketEvent {
     Payload(Value),
 }
 
-async fn socket_loop(url: String, sender: mpsc::Sender<SocketEvent>) {
+const SUBSCRIBED_STATUS: &str = "Шууд";
+
+async fn authorize_socket(
+    config: &WorkerConfig,
+    socket_id: &str,
+    channel: Option<&str>,
+) -> Option<Value> {
+    let client = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(Duration::from_secs(12))
+        .build()
+        .ok()?;
+    let mut body = json!({ "socket_id": socket_id });
+    if let Some(channel) = channel { body["channel_name"] = json!(channel); }
+    let pending = client.post(format!("{}/api/realtime/authorize", config.preferences.server)).json(&body);
+    let request = security::authorize(config, pending).await.ok()?;
+    let response = request.send().await.ok()?;
+    if !response.status().is_success() {
+        return None;
+    }
+    let data = response.json::<Value>().await.ok()?;
+    let auth = data["auth"].as_str().filter(|value| !value.is_empty() && value.len() <= 160)?;
+    match channel {
+        Some(channel) => Some(json!({ "channel": channel, "auth": auth })),
+        None => {
+            let user = data["user_data"].as_str().filter(|value| !value.is_empty() && value.len() <= 128)?;
+            Some(json!({ "auth": auth, "user_data": user }))
+        }
+    }
+}
+
+async fn socket_loop(url: String, channel: String, config: WorkerConfig, sender: mpsc::Sender<SocketEvent>) {
     let mut delay = 1;
     loop {
         let _ = sender.send(SocketEvent::Status("Холбогдож байна…")).await;
         let connected = tokio::time::timeout(Duration::from_secs(20), connect_async(&url)).await;
         if let Ok(Ok((mut socket, _))) = connected {
+            let mut subscribed = false;
+            let mut signing_socket = None;
+            let mut event_channel = channel.clone();
             let mut keepalive = tokio::time::interval(Duration::from_secs(30));
             keepalive.set_missed_tick_behavior(MissedTickBehavior::Skip);
             let mut last_message = Instant::now();
@@ -186,17 +237,35 @@ async fn socket_loop(url: String, sender: mpsc::Sender<SocketEvent>) {
                                 let Ok(payload) = serde_json::from_str::<Value>(&text) else { continue; };
                                 match payload["event"].as_str().unwrap_or_default() {
                                     "pusher:connection_established" => {
-                                        if socket.send(Message::Text(json!({"event":"pusher:subscribe","data":{"channel":"spend"}}).to_string().into())).await.is_err() { break; }
+                                        let (event, data) = if channel == "presence-life-documents" {
+                                            let Some(id) = event_data(&payload).and_then(|data| data["socket_id"].as_str().map(str::to_owned)) else { break; };
+                                            let Some(data) = authorize_socket(&config, &id, None).await else { break; };
+                                            let Some(user) = data["user_data"].as_str().and_then(|raw| serde_json::from_str::<Value>(raw).ok()) else { break; };
+                                            let Some(principal) = user["id"].as_str().filter(|value| value.len() == 36 && value.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-')) else { break; };
+                                            event_channel = format!("{channel}-{principal}");
+                                            signing_socket = Some(id);
+                                            ("pusher:signin", data)
+                                        } else { ("pusher:subscribe", json!({ "channel": channel })) };
+                                        if socket.send(Message::Text(json!({"event":event,"data":data}).to_string().into())).await.is_err() { break; }
                                     }
-                                    "pusher_internal:subscription_succeeded" => {
+                                    "pusher:signin_success" => {
+                                        let Some(id) = signing_socket.take() else { continue; };
+                                        let Some(data) = authorize_socket(&config, &id, Some(&event_channel)).await else { break; };
+                                        if socket.send(Message::Text(json!({"event":"pusher:subscribe","data":data}).to_string().into())).await.is_err() { break; }
+                                    }
+                                    "pusher_internal:subscription_succeeded" if payload["channel"] == event_channel => {
+                                        subscribed = true;
                                         delay = 1;
-                                        if sender.send(SocketEvent::Status("Шууд")).await.is_err() { return; }
+                                        if sender.send(SocketEvent::Status(SUBSCRIBED_STATUS)).await.is_err() { return; }
                                     }
                                     "pusher:ping" => {
                                         if socket.send(Message::Text(json!({"event":"pusher:pong","data":{}}).to_string().into())).await.is_err() { break; }
                                     }
                                     "pusher:error" => break,
-                                    _ => if sender.send(SocketEvent::Payload(payload)).await.is_err() { return; },
+                                    _ if subscribed && payload["channel"] == event_channel => {
+                                        if sender.send(SocketEvent::Payload(payload)).await.is_err() { return; }
+                                    }
+                                    _ => (),
                                 }
                             }
                             Message::Ping(bytes) => if socket.send(Message::Pong(bytes)).await.is_err() { break; },
@@ -232,7 +301,7 @@ async fn session(app: &tauri::AppHandle, shared: &Shared, config: &WorkerConfig)
     synchronize(app, shared, config).await;
     let (sender, mut receiver) = mpsc::channel(32);
     let mut socket_task: Option<tokio::task::JoinHandle<()>> = None;
-    let mut socket_url = None;
+    let mut socket_target = None;
     let mut interval = tokio::time::interval(Duration::from_secs(1));
     interval.set_missed_tick_behavior(MissedTickBehavior::Skip);
     let mut previous_tick = Utc::now().timestamp_millis();
@@ -256,24 +325,31 @@ async fn session(app: &tauri::AppHandle, shared: &Shared, config: &WorkerConfig)
         if shared.inner.lock().unwrap().generation != config.generation {
             return;
         }
-        let wanted = shared.inner.lock().unwrap().realtime.socket_url();
-        if wanted != socket_url {
+        let wanted = {
+            let inner = shared.inner.lock().unwrap();
+            inner.realtime.socket_url().map(|url| (url, inner.realtime.channel.clone()))
+        };
+        if wanted != socket_target {
             if let Some(task) = socket_task.take() {
                 task.abort();
             }
-            if let Some(url) = &wanted {
-                let task = tokio::spawn(socket_loop(url.clone(), sender.clone()));
+            if let Some((url, channel)) = &wanted {
+                let task = tokio::spawn(socket_loop(url.clone(), channel.clone(), config.clone(), sender.clone()));
                 abort.0 = Some(task.abort_handle());
                 socket_task = Some(task);
             } else {
                 shared.inner.lock().unwrap().realtime_status =
                     "Байнгын үйл явдлууд байхгүй · синхронжуулахад шинэчлэх".into();
             }
-            socket_url = wanted;
+            socket_target = wanted;
         }
         tokio::select! {
             _ = shared.refresh.notified() => { synchronize(app, shared, config).await; fasting_reconciled = shared.inner.lock().unwrap().sync_status == "Connected"; },
             _ = interval.tick() => {
+                let has_snapshot = shared.inner.lock().unwrap().last_sync.is_some();
+                if has_snapshot && security::access_expired().await {
+                    synchronize(app, shared, config).await;
+                }
                 let now = Utc::now().timestamp_millis();
                 let resumed = now < previous_tick || now - previous_tick > 90_000;
                 previous_tick = now;
@@ -308,12 +384,13 @@ async fn session(app: &tauri::AppHandle, shared: &Shared, config: &WorkerConfig)
                     shared.inner.lock().unwrap().realtime_status = status.into();
                     fasting_reconciled = false;
                     // Re-subscribe catch-up replaces periodic storage polling.
-                    if status == "Live" && document_refresh_at.is_none() {
+                    if status == SUBSCRIBED_STATUS && document_refresh_at.is_none() {
                         document_refresh_at = Some(Utc::now().timestamp_millis() + 300);
                     }
                 },
                 SocketEvent::Payload(payload) => {
-                    if payload["channel"] != "spend" { continue; }
+                    let Some((_, channel)) = &socket_target else { continue; };
+                    if payload["channel"] != *channel { continue; }
                     let Some(data) = event_data(&payload) else { continue; };
                     match payload["event"].as_str().unwrap_or_default() {
                         "expense-added" => {
@@ -406,7 +483,7 @@ pub async fn run(
     });
     loop {
         let config = config_rx.borrow_and_update().clone();
-        if config.preferences.connected && config.secret.is_some() {
+        if config.authorized_configuration() {
             tokio::select! { _ = session(&app, &shared, &config) => (), changed = config_rx.changed() => if changed.is_err() { return; } }
         } else if config_rx.changed().await.is_err() {
             return;

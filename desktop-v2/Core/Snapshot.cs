@@ -1,9 +1,12 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Life.Core;
 
 public sealed record LifeConnection(Uri Server, string Secret, Guid Scope)
 {
+    [JsonIgnore]
+    public Func<CancellationToken, Task<string>>? SessionAccess { get; init; }
     public const string DefaultServer = "https://glpzghoo.vercel.app";
     public const string TimeZone = "Asia/Ulaanbaatar";
 
@@ -88,7 +91,7 @@ public sealed record RealtimeConfig(bool Enabled, string? Key, string? Cluster, 
     {
         static bool Safe(string? value) => value is { Length: > 0 and < 128 }
             && value.All(c => char.IsAsciiLetterOrDigit(c) || c == '-');
-        return Enabled && Safe(Key) && Safe(Cluster) && Channel == "spend" && Event == "expense-added"
+        return Enabled && Safe(Key) && Safe(Cluster) && Channel is ("spend" or "presence-life-documents") && Event == "expense-added"
             ? new Uri($"wss://ws-{Cluster}.pusher.com/app/{Key}?protocol=7&client=life-wpf&version=1.0&flash=false")
             : null;
     }

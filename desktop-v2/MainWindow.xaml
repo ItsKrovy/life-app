@@ -877,6 +877,7 @@
                         <Button Content="Life-ийн өмнөх хувилбараас тохиргоо импортлох" Command="{Binding ImportSettingsCommand}"
                                 Visibility="{Binding HasLegacySettings, Converter={StaticResource VisibleWhenTrue}}"/>
                         <TextBlock x:Name="ConnectionSection" Focusable="True" Text="Life серверийн холболт" Style="{StaticResource SectionTitle}"/>
+                        <StackPanel Visibility="{Binding LegacyConnection, Converter={StaticResource VisibleWhenTrue}}">
                         <Label Content="Life _сервер" Target="{Binding ElementName=ServerAddress}"/>
                         <TextBox x:Name="ServerAddress" Text="{Binding Server, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanConnect}"/>
                         <Label Content="Гар утасны _нууц түлхүүр" Target="{Binding ElementName=Secret}" Margin="0,6,0,0"/>
@@ -884,6 +885,20 @@
                         <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
                             <Button Content="_Шалгаж холбогдох" Click="Connect" IsEnabled="{Binding CanConnect}" Margin="0,0,8,0"/>
                             <Button Content="_Салгах" Command="{Binding DisconnectCommand}"/>
+                        </StackPanel>
+                        </StackPanel>
+                        <StackPanel Visibility="{Binding SecurityV2, Converter={StaticResource VisibleWhenTrue}}">
+                            <Label Content="_Нууц үг" Target="{Binding ElementName=AccountPassword}"/>
+                            <PasswordBox x:Name="AccountPassword" MaxLength="1024" IsEnabled="{Binding CanConnect}"/>
+                            <Label Content="_Secret Key" Target="{Binding ElementName=AccountKey}"/>
+                            <PasswordBox x:Name="AccountKey" MaxLength="51" IsEnabled="{Binding CanConnect}"/>
+                            <Label Content="_Төхөөрөмж зөвшөөрөх код" Target="{Binding ElementName=DeviceGrant}"/>
+                            <PasswordBox x:Name="DeviceGrant" MaxLength="43" IsEnabled="{Binding CanConnect}"/>
+                            <WrapPanel Margin="0,10,0,0">
+                                <Button Content="Зөвшөөрөх код үүсгэх" Click="OpenSecurityPortal" Margin="0,0,8,0"/>
+                                <Button Content="_Нэвтрэх" Click="ConnectSecurity" IsEnabled="{Binding CanConnect}" Margin="0,0,8,0"/>
+                                <Button Content="_Гарах" Command="{Binding DisconnectCommand}"/>
+                            </WrapPanel>
                         </StackPanel>
                         <TextBlock Text="{Binding ConnectionMessage}" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite"/>
                         <TextBlock x:Name="AppearanceSection" Focusable="True" Text="Өнгөний горим" Style="{StaticResource SectionTitle}"/>
@@ -923,6 +938,7 @@
                         <TextBlock x:Name="ShutdownStatus" Text="{Binding RemoteStatus}" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite"/>
                         <StackPanel x:Name="UpdatesPanel">
                             <TextBlock x:Name="UpdatesSection" Focusable="True" Text="Аппын шинэчлэлт" Style="{StaticResource SectionTitle}"/>
+                            <TextBlock Text="{Binding InstalledVersion, StringFormat='Life {0}'}"/>
                             <TextBlock Text="{Binding Message}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
                             <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                                 <Button Content="Шинэчлэлт шалгах" Command="{Binding CheckCommand}" Margin="0,0,8,0"/>

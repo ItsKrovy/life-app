@@ -9,8 +9,14 @@ test("published manifest controls SemVer, and the same run only retries notifica
   deepEqual(chooseRelease(null, run, "patch"), { action: "publish", version: "0.1.7" });
   const latest = { version: "0.1.7", runId: run.id, runNumber: run.number, commit: run.commit };
   deepEqual(chooseRelease(latest, run, "major"), { action: "notify", version: "0.1.7" });
+  deepEqual(chooseRelease(latest, run, "major", "0.1.7"), { action: "notify", version: "0.1.7" });
+  throws(() => chooseRelease(latest, run, "major", "3.0.0"), /already published/);
   deepEqual(chooseRelease(latest, { ...run, id: "22", number: 11 }, "patch"), { action: "skip", version: "0.1.7" });
   deepEqual(chooseRelease(latest, { ...run, id: "24", number: 13 }, "minor"), { action: "publish", version: "0.2.0" });
+  const next = { ...run, id: "24", number: 13 };
+  deepEqual(chooseRelease(latest, next, "patch", "3.0.0"), { action: "publish", version: "3.0.0" });
+  throws(() => chooseRelease(latest, next, "patch", "0.1.7"), /must advance/);
+  throws(() => chooseRelease(latest, next, "patch", "3.0.0-rc.1"), /exact stable/);
 });
 
 test("the release manifest signature covers package digest, location and version", () => {

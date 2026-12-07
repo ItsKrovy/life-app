@@ -15,10 +15,18 @@ internal sealed class DesktopUpdates : INotifyPropertyChanged, IDisposable
     {
         Timeout = TimeSpan.FromSeconds(30),
     };
+    private static readonly HttpClient LoopbackHttp = new(new HttpClientHandler { AllowAutoRedirect = false, UseProxy = false })
+    {
+        Timeout = TimeSpan.FromSeconds(30),
+    };
 
     private readonly CancellationTokenSource lifetime = new();
     private readonly VerifiedUpdateManager manager;
     private readonly string publicKey;
+    private static readonly bool IsolatedPilot = typeof(DesktopUpdates).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+        .Any(item => item.Key == "SecurityV2Isolated" && item.Value == "true");
+    private static readonly bool UpdateTest = IsolatedPilot && typeof(DesktopUpdates).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+        .Any(item => item.Key == "SecurityV2UpdateTest" && item.Value == "true");
     private bool checking;
     private bool checkQueued;
     private bool installing;
@@ -28,7 +36,8 @@ internal sealed class DesktopUpdates : INotifyPropertyChanged, IDisposable
     private string message;
 
     public DesktopUpdates(Action restart)
-        : this(restart, Http, new Uri("https://download.glpzghoo.space/"),
+        : this(restart, UpdateTest ? LoopbackHttp : Http,
+            UpdateTest ? new Uri("http://127.0.0.1:8792/") : new Uri("https://download.glpzghoo.space/"),
             typeof(DesktopUpdates).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
                 .SingleOrDefault(item => item.Key == "DesktopReleasePublicKey")?.Value ?? "")
     {
@@ -37,7 +46,8 @@ internal sealed class DesktopUpdates : INotifyPropertyChanged, IDisposable
     internal DesktopUpdates(Action restart, HttpClient http, Uri origin, string publicKey)
     {
         this.publicKey = publicKey;
-        manager = new(new SignedReleaseSource(http, origin, publicKey, lifetime.Token));
+        manager = new(new SignedReleaseSource(http, origin, publicKey, lifetime.Token, UpdateTest),
+            UpdateTest ? "security-pilot" : null);
         message = Available ? $"Суулгасан хувилбар {manager.CurrentVersion}." : "Шинэчлэлт авахын тулд албан ёсны суулгагч ашиглана уу.";
         CheckCommand = new(() => Check(manual: true), () => Available && !checking && !installing);
         RestartCommand = new(restart, () => ready is not null && !checking && !installing);
@@ -47,9 +57,10 @@ internal sealed class DesktopUpdates : INotifyPropertyChanged, IDisposable
     public event Action<string>? UpdateReady;
     public ActionCommand CheckCommand { get; }
     public ActionCommand RestartCommand { get; }
+    public string InstalledVersion => manager.CurrentVersion?.ToString() ?? typeof(DesktopUpdates).Assembly.GetName().Version!.ToString(3);
     public bool HasUpdate => ready is not null;
     public bool CanApplyAutomatically => automaticRestartPending && HasUpdate && !checking && !installing && !disposed;
-    private bool Available => publicKey.Length != 0 && manager.IsInstalled;
+    private bool Available => (!IsolatedPilot || UpdateTest) && publicKey.Length != 0 && manager.IsInstalled;
     public string Message
     {
         get => message;
@@ -198,7 +209,8 @@ internal sealed class DesktopUpdates : INotifyPropertyChanged, IDisposable
         lifetime.Dispose();
     }
 
-    private sealed class VerifiedUpdateManager(SignedReleaseSource source) : UpdateManager(source)
+    private sealed class VerifiedUpdateManager(SignedReleaseSource source, string? channel)
+        : UpdateManager(source, new UpdateOptions { ExplicitChannel = channel })
     {
         public async Task PrepareAsync(UpdateInfo update, Action<int> progress, CancellationToken token)
         {

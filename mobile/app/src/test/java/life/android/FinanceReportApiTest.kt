@@ -10,16 +10,16 @@ class FinanceReportApiTest {
     @Test fun requestAndRetryRetainIdentityAndMobileAuthentication() {
         MockWebServer().use { server ->
             server.enqueue(MockResponse().setBody("""{"ok":true,"report":{"id":"report-123","deliveryStatus":"accepted","period":{}}}"""))
-            val api = FinanceReportApi()
-            val result = api.request(server.url("/").toString(), "test-mobile", "stable-request-123").getOrThrow()
+            val api = FinanceReportApi(server.deviceClient())
+            val result = api.request(server.deviceOrigin(), fixtureDeviceCredential, "stable-request-123").getOrThrow()
             assertEquals("accepted", result.deliveryStatus)
             val request = server.takeRequest()
             assertEquals("/api/reports/request", request.path)
-            assertEquals("test-mobile", request.getHeader("x-mobile-secret"))
+            request.assertDeviceAuthorization()
             assertEquals("POST", request.method)
             assertEquals("""{"requestId":"stable-request-123"}""", request.body.readUtf8())
             server.enqueue(MockResponse().setBody("""{"ok":true,"report":{"id":"report-123","deliveryStatus":"delivered"}}"""))
-            api.request(server.url("/").toString(), "test-mobile", "stable-request-123", result.id).getOrThrow()
+            api.request(server.deviceOrigin(), fixtureDeviceCredential, "stable-request-123", result.id).getOrThrow()
             val retry = server.takeRequest()
             assertEquals("/api/reports/retry", retry.path)
             assertEquals("""{"reportId":"report-123"}""", retry.body.readUtf8())
@@ -29,8 +29,20 @@ class FinanceReportApiTest {
     @Test fun configuredBackendErrorsAreVisible() {
         MockWebServer().use { server ->
             server.enqueue(MockResponse().setResponseCode(503).setBody("""{"error":"Finance email setup is incomplete."}"""))
-            val result = FinanceReportApi().request(server.url("/").toString(), "test", "stable-request-123")
+            val result = FinanceReportApi(server.deviceClient()).request(server.deviceOrigin(), fixtureDeviceCredential, "stable-request-123")
             assertEquals("Finance email setup is incomplete.", result.exceptionOrNull()?.message)
+        }
+    }
+
+    @Test fun redirectCannotForwardTheDeviceCredential() {
+        MockWebServer().use { server ->
+            MockWebServer().use { unrelated ->
+                server.enqueue(MockResponse().setResponseCode(307).setHeader("Location", unrelated.url("/")))
+                val api = FinanceReportApi(server.deviceClient().newBuilder().followRedirects(true).build())
+                assertTrue(api.request(server.deviceOrigin(), fixtureDeviceCredential, "stable-request-123").isFailure)
+                server.takeRequest().assertDeviceAuthorization()
+                assertEquals(0, unrelated.requestCount)
+            }
         }
     }
 }

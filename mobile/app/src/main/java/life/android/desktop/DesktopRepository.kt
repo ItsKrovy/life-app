@@ -14,6 +14,7 @@ import kotlinx.serialization.json.*
 import life.android.data.LifeJson
 import life.android.data.PrefsStore
 import life.android.data.SecretStore
+import life.android.security.withDeviceAuthorization
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -57,7 +58,7 @@ class DesktopRepository(private val secrets: SecretStore, private val prefs: Pre
         try {
             val result = withContext(Dispatchers.IO) {
                 val request = Request.Builder().url(base.trimEnd('/') + "/api/kotlin?module=desktop")
-                    .header("x-mobile-secret", secret)
+                    .withDeviceAuthorization(secret)
                     .post(body.toString().toRequestBody("application/json".toMediaType())).build()
                 client.newCall(request).execute().use { response ->
                     if (response.code == 404 || response.code == 405) throw IllegalStateException("Алсын хаалтыг идэвхжүүлэхийн тулд Life бэкендийг шинэчлээрэй.")

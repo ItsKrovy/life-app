@@ -20,7 +20,9 @@ const options = { token: process.env.GH_TOKEN };
 const releases = await listReleases(plan.repository, options.token);
 let release = releases.find((release) => release.tag_name === plan.tag);
 if (release && !release.draft) throw new Error("A published release with this version already exists. It will not be overwritten.");
-const body = `Life ${plan.version} for Windows\n\nInstall the setup .exe, then connect notifications with your MOBILE_SECRET. Life stays in the system tray when you close its window. Private desktop updates use a GitHub token with Contents: read access; add it once in Desktop settings.\n\nHeater notifications follow the saved timer schedule and do not measure actual power. Save your work before installing updates.`;
+const body = plan.version === "3.0.0"
+  ? fs.readFileSync(path.join(directory, "../docs/life-v3.0.0-release-notes.md"), "utf8").replace(/\nDraft for publication[^\n]*\n/, "\n")
+  : `Life ${plan.version} for Windows\n\nInstall the setup .exe, then connect notifications with your MOBILE_SECRET. Life stays in the system tray when you close its window. Private desktop updates use a GitHub token with Contents: read access; add it once in Desktop settings.\n\nHeater notifications follow the saved timer schedule and do not measure actual power. Save your work before installing updates.`;
 if (!release) release = await github(plan.repository, "/releases", { ...options, method: "POST", body: { tag_name: plan.tag, target_commitish: plan.commit, name: `Life for Windows ${plan.version}`, body, draft: true, prerelease: false } });
 else {
   // A failed draft can be retried without advancing the published version.

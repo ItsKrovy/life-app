@@ -67,7 +67,7 @@ public sealed class SyncSession : IDisposable
     private readonly HashSet<string> changeLabels = new(StringComparer.Ordinal);
     private readonly CancellationTokenSource lifetime = new();
     private CancellationTokenSource? socket;
-    private Uri? socketUri;
+    private (Uri Uri, string Channel)? socketTarget;
     private DateTimeOffset? expenseBaseline;
     private DateOnly? lastElectricityReminder;
     private HeaterStatus? previousHeater;
@@ -215,6 +215,14 @@ public sealed class SyncSession : IDisposable
                 {
                     if (disposed)
                         return;
+                    if (connection.SessionAccess is not null)
+                    {
+                        Current = null;
+                        Heater = null;
+                        usableFasting = null;
+                        provisional.Clear();
+                        EnsureSocket(null);
+                    }
                     State = error is LifeApiException { Unauthorized: true } ? SyncState.Unauthorized
                         : Current is not null || Heater is not null ? SyncState.Stale : SyncState.Failed;
                     Error = error is LifeApiException ? error.Message : "Life серверт холбогдож чадсангүй.";
@@ -264,32 +272,34 @@ public sealed class SyncSession : IDisposable
         var syncedAt = DateTimeOffset.UtcNow;
         LastSync = syncedAt;
         PersistCache();
-        EnsureSocket(snapshot.Realtime?.SocketUri());
+        EnsureSocket(snapshot.Realtime);
         SnapshotConfirmed?.Invoke(new(connection.Scope, syncedAt, Current));
         Changed?.Invoke();
     }
 
-    private void EnsureSocket(Uri? wanted)
+    private void EnsureSocket(RealtimeConfig? config)
     {
-        if (wanted == socketUri)
+        (Uri Uri, string Channel)? wanted = config?.SocketUri() is { } uri ? (uri, config.Channel!) : null;
+        if (wanted == socketTarget)
             return;
         socket?.Cancel();
         socket?.Dispose();
         socket = null;
-        socketUri = wanted;
+        socketTarget = wanted;
         Live = wanted is null ? RealtimeState.Unavailable : RealtimeState.Connecting;
         if (wanted is null)
             return;
 
         socket = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
-        _ = WatchSocketAsync(wanted, socket.Token);
+        _ = WatchSocketAsync(wanted.Value.Uri, wanted.Value.Channel, socket.Token);
     }
 
-    private async Task WatchSocketAsync(Uri wanted, CancellationToken token)
+    private async Task WatchSocketAsync(Uri wanted, string channel, CancellationToken token)
     {
         try
         {
-            await realtime.RunAsync(wanted, message =>
+            await realtime.RunAsync(wanted, channel, (requestedChannel, socketId, deadline) =>
+                api.AuthorizeRealtimeAsync(connection, requestedChannel, socketId, deadline), message =>
             {
                 if (!disposed && !token.IsCancellationRequested)
                     OnRealtime(message);

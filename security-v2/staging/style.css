@@ -1,0 +1,12 @@
+:root { color-scheme: light dark; font: 1rem/1.55 system-ui, sans-serif; }
+body { margin: 0; }
+main { max-width: 38rem; margin: 3rem auto; padding-inline: 1.25rem; }
+h1 { margin-bottom: .5rem; }
+button, input { font: inherit; }
+input { box-sizing: border-box; width: 100%; padding: .55rem; }
+label, output { display: block; margin-block: .75rem; }
+output { overflow-wrap: anywhere; font-family: monospace; user-select: all; }
+button { padding: .45rem .8rem; }
+li { margin-block: .5rem; }
+li button { margin-inline-start: .75rem; }
+#status { min-height: 1.5em; }

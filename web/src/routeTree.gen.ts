@@ -21,6 +21,7 @@ import { Route as HubModuleIndexRouteImport } from './routes/_hub/$module/index'
 import { Route as HubModuleSplatRouteImport } from './routes/_hub/$module/$'
 import { Route as ApiBlobDownloadRouteImport } from './routes/api/blob/download'
 import { Route as ApiKoreanOperationRouteImport } from './routes/api/korean/operation'
+import { Route as ApiRealtimeAuthorizeRouteImport } from './routes/api/realtime/authorize'
 import { Route as ApiReleasesDownloadRouteImport } from './routes/api/releases/download'
 import { Route as ApiReleasesNotifyRouteImport } from './routes/api/releases/notify'
 import { Route as ApiReportsCorrectRouteImport } from './routes/api/reports/correct'
@@ -31,6 +32,7 @@ import { Route as ApiReportsRequestRouteImport } from './routes/api/reports/requ
 import { Route as ApiReportsRetryRouteImport } from './routes/api/reports/retry'
 import { Route as ApiReportsStatusRouteImport } from './routes/api/reports/status'
 import { Route as ApiReportsWebhookRouteImport } from './routes/api/reports/webhook'
+import { Route as ApiSecurityV2SplatRouteImport } from './routes/api/security-v2/$'
 
 const HubRoute = HubRouteImport.update({
   id: '/_hub',
@@ -91,6 +93,11 @@ const ApiKoreanOperationRoute = ApiKoreanOperationRouteImport.update({
   path: '/api/korean/operation',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiRealtimeAuthorizeRoute = ApiRealtimeAuthorizeRouteImport.update({
+  id: '/api/realtime/authorize',
+  path: '/api/realtime/authorize',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiReleasesDownloadRoute = ApiReleasesDownloadRouteImport.update({
   id: '/api/releases/download',
   path: '/api/releases/download',
@@ -141,6 +148,11 @@ const ApiReportsWebhookRoute = ApiReportsWebhookRouteImport.update({
   path: '/api/reports/webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiSecurityV2SplatRoute = ApiSecurityV2SplatRouteImport.update({
+  id: '/api/security-v2/$',
+  path: '/api/security-v2/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof HubIndexRoute
@@ -153,6 +165,7 @@ export interface FileRoutesByFullPath {
   '/$module/$': typeof HubModuleSplatRoute
   '/api/blob/download': typeof ApiBlobDownloadRoute
   '/api/korean/operation': typeof ApiKoreanOperationRoute
+  '/api/realtime/authorize': typeof ApiRealtimeAuthorizeRoute
   '/api/releases/download': typeof ApiReleasesDownloadRoute
   '/api/releases/notify': typeof ApiReleasesNotifyRoute
   '/api/reports/correct': typeof ApiReportsCorrectRoute
@@ -163,6 +176,7 @@ export interface FileRoutesByFullPath {
   '/api/reports/retry': typeof ApiReportsRetryRoute
   '/api/reports/status': typeof ApiReportsStatusRoute
   '/api/reports/webhook': typeof ApiReportsWebhookRoute
+  '/api/security-v2/$': typeof ApiSecurityV2SplatRoute
   '/$module/': typeof HubModuleIndexRoute
 }
 export interface FileRoutesByTo {
@@ -175,6 +189,7 @@ export interface FileRoutesByTo {
   '/$module/$': typeof HubModuleSplatRoute
   '/api/blob/download': typeof ApiBlobDownloadRoute
   '/api/korean/operation': typeof ApiKoreanOperationRoute
+  '/api/realtime/authorize': typeof ApiRealtimeAuthorizeRoute
   '/api/releases/download': typeof ApiReleasesDownloadRoute
   '/api/releases/notify': typeof ApiReleasesNotifyRoute
   '/api/reports/correct': typeof ApiReportsCorrectRoute
@@ -185,6 +200,7 @@ export interface FileRoutesByTo {
   '/api/reports/retry': typeof ApiReportsRetryRoute
   '/api/reports/status': typeof ApiReportsStatusRoute
   '/api/reports/webhook': typeof ApiReportsWebhookRoute
+  '/api/security-v2/$': typeof ApiSecurityV2SplatRoute
   '/$module': typeof HubModuleIndexRoute
 }
 export interface FileRoutesById {
@@ -200,6 +216,7 @@ export interface FileRoutesById {
   '/_hub/$module/$': typeof HubModuleSplatRoute
   '/api/blob/download': typeof ApiBlobDownloadRoute
   '/api/korean/operation': typeof ApiKoreanOperationRoute
+  '/api/realtime/authorize': typeof ApiRealtimeAuthorizeRoute
   '/api/releases/download': typeof ApiReleasesDownloadRoute
   '/api/releases/notify': typeof ApiReleasesNotifyRoute
   '/api/reports/correct': typeof ApiReportsCorrectRoute
@@ -210,6 +227,7 @@ export interface FileRoutesById {
   '/api/reports/retry': typeof ApiReportsRetryRoute
   '/api/reports/status': typeof ApiReportsStatusRoute
   '/api/reports/webhook': typeof ApiReportsWebhookRoute
+  '/api/security-v2/$': typeof ApiSecurityV2SplatRoute
   '/_hub/$module/': typeof HubModuleIndexRoute
 }
 export interface FileRouteTypes {
@@ -225,6 +243,7 @@ export interface FileRouteTypes {
     | '/$module/$'
     | '/api/blob/download'
     | '/api/korean/operation'
+    | '/api/realtime/authorize'
     | '/api/releases/download'
     | '/api/releases/notify'
     | '/api/reports/correct'
@@ -235,6 +254,7 @@ export interface FileRouteTypes {
     | '/api/reports/retry'
     | '/api/reports/status'
     | '/api/reports/webhook'
+    | '/api/security-v2/$'
     | '/$module/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -247,6 +267,7 @@ export interface FileRouteTypes {
     | '/$module/$'
     | '/api/blob/download'
     | '/api/korean/operation'
+    | '/api/realtime/authorize'
     | '/api/releases/download'
     | '/api/releases/notify'
     | '/api/reports/correct'
@@ -257,6 +278,7 @@ export interface FileRouteTypes {
     | '/api/reports/retry'
     | '/api/reports/status'
     | '/api/reports/webhook'
+    | '/api/security-v2/$'
     | '/$module'
   id:
     | '__root__'
@@ -271,6 +293,7 @@ export interface FileRouteTypes {
     | '/_hub/$module/$'
     | '/api/blob/download'
     | '/api/korean/operation'
+    | '/api/realtime/authorize'
     | '/api/releases/download'
     | '/api/releases/notify'
     | '/api/reports/correct'
@@ -281,6 +304,7 @@ export interface FileRouteTypes {
     | '/api/reports/retry'
     | '/api/reports/status'
     | '/api/reports/webhook'
+    | '/api/security-v2/$'
     | '/_hub/$module/'
   fileRoutesById: FileRoutesById
 }
@@ -293,6 +317,7 @@ export interface RootRouteChildren {
   ApiIndexRoute: typeof ApiIndexRoute
   ApiBlobDownloadRoute: typeof ApiBlobDownloadRoute
   ApiKoreanOperationRoute: typeof ApiKoreanOperationRoute
+  ApiRealtimeAuthorizeRoute: typeof ApiRealtimeAuthorizeRoute
   ApiReleasesDownloadRoute: typeof ApiReleasesDownloadRoute
   ApiReleasesNotifyRoute: typeof ApiReleasesNotifyRoute
   ApiReportsCorrectRoute: typeof ApiReportsCorrectRoute
@@ -303,6 +328,7 @@ export interface RootRouteChildren {
   ApiReportsRetryRoute: typeof ApiReportsRetryRoute
   ApiReportsStatusRoute: typeof ApiReportsStatusRoute
   ApiReportsWebhookRoute: typeof ApiReportsWebhookRoute
+  ApiSecurityV2SplatRoute: typeof ApiSecurityV2SplatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -391,6 +417,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiKoreanOperationRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/realtime/authorize': {
+      id: '/api/realtime/authorize'
+      path: '/api/realtime/authorize'
+      fullPath: '/api/realtime/authorize'
+      preLoaderRoute: typeof ApiRealtimeAuthorizeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/releases/download': {
       id: '/api/releases/download'
       path: '/api/releases/download'
@@ -461,6 +494,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiReportsWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/security-v2/$': {
+      id: '/api/security-v2/$'
+      path: '/api/security-v2/$'
+      fullPath: '/api/security-v2/$'
+      preLoaderRoute: typeof ApiSecurityV2SplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -499,6 +539,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiIndexRoute: ApiIndexRoute,
   ApiBlobDownloadRoute: ApiBlobDownloadRoute,
   ApiKoreanOperationRoute: ApiKoreanOperationRoute,
+  ApiRealtimeAuthorizeRoute: ApiRealtimeAuthorizeRoute,
   ApiReleasesDownloadRoute: ApiReleasesDownloadRoute,
   ApiReleasesNotifyRoute: ApiReleasesNotifyRoute,
   ApiReportsCorrectRoute: ApiReportsCorrectRoute,
@@ -509,6 +550,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiReportsRetryRoute: ApiReportsRetryRoute,
   ApiReportsStatusRoute: ApiReportsStatusRoute,
   ApiReportsWebhookRoute: ApiReportsWebhookRoute,
+  ApiSecurityV2SplatRoute: ApiSecurityV2SplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

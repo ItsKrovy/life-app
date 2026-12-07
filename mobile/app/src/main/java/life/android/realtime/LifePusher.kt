@@ -6,6 +6,7 @@ import com.pusher.client.Pusher
 import com.pusher.client.PusherOptions
 import com.pusher.client.channel.ChannelEventListener
 import com.pusher.client.channel.PusherEvent
+import com.pusher.client.channel.PrivateChannelEventListener
 import com.pusher.client.connection.ConnectionEventListener
 import com.pusher.client.connection.ConnectionState
 import com.pusher.client.connection.ConnectionStateChange
@@ -14,6 +15,7 @@ import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicReference
 
 class LifePusher(
+    private val authorize: (String?, String) -> String,
     private val onEvent: (String) -> Unit,
     private val onRefreshBalance: (String) -> Unit,
     private val onState: (Boolean) -> Unit,
@@ -24,6 +26,7 @@ class LifePusher(
     private val onRelease: ((Int?) -> Unit)? = null,
 ) {
     private val current = AtomicReference<Pusher?>(null)
+    private val currentPresence = AtomicReference<LifePresenceSocket?>(null)
     private val main = Handler(Looper.getMainLooper())
     private var boundChannel: String? = null
     private var boundEvent: String? = null
@@ -43,13 +46,13 @@ class LifePusher(
         val channelName = config.channel.trim().ifEmpty { "spend" }
         val eventName = config.event.trim().ifEmpty { "expense-added" }
         val refreshName = config.refreshEvent.trim().ifEmpty { "refresh-balance" }
-        if (key.isEmpty() || cluster.isEmpty()) {
+        if (!key.matches(providerToken) || !cluster.matches(providerToken) || channelName !in supportedChannels) {
             disconnect()
             emitState(false)
             return
         }
         val existing = current.get()
-        if (existing != null &&
+        if ((existing != null || currentPresence.get() != null) &&
             boundChannel == channelName &&
             boundEvent == eventName &&
             boundRefresh == refreshName && boundKey == key && boundCluster == cluster
@@ -58,21 +61,38 @@ class LifePusher(
         }
         disconnect()
         try {
+            boundChannel = channelName
+            boundEvent = eventName
+            boundRefresh = refreshName
+            boundKey = key
+            boundCluster = cluster
+            if (channelName == presenceChannel) {
+                val socket = LifePresenceSocket(
+                    key, cluster, presenceChannel, updateChannel, authorize, releaseEvent,
+                    onRelease = onRelease,
+                    onReady = { emitState(true); onSubscribed() },
+                    onDisconnected = { emitState(false) },
+                    onMessage = { name, data ->
+                        when (name) {
+                            refreshName -> onRefreshBalance(data)
+                            "document-changed" -> onDocumentChanged(data)
+                        }
+                    },
+                )
+                currentPresence.set(socket)
+                socket.start()
+                return
+            }
             val options = PusherOptions().apply {
                 setCluster(cluster)
                 setUseTLS(true)
             }
             val pusher = Pusher(key, options)
             current.set(pusher)
-            boundChannel = channelName
-            boundEvent = eventName
-            boundRefresh = refreshName
-            boundKey = key
-            boundCluster = cluster
             pusher.connect(object : ConnectionEventListener {
                 override fun onConnectionStateChange(change: ConnectionStateChange) {
                     if (current.get() !== pusher) return
-                    emitState(change.currentState == ConnectionState.CONNECTED)
+                    if (change.currentState != ConnectionState.CONNECTED) emitState(false)
                 }
 
                 override fun onError(message: String?, code: String?, e: Exception?) {
@@ -81,9 +101,19 @@ class LifePusher(
                     emitState(false)
                 }
             }, ConnectionState.ALL)
-            pusher.subscribe(channelName, object : ChannelEventListener {
+            val listener = object : PrivateChannelEventListener {
                 override fun onSubscriptionSucceeded(channelName: String) {
-                    if (current.get() === pusher) onSubscribed()
+                    if (current.get() !== pusher) return
+                    emitState(true)
+                    onSubscribed()
+                }
+
+                override fun onAuthenticationFailure(message: String?, e: Exception?) {
+                    main.post {
+                        if (current.get() !== pusher) return@post
+                        disconnect()
+                        onError("Realtime subscription was declined")
+                    }
                 }
 
                 override fun onEvent(event: PusherEvent) {
@@ -94,7 +124,9 @@ class LifePusher(
                         "document-changed" -> event.data?.let(onDocumentChanged)
                     }
                 }
-            }, eventName, refreshName, "document-changed")
+            }
+            val events = arrayOf(eventName, refreshName, "document-changed")
+            pusher.subscribe(channelName, listener, *events)
             if (onRelease != null && channelName != updateChannel) {
                 pusher.subscribe(updateChannel, object : ChannelEventListener {
                     override fun onSubscriptionSucceeded(channelName: String) {
@@ -117,6 +149,7 @@ class LifePusher(
 
     @Synchronized
     fun disconnect() {
+        currentPresence.getAndSet(null)?.stop()
         current.getAndSet(null)?.let { pusher ->
             if (onRelease != null && boundChannel != updateChannel) runCatching { pusher.unsubscribe(updateChannel) }
             runCatching { pusher.unsubscribe(boundChannel ?: "spend") }
@@ -136,6 +169,9 @@ class LifePusher(
 
     companion object {
         private const val updateChannel = "android-updates"
+        private const val presenceChannel = "presence-life-documents"
+        private val supportedChannels = setOf("spend", presenceChannel)
+        private val providerToken = Regex("[A-Za-z0-9-]{1,80}")
 
         internal fun cleanToken(value: String?): String {
             var token = value?.trim().orEmpty()

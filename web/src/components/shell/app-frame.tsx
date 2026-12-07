@@ -1,3 +1,4 @@
+import { version } from "../../../package.json";
 import { BackgroundSync } from "./background-sync";
 import { ModuleDataBoundary } from "./module-data-boundary";
 import { Link, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
@@ -82,7 +83,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
         {inUtility && <UtilityNavigation module={currentModule} segment={currentSegment} />}
         <ElectricityReadingReminder />
         <ModuleDataBoundary module={currentModule === "spend" ? "" : currentModule} segment={currentSegment}>{children}</ModuleDataBoundary>
-        <footer className="space-footer"><span>Life</span></footer>
+        <footer className="space-footer"><span>Life {version}</span></footer>
       </main>
     </div>
     <nav aria-label="Гар утасны үндсэн цэс" className="v2-mobile-nav">

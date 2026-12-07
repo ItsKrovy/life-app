@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { secretsMatch } from "@/lib/secrets";
+import { authorizeDevice } from "@/lib/auth-v2.server";
 import { loadDocumentState, saveDocument } from "@/lib/db/storage";
 import { RevisionConflict } from "@/lib/coordinator-client";
 import { normalizeGrades, validateGrade } from "@/modules/korean/lib/types";
@@ -7,8 +7,10 @@ const pathname = "korean/data.json";
 export async function handleKorean(request: Request): Promise<Response> {
   const headers = { "Cache-Control": "private, no-store" };
   const reply = (body: unknown, status = 200) => Response.json(body, { status, headers });
-  const secret = process.env.MOBILE_SECRET?.trim();
-  if (!secret || !secretsMatch(request.headers.get("x-mobile-secret"), secret) || request.headers.has("origin")) return reply({ok:false,error:"Unauthorized."},401);
+  if (request.headers.has("origin")) return reply({ok:false,error:"Unauthorized."},401);
+  const authorized = await authorizeDevice(request);
+  if (authorized === "unavailable") return reply({ok:false,error:"Authentication unavailable."},503);
+  if (authorized === "denied") return reply({ok:false,error:"Unauthorized."},401);
   try {
     const text = await request.text();
     if (text.length > 12000) return reply({ok:false,error:"Request too large."},413);

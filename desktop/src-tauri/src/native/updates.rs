@@ -13,6 +13,12 @@ use tauri::{State, WebviewWindow};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
 const TOKEN_ACCOUNT: &str = "github-updates:adiyakhuu67/life-app";
+const TEST_MANIFEST: &str = "https://localhost:8793/tauri/latest.json";
+const TEST_INSTALLER: &str = "https://localhost:8793/tauri/update.exe";
+
+fn update_test() -> bool {
+    super::security::isolated() && option_env!("LIFE_TAURI_SECURITY_UPDATE_TEST") == Some("1")
+}
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -20,6 +26,7 @@ pub struct UpdateView {
     pub status: String,
     pub available_version: Option<String>,
     pub has_token: bool,
+    pub test_feed: bool,
 }
 struct UpdateState {
     view: UpdateView,
@@ -33,11 +40,19 @@ pub struct Updates {
 }
 impl Default for Updates {
     fn default() -> Self {
-        let token = storage::get_secret(TOKEN_ACCOUNT);
+        let token = if super::security::isolated() {
+            None
+        } else {
+            storage::get_secret(TOKEN_ACCOUNT)
+        };
         Self {
             inner: Mutex::new(UpdateState {
                 view: UpdateView {
-                    status: if token.is_some() {
+                    status: if update_test() {
+                        "Туршилтын шинэчлэлийг шалгахыг хүлээж байна"
+                    } else if super::security::isolated() {
+                        "Туршилтын хувилбарын автомат шинэчлэлт идэвхгүй."
+                    } else if token.is_some() {
                         "Шинэчлэлийг шалгахыг хүлээж байна"
                     } else {
                         "Хувийн хувилбарын шинэчлэлтийг идэвхжүүлэхийн тулд GitHub токен нэмнэ үү"
@@ -45,6 +60,7 @@ impl Default for Updates {
                     .into(),
                     available_version: None,
                     has_token: token.is_some(),
+                    test_feed: update_test(),
                 },
                 token,
                 pending: None,
@@ -90,41 +106,44 @@ async fn discover(token: &str) -> Result<Option<u64>, String> {
 
 async fn check(app: &tauri::AppHandle, shared: &Shared) -> Result<(), String> {
     let _guard = shared.updates.lock.lock().await;
-    let token = shared
-        .updates
-        .inner
-        .lock()
-        .unwrap()
-        .token
-        .clone()
-        .ok_or("Хувийн шинэчлэлтийг идэвхжүүлэхийн тулд GitHub токен нэмнэ үү.")?;
     shared.updates.status("Шинэчлэлийг шалгаж байна…");
     let result: Result<(), String> = async {
-        let Some(asset) = discover(&token).await? else {
-            shared.updates.status("Ажлын байрны хувилбар хэвлэгдээгүй байна");
-            return Ok(());
+        let builder = app.updater_builder().timeout(Duration::from_secs(120));
+        let builder = if update_test() {
+            builder.no_proxy()
+                .pubkey(option_env!("LIFE_TAURI_SECURITY_UPDATE_PUBLIC_KEY").unwrap_or_default())
+                .endpoints(vec![TEST_MANIFEST.parse().unwrap()])
+                .map_err(|_| "Шинэчлүүлэгчийг тохируулж чадаагүй.")?
+        } else {
+            let token = shared.updates.inner.lock().unwrap().token.clone()
+                .ok_or("Хувийн шинэчлэлтийг идэвхжүүлэхийн тулд GitHub токен нэмнэ үү.")?;
+            let Some(asset) = discover(&token).await? else {
+                shared.updates.status("Ажлын байрны хувилбар хэвлэгдээгүй байна");
+                return Ok(());
+            };
+            let endpoint = url::Url::parse(&format!("{RELEASE_API}/assets/{asset}"))
+                .map_err(|_| "Санамсаргүй шинэчлэлийн төгсгөлийн цэг.")?;
+            builder.endpoints(vec![endpoint])
+                .map_err(|_| "Шинэчлүүлэгчийг тохируулж чадаагүй.")?
+                .header("Authorization", format!("Bearer {token}"))
+                .map_err(|_| "ГитХубын хүчингүй тэмдэгт.")?
+                .header("Accept", "application/octet-stream")
+                .map_err(|_| "Шинэчлэлийн хүсэлтүүдийг тохируулж чадаагүй.")?
         };
-        let endpoint = url::Url::parse(&format!("{RELEASE_API}/assets/{asset}"))
-            .map_err(|_| "Санамсаргүй шинэчлэлийн төгсгөлийн цэг.")?;
-        let updater = app
-            .updater_builder()
-            .endpoints(vec![endpoint])
-            .map_err(|_| "Шинэчлүүлэгчийг тохируулж чадаагүй.")?
-            .header("Authorization", format!("Bearer {token}"))
-            .map_err(|_| "ГитХубын хүчингүй тэмдэгт.")?
-            .header("Accept", "application/octet-stream")
-            .map_err(|_| "Шинэчлэлийн хүсэлтүүдийг тохируулж чадаагүй.")?
-            .timeout(Duration::from_secs(120))
+        let updater = builder
             .build()
             .map_err(|_| "Бүртгэгдсэн шинэчлүүлэгчийг эхлүүлж чадаагүй.")?;
         let pending = updater
             .check()
             .await
             .map_err(|_| "Гэрээ байгуулсан шинэчлэлийн манифестийг уншиж чадаагүй. Дараа нь дахин туршаарай.")?;
-        if pending
-            .as_ref()
-            .is_some_and(|update| !is_release_asset(&update.download_url))
-        {
+        if pending.as_ref().is_some_and(|update| {
+            if update_test() {
+                update.download_url.as_str() != TEST_INSTALLER
+            } else {
+                !is_release_asset(&update.download_url)
+            }
+        }) {
             return Err(
                 "Шинэчлэл татгалзсан: суулгагч нь энэ хадгаламжийн суулгац биш юм."
                     .into(),
@@ -177,6 +196,9 @@ pub async fn save_update_token(
     token: String,
 ) -> Result<(), String> {
     windows::require_settings(&window)?;
+    if super::security::isolated() {
+        return Err("Туршилтын хувилбарын автомат шинэчлэлт идэвхгүй.".into());
+    }
     let token = token.trim().to_owned();
     if token.is_empty() {
         return Err(
@@ -203,6 +225,9 @@ pub async fn forget_update_token(
     state: State<'_, Arc<Shared>>,
 ) -> Result<(), String> {
     windows::require_settings(&window)?;
+    if super::security::isolated() {
+        return Err("Туршилтын хувилбарын автомат шинэчлэлт идэвхгүй.".into());
+    }
     let _guard = state.updates.lock.lock().await;
     storage::forget_secret(TOKEN_ACCOUNT)?;
     let mut inner = state.updates.inner.lock().unwrap();
@@ -252,6 +277,9 @@ pub async fn install_update(
 }
 
 pub async fn periodic(app: tauri::AppHandle, shared: Arc<Shared>) {
+    if super::security::isolated() {
+        return;
+    }
     tokio::time::sleep(Duration::from_secs(30)).await;
     loop {
         if shared.updates.view().has_token {

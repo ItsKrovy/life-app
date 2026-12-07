@@ -1,0 +1,38 @@
+{
+  "name": "life-security-v2-lab",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "tsc --noEmit && node development/run-synthetic-tests.ts",
+    "test:interop": "node development/run-synthetic-tests.ts interop",
+    "test:staging": "tsc --noEmit && node development/run-synthetic-tests.ts staging",
+    "staging": "node staging/local.ts",
+    "issuer": "node production/serve.ts",
+    "issuer:provision": "node production/provision.ts",
+    "test:issuer": "tsc --noEmit && node development/run-synthetic-tests.ts production",
+    "test:isolation": "node --test development/isolation.test.ts",
+    "pilot": "node development/pilot.ts",
+    "pilot:sms": "node development/run-pilot-client.ts sms",
+    "pilot:smoke": "node development/run-pilot-client.ts smoke"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@serenity-kit/opaque": "1.1.0",
+    "esbuild": "0.28.2",
+    "google-auth-library": "11.3.4",
+    "postgres": "3.4.9"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "@types/pg": "8.23.1",
+    "embedded-postgres": "18.4.0-beta.17",
+    "playwright": "1.64.0",
+    "typescript": "5.9.3"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "@embedded-postgres/linux-x64@18.4.0-beta.17": true
+  }
+}

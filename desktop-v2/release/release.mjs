@@ -88,7 +88,8 @@ async function uploadAsset(directory, output, fileName, contentType, expected) {
 
 async function plan() {
   const current = await currentRelease();
-  const next = chooseRelease(current?.release, run, process.env.RELEASE_BUMP || "patch");
+  const next = chooseRelease(current?.release, run, process.env.RELEASE_BUMP || "patch",
+    process.env.RELEASE_VERSION_NAME ?? "");
   await writeFile(planFile, JSON.stringify({ ...next, etag: current?.etag ?? null }));
   await appendFile(required("GITHUB_OUTPUT"), `action=${next.action}\nversion=${next.version}\n`);
   console.log(`Desktop release ${next.version}: ${next.action}.`);

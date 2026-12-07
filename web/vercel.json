@@ -1,5 +1,11 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "git": {
+    "deploymentEnabled": {
+      "codex/security-v2": false,
+      "codex/finance-realtime-privacy": false
+    }
+  },
   "crons": [
     {
       "path": "/api/cj",

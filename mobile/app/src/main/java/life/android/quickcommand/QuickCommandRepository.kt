@@ -57,10 +57,10 @@ class QuickCommandRepository(
         start()
     }
 
-    internal fun credentialsCleared() {
+    internal fun credentialsCleared(preservePending: Boolean = false) {
         synchronized(lock) {
             suspended = true
-            secrets.mobileCredential()?.let { secrets.invalidateQuickCommands(it.sessionId) }
+            if (!preservePending) secrets.mobileCredential()?.let { secrets.invalidateQuickCommands(it.sessionId) }
             account = null
             disk = null
             feedback = null
@@ -531,7 +531,10 @@ class QuickCommandRepository(
         if (suspended) return null
         val credential = secrets.mobileCredential() ?: return null
         val current = CommandAccount(credential.sessionId, prefs.baseUrl, credential.secret)
-        if (current.matches(account)) return account
+        if (current.matches(account)) {
+            account = current
+            return current
+        }
         val stored = secrets.readQuickCommands(current.sessionId)?.let {
             runCatching { LifeJson.decodeFromString(QuickCommandDisk.serializer(), it) }.getOrNull()
         }?.takeIf { it.baseUrl == current.baseUrl } ?: QuickCommandDisk(current.baseUrl)

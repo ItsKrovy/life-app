@@ -2,12 +2,49 @@ package life.android
 
 import life.android.data.ApiResult
 import life.android.data.LifeApi
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.Buffer
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LifeApiTest {
     private val api = LifeApi()
+
+    @Test
+    fun privateChannelAuthorizationUsesTheHubAndItsDeviceCredential() {
+        val secret = "a".repeat(43)
+        val hub = if (BuildConfig.SECURITY_V2) BuildConfig.SECURITY_V2_HUB else "https://fixture.invalid"
+        val body = """{"auth":"fixture:signature"}"""
+        val channel = "private-life-documents"
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            val request = chain.request()
+            assertEquals("${hub}/api/realtime/authorize", request.url.toString())
+            assertEquals("POST", request.method)
+            assertEquals(
+                """{"channel_name":"private-life-documents","socket_id":"123.456"}""",
+                Buffer().also { request.body!!.writeTo(it) }.readUtf8(),
+            )
+            assertEquals(if (BuildConfig.SECURITY_V2) "Bearer $secret" else null, request.header("Authorization"))
+            assertEquals(if (BuildConfig.SECURITY_V2) null else secret, request.header("x-mobile-secret"))
+            Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
+                .code(200).message("OK").body(body.toResponseBody()).build()
+        }.build()
+        val realtime = LifeApi(client)
+        assertEquals(body, realtime.authorizeRealtime(hub, secret, channel, "123.456"))
+        assertThrows(IllegalArgumentException::class.java) {
+            realtime.authorizeRealtime("http://fixture.invalid", secret, channel, "123.456")
+        }
+        if (BuildConfig.SECURITY_V2) {
+            assertThrows(IllegalArgumentException::class.java) {
+                realtime.authorizeRealtime("https://other.invalid", secret, channel, "123.456")
+            }
+        }
+    }
 
     @Test
     fun parsesUnauthorizedBody() {

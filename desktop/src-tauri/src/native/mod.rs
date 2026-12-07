@@ -1,6 +1,7 @@
 mod commands;
 mod monitor;
 mod remote;
+mod security;
 mod shortcuts;
 mod storage;
 mod updates;
@@ -56,6 +57,12 @@ pub struct WorkerConfig {
     pub secret: Option<String>,
 }
 
+impl WorkerConfig {
+    fn authorized_configuration(&self) -> bool {
+        self.preferences.connected && (self.secret.is_some() || security::enabled())
+    }
+}
+
 pub struct Shared {
     pub inner: Mutex<Inner>,
     pub directory: PathBuf,
@@ -81,6 +88,7 @@ pub struct View {
     pub updates: updates::UpdateView,
     pub shortcut: shortcuts::ShortcutView,
     pub remote: remote::RemoteView,
+    pub security_v2: bool,
 }
 
 pub fn notify(app: &tauri::AppHandle, shared: &Shared, alert: Alert) {
@@ -97,6 +105,14 @@ pub fn notify(app: &tauri::AppHandle, shared: &Shared, alert: Alert) {
 }
 
 pub fn run() {
+    let context = tauri::generate_context!();
+    if security::isolated() {
+        assert_eq!(
+            context.config().identifier,
+            "life.desktop.security.pilot",
+            "The isolated pilot requires its own bundle identifier."
+        );
+    }
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             windows::open_life_async(app.clone())
@@ -133,16 +149,20 @@ pub fn run() {
             let mut preferences: Preferences = storage::read(&directory.join("preferences.json"));
             preferences.server = crate::model::normalize_server(&preferences.server)
                 .unwrap_or_else(|_| crate::model::PRODUCTION_SERVER.into());
-            let secret = if preferences.connected {
+            if security::enabled() {
+                preferences.server = security::hub().unwrap_or_default();
+                preferences.connected = !preferences.server.is_empty() && security::has_refresh();
+            }
+            let secret = if !security::enabled() && preferences.connected {
                 storage::get_secret(&storage::mobile_account(&preferences.server))
             } else {
                 None
             };
-            if secret.is_none() {
+            if !security::enabled() && secret.is_none() {
                 preferences.connected = false;
             }
             let mut cache: Cache = storage::read(&directory.join("cache.json"));
-            if !preferences.connected {
+            if security::enabled() || !preferences.connected {
                 cache = Cache::default();
             }
             let mut heater_tracker = HeaterTracker::default();
@@ -244,6 +264,6 @@ pub fn run() {
                 let _ = window.hide();
             }
         })
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("Life ширээг эхлүүлэхгүй байна");
 }

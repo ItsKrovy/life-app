@@ -12,6 +12,10 @@ on:
         description: "Optional higher desktop version (for example, 1.1.0); otherwise bump the patch"
         required: false
         type: string
+      security_reviewed_commit:
+        description: Full master commit SHA approved for the 3.0.0 cutover
+        required: false
+        type: string
 
 permissions:
   contents: write
@@ -21,7 +25,29 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  release-policy:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require explicit approval for the coordinated cutover
+        env:
+          RELEASE_VERSION: ${{ inputs.version_name }}
+          REVIEWED_COMMIT: ${{ inputs.security_reviewed_commit }}
+        run: |
+          manual=()
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then manual=(--manual); fi
+          python3 mobile/scripts/security_release.py --commit "$GITHUB_SHA" \
+            --version "$RELEASE_VERSION" --reviewed-commit "$REVIEWED_COMMIT" "${manual[@]}"
+
   release:
+    needs: release-policy
     runs-on: windows-latest
     timeout-minutes: 40
     defaults:
@@ -70,7 +96,13 @@ jobs:
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: npm run build -- -- --locked
+          LIFE_TAURI_SECURITY_ISSUER: ${{ vars.LIFE_SECURITY_ISSUER }}
+          LIFE_TAURI_SECURITY_HUB: ${{ vars.LIFE_SECURITY_HUB }}
+        run: |
+          if (!$env:LIFE_TAURI_SECURITY_ISSUER -or !$env:LIFE_TAURI_SECURITY_HUB) {
+            throw 'Configure LIFE_SECURITY_ISSUER and LIFE_SECURITY_HUB for the release.'
+          }
+          npm run build -- -- --locked
       - name: Publish installer and private update manifest
         id: release
         env:

@@ -1,13 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { documentsConfigured } from "@/lib/coordinator-client";
-import { secretsMatch } from "@/lib/secrets";
+import { authorizeSmsRelay } from "@/lib/auth-v2.server";
+import { matchesSyntheticRequest, syntheticEnvironment } from "@/lib/synthetic-environment.server";
 import { nowInTimeZone } from "@/lib/timezone";
 import { ingestIncomingSms } from "@/modules/spend/lib/incoming-sms";
 import type { IncomingSms } from "@/modules/spend/lib/sms";
-
-function smsSecret(): string {
-  return process.env.SMS_SECRET?.trim() ?? "";
-}
 
 export const Route = createFileRoute("/api/")({
   server: {
@@ -15,23 +12,27 @@ export const Route = createFileRoute("/api/")({
       GET: async () =>
         Response.json({
           ok: true,
+          syntheticId: syntheticEnvironment()?.id,
           hint: "JSON { sender, number, message, timestamp } өгөгдлийг x-sms-secret толгойтой POST хүсэлтээр илгээнэ.",
-        }),
+        }, { headers: { "Cache-Control": "no-store" } }),
       HEAD: async ({ request }) => {
-        const expected = smsSecret();
-        const status = !expected || !documentsConfigured()
-          ? 503
-          : secretsMatch(request.headers.get("x-sms-secret"), expected) ? 204 : 401;
+        if (syntheticEnvironment()?.realtime) return new Response(null, { status: 403 });
+        const auth = await authorizeSmsRelay(request);
+        const status = !documentsConfigured() || auth === "unavailable" ? 503 : auth === "allowed" ? 204 : 401;
         return new Response(null, {
           status,
           headers: { "Cache-Control": "no-store", "X-Life-Sms-Check": "1" },
         });
       },
       POST: async ({ request }) => {
-        const expected = smsSecret();
-        if (!expected) {
+        const synthetic = syntheticEnvironment();
+        if (synthetic?.realtime || !matchesSyntheticRequest(synthetic, request.headers.get("x-life-synthetic-id"))) {
+          return Response.json({ error: "environment_mismatch" }, { status: 403 });
+        }
+        const auth = await authorizeSmsRelay(request);
+        if (auth === "unavailable") {
           return Response.json(
-            { error: "SMS_SECRET not set" },
+            { error: "SMS relay authentication unavailable" },
             { status: 503 },
           );
         }
@@ -41,7 +42,7 @@ export const Route = createFileRoute("/api/")({
             { status: 503 },
           );
         }
-        if (!secretsMatch(request.headers.get("x-sms-secret"), expected)) {
+        if (auth !== "allowed") {
           return Response.json({ error: "unauthorized" }, { status: 401 });
         }
 
@@ -61,10 +62,8 @@ export const Route = createFileRoute("/api/")({
           const now = nowInTimeZone();
           const ingested = await ingestIncomingSms(body, now);
           return Response.json(ingested.json, { status: ingested.status });
-        } catch (e) {
-          const messageText =
-            e instanceof Error ? e.message : "Зардлын өгөгдлийг хадгалах боломжгүй боллоо";
-          return Response.json({ error: messageText }, { status: 500 });
+        } catch {
+          return Response.json({ error: "Зардлын өгөгдлийг хадгалах боломжгүй боллоо" }, { status: 500 });
         }
       },
     },

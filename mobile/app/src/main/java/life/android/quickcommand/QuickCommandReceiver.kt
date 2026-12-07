@@ -12,6 +12,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import life.android.LifeApp
+import life.android.BuildConfig
 import life.android.R
 import java.time.Instant
 import java.time.ZoneId
@@ -19,6 +20,7 @@ import java.time.ZoneId
 class QuickCommandReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val app = context.applicationContext as? LifeApp ?: return
+        if (BuildConfig.SECURITY_V2 && !app.container.secrets.hasSecret()) return
         val target = intent.data ?: return
         if (target.scheme != "life-quick-command") return
         val parts = target.pathSegments
