@@ -118,7 +118,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       action: build
-      name: '3.0.0-rc.1'
+      name: "3.0.0-rc.1"
       code: ${{ steps.validate.outputs.code }}
     steps:
       - name: Validate isolated candidate inputs
@@ -262,7 +262,7 @@ jobs:
           name: life-${{ matrix.flavor }}-${{ env.VERSION_NAME }}-${{ env.VERSION_CODE }}
           path: mobile/release-artifact/${{ matrix.flavor == 'direct' && 'Life.apk' || 'Life.aab' }}
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 3
 
   publish-direct:
     needs: [release-policy, plan, build]
@@ -283,7 +283,7 @@ jobs:
           path: direct-artifact
       - uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version: "24"
           cache: npm
           cache-dependency-path: desktop-v2/release/package-lock.json
       - name: Verify and publish the R2 manifest and APK
@@ -397,15 +397,17 @@ jobs:
           else
             echo "Play APK metadata reports the Direct signing certificate. A universal APK was unavailable." >> "$GITHUB_STEP_SUMMARY"
           fi
-      - uses: actions/upload-artifact@v4
-        if: hashFiles('Life-play-verified.apk') != ''
-        with:
-          name: life-play-generated-${{ needs.plan.outputs.name }}-${{ needs.plan.outputs.code }}
-          path: Life-play-verified.apk
-          retention-days: 7
 
   report:
-    needs: [plan, publish-direct, announce-direct, publish-play-internal, announce-play, verify-play-signing]
+    needs:
+      [
+        plan,
+        publish-direct,
+        announce-direct,
+        publish-play-internal,
+        announce-play,
+        verify-play-signing,
+      ]
     if: always() && !cancelled() && inputs.acceptance_code == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 5
