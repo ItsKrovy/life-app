@@ -1,1 +1,8 @@
 ### Hello :smile:
+
+- [Веб](web/README.md)
+- [Android](mobile/README.md)
+- [Windows — WPF](desktop-v2/README.md)
+- [Windows — Tauri](desktop/README.md)
+- [Өгөгдөл хадгалалтын зохицуулагч](storage-coordinator/README.md)
+- [Security V2](security-v2/README.md)
