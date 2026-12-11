@@ -107,14 +107,14 @@ The release workflow uses the existing `ANDROID_KEYSTORE_BASE64`, `ANDROID_STORE
 
 Set these repository **Actions variables** for Google Play:
 
-| Variable | Value |
-| --- | --- |
-| `ANDROID_PLAY_WORKLOAD_IDENTITY_PROVIDER` | `projects/901930088876/locations/global/workloadIdentityPools/life-github/providers/github` |
-| `ANDROID_PLAY_SERVICE_ACCOUNT` | `life-play-publisher@my-personal-app-5eb8d.iam.gserviceaccount.com` |
-| `ANDROID_PLAY_PUBLISH_INTERNAL` | `true` |
-| `ANDROID_PLAY_USE_DIRECT_SIGNING` | `true` for the existing shared key |
-| `ANDROID_PLAY_UPLOAD_CERT_SHA256` | SHA-256 of the verified Play **upload** certificate |
-| `ANDROID_PLAY_LAST_VERSION_CODE` | Optional known Play code floor. The migration floor is 17003 and Actions reads Play inventory on every release. |
+| Variable                                  | Value                                                                                                           |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `ANDROID_PLAY_WORKLOAD_IDENTITY_PROVIDER` | `projects/901930088876/locations/global/workloadIdentityPools/life-github/providers/github`                     |
+| `ANDROID_PLAY_SERVICE_ACCOUNT`            | `life-play-publisher@my-personal-app-5eb8d.iam.gserviceaccount.com`                                             |
+| `ANDROID_PLAY_PUBLISH_INTERNAL`           | `true`                                                                                                          |
+| `ANDROID_PLAY_USE_DIRECT_SIGNING`         | `true` for the existing shared key                                                                              |
+| `ANDROID_PLAY_UPLOAD_CERT_SHA256`         | SHA-256 of the verified Play **upload** certificate                                                             |
+| `ANDROID_PLAY_LAST_VERSION_CODE`          | Optional known Play code floor. The migration floor is 17003 and Actions reads Play inventory on every release. |
 
 A separate Play upload key uses `ANDROID_PLAY_KEYSTORE_BASE64`, `ANDROID_PLAY_STORE_PASSWORD`, `ANDROID_PLAY_KEY_ALIAS` and `ANDROID_PLAY_KEY_PASSWORD` secrets with `ANDROID_PLAY_USE_DIRECT_SIGNING=false`. The existing Play **app signing** key stays in Google Play. Workload Identity Federation issues short-lived credentials for the Life Android workflow on `master`. No Google service account JSON secret is needed. The service account needs app-scoped **Release apps to testing tracks** permission in Play Console.
 
@@ -147,13 +147,13 @@ Use **Re-run failed jobs** on the original run to retry a failed publication. Th
 - Үйлдвэрлэл: `https://glpzghoo.vercel.app`
 - Унших зам нь **`GET /api/kotlin`**. Банкны SMS хүлээн авдаг `POST /api` замд `x-sms-secret` шаардлагатай.
 
-| Байдал | Төлөв | Бие |
-|-----------|--------|------|
-| алга болсон / буруу нууц | `401` | `{"error":"unauthorized"}` |
-| `MOBILE_SECRET` томилогдсонгүй | `503` | `{"error":"MOBILE_SECRET not set"}` |
-| `DATABASE_URL` томилогдсонгүй | `503` | `{"error":"Database not configured"}` |
-| Серверийн бүтэлгүйтэл | `500` | `{"error":"..."}` |
-| OK | `200` | `version: 1` бүхий JSON өгөгдлийн агшин |
+| Байдал                         | Төлөв | Бие                                     |
+| ------------------------------ | ----- | --------------------------------------- |
+| алга болсон / буруу нууц       | `401` | `{"error":"unauthorized"}`              |
+| `MOBILE_SECRET` томилогдсонгүй | `503` | `{"error":"MOBILE_SECRET not set"}`     |
+| `DATABASE_URL` томилогдсонгүй  | `503` | `{"error":"Database not configured"}`   |
+| Серверийн бүтэлгүйтэл          | `500` | `{"error":"..."}`                       |
+| OK                             | `200` | `version: 1` бүхий JSON өгөгдлийн агшин |
 
 Санах нь цаг хугацаа-аюулгүй бөгөөд урттай холбоотой. `Cache-Control: private, no-store`. Тусгай HTTP нь CORS байхгүй. Куки нэмэхгүй.
 
@@ -174,7 +174,7 @@ The bank-SMS relay is intentionally thin: it forwards the raw SMS to the same `P
 MacroDroid-ийг `POST /api`-ийг өөрөөр нь өөрчилнө - гуравдагч этгээдийн програм байхгүй:
 
 1. Manifest receiver `SmsReceiver` handles `android.provider.Telephony.SMS_RECEIVED` (multi-part messages joined) and hands off to a WorkManager job (expedited on Android 12+). The receiver never waits for an upload or reads encrypted credentials on the UI thread. SMS broadcasts can start the app when it is not running; Android may delay the job, including when expedited quota is exhausted. Pending bodies are stored in the app's private, non-backed-up outbox and removed after completion. Network errors, HTTP 429, and server errors retry up to three times with exponential backoff; the server deduplicates repeat uploads.
-2. ** Бүх зүйл** хадгалагдахгүй бол энэ нь юу ч дамжуулахгүй: `RECEIVE_SMS` гүйлтийн цагийн зөвшөөрөл, "Relay банк SMS" шилжилт (санамсар ** зогсоосон**), хадгалагдсан `SMS_SECRET`, дууссан `MOBILE_SECRET` тохируулга, мөн энэ утасны ** зөвшөөрөгдсөн илгээгчдийн жагсаалтад байгаа илгээгч. Шинэ суулгахад зөвшөөрөл, шилжилт, итгэмжлэлийн баримтууд тохируулдаггүй тул утасаа юу ч гарч чадахгүй. Үүнтэй нийцээгүй илгээгчдийг бие нь гадаад хайрцагт орохоосоо өмнө хаядаг. Ажилчин нь дахин татаж авахаас өмнө одоогийн жагсаалтыг шалгадаг, үүнд шинэчлэл хийхээс өмнө дараалсан мессежүүд багтдаг.
+2. ** Бүх зүйл** хадгалагдахгүй бол энэ нь юу ч дамжуулахгүй: `RECEIVE_SMS` гүйлтийн цагийн зөвшөөрөл, "Relay банк SMS" шилжилт (санамсар ** зогсоосон**), хадгалагдсан `SMS_SECRET`, дууссан `MOBILE_SECRET` тохируулга, мөн энэ утасны \*\* зөвшөөрөгдсөн илгээгчдийн жагсаалтад байгаа илгээгч. Шинэ суулгахад зөвшөөрөл, шилжилт, итгэмжлэлийн баримтууд тохируулдаггүй тул утасаа юу ч гарч чадахгүй. Үүнтэй нийцээгүй илгээгчдийг бие нь гадаад хайрцагт орохоосоо өмнө хаядаг. Ажилчин нь дахин татаж авахаас өмнө одоогийн жагсаалтыг шалгадаг, үүнд шинэчлэл хийхээс өмнө дараалсан мессежүүд багтдаг.
 3. Сервер FNV-1a хэшинг (`smsKey`) ашиглан ижил мессежийг устгадаг тул та шилжүүлэхдээ MacroDroid-ийг нөөц болгон хадгалах нь аюулгүй - хоёр удаа нийтэлж, нэг удаа бүртгүүлнэ.
 
 **Тохиргоо → Банк SMS реле** хэсэгт илгээгчдээ шалгаж, серверийн `SMS_SECRET`-ийг хадгална. Шинэ мессеж дамжуулахын тулд **SMS хүлээн авахыг зөвшөөрөх** товчийг дараад дамжуулалтыг асаана. Вэбээс үлдэгдэл шинэчлэхийн тулд **SMS уншихыг зөвшөөрөх** товчийг ашиглана. Зөвшөөрлийн цонх нээгдэхгүй бол **Аппын зөвшөөрөл нээх** товчоор Android-ийн SMS зөвшөөрлийг шалгана. `SMS_SECRET` нь EncryptedSharedPreferences-д хадгалагддаг.
