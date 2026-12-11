@@ -47,28 +47,39 @@ export function BalanceHero({
             {title}
           </span>
           {remaining !== null && (
-            <span className="v2-window-pill">{pluralDays(daysLeft)} тойрогт үлдсэн</span>
+            <span className="v2-window-pill">
+              {pluralDays(daysLeft)} үлдсэн
+            </span>
           )}
         </div>
         <div className="v2-balance-value">
           {bankBalance
             ? formatMoney(bankBalance.amount, currency, { precise: true })
-            : remaining === null ? "—" : formatMoney(remaining, currency)}
+            : remaining === null
+              ? "—"
+              : formatMoney(remaining, currency)}
         </div>
         {!forecast && (
           <p className="v2-balance-source">
             {bankBalance ? (
               <>
-                Банкны SMS · <time dateTime={bankBalance.observedOn}>{format(parseISO(bankBalance.observedOn), "yyyy.MM.dd")}</time>
+                Банкны SMS ·{" "}
+                <time dateTime={bankBalance.observedOn}>
+                  {format(parseISO(bankBalance.observedOn), "yyyy.MM.dd")}
+                </time>
               </>
-            ) : "Банкийн үлдэгдэл одоогоор мэдэгдээгүй байна."}
+            ) : (
+              "Банкийн үлдэгдэл одоогоор мэдэгдээгүй байна."
+            )}
           </p>
         )}
         {remaining !== null && (
           <div className="v2-balance-progress">
             <div>
-              <span>{formatMoney(spent, currency)} энэ мөчлөгийг өнгөрөөсөн</span>
-              {total > 0 && <span>Мөчлөгийн төсвийн {Math.round(used)}%-ийг ашигласан</span>}
+              <span>{formatMoney(spent, currency)} -г үрсэн</span>
+              {total > 0 && (
+                <span>Төсвийн {Math.round(used)}%-ийг ашигласан</span>
+              )}
             </div>
             {total > 0 && (
               <div className="v2-progress-track" aria-hidden="true">
@@ -93,13 +104,17 @@ export function BalanceHero({
             <span className="v2-metric-icon">
               <ArrowUpRight size={19} />
             </span>
-            <span>{forecast ? "Өдөр тутмын дундаж төлөвлөгөө" : "Өнөөдрийн зарлага"}</span>
+            <span>
+              {forecast ? "Өдөр тутмын дундаж төлөвлөгөө" : "Өнөөдрийн зарлага"}
+            </span>
             <span className={`v2-status-pill ${over ? "critical" : ""}`}>
-              {cashShort ? "Бэлэн мөнгөний дутагдал" : dailyLimit > 0
-                ? over
-                  ? "Хязгаарыг давсан"
-                  : "Хязгаарлалтын дотор"
-                : "Хязгаарлалт тогтоосонгүй"}
+              {cashShort
+                ? "Бэлэн мөнгөний дутагдал"
+                : dailyLimit > 0
+                  ? over
+                    ? "Хязгаарыг давсан"
+                    : "Хязгаарлалтын дотор"
+                  : "Хязгаарлалт тогтоосонгүй"}
             </span>
           </div>
           <strong>{formatMoney(today, currency)}</strong>
@@ -107,8 +122,8 @@ export function BalanceHero({
             {cashShort
               ? `Мөнгөн мөнгө бол ${formatMoney(cashDeficit, currency)} Ирээдүйн төлөвлөсөн өдрүүдэд санхүүжилт хангалтгүй байна.`
               : dailyLimit > 0
-              ? `${formatMoney(Math.abs(dailyLimit - today), currency)} ${over ? "дээр" : "доор үлдсэн"} таны өдрийн хязгаарлалт`
-              : "Таны хурдыг хянахад тохируулалтад өдрийн хязгаар нэмнэ үү."}
+                ? `${formatMoney(Math.abs(dailyLimit - today), currency)} ${over ? "дээр" : "доор үлдсэн"} таны өдрийн хязгаарлалт`
+                : "Таны хурдыг хянахад тохируулалтад өдрийн хязгаар нэмнэ үү."}
           </p>
         </section>
         <section className="v2-daily-card">
@@ -120,9 +135,8 @@ export function BalanceHero({
           </div>
           <strong>{safe === null ? "—" : formatMoney(safe, currency)}</strong>
           <p>
-            {safe === null
-              ? "Таны бэлэн төсвийг харахын тулд тэнцвэрээ тохируул."
-              : "Тодорхой тэмдэглэгдсэн төлбөрүүдийн дараа таны ашиглах боломжтой буфер."}
+            {safe === null &&
+              "Таны бэлэн төсвийг харахын тулд тэнцвэрээ тохируул."}
           </p>
         </section>
       </div>

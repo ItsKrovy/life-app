@@ -9,10 +9,7 @@ import {
 import type { ReactNode } from "react";
 import { formatMoney, pluralDays } from "../lib/format";
 import type { PaceSnapshot, SpendBuffer } from "../lib/stats";
-import {
-  recoverySnapshot,
-  unusedDaysCoverToday,
-} from "../lib/stats";
+import { recoverySnapshot, unusedDaysCoverToday } from "../lib/stats";
 
 interface PaceBannerProps {
   todaySpend: number;
@@ -58,8 +55,8 @@ function resolvePace(props: {
     return {
       tone: "neutral",
       icon: <Target size={22} />,
-      title: "Өдрийн төсөв тохируулаагүй",
-      sub: "Одоогийн үлдэгдэл, дуусах огноо эсвэл өдрийн тогтмол төсөв оруулна уу.",
+      title: "Өдрийн төсөв тохируулаагүй байна",
+      sub: "Дансны үлдэгдэл болон төсвийн дуусах хугацааг оруулах эсвэл өдрийн төсвөө шууд тохируулаарай.",
     };
   }
 
@@ -67,8 +64,8 @@ function resolvePace(props: {
     return {
       tone: "neutral",
       icon: <PauseCircle size={22} />,
-      title: "Төсвийн анхааруулга түр зогссон",
-      sub: "Мөчлөг дууссан. Шинэ үлдэгдэл, дуусах огноо оруулна уу.",
+      title: "Төсвийн анхааруулгыг түр зогсоосон",
+      sub: "Төсвийн хугацаа дууссан байна. Дансны үлдэгдэл болон дуусах хугацааг шинэчлээрэй.",
     };
   }
 
@@ -76,8 +73,8 @@ function resolvePace(props: {
     return {
       tone: "bad",
       icon: <AlertTriangle size={22} />,
-      title: "Зарлагын төсөв дууссан",
-      sub: "Дахин орлого орсны дараа төсвөө Тохиргооноос шинэчилнэ үү.",
+      title: "Зарцуулах мөнгө үлдээгүй байна",
+      sub: "Дансанд мөнгө нэмэгдэхэд тохиргоо хэсгээс төсвөө шинэчлээрэй.",
     };
   }
 
@@ -86,7 +83,8 @@ function resolvePace(props: {
   const windowSpent = window.spent;
   const overallRecover = window.recoveryDays;
   const overToday = todaySpend > dailyLimit;
-  const underPace = windowDays > 0 && window.dailyPlan > 0 && overallRecover === 0;
+  const underPace =
+    windowDays > 0 && window.dailyPlan > 0 && overallRecover === 0;
   const coveredByUnusedDays = unusedDaysCoverToday(
     todaySpend,
     dailyLimit,
@@ -100,8 +98,8 @@ function resolvePace(props: {
     return {
       tone: "warn",
       icon: <HeartPulse size={22} />,
-      title: "Өнөөдрийн хэтрэлтийг өмнөх өдрүүдийн илүүдэл нөхөж байна",
-      sub: `Өнөөдөр ${formatMoney(dailyLimit, currency)}-ийн төсвөөс ${formatMoney(todaySpend - dailyLimit, currency)}-өөр хэтэрсэн.${priorDays > 0 ? ` Өмнөх ${priorDays} хоногт бага зарцуулсан тул дундаж нь` : " Дундаж нь"} өдөрт ${formatMoney(windowDays > 0 ? windowSpent / windowDays : todaySpend, currency)}.${leftover > 0 ? ` Илүүдэл ${formatMoney(leftover, currency)}.` : ""}`,
+      title: "Хэтэрсэн зардлыг хуримтлагдсан дүн дааж байна.",
+      sub: `Өнөөдрийн ${formatMoney(dailyLimit, currency)}-ийн төсвөөс ${formatMoney(todaySpend - dailyLimit, currency)} илүү зарцуулсан.${priorDays > 0 ? ` Өмнөх ${priorDays} хоногт төсвөөсөө бага зарцуулсан байна.` : ""} Өдрийн дундаж зарлага ${formatMoney(windowDays > 0 ? windowSpent / windowDays : todaySpend, currency)}.${leftover > 0 ? ` Хуримтлагдсан дүнгээс ${formatMoney(leftover, currency)} үлдсэн.` : ""}`,
     };
   }
 
@@ -112,17 +110,20 @@ function resolvePace(props: {
       icon: overToday ? <AlertTriangle size={22} /> : <HeartPulse size={22} />,
       title: (
         <>
-          {cashLimited ? "Үлдсэн өдрүүдийн төсвийг хангахад" : `Дундаж ${formatMoney(window.average, currency)}/өдөр · Төсвөө нөхөхөд`}{" "}
-          <strong>{pluralDays(overallRecover)}</strong> {formatMoney(0, currency)} зарцуулах шаардлагатай
+          {cashLimited
+            ? "Үлдсэн өдрүүдэд төсвөө барихын тулд"
+            : `Өдрийн дундаж зарлага ${formatMoney(window.average, currency)} · Төсвийн хэтрэлтийг нөхөхийн тулд`}{" "}
+          <strong>{pluralDays(overallRecover)}</strong> зарлага гаргахгүй байх
+          шаардлагатай
         </>
       ),
       sub: (
         <>
           {cashLimited
-            ? `Өдөрт ${formatMoney(window.dailyPlan, currency)} зарцуулах төлөвлөгөөг хангахад ${formatMoney(window.cashDeficit, currency)} дутуу. Тооцоонд нэмэлт зарлага ороогүй. Хүлээснээр үлдэгдэл нэмэгдэхгүй.`
-            : `${windowDays} хоногт ${formatMoney(windowSpent, currency)} зарцуулсан. Энэ нь ${formatMoney(window.dailyPlan, currency)}/өдрийн төсвөөс ${formatMoney(window.deficit, currency)}-өөр их. Тооцоонд нэмэлт зарлага ороогүй.`}
+            ? `Үлдсэн өдрүүдэд өдөр бүр ${formatMoney(window.dailyPlan, currency)} зарцуулахад ${formatMoney(window.cashDeficit, currency)} дутуу байна. Энэ тооцоо нь нэмэлт зарлага гарахгүй гэж үзсэн дүн юм. Зарлага гаргахгүй байсан ч дансны үлдэгдэл нэмэгдэхгүй.`
+            : `${windowDays} хоногт нийт ${formatMoney(windowSpent, currency)} зарцуулсан нь өдрийн ${formatMoney(window.dailyPlan, currency)}-ийн төсвөөр тооцсон нийт дүнгээс ${formatMoney(window.deficit, currency)} илүү байна. Нэмэлт зарлага гарвал хэтрэлтийг нөхөх хугацаа уртасна.`}
           {daysLeft !== undefined && overallRecover >= daysLeft
-            ? " Төсвөө нөхөх хугацаа энэ мөчлөгөөс хэтэрнэ."
+            ? " Хэтрэлтийг нөхөхөд төсвийн үлдсэн хугацаа хүрэлцэхгүй."
             : null}
         </>
       ),
@@ -134,15 +135,15 @@ function resolvePace(props: {
     return {
       tone: overToday ? "warn" : "good",
       icon: overToday ? <HeartPulse size={22} /> : <CheckCircle2 size={22} />,
-      title: `Өдрийн дундаж зарлага ${formatMoney(window.average, currency)}`,
-      sub: `${windowDays} хоногийн дундаж зарлага ${formatMoney(window.dailyPlan, currency)}/өдрийн төсвөөс ${formatMoney(headroom, currency)}-өөр бага.${overToday ? ` Өнөөдрийн зарлага төсвөөс ${formatMoney(todaySpend - dailyLimit, currency)}-өөр хэтэрсэн.` : ""}`,
+      title: `Өдрийн дундаж зарлага: ${formatMoney(window.average, currency)}`,
+      sub: `${windowDays} хоногт өдрийн ${formatMoney(window.dailyPlan, currency)}-ийн төсвөөс дунджаар ${formatMoney(headroom, currency)} бага зарцуулсан.${overToday ? ` Харин өнөөдөр төсвөөсөө ${formatMoney(todaySpend - dailyLimit, currency)} илүү зарцуулсан байна.` : ""}`,
     };
   }
 
   return {
     tone: "neutral",
     icon: <Target size={22} />,
-    title: `Амьдрах: ${formatMoney(dailyLimit, currency)}`,
+    title: `Өдөрт зарцуулж болох дүн: ${formatMoney(dailyLimit, currency)}`,
     sub: "",
   };
 }
@@ -169,7 +170,11 @@ export function PaceBanner({
     daysLeft,
   });
 
-  const overallRecover = recoverySnapshot(pace, buffer, dailyLimit).recoveryDays;
+  const overallRecover = recoverySnapshot(
+    pace,
+    buffer,
+    dailyLimit,
+  ).recoveryDays;
   const coveredByUnusedDays = unusedDaysCoverToday(
     todaySpend,
     dailyLimit,
@@ -199,7 +204,7 @@ export function PaceBanner({
             className="btn secondary pace-banner-action"
             onClick={onResetWindow}
           >
-            үлдсэнээс сэргээх
+            Үлдсэн мөнгөөр төсвөө шинэчлэх
           </button>
         ) : null}
       </div>
