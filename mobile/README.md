@@ -1,31 +1,33 @@
-# Android-ийн миний хувийн орон зай
+# Life — Android хувилбар
 
-My Personal Space хабарын Kotlin үйлчлүүлэгч (хардалт + нийлмэл хэмнэлт). Энэ нь вэб гарчигтай ижил тоонуудыг шууд харуулдаг.
+My Personal Space вебийн санхүүгийн хяналт, хуримтлалын мэдээллийг нэг дор харуулах Kotlin дээр хөгжүүлсэн Android апп. Веб дээрхтэй ижил санхүүгийн үзүүлэлтүүдийг харуулна.
 
-Android нь гар утасны нууцаар баталгааждаг. Шуурхай командаар мэдэгдлээс зарлага болон цахилгааны тоолуурын заалт бүртгэж болно. Банк-SMS реле нь **санамсар ёсоор зогсоогдсон**; `SMS_SECRET`-г хавсаргаж, анхны эхлүүлэх тохируулалтыг дуусгахад л апп банк SMS-г `POST /api` руу шилжүүлнэ ("Банк SMS реле"-г үзнэ үү).
+Android апп нь `MOBILE_SECRET` түлхүүрээр серверт холбогдоно. Шуурхай командаар мэдэгдлээс шууд зарлага болон цахилгааны тоолуурын заалт бүртгэх боломжтой.
 
-[Шуурхай команд, Life Inbox ба Android шалгалтын заавар](../docs/quick-commands-and-life-inbox.md)
+Банкны SMS дамжуулалт анхдагч тохиргоогоор **идэвхгүй** байна. `SMS_SECRET` түлхүүрийг хадгалж, анхны тохиргоог дуусган, SMS дамжуулалтыг идэвхжүүлсний дараа банкны SMS-ийг `POST /api` руу дамжуулна.
 
-## Таны авах зүйл
+[Шуурхай команд, Life Inbox болон Android аппыг шалгах заавар](../docs/quick-commands-and-life-inbox.md)
 
-- Эхний эхлүүлэх тохируулга: та `MOBILE_SECRET`-г нэг удаа хавсаргана. Энэ нь **EncryptedSharedPreferences** (`AES256_GCM`) дээр хадгалагдаж, `x-mobile-secret` болгон илгээгдэнэ.
-- Сервераас шинэчлэх үед хадгалан үлдээсэн зурагнаас нээх/ дахин эхлүүлэх. Мөн анхны тохируулга, тодорхой шинэчлэл, баримт бичгийн өөрчлөлт, Pusher захиалгат/ дахин холболт дээр аваарай.
-- Header `x-timezone` нь төхөөрөмжийн IANA бүс тул "өнөөдөр" нь орон нутгийн 00:00 цагт (вебтэй адил) эргэлддэг. Сервер нь `Asia/Ulaanbaatar` гэж хэвийн болно.
-- **Pusher** зардлын ашигтай ачаа нь орон нутгийн мэдэгдлийн мэдээллийг шинэчлэнэ. Бүрэлтийн өөрчлөлтүүд нь snapshot шинэчлэлийг гацдаг; ачаалалтай үнэлгээ / хяналтын жагсаалт зөвхөн нөлөөлсөн үед шинэчлэгддэг. Амжилттай захиалгат / дахин холболт нь алдаатай өөрчлөлтийг нөхдөг. Холбоггүй санал асуулгын буцалтгүй байдал байхгүй.
-- баримт бичгийн үйл явдлууд, нээх/ дахин эхлүүлэх, дахин холбох, гарын авлага хийх хооронд хадгаламжийн синхронижуулалт зогсонги байдалд үлддэг. Галгарсан зардлын үйл явдлууд нь өдөр тутмын зардлын шинэ үнэ цэнийг орлож чадахгүй.
-- Хуучин үе шаттай / дөрөвний цагийн WorkManager ажил шинэчлэл дээр цуцлагдана. Цаашид сонсох нь Pusher-ийг фондоо хадгалдаг; зогсоогдсон үйлчлүүлэгчид дахин эхлэх үедээ тохирдог.
-- Халаалтны байдал болон мэдэгдлийн уналтын тоолт нь төхөөрөмжийн цаг болон хадгалагдсан хуваарийг ашигладаг; тэдний орон нутгийн таймерүүд нь мэдээллийн сангийн хүсэлт гаргадаггүй.
-- Цаашид сонсохыг идэвхжүүлэхдээ шинэ зардал нь одоо байгаа амьд нийт мэдээллийн мэдээллийг чимээгүйгээр шинэчлэнэ. Аппликейшн харагдаж байх үед аппликейшн доторх зардал баннер 3 секундын дараа алга болно; шинэ зардал нь тусдаа систем мэдээллүүдийг үүсгэхгүй.
-- Аппликейшн фондоо байгаа үед Pusher сокет ажиллаж байхын тулд сонголттой урьдчилсан үйлчилгээ.
-- Дэлгэцүүд: Нүүр хуудас, зарцуулалт (шинэ зураг / төлөвлөгөө / ойлголт), Үйл ажиллагаа (жицсэн зардал ** болон ** байнгын үйлдлийн тэмдэглэл), хэмнэлт, хэрэглэгдэхүүн (Корей хэл / Өндөр хооллолт / Кино) болон Тохиргоо гэсэн товчлуудыг дарна. Үйлчилгээ нь таны хамгийн сүүлд нээсэн хэрэгслийг санаж үлддэг; гэрийн товчлуудыг болон мэдэгдэлүүд нь нийцсэн Үйлчилгээний товчлуудыг нээдэг.
-- Web хабтай нийцсэн гүн тэнгисийн + саарал UI; ногоон өнгө нь эерэг санхүүгийн байдалд зориулагдсан. Сумдыг `NumberFormat`-ээр `₮1,660,000` болгон форматлуулдаг.
-- Хөдөлгөөн эхлүүлэгч, нэвтрэх, ачаалах, тохируулалтууд нь вэб фавиконы зургийг ашигладаг. Мэдээлэлүүд нь зөвхөн Android-ийн ганц өнгөт статусын дүрсийг ашигладаг тул тэдний агуулга нийцсэн хэвээр байна.
+## Үндсэн боломжууд
 
-Android апп өөрчлөгдөх бүрд APK-г шинээр бүтээнэ. Өмнөх хувилбарыг шинэчлэхдээ ижил түлхүүрээр гарын үсэг зурсан **release** APK ашиглана.
+- Анхны тохиргоогоор `MOBILE_SECRET` түлхүүрийг нэг удаа оруулна. Түлхүүрийг **EncryptedSharedPreferences** (`AES256_GCM`) ашиглан шифрлэж хадгалах бөгөөд серверт `x-mobile-secret` header-ээр илгээнэ.
+- Аппыг нээх болон дахин ашиглаж эхлэх үед хадгалсан мэдээллийг шууд харуулахын зэрэгцээ серверээс шинэ мэдээлэл татна. Анхны тохиргоо, гараар шинэчлэх, өгөгдлийн өөрчлөлт, Pusher сувагт бүртгүүлэх болон дахин холбогдох үед мөн синк хийнэ.
+- `x-timezone` header-ээр төхөөрөмжийн IANA цагийн бүсийг илгээнэ. Ингэснээр вебийн адил тухайн өдрийн мэдээлэл орон нутгийн цагаар 00:00 цагт шинэчлэгдэнэ. Серверийн үндсэн цагийн бүс нь `Asia/Ulaanbaatar` байна.
+- **Pusher**-ээр ирсэн зарлагын мэдээлэл нь төхөөрөмж дээрх мэдэгдлийг шинэчилнэ. Өгөгдлийн өөрчлөлтийн үйл явдал нь серверээс шинэ snapshot татах нөхцөл болно. Ачаалсан зөвлөгөө болон хяналтын жагсаалтыг зөвхөн холбогдох мэдээлэл өөрчлөгдсөн үед шинэчилнэ. Pusher сувагт амжилттай бүртгүүлэх болон дахин холбогдох үед тасалдсан хугацааны өөрчлөлтүүдийг нөхөж авна. Холболтгүй үед сервер рүү тогтмол хүсэлт илгээх нэмэлт механизм байхгүй.
+- Өгөгдлийн өөрчлөлт, аппыг нээх, дахин холбогдох болон гараар шинэчлэх үйлдлүүдийн хооронд хадгалалтын синк хийгдэхгүй. Хоцорч ирсэн зарлагын үйл явдал нь өдрийн зарлагын шинэчилсэн дүнг дарж өөрчлөхгүй.
+- Өмнөх хувилбарын тогтмол болон 15 минут тутамд ажилладаг WorkManager ажлуудыг апп шинэчлэгдэх үед цуцална. Тасралтгүй сонсох горим нь Pusher холболтыг далд горимд хадгална. Аппын ажиллагаа зогссон бол дахин нээх үед мэдээллийг синк хийнэ.
+- Халаагчийн төлөв болон мэдэгдэл дэх үлдсэн хугацааг төхөөрөмжийн цаг, хадгалсан хуваарьт үндэслэн тооцоолно. Эдгээр таймер нь өгөгдлийн сан руу хүсэлт илгээхгүй.
+- Тасралтгүй сонсох горим идэвхтэй үед шинэ зарлага бүртгэгдэхэд одоо байгаа мэдэгдлийн нийт дүнг чимээгүй шинэчилнэ. Апп дэлгэцэд нээлттэй байвал зарлагын баннер гарч, 3 секундын дараа алга болно. Зарлага бүрд тусдаа системийн мэдэгдэл үүсгэхгүй.
+- Апп далд горимд байх үед Pusher холболтыг хадгалах зориулалттай foreground service-ийг сонголтоор идэвхжүүлэх боломжтой.
+- Үндсэн дэлгэцүүд: **Нүүр хуудас**, **Зарлага** (тойм, төлөвлөгөө, дүн шинжилгээ), **Үйл ажиллагаа** (сүүлийн зарлагууд болон тогтмол үйл ажиллагааны бүртгэл), **Хуримтлал**, **Хэрэгслүүд** (Солонгос хэл, Хооллолт, Кино), **Тохиргоо**. Хэрэгслүүд хэсэг хамгийн сүүлд нээсэн хэрэгслийг санана. Нүүр хуудасны товч болон мэдэгдлээр холбогдох хэрэгслийг шууд нээх боломжтой.
+- Вебтэй ижил гүн хөх, саарал өнгийн интерфейстэй. Санхүүгийн эерэг үзүүлэлтийг ногоон өнгөөр ялган харуулна. Мөнгөн дүнг `NumberFormat` ашиглан `₮1,660,000` хэлбэрээр харуулна.
+- Аппын дүрс, нэвтрэх дэлгэц, ачаалах дэлгэц болон тохиргоонд вебийн favicon дүрсийг ашиглана. Мэдэгдэлд Android-ийн шаардлагад нийцсэн нэг өнгийн дүрсийг ашиглана.
 
-## APK (Play Protect) хувилбарыг гарын үсэг зураарай
+Android аппд өөрчлөлт оруулах бүрд APK-г шинээр бэлтгэнэ. Өмнөх суулгасан хувилбарыг шинэчлэхдээ ижил түлхүүрээр гарын үсэг зурсан **release APK** ашиглана.
 
-Нэг удаа түлхэц хадгалах нөөцийг бий болгож, суулгах/хэвчлүүлэлт бүрт дахин ашигла. Үүнийг алдахад одоо байгаа суулгах нөөцийг шинэчилж чадахгүй гэсэн үг юм.
+## Release APK-д гарын үсэг зурах (Play Protect)
+
+Гарын үсгийн түлхүүр хадгалах keystore файлыг нэг удаа үүсгэж, цаашдын бүх release-д дахин ашиглана. Түлхүүрээ алдсан тохиолдолд өмнө нь суулгасан APK-г шууд шинэчлэх боломжгүй болно.
 
 ```bash
 cd mobile
@@ -41,7 +43,7 @@ keytool -genkeypair -v \
   -dname "CN=Life, O=Personal, C=MN"
 ```
 
-`keystore.properties` болон `release.keystore` нь gitignored байна. Энэ репо биш хаа нэгтээ хоёулаа буцааж аваарай.
+`keystore.properties` болон `release.keystore` файлууд `.gitignore`-д бүртгэгдсэн. Хоёр файлыг репозиториос тусдаа, найдвартай газар нөөцөлж хадгална.
 
 ```bash
 export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
@@ -49,17 +51,17 @@ export ANDROID_HOME=/home/adiya/Android/Sdk
 ./gradlew :app:assembleDirectRelease
 ```
 
-APK: `app/build/outputs/apk/direct/release/app-direct-release.apk`
+Үүссэн APK: `app/build/outputs/apk/direct/release/app-direct-release.apk`
 
-Эхлээд debug build (`life.android` нь Android Debug cert-ээр гарын үсэг зурсан)-ийг устгаарай. Android нь гарын үсэг зурах янз бүрийн түлхүүрээр шинэчлэгдэхгүй.
+Хэрэв өмнө нь Android Debug сертификатаар гарын үсэг зурсан `life.android` debug хувилбарыг суулгасан бол эхлээд устгана. Android нь өөр түлхүүрээр гарын үсэг зурсан APK-г өмнөх хувилбар дээр шууд суулгахыг зөвшөөрдөггүй.
 
-## Android Студиод нээлттэй
+## Android Studio дээр ажиллуулах
 
-1. Энэ хавтасыг нээх (`mobile`).
-2. Gradle-ийг синхронжуулна (JDK 21, Android SDK 36).
-3. `app` конфигурацийг төхөөрөмж эсвэл эмулятор дээр ажиллуулаарай.
+1. Android Studio дээр `mobile` хавтсыг нээнэ.
+2. Gradle sync хийнэ (JDK 21, Android SDK 36).
+3. `app` тохиргоог сонгож, Android төхөөрөмж эсвэл эмулятор дээр ажиллуулна.
 
-Эсвэл командны шугамаас:
+Эсвэл командын мөрөөс:
 
 ```bash
 export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
@@ -68,11 +70,15 @@ export ANDROID_HOME=/home/adiya/Android/Sdk
 ./gradlew :app:testDirectDebugUnitTest
 ```
 
-`direct` release нь R2-оос APK татаж шинэчилнэ. Google Play-д зориулсан `play` хувилбар Play Store-оор шинэчлэгдэнэ.
+`direct` хувилбар нь R2-оос APK татаж шинэчлэгдэнэ. Google Play-д зориулсан `play` хувилбар нь Play Store-оор дамжуулан шинэчлэгдэнэ.
 
-## Google Play-ийн ачаалал
+## Google Play-д байршуулах
 
-Play Console-ийн **App integrity → Upload key certificate** хэсгийн SHA-256-тай таарах одоо байгаа түлхүүрийг ашиглана. `keystore.properties.example`-ийн адил дөрвөн талбартай `mobile/play-keystore.properties` файл үүсгэнэ. `versionCode` нь Play Console-д өмнө нь байршуулсан бүх хувилбар болон суулгасан APK-ийн кодоос өндөр байна.
+Play Console-ийн **App integrity → Upload key certificate** хэсэгт байгаа SHA-256 утгатай тохирох түлхүүрийг ашиглана.
+
+`keystore.properties.example` файлтай ижил дөрвөн талбар бүхий `mobile/play-keystore.properties` файл үүсгэнэ.
+
+`versionCode` нь Play Console-д өмнө нь байршуулсан бүх хувилбар болон төхөөрөмжид суулгасан APK-ийн хувилбарын кодоос өндөр байх шаардлагатай.
 
 ```bash
 cd mobile
@@ -81,147 +87,344 @@ jarsigner -verify app/build/outputs/bundle/playRelease/app-play-release.aab
 keytool -printcert -jarfile app/build/outputs/bundle/playRelease/app-play-release.aab
 ```
 
-Баунд: `app/build/outputs/bundle/playRelease/app-play-release.aab`
+Үүссэн AAB багц: `app/build/outputs/bundle/playRelease/app-play-release.aab`
 
-Багцын SHA-256 сертификатын мөрийг Play Console-ийн upload certificate-тэй тулгаад AAB-г гараар байршуулна. SMS-ээр зардал бүртгэхэд ашигладаг `READ_SMS`, `RECEIVE_SMS` зөвшөөрлийг Play Console-д мэдүүлнэ.
+Багцын гарын үсгийн сертификатын SHA-256 утгыг Play Console дахь upload certificate-тэй тулгаж шалгаад AAB файлыг гараар байршуулна.
 
-## GitHub утасны шинэчлэлтүүд
+SMS-ээр зарлага бүртгэхэд ашигладаг `READ_SMS`, `RECEIVE_SMS` зөвшөөрлийн зориулалтыг Play Console-д мэдүүлнэ.
 
-`Release Life for Android` нь `mobile/**` эсвэл ажлын урсгалын файл өөрчлөгдөж `master` салбарт ороход автоматаар ажиллана. **Actions → Release Life for Android → Run workflow** хэсгээс гараар ажиллуулж, хүсвэл өмнөхөөс өндөр хувилбар (жишээ нь `2.1.0`) оруулж болно.
+## GitHub Actions-ээр Android хувилбар гаргах
 
-Ажлын урсгал одоогийн Android түлхүүрээр `life.android` APK-д гарын үсэг зурж, Windows-той ижил `software-releases` R2 bucket-ийн `android/` замд байршуулна. APK нийтэд татагдаж, SHA-256 таарч байгааг шалгасны дараа [шинэчлэлийн бүртгэл](https://download.glpzghoo.space/android/latest.json)-ийг шинэчилж, `android-v…` Git tag үүсгэнэ. Дараа нь одоо байгаа Vercel webhook `android-updates` сувагт `android-update-available` мэдэгдэл дамжуулна.
+`mobile/**` эсвэл холбогдох workflow файлд өөрчлөлт орж `master` салбарт нэгтгэгдэх үед `Release Life for Android` workflow автоматаар ажиллана.
 
-After a completed Google Play Internal Testing release is verified, the webhook sends `android-play-update-available` on the same channel. The Play build asks Google Play for the update on that signal, on reconnect, and when Life opens. Google Play prompts for approval while Life is open. Once the download finishes, Life requests installation automatically. Google Play restarts Life if it is open and installs silently if it is in the background.
+**Actions → Release Life for Android → Run workflow** хэсгээс гараар ажиллуулах боломжтой. Шаардлагатай бол өмнөхөөс өндөр хувилбарын дугаар (жишээ нь `2.1.0`) оруулна.
 
-See the [R2 release storage guide](../docs/r2-release-storage.md) for APK retention, dry runs, and storage limits.
+Workflow нь одоо ашиглаж байгаа Android түлхүүрээр `life.android` APK-д гарын үсэг зурж, Windows хувилбартай ижил `software-releases` R2 bucket-ийн `android/` замд байршуулна.
 
-### Firebase-ээс шилжих
+APK-г нийтэд нээлттэй хаягаас татах боломжтой бөгөөд SHA-256 утга тохирч байгааг шалгасны дараа [шинэчлэлтийн мэдээлэл](https://download.glpzghoo.space/android/latest.json)-ийг шинэчилж, `android-v…` Git tag үүсгэнэ. Үүний дараа Vercel webhook нь `android-updates` сувагт `android-update-available` үйл явдлыг илгээнэ.
 
-1. Эхний R2 хувилбар нийтлэгдсэний дараа **Actions** доторх амжилттай ажилласан release-ийн **Summary** хэсгээс APK-г утсандаа татаж суулгана. Одоогийн Firebase аппыг устгах шаардлагагүй. Ижил түлхүүртэй APK өмнөх суулгацыг өгөгдөлтэй нь шинэчилнэ.
-2. Life-ийг нээгээд **Тохиргоо → Тухай → Суулгах зөвшөөрөл өгөх** товчоор тухайн утсанд Life-д апп суулгах зөвшөөрлийг нэг удаа олгоно.
-3. Life холбогдсон үедээ шинэ хувилбарын дохиог шууд хүлээн авна. Нээх, буцаж орох эсвэл Pusher дахин холбогдох үед алдсан хувилбарыг шалгана. Android 12 ба түүнээс дээш хувилбарт Life аппыг ашиглаж дуусмагц автоматаар суулгахыг хүснэ. Android зөвшөөрөл асуувал **Тохиргоо → Тухай → Суулгах** товчийг ашиглана.
+Google Play-ийн Internal Testing хувилбар амжилттай нийтлэгдсэнийг баталгаажуулсны дараа webhook нь ижил сувагт `android-play-update-available` үйл явдлыг илгээнэ.
 
-### GitHub Actions configuration
+Play хувилбар нь уг дохиог хүлээн авах, дахин холбогдох болон Life аппыг нээх үед Google Play-ээс шинэчлэлт байгаа эсэхийг шалгана. Life нээлттэй үед Google Play шинэчлэлт татах зөвшөөрөл асууна. Татаж дуусмагц Life суулгах хүсэлтийг автоматаар илгээнэ. Апп нээлттэй байвал Google Play шинэчлэлтийн дараа дахин эхлүүлэх бөгөөд далд горимд байвал мэдэгдэлгүйгээр суулгана.
 
-The release workflow uses the existing `ANDROID_KEYSTORE_BASE64`, `ANDROID_STORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` secrets to sign the direct APK. R2 uses `CLOUDFLARE_ACCOUNT_ID`, `DESKTOP_R2_ACCESS_KEY_ID` and `DESKTOP_R2_SECRET_ACCESS_KEY`. `RELEASE_WEBHOOK_SECRET` must match the existing Vercel webhook secret. Leave the existing R2 storage settings and desktop release public key in place. `ANDROID_RELEASE_TAG_SSH_KEY` holds the private half of the repository's dedicated write deploy key. Only the reservation and release-tag jobs use it. It lets queued runs tag the original commits after other workflow changes land.
+APK хадгалах хугацаа, туршилтын ажиллуулалт (dry run) болон хадгалалтын хязгаарын талаар [R2 release хадгалалтын заавар](../docs/r2-release-storage.md)-аас үзнэ үү.
 
-Set these repository **Actions variables** for Google Play:
+### Firebase-ээс R2 руу шилжих
 
-| Variable                                  | Value                                                                                                           |
-| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `ANDROID_PLAY_WORKLOAD_IDENTITY_PROVIDER` | `projects/901930088876/locations/global/workloadIdentityPools/life-github/providers/github`                     |
-| `ANDROID_PLAY_SERVICE_ACCOUNT`            | `life-play-publisher@my-personal-app-5eb8d.iam.gserviceaccount.com`                                             |
-| `ANDROID_PLAY_PUBLISH_INTERNAL`           | `true`                                                                                                          |
-| `ANDROID_PLAY_USE_DIRECT_SIGNING`         | `true` for the existing shared key                                                                              |
-| `ANDROID_PLAY_UPLOAD_CERT_SHA256`         | SHA-256 of the verified Play **upload** certificate                                                             |
-| `ANDROID_PLAY_LAST_VERSION_CODE`          | Optional known Play code floor. The migration floor is 17003 and Actions reads Play inventory on every release. |
+1. R2 дээр эхний хувилбар нийтлэгдсэний дараа **Actions** хэсгийн амжилттай ажилласан release-ийн **Summary** хуудаснаас APK-г утсандаа татаж суулгана. Firebase-ээр суулгасан хуучин аппыг устгах шаардлагагүй. Ижил түлхүүрээр гарын үсэг зурсан APK нь өмнөх хувилбарыг өгөгдөлтэй нь шинэчилнэ.
+2. Life аппыг нээгээд **Тохиргоо → Тухай → Суулгах зөвшөөрөл өгөх** товчоор тухайн төхөөрөмжид Life-ээр дамжуулан APK суулгах зөвшөөрлийг нэг удаа олгоно.
+3. Life сервертэй холбогдсон үед шинэ хувилбарын дохиог шууд хүлээн авна. Аппыг нээх, дахин ашиглаж эхлэх болон Pusher дахин холбогдох үед тасалдсан хугацаанд шинэ хувилбар гарсан эсэхийг шалгана. Android 12 болон түүнээс дээш хувилбарт аппыг ашиглаж дууссаны дараа Life шинэчлэлт суулгах хүсэлтийг автоматаар илгээнэ. Android нэмэлт зөвшөөрөл шаардвал **Тохиргоо → Тухай → Суулгах** товчийг ашиглана.
 
-A separate Play upload key uses `ANDROID_PLAY_KEYSTORE_BASE64`, `ANDROID_PLAY_STORE_PASSWORD`, `ANDROID_PLAY_KEY_ALIAS` and `ANDROID_PLAY_KEY_PASSWORD` secrets with `ANDROID_PLAY_USE_DIRECT_SIGNING=false`. The existing Play **app signing** key stays in Google Play. Workload Identity Federation issues short-lived credentials for the Life Android workflow on `master`. No Google service account JSON secret is needed. The service account needs app-scoped **Release apps to testing tracks** permission in Play Console.
+### GitHub Actions-ийн тохиргоо
 
-### Android release recovery
+Release workflow нь Direct APK-д гарын үсэг зурахдаа одоо ашиглаж байгаа дараах Actions secrets-ийг ашиглана.
 
-Each workflow run reserves a version with an annotated `android-reservation-v…` tag before building. The release tag `android-v…` is created after at least one channel publishes. Pushes to `master` are queued with other R2 release jobs. Check the workflow summary for the separate R2, Pusher and Play outcomes.
+- `ANDROID_KEYSTORE_BASE64`
+- `ANDROID_STORE_PASSWORD`
+- `ANDROID_KEY_ALIAS`
+- `ANDROID_KEY_PASSWORD`
 
-When both channels publish, Actions compares the Direct signer with the signing certificates Google Play reports for its generated APKs. When Google provides a matching universal APK, Actions verifies its effective signature for Android API 36 and keeps the APK for seven days for in-place upgrade testing.
+R2 хадгалалтад:
 
-Use **Re-run failed jobs** on the original run to retry a failed publication. The jobs use the original signed artifacts during their 30-day retention period. R2 and Play refuse to replace a newer release with an older one. If Play requires a permissions declaration or another review, complete that step in Play Console before retrying. A newer release can supersede a failed one after the blocker is resolved.
+- `CLOUDFLARE_ACCOUNT_ID`
+- `DESKTOP_R2_ACCESS_KEY_ID`
+- `DESKTOP_R2_SECRET_ACCESS_KEY`
 
-## Анхны нээлт
+`RELEASE_WEBHOOK_SECRET` нь Vercel дээр тохируулсан webhook-ийн нууц түлхүүртэй ижил байна. Одоо ашиглаж байгаа R2 хадгалалтын тохиргоо болон Windows release-ийн нийтийн түлхүүрийг өөрчлөхгүй.
 
-Серверийн URL болон `MOBILE_SECRET`-ээ оруулж, холболтыг шалгана. Дараа нь банкны SMS, мэдэгдэл, шуурхай команд, компьютерийн холболтыг тохируулна. Сонголтыг алгасаж, Тохиргооноос дараа нь өөрчилж болно. Хуучин хэрэглэгч **Тохиргоо → Тохиргоог дахин үзэх** товчоор шалгана. Алсын унтраалтыг компьютер бүрийн Life тохиргоонд зөвшөөрнө.
+`ANDROID_RELEASE_TAG_SSH_KEY` нь репозиторид бичих эрхтэй, тусгайлан зориулсан deploy key-ийн хувийн түлхүүрийг агуулна. Үүнийг зөвхөн хувилбарын дугаар нөөцлөх болон release tag үүсгэх ажлууд ашиглана. Ингэснээр дараалалд хүлээгдэж буй workflow нь хооронд нь өөрчлөлт орсон байсан ч анхны commit-д tag үүсгэх боломжтой.
 
-### Samsung verification checklist
+Google Play-д зориулж репозиторийн **Actions variables** хэсэгт дараах утгуудыг тохируулна.
 
-- Use a spare device, emulator, or separate test profile for first-run coverage. Open Life with a wrong secret and verify the connection error. Connect to a test backend, leave the wizard mid-step, relaunch, skip optional sections and finish. Reopen setup from Settings.
-- Enable SMS relay and balance refresh separately. Deny RECEIVE_SMS or READ_SMS, confirm the corresponding status, then grant it in Android settings. Revoke one permission while Life is in the background and confirm the dashboard and Settings reflect the change on return.
-- Verify the SMS credential check creates no transaction. Test a supported bank receipt and an allowlisted electricity reply on a test backend. An OTP from an allowlisted sender should never be forwarded. Confirm the last accepted submission and independent READ_SMS status in diagnostics.
-- On Android 13+, choose the dashboard, bill reminders and Life Inbox, then allow notifications. Revoke the app permission and disable an individual channel to verify both recovery paths. Leave exact alarms disabled and confirm bill reminders report inexact timing.
-- Enable Quick Commands and expand the dashboard notification. Check the server command catalog, lock the device and confirm Android requires unlock to submit. Use `99` to test without changing financial records.
-- In desktop setup check an unregistered or disabled PC, then explicitly enable remote shutdown on a test PC from desktop Settings. Refresh the device list and confirm the recorded setting. Leave actual shutdown untested during onboarding.
-- On the existing Samsung installation, record the version and a few device-local preferences from Settings. As an enrolled tester, use Play Store **Update** in place. Verify Life opens without first-run setup, preferences remain, and diagnostics show the new code and Play distribution. Make a second Android change on the release branch and confirm the subsequent completed Internal Testing release appears in the Play Store.
-- Try an optional flexible update on a Play-installed build. Decline it, reopen Life and confirm no repeat prompt. Open Settings to download it and complete installation when ready. On a Direct build, confirm the verified R2 updater and APK-install controls remain available.
+| Хувьсагч                                  | Утга                                                                                                                                                         |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `ANDROID_PLAY_WORKLOAD_IDENTITY_PROVIDER` | `projects/901930088876/locations/global/workloadIdentityPools/life-github/providers/github`                                                                  |
+| `ANDROID_PLAY_SERVICE_ACCOUNT`            | `life-play-publisher@my-personal-app-5eb8d.iam.gserviceaccount.com`                                                                                          |
+| `ANDROID_PLAY_PUBLISH_INTERNAL`           | `true`                                                                                                                                                       |
+| `ANDROID_PLAY_USE_DIRECT_SIGNING`         | Одоо ашиглаж байгаа хамтарсан түлхүүрийн хувьд `true`                                                                                                        |
+| `ANDROID_PLAY_UPLOAD_CERT_SHA256`         | Баталгаажуулсан Play upload сертификатын SHA-256 утга                                                                                                        |
+| `ANDROID_PLAY_LAST_VERSION_CODE`          | Сонголтоор тохируулах хувилбарын кодын доод хязгаар. Шилжилтийн доод хязгаар нь `17003`. Actions release бүрийн өмнө Google Play дахь хувилбаруудыг шалгана. |
 
-## API гэрээ
+Google Play-д тусдаа upload key ашиглах бол `ANDROID_PLAY_USE_DIRECT_SIGNING=false` гэж тохируулаад дараах secrets-ийг ашиглана.
 
-- Орон нутгийн: `http://localhost:3000` (эмулятор: `http://10.0.2.2:3000`)
-- Үйлдвэрлэл: `https://glpzghoo.vercel.app`
-- Унших зам нь **`GET /api/kotlin`**. Банкны SMS хүлээн авдаг `POST /api` замд `x-sms-secret` шаардлагатай.
+- `ANDROID_PLAY_KEYSTORE_BASE64`
+- `ANDROID_PLAY_STORE_PASSWORD`
+- `ANDROID_PLAY_KEY_ALIAS`
+- `ANDROID_PLAY_KEY_PASSWORD`
 
-| Байдал                         | Төлөв | Бие                                     |
-| ------------------------------ | ----- | --------------------------------------- |
-| алга болсон / буруу нууц       | `401` | `{"error":"unauthorized"}`              |
-| `MOBILE_SECRET` томилогдсонгүй | `503` | `{"error":"MOBILE_SECRET not set"}`     |
-| `DATABASE_URL` томилогдсонгүй  | `503` | `{"error":"Database not configured"}`   |
-| Серверийн бүтэлгүйтэл          | `500` | `{"error":"..."}`                       |
-| OK                             | `200` | `version: 1` бүхий JSON өгөгдлийн агшин |
+Одоо ашиглаж байгаа Google Play-ийн **app signing key** нь Google Play-д хэвээр хадгалагдана.
 
-Санах нь цаг хугацаа-аюулгүй бөгөөд урттай холбоотой. `Cache-Control: private, no-store`. Тусгай HTTP нь CORS байхгүй. Куки нэмэхгүй.
+Workload Identity Federation нь `master` салбар дээр ажиллаж буй Life Android workflow-д богино хугацааны хүчинтэй нэвтрэх эрх олгоно. Google service account-ийн JSON түлхүүрийг secret болгон хадгалах шаардлагагүй.
 
-Snapshot конвенц: camelCase, `ignoreUnknownKeys = true`, тооллын өдрүүд `yyyy-MM-dd`, цаг тэмдэг ISO-8601, мөнгө JSON дугаар болгон. `expenses`-ээс дахин тооцоолхоос өмнө урьдчилан тооцоолсон талбайг (`todayTotal`, `survival.dailySurvival`, `canSpend`, `foresee`, ...) илүүд үздэг.
+Service account нь Play Console дээр тухайн аппын хүрээнд **Release apps to testing tracks** зөвшөөрөлтэй байх шаардлагатай.
 
-Pusher түлхүүр нь олон нийтийн. Канал нь олон нийтийн `spend` (`private-spend` биш). Үйл явдал `expense-added`. Зардлаар `id`-ийг давтах. Pusher ашигтай ачаа нь түүхийг сүүлийн 20 зардлаар засах болно.
+### Android release-ийг сэргээх
 
-## Хамрах хүрээнээс гадуур (v1)
+Workflow ажиллах бүрд APK бэлтгэхээс өмнө `android-reservation-v…` annotated tag үүсгэж, хувилбарын дугаарыг нөөцөлнө. Дор хаяж нэг түгээлтийн сувгаар хувилбар амжилттай нийтлэгдсэний дараа `android-v…` release tag үүсгэнэ.
 
-Logging expenses, editing loans/wishes, hub cookie login, and recomputing leftover/survival on device. Trust the snapshot. If a screen needs a field, add it to `GET /api/kotlin` in `web/` — do not approximate it here.
+`master` салбарын шинэ commit-ууд бусад R2 release ажлын хамт дараалалд орно. R2 байршуулалт, Pusher мэдэгдэл болон Google Play нийтлэлийн үр дүнг workflow-ийн Summary хэсгээс тус тус шалгана.
 
-The bank-SMS relay is intentionally thin: it forwards the raw SMS to the same `POST /api` MacroDroid uses. All parsing, dedup, and cycle math stay in `web/` (`src/modules/spend/lib/sms.ts`), so the phone never becomes the source of truth.
+Хоёр сувгаар амжилттай нийтлэгдсэн үед Actions нь Direct APK-ийн гарын үсгийн сертификатыг Google Play-ээс үүсгэсэн APK-уудын сертификаттай харьцуулна.
 
-Үйл ажиллагаа → Арилжаа нь бүрэн зургийн `spend.transactions`-ээс орж ирж буй болон гарч байгаа банкны хүлээн авалтыг харуулах болно. Банкны хүлээн авалт нь SMS түлхүүрээр зарцуулалтын дарааллыг нэгтгэдэг тул дебит нэг удаа гарч ирдэг. Хамтралтын зардлын үйл явдлууд нь баталгаажуулсан баримт шинэчлэгдэх хүртэл хадгалагдсан гүйлгээний жагсаалтыг хадгалдаг; хүлээн авалтын түүх Pusher ашигтай ачаалалд нэмэгдээгддэггүй. Төлбөрийн эргэн харах нь банкны мэдээлсэн өдөр тутмын бүртгэлүүдийг ашигладаг бөгөөд тайван өдөрт үлдэгдэл авч явагдсан ажиглалтын өдрүүдийг харуулдаг. Банкны SMS-ийн хязгаараас доош хэмжээ дараагийн тайланг хүртэл алга байж болно.
+Google Play тохирох universal APK гаргасан тохиолдолд Android API 36 дээр хүчинтэй гарын үсгийг шалгаж, өмнөх суулгасан хувилбар дээр шууд шинэчлэх туршилтад зориулан APK-г 7 хоног хадгална.
 
-## Банк SMS реле
+Амжилтгүй болсон нийтлэлийг дахин оролдохдоо анхны workflow-ийн **Re-run failed jobs** үйлдлийг ашиглана. Ингэхэд 30 хоногийн хадгалалтын хугацаанд байгаа, анх гарын үсэг зурсан файлуудыг дахин ашиглана.
 
-MacroDroid-ийг `POST /api`-ийг өөрөөр нь өөрчилнө - гуравдагч этгээдийн програм байхгүй:
+R2 болон Google Play нь шинэ хувилбарыг хуучин хувилбараар солихыг зөвшөөрөхгүй.
 
-1. Manifest receiver `SmsReceiver` handles `android.provider.Telephony.SMS_RECEIVED` (multi-part messages joined) and hands off to a WorkManager job (expedited on Android 12+). The receiver never waits for an upload or reads encrypted credentials on the UI thread. SMS broadcasts can start the app when it is not running; Android may delay the job, including when expedited quota is exhausted. Pending bodies are stored in the app's private, non-backed-up outbox and removed after completion. Network errors, HTTP 429, and server errors retry up to three times with exponential backoff; the server deduplicates repeat uploads.
-2. ** Бүх зүйл** хадгалагдахгүй бол энэ нь юу ч дамжуулахгүй: `RECEIVE_SMS` гүйлтийн цагийн зөвшөөрөл, "Relay банк SMS" шилжилт (санамсар ** зогсоосон**), хадгалагдсан `SMS_SECRET`, дууссан `MOBILE_SECRET` тохируулга, мөн энэ утасны \*\* зөвшөөрөгдсөн илгээгчдийн жагсаалтад байгаа илгээгч. Шинэ суулгахад зөвшөөрөл, шилжилт, итгэмжлэлийн баримтууд тохируулдаггүй тул утасаа юу ч гарч чадахгүй. Үүнтэй нийцээгүй илгээгчдийг бие нь гадаад хайрцагт орохоосоо өмнө хаядаг. Ажилчин нь дахин татаж авахаас өмнө одоогийн жагсаалтыг шалгадаг, үүнд шинэчлэл хийхээс өмнө дараалсан мессежүүд багтдаг.
-3. Сервер FNV-1a хэшинг (`smsKey`) ашиглан ижил мессежийг устгадаг тул та шилжүүлэхдээ MacroDroid-ийг нөөц болгон хадгалах нь аюулгүй - хоёр удаа нийтэлж, нэг удаа бүртгүүлнэ.
+Google Play нэмэлт зөвшөөрлийн мэдүүлэг эсвэл хяналт шаардсан бол Play Console дээр тухайн шаардлагыг биелүүлсний дараа дахин оролдоно. Асуудлыг шийдвэрлэсний дараа амжилтгүй болсон хувилбарын оронд шинэ хувилбар гаргах боломжтой.
 
-**Тохиргоо → Банк SMS реле** хэсэгт илгээгчдээ шалгаж, серверийн `SMS_SECRET`-ийг хадгална. Шинэ мессеж дамжуулахын тулд **SMS хүлээн авахыг зөвшөөрөх** товчийг дараад дамжуулалтыг асаана. Вэбээс үлдэгдэл шинэчлэхийн тулд **SMS уншихыг зөвшөөрөх** товчийг ашиглана. Зөвшөөрлийн цонх нээгдэхгүй бол **Аппын зөвшөөрөл нээх** товчоор Android-ийн SMS зөвшөөрлийг шалгана. `SMS_SECRET` нь EncryptedSharedPreferences-д хадгалагддаг.
+## Анхны тохиргоо
 
-The sender list defaults to `TDB` when no list has been saved. Existing saved lists survive upgrades: when switching from Golomt, replace the old bank entries with `TDB` and tap **Save senders**. Retain `137004` if you already relay electricity replies. Enter numbers or alphanumeric sender IDs separated by commas, semicolons, or new lines. Matching uses the full sender, ignoring case, spaces, and punctuation; it never uses substring or phone-number suffix matching. An empty list blocks all SMS uploads.
+Аппыг анх нээхэд серверийн URL болон `MOBILE_SECRET` түлхүүрийг оруулж, холболтыг шалгана.
 
-Энэ жагсаалт нь ээлжийн шилжилтийн адил төхөөрөмжийн орон нутгийн зөвшөөрөл юм: энэ нь хуваалцсан баримт бичигт хадгалагдахгүй эсвэл Pusher дээр хэвлэгддэггүй. Вэб болон ширээний компьютерүүд зөвшөөрөгдсөн SMS-ийн хувьд одоо байгаа хэвээр үлдсэн баримтын өөрчлөлтүүд болон бага зардлын үйл явдлуудыг хүлээн авсаар байна. Вэб банкны илгээгчийн тохируулга нь **Сэтгэл шинэчлэх**-д зориулсан сонголт хэвээр байна; энэ нь утасны зөвшөөрөгдсөн жагсаалтыг өргөжүүлж чадахгүй. Оролцооны хайрцаг сонголт болон эцсийн тэнцлийг шинэчлэх илгээлт хоёуланд нь орон нутгийн жагсаалтыг шалгана. Ямар ч тусдаа MacroDroid ээлжинд илгээгчийн өөрийн цэцэг хэрэгтэй хэвээр байна.
+Дараа нь банкны SMS дамжуулалт, мэдэгдэл, шуурхай команд болон компьютертэй холбогдох тохиргоог хийнэ. Нэмэлт тохиргоонуудыг алгасаж, дараа нь **Тохиргоо** хэсгээс өөрчлөх боломжтой.
 
-TDB-ийн Латин бичигтэй `dansand … orlogo` / `dansnaas -… zarlaga`-ийн хураамжууд нь хуучин Golomt англи хэлний форматтай хамт автомат релей болон **Сайн тэнцлийг шинэчлэх** дэмжлэгтэй байдаг. Хадгаламжийн тасалбар болон гар аргаар ангилахын тулд [TDB банкны шилжилт](../web/docs/tdb-bank-sms.md)-г үзнэ үү.
+Өмнө нь Life ашиглаж байсан хэрэглэгч **Тохиргоо → Тохиргоог дахин үзэх** үйлдлээр анхны тохиргоог дахин шалгаж болно.
 
-## Бүлэг
+Компьютерыг алсаас унтраах зөвшөөрлийг компьютер бүрийн Life тохиргооноос тусад нь идэвхжүүлнэ.
 
-`life.android` · minSdk 26 · зорилтотSdk 35
+### Samsung төхөөрөмж дээр шалгах жагсаалт
 
-## Төлбөр болон зарцуулах зөвлөгөө (1.2)
+- Анхны тохиргоог шалгахдаа нөөц төхөөрөмж, эмулятор эсвэл тусдаа туршилтын хэрэглэгчийн профайл ашиглана. Буруу нууц түлхүүр оруулж, холболтын алдаа зөв харагдаж байгааг шалгана. Туршилтын бэкендтэй холбогдож, тохиргоог дундаас нь орхин аппыг дахин нээнэ. Нэмэлт хэсгүүдийг алгасаж тохиргоог дуусгаад, Тохиргооноос дахин нээнэ.
+- SMS дамжуулалт болон дансны үлдэгдэл шинэчлэх боломжийг тус тусад нь идэвхжүүлнэ. `RECEIVE_SMS` эсвэл `READ_SMS` зөвшөөрлийг олгохоос татгалзаж, холбогдох төлөв зөв харагдаж байгааг шалгана. Дараа нь Android-ийн тохиргооноос зөвшөөрөл олгоно. Life далд горимд байх үед аль нэг зөвшөөрлийг цуцалж, апп руу буцаж ороход нүүр хуудас болон Тохиргоо хэсэгт өөрчлөлт туссан эсэхийг шалгана.
+- SMS түлхүүрийг шалгах үйлдэл гүйлгээ үүсгэхгүй байгааг баталгаажуулна. Туршилтын бэкенд ашиглан дэмжигдсэн банкны гүйлгээний SMS болон зөвшөөрөгдсөн илгээгчийн цахилгааны хариу SMS-ийг шалгана. Зөвшөөрөгдсөн илгээгчээс ирсэн OTP код хэзээ ч дамжуулагдах ёсгүй. Оношилгооны хэсгээс хамгийн сүүлд амжилттай дамжуулсан SMS болон `READ_SMS` зөвшөөрлийн тусдаа төлөвийг шалгана.
+- Android 13 болон түүнээс дээш хувилбарт санхүүгийн тойм, төлбөрийн сануулга болон Life Inbox мэдэгдлийг сонгож, мэдэгдэл харуулах зөвшөөрөл олгоно. Аппын мэдэгдлийн зөвшөөрлийг цуцлах болон тусдаа мэдэгдлийн сувгийг идэвхгүй болгох хоёр тохиолдолд зөвшөөрлийг сэргээх боломжтой эсэхийг шалгана. Яг товлосон цагт сануулга өгөх эрхийг идэвхгүй хэвээр үлдээж, төлбөрийн сануулгын хугацаа ойролцоогоор товлогдсон болохыг апп мэдээлж байгаа эсэхийг шалгана.
+- Шуурхай командыг идэвхжүүлж, санхүүгийн тойм мэдэгдлийг дэлгэнэ. Серверээс ирсэн командын жагсаалтыг шалгана. Төхөөрөмжийг түгжиж, команд илгээхийн өмнө Android түгжээг тайлахыг шаардаж байгааг баталгаажуулна. Санхүүгийн бүртгэлд өөрчлөлт оруулахгүйгээр туршихдаа `99` командыг ашиглана.
+- Компьютерын тохиргоонд бүртгэлгүй эсвэл идэвхгүй компьютерыг шалгана. Дараа нь туршилтын компьютерын Life тохиргооноос алсаас унтраах зөвшөөрлийг идэвхжүүлнэ. Android дээр төхөөрөмжийн жагсаалтыг шинэчилж, тохиргоо зөв туссан эсэхийг шалгана. Анхны тохиргооны туршилтаар компьютерыг бодитоор унтраах шаардлагагүй.
+- Samsung төхөөрөмжид суулгасан Life-ийн хувилбар болон төхөөрөмж дээр хадгалагдсан зарим тохиргоог тэмдэглэж авна. Internal Testing-д бүртгэлтэй хэрэглэгчээр Play Store-ийн **Update** үйлдлийг ашиглан аппыг шинэчилнэ. Life анхны тохиргоог дахин шаардахгүй нээгдэж байгаа, өмнөх тохиргоо хадгалагдсан, оношилгооны хэсэгт шинэ `versionCode` болон Play түгээлтийн мэдээлэл харагдаж байгааг шалгана. Release салбарт Android-ийн дахин нэг өөрчлөлт оруулж, дараагийн амжилттай нийтлэгдсэн Internal Testing хувилбар Play Store-д харагдаж байгаа эсэхийг баталгаажуулна.
+- Play Store-оос суулгасан хувилбар дээр сонголттой flexible update-ийг туршина. Шинэчлэлтээс татгалзаж, Life-ийг дахин нээхэд давтан зөвшөөрөл асуухгүй байгааг шалгана. Тохиргооноос шинэчлэлтийг татаж, бэлэн болсон үед суулгана. Direct хувилбар дээр баталгаажуулалттай R2 шинэчлэлтийн механизм болон APK суулгах үйлдлүүд хэвээр ажиллаж байгааг шалгана.
 
-Deploy the matching web API before the Android build, then refresh the app to sync bills created in the web hub. The optional `bills` snapshot contains active recurring schedules, an optional occurrence-bound `coverFromLeftoverDue` marker, and optional `periodStart` / `periodEnd` dates for the service that payment buys. `spend.billAdvice.next` and each marked bill carry the same dates when the bill has a service period. Older APKs ignore them. Coverage and reminders still follow the due date. `spend.billAdvice` contains server-computed coverage for manually marked occurrences and automatically covers active bills due within ten days, including overdue bills. Its optional `rawLeftover`, `markedTotal`, `spendableAfterBills`, `shortfall`, `zeroSpendDays`, and per-bill `marked` fields keep older APK decoding compatible and prevent Android from duplicating financial calculations. Coverage is unknown when the spending balance is unavailable or muted, Spend is not MNT, or a covered foreign bill lacks a current conversion. Raw balance, reminder schedules, and spending history stay unchanged. Notifications distinguish raw leftover from “Spendable after covered bills,” and wish/loan advice uses that remaining discretionary money.
+## API-ийн бүтэц ба шаардлага
 
-- **Тохиргоо → Төлбөрийн сануулга** нь аппликейшн доторх зардлын баннераас хараат бус, үргэлжлүүлэн сонсох болно. Мэдээлэл зарцуулалт нээгдэнэ. Хэвлэлийн зөвшөөрөл болон **Аларм, сануулга**г өмнөх өдрийн 8:00 цагт, утасны одоогийн цагийн бүсэд яг сануулга өгөхөд зөвшөөрнө. Тодорхой-алармын хандалтгүй бол Android хүргэлтийг хойшлуулж болно.
-- AlarmManager-ийн өдөр тутмын сэрэмжлэл нь сарын/жилийн давтагдал болон сарын эцсийн өдрүүдийг багтаасан хамгийн сүүлд синхронжуулсан хуваарьнаас эхлэн ажилладаг. Санал сануулга нь төлбөр болон хугацааны дагуу давтагдалгүй болдог. Хэрэв утас/апп товлосон цагт ашиглагдахгүй байсан бол өглөөний 8 цагаас хойш нэг өдрийн сэрэмжлэл явагддаг. Төлөвсөн, түр зогсоосон, устгасан төлбөрүүд нь синхронжуулсны дараа сануулга өгөхгүй. Өөр төхөөрөмж дээр офлайн засварлахыг дараагийн синхронжуулалт хүртэл мэддэггүй.
-- Төхөөрөмж асах, апп шинэчлэгдэх, цаг эсвэл цагийн бүс солигдох, яг цагт сэрүүлэг өгөх эрх олгох үед хуваарийг сэргээнэ.
-- Төлбөрийн хэмжээ бол тооцоо; вэб төвд төлсөн төлбөрийг арилгасны дараа тэмдэглэж үзээрэй. Төлбөрийн төлбөрийг бүртгэх нь Spend гүйлгээг автоматаар нэмдэггүй тул банк-SMS-ийн давтагдалтай зардлаас зайлсхийх болно.
+- Локал сервер: `http://localhost:3000` (эмулятороос: `http://10.0.2.2:3000`)
+- Production сервер: `https://glpzghoo.vercel.app`
+- Мэдээлэл унших үндсэн endpoint: **`GET /api/kotlin`**
+- Банкны SMS хүлээн авах `POST /api` endpoint нь `x-sms-secret` header шаарддаг.
 
-Үнэлгээ: `./gradlew :app:testDirectDebugUnitTest :app:assembleDirectRelease`. Тоног төхөөрөмжийн түвшний сэрэмжлүүлгийн хүргэлт нь Android мэдэгдлийн тохиргоо, яг сэрэмжлүүлгийн хандалт, мөн аппликейшнийг хүчээр зогсоохгүй байхаас хамаарна.
+| Нөхцөл                           | HTTP төлөвийн код | Хариу                                 |
+| -------------------------------- | ----------------- | ------------------------------------- |
+| Нууц түлхүүр байхгүй эсвэл буруу | `401`             | `{"error":"unauthorized"}`            |
+| `MOBILE_SECRET` тохируулаагүй    | `503`             | `{"error":"MOBILE_SECRET not set"}`   |
+| `DATABASE_URL` тохируулаагүй     | `503`             | `{"error":"Database not configured"}` |
+| Серверийн алдаа                  | `500`             | `{"error":"..."}`                     |
+| Амжилттай                        | `200`             | `version: 1` бүхий JSON snapshot      |
 
-Билл карт нь серверийн сүүлийн амжилттай FX шинэчлэлтийн байдлыг ашиглан хөрвүүлсэн хэмжээний дээр нэг хуучирсан валютын ханшийн анхааруулга харуулдаг. Энэхүү хэрэглэгчийн интерфейсийн өөрчлөлтийг хүлээн авахын тулд дахин бүтээн байгуулагдсан APK хувилбарыг суулгана уу.
+Нууц түлхүүрийг харьцуулахдаа уртыг шалгаж, timing-safe comparison ашиглана. `Cache-Control: private, no-store` тохиргоотой. Native HTTP хүсэлтэд CORS-ийн шаардлага хамаарахгүй. Cookie ашиглахгүй.
 
-## Халаагуурын хуваарь
+Snapshot-ийн өгөгдлийн формат:
 
-Тодорхойлолт → Веб дээрх цахилгаан халаагчны хуваарь нь Ази/Улаанбаатар дахь өдөр тутмын ААН/ТӨСӨРӨГ-ийг, үүнд шөнөжингийн диапазон, эсвэл давтагдах цикл (ангай 30 минут ААН/ТӨСӨРӨГ 150 минут) багтдаг. Халаагч төхөөрөмжийн хяналт байхгүй. Гар утасны зураг нь `heater`-г багтаасан; засах зардлын үйл явдлууд нь сүүлийн синхронижуулсан хуваарьг хадгалдаг. Цаашдаа сонсох чадвартай бол үргэлжилж буй мэдэгдэл нь 15 секунд тутамд хуваарийнхаа байдлыг орон нутагт шинэчлэх болно. Тодорхойлолын өөрчлөлт Pusher, нээлттэй/ дахин эхлүүлэх эсвэл гарын авлагаар шинэчлэх замаар ирдэг. Android нь унтаж байхдаа шууд холбоог зогсоож болно; дахин нээх нь хадгалагдсан хуваарийг харуулж, хамгийн сүүлийн тохируулалтыг автоматаар авах шаардлагатай. Мэдээлэлт зөвшөөрөл болон шинэчилсан APK.
+- Талбарын нэр: `camelCase`
+- Танихгүй талбарыг алгасах тохиргоо: `ignoreUnknownKeys = true`
+- Огноо: `yyyy-MM-dd`
+- Цагийн тэмдэглэгээ: ISO-8601
+- Мөнгөн дүн: JSON number
 
-Цогцолборын дараалл: хадгаламжийн зохицуулагчийг (шинэ `status/data.json` зам), дараа нь вэб API-ийг байршуулах, дараа нь дахин бүтээж буй APK-ийг суулгана. Шинэ байдлын баримт бичиг нөхцөлөөр эхлэнэ; одоо байгаа санхүүгийн баримт бичгүүд нь хэвийн шилжилт хийх шаардлагатай хэвээр байна.
+`expenses` жагсаалтаас санхүүгийн үзүүлэлтүүдийг дахин тооцоолохын оронд серверээс урьдчилан тооцоолсон `todayTotal`, `survival.dailySurvival`, `canSpend`, `foresee` зэрэг талбарыг ашиглана.
 
-## Солонгос хэлний дүн
+Pusher түлхүүр нь нийтэд нээлттэй. `private-spend` биш, нийтийн `spend` сувгийг ашиглана. Үйл явдлын нэр нь `expense-added`. Зарлагыг `id`-аар нь ялгаж, давхар бүртгэлээс сэргийлнэ. Pusher-ээр ирсэн мэдээллээр сүүлийн 20 зарлагын түүхийг шинэчилнэ.
 
-Долоо хоногийн оноо, хамгийн их оноо, сонголттой тэмдэглэлийг Солонгос хэлний товчоонд бичнэ. Шалбарын түүхийн бичлэгүүдийг засварлах эсвэл устгах. Оршин буй гар утасны нууцыг ашиглан оноо вэбтэй нийлүүлнэ. Хэрэв өөр төхөөрөмж оноог өөрчилсөн бол дахин туршахаас өмнө сэргээх.
+## Анхны хувилбарын хамрах хүрээнд ороогүй боломжууд (v1)
 
-## PC-ийг алсын зайнаас хаах
+Зарлага бүртгэх, зээл болон хүслийн жагсаалтыг засварлах, вебийн cookie ашиглан нэвтрэх, зарцуулж болох үлдэгдэл болон өдөрт зарцуулж болох дүнг төхөөрөмж дээр дахин тооцоолох зэрэг боломжууд анхны хувилбарын хамрах хүрээнд ороогүй.
 
-Life-д Windows-д мэдэгдлийг холбож, компьютерийн нэрээр **Дэсктоп тохиргоо → Алсын PC-ийн хаах**-г илт хэрэглэх. Android-д **Тохиргоо→ Алсын PC-ийн хаах**-г нээж, PC-ийг сонгож, **PC-ийг хаах**-г баталгаажуулна уу. PC нь сэрээд, гарын үсэг зурсан, онлайн байх ёстой бөгөөд тасалбарт Life ажиллуулж байх ёстой. Гар утасны өгөгдөл нь одоо байгаа бэкендээр дамжуулан ажилладаг. Ашигласан PC-ийн нэвтрүүлэг нь онлайн үзүүлэлт биш юм.
+Серверээс ирсэн snapshot-ийг үндсэн мэдээлэл болгон ашиглана. Дэлгэцэд нэмэлт талбар шаардлагатай бол `web/` доторх `GET /api/kotlin` endpoint-д нэмнэ. Android дээр ойролцоолон тооцоолохгүй.
 
-Requests expire after one minute; the PC shows a cancelable 30-second countdown.
-Use **Cancel** on the phone, in Desktop settings, or in the tray before final
-shutdown authorization. Shutdown is graceful, so unsaved work may block it.
-“Windows accepted shutdown” is an acknowledgment, not confirmation of power-off.
-If a response is lost, refresh before sending another request. Reconfirming while
-the request is still valid reuses its original ID; there are no automatic shutdown
-retries. Reconnection refreshes command status without replaying expired commands.
+Банкны SMS дамжуулах хэсэг нь зориуд энгийн бүтэцтэй. SMS-ийн эх агуулгыг MacroDroid-ийн ашигладаг `POST /api` endpoint руу дамжуулна.
 
-Энэ нь нийцсэн вэб бэкенд, хадгаламжийн зохицуулагч (`desktop/data.json`) болон Windows/Android-ийн бүтээн байгуулалт шаарддаг. Утас нь одоо байгаа гар утасны нууцыг ашигладаг; PC болгон тушаалыг хүлээн авах өөрийн гэсэн баталгаатай байдаг. Pusher нь зөвхөн баримтын хүчингүйдлийг хангадаг. Алсын хяналт нь үйл явдлууд, дахин эхлэх, захиалгат / дахин холболт, гарын авлага хийхээс гадна хадгаламжийн байнгын санал асуулга явуулахгүйгээр шинэчлэгддэг.
+SMS задлан боловсруулах, давхардлыг арилгах болон санхүүгийн мөчлөгийн тооцооллыг `web/` (`src/modules/spend/lib/sms.ts`) хэсэгт гүйцэтгэнэ. Android төхөөрөмж нь санхүүгийн өгөгдлийн үндсэн эх сурвалж болохгүй.
+
+**Үйл ажиллагаа → Гүйлгээ** хэсэг нь бүрэн snapshot дахь `spend.transactions` мэдээллээс банкны орлого болон зарлагын гүйлгээг харуулна.
+
+Банкны гүйлгээ болон зарлагын бүртгэлийг SMS түлхүүрээр холбодог тул нэг зарлагын гүйлгээ давхар харагдахгүй. Зарлагын шуурхай үйл явдал ирэхэд баталгаажсан snapshot шинэчлэгдэх хүртэл хадгалсан гүйлгээний жагсаалтыг хэвээр үлдээнэ. Банкны гүйлгээний түүх Pusher-ээр дамжуулах мэдээлэлд багтахгүй.
+
+Дансны үлдэгдлийн түүх нь банкнаас мэдээлсэн өдрийн үлдэгдлийг ашиглана. Гүйлгээгүй өдөр хамгийн сүүлд мэдэгдсэн үлдэгдлийг үргэлжлүүлэн харуулна. Банкны SMS илгээх доод дүнгээс бага гүйлгээний мэдээлэл дараагийн SMS ирэх хүртэл харагдахгүй байж болно.
+
+## Банкны SMS дамжуулалт
+
+MacroDroid-ийн үүргийг Android апп өөрөө гүйцэтгэж, SMS-ийг ижил `POST /api` endpoint руу дамжуулна. Гуравдагч талын апп шаардлагагүй.
+
+1. Manifest-д бүртгэлтэй `SmsReceiver` нь `android.provider.Telephony.SMS_RECEIVED` үйл явдлыг хүлээн авна. Олон хэсэгтэй SMS-ийг нэгтгэж, WorkManager ажилд шилжүүлнэ. Android 12 болон түүнээс дээш хувилбарт expedited job ашиглана.
+
+   Receiver нь SMS илгээж дуусахыг хүлээхгүй бөгөөд UI thread дээр шифрлэсэн нэвтрэх мэдээллийг уншихгүй.
+
+   Апп ажиллаагүй үед ч Android-ийн SMS broadcast аппыг ажиллуулж болно. Гэхдээ Android нь ажлын гүйцэтгэлийг хойшлуулж болох бөгөөд expedited job-ийн хязгаарт хүрсэн үед мөн адил байна.
+
+   Илгээгдэхээр хүлээгдэж буй SMS-ийн агуулгыг аппын хувийн, нөөцлөлтөд хамрагддаггүй илгээх дараалалд хадгалж, ажил дуусмагц устгана.
+
+   Сүлжээний алдаа, HTTP 429 болон серверийн алдаа гарвал хүсэлт хоорондын хүлээлгийн хугацааг шат дараалан нэмэгдүүлж, 3 хүртэл удаа дахин оролдоно. Давхар илгээсэн SMS-ийг сервер ялгаж боловсруулна.
+
+2. Дараах **бүх нөхцөл** хангагдсан үед л SMS дамжуулна.
+   - `RECEIVE_SMS` зөвшөөрөл олгосон байх.
+   - Банкны SMS дамжуулах тохиргоог идэвхжүүлсэн байх (анхдагч тохиргоогоор идэвхгүй).
+   - `SMS_SECRET` түлхүүр хадгалагдсан байх.
+   - `MOBILE_SECRET` ашигласан анхны тохиргоо дууссан байх.
+   - Илгээгч тухайн төхөөрөмжийн **зөвшөөрөгдсөн илгээгчдийн жагсаалтад** бүртгэлтэй байх.
+
+   Шинээр суулгасан аппд дээрх зөвшөөрөл, тохиргоо болон нууц түлхүүр байхгүй тул ямар ч SMS дамжуулахгүй.
+
+   Зөвшөөрөгдөөгүй илгээгчийн SMS-ийг илгээх дараалалд хадгалахаас өмнө хасна. WorkManager ажил нь SMS-ийг илгээхийн өмнө одоогийн зөвшөөрөгдсөн жагсаалтыг дахин шалгана. Үүнд апп шинэчлэгдэхээс өмнө дараалалд орсон SMS-үүд мөн хамаарна.
+
+3. Сервер нь FNV-1a хэш (`smsKey`) ашиглан ижил SMS-ийн давхардлыг арилгана. Иймд шилжилтийн хугацаанд MacroDroid-ийг нөөц болгон ашиглаж болно. Хоёр апп ижил SMS илгээсэн ч нэг удаа бүртгэгдэнэ.
+
+**Тохиргоо → Банкны SMS дамжуулалт** хэсгээс зөвшөөрөгдсөн илгээгчдийн жагсаалтыг шалгаж, серверийн `SMS_SECRET` түлхүүрийг хадгална.
+
+Шинээр ирэх SMS-ийг дамжуулахын тулд **SMS хүлээн авахыг зөвшөөрөх** товчийг дараад дамжуулалтыг идэвхжүүлнэ.
+
+Вебээр дамжуулан дансны үлдэгдэл шинэчлэх бол **SMS уншихыг зөвшөөрөх** товчийг ашиглана.
+
+Зөвшөөрлийн цонх нээгдэхгүй байвал **Аппын зөвшөөрөл нээх** товчоор Android-ийн SMS зөвшөөрлийг шалгана.
+
+`SMS_SECRET` түлхүүрийг EncryptedSharedPreferences ашиглан шифрлэж хадгална.
+
+### Зөвшөөрөгдсөн SMS илгээгчид
+
+Өмнө нь илгээгчийн жагсаалт хадгалаагүй бол анхдагч утга нь `TDB` байна. Өмнө хадгалсан жагсаалт апп шинэчлэгдсэн ч хэвээр үлдэнэ.
+
+Голомт банкнаас Худалдаа хөгжлийн банк руу шилжихдээ хуучин банкны илгээгчдийг `TDB`-ээр сольж, **Илгээгчдийг хадгалах** (Save senders) товчийг дарна.
+
+Цахилгааны тоолуурын хариу SMS дамжуулдаг бол `137004` дугаарыг жагсаалтад хэвээр үлдээнэ.
+
+Утасны дугаар болон үсэг, тооноос бүрдсэн илгээгчийн нэрийг таслал, цэгтэй таслал эсвэл шинэ мөрөөр тусгаарлан оруулж болно.
+
+Илгээгчийн нэрийг бүхэлд нь тулгаж шалгахдаа том, жижиг үсэг, хоосон зай болон цэг тэмдгийг үл харгалзана. Нэрийн хэсэгчилсэн тохирол эсвэл утасны дугаарын сүүлийн орноор шалгахгүй.
+
+Жагсаалт хоосон бол ямар ч SMS дамжуулахгүй.
+
+Илгээгчийн жагсаалт болон SMS дамжуулах тохиргоо нь зөвхөн тухайн төхөөрөмжид хамаарна. Эдгээрийг хуваалцсан өгөгдөлд хадгалахгүй, Pusher-ээр дамжуулахгүй.
+
+Зөвшөөрөгдсөн SMS серверт бүртгэгдсэний дараа веб болон Windows апп өмнөхийн адил өгөгдлийн өөрчлөлтийн дохио болон зарлагын шуурхай мэдээллийг хүлээн авна.
+
+Веб дээрх банкны илгээгчийн тохиргоо нь **Үлдэгдэл шинэчлэх** үйлдлийн сонголт хэвээр байна. Энэ тохиргоо нь утасны зөвшөөрөгдсөн илгээгчдийн жагсаалтыг өргөжүүлэхгүй.
+
+SMS сонгох болон үлдэгдэл шинэчлэх хүсэлтийг эцэслэн илгээх хоёр үе шатанд төхөөрөмжийн зөвшөөрөгдсөн жагсаалтыг шалгана. MacroDroid-ийг тусад нь ашиглаж байгаа бол өөрийн илгээгчийн шүүлтүүрийг хэвээр тохируулна.
+
+Худалдаа хөгжлийн банкны латин үсгээр бичсэн `dansand … orlogo` болон `dansnaas -… zarlaga` форматтай SMS, мөн Голомт банкны өмнөх англи форматтай SMS-ийг автомат дамжуулалт болон **Үлдэгдэл шинэчлэх** үйлдэл дэмжинэ.
+
+Хадгаламжийн гүйлгээний SMS болон гараар ангилах талаар [TDB банкны SMS-д шилжих заавар](../web/docs/tdb-bank-sms.md)-аас үзнэ үү.
+
+## Аппын техникийн мэдээлэл
+
+`life.android` · `minSdk 26` · `targetSdk 35`
+
+## Төлбөрийн сануулга болон зарцуулалтын зөвлөгөө (1.2)
+
+Android хувилбарыг гаргахаас өмнө нийцтэй веб API-г байршуулна. Дараа нь аппын мэдээллийг шинэчилж, веб дээр үүсгэсэн төлбөрийн хуваарийг синк хийнэ.
+
+Snapshot дахь сонголттой `bills` талбар нь дараах мэдээллийг агуулна.
+
+- Идэвхтэй, давтамжтай төлбөрийн хуваарь.
+- Тухайн удаагийн төлбөрт хамаарах `coverFromLeftoverDue` тэмдэглэгээ.
+- Төлбөрөөр хамрагдах үйлчилгээний хугацааны `periodStart` болон `periodEnd` огноо.
+
+Үйлчилгээний хугацаатай төлбөрийн хувьд `spend.billAdvice.next` болон тэмдэглэсэн төлбөр бүр ижил хугацааны мэдээллийг агуулна. Хуучин APK эдгээр нэмэлт талбарыг алгасана.
+
+Төлбөрт мөнгө хуваарилах болон сануулга өгөх хугацааг төлбөрийн эцсийн огноогоор тодорхойлсон хэвээр байна.
+
+`spend.billAdvice` нь төлбөрт шаардлагатай мөнгийг сервер дээр тооцоолно. Үүнд гараар тэмдэглэсэн тухайн удаагийн төлбөрүүд, хугацаа хэтэрсэн төлбөрүүд болон дараагийн 10 хоногт төлөх идэвхтэй төлбөрүүд автоматаар хамрагдана.
+
+Дараах нэмэлт талбарууд нь өмнөх APK-тай нийцтэй байдлыг хадгалж, Android дээр санхүүгийн тооцооллыг давхар хийхээс сэргийлнэ.
+
+- `rawLeftover`
+- `markedTotal`
+- `spendableAfterBills`
+- `shortfall`
+- `zeroSpendDays`
+- Төлбөр тус бүрийн `marked` талбар
+
+Зарцуулалтын үлдэгдэл тодорхойгүй эсвэл нуусан, Spend-ийн валют MNT биш, эсвэл хамрагдсан гадаад валютын төлбөрийн хөрвүүлэлтийн ханш байхгүй үед төлбөрт хүрэлцэх мөнгийг тодорхойлох боломжгүй гэж үзнэ.
+
+Анхны үлдэгдэл, сануулгын хуваарь болон зарлагын түүх өөрчлөгдөхгүй.
+
+Мэдэгдэл нь үндсэн үлдэгдэл болон төлбөрт шаардлагатай мөнгийг хассаны дараа зарцуулж болох үлдэгдлийг тусад нь харуулна. Хүслийн жагсаалт болон зээлийн зөвлөгөөнд төлбөрт мөнгө хуваарилсны дараах чөлөөт үлдэгдлийг ашиглана.
+
+### Төлбөрийн сануулга
+
+- **Тохиргоо → Төлбөрийн сануулга** нь тасралтгүй сонсох горим болон апп доторх зарлагын баннераас хамааралгүй ажиллана. Мэдэгдлийг дарахад Зарлага хэсэг нээгдэнэ. Төлбөрийн хугацаанаас нэг өдрийн өмнө, төхөөрөмжийн одоогийн цагийн бүсээр өглөөний 08:00 цагт сануулга авахын тулд мэдэгдлийн зөвшөөрөл болон **Alarms & reminders** эрхийг олгоно. Яг товлосон цагт сануулах эрхгүй бол Android мэдэгдлийг хойшлуулж болно.
+- AlarmManager нь хамгийн сүүлд синк хийсэн хуваарьт үндэслэн өдөр тутмын сануулгыг ажиллуулна. Сар, жил тутам давтагдах төлбөр болон сарын сүүлийн өдрийн нөхцөлийг тооцно. Нэг төлбөрийн ижил хугацаанд давхар сануулга үүсгэхгүй. Товлосон цагт төхөөрөмж эсвэл апп ажиллаагүй бол тухайн өдрийн 08:00 цагаас хойш нөхөж сануулна. Төлсөн, түр зогсоосон болон устгасан төлбөрийн сануулга дараагийн синкээс хойш ажиллахгүй. Өөр төхөөрөмж дээр офлайн горимд хийсэн өөрчлөлтийг дараагийн синк хүртэл мэдэх боломжгүй.
+- Төхөөрөмж асах, апп шинэчлэгдэх, системийн цаг эсвэл цагийн бүс өөрчлөгдөх, яг товлосон цагт сануулах эрх олгох үед хуваарийг дахин сэргээнэ.
+- Төлбөрийн дүн нь урьдчилсан тооцоо юм. Төлбөр бодитоор хийгдсэний дараа веб дээр төлсөн гэж тэмдэглэнэ. Төлбөрийг төлсөн гэж бүртгэхэд Spend-д автоматаар зарлага нэмэхгүй. Ингэснээр банкны SMS-ээр бүртгэгдсэн зарлагыг давхардуулахгүй.
+
+Шалгах команд:
+
+```bash
+./gradlew :app:testDirectDebugUnitTest :app:assembleDirectRelease
+```
+
+Бодит төхөөрөмж дээр сануулга хүрэх эсэх нь Android-ийн мэдэгдлийн тохиргоо, яг товлосон цагт сануулах эрх болон аппыг албадан зогсоогоогүй байх нөхцөлөөс хамаарна.
+
+Төлбөрийн карт нь серверийн хамгийн сүүлд амжилттай шинэчилсэн валютын ханшийн мэдээлэлд үндэслэн ханш хуучирсан тохиолдолд хөрвүүлсэн дүнгийн дээр нэг анхааруулга харуулна.
+
+Интерфейсийн энэ өөрчлөлтийг ашиглахын тулд шинээр бэлтгэсэн APK-г суулгана.
+
+## Цахилгаан халаагчийн хуваарь
+
+Вебийн төлөвийн хэсэгт цахилгаан халаагчийн өдөр тутмын асаах, унтраах хуваарийг `Asia/Ulaanbaatar` цагийн бүсээр тохируулна.
+
+Шөнө дамнасан цагийн хуваарь болон давтамжтай горимыг дэмжинэ. Жишээлбэл, 30 минут асаалттай, 150 минут унтраалттай байх мөчлөг.
+
+Энэ боломж нь зөвхөн хуваарьт үндэслэн халаагчийн төлөвийг харуулах зориулалттай. Халаагч төхөөрөмжийг бодитоор удирдахгүй.
+
+Android snapshot нь `heater` талбарыг агуулна. Зарлагын шуурхай үйл явдал нь хамгийн сүүлд синк хийсэн халаагчийн хуваарийг өөрчлөхгүй.
+
+Тасралтгүй сонсох горим идэвхтэй үед байнгын мэдэгдэл дэх халаагчийн төлөвийг 15 секунд тутамд төхөөрөмж дээр шинэчилнэ. Энэ үйлдэл сервер рүү хүсэлт илгээхгүй.
+
+Хуваарийн өөрчлөлтийг Pusher, аппыг нээх, дахин ашиглаж эхлэх болон гараар шинэчлэх үед хүлээн авна.
+
+Android унтлагын горимд байх үед шуурхай холболтыг түр зогсоож болно. Аппыг дахин нээхэд хадгалсан хуваарийг шууд харуулах бөгөөд серверээс хамгийн сүүлийн тохиргоог автоматаар татна.
+
+Мэдэгдэл харуулах зөвшөөрөл болон шинэчилсэн APK шаардлагатай.
+
+### Байршуулах дараалал
+
+1. Хадгалалтын зохицуулагчийг шинэ `status/data.json` замын дэмжлэгтэйгээр байршуулна.
+2. Нийцтэй веб API-г байршуулна.
+3. Шинээр бэлтгэсэн Android APK-г суулгана.
+
+Төлөвийн шинэ өгөгдлийн баримт анхдагч утгаар үүснэ. Өмнөх санхүүгийн өгөгдөлд ердийн шилжилтийн үйлдлийг хийх шаардлага хэвээр байна.
+
+## Солонгос хэлний шалгалтын дүн
+
+**Солонгос хэл** хэрэгслээр долоо хоногийн шалгалтын авсан оноо, нийт боломжит оноо болон нэмэлт тэмдэглэл бүртгэнэ.
+
+Өмнөх шалгалтын дүнг засварлах болон устгах боломжтой.
+
+Дүнг одоо ашиглаж байгаа `MOBILE_SECRET` түлхүүрээр баталгаажуулан вебтэй синк хийнэ.
+
+Хэрэв өөр төхөөрөмжөөс тухайн дүнг өөрчилсөн бол мэдээллийг шинэчилсний дараа засвараа дахин хийнэ.
+
+## Компьютерыг алсаас унтраах
+
+Windows дээр Life аппыг сервертэй холбож, компьютерт нэр өгнө. Дараа нь **Тохиргоо → Компьютерыг алсаас унтраах** боломжийг идэвхжүүлнэ.
+
+Android дээр **Тохиргоо → Компьютерыг алсаас унтраах** хэсгийг нээж, компьютерыг сонгоод **Компьютер унтраах** үйлдлийг баталгаажуулна.
+
+Компьютер асаалттай, хэрэглэгч Windows-д нэвтэрсэн, сүлжээний холболттой байх бөгөөд Life апп системийн тавиурт ажиллаж байх шаардлагатай.
+
+Android апп нь одоо ашиглаж байгаа бэкендээр дамжуулан тушаал илгээнэ. Бүртгэлтэй компьютерын жагсаалт нь тухайн компьютер онлайн байгааг баталгаажуулахгүй.
+
+Унтраах хүсэлт нэг минутын хугацаанд хүчинтэй байна. Windows дээр цуцлах боломжтой 30 секундын тоолол гарна.
+
+Унтраах эцсийн зөвшөөрөл олгогдохоос өмнө дараах хэсгүүдийн **Цуцлах** (Cancel) үйлдлийг ашиглаж болно.
+
+- Android апп.
+- Windows аппын тохиргоо.
+- Windows-ийн системийн тавиур.
+
+Windows нь компьютерыг хэвийн журмаар унтраах тул хадгалаагүй ажил болон нээлттэй програмууд унтраах үйлдлийг саатуулж болно.
+
+**Windows унтраах хүсэлтийг хүлээн авсан** гэсэн төлөв нь Windows тушаалыг зөвшөөрснийг илэрхийлэх бөгөөд компьютер бодитоор унтарсны баталгаа биш юм.
+
+Хүсэлтийн хариу ирээгүй бол дахин тушаал илгээхээс өмнө мэдээллийг шинэчилнэ.
+
+Өмнөх хүсэлт хүчинтэй хэвээр байх үед дахин баталгаажуулбал анхны хүсэлтийн ID-г ашиглана. Унтраах тушаалыг автоматаар дахин илгээхгүй.
+
+Дахин холбогдох үед тушаалын төлөвийг шинэчлэх боловч хугацаа нь дууссан тушаалыг дахин гүйцэтгэхгүй.
+
+Энэ боломжийг ашиглахын тулд нийцтэй веб бэкенд, `desktop/data.json` замыг дэмжсэн хадгалалтын зохицуулагч болон Windows, Android-ийн шинэчилсэн хувилбарууд шаардлагатай.
+
+Android апп нь одоо ашиглаж байгаа `MOBILE_SECRET` түлхүүрээр баталгаажна. Компьютер бүр тушаал хүлээн авахдаа өөрийн баталгаажуулах түлхүүрийг ашиглана.
+
+Pusher нь зөвхөн өгөгдөл өөрчлөгдсөн тухай дохио дамжуулна.
+
+Алсын удирдлагын төлөв нь өгөгдлийн өөрчлөлт, аппыг нээх, Pusher сувагт бүртгүүлэх, дахин холбогдох болон гараар шинэчлэх үед шинэчлэгдэнэ. Сервер рүү тогтмол хүсэлт илгээхгүй.
