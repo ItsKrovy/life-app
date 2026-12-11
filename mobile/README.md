@@ -68,7 +68,7 @@ export ANDROID_HOME=/home/adiya/Android/Sdk
 ./gradlew :app:testDirectDebugUnitTest
 ```
 
-`direct` release нь R2 -оос APK татаж шинэчилнэ. Google Play-д зориулсан `play` хувилбар Play Store-оор шинэчлэгдэнэ.
+`direct` release нь R2-оос APK татаж шинэчилнэ. Google Play-д зориулсан `play` хувилбар Play Store-оор шинэчлэгдэнэ.
 
 ## Google Play-ийн ачаалал
 
