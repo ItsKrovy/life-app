@@ -17,13 +17,15 @@ import { DataLoading } from "@/components/ui/data-loading";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { GoalAccounts } from "./components/goal-accounts";
+import { EmergencyFund, GoalAccounts } from "./components/goal-accounts";
 import { PlannerSyncStatus } from "./components/planner-sync-status";
+import { emergencyFundAccount } from "./lib/goals";
 import { setPlannerSettings } from "./lib/planner-store";
 
 export function SavingsPage({ segments }: ModulePageProps) {
   const state = usePlannerState();
   const retirement = segments[0] === "retirement";
+  const emergency = segments[0] === "emergency-fund";
 
   if (segments[0] === "plan") {
     return <Navigate to="/$module/$" params={{ module: "ai", _splat: "savings" }} replace />;
@@ -38,11 +40,11 @@ export function SavingsPage({ segments }: ModulePageProps) {
       <header className="life-page-header">
         <div>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight">
-            {retirement ? "Тэтгэврийн төлөвлөх" : "Хадгаламж"}
+            {retirement ? "Тэтгэврийн төлөвлөх" : emergency ? emergencyFundAccount(state.settings.goals).name : "Хадгаламж"}
           </h1>
         </div>
         <div className="flex flex-wrap gap-2">
-          {retirement && (
+          {(retirement || emergency) && (
             <Button asChild variant="outline">
               <Link to="/$module" params={{ module: "savings" }}>
                 <ArrowLeft aria-hidden="true" />Хадгаламжийн дансанд буцах
@@ -56,10 +58,14 @@ export function SavingsPage({ segments }: ModulePageProps) {
           </Button>
         </div>
       </header>
-      <div className="spend-module">
-        <SavingsReminders />
-      </div>
-      {retirement ? <RetirementPlanner state={state} /> : <GoalAccounts state={state} />}
+      {!emergency && (
+        <div className="spend-module">
+          <SavingsReminders />
+        </div>
+      )}
+      {retirement && <RetirementPlanner state={state} />}
+      {emergency && <EmergencyFund goals={state.settings.goals} />}
+      {!retirement && !emergency && <GoalAccounts state={state} />}
       <PlannerSyncStatus status={state.storageInfo.status} />
     </div>
   );

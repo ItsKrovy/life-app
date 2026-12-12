@@ -9,6 +9,7 @@ public sealed record SavingsAccount(string Id, string Name, decimal Balance, dec
     bool Archived = false)
 {
     public const string RetirementId = "retirement";
+    public const string EmergencyFundId = "emergency-fund";
 }
 
 public sealed record SavingsTransfer(string OperationId, string AccountId, decimal Amount, DateOnly Date, string Note)

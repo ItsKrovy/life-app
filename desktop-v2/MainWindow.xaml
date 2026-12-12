@@ -470,7 +470,16 @@
                         <ItemsControl x:Name="AccountRows" ItemsSource="{Binding SavingsAccounts}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Border Style="{StaticResource FinancePanel}" Padding="18,14" Margin="0,0,0,10">
+                                    <Border Padding="18,14" Margin="0,0,0,10">
+                                        <Border.Style>
+                                            <Style TargetType="Border" BasedOn="{StaticResource FinancePanel}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsBuiltIn}" Value="True">
+                                                        <Setter Property="Background" Value="{StaticResource FinanceAccentSurface}"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
                                         <DockPanel>
                                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"
                                                         Visibility="{Binding CanTransfer, Converter={StaticResource VisibleWhenTrue}}">

@@ -19,8 +19,13 @@ internal sealed record SavingsAccountRow(SavingsAccount Account)
 {
     public string Balance => LifeViewModel.SavingsMoney(Account.Balance);
     public bool CanTransfer => !Account.Archived;
+    public bool IsBuiltIn => Account.Id is SavingsAccount.RetirementId or SavingsAccount.EmergencyFundId;
     public string Detail => Account.Archived ? "Архивласан"
         : Account.Id == SavingsAccount.RetirementId ? "Нийлмэл хүүтэй хадгаламж"
+        : Account.Id == SavingsAccount.EmergencyFundId
+            ? Account.TargetAmount is { } reserveTarget
+                ? $"Нөөцийн зорилго {LifeViewModel.SavingsMoney(reserveTarget)}"
+                : "Гэнэтийн хэрэгцээнд зориулсан нөөц"
         : Account.TargetAmount is { } target
             ? $"Зорилт {LifeViewModel.SavingsMoney(target)}" + (Account.TargetDate is { } date ? $" · {date}" : "")
             : Account.TargetDate ?? "";

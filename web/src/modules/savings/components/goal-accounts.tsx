@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   Archive,
@@ -6,11 +6,12 @@ import {
   ArrowUpRight,
   Pencil,
   Plus,
+  Shield,
   Target,
   Wallet,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -34,11 +35,15 @@ import { targetDateAtAge } from "../lib/calendar-countdown";
 import { setPlannerSettings } from "../lib/planner-store";
 import {
   DEFAULT_SAVINGS_PRIORITY,
+  EMERGENCY_FUND_ACCOUNT_ID,
   MAX_SAVINGS_PRIORITY,
+  emergencyFundAccount,
   isSavingsAmount,
   recordSavingsTransaction,
   savingsAccountBalance,
   type SavingsAccount,
+  type SavingsGoals,
+  type SavingsTransaction,
 } from "../lib/goals";
 import { CopyAccountNumber } from "./account-number";
 
@@ -50,19 +55,24 @@ export function GoalAccounts({ state }: { state: PlannerState }) {
   const [dialog, setDialog] = useState<AccountDialog | null>(null);
   const { birthday, goals, targetRetirementAge } = state.settings;
   const retirementDate = targetDateAtAge(birthday, targetRetirementAge);
-  const active = goals.accounts.filter((a) => !a.archived);
-  const goalTotal = goals.accounts.reduce(
+  const emergencyFund = emergencyFundAccount(goals);
+  const emergencyBalance = savingsAccountBalance(emergencyFund, goals.transactions);
+  const goalAccounts = goals.accounts.filter((a) => a.id !== EMERGENCY_FUND_ACCOUNT_ID);
+  const active = goalAccounts.filter((a) => !a.archived);
+  const archived = goalAccounts.filter((a) => a.archived);
+  const goalTotal = goalAccounts.reduce(
     (sum, a) => sum + savingsAccountBalance(a, goals.transactions),
     0,
   );
 
   return (
     <div className="space-y-5">
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {[
-          { label: "Нийт хадгаламж", value: state.settings.balance + goalTotal },
+          { label: "Нийт хадгаламж", value: state.settings.balance + emergencyBalance + goalTotal },
           { label: "Зорилтот дансны үлдэгдэл", value: goalTotal },
           { label: goals.retirementName, value: state.settings.balance },
+          { label: emergencyFund.name, value: emergencyBalance },
         ].map((item, index) => (
           <Card key={index}>
             <CardContent className="pt-5">
@@ -75,12 +85,6 @@ export function GoalAccounts({ state }: { state: PlannerState }) {
             </CardContent>
           </Card>
         ))}
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-xl font-semibold">Хадгаламжийн данс</h2>
-        <Button onClick={() => setDialog({ kind: "account" })}>
-          <Plus className="size-4" /> Хадгаламж нэмэх
-        </Button>
       </div>
       <div className="grid gap-4 md:grid-cols-2">
         <Card className="border-sky-500/25 bg-sky-500/5">
@@ -108,6 +112,31 @@ export function GoalAccounts({ state }: { state: PlannerState }) {
             </Button>
           </CardContent>
         </Card>
+        <Card className="border-emerald-500/25 bg-emerald-500/5">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Shield className="size-5 text-emerald-600 dark:text-emerald-400" />
+              {emergencyFund.name}
+            </CardTitle>
+            <p className="text-sm text-muted-foreground">Гэнэтийн хэрэгцээнд зориулсан нөөц</p>
+          </CardHeader>
+          <CardContent>
+            <p className="text-2xl font-semibold tabular-nums">{formatMNT(emergencyBalance)}</p>
+            <Button asChild variant="outline" className="mt-4">
+              <Link to="/$module/$" params={{ module: "savings", _splat: "emergency-fund" }}>
+                Сангаа нээх
+              </Link>
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-xl font-semibold">Хадгаламжийн данс</h2>
+        <Button onClick={() => setDialog({ kind: "account" })}>
+          <Plus className="size-4" /> Хадгаламж нэмэх
+        </Button>
+      </div>
+      <div className="grid gap-4 md:grid-cols-2">
         {active.map((account) => {
           const balance = savingsAccountBalance(account, goals.transactions);
           const target = account.targetAmount;
@@ -173,24 +202,7 @@ export function GoalAccounts({ state }: { state: PlannerState }) {
                     compact
                   />
                 )}
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setDialog({ kind: "deposit", account })}
-                  >
-                    <ArrowDownLeft className="size-4" />
-                    Орлого бүртгэл
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setDialog({ kind: "withdraw", account })}
-                  >
-                    <ArrowUpRight className="size-4" />
-                    Зарлага
-                  </Button>
-                </div>
+                <AccountTransferButtons account={account} onOpen={setDialog} />
               </CardContent>
             </Card>
           );
@@ -213,15 +225,13 @@ export function GoalAccounts({ state }: { state: PlannerState }) {
           </Card>
         )}
       </div>
-      {goals.accounts.some((a) => a.archived) && (
+      {archived.length > 0 && (
         <details className="rounded-xl border p-4">
           <summary className="cursor-pointer text-sm font-medium">
             Архивчилсан данс
           </summary>
           <div className="mt-3 space-y-2">
-            {goals.accounts
-              .filter((a) => a.archived)
-              .map((a) => (
+            {archived.map((a) => (
                 <div
                   className="flex items-center justify-between gap-2 text-sm"
                   key={a.id}
@@ -252,56 +262,127 @@ export function GoalAccounts({ state }: { state: PlannerState }) {
           </div>
         </details>
       )}
-      {goals.transactions.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Сүүлийн үеийн зорилгын үйл ажиллагаа</CardTitle>
-          </CardHeader>
-          <CardContent className="divide-y">
-            {[...goals.transactions]
-              .reverse()
-              .slice(0, 15)
-              .map((t) => (
-                <div
-                  key={t.id}
-                  className="flex items-start justify-between gap-3 py-3 text-sm"
-                >
-                  <div className="min-w-0">
-                    <p className="break-words font-medium">
-                      {goals.accounts.find((a) => a.id === t.accountId)?.name ??
-                        "Хадгаламжийн данс"}
-                    </p>
-                    <p className="break-words text-muted-foreground">
-                      {t.date}
-                      {t.note ? ` · ${t.note}` : ""}
-                    </p>
-                  </div>
-                  <p className="shrink-0 tabular-nums">
-                    {t.amount > 0 ? "+" : "−"}
-                    {formatMNT(Math.abs(t.amount))}
-                  </p>
-                </div>
-              ))}
-          </CardContent>
-        </Card>
-      )}
-      <Dialog
-        open={dialog !== null}
-        onOpenChange={(open) => {
-          if (!open) setDialog(null);
+      <SavingsActivity
+        title="Сүүлийн үеийн зорилгын үйл ажиллагаа"
+        transactions={goals.transactions.filter(({ accountId }) => accountId !== EMERGENCY_FUND_ACCOUNT_ID)}
+        accounts={goalAccounts}
+      />
+      <SavingsAccountDialog dialog={dialog} onClose={() => setDialog(null)} />
+    </div>
+  );
+}
+
+export function EmergencyFund({ goals }: { goals: SavingsGoals }) {
+  const [dialog, setDialog] = useState<AccountDialog | null>(null);
+  const account = emergencyFundAccount(goals);
+  const balance = savingsAccountBalance(account, goals.transactions);
+  const transactions = goals.transactions.filter(({ accountId }) => accountId === account.id);
+  return (
+    <>
+      <Card className="border-emerald-500/25 bg-emerald-500/5">
+        <CardHeader>
+          <CardTitle>Сангийн үлдэгдэл</CardTitle>
+          <CardAction>
+            <Button variant="outline" size="sm" onClick={() => setDialog({ kind: "account", account })}>
+              <Pencil className="size-4" /> Сангийн тохиргоо
+            </Button>
+          </CardAction>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <p className="break-words text-3xl font-semibold tabular-nums">{formatMNT(balance)}</p>
+          {account.targetAmount !== null && (
+            <p className="text-sm text-muted-foreground">
+              Зорилго {formatMNT(account.targetAmount)} · {balance >= account.targetAmount
+                ? "Зорилгодоо хүрсэн"
+                : `${formatMNT(account.targetAmount - balance)} дутуу`}
+            </p>
+          )}
+          {account.accountNumber && <CopyAccountNumber accountNumber={account.accountNumber} compact />}
+          <AccountTransferButtons account={account} onOpen={setDialog} />
+        </CardContent>
+      </Card>
+      <SavingsActivity title="Сангийн гүйлгээ" transactions={transactions} />
+      <SavingsAccountDialog dialog={dialog} onClose={() => setDialog(null)} />
+    </>
+  );
+}
+
+function AccountTransferButtons({ account, onOpen }: {
+  account: SavingsAccount;
+  onOpen: (dialog: AccountDialog) => void;
+}) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      <Button variant="outline" size="sm" onClick={() => onOpen({ kind: "deposit", account })}>
+        <ArrowDownLeft className="size-4" /> Орлого бүртгэл
+      </Button>
+      <Button variant="ghost" size="sm" onClick={() => onOpen({ kind: "withdraw", account })}>
+        <ArrowUpRight className="size-4" /> Зарлага
+      </Button>
+    </div>
+  );
+}
+
+function SavingsActivity({ title, transactions, accounts }: {
+  title: string;
+  transactions: SavingsTransaction[];
+  accounts?: SavingsAccount[];
+}) {
+  if (transactions.length === 0) return null;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{title}</CardTitle>
+      </CardHeader>
+      <CardContent className="divide-y">
+        {transactions.slice(-15).reverse().map((t) => (
+          <div key={t.id} className="flex items-start justify-between gap-3 py-3 text-sm">
+            <div className="min-w-0">
+              {accounts && (
+                <p className="break-words font-medium">
+                  {accounts.find((a) => a.id === t.accountId)?.name ?? "Хадгаламжийн данс"}
+                </p>
+              )}
+              <p className="break-words text-muted-foreground">
+                {t.date}
+                {t.note ? ` · ${t.note}` : ""}
+              </p>
+            </div>
+            <p className="shrink-0 tabular-nums">
+              {t.amount > 0 ? "+" : "−"}{formatMNT(Math.abs(t.amount))}
+            </p>
+          </div>
+        ))}
+      </CardContent>
+    </Card>
+  );
+}
+
+function SavingsAccountDialog({ dialog, onClose }: { dialog: AccountDialog | null; onClose: () => void }) {
+  const previousFocus = useRef<HTMLElement>(null);
+  return (
+    <Dialog open={dialog !== null} onOpenChange={(open) => { if (!open) onClose(); }}>
+      <DialogContent
+        className="max-h-[90dvh] overflow-y-auto"
+        onOpenAutoFocus={() => {
+          previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        }}
+        onCloseAutoFocus={(event) => {
+          if (previousFocus.current?.isConnected) {
+            event.preventDefault();
+            previousFocus.current.focus();
+          }
         }}
       >
-        <DialogContent className="max-h-[90dvh] overflow-y-auto">
-          {dialog && (
-            <AccountEditor
-              key={`${dialog.kind}-${dialog.account?.id ?? "new"}`}
-              dialog={dialog}
-              onClose={() => setDialog(null)}
-            />
-          )}
-        </DialogContent>
-      </Dialog>
-    </div>
+        {dialog && (
+          <AccountEditor
+            key={`${dialog.kind}-${dialog.account?.id ?? "new"}`}
+            dialog={dialog}
+            onClose={onClose}
+          />
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -314,6 +395,7 @@ function AccountEditor({
 }) {
   const account = dialog.account;
   const editing = dialog.kind === "account";
+  const emergencyFund = account?.id === EMERGENCY_FUND_ACCOUNT_ID;
   const [name, setName] = useState(account?.name ?? "");
   const [target, setTarget] = useState(
     account?.targetAmount == null ? "" : String(account.targetAmount),
@@ -344,11 +426,11 @@ function AccountEditor({
             "Нэр, хүчин төгөлдөр нээлтийн тэнцвэр, тодорхойлсон тохиолдолд эерэг зорилтыг оруулна уу.",
           );
         const fields = {
-          name: name.trim(),
           targetAmount,
+          accountNumber: number.trim(),
+          name: name.trim(),
           priority,
           targetDate: targetDate || null,
-          accountNumber: number.trim(),
         };
         const changed = account
           ? Object.fromEntries(
@@ -400,9 +482,9 @@ function AccountEditor({
       <DialogHeader>
         <DialogTitle>
           {editing
-            ? account
-              ? "Хадгаламжийн дансыг засварлах"
-              : "Шинэ хадгаламжийн данс"
+            ? emergencyFund
+              ? "Сангийн тохиргоо"
+              : account ? "Хадгаламжийн дансыг засварлах" : "Шинэ хадгаламжийн данс"
             : dialog.kind === "deposit"
               ? `Орлого бүртгэл · ${account!.name}`
               : `Зарлага бүртгэх · ${account!.name}`}
@@ -410,13 +492,13 @@ function AccountEditor({
         <DialogDescription>
           {editing
             ? "Төгрөгөөр хадгаламжийн зорилгоо тохируулна."
-            : "Банканд хийсэн гүйлгээг бүртгэхэд зорилтот дансны үлдэгдэл шинэчлэгдэнэ."}
+            : "Банканд хийсэн гүйлгээг бүртгэхэд дансны үлдэгдэл шинэчлэгдэнэ."}
         </DialogDescription>
       </DialogHeader>
       <form onSubmit={submit} className="space-y-4">
         {editing ? (
           <>
-            <div className="space-y-2">
+            {!emergencyFund && <div className="space-y-2">
               <Label htmlFor="goal-name">Хадгаламжийн нэр</Label>
               <Input
                 id="goal-name"
@@ -426,7 +508,7 @@ function AccountEditor({
                 placeholder="Шинэ GPU"
                 required
               />
-            </div>
+            </div>}
             <div className="space-y-2">
               <Label htmlFor="goal-target">Зорилтот дүн (₮, заавал биш)</Label>
               <Input
@@ -452,7 +534,7 @@ function AccountEditor({
                 />
               </div>
             )}
-            <div className="space-y-2">
+            {!emergencyFund && <div className="space-y-2">
               <Label htmlFor="goal-priority">Ач холбогдол (1–10)</Label>
               <Select
                 value={String(priority)}
@@ -474,8 +556,8 @@ function AccountEditor({
                   })}
                 </SelectContent>
               </Select>
-            </div>
-            <div className="space-y-2">
+            </div>}
+            {!emergencyFund && <div className="space-y-2">
               <Label htmlFor="goal-date">Зорилтот огноо (заавал биш)</Label>
               <Input
                 id="goal-date"
@@ -483,7 +565,7 @@ function AccountEditor({
                 value={targetDate}
                 onChange={(e) => setTargetDate(e.target.value)}
               />
-            </div>
+            </div>}
             <div className="space-y-2">
               <Label htmlFor="goal-number">
                 Банкны дансны дугаар (зөвхөн сонголттой)
@@ -537,7 +619,7 @@ function AccountEditor({
           </p>
         )}
         <div className="flex flex-wrap justify-end gap-2">
-          {editing && account && (
+          {editing && account && !emergencyFund && (
             <Button
               type="button"
               variant="ghost"

@@ -9,6 +9,7 @@ import { SPEND_BLOB_PATH } from "@/modules/spend/lib/paths";
 import { createDefaultAppData } from "@/modules/spend/types";
 import { createDefaultSubscriptionsData } from "@/modules/subscriptions/lib/types";
 import { normalizePlannerSettings, type PlannerSettings } from "./defaults";
+import { EMERGENCY_FUND_ACCOUNT_ID } from "./goals";
 import { handleSavingsMobile } from "./mobile.server";
 import { PLANNER_BLOB_PATH } from "./planner-blob";
 
@@ -60,6 +61,7 @@ test("desktop savings writes and reviewed AI plans share the synced planner", as
         livingCosts: 500_000, extraCommitments: 0,
         allocations: [
           { accountId: "retirement", amount: 50_000, reason: "Long term." },
+          { accountId: EMERGENCY_FUND_ACCOUNT_ID, amount: 25_000, reason: "Build an emergency reserve." },
           { accountId: "gpu", amount: 10_000, reason: "Progress toward the target." },
         ],
       }) }] }] });
@@ -132,7 +134,7 @@ test("desktop savings writes and reviewed AI plans share the synced planner", as
 
   const snapshot = buildMobileSnapshot({ spend, savings: planner(), now });
   assert.equal(snapshot.savings?.goals?.currentPlan?.summary, fresh.draft.recommendation.summary);
-  assert.equal(snapshot.savings?.goals?.accounts[0]?.balance, 112_845.67);
+  assert.equal(snapshot.savings?.goals?.accounts.find(({ id }) => id === goal.id)?.balance, 112_845.67);
   assert.equal(snapshot.savings?.goals?.archivedAccounts[0]?.id, "older");
   assert.equal("goals" in buildRealtimePayload(snapshot).savings!, false);
 
@@ -150,4 +152,15 @@ test("desktop savings writes and reviewed AI plans share the synced planner", as
   assert.equal((await send(transfer(goal.id, 750))).status, 200);
   assert.equal((await send({ action: "validate-future-plan", draft: future })).status, 409);
   assert.equal(writes.length, 5);
+
+  const reserveDeposit = transfer(EMERGENCY_FUND_ACCOUNT_ID, 100_000);
+  const reserveWithdrawal = transfer(EMERGENCY_FUND_ACCOUNT_ID, -25_500);
+  assert.equal((await send(reserveDeposit)).status, 200);
+  assert.equal((await send(reserveDeposit)).status, 200);
+  assert.equal((await send(reserveWithdrawal)).status, 200);
+  assert.equal((await send(transfer(EMERGENCY_FUND_ACCOUNT_ID, -80_000))).status, 400);
+  assert.deepEqual(writes.slice(5).map(({ operationId }) => operationId), [reserveDeposit.operationId, reserveWithdrawal.operationId]);
+  const reserveSnapshot = buildMobileSnapshot({ spend, savings: planner(), now }).savings;
+  assert.equal(reserveSnapshot?.goals?.accounts.find(({ id }) => id === EMERGENCY_FUND_ACCOUNT_ID)?.balance, 74_500);
+  assert.equal(reserveSnapshot?.balance, 479_999.75);
 });

@@ -27,6 +27,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import life.android.data.GoalSavingsAccount
 import life.android.data.GoalSavingsRetirementDeadline
 import life.android.data.GoalSavingsSnapshot
 import life.android.data.MobileSnapshot
@@ -83,6 +84,17 @@ fun SavingsScreen(
                         MoneyText(Money.format(savings.balance, currency, precise = true), size = 28.sp)
                         Muted(savings.productName.ifBlank { "Нийлмэл хүүтэй данс" })
                         RetirementDeadline(savings.goals?.retirementDeadline)
+                    }
+                    savings.goals?.accounts?.firstOrNull { it.id == GoalSavingsAccount.EMERGENCY_FUND_ID }?.let { fund ->
+                        LifeCard(glow = true, tone = Tone.Good) {
+                            Eyebrow(fund.name)
+                            MoneyText(Money.format(fund.balance, currency, precise = true), size = 28.sp)
+                            Muted(fund.targetAmount?.let { "Нөөцийн зорилго ${Money.format(it, currency, precise = true)}" }
+                                ?: "Гэнэтийн хэрэгцээнд зориулсан нөөц")
+                            TextButton(onClick = { uriHandler.openUri(hubUrl.trimEnd('/') + "/savings/emergency-fund") }) {
+                                Text("Сангаа нээх")
+                            }
+                        }
                     }
                 }
                 GoalSavingsDetails(savings.goals, pane == "plan") {
@@ -220,7 +232,7 @@ private fun GoalSavingsDetails(goals: GoalSavingsSnapshot?, showPlan: Boolean, o
             TextButton(onClick = onOpenWeb) { Text("Вэб дээрх нээлттэй төлөвлөгөө") }
         }
     } else {
-        goals?.accounts.orEmpty().forEach { account ->
+        goals?.accounts.orEmpty().filter { it.id != GoalSavingsAccount.EMERGENCY_FUND_ID }.forEach { account ->
             LifeCard {
                 Eyebrow(account.name)
                 MoneyText(Money.format(account.balance, precise = true), size = 24.sp)

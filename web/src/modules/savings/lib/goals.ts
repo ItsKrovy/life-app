@@ -2,6 +2,7 @@ import { mergeById, newerSide, pickScalar, type MergeArgs } from "@/lib/merge";
 import { calendarDuration, formatCalendarDuration } from "./calendar-countdown";
 
 export const RETIREMENT_ACCOUNT_ID = "retirement";
+export const EMERGENCY_FUND_ACCOUNT_ID = "emergency-fund";
 export const RETIREMENT_AGE = 60;
 export const MAX_SAVINGS_AMOUNT = 1_000_000_000_000;
 export const MAX_SAVINGS_PRIORITY = 10;
@@ -81,6 +82,17 @@ export type SavingsGoals = {
   plans: SavingsPlan[];
 };
 
+const DEFAULT_EMERGENCY_FUND: SavingsAccount = {
+  id: EMERGENCY_FUND_ACCOUNT_ID,
+  name: "Гэнэтийн зардлын сан",
+  targetAmount: null,
+  openingBalance: 0,
+  priority: DEFAULT_SAVINGS_PRIORITY,
+  targetDate: null,
+  accountNumber: "",
+  archived: false,
+};
+
 export function setCurrentSavingsPlan(goals: SavingsGoals, plan: SavingsPlan): SavingsGoals {
   return { ...goals, plans: [...goals.plans.filter((saved) => saved.cycleId !== plan.cycleId), plan] };
 }
@@ -102,10 +114,14 @@ export function createSavingsGoals(): SavingsGoals {
   return {
     retirementName: "Retirement",
     includeRetirement: true,
-    accounts: [],
+    accounts: [{ ...DEFAULT_EMERGENCY_FUND }],
     transactions: [],
     plans: [],
   };
+}
+
+export function emergencyFundAccount(goals: SavingsGoals): SavingsAccount {
+  return goals.accounts.find(({ id }) => id === EMERGENCY_FUND_ACCOUNT_ID) ?? { ...DEFAULT_EMERGENCY_FUND };
 }
 
 export function isSavingsAmount(value: unknown): value is number {
@@ -165,7 +181,7 @@ export function normalizeSavingsGoals(raw: unknown): SavingsGoals {
   const defaults = createSavingsGoals();
   if (!raw || typeof raw !== "object") return defaults;
   const data = raw as Partial<SavingsGoals>;
-  return {
+  const goals: SavingsGoals = {
     retirementName:
       typeof data.retirementName === "string" && data.retirementName.trim()
         ? data.retirementName.trim().slice(0, 80)
@@ -235,6 +251,15 @@ export function normalizeSavingsGoals(raw: unknown): SavingsGoals {
           }
         })
       : [],
+  };
+  const { openingBalance, targetAmount, accountNumber } = emergencyFundAccount(goals);
+  return {
+    ...goals,
+    accounts: [
+      // Keep the reserved account in the existing array for older clients.
+      { ...DEFAULT_EMERGENCY_FUND, openingBalance, targetAmount, accountNumber },
+      ...goals.accounts.filter(({ id }) => id !== EMERGENCY_FUND_ACCOUNT_ID),
+    ],
   };
 }
 
@@ -330,10 +355,10 @@ export function validatePlanRequest(raw: unknown): SavingsPlanRequest {
   if (
     !Array.isArray(data.accounts) ||
     data.accounts.length === 0 ||
-    data.accounts.length > 50 ||
+    data.accounts.length > 50 + Number(data.accounts.some((a) => a?.id === EMERGENCY_FUND_ACCOUNT_ID)) ||
     new Set(data.accounts.map((a) => a?.id)).size !== data.accounts.length
   )
-    throw new Error("Хадгаламжийн төлөвлөх систем нь таван хүртэлх дансыг дэмждэг.");
+    throw new Error("Хуримтлалын төлөвлөгөөнд оруулах дансуудаа шалгана уу.");
   const accounts = data.accounts.map((a): SavingsPlanAccount => {
     if (
       !a ||
@@ -354,6 +379,10 @@ export function validatePlanRequest(raw: unknown): SavingsPlanRequest {
       targetDate: a.targetDate,
     };
     if (a.id === RETIREMENT_ACCOUNT_ID) return account;
+    if (a.id === EMERGENCY_FUND_ACCOUNT_ID) {
+      // Retain a numeric priority so older planner versions can load saved plans.
+      return { ...account, targetDate: null, priority: DEFAULT_SAVINGS_PRIORITY };
+    }
     const priority = parseSavingsPriority(a.priority);
     if (priority === undefined)
       throw new Error("Хадгаламжийн ач холбогдлыг 1–10 хооронд сонгоно уу.");

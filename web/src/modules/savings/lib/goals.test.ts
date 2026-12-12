@@ -11,7 +11,9 @@ import { projectSavings, retirementProjectionInput } from "./calc";
 import { savingsCycle, savingsPlanAccounts, savingsRecommendationInput } from "./cycle-plan";
 import { normalizePlannerSettings } from "./defaults";
 import {
+  EMERGENCY_FUND_ACCOUNT_ID,
   createSavingsGoals,
+  emergencyFundAccount,
   recordSavingsTransaction,
   savingsAccountBalance,
   savingsPlanBudget,
@@ -87,12 +89,38 @@ test("legacy priority labels migrate in both savings goals and saved plans", () 
   const allocations = plan.accounts.map(({ id }) => ({ accountId: id, amount: 5_000, reason: "Build savings." }));
   const { goals } = normalizePlannerSettings({ goals: { accounts, plans: [{ ...plan, allocations }] } });
 
-  assert.deepEqual(goals.accounts.map(({ priority }) => priority), [1, 5, 10, 7]);
+  assert.deepEqual(goals.accounts.slice(1).map(({ priority }) => priority), [1, 5, 10, 7]);
   const [saved] = goals.plans;
   assert.equal(saved.id, plan.id);
   assert.deepEqual(saved.allocations, allocations);
   assert.equal("priority" in saved.accounts[0], false);
   assert.deepEqual(saved.accounts.slice(1).map(({ priority }) => priority), [1, 5, 10, 7]);
+});
+
+test("the built-in emergency fund survives legacy loads and merges settings with transfers", () => {
+  const base = normalizePlannerSettings({ balance: 500_000, goals: { accounts: [account] } });
+  const emergency = emergencyFundAccount(base.goals);
+  assert.equal(emergency.id, EMERGENCY_FUND_ACCOUNT_ID);
+  assert.equal(savingsAccountBalance(emergency, base.goals.transactions), 0);
+
+  const local = normalizePlannerSettings({
+    ...base,
+    goals: { ...base.goals, accounts: [{ ...emergency, targetAmount: 100_000, archived: true, targetDate: date }, account] },
+  });
+  const remote = {
+    ...base,
+    goals: recordSavingsTransaction(base.goals, { id: "reserve-deposit", accountId: emergency.id, amount: 30_000, date, note: "" }),
+  };
+  const merged = mergePlannerSettings({
+    base, local, remote, localUpdatedAt: "2026-11-05T09:00:00Z", remoteUpdatedAt: "2026-11-05T10:00:00Z",
+  });
+  const plan = savingsRecommendationInput(merged, cycle(), createDefaultSubscriptionsData(), now).plan;
+  assert.deepEqual(plan.accounts.find(({ id }) => id === emergency.id), {
+    id: emergency.id, name: emergency.name, balance: 30_000, remaining: 70_000, priority: 5, targetDate: null,
+  });
+  assert.equal(merged.balance, 500_000);
+  assert.equal(buildMobileSnapshot({ spend: cycle(), savings: merged, now }).savings?.goals?.accounts
+    .find(({ id }) => id === emergency.id)?.balance, 30_000);
 });
 
 test("plan priorities require whole numbers within the rating scale", () => {

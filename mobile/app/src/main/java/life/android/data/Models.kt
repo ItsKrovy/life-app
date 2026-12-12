@@ -471,7 +471,11 @@ data class GoalSavingsAccount(
     val balance: Double = 0.0,
     val targetAmount: Double? = null,
     val targetDate: String? = null,
-)
+) {
+    companion object {
+        const val EMERGENCY_FUND_ID = "emergency-fund"
+    }
+}
 
 @Serializable
 data class GoalSavingsAllocation(
