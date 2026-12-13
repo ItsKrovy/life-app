@@ -207,11 +207,15 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
     {
         get
         {
-            var upcoming = (session?.Current?.Bills?.Items ?? []).Where(row => row is not null);
+            var snapshot = session?.Current?.Bills;
+            var upcoming = (snapshot?.Items ?? []).Where(row => row is not null);
             var cycleEnd = BillCycleEnd;
+            var hourly = (snapshot?.HourlyForecasts ?? []).Where(row => row is not null).Select(row =>
+                new BillRow(row.Name, $"Hourly · Нөхөлтийн тооцоо {TimeZoneDate(row.EstimatedAt)}",
+                    FormatMoney(row.Amount, row.Currency), row.NextDue, cycleEnd));
             if (BillEditor is not { } editor)
-                return upcoming.OrderBy(row => row.NextDue, StringComparer.Ordinal)
-                    .Select(row => new BillRow(row.Name, BillFrequency(row.Frequency), Money(row.Amount), row.NextDue, cycleEnd))
+                return upcoming.Select(row => new BillRow(row.Name, BillFrequency(row.Frequency), Money(row.Amount), row.NextDue, cycleEnd))
+                    .Concat(hourly).OrderBy(row => row.Date, StringComparer.Ordinal)
                     .ToArray();
 
             var byId = upcoming.ToLookup(row => row.Id);
@@ -223,7 +227,7 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
                 return new BillRow(fields.Name, BillFrequency(fields.Frequency), amount,
                     bill.PaymentDue ?? scheduled?.NextDue ?? fields.NextDue.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                     cycleEnd, bill);
-            }).OrderBy(row => row.Date, StringComparer.Ordinal).ToArray();
+            }).Concat(hourly).OrderBy(row => row.Date, StringComparer.Ordinal).ToArray();
         }
     }
 

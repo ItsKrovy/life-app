@@ -68,7 +68,7 @@ export type ReportFacts = {
     asOf: string;
     bankBalance: { amount: number; observedOn: string } | null;
     runwayDays: number | null;
-    bills: { due: string; name: string; amount: number | null; original: string; rate: string | null }[] | null;
+    bills: { due: string; name: string; amount: number | null; original: string; rate: string | null; estimated?: boolean }[] | null;
     loans: { due: string; amount: number }[];
   };
   assessment: Assessment;

@@ -3,7 +3,7 @@ import { dedupeExpenses } from "../../modules/spend/lib/appData";
 import { coalesceSelfTaxTransfers } from "../../modules/spend/lib/self-tax-transfer";
 import { compareBankTransactions } from "../../modules/spend/lib/bank-ledger";
 import { getCategories, getCategory, isLoanPaymentExpense, isRecoveryIncome, isReservedExpense, isSavingsExpense, isSelfTaxExpense, type Expense } from "../../modules/spend/types";
-import { billAmount, unpaidOccurrences } from "../../modules/subscriptions/lib/calc";
+import { billAmount, projectedOccurrences } from "../../modules/subscriptions/lib/calc";
 import { billOriginalAmount } from "../../modules/subscriptions/lib/discount";
 import { calculateMonthlyAccrual } from "../../modules/savings/lib/interest-accrual";
 import { calendarDateInTimeZone } from "../timezone";
@@ -152,8 +152,9 @@ export function calculateReport(s: ReportSources, period: ReportPeriod, generate
     }
     if (daily.size === countDays(period) && period.kind === "scheduled") estimatedGrossInterest = sum([...daily.values()]);
   }
-  const bills = s.bills ? unpaidOccurrences(s.bills, shiftDate(currentDate, 6)).map(b => ({
+  const bills = s.bills ? projectedOccurrences(s.bills, currentDate, shiftDate(currentDate, 6)).map(b => ({
     due: b.nextDue, name: b.name.slice(0, 100),
+    ...(b.frequency === "hourly" ? { estimated: true } : {}),
     amount: Number.isFinite(billAmount(b)) ? minor(billAmount(b)) : null,
     original: `${billOriginalAmount(b)} ${b.currency ?? "MNT"}`, rate: b.conversion ? `${b.conversion.exchangeRate} on ${b.conversion.exchangeRateDate} (estimate)` : null,
   })) : null;

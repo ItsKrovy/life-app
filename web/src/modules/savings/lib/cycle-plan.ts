@@ -19,7 +19,7 @@ import { limitExpenses } from "@/modules/spend/lib/stats";
 import { activeLoans, sortByDueDate } from "@/modules/spend/lib/loans";
 import {
   billAmount,
-  unpaidOccurrences,
+  projectedOccurrences,
 } from "@/modules/subscriptions/lib/calc";
 import { billOriginalAmount } from "@/modules/subscriptions/lib/discount";
 import type { SubscriptionsData } from "@/modules/subscriptions/lib/types";
@@ -89,7 +89,7 @@ export function savingsCycle(
     : futureWindow(spend, now, futureSalary);
   if (!cycle) return null;
 
-  const bills = unpaidOccurrences(subscriptions, cycle.endDate).map((bill) => {
+  const bills = projectedOccurrences(subscriptions, format(now, "yyyy-MM-dd"), cycle.endDate).map((bill) => {
     const amount = billOriginalAmount(bill);
     const amountMnt = billAmount(bill);
     const recentPayment = subscriptions.payments

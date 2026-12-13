@@ -53,6 +53,19 @@ class BillReminderTest {
         assertTrue(BillReminderPlan.dueTomorrow(listOf(annual), ZonedDateTime.parse("2025-03-28T08:00:00+08:00[Asia/Ulaanbaatar]")).isEmpty())
     }
 
+    @Test fun hourlyForecastRemindsOnceUsingTheDevicesCalendar() {
+        val forecast = ScheduledBill("hourly", "Streaming", 19.95, "2026-09-20",
+            estimatedAt = "2026-09-19T17:30:00Z", currency = "USD")
+        val mongolia = ZonedDateTime.parse("2026-09-19T08:00:00+08:00[Asia/Ulaanbaatar]")
+        assertEquals(listOf(forecast), BillReminderPlan.dueTomorrow(listOf(forecast), mongolia))
+        assertTrue(BillReminderPlan.dueTomorrow(listOf(forecast), mongolia.plusMonths(1)).isEmpty())
+        assertTrue(BillReminderPlan.dueTomorrow(listOf(forecast), mongolia.withZoneSameInstant(java.time.ZoneOffset.UTC)).isEmpty())
+        val toronto = ZonedDateTime.parse("2026-09-18T08:00:00-04:00[America/Toronto]")
+        assertEquals(listOf(forecast), BillReminderPlan.dueTomorrow(listOf(forecast), toronto))
+        val next = BillSummary("hourly", "Streaming", 71000.0, forecast.nextDue, estimatedAt = forecast.estimatedAt)
+        assertTrue(BillCopy.nextLine(advice.copy(next = next))!!.contains("9-р сарын 20 01:30"))
+    }
+
     @Test fun paidOrRemovedBillsNoLongerRemindAndKeysIdentifyCycles() {
         val now = ZonedDateTime.parse("2026-09-19T08:00:00+08:00[Asia/Ulaanbaatar]")
         assertTrue(BillReminderPlan.dueTomorrow(listOf(electricity.copy(nextDue = "2026-10-20")), now).isEmpty())

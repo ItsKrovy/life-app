@@ -1,5 +1,5 @@
 import { betSummary } from './bets';
-import { billAmount, unpaidSchedules } from "@/modules/subscriptions/lib/calc";
+import { billAmount, hourlyForecasts, unpaidSchedules } from "@/modules/subscriptions/lib/calc";
 import { servicePeriod } from "@/modules/subscriptions/lib/period";
 import { billAdvice } from "@/modules/subscriptions/lib/advice";
 import type { SubscriptionsData } from "@/modules/subscriptions/lib/types";
@@ -415,6 +415,10 @@ export function buildMobileSnapshot(input: {
           unavailableBillIds: input.subscriptions.bills
             .filter((b) => !b.paused && !Number.isFinite(billAmount(b)))
             .map((b) => b.id),
+          hourlyForecasts: hourlyForecasts(input.subscriptions).map(({ bill, dueAt }) => ({
+            id: bill.id, name: bill.name, nextDue: bill.nextDue, estimatedAt: dueAt,
+            amount: bill.amount, currency: bill.currency ?? "MNT",
+          })),
           items: unpaidSchedules(input.subscriptions)
             .filter((b) => !b.paused && Number.isFinite(billAmount(b)))
             .map((bill) => {

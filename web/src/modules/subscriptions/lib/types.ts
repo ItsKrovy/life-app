@@ -1,4 +1,5 @@
 import type { Conversion, FxStatus } from "@/lib/fx/types";
+import { hourlyRefill, type HourlyCredit } from "./hourly";
 export const categories = [
   "Utilities",
   "Internet & phone",
@@ -19,6 +20,7 @@ export const billCategoryLabels: Record<Category, string> = {
 export const billFrequencyLabels: Record<Bill["frequency"], string> = {
   monthly: "Сар бүр",
   yearly: "Жил бүр",
+  hourly: "Hourly",
 };
 export type ServiceWindow =
   | { kind: "prepaid" | "postpaid" | "calendar" | "previous-calendar" }
@@ -41,7 +43,8 @@ export type Bill = {
   currency?: string;
   conversion?: Conversion;
   category: Category;
-  frequency: "monthly" | "yearly";
+  frequency: "monthly" | "yearly" | "hourly";
+  hourlyCredit?: HourlyCredit;
   nextDue: string;
   coverFromLeftoverDue?: string;
   serviceWindow?: ServiceWindow;
@@ -173,41 +176,49 @@ export function normalizeSubscriptionsData(raw: unknown): SubscriptionsData {
               typeof b.name === "string" &&
               Number.isFinite(b.amount) &&
               b.amount >= 0 &&
-              validDate(b.nextDue) &&
-              ["monthly", "yearly"].includes(b.frequency),
+              (b.frequency === "hourly" ||
+                (validDate(b.nextDue) && (b.frequency === "monthly" || b.frequency === "yearly"))),
           )
-          .map((b) => ({
-            ...b,
-            currency:
-              typeof b.currency === "string" && /^[A-Z]{3}$/.test(b.currency)
-                ? b.currency
-                : "MNT",
-            conversion: undefined,
-            discount: normalizeBillDiscount(b.discount),
-            category: categories.includes(b.category) ? b.category : "Other",
-            anchorDay:
-              Number.isInteger(b.anchorDay) &&
-              b.anchorDay >= 1 &&
-              b.anchorDay <= 31
-                ? b.anchorDay
-                : Number(b.nextDue.slice(8)),
-            paused: b.paused === true,
-            coverFromLeftoverDue:
-              b.paused !== true && validDate(b.coverFromLeftoverDue) &&
-              b.coverFromLeftoverDue === b.nextDue
-                ? b.coverFromLeftoverDue
-                : undefined,
-            autopay: b.autopay === true,
-            essential: b.essential === true,
-            remarks: typeof b.remarks === "string" ? b.remarks.trim() : "",
-            electricityAccountCode: typeof b.electricityAccountCode === "string" && /^\d{1,20}$/.test(b.electricityAccountCode.trim())
-              ? b.electricityAccountCode.trim() : undefined,
-            electricityReading: normalizeElectricityReading(b.electricityReading,
-              typeof b.electricityAccountCode === "string" && /^\d{1,20}$/.test(b.electricityAccountCode.trim())
-                ? b.electricityAccountCode.trim() : undefined),
-            notes: typeof b.notes === "string" ? b.notes : "",
-            serviceWindow: normalizeServiceWindow(b.serviceWindow),
-          }))
+          .flatMap((b) => {
+            const hourly = b.frequency === "hourly";
+            const credit = b.hourlyCredit;
+            const forecast = hourly && credit ? hourlyRefill(credit) : null;
+            if (hourly && (!forecast || b.amount <= 0)) return [];
+            const nextDue = forecast?.nextDue ?? b.nextDue;
+            const accountCode = !hourly && typeof b.electricityAccountCode === "string" && /^\d{1,20}$/.test(b.electricityAccountCode.trim())
+              ? b.electricityAccountCode.trim() : undefined;
+            return [{
+              ...b,
+              hourlyCredit: forecast ? credit : undefined,
+              nextDue,
+              currency:
+                typeof b.currency === "string" && /^[A-Z]{3}$/.test(b.currency)
+                  ? b.currency
+                  : "MNT",
+              conversion: undefined,
+              discount: hourly ? undefined : normalizeBillDiscount(b.discount),
+              category: categories.includes(b.category) ? b.category : "Other",
+              anchorDay:
+                !hourly && Number.isInteger(b.anchorDay) &&
+                b.anchorDay >= 1 &&
+                b.anchorDay <= 31
+                  ? b.anchorDay
+                  : Number(nextDue.slice(8)),
+              paused: b.paused === true,
+              coverFromLeftoverDue:
+                !hourly && b.paused !== true && validDate(b.coverFromLeftoverDue) &&
+                b.coverFromLeftoverDue === b.nextDue
+                  ? b.coverFromLeftoverDue
+                  : undefined,
+              autopay: b.autopay === true,
+              essential: !hourly && b.essential === true,
+              remarks: !hourly && typeof b.remarks === "string" ? b.remarks.trim() : "",
+              electricityAccountCode: accountCode,
+              electricityReading: normalizeElectricityReading(b.electricityReading, accountCode),
+              notes: typeof b.notes === "string" ? b.notes : "",
+              serviceWindow: hourly ? undefined : normalizeServiceWindow(b.serviceWindow),
+            }];
+          })
       : [],
     payments: Array.isArray(data.payments)
       ? data.payments.filter(

@@ -8,7 +8,7 @@ import { totalOnDate } from "@/modules/spend/lib/stats";
 import { spendStore } from "@/modules/spend/lib/store";
 import { isTrackingEnabled } from "@/modules/spend/types";
 import { getPlannerSnapshot, getServerPlannerSnapshot, subscribePlanner } from "@/modules/savings/lib/planner-store";
-import { unpaidSchedules } from "@/modules/subscriptions/lib/calc";
+import { upcomingSchedules } from "@/modules/subscriptions/lib/calc";
 import { subscriptionsStore } from "@/modules/subscriptions/lib/store";
 
 function SpendSummary() {
@@ -41,12 +41,12 @@ function SavingsSummary() {
 
 function BillsSummary() {
   const data = useSyncExternalStore(subscriptionsStore.subscribe, subscriptionsStore.get, subscriptionsStore.getServer);
-  const unpaid = unpaidSchedules(data);
-  const next = unpaid[0];
+  const upcoming = upcomingSchedules(data);
+  const next = upcoming[0];
   return <div className="space-y-3">
-    <p className="text-3xl font-semibold tabular-nums">{unpaid.length}</p>
-    <p className="text-sm text-[var(--muted-foreground)]">Үйл ажиллагааны төлбөр{unpaid.length === 1 ? "" : "s"}</p>
-    <p className="border-t border-[var(--border)] pt-3 text-sm">{next ? `Дараагийн төлбөргүй · ${next.name} · ${next.nextDue}` : "Үйл ажиллагаатай төлбөр байхгүй"}</p>
+    <p className="text-3xl font-semibold tabular-nums">{upcoming.length}</p>
+    <p className="text-sm text-[var(--muted-foreground)]">Идэвхтэй төлбөр</p>
+    <p className="border-t border-[var(--border)] pt-3 text-sm">{next ? `Дараагийн ${next.frequency === "hourly" ? "нөхөлтийн тооцоо" : "төлбөр"} · ${next.name} · ${next.nextDue}` : "Идэвхтэй төлбөр байхгүй"}</p>
   </div>;
 }
 

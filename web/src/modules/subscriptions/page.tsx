@@ -37,6 +37,7 @@ import { billCategoryLabels, billFrequencyLabels, type Bill, type Category } fro
 import { electricityStatus } from "./lib/electricity";
 import { applyBillEdit } from "./lib/edit";
 import { billDiscountPercent, billOriginalAmount } from "./lib/discount";
+import { formatRefillTime, hourlyRefill } from "./lib/hourly";
 import {
   billAmount,
   daysUntil,
@@ -181,7 +182,7 @@ export function SubscriptionsPage() {
           {
             label: "Сарын тооцоо",
             value: displayEstimate(monthly),
-            detail: `${displayEstimate(monthly * 12)} жилийн төлбөртэй · дараагийн төлбөртэй үнэ`,
+            detail: `${displayEstimate(monthly * 12)} / жил · сар, жилийн хуваарьтай төлбөр`,
           },
           {
             label: `Ирэх хугацаа ${AUTO_COVER_HORIZON_DAYS} days`,
@@ -270,6 +271,9 @@ export function SubscriptionsPage() {
             ) : (
               bills.map((bill) => {
                 const days = daysUntil(bill.nextDue, today);
+                const hourly = bill.frequency === "hourly";
+                const forecast = hourly && bill.hourlyCredit ? hourlyRefill(bill.hourlyCredit) : null;
+                const late = !hourly && !bill.paused && days < 0;
                 const discountPercent = billDiscountPercent(bill);
                 const period = servicePeriod(bill);
                 const nextCycle = !!fundCycle && bill.nextDue > fundCycle.endDate;
@@ -286,7 +290,7 @@ export function SubscriptionsPage() {
                 return (
                   <article
                     key={bill.id}
-                    className={`${panel} flex flex-wrap items-center gap-4 ${marked ? "border-emerald-500/40" : ""} ${!bill.paused && days < 0 ? "border-rose-500/40" : ""}`}
+                    className={`${panel} flex flex-wrap items-center gap-4 ${marked ? "border-emerald-500/40" : ""} ${late ? "border-rose-500/40" : ""}`}
                   >
                     <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground">
                       <CalendarClock className="h-5 w-5" />
@@ -328,11 +332,12 @@ export function SubscriptionsPage() {
                           change={data.fxStatus?.dailyChanges?.find((change) => change.currency === bill.currency)}
                         />
                       )}
-                      <p
-                        className={`mt-1 text-xs ${!bill.paused && days < 0 ? "text-rose-400" : !bill.paused && days <= AUTO_COVER_HORIZON_DAYS ? "text-amber-400" : "text-muted-foreground"}`}
-                      >
+                      {forecast ? <div className="mt-1 space-y-1 text-xs text-muted-foreground">
+                        <p>{bill.paused ? "Түр зогссон" : "Дараагийн нөхөлтийн тооцоо"} · <time dateTime={forecast.dueAt}>{formatRefillTime(forecast.dueAt)}</time></p>
+                        {!bill.paused && days < 0 && <p>Үйлчилгээний үлдэгдлээ шинэчилнэ үү.</p>}
+                      </div> : <p className={`mt-1 text-xs ${late ? "text-rose-400" : !bill.paused && days <= AUTO_COVER_HORIZON_DAYS ? "text-amber-400" : "text-muted-foreground"}`}>
                         {status} · {bill.nextDue}
-                      </p>
+                      </p>}
                       {period && (
                         <p className="mt-1 text-xs text-muted-foreground">
                           Хүрэлцэнэ {formatPeriod(period.start, period.end)}
@@ -340,7 +345,7 @@ export function SubscriptionsPage() {
                       )}
                     </div>
                     <div className="flex w-full flex-wrap gap-2 border-t border-border pt-3 sm:w-auto sm:border-0 sm:pt-0">
-                      <Button
+                      {!hourly && <Button
                         size="sm"
                         variant={marked ? "secondary" : "outline"}
                         disabled={bill.paused || nextCycle || heldInFund || autoCovered}
@@ -371,8 +376,8 @@ export function SubscriptionsPage() {
                           : marked
                             ? `Үлдсэнээс бүрдсэн · ${displayEstimate(billAmount(bill))}`
                             : "Үлдсэнээс бүрхүүл"}
-                      </Button>
-                      {!bill.paused && (
+                      </Button>}
+                      {!bill.paused && !hourly && (
                         <Button
                           size="sm"
                           variant="secondary"

@@ -47,7 +47,9 @@ public sealed record BankReceipt(string? Direction, decimal? Amount = null, deci
     string? Note = null, DateTimeOffset? OccurredAt = null);
 public sealed record BalanceComparison(decimal? CurrentBalance, string? Basis, string? CurrentObservedOn);
 public sealed record Bill(string Id, string Name, decimal Amount, string NextDue, string? Frequency);
-public sealed record Bills(Bill[]? Items, string[]? UnavailableBillIds, BillEditing? Editing = null);
+public sealed record HourlyBillForecast(string Id, string Name, decimal Amount, string Currency, string NextDue, DateTimeOffset EstimatedAt);
+public sealed record Bills(Bill[]? Items, string[]? UnavailableBillIds, BillEditing? Editing = null,
+    HourlyBillForecast[]? HourlyForecasts = null);
 public sealed record BillEditing(string[] Categories, string[] Currencies, EditableBill[] Items);
 public sealed record EditableBill(string Id, bool Paused, BillFields Fields, string? PaymentDue = null);
 public sealed record BillFields(string Name, decimal Amount, string Currency, string Category, string Frequency,

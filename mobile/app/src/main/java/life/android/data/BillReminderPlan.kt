@@ -3,6 +3,7 @@ package life.android.data
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZonedDateTime
+import java.time.Instant
 import java.math.BigDecimal
 import java.math.RoundingMode
 
@@ -29,6 +30,9 @@ object BillReminderPlan {
         val tomorrow = now.toLocalDate().plusDays(1)
         return bills.filter { bill ->
             runCatching {
+                bill.estimatedAt?.let {
+                    return@runCatching Instant.parse(it).atZone(now.zone).toLocalDate() == tomorrow
+                }
                 val first = LocalDate.parse(bill.nextDue)
                 if (first > tomorrow) return@runCatching false
                 val months = (tomorrow.year - first.year) * 12 + tomorrow.monthValue - first.monthValue

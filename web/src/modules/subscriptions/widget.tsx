@@ -1,7 +1,8 @@
 import { DataLoading } from "@/components/ui/data-loading";
 import { useSyncExternalStore } from "react";
 import { useEstimates } from "./lib/use-estimates";
-import { estimateLabel, monthlyCost, unpaidSchedules } from "./lib/calc";
+import { estimateLabel, monthlyCost, upcomingSchedules } from "./lib/calc";
+import { formatRefillTime, hourlyRefill } from "./lib/hourly";
 import { formatPeriod, servicePeriod } from "./lib/period";
 import { subscriptionsStore } from "./lib/store";
 import { useAppData } from "@/modules/spend/hooks/useFinance";
@@ -16,7 +17,8 @@ export function SubscriptionsWidget() {
   const { data, isLoading } = useEstimates(rawData);
   const { data: spendData } = useAppData();
   const active = data.bills.filter((b) => !b.paused);
-  const next = unpaidSchedules(data)[0];
+  const next = upcomingSchedules(data)[0];
+  const forecast = next?.hourlyCredit && hourlyRefill(next.hourlyCredit);
   const period = next ? servicePeriod(next) : null;
   const reserved = spendData
     ? buildSpendView(spendData, new Date(), data).billAdvice?.reservedFund
@@ -34,7 +36,9 @@ export function SubscriptionsWidget() {
           : reserved?.status === "no_cycle"
             ? "Нөөцөлсөн санг төсвийн мөчлөг эхэлмэгц тооцно. "
             : ""}
-        {next
+        {next && forecast
+          ? `Дараагийн нөхөлтийн тооцоо · ${next.name} · ${formatRefillTime(forecast.dueAt)}`
+          : next
           ? `Дараагийн төлөгдөөгүй төлбөр: ${next.name} · ${next.nextDue}${period ? ` · бүрэлдэхүүн ${formatPeriod(period.start, period.end)}` : ""}`
           : "Цахилгаан, интернет, өдөр тутмын захиалгаа нэмнэ үү."}
       </p>

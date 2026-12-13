@@ -4,6 +4,7 @@ import type { CSSProperties } from "react";
 import { formatMoney } from "@/modules/spend/lib/format";
 import { estimateLabel } from "./lib/calc";
 import { formatPeriod } from "./lib/period";
+import { formatRefillTime } from "./lib/hourly";
 import { AUTO_COVER_HORIZON_DAYS, type BillAdvice } from "./lib/advice";
 
 export function dueText(days: number) {
@@ -56,7 +57,7 @@ export function billGuidance(advice: BillAdvice) {
   if (fundShort > 0 && (advice.shortfall ?? 0) === 0 && required != null) {
     return `Зайлшгүй төлбөрт ${formatMoney(required, "MNT")} нөөцлөх шаардлагатай. ${formatMoney(fundShort, "MNT")} дутуу байна.`;
   }
-  const due = dueText(first.daysUntil);
+  const due = first.estimatedAt ? `Нөхөлтийн тооцоо ${formatRefillTime(first.estimatedAt)}` : dueText(first.daysUntil);
   if (advice.shortfall === null || advice.marked.some((bill) => bill.coverage === "unknown")) return `${due}. Төлбөрт хүрэлцэх эсэхийг тооцохын тулд төгрөгийн үлдэгдэл, валютын ханшаа шинэчилнэ үү.`;
   if (advice.shortfall === 0 && advice.spendableAfterBills === 0) return `${due}. Төлбөрт яг хүрэлцэнэ. Төлсний дараа зарцуулж болох дүн ${formatMoney(0, "MNT")}.`;
   if (advice.shortfall === 0) return `${due}. Төлбөрийг хасвал ${formatMoney(advice.spendableAfterBills ?? 0, "MNT")} зарцуулж болно.`;
@@ -113,7 +114,9 @@ export function BillSpendCard({ advice }: { advice: BillAdvice }) {
                 <div className="relative z-1 flex flex-wrap items-baseline justify-between gap-2">
                   <div className="min-w-0">
                     <p className="text-sm font-medium">{bill.name}</p>
-                    <p className="text-xs text-muted-foreground">{dueText(bill.daysUntil)}{bill.inReservedFund ? " · зайлшгүй, мөнгийг нөөцөлсөн" : bill.essential ? " · зайлшгүй, энэ мөчлөгийн нөөцөд ороогүй" : " · зарлагын хязгаарт тооцно"}</p>
+                    <p className="text-xs text-muted-foreground">{bill.estimatedAt
+                      ? `Нөхөлтийн тооцоо · ${formatRefillTime(bill.estimatedAt)}`
+                      : `${dueText(bill.daysUntil)}${bill.inReservedFund ? " · зайлшгүй, мөнгийг нөөцөлсөн" : bill.essential ? " · зайлшгүй, энэ мөчлөгийн нөөцөд ороогүй" : " · зарлагын хязгаарт тооцно"}`}</p>
                     {bill.periodStart && bill.periodEnd && (
                       <p className="text-xs text-muted-foreground">Үйлчилгээний хугацаа {formatPeriod(bill.periodStart, bill.periodEnd)}</p>
                     )}

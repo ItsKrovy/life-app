@@ -1,5 +1,6 @@
 import type { Conversion } from "@/lib/fx/types";
 import { billConversion, billOriginalAmount } from "./discount";
+import { hourlyRefill } from "./hourly";
 import { advanceServiceWindow, servicePeriod } from "./period";
 import type { Bill, ServiceWindow, SubscriptionsData } from "./types";
 export function todayKey(date = new Date()): string {
@@ -10,16 +11,20 @@ export function occurrenceId(billId: string, dueDate: string): string {
   return JSON.stringify([billId, dueDate]);
 }
 
+function compareDue(a: Bill, b: Bill) {
+  return a.nextDue.localeCompare(b.nextDue) || a.id.localeCompare(b.id);
+}
+
 /** Reconcile retained payments with stale cursors without mutating stored records. */
 export function unpaidSchedules(data: SubscriptionsData): Bill[] {
   const paid = new Set(data.payments.map((p) => occurrenceId(p.billId, p.dueDate)));
-  return data.bills.filter((bill) => !bill.paused).map((bill) => {
+  return data.bills.filter((bill) => !bill.paused && bill.frequency !== "hourly").map((bill) => {
     let current = bill;
     while (paid.has(occurrenceId(current.id, current.nextDue))) {
       current = { ...current, nextDue: advanceDue(current), serviceWindow: advanceServiceWindow(current) };
     }
     return current;
-  }).sort((a, b) => a.nextDue.localeCompare(b.nextDue) || a.id.localeCompare(b.id));
+  }).sort(compareDue);
 }
 
 /** nextDue is the oldest unpaid occurrence. Never infer debt before it. */
@@ -33,7 +38,26 @@ export function unpaidOccurrences(data: SubscriptionsData, through: string): Bil
       current = { ...current, nextDue: advanceDue(current), serviceWindow: advanceServiceWindow(current) };
     }
   }
-  return result.sort((a, b) => a.nextDue.localeCompare(b.nextDue) || a.id.localeCompare(b.id));
+  return result.sort(compareDue);
+}
+
+export function hourlyForecasts(data: SubscriptionsData) {
+  return data.bills.flatMap((bill) => {
+    if (bill.paused || bill.frequency !== "hourly" || !bill.hourlyCredit) return [];
+    const forecast = hourlyRefill(bill.hourlyCredit);
+    return forecast ? [{ bill: { ...bill, nextDue: forecast.nextDue }, dueAt: forecast.dueAt }] : [];
+  });
+}
+
+export function upcomingSchedules(data: SubscriptionsData, today = todayKey()) {
+  const hourly = hourlyForecasts(data).map(({ bill }) => bill).filter(bill => bill.nextDue >= today);
+  return [...unpaidSchedules(data), ...hourly].sort(compareDue);
+}
+
+export function projectedOccurrences(data: SubscriptionsData, today: string, through: string) {
+  const hourly = hourlyForecasts(data).map(({ bill }) => bill)
+    .filter(bill => bill.nextDue >= today && bill.nextDue <= through);
+  return [...unpaidOccurrences(data, through), ...hourly].sort(compareDue);
 }
 
 export function advanceDue(bill: Bill): string {
@@ -64,7 +88,7 @@ export function estimateLabel(amount: number): string {
 }
 export function monthlyCost(bills: Bill[]): number {
   return bills
-    .filter((b) => !b.paused)
+    .filter((b) => !b.paused && b.frequency !== "hourly")
     .reduce(
       (sum, b) => sum + billAmount(b) / (b.frequency === "yearly" ? 12 : 1),
       0,
@@ -82,6 +106,7 @@ export function recordPayment(
   const bill = data.bills.find((b) => b.id === billId);
   if (
     !bill ||
+    bill.frequency === "hourly" ||
     bill.paused ||
     bill.nextDue !== expectedDue ||
     data.payments.some((p) => p.billId === billId && p.dueDate === expectedDue) ||
@@ -132,7 +157,7 @@ export function undoPayment(
     .filter((p) => p.billId === payment.billId)
     .at(-1);
   const bill = data.bills.find((b) => b.id === payment.billId);
-  if (latest?.id !== payment.id || !bill || bill.nextDue !== payment.nextDue)
+  if (latest?.id !== payment.id || !bill || bill.frequency === "hourly" || bill.nextDue !== payment.nextDue)
     return data;
   return {
     ...data,

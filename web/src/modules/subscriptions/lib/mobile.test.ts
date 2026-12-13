@@ -7,7 +7,7 @@ import {
 } from "../../spend/lib/mobile-snapshot";
 import { createDefaultAppData } from "../../spend/types";
 import { recordPayment } from "./calc";
-import { createDefaultSubscriptionsData, type Bill } from "./types";
+import { createDefaultSubscriptionsData, normalizeSubscriptionsData, type Bill } from "./types";
 const bill: Bill = {
   id: "power",
   name: "Electricity",
@@ -56,6 +56,21 @@ test("mobile sends active schedules, while realtime carries bounded advice witho
     false,
   );
 });
+test("hourly refill forecasts are separate from recurring reminders and omit credit inputs", () => {
+  const snapshot = buildMobileSnapshot({
+    spend: createDefaultAppData(),
+    now: new Date(2026, 8, 19, 8),
+    subscriptions: normalizeSubscriptionsData({ bills: [{ ...bill, frequency: "hourly", amount: 17.95,
+      currency: "USD", hourlyCredit: { balance: "2.45", threshold: "1", rate: "0.5",
+        observedAt: "2026-09-19T14:30:00.000Z" } }] }),
+  });
+  assert.deepEqual(snapshot.bills?.items, []);
+  assert.deepEqual(snapshot.bills?.hourlyForecasts, [{ id: "power", name: "Electricity", amount: 17.95,
+    currency: "USD", nextDue: "2026-09-20", estimatedAt: "2026-09-19T17:30:00.000Z" }]);
+  assert.equal(snapshot.spend.billAdvice?.next?.estimatedAt, "2026-09-19T17:30:00.000Z");
+  assert.equal(JSON.stringify(snapshot).includes("hourlyCredit"), false);
+});
+
 test("omitted bills remain compatible with older callers; empty bills explicitly clear schedules", () => {
   const spend = createDefaultAppData();
   assert.equal(buildMobileSnapshot({ spend }).bills, undefined);

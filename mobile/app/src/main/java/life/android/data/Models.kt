@@ -606,6 +606,7 @@ data class BillSummary(
     val nextDue: String,
     val periodStart: String? = null,
     val periodEnd: String? = null,
+    val estimatedAt: String? = null,
 )
 
 @Serializable
@@ -691,6 +692,8 @@ data class ScheduledBill(
     val baseAmount: Double? = null,
     val discountedAmount: Double? = null,
     val discount: BillDiscount? = null,
+    val estimatedAt: String? = null,
+    val currency: String = "MNT",
 )
 
 @Serializable
@@ -698,4 +701,5 @@ data class BillsSnapshot(
     val updatedAt: String = "",
     val items: List<ScheduledBill> = emptyList(),
     val fxStatus: FxStatus? = null,
+    val hourlyForecasts: List<ScheduledBill> = emptyList(),
 )

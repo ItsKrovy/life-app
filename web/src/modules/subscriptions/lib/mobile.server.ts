@@ -25,7 +25,8 @@ export function billEditing(data: SubscriptionsData, enablePayments = false) {
   return {
     categories,
     currencies,
-    items: data.bills.map(bill => ({ id: bill.id, paused: bill.paused, fields: fields(bill), paymentDue: due.get(bill.id) })),
+    items: data.bills.filter(bill => bill.frequency !== "hourly")
+      .map(bill => ({ id: bill.id, paused: bill.paused, fields: fields(bill), paymentDue: due.get(bill.id) })),
   };
 }
 
@@ -100,7 +101,7 @@ function billDocumentChange(row: StoredDocument | null, change: BillChange, comm
   const rawBills = Array.isArray(stored.bills) ? stored.bills : current.bills;
   let bills: unknown[];
   if (change.expected) {
-    if (!oldBill || rawBills.filter(item => record(item)?.id === id).length !== 1)
+    if (!oldBill || oldBill.frequency === "hourly" || rawBills.filter(item => record(item)?.id === id).length !== 1)
       throw new ProtocolError(409, "This bill is no longer available.");
     const updated = editBill(oldBill, change.expected, change.bill);
     if (updated === oldBill) return { value: id, save: null };

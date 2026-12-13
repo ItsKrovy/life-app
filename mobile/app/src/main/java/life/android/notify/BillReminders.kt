@@ -18,6 +18,7 @@ import life.android.data.BillReminderPlan
 import life.android.data.MobileSnapshot
 import life.android.data.Money
 import life.android.data.PrefsStore
+import life.android.data.ScheduledBill
 import java.time.ZonedDateTime
 
 /** One daily wake-up handles every bill, so bills sharing a date never overwrite each other. */
@@ -35,7 +36,9 @@ class BillReminders(private val context: Context, private val prefs: PrefsStore)
 
     @Synchronized
     fun reconcile(snapshot: MobileSnapshot?, now: ZonedDateTime = ZonedDateTime.now()) {
-        if (!prefs.billRemindersEnabled || snapshot?.bills?.items.isNullOrEmpty()) {
+        val bills = snapshot?.bills
+        val schedules = bills?.items.orEmpty() + bills?.hourlyForecasts.orEmpty()
+        if (!prefs.billRemindersEnabled || snapshot == null || schedules.isEmpty()) {
             cancel()
             return
         }
@@ -48,14 +51,14 @@ class BillReminders(private val context: Context, private val prefs: PrefsStore)
             // Permission can be revoked between checking and scheduling.
             alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, operation)
         }
-        deliver(snapshot!!, now)
+        deliver(snapshot, now, schedules)
     }
 
-    private fun deliver(snapshot: MobileSnapshot, now: ZonedDateTime) {
+    private fun deliver(snapshot: MobileSnapshot, now: ZonedDateTime, schedules: List<ScheduledBill>) {
         manager.createNotificationChannel(NotificationChannel(CHANNEL, "Төлбөрийн сануулга", NotificationManager.IMPORTANCE_HIGH).apply {
             description = "Утасны цагийн бүс дэх давтагдашгүй төлбөрийн өмнөх өдрийн өглөөний 8 цагт"
         })
-        val due = BillReminderPlan.dueTomorrow(snapshot.bills?.items.orEmpty(), now)
+        val due = BillReminderPlan.dueTomorrow(schedules, now)
         // Remove obsolete reminders after a bill is paid, paused, edited, or deleted.
         manager.activeNotifications.filter { it.tag?.startsWith(TAG) == true && due.none { bill -> TAG + bill.id == it.tag } }
             .forEach { manager.cancel(it.tag, ID) }
@@ -71,10 +74,12 @@ class BillReminders(private val context: Context, private val prefs: PrefsStore)
                 flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
                 putExtra("open", "spend")
             }, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-            val amount = Money.format(BillReminderPlan.amountDue(bill, tomorrow), "MNT")
+            val amount = Money.format(BillReminderPlan.amountDue(bill, tomorrow), bill.currency, precise = bill.estimatedAt != null)
             val warning = snapshot.spend.billAdvice?.takeIf { it.asOf == now.toLocalDate().toString() }?.let { BillCopy.warning(it) }
             val reserved = snapshot.spend.billAdvice?.let { BillCopy.reservedFundLine(it) }
-            val body = listOfNotNull("${bill.name} маргааш (${tomorrow}) - ${amount} болно.", warning, reserved, "Таны хамгийн сүүлд синхронжуулсан төлбөрүүд дээр үндэслэн.").joinToString("\n")
+            val message = if (bill.estimatedAt != null) "${bill.name} маргааш ($tomorrow) үлдэгдлээ $amount-өөр нөхөх тооцоотой."
+                else "${bill.name} маргааш ($tomorrow) - $amount болно."
+            val body = listOfNotNull(message, warning, reserved, "Таны хамгийн сүүлд синк хийсэн төлбөрийн мэдээлэлд үндэслэв.").joinToString("\n")
             val notification = NotificationCompat.Builder(context, CHANNEL)
                 .setSmallIcon(R.drawable.ic_stat_life)
                 .setContentTitle("Маргааш: ${bill.name} · ${amount}")

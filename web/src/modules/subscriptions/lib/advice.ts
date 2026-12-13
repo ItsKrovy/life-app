@@ -1,4 +1,5 @@
-import { billAmount, daysUntil, todayKey, occurrenceId, unpaidOccurrences, unpaidSchedules } from "./calc";
+import { billAmount, daysUntil, todayKey, occurrenceId, projectedOccurrences, upcomingSchedules, unpaidOccurrences, unpaidSchedules } from "./calc";
+import { hourlyRefill } from "./hourly";
 import { servicePeriod } from "./period";
 import { validDate, type Bill, type SubscriptionsData } from "./types";
 
@@ -8,7 +9,11 @@ export type ReservedFundStatus = "active" | "incomplete" | "no_cycle";
 
 function periodFields(bill: Bill) {
   const period = servicePeriod(bill);
-  return period ? { periodStart: period.start, periodEnd: period.end } : {};
+  const estimate = bill.hourlyCredit && hourlyRefill(bill.hourlyCredit);
+  return {
+    ...(period ? { periodStart: period.start, periodEnd: period.end } : {}),
+    ...(estimate ? { estimatedAt: estimate.dueAt } : {}),
+  };
 }
 
 function validFinancialCycle(cycle?: FinancialCycle | null): FinancialCycle | null {
@@ -44,6 +49,7 @@ export function isBillAutoCovered(
   return !bill.paused
     && withinCycleEnd(bill, cycle)
     && !isHeldByReservedFund(bill, cycle)
+    && (bill.frequency !== "hourly" || bill.nextDue >= today)
     && daysUntil(bill.nextDue, today) <= AUTO_COVER_HORIZON_DAYS;
 }
 
@@ -79,11 +85,11 @@ export function billAdvice(
   cycle?: FinancialCycle | null,
 ) {
   const validCycle = validFinancialCycle(cycle);
-  const active = unpaidSchedules(data).filter((bill) => withinCycleEnd(bill, validCycle));
+  const active = upcomingSchedules(data, today).filter((bill) => withinCycleEnd(bill, validCycle));
   const end = new Date(`${today}T00:00:00Z`);
   end.setUTCDate(end.getUTCDate() + AUTO_COVER_HORIZON_DAYS);
   const through = end.toISOString().slice(0, 10);
-  const occurrences = unpaidOccurrences(data, through).filter((bill) => withinCycleEnd(bill, validCycle));
+  const occurrences = projectedOccurrences(data, today, through).filter((bill) => withinCycleEnd(bill, validCycle));
   const dueSoon = occurrences.filter((bill) => bill.nextDue <= through);
   const dueSoonTotal = dueSoon.every((bill) => Number.isFinite(billAmount(bill)))
     ? dueSoon.reduce((sum, bill) => sum + Math.max(0, billAmount(bill)), 0) : null;

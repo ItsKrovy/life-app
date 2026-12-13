@@ -1,10 +1,14 @@
 package life.android.data
 
 import java.time.LocalDate
+import java.time.Instant
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 object BillCopy {
     private val periodDate = DateTimeFormatter.ofPattern("M-р сарын d", MONGOLIAN_LOCALE)
+    private val refillTime = DateTimeFormatter.ofPattern("M-р сарын d HH:mm", MONGOLIAN_LOCALE)
+        .withZone(ZoneId.of("Asia/Ulaanbaatar"))
 
     fun fxWarning(status: FxStatus?): String? = when {
         status == null -> null
@@ -14,9 +18,10 @@ object BillCopy {
     }
 
     fun nextLine(advice: BillAdvice?): String? = advice?.next?.let {
-        val date = formatDay(it.nextDue)
         val amount = it.amount?.let { amount -> Money.format(amount, "MNT") } ?: "Дүнг тооцоолоогүй"
-        "Дараагийн төлбөр: ${it.name} · $date · $amount"
+        val estimated = it.estimatedAt?.let { at -> runCatching { refillTime.format(Instant.parse(at)) }.getOrNull() }
+        if (estimated != null) "Дараагийн нөхөлтийн тооцоо: ${it.name} · $estimated · $amount"
+        else "Дараагийн төлбөр: ${it.name} · ${formatDay(it.nextDue)} · $amount"
     }
 
     fun periodLine(start: String?, end: String?): String? {

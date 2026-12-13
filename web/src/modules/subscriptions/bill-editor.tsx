@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { billAmount } from "./lib/calc";
 import { billOriginalAmount, discountEndDate } from "./lib/discount";
+import { formatRefillTime, hourlyRefill, type HourlyCredit } from "./lib/hourly";
 import { serviceWindowError, suggestedServiceWindow } from "./lib/period";
 import { billCategoryLabels, categories, normalizeBillDiscount, validDate, type Bill, type Category, type ServiceWindow } from "./lib/types";
 import { ServicePeriodFields } from "./service-period-fields";
@@ -27,6 +28,10 @@ export function BillEditor({
   otherElectricityCodes?: string[];
 }) {
   const [frequency, setFrequency] = useState(bill.frequency);
+  const [credit, setCredit] = useState<HourlyCredit>(() => bill.hourlyCredit ?? {
+    balance: "", threshold: "1", rate: "", observedAt: "",
+  });
+  const [creditError, setCreditError] = useState("");
   const [nextDue, setNextDue] = useState(bill.nextDue);
   const [category, setCategory] = useState(bill.category);
   const [essential, setEssential] = useState(bill.essential === true);
@@ -47,6 +52,8 @@ export function BillEditor({
     return discountEndDate(startsOn, months) === endsOn ? String(months) : "";
   });
   const [discountError, setDiscountError] = useState("");
+  const hourly = frequency === "hourly";
+  const forecast = hourly ? hourlyRefill(credit) : null;
   const anchorDay = nextDue === bill.nextDue ? bill.anchorDay : Number(nextDue.slice(8));
   function changeWindow(next: ServiceWindow | undefined) {
     setPeriodTouched(true);
@@ -55,7 +62,7 @@ export function BillEditor({
   }
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const error = serviceWindowError(serviceWindow);
+    const error = hourly ? null : serviceWindowError(serviceWindow);
     if (error) {
       setPeriodError(error);
       return;
@@ -63,13 +70,19 @@ export function BillEditor({
     const values = new FormData(event.currentTarget);
     const name = String(values.get("name")).trim();
     const amount = Number(values.get("amount"));
-    if (!name || !Number.isFinite(amount) || amount < 0 || !validDate(nextDue)) return;
+    if (!name || !Number.isFinite(amount) || amount < 0) return;
+    if (hourly && (!forecast || amount <= 0)) {
+      setCreditError("Нөхөх дүн, цагийн үнэ эерэг, босго тэгээс багагүй байна. Үлдэгдэл, босго, цагийн үнийг бутархайн 12 хүртэл орноор оруулна уу.");
+      return;
+    }
+    const due = forecast?.nextDue ?? nextDue;
+    if (!validDate(due)) return;
     const electricityAccountCode = String(values.get("electricityAccountCode") ?? "").trim();
     const currency = String(values.get("currency"));
-    const discount = discountEnabled ? normalizeBillDiscount({
+    const discount = !hourly && discountEnabled ? normalizeBillDiscount({
       percent: Number(discountPercent), startsOn: discountStart, endsOn: discountEnd,
     }) : undefined;
-    if (discountEnabled && !discount) {
+    if (!hourly && discountEnabled && !discount) {
       setDiscountError("0%-ээс дээш, 100% хүртэлх хөнгөлөлтийг оруулж, эхлэх өдрөөс дараах төгсгөлийн өдрийг оруулна уу.");
       return;
     }
@@ -88,19 +101,20 @@ export function BillEditor({
       discount,
       currency,
       conversion: undefined,
-      nextDue,
-      anchorDay,
+      nextDue: due,
+      anchorDay: hourly ? Number(due.slice(8)) : anchorDay,
       category,
       frequency,
+      hourlyCredit: hourly ? credit : undefined,
       autopay: values.get("autopay") === "on",
-      essential,
+      essential: !hourly && essential,
       remarks: String(values.get("remarks") ?? "").trim(),
       electricityAccountCode: electricityAccountCode || undefined,
       electricityReading: electricityAccountCode === bill.electricityAccountCode ? bill.electricityReading : undefined,
       notes: String(values.get("notes")).trim(),
-      coverFromLeftoverDue: nextDue === bill.nextDue ? bill.coverFromLeftoverDue : undefined,
+      coverFromLeftoverDue: !hourly && nextDue === bill.nextDue ? bill.coverFromLeftoverDue : undefined,
     };
-    if (serviceWindow) next.serviceWindow = serviceWindow;
+    if (!hourly && serviceWindow) next.serviceWindow = serviceWindow;
     else delete next.serviceWindow;
     onSave(next);
   }
@@ -121,18 +135,49 @@ export function BillEditor({
       </label>
       <div className="grid grid-cols-2 gap-3">
         <label className="space-y-1 text-sm">
-          <span>Анхны хэмжээ</span>
-          <input className={field} name="amount" type="number" min="0" step="0.01" required defaultValue={bill.amount || ""} />
-        </label>
-        <label className="space-y-1 text-sm">
           <span>Давтагдана</span>
-          <select className={field} name="frequency" value={frequency} onChange={(event) => setFrequency(event.target.value as Bill["frequency"])}>
-            <option value="monthly">Сар бүр</option>
-            <option value="yearly">Жил бүр</option>
+          <select className={field} name="frequency" value={frequency} disabled={hourly && !isNew}
+            onChange={(event) => setFrequency(event.target.value as Bill["frequency"])}>
+            {bill.frequency !== "hourly" && <><option value="monthly">Сар бүр</option><option value="yearly">Жил бүр</option></>}
+            {(isNew || hourly) && <option value="hourly">Hourly</option>}
           </select>
         </label>
+        <label className="space-y-1 text-sm">
+          <span>{hourly ? "Нөхөх дүн" : "Анхны хэмжээ"}</span>
+          <input className={field} name="amount" type="number" min={hourly ? "0.01" : "0"} step="0.01" required defaultValue={bill.amount || ""} />
+        </label>
       </div>
-      <fieldset className="space-y-3 rounded-xl border border-border p-3">
+      {hourly ? <fieldset className="min-w-0 space-y-3 rounded-xl border border-border p-3">
+        <legend className="px-1 text-sm font-medium">Үлдэгдэл автоматаар нөхөх</legend>
+        <div className="grid grid-cols-2 gap-3">
+          <Label className="block space-y-1">
+            <span>Цагийн үнэ</span>
+            <Input type="number" inputMode="decimal" min="0" step="any" required value={credit.rate}
+              onChange={(event) => setCredit({ ...credit, rate: event.target.value })} />
+          </Label>
+          <Label className="block space-y-1">
+            <span>Үлдэгдлийн босго</span>
+            <Input type="number" inputMode="decimal" min="0" step="any" required value={credit.threshold}
+              onChange={(event) => setCredit({ ...credit, threshold: event.target.value })} />
+          </Label>
+        </div>
+        <Label className="block space-y-1">
+          <span>Үйлчилгээний одоогийн үлдэгдэл</span>
+          <Input type="number" inputMode="decimal" step="any" required value={credit.balance}
+            onChange={(event) => setCredit({ ...credit, balance: event.target.value, observedAt: new Date().toISOString() })} />
+        </Label>
+        <p className="text-xs text-muted-foreground">Бүх дүнг дээр сонгосон валютаар оруулна. Цаг тутам суутгана гэж үзэж, үлдэгдэл босгоос доош орох цагийг тооцно.</p>
+        {credit.observedAt && <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+          <span>Үлдэгдэл харсан цаг {formatRefillTime(credit.observedAt)}</span>
+          <Button type="button" variant="outline" size="sm" onClick={() => setCredit({ ...credit, observedAt: new Date().toISOString() })}>
+            Одоогийн цагаар шинэчлэх
+          </Button>
+        </div>}
+        <p role="status" className="text-sm font-medium">
+          {forecast ? `Дараагийн нөхөлтийн тооцоо · ${formatRefillTime(forecast.dueAt)} (Улаанбаатар)` : "Дараагийн нөхөлтийг тооцохын тулд үлдэгдэл, босго, цагийн үнийг оруулна уу."}
+        </p>
+        {creditError && <p className="text-xs text-rose-400" role="alert">{creditError}</p>}
+      </fieldset> : <fieldset className="space-y-3 rounded-xl border border-border p-3">
         <div className="flex items-center justify-between gap-3">
           <Label htmlFor={discountId}>Түр зуурын хөнгөлөлт</Label>
           <Switch id={discountId} checked={discountEnabled} onCheckedChange={setDiscountEnabled} />
@@ -171,11 +216,11 @@ export function BillEditor({
           </p>
           {discountError && <p className="text-xs text-rose-400" role="alert">{discountError}</p>}
         </>}
-      </fieldset>
-      <label className="block space-y-1 text-sm">
+      </fieldset>}
+      {!hourly && <label className="block space-y-1 text-sm">
         <span>Дараагийн төлбөргүй хугацаа</span>
         <input className={field} name="nextDue" type="date" required min="1900-01-01" max="9998-12-31" value={nextDue} onChange={(event) => setNextDue(event.target.value)} />
-      </label>
+      </label>}
       <label className="block space-y-1 text-sm">
         <span>Ангилал</span>
         <select
@@ -191,47 +236,49 @@ export function BillEditor({
           {categories.map((item) => <option key={item} value={item}>{billCategoryLabels[item]}</option>)}
         </select>
       </label>
-      <ServicePeriodFields
-        frequency={frequency}
-        nextDue={nextDue}
-        anchorDay={Number.isInteger(anchorDay) ? anchorDay : bill.anchorDay}
-        serviceWindow={serviceWindow}
-        onChange={changeWindow}
-      />
-      {periodError && <p className="text-xs text-rose-400" role="alert">{periodError}</p>}
-      <label className="flex items-start gap-2 text-sm">
-        <input
-          type="checkbox"
-          className="mt-1"
-          checked={essential}
-          onChange={(event) => setEssential(event.target.checked)}
+      {!hourly && <>
+        <ServicePeriodFields
+          frequency={frequency}
+          nextDue={nextDue}
+          anchorDay={Number.isInteger(anchorDay) ? anchorDay : bill.anchorDay}
+          serviceWindow={serviceWindow}
+          onChange={changeWindow}
         />
-        <span>
-          Зайлшгүй төлбөр
-          <span className="mt-0.5 block text-xs text-muted-foreground">
-            Төлбөрийн мөнгийг үлдэгдлээс Нөөцөлсөн санд хуваарилна. Төлөх үед сангаас татсан дүнг өдрийн зарлагын хязгаарт тооцохгүй. Бусад төлбөрийг зарлагын хязгаарт тооцно.
+        {periodError && <p className="text-xs text-rose-400" role="alert">{periodError}</p>}
+        <label className="flex items-start gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="mt-1"
+            checked={essential}
+            onChange={(event) => setEssential(event.target.checked)}
+          />
+          <span>
+            Зайлшгүй төлбөр
+            <span className="mt-0.5 block text-xs text-muted-foreground">
+              Төлбөрийн мөнгийг үлдэгдлээс Нөөцөлсөн санд хуваарилна. Төлөх үед сангаас татсан дүнг өдрийн зарлагын хязгаарт тооцохгүй. Бусад төлбөрийг зарлагын хязгаарт тооцно.
+            </span>
           </span>
-        </span>
-      </label>
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" name="autopay" defaultChecked={bill.autopay} />
-        Авто төлбөрийг үйлчилгээ үзүүлэгчтэй тохируулна
-      </label>
-      <label className="block space-y-1 text-sm">
-        <span>Санамж бичиг (зөвчлөх боломжгүй)</span>
-        <input className={field} name="remarks" maxLength={1000} defaultValue={bill.remarks ?? ""} placeholder="жишээ нь MONPAPOS" />
-        <span className="block text-xs text-muted-foreground">
-          SMS зардал нь энэ бичгийг тэмдэглэлдээ агуулсан тохиолдолд төлсөн гэж автомат байдлаар тэмдэглэж, үсгийн хэлбэрийг үл тоомсорлоно. Хэрэв хэд хэдэн төлбөр нийцвэл хамгийн ойрын MNT хэмжээ ялна.
-        </span>
-      </label>
-      <label className="block space-y-1 text-sm">
-        <span>Цахилгаан эрчим хүчний дансны код (зөвчтэй)</span>
-        <input className={field} name="electricityAccountCode" inputMode="numeric" pattern="[0-9]{1,20}" maxLength={20} defaultValue={bill.electricityAccountCode ?? ""} placeholder="e.g. 2162264" aria-describedby="electricity-code-help" />
-        <span id="electricity-code-help" className="block text-xs text-muted-foreground">
-          137004-ийн хариулт энэ сарын MNT-ийн төлбөрийг шинэчлэв. Үргэлж үлдэгдэл таны тооцоог хадгалахгүй; үлдэгдлийн шалгалт хэзээ ч төлсөн гэж тэмдэглэгддэггүй.
-        </span>
-      </label>
-      {smsError && <p className="text-xs text-rose-400" role="alert">{smsError}</p>}
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" name="autopay" defaultChecked={bill.autopay} />
+          Авто төлбөрийг үйлчилгээ үзүүлэгчтэй тохируулна
+        </label>
+        <label className="block space-y-1 text-sm">
+          <span>Санамж бичиг (зөвчлөх боломжгүй)</span>
+          <input className={field} name="remarks" maxLength={1000} defaultValue={bill.remarks ?? ""} placeholder="жишээ нь MONPAPOS" />
+          <span className="block text-xs text-muted-foreground">
+            SMS зардал нь энэ бичгийг тэмдэглэлдээ агуулсан тохиолдолд төлсөн гэж автомат байдлаар тэмдэглэж, үсгийн хэлбэрийг үл тоомсорлоно. Хэрэв хэд хэдэн төлбөр нийцвэл хамгийн ойрын MNT хэмжээ ялна.
+          </span>
+        </label>
+        <label className="block space-y-1 text-sm">
+          <span>Цахилгаан эрчим хүчний дансны код (зөвчтэй)</span>
+          <input className={field} name="electricityAccountCode" inputMode="numeric" pattern="[0-9]{1,20}" maxLength={20} defaultValue={bill.electricityAccountCode ?? ""} placeholder="e.g. 2162264" aria-describedby="electricity-code-help" />
+          <span id="electricity-code-help" className="block text-xs text-muted-foreground">
+            137004-ийн хариулт энэ сарын MNT-ийн төлбөрийг шинэчлэв. Үргэлж үлдэгдэл таны тооцоог хадгалахгүй; үлдэгдлийн шалгалт хэзээ ч төлсөн гэж тэмдэглэгддэггүй.
+          </span>
+        </label>
+        {smsError && <p className="text-xs text-rose-400" role="alert">{smsError}</p>}
+      </>}
       <label className="block space-y-1 text-sm">
         <span>Санамж бичиг (зөвчлөх боломжгүй)</span>
         <textarea className={field} name="notes" maxLength={1000} defaultValue={bill.notes} placeholder="Нягтлан бодох бүртгэлийн баримт бичиг эсвэл төлбөрийн даалгавар" />
