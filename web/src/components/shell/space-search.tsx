@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowUpRight, CircleDollarSign, CloudSun, Flame, Gift, GraduationCap, PiggyBank, ReceiptText, Search, Wallet } from "lucide-react";
+import { ArrowUpRight, CircleDollarSign, CloudSun, Flame, Gift, PiggyBank, ReceiptText, Search, Wallet } from "lucide-react";
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { spaceDestinations, spaceGroupLabels } from "./space-navigation";
@@ -36,11 +36,6 @@ const destinations: SearchDestination[] = [
     id: "ai", segment: "finance-overview", title: "Санхүүгийн тойм",
     description: "AI · Хадгалсан тойм, имэйл тайлан", group: "utilities",
     keywords: "имэйлийн шинжилгээний зардал", icon: Wallet,
-  },
-  {
-    id: "korean", segment: "grades", title: "Солонгос хэлний дүн",
-    description: "Солонгос хэл · Долоо хоногийн дүн бүртгэх, харах", group: "personal",
-    keywords: "хичээлийн үр дүнгийн оноо", icon: GraduationCap,
   },
   {
     id: "status", segment: "electric-heater-schedule", title: "Халаагуурын хуваарь",

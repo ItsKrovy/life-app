@@ -141,7 +141,7 @@ A code change without its corresponding README update is incomplete.
 
 Treat Life as a connected multi-platform system rather than a collection of independent applications.
 
-- Consider Pusher whenever a change matters to another device: document edits, bank SMS ingestion, deletions, settings, schedules, grades, watchlists, summaries, and action logs. Check Web, Android, WPF, and Tauri consumers together.
+- Consider Pusher whenever a change matters to another device: document edits, bank SMS ingestion, deletions, settings, schedules, watchlists, summaries, and action logs. Check Web, Android, WPF, and Tauri consumers together.
 - Persist changes before broadcasting `document-changed` with the document pathname and stable operation ID.
 - Coordinator effects must retain failed deliveries for retry. A successful save must not depend on Pusher availability.
 - Use events to refresh affected documents. Debounce bursts, deduplicate repeated operation IDs, and preserve edits made during a read or write.

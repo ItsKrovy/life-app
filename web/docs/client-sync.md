@@ -7,8 +7,7 @@
 хүлээн зөвшөөрөгдсөн зохицуулагчийн бүртгэл бүр баримт бичгийн хүчингүйчлэл, устгах, тохиргоо, хуваарь, товчлолт, бүртгэл, үнэлгээ, кино зэрэг үр дагаврыг нь тогтвортой байлгадаг. Мэдээллийн алдаа нь одоо байгаа сэрэмжлэлийн тайлангаар дахин оролдож байна. Зардлын үр нөлөө нь идэвхтэй үйлдлийн бүртгэлийн хавсралт, зардлын мэдэгдлийн ашигтай ачааг хадгалдаг. Үүнд хүчингүйчлэл хэзээ ч хэвлэгддэггүй. Pusher нь зам нэр, үйлдлийн ID-ийг агуулдаг; баталгаажуулсан төгсгөлийн цэгүүд нь баримтын агуулгыг буцаадаг.
 
 Clients debounce bursts and deduplicate operation IDs. Web refreshes only named
-stores. Android refreshes the main snapshot for relevant document changes and
-refreshes loaded Korean/movie repositories only when those documents change.
+stores. Android refreshes the main snapshot for relevant document changes.
 Desktop refreshes its native snapshot for spend, logs, savings, subscriptions, and
 heater changes; its web interface also uses the web document subscriptions.
 Events arriving during a read get a trailing refresh. Re-subscription catches up
@@ -16,7 +15,9 @@ missed events. There is no quarter-hour schedule or disconnected polling fallbac
 Android cancels old WorkManager refresh jobs on upgrade; the old worker class is
 retained only to retire already-persisted jobs without fetching.
 
-**Hourly** төлбөрийн үлдэгдэл өөрчлөгдөхөд `subscriptions/data.json` шинэчлэгдэнэ. Web болон Tauri-ийн веб интерфейс энэ баримтыг, Android болон WPF нь `GET /api/kotlin` snapshot-ийг дахин уншина. Snapshot дахь `bills.hourlyForecasts` нь сар, жилийн хуваариас тусдаа тул хуучин клиент цагийн тооцоог давтагдах төлбөр гэж үзэхгүй.
+**Hourly** төлбөрийн үлдэгдэл эсвэл **Зайлшгүй төлбөр** тохиргоо өөрчлөгдөхөд `subscriptions/data.json` шинэчлэгдэнэ. Web болон Tauri-ийн веб интерфейс энэ баримтыг, Android болон WPF нь `GET /api/kotlin` snapshot-ийг дахин уншина. Snapshot дахь `bills.hourlyForecasts` нь сар, жилийн хуваариас тусдаа тул хуучин клиент цагийн тооцоог давтагдах төлбөр гэж үзэхгүй.
+
+Зорилтот хадгаламжийн дансыг устгахад `state/planner.json` шинэчлэгдэнэ. Веб нь `settings.goals.deletedAccountIds` дэх ID-уудыг нэгтгэж, өөр төхөөрөмжийн хуучин хувилбараас устгасан данс болон гүйлгээ дахин нэмэгдэхээс сэргийлнэ. Android болон WPF шинэ snapshot-оос шинэчлэгдсэн дансны жагсаалтыг уншина.
 
 Холбогдсон ширээний савны процесс эсвэл Android Сонсох үйлчилгээ нь фон үйл явдлуудыг хүлээн авах боломжтой. Саатуулсан/хаалсан үйлчлүүлэгчид дахин эхлүүлэх үед одоогийн байдлыг авдаг; Pusher нь байнгын үйл явдлын түүх биш юм. Хэрэв амьд шинэчлэлт байхгүй бол хадгалагдан үлдээсэн өгөгдлийг ашиглах боломжтой хэвээр үлдэж, нээлттэй/ дахин эхлүүлэх/галж шинэчлэл нь одоогийн өгөгдлийг авдаг.
 

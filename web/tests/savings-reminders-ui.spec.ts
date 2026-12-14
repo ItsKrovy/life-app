@@ -109,6 +109,51 @@ test("show the unpaid loan reminder above the suggested transfer", async ({ page
   expect(requests.map(({ finances }) => finances.loanCommitments)).toEqual([100_000, 100_000]);
 });
 
+test("only regular savings can be deleted, with confirmation and persistence", async ({ page, context }) => {
+  const cloud = await savingsFixture(context);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/savings");
+  await expect(page.getByText("Таны үүлдрийн дансанд хадгалагдсан")).toBeVisible();
+
+  const deleteButtons = page.getByRole("button", { name: /Хадгаламж устгах/ });
+  await expect(deleteButtons).toHaveCount(0);
+  const addSavings = page.getByRole("button", { name: "Хадгаламж нэмэх" });
+  await addSavings.click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Хадгаламжийн нэр").fill("Test goal");
+  await dialog.getByRole("button", { name: "Данс хадгалах" }).click();
+  await page.getByRole("button", { name: "Орлого бүртгэл", exact: true }).click();
+  await dialog.getByLabel("Дүн (₮)").fill("20000");
+  await dialog.getByRole("button", { name: "Гүйлгээ бүртгэх" }).click();
+  await expect.poll(() => cloud().goals.transactions.length).toBe(1);
+  const goalId = cloud().goals.transactions[0].accountId;
+
+  await expect(deleteButtons).toHaveCount(1);
+  await deleteButtons.click();
+  await expect(dialog.getByText(/Test goal/)).toBeVisible();
+  const cancel = dialog.getByRole("button", { name: "Цуцлах" });
+  await expect(cancel).toBeFocused();
+  await cancel.click();
+  await expect(deleteButtons).toBeFocused();
+  await expect(deleteButtons).toBeVisible();
+
+  await deleteButtons.click();
+  await dialog.getByRole("button", { name: "Устгах", exact: true }).click();
+  await expect(addSavings).toBeFocused();
+  await expect.poll(() => cloud().goals.deletedAccountIds).toEqual([goalId]);
+  expect(cloud().goals.accounts.map(({ id }) => id)).toEqual([EMERGENCY_FUND_ACCOUNT_ID]);
+  expect(cloud().goals.transactions).toEqual([]);
+
+  await page.reload();
+  await expect(page.getByText("Таны үүлдрийн дансанд хадгалагдсан")).toBeVisible();
+  await expect(page.getByText("Test goal")).toHaveCount(0);
+  await expect(deleteButtons).toHaveCount(0);
+  await page.getByRole("link", { name: "Сангаа нээх" }).click();
+  await page.getByRole("button", { name: "Сангийн тохиргоо" }).click();
+  await expect(dialog.getByRole("heading", { name: "Сангийн тохиргоо" })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: /устгах/i })).toHaveCount(0);
+});
+
 test("savings goal importance can be set and edited on the 1–10 scale", async ({ page, context }) => {
   const cloud = await savingsFixture(context);
   await page.clock.install({ time: new Date("2026-11-01T04:00:00Z") });

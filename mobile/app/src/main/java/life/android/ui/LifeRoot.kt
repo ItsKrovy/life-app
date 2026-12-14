@@ -220,7 +220,6 @@ private fun MainShell(
                     "home" -> HomeScreen(
                         snapshot, live, lastError, refreshing,
                         fromCache, vm::refresh,
-                        hubUrl = vm.prefs.baseUrl,
                         onOpenSpend = { vm.openTab("spend") },
                         onOpenSavings = { vm.openTab("savings") },
                         onOpenActivity = { vm.openTab("activity") },

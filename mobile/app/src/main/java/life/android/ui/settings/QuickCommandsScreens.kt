@@ -65,7 +65,6 @@ private val moduleLabels = mapOf(
     "fasting" to "Мацаг",
     "notes" to "Тэмдэглэл",
     "movies" to "Үзэх жагсаалт",
-    "korean" to "Солонгос хэл",
     "finance" to "Санхүү",
     "gaming" to "Тоглоом",
     "ai" to "AI",

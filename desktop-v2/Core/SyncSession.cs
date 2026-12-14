@@ -52,7 +52,6 @@ public sealed class SyncSession : IDisposable
         ["subscriptions/data.json"] = "Төлбөр",
         ["movies/data.json"] = "Кино",
         ["notes/data.json"] = "Тэмдэглэл",
-        ["korean/data.json"] = "Солонгос хэл",
     };
 
     private readonly LifeConnection connection;

@@ -10,7 +10,7 @@
 import { getAuthStatus } from "@/lib/auth.functions";
 
 /** Keep in sync with public/sw.js */
-export const OFFLINE_CACHE = "life-offline-v3";
+export const OFFLINE_CACHE = "life-offline-v4";
 
 const AUTH_CACHE_KEY = "life:auth-status-v1";
 

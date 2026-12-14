@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:desktop_v2"
         xmlns:core="clr-namespace:Life.Core;assembly=Life.Core"
-        Title="Life" Icon="Life.ico" Width="1280" Height="800" MinWidth="740" MinHeight="550"
+        Title="Life" Icon="Life.ico" Width="1360" Height="860" MinWidth="740" MinHeight="550"
         Background="{DynamicResource CanvasBrush}" Foreground="{DynamicResource TextBrush}"
         FontFamily="{StaticResource WorkspaceFont}" FontSize="14"
         PreviewKeyDown="WorkspaceKeyDown" SizeChanged="WorkspaceSizeChanged"

@@ -8,7 +8,6 @@ import { stampTrackingState, trackingStateFromPayload } from "@/modules/spend/li
 import { subscriptionsFromPayload } from "@/modules/subscriptions/lib/blob";
 import { createDefaultSubscriptionsData, type Bill } from "@/modules/subscriptions/lib/types";
 import { normalizeElectricityData } from "@/modules/electricity/lib/types";
-import { normalizeGrades, weekStart } from "@/modules/korean/lib/types";
 import { hash, matches, ELECTRICITY_DATA_PATH, QUICK_COMMAND_DATA_PATH,
   type Commit, type JsonValue, type Receipt, type Snapshot } from "@/lib/storage-protocol";
 import { calendarDateInTimeZone } from "@/lib/timezone";
@@ -378,25 +377,14 @@ test("meter uses the existing series covering the local date after a replacement
   assert.deepEqual(meter.series.map(series => series.readings.map(reading => reading.kwh)), [[90, 99], [10, 11]]);
 });
 
-test("grades are recorded in the original local week and never replace a weekly grade", async t => {
-  const { heads, commits } = setupCoordinator(t);
-  const submitted = new Date(Date.now() - 8 * 86_400_000);
-  submitted.setUTCDate(submitted.getUTCDate() - submitted.getUTCDay());
-  submitted.setUTCHours(17, 5, 0, 0);
-  const week = weekStart(calendarDateInTimeZone("Asia/Ulaanbaatar", submitted));
-  assert.notEqual(week, weekStart(submitted.toISOString().slice(0, 10)));
-  const first = operation("10 - 85", submitted.toISOString());
-  const saved = await reply(await send(first), 200);
-  assert.deepEqual(saved.data, { score: 85, total: 100, week });
-  assert.deepEqual(await reply(await send(first), 200), saved);
-  await reply(await send(operation("grade 17/20", submitted.toISOString())), 409);
-  await reply(await send(operation("grade 17.5 / 20")), 200);
-  await reply(await send(operation("10 101")), 400);
-  await reply(await send(operation("grade 1/0")), 400);
-  await reply(await send(operation("10 -1")), 400);
-  const data = normalizeGrades((heads.get("korean/data.json")?.payload as { data: unknown }).data);
-  assert.deepEqual(data.grades.map(grade => [grade.score, grade.total]), [[17.5, 20], [85, 100]]);
-  assert.equal(commits.filter(c => c.operationId === first.operationId).length, 1);
+test("retired grade commands are absent from the catalog and cannot write grades", async t => {
+  const { commits } = setupCoordinator(t);
+  const catalog = await (await get()).json() as QuickCommandCatalog;
+  assert.equal(catalog.commands.some(command => command.code === "10"), false);
+  for (const command of ["10 85", "grade 17/20"]) {
+    await reply(await send(operation(command)), 400);
+  }
+  assert.equal(commits.some(commit => commit.pathname === "korean/data.json"), false);
 });
 
 test("desired tracking state is replayable after later transitions and Inbox actions are tied to the pause", async t => {

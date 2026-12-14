@@ -32,7 +32,8 @@ Security V2 нэвтрэлтийн системийг Life-ийн үндсэн �
 ## Холбогдох баримт бичиг
 
 - [Life v3.0.0 хувилбарын мэдээлэл](https://github.com/ItsKrovy/life-app/releases/tag/v3.0.0)
-- [Аюулгүй байдлын архитектур](../docs/security-v2.md)
+- [Аюулгүй байдлын анхны архитектур, API-ийн түүхэн бүртгэл](../docs/security-v2.md)
+- [Одоогийн веб апп болон API-ийн заавар](../web/README.md)
 - [Staging орчин болон төхөөрөмж бүртгэх заавар](../docs/security-v2-staging.md)
 - [Production орчинд нэвтрүүлэх болон сэргээх заавар](../docs/security-v2-cutover.md)
 - [Интеграцийн шалгалт](../docs/security-v2-final-integration.md)

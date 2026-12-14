@@ -73,7 +73,7 @@ test("Utility groups everyday tools, shares weather and fasting, and keeps modul
   page.on("pageerror", error => errors.push(error.message));
   await page.goto("/status");
   const tabs = page.getByRole("navigation", { name: "Хэрэгслүүд", exact: true });
-  await expect(tabs.getByRole("link")).toHaveText(["Халаагуур", "Цаг агаар", "Мацаг", "Солонгос хэл", "Кино", "Тэмдэглэл"]);
+  await expect(tabs.getByRole("link")).toHaveText(["Халаагуур", "Цаг агаар", "Цахилгаан", "Мацаг", "Кино", "Тэмдэглэл"]);
   await expect(tabs.getByRole("link", { name: "Халаагуур" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("heading", { name: "Халаагуурын хуваарь" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Санхүүгийн байдал" })).toHaveCount(0);
@@ -125,7 +125,6 @@ test("Utility groups everyday tools, shares weather and fasting, and keeps modul
   await expect(page).toHaveURL(/\/fasting$/);
   await expect(tabs.getByRole("link", { name: "Мацаг", exact: true })).toHaveAttribute("aria-current", "page");
   for (const [label, path, heading] of [
-    ["Korean", "korean", "Your lesson, in one place."],
     ["Movies", "movies", "Movie Tracking"],
     ["Notes", "notes", "Notes"],
   ]) {
@@ -155,7 +154,7 @@ test("Utility groups everyday tools, shares weather and fasting, and keeps modul
 
   const utilityMenu = page.getByRole("navigation", { name: "Үйлчилгээ tabs", exact: true });
   await primary.getByRole("link", { name: "Хэрэгслүүд", exact: true }).focus();
-  await expect(utilityMenu.getByRole("link")).toHaveText(["Халаагуур", "Цаг агаар", "Мацаг", "Солонгос хэл", "Кино", "Тэмдэглэл"]);
+  await expect(utilityMenu.getByRole("link")).toHaveText(["Халаагуур", "Цаг агаар", "Цахилгаан", "Мацаг", "Кино", "Тэмдэглэл"]);
   await page.keyboard.press("Tab");
   await expect(utilityMenu.getByRole("link", { name: "Халаагуур", exact: true })).toBeFocused();
   await primary.getByRole("link", { name: "Хэрэгслүүд", exact: true }).hover();

@@ -17,6 +17,7 @@ public partial class App : Application
     private GlobalShortcut? shortcut;
     private LifeViewModel? viewModel;
     private MainWindow? window;
+    private WindowState lastVisibleWindowState = WindowState.Normal;
     private Tray? tray;
     private DesktopUpdates? updates;
     private DispatcherTimer? timer;
@@ -54,16 +55,24 @@ public partial class App : Application
         window = new MainWindow(viewModel);
         window.UpdatesPanel.DataContext = updates;
         MainWindow = window;
+        window.StateChanged += (_, _) =>
+        {
+            if (window.WindowState != WindowState.Minimized)
+                lastVisibleWindowState = window.WindowState;
+            else if (!quitting && window.IsVisible)
+                HideToTray();
+        };
         window.Closing += (_, close) =>
         {
-            window.RememberBounds();
-            if (!quitting)
+            if (quitting)
+                window.RememberBounds();
+            else
             {
                 close.Cancel = true;
-                window.Hide();
+                HideToTray();
             }
         };
-        tray = new Tray(() => { window.OpenToday(); Open(); }, () => Open(settings: true), () => viewModel.RefreshCommand.Execute(null),
+        tray = new Tray(() => { window.OpenToday(); Open(); }, ToggleWindow, () => Open(settings: true), () => viewModel.RefreshCommand.Execute(null),
             () => viewModel.CancelPcCommand.Execute(null), () => RequestExit(restartToUpdate: false), viewModel.OpenElectricityOnWeb);
         viewModel.Notify += tray.Show;
         viewModel.ReleaseAvailable += version => updates.Check(version);
@@ -107,6 +116,22 @@ public partial class App : Application
 
     private void UpdateTray() => tray?.Update(viewModel!.Heater, viewModel.IsConnected, viewModel.PcCountdown);
 
+    private void HideToTray()
+    {
+        window!.RememberBounds();
+        window.Hide();
+    }
+
+    private void ToggleWindow()
+    {
+        if (quitting || window is null)
+            return;
+        if (window.IsVisible)
+            HideToTray();
+        else
+            Open();
+    }
+
     private void Open(bool settings = false)
     {
         if (window is null || quitting)
@@ -115,7 +140,7 @@ public partial class App : Application
             window.OpenSettings();
         window.Show();
         if (window.WindowState == WindowState.Minimized)
-            window.WindowState = WindowState.Normal;
+            window.WindowState = lastVisibleWindowState;
         window.Activate();
     }
 

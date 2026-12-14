@@ -211,7 +211,7 @@ export function normalizeSubscriptionsData(raw: unknown): SubscriptionsData {
                   ? b.coverFromLeftoverDue
                   : undefined,
               autopay: b.autopay === true,
-              essential: !hourly && b.essential === true,
+              essential: b.essential === true,
               remarks: !hourly && typeof b.remarks === "string" ? b.remarks.trim() : "",
               electricityAccountCode: accountCode,
               electricityReading: normalizeElectricityReading(b.electricityReading, accountCode),

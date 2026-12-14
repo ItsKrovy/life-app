@@ -14,7 +14,7 @@ import { DEFAULT_TIME_ZONE } from "@/lib/timezone";
 import type { ModulePageProps } from "@/modules/types";
 import { getLifeInbox, updateLifeInbox } from "./lib/functions";
 import {
-  SYSTEM_MESSAGE_SEVERITIES, TRACKING_REMINDER_MAX_HOURS, TRACKING_REMINDER_MIN_HOURS,
+  SYSTEM_MESSAGE_DESTINATIONS, SYSTEM_MESSAGE_SEVERITIES, TRACKING_REMINDER_MAX_HOURS, TRACKING_REMINDER_MIN_HOURS,
   type LifeInboxMutation, type LifeInboxPage as InboxPage, type SystemMessage, type SystemMessageSeverity,
 } from "./lib/types";
 
@@ -29,7 +29,6 @@ const moduleLabels: Record<string, string> = {
   fasting: "Мацаг",
   notes: "Тэмдэглэл",
   movies: "Үзэх жагсаалт",
-  korean: "Солонгос хэл",
   finance: "Санхүү",
   gaming: "Тоглоом",
   ai: "AI",
@@ -145,7 +144,7 @@ function MessageCard({ message, pending, update }: {
         {message.source && <p className="text-xs text-muted-foreground">{sourceLabels[message.source] ?? message.source}</p>}
         <div className="flex flex-wrap gap-2">
           {(message.actions ?? []).map(action => {
-            if (action.id === "open-module") {
+            if (action.id === "open-module" && SYSTEM_MESSAGE_DESTINATIONS.includes(action.module)) {
               return <Button key={action.id} variant="outline" size="sm" asChild>
                 <Link to="/$module" params={{ module: action.module }}>{action.label}</Link>
               </Button>;

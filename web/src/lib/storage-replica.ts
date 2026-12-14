@@ -50,7 +50,9 @@ export async function handleReplicaRequest(request: Request, getReplicaSql = get
     if (input.namespace !== (process.env.REPLICA_NAMESPACE ?? "staging")) {
       return Response.json({ error: "namespace_mismatch" }, { status: 400 });
     }
-    if (!s || !DOCUMENT_PATHS.has(s.pathname) ||
+    // The coordinator may still have accepted jobs for the retired grades document.
+    const retiredGrades = s?.pathname === "korean/data.json";
+    if (!s || (!DOCUMENT_PATHS.has(s.pathname) && !retiredGrades) ||
       typeof s.generation !== "string" || !/^[a-zA-Z0-9_-]{16,100}$/.test(s.generation) ||
       !Number.isSafeInteger(s.revision) || s.revision < 1 || !/^[a-zA-Z0-9_-]{16,100}$/.test(s.operationId) ||
       typeof s.deleted !== "boolean" || !Number.isFinite(Date.parse(s.updatedAt)) ||
@@ -58,6 +60,7 @@ export async function handleReplicaRequest(request: Request, getReplicaSql = get
       return Response.json({ error: "invalid_replica" }, { status: 400 });
     }
     if (input.action === "effects" && request.method === "POST") {
+      if (retiredGrades) return Response.json({ ok: true });
       const { deliverStorageEffects } = await import("./storage-effects");
       await deliverStorageEffects(s, input.previous ?? null, input.source);
       return Response.json({ ok: true });

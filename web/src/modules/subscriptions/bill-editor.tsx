@@ -107,7 +107,7 @@ export function BillEditor({
       frequency,
       hourlyCredit: hourly ? credit : undefined,
       autopay: values.get("autopay") === "on",
-      essential: !hourly && essential,
+      essential,
       remarks: String(values.get("remarks") ?? "").trim(),
       electricityAccountCode: electricityAccountCode || undefined,
       electricityReading: electricityAccountCode === bill.electricityAccountCode ? bill.electricityReading : undefined,
@@ -245,20 +245,24 @@ export function BillEditor({
           onChange={changeWindow}
         />
         {periodError && <p className="text-xs text-rose-400" role="alert">{periodError}</p>}
-        <label className="flex items-start gap-2 text-sm">
-          <input
-            type="checkbox"
-            className="mt-1"
-            checked={essential}
-            onChange={(event) => setEssential(event.target.checked)}
-          />
-          <span>
-            Зайлшгүй төлбөр
-            <span className="mt-0.5 block text-xs text-muted-foreground">
-              Төлбөрийн мөнгийг үлдэгдлээс Нөөцөлсөн санд хуваарилна. Төлөх үед сангаас татсан дүнг өдрийн зарлагын хязгаарт тооцохгүй. Бусад төлбөрийг зарлагын хязгаарт тооцно.
-            </span>
+      </>}
+      <label className="flex items-start gap-2 text-sm">
+        <input
+          type="checkbox"
+          className="mt-1"
+          checked={essential}
+          onChange={(event) => setEssential(event.target.checked)}
+        />
+        <span>
+          Зайлшгүй төлбөр
+          <span className="mt-0.5 block text-xs text-muted-foreground">
+            {hourly
+              ? "Тооцоолсон нөхөлт одоогийн төсвийн мөчлөгт багтвал нэг удаагийн нөхөх дүнг Нөөцөлсөн санд тооцно."
+              : "Төлбөрийн мөнгийг үлдэгдлээс Нөөцөлсөн санд хуваарилна. Төлөх үед сангаас татсан дүнг өдрийн зарлагын хязгаарт тооцохгүй. Бусад төлбөрийг зарлагын хязгаарт тооцно."}
           </span>
-        </label>
+        </span>
+      </label>
+      {!hourly && <>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" name="autopay" defaultChecked={bill.autopay} />
           Авто төлбөрийг үйлчилгээ үзүүлэгчтэй тохируулна

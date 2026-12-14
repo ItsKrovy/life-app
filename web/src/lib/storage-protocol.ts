@@ -13,7 +13,7 @@ export const DOCUMENT_PATHS = new Set([
   ELECTRICITY_DATA_PATH,
   LIFE_INBOX_DATA_PATH, QUICK_COMMAND_DATA_PATH,
   "gaming/data.json",
-  "state/planner.json", "subscriptions/data.json", "status/data.json", "korean/data.json", "movies/data.json", "finance/data.json", "notes/data.json", "fasting/data.json", "desktop/data.json",
+  "state/planner.json", "subscriptions/data.json", "status/data.json", "movies/data.json", "finance/data.json", "notes/data.json", "fasting/data.json", "desktop/data.json",
 ]);
 
 export type Version = { generation: string; revision: number };

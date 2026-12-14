@@ -1,6 +1,8 @@
 # Security V2 acceptance and production cutover
 
-## Acceptance evidence
+## Historical acceptance evidence
+
+The table records the cutover candidate. See the [Web README](../web/README.md) for the current feature inventory.
 
 | Check | Outcome |
 | --- | --- |

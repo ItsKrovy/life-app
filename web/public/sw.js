@@ -1,5 +1,5 @@
 /* Life offline cache. Keep the name in sync with src/lib/offline.ts */
-const CACHE = "life-offline-v3";
+const CACHE = "life-offline-v4";
 const SHELL_PATH = "/__life_shell";
 
 self.addEventListener("install", (event) => {
@@ -72,7 +72,6 @@ self.addEventListener("fetch", (event) => {
 function isCacheableAsset(url) {
   return (
     url.pathname.startsWith("/assets/") ||
-    url.pathname.startsWith("/dictionaries/korean/") ||
     url.pathname.startsWith("/icons/") ||
     /\.(?:js|css|woff2?|ttf|otf|png|jpe?g|gif|svg|ico|webp|webmanifest)$/i.test(
       url.pathname

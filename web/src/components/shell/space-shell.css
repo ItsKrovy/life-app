@@ -79,7 +79,7 @@
 .v2-section-title > span { color: var(--muted-foreground); font-size: 12px; }
 .home-dashboard { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; }
 .home-dashboard > .module-finance { grid-column: span 12; }
-.home-dashboard > .home-personal-card { grid-column: span 3; min-width: 0; }
+.home-dashboard > .home-personal-card { grid-column: span 4; min-width: 0; }
 .home-personal-card { display: flex; flex-direction: column; gap: 20px; padding: 20px; border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--card); transition: border-color 150ms; }
 .home-personal-card:hover { border-color: color-mix(in oklch, var(--foreground) 25%, var(--border)); }
 .home-personal-card > header { display: flex; align-items: center; justify-content: space-between; }
@@ -109,7 +109,10 @@
 .finance-navigation-link.active { border-color: var(--border); background: var(--background); color: var(--foreground); box-shadow: 0 1px 2px #00000008; }
 
 @media (min-width: 1600px) { .v2-main { padding: 28px 48px; } .v2-topbar { padding-inline: 48px; } }
-@media (max-width: 1200px) { .home-dashboard > .home-personal-card { grid-column: span 6; } }
+@media (max-width: 960px) {
+  .home-dashboard > .home-personal-card { grid-column: span 6; }
+  .home-dashboard > .home-personal-card:last-child { grid-column: span 12; }
+}
 @media (max-width: 1000px) { .v2-sidebar { width: 208px; } .v2-workspace { margin-left: 208px; } .space-search-trigger { width: 32px; padding: 7px; } .space-search-trigger > span, .space-search-trigger kbd { display: none; } .v2-main { padding-inline: 24px; } .v2-topbar { padding-inline: 24px; } .space-context-label { display: none; } }
 @media (max-width: 800px) { .finance-overview { grid-template-columns: minmax(0, 1fr); } .finance-overview .v2-widget { padding: 20px 0; } .finance-overview .v2-widget:first-child { padding-top: 0; } .finance-overview .v2-widget:last-child { padding-bottom: 0; } .finance-overview .v2-widget + .v2-widget { border-left: 0; border-top: 1px solid var(--border); } }
 @media (max-width: 640px) {

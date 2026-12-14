@@ -8,6 +8,7 @@ import {
   Plus,
   Shield,
   Target,
+  Trash2,
   Wallet,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -16,6 +17,7 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -37,6 +39,7 @@ import {
   DEFAULT_SAVINGS_PRIORITY,
   EMERGENCY_FUND_ACCOUNT_ID,
   MAX_SAVINGS_PRIORITY,
+  deleteSavingsAccount,
   emergencyFundAccount,
   isSavingsAmount,
   recordSavingsTransaction,
@@ -49,10 +52,12 @@ import { CopyAccountNumber } from "./account-number";
 
 type AccountDialog =
   | { kind: "account"; account?: SavingsAccount }
-  | { kind: "deposit" | "withdraw"; account: SavingsAccount };
+  | { kind: "deposit" | "withdraw"; account: SavingsAccount }
+  | { kind: "delete"; account: SavingsAccount };
 
 export function GoalAccounts({ state }: { state: PlannerState }) {
   const [dialog, setDialog] = useState<AccountDialog | null>(null);
+  const addAccount = useRef<HTMLButtonElement>(null);
   const { birthday, goals, targetRetirementAge } = state.settings;
   const retirementDate = targetDateAtAge(birthday, targetRetirementAge);
   const emergencyFund = emergencyFundAccount(goals);
@@ -132,7 +137,7 @@ export function GoalAccounts({ state }: { state: PlannerState }) {
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-xl font-semibold">Хадгаламжийн данс</h2>
-        <Button onClick={() => setDialog({ kind: "account" })}>
+        <Button ref={addAccount} onClick={() => setDialog({ kind: "account" })}>
           <Plus className="size-4" /> Хадгаламж нэмэх
         </Button>
       </div>
@@ -202,7 +207,10 @@ export function GoalAccounts({ state }: { state: PlannerState }) {
                     compact
                   />
                 )}
-                <AccountTransferButtons account={account} onOpen={setDialog} />
+                <div className="flex flex-wrap items-center gap-2">
+                  <AccountTransferButtons account={account} onOpen={setDialog} />
+                  <DeleteSavingsButton account={account} onOpen={setDialog} />
+                </div>
               </CardContent>
             </Card>
           );
@@ -240,23 +248,26 @@ export function GoalAccounts({ state }: { state: PlannerState }) {
                     {a.name} ·{" "}
                     {formatMNT(savingsAccountBalance(a, goals.transactions))}
                   </span>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() =>
-                      setPlannerSettings((p) => ({
-                        ...p,
-                        goals: {
-                          ...p.goals,
-                          accounts: p.goals.accounts.map((row) =>
-                            row.id === a.id ? { ...row, archived: false } : row,
-                          ),
-                        },
-                      }))
-                    }
-                  >
-                    Санах
-                  </Button>
+                  <div className="flex flex-wrap justify-end gap-2">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() =>
+                        setPlannerSettings((p) => ({
+                          ...p,
+                          goals: {
+                            ...p.goals,
+                            accounts: p.goals.accounts.map((row) =>
+                              row.id === a.id ? { ...row, archived: false } : row,
+                            ),
+                          },
+                        }))
+                      }
+                    >
+                      Санах
+                    </Button>
+                    <DeleteSavingsButton account={a} onOpen={setDialog} />
+                  </div>
                 </div>
               ))}
           </div>
@@ -267,8 +278,29 @@ export function GoalAccounts({ state }: { state: PlannerState }) {
         transactions={goals.transactions.filter(({ accountId }) => accountId !== EMERGENCY_FUND_ACCOUNT_ID)}
         accounts={goalAccounts}
       />
-      <SavingsAccountDialog dialog={dialog} onClose={() => setDialog(null)} />
+      <SavingsAccountDialog
+        dialog={dialog}
+        onClose={() => setDialog(null)}
+        focusFallback={() => addAccount.current?.focus()}
+      />
     </div>
+  );
+}
+
+function DeleteSavingsButton({ account, onOpen }: {
+  account: SavingsAccount;
+  onOpen: (dialog: AccountDialog) => void;
+}) {
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      className="text-destructive"
+      aria-label={`Хадгаламж устгах · ${account.name}`}
+      onClick={() => onOpen({ kind: "delete", account })}
+    >
+      <Trash2 className="size-4" /> Хадгаламж устгах
+    </Button>
   );
 }
 
@@ -358,12 +390,17 @@ function SavingsActivity({ title, transactions, accounts }: {
   );
 }
 
-function SavingsAccountDialog({ dialog, onClose }: { dialog: AccountDialog | null; onClose: () => void }) {
+function SavingsAccountDialog({ dialog, onClose, focusFallback }: {
+  dialog: AccountDialog | null;
+  onClose: () => void;
+  focusFallback?: () => void;
+}) {
   const previousFocus = useRef<HTMLElement>(null);
   return (
     <Dialog open={dialog !== null} onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent
         className="max-h-[90dvh] overflow-y-auto"
+        showCloseButton={dialog?.kind !== "delete"}
         onOpenAutoFocus={() => {
           previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         }}
@@ -371,10 +408,35 @@ function SavingsAccountDialog({ dialog, onClose }: { dialog: AccountDialog | nul
           if (previousFocus.current?.isConnected) {
             event.preventDefault();
             previousFocus.current.focus();
+          } else if (focusFallback) {
+            event.preventDefault();
+            focusFallback();
           }
         }}
       >
-        {dialog && (
+        {dialog?.kind === "delete" ? (
+          <>
+            <DialogHeader>
+              <DialogTitle>Хадгаламж устгах</DialogTitle>
+              <DialogDescription className="break-words">
+                «{dialog.account.name}» данс болон Life-д бүртгэсэн гүйлгээг нь устгах уу?
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button variant="outline" onClick={onClose}>Цуцлах</Button>
+              <Button variant="destructive" onClick={() => {
+                const { id } = dialog.account;
+                setPlannerSettings((p) => {
+                  const goals = deleteSavingsAccount(p.goals, id);
+                  return goals === p.goals ? p : { ...p, goals };
+                });
+                onClose();
+              }}>
+                Устгах
+              </Button>
+            </DialogFooter>
+          </>
+        ) : dialog && (
           <AccountEditor
             key={`${dialog.kind}-${dialog.account?.id ?? "new"}`}
             dialog={dialog}
@@ -390,7 +452,7 @@ function AccountEditor({
   dialog,
   onClose,
 }: {
-  dialog: AccountDialog;
+  dialog: Exclude<AccountDialog, { kind: "delete" }>;
   onClose: () => void;
 }) {
   const account = dialog.account;

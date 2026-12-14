@@ -21,29 +21,19 @@ test("only new module namespaces can initialize a missing document", async () =>
     assert.equal(commit.deleted, true);
     await assert.rejects(readCoordinated("spend/data.json"), /not been migrated/);
     assert.equal(requests.length, 3);
-    await readCoordinated("korean/data.json");
-    assert.equal(JSON.parse(requests[4].body!).pathname, "korean/data.json");
-    await readCoordinated("finance/data.json");
-    assert.equal(JSON.parse(requests[6].body!).pathname, "finance/data.json");
-    await readCoordinated("notes/data.json");
-    assert.equal(JSON.parse(requests[8].body!).pathname, "notes/data.json");
-    await readCoordinated("fasting/data.json");
-    assert.equal(JSON.parse(requests[10].body!).pathname, "fasting/data.json");
-    await readCoordinated("gaming/data.json");
-    assert.equal(JSON.parse(requests[12].body!).pathname, "gaming/data.json");
-    await readCoordinated("ai/data.json");
-    assert.equal(JSON.parse(requests[14].body!).pathname, "ai/data.json");
-    await readCoordinated("electricity/data.json");
-    assert.match(requests[15].url, /pathname=electricity%2Fdata\.json$/);
-    const { pathname, expected, payload, deleted, source } = JSON.parse(requests[16].body!);
-    assert.deepEqual(
-      { pathname, expected, payload, deleted, source },
-      { pathname: "electricity/data.json", expected: null, payload: null, deleted: true, source: "system" },
-    );
-    for (const newPath of ["quick-command/data.json", "life-inbox/data.json"]) {
+    await assert.rejects(readCoordinated("korean/data.json"), /not registered/);
+    assert.equal(requests.length, 3);
+    for (const newPath of [
+      "finance/data.json", "notes/data.json", "fasting/data.json", "gaming/data.json", "ai/data.json",
+      "electricity/data.json", "quick-command/data.json", "life-inbox/data.json",
+    ]) {
       const missing = await readCoordinated(newPath);
       assert.equal(missing.deleted, true);
-      assert.equal(JSON.parse(requests.at(-1)!.body!).pathname, newPath);
+      const { pathname, expected, payload, deleted, source } = JSON.parse(requests.at(-1)!.body!);
+      assert.deepEqual(
+        { pathname, expected, payload, deleted, source },
+        { pathname: newPath, expected: null, payload: null, deleted: true, source: "system" },
+      );
     }
   } finally {
     globalThis.fetch = originalFetch;

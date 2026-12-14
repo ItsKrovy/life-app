@@ -21,7 +21,6 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -53,7 +52,6 @@ fun HomeScreen(
     refreshing: Boolean,
     fromCache: Boolean,
     onRefresh: () -> Unit,
-    hubUrl: String,
     onOpenSpend: () -> Unit,
     onOpenSavings: () -> Unit,
     onOpenActivity: () -> Unit,
@@ -61,7 +59,6 @@ fun HomeScreen(
     val colors = lifeColors
     val spend = snapshot.spend
     val currency = snapshot.currency
-    val uriHandler = LocalUriHandler.current
     PullToRefreshBox(isRefreshing = refreshing, onRefresh = onRefresh) {
         Column(
             Modifier
@@ -178,16 +175,6 @@ fun HomeScreen(
                         }
                         MoneyText(Money.format(latest.amount, currency), size = 18.sp)
                     }
-                }
-            }
-            LifeCard(onClick = { uriHandler.openUri("${hubUrl.trimEnd('/')}/korean") }) {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("Солонгос хэлний дасгалын хуудас", Modifier.weight(1f), color = colors.text, fontWeight = FontWeight.SemiBold)
-                    Icon(Icons.Outlined.ArrowOutward, contentDescription = null, tint = colors.soft)
                 }
             }
             Spacer(Modifier.height(24.dp))

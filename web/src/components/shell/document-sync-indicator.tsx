@@ -9,7 +9,6 @@ import { salaryLogStore } from "@/modules/spend/lib/salary-log-store";
 import { subscriptionsStore } from "@/modules/subscriptions/lib/store";
 import { statusStore } from "@/modules/status/lib/store";
 import { notesStore } from "@/modules/notes/lib/store";
-import { koreanStore } from "@/modules/korean/lib/store";
 import { electricityStore } from "@/modules/electricity/lib/store";
 import { movieStore } from "@/modules/movies/lib/store";
 import { fastingStore } from "@/modules/fasting/lib/store";
@@ -18,7 +17,7 @@ import { financeStore } from "@/modules/finance/lib/store";
 import { getStorageInfo, getServerStorageInfo, subscribeStorageInfo } from "@/modules/savings/lib/planner-store";
 
 const sources = [
-  spendStore, summaryStore, actionLogStore, salaryLogStore, subscriptionsStore, statusStore, financeStore, notesStore, koreanStore, movieStore, fastingStore, gamingStore, electricityStore,
+  spendStore, summaryStore, actionLogStore, salaryLogStore, subscriptionsStore, statusStore, financeStore, notesStore, movieStore, fastingStore, gamingStore, electricityStore,
   { getStorage: getStorageInfo, getServerStorage: getServerStorageInfo, subscribeStorage: subscribeStorageInfo },
 ];
 function subscribe(listener: () => void) {

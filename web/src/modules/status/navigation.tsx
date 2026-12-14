@@ -1,14 +1,13 @@
 import { Link } from "@tanstack/react-router";
-import { Clapperboard, CloudSun, Flame, GraduationCap, NotebookPen, Timer, Zap } from "lucide-react";
+import { Clapperboard, CloudSun, Flame, NotebookPen, Timer, Zap } from "lucide-react";
 
-export const utilityIds = ["status", "fasting", "korean", "movies", "notes", "electricity"];
+export const utilityIds = ["status", "fasting", "movies", "notes", "electricity"];
 
 const utilityLinks = [
   { module: "status", segment: "electric-heater-schedule", label: "Халаагуур", Icon: Flame },
   { module: "status", segment: "weather", label: "Цаг агаар", Icon: CloudSun },
   { module: "electricity", label: "Цахилгаан", Icon: Zap },
   { module: "status", segment: "fasting", label: "Мацаг", Icon: Timer },
-  { module: "korean", label: "Солонгос хэл", Icon: GraduationCap },
   { module: "movies", label: "Кино", Icon: Clapperboard },
   { module: "notes", label: "Тэмдэглэл", Icon: NotebookPen },
 ];

@@ -12,8 +12,12 @@ import { savingsCycle, savingsPlanAccounts, savingsRecommendationInput } from ".
 import { normalizePlannerSettings } from "./defaults";
 import {
   EMERGENCY_FUND_ACCOUNT_ID,
+  RETIREMENT_ACCOUNT_ID,
   createSavingsGoals,
+  deleteSavingsAccount,
   emergencyFundAccount,
+  mergeSavingsGoals,
+  normalizeSavingsGoals,
   recordSavingsTransaction,
   savingsAccountBalance,
   savingsPlanBudget,
@@ -70,6 +74,36 @@ function planInput(): SavingsPlanRequest {
     accounts: savingsPlanAccounts(settings, false),
   };
 }
+
+test("goal deletion wins over stale edits and transfers with or without a common base", () => {
+  const other = { ...account, id: "other" };
+  const base = { ...createSavingsGoals(), accounts: [emergencyFundAccount(createSavingsGoals()), { ...account, archived: true }, other] };
+  const transfer = { id: "new-transfer", accountId: account.id, amount: 100, date, note: "" };
+  const local = deleteSavingsAccount({ ...base, transactions: [{ ...transfer, id: "existing" }] }, account.id);
+  const remote = {
+    ...base,
+    accounts: base.accounts.map((row) => row.id === account.id ? { ...account, name: "Renamed" } : row),
+    transactions: [transfer, { ...transfer, id: "other-transfer", accountId: other.id }],
+  };
+
+  for (const ancestor of [base, null]) {
+    const merged = mergeSavingsGoals({
+      base: ancestor, local, remote, localUpdatedAt: null, remoteUpdatedAt: now.toISOString(),
+    });
+    assert.deepEqual(merged.accounts.map(({ id }) => id), [EMERGENCY_FUND_ACCOUNT_ID, other.id]);
+    assert.deepEqual(merged.transactions.map(({ id }) => id), ["other-transfer"]);
+    assert.deepEqual(merged.deletedAccountIds, [account.id]);
+  }
+  assert.equal(deleteSavingsAccount(local, account.id), local);
+  assert.equal(deleteSavingsAccount(base, EMERGENCY_FUND_ACCOUNT_ID), base);
+  assert.equal(deleteSavingsAccount(base, RETIREMENT_ACCOUNT_ID), base);
+  const normalized = normalizeSavingsGoals({
+    ...remote, deletedAccountIds: [account.id, EMERGENCY_FUND_ACCOUNT_ID, RETIREMENT_ACCOUNT_ID],
+  });
+  assert.deepEqual(normalized.accounts.map(({ id }) => id), [EMERGENCY_FUND_ACCOUNT_ID, other.id]);
+  assert.deepEqual(normalized.transactions.map(({ id }) => id), ["other-transfer"]);
+  assert.deepEqual(normalized.deletedAccountIds, [account.id]);
+});
 
 test("legacy priority labels migrate in both savings goals and saved plans", () => {
   const accounts = ["low", "medium", "high", 7].map((priority, index) => ({

@@ -166,11 +166,11 @@ export function SubscriptionsPage() {
         </div>
         <p className="mt-3 text-xs text-muted-foreground">
           {coverage?.reservedFund.status === "no_cycle"
-            ? "Зарлагын хэсэгт төсвийн мөчлөг эхлүүлнэ үү. Зайлшгүй төлбөрийн мөнгийг үлдэгдлээс нөөцөлж, төлөх үед сангаас татна."
+            ? "Зайлшгүй төлбөрийн мөнгийг үлдэгдлээс нөөцлөхийн тулд Зарлага хэсэгт төсвийн мөчлөг эхлүүлнэ үү."
             : coverage?.reservedFund.status === "incomplete"
               ? "Зарим зайлшгүй төлбөрийн төгрөгөөр тооцсон дүн тодорхойгүй тул сангийн тооцоо дутуу байна."
               : coverage?.reservedFund.cycleStart && coverage.reservedFund.cycleEnd
-                ? `${coverage.reservedFund.cycleEnd} хүртэл төлөх ${coverage.reservedFund.occurrenceCount} зайлшгүй төлбөрийн мөнгийг нөөцөлсөн. Эдгээр төлбөрийг сангаас төлөх бөгөөд өдрийн зарлагын хязгаарт тооцохгүй. Бусад төлбөрийг тусад нь тооцно.`
+                ? `${coverage.reservedFund.cycleEnd} хүртэлх ${coverage.reservedFund.occurrenceCount} зайлшгүй төлбөр Нөөцөлсөн сангийн тооцоонд багтсан.`
                 : "Одоогийн төсвийн мөчлөгийг ачаалж байна…"}
         </p>
       </section>
@@ -277,7 +277,7 @@ export function SubscriptionsPage() {
                 const discountPercent = billDiscountPercent(bill);
                 const period = servicePeriod(bill);
                 const nextCycle = !!fundCycle && bill.nextDue > fundCycle.endDate;
-                const heldInFund = isHeldByReservedFund(bill, fundCycle);
+                const heldInFund = isHeldByReservedFund(bill, fundCycle, today);
                 const autoCovered = isBillAutoCovered(bill, today, fundCycle);
                 const marked = isBillCovered(bill, today, fundCycle);
                 const status = bill.paused
@@ -299,7 +299,7 @@ export function SubscriptionsPage() {
                       <h3 className="break-words font-medium">{bill.name}</h3>
                       <p className="mt-1 text-xs text-muted-foreground">
                         {billCategoryLabels[bill.category]} · {billFrequencyLabels[bill.frequency]}
-                        {bill.essential ? " · Зайлшгүй төлбөр" : ""}
+                        {bill.essential && !hourly ? " · Зайлшгүй төлбөр" : ""}
                         {bill.autopay ? " · Авто төлбөр" : ""}
                       </p>
                       {bill.notes && (
@@ -345,6 +345,21 @@ export function SubscriptionsPage() {
                       )}
                     </div>
                     <div className="flex w-full flex-wrap gap-2 border-t border-border pt-3 sm:w-auto sm:border-0 sm:pt-0">
+                      {hourly && <Button
+                        size="sm"
+                        variant={bill.essential ? "secondary" : "outline"}
+                        aria-pressed={bill.essential === true}
+                        aria-label={`Зайлшгүй төлбөр · ${bill.name}`}
+                        onClick={() => store.set((prev) => ({
+                          ...prev,
+                          updatedAt: new Date().toISOString(),
+                          bills: prev.bills.map((b) => b.id === bill.id && b.frequency === "hourly"
+                            ? { ...b, essential: !b.essential }
+                            : b),
+                        }))}
+                      >
+                        Зайлшгүй төлбөр
+                      </Button>}
                       {!hourly && <Button
                         size="sm"
                         variant={marked ? "secondary" : "outline"}

@@ -15,7 +15,7 @@ internal sealed class Tray : IDisposable
     private readonly Action openElectricity;
     private Action? openBalloon;
 
-    public Tray(Action open, Action settings, Action refresh, Action cancel, Action quit, Action openElectricity)
+    public Tray(Action open, Action toggleWindow, Action settings, Action refresh, Action cancel, Action quit, Action openElectricity)
     {
         this.open = open;
         this.openElectricity = openElectricity;
@@ -29,7 +29,7 @@ internal sealed class Tray : IDisposable
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add("Life-ийг хаах", null, (_, _) => quit());
         tray = new() { Icon = icon, Text = "Life", ContextMenuStrip = menu, Visible = true };
-        tray.MouseClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) open(); };
+        tray.MouseClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) toggleWindow(); };
         tray.BalloonTipClicked += (_, _) => (openBalloon ?? open)();
     }
 

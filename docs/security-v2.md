@@ -6,7 +6,9 @@ The [staging and owner enrollment guide](security-v2-staging.md) covers the subs
 
 The first candidate for protection is the **bank-observed spending account balance**. The compound savings planner balance and the spending-cycle budget balance are distinct values. The proof of concept uses one fictional balance in a separate vault. It has no production storage adapter. Treat the repository audit as an inventory of code paths, including optional ones. The runtime storage mode, data and backup generations, provider retention, and deployed environment variables require a separate pre-cutover inventory.
 
-## Authentication entry points
+## Historical authentication entry points
+
+This inventory records the initial architecture phase. See the [Security V2 README](../security-v2/README.md) for current authentication and the [Web README](../web/README.md) for current routes.
 
 | Surface | Current authority and consequences |
 | --- | --- |

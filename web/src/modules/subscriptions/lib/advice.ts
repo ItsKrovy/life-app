@@ -1,4 +1,4 @@
-import { billAmount, daysUntil, todayKey, occurrenceId, projectedOccurrences, upcomingSchedules, unpaidOccurrences, unpaidSchedules } from "./calc";
+import { billAmount, daysUntil, todayKey, occurrenceId, projectedOccurrences, upcomingSchedules, unpaidSchedules } from "./calc";
 import { hourlyRefill } from "./hourly";
 import { servicePeriod } from "./period";
 import { validDate, type Bill, type SubscriptionsData } from "./types";
@@ -31,13 +31,14 @@ export const AUTO_COVER_HORIZON_DAYS = 10;
 export type CoverageState = "covered" | "partial" | "shortfall" | "unknown";
 
 /** Essential occurrences the active cycle already holds out of the balance. */
-export function isHeldByReservedFund(bill: Bill, cycle?: FinancialCycle | null): boolean {
+export function isHeldByReservedFund(bill: Bill, cycle?: FinancialCycle | null, today = todayKey()): boolean {
   return bill.essential === true
     && !bill.paused
     && !!cycle
     && validDate(cycle.startDate)
     && validDate(cycle.endDate)
     && cycle.startDate <= cycle.endDate
+    && (bill.frequency !== "hourly" || bill.nextDue >= today)
     && bill.nextDue <= cycle.endDate;
 }
 
@@ -48,7 +49,7 @@ export function isBillAutoCovered(
 ): boolean {
   return !bill.paused
     && withinCycleEnd(bill, cycle)
-    && !isHeldByReservedFund(bill, cycle)
+    && !isHeldByReservedFund(bill, cycle, today)
     && (bill.frequency !== "hourly" || bill.nextDue >= today)
     && daysUntil(bill.nextDue, today) <= AUTO_COVER_HORIZON_DAYS;
 }
@@ -69,7 +70,7 @@ export function isBillCovered(
   cycle?: FinancialCycle | null,
 ): boolean {
   return !bill.paused && withinCycleEnd(bill, cycle) && (
-    isHeldByReservedFund(bill, cycle)
+    isHeldByReservedFund(bill, cycle, today)
     || bill.coverFromLeftoverDue === bill.nextDue
     || isBillAutoCovered(bill, today, cycle)
   );
@@ -98,9 +99,8 @@ export function billAdvice(
   // A cycle includes its inclusive end date. Arrears before the start remain
   // payable and join the fund; the following cycle begins the next day.
   const cycleBills = validCycle
-    ? unpaidOccurrences(data, validCycle.endDate).filter(
-        (bill) => bill.essential === true && bill.nextDue <= validCycle.endDate,
-      )
+    ? projectedOccurrences(data, today, validCycle.endDate)
+        .filter((bill) => isHeldByReservedFund(bill, validCycle, today))
     : [];
   const cycleIds = new Set(
     cycleBills.map((bill) => occurrenceId(bill.id, bill.nextDue)),

@@ -8,7 +8,6 @@ import { ModuleDataBoundary } from "./module-data-boundary";
 import { FastingWidget } from "@/modules/fasting/widget";
 import { NotesWidget } from "@/modules/notes/widget";
 import { MoviesWidget } from "@/modules/movies/widget";
-import { KoreanWidget } from "@/modules/korean/widget";
 import { FinanceCard } from "@/modules/finance/widget";
 import { SavingsReminders } from "@/modules/spend/components/SavingsReminders";
 import { Button } from "@/components/ui/button";
@@ -73,7 +72,6 @@ export function HomeHub() {
       <section className="home-dashboard" aria-label="Өдрийн тойм">
         <FinanceCard />
         <article className="home-personal-card"><ModuleDataBoundary module="fasting" compact><FastingWidget /></ModuleDataBoundary><Link to="/$module" params={{ module: "fasting" }} className="home-card-footer">Өдрийн хэмнэл<ArrowUpRight size={15} /></Link></article>
-        <article className="home-personal-card"><ModuleDataBoundary module="korean" compact><KoreanWidget /></ModuleDataBoundary></article>
         {([{ id: "movies", title: "Үзэх жагсаалт", description: "Үзэхээр хадгалсан кино, цуврал", icon: Clapperboard, Widget: MoviesWidget }, { id: "notes", title: "Тэмдэглэл, бодлууд", description: "Тэмдэглэл, хийх ажлын жагсаалт", icon: NotebookPen, Widget: NotesWidget }]).map(({ id, title, description, icon: Icon, Widget }) => <article className="home-personal-card" key={id}>
           <header><span><Icon size={19} /></span><Link to="/$module" params={{ module: id }} aria-label={`Нээх ${title}`}><ArrowUpRight size={17} /></Link></header>
           <div><h3>{title}</h3><p className="home-card-description">{description}</p></div>

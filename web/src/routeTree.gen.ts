@@ -20,7 +20,6 @@ import { Route as ApiStorageRouteImport } from './routes/api/storage'
 import { Route as HubModuleIndexRouteImport } from './routes/_hub/$module/index'
 import { Route as HubModuleSplatRouteImport } from './routes/_hub/$module/$'
 import { Route as ApiBlobDownloadRouteImport } from './routes/api/blob/download'
-import { Route as ApiKoreanOperationRouteImport } from './routes/api/korean/operation'
 import { Route as ApiRealtimeAuthorizeRouteImport } from './routes/api/realtime/authorize'
 import { Route as ApiReleasesDownloadRouteImport } from './routes/api/releases/download'
 import { Route as ApiReleasesNotifyRouteImport } from './routes/api/releases/notify'
@@ -86,11 +85,6 @@ const HubModuleSplatRoute = HubModuleSplatRouteImport.update({
 const ApiBlobDownloadRoute = ApiBlobDownloadRouteImport.update({
   id: '/api/blob/download',
   path: '/api/blob/download',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiKoreanOperationRoute = ApiKoreanOperationRouteImport.update({
-  id: '/api/korean/operation',
-  path: '/api/korean/operation',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiRealtimeAuthorizeRoute = ApiRealtimeAuthorizeRouteImport.update({
@@ -164,7 +158,6 @@ export interface FileRoutesByFullPath {
   '/api/': typeof ApiIndexRoute
   '/$module/$': typeof HubModuleSplatRoute
   '/api/blob/download': typeof ApiBlobDownloadRoute
-  '/api/korean/operation': typeof ApiKoreanOperationRoute
   '/api/realtime/authorize': typeof ApiRealtimeAuthorizeRoute
   '/api/releases/download': typeof ApiReleasesDownloadRoute
   '/api/releases/notify': typeof ApiReleasesNotifyRoute
@@ -188,7 +181,6 @@ export interface FileRoutesByTo {
   '/api': typeof ApiIndexRoute
   '/$module/$': typeof HubModuleSplatRoute
   '/api/blob/download': typeof ApiBlobDownloadRoute
-  '/api/korean/operation': typeof ApiKoreanOperationRoute
   '/api/realtime/authorize': typeof ApiRealtimeAuthorizeRoute
   '/api/releases/download': typeof ApiReleasesDownloadRoute
   '/api/releases/notify': typeof ApiReleasesNotifyRoute
@@ -215,7 +207,6 @@ export interface FileRoutesById {
   '/api/': typeof ApiIndexRoute
   '/_hub/$module/$': typeof HubModuleSplatRoute
   '/api/blob/download': typeof ApiBlobDownloadRoute
-  '/api/korean/operation': typeof ApiKoreanOperationRoute
   '/api/realtime/authorize': typeof ApiRealtimeAuthorizeRoute
   '/api/releases/download': typeof ApiReleasesDownloadRoute
   '/api/releases/notify': typeof ApiReleasesNotifyRoute
@@ -242,7 +233,6 @@ export interface FileRouteTypes {
     | '/api/'
     | '/$module/$'
     | '/api/blob/download'
-    | '/api/korean/operation'
     | '/api/realtime/authorize'
     | '/api/releases/download'
     | '/api/releases/notify'
@@ -266,7 +256,6 @@ export interface FileRouteTypes {
     | '/api'
     | '/$module/$'
     | '/api/blob/download'
-    | '/api/korean/operation'
     | '/api/realtime/authorize'
     | '/api/releases/download'
     | '/api/releases/notify'
@@ -292,7 +281,6 @@ export interface FileRouteTypes {
     | '/api/'
     | '/_hub/$module/$'
     | '/api/blob/download'
-    | '/api/korean/operation'
     | '/api/realtime/authorize'
     | '/api/releases/download'
     | '/api/releases/notify'
@@ -316,7 +304,6 @@ export interface RootRouteChildren {
   ApiStorageRoute: typeof ApiStorageRoute
   ApiIndexRoute: typeof ApiIndexRoute
   ApiBlobDownloadRoute: typeof ApiBlobDownloadRoute
-  ApiKoreanOperationRoute: typeof ApiKoreanOperationRoute
   ApiRealtimeAuthorizeRoute: typeof ApiRealtimeAuthorizeRoute
   ApiReleasesDownloadRoute: typeof ApiReleasesDownloadRoute
   ApiReleasesNotifyRoute: typeof ApiReleasesNotifyRoute
@@ -408,13 +395,6 @@ declare module '@tanstack/react-router' {
       path: '/api/blob/download'
       fullPath: '/api/blob/download'
       preLoaderRoute: typeof ApiBlobDownloadRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/korean/operation': {
-      id: '/api/korean/operation'
-      path: '/api/korean/operation'
-      fullPath: '/api/korean/operation'
-      preLoaderRoute: typeof ApiKoreanOperationRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/realtime/authorize': {
@@ -538,7 +518,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiStorageRoute: ApiStorageRoute,
   ApiIndexRoute: ApiIndexRoute,
   ApiBlobDownloadRoute: ApiBlobDownloadRoute,
-  ApiKoreanOperationRoute: ApiKoreanOperationRoute,
   ApiRealtimeAuthorizeRoute: ApiRealtimeAuthorizeRoute,
   ApiReleasesDownloadRoute: ApiReleasesDownloadRoute,
   ApiReleasesNotifyRoute: ApiReleasesNotifyRoute,
@@ -555,12 +534,3 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { createStart } from '@tanstack/react-start'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-  }
-}

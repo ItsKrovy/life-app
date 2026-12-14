@@ -2,7 +2,6 @@ import { coordinatorEnabled, documentsConfigured } from "@/lib/coordinator-clien
 import { ProtocolError } from "@/lib/storage-protocol";
 import { recordMeterReading } from "@/modules/electricity/lib/reading-write.server";
 import { parseRegister } from "@/modules/electricity/lib/readings";
-import { parseGradeArguments, recordCommandGrade } from "@/modules/korean/lib/grade-write.server";
 import { parseBillName, recordCommandBill } from "./bill.server";
 import { parseExpenseArguments, recordCommandExpense } from "./expense.server";
 import { setExpenseTracking } from "./tracking.server";
@@ -85,13 +84,6 @@ const registry = [
     security: "device-auth", changesData: true, generatesMessage: false,
   }, parseBillName, recordCommandBill),
   reserved("09", "Кино нэмэх", ["movie"], "09 Inception", "Үзэх жагсаалтад кино нэмэх."),
-  define({
-    code: "10", name: "Дүн бүртгэх", aliases: ["grade"],
-    description: "Илгээсэн долоо хоногийн Солонгос хэлний дүнг нэмнэ.",
-    usage: "10 <score>[/<total>]",
-    examples: ["10 85", "grade 17/20"],
-    security: "device-auth", changesData: true, generatesMessage: false,
-  }, parseGradeArguments, recordCommandGrade),
   trackingCommand(true),
   trackingCommand(false),
   define({

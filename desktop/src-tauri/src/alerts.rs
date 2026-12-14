@@ -155,7 +155,6 @@ pub fn document_label(path: &str) -> Option<&'static str> {
         "subscriptions/data.json" => Some("Төлбөрүүд"),
         "movies/data.json" => Some("Кино"),
         "notes/data.json" => Some("Тэмдэглэл"),
-        "korean/data.json" => Some("Солонгос хэлний суралцах"),
         _ => None,
     }
 }

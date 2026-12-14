@@ -1,16 +1,14 @@
 import { createHash } from "node:crypto";
-import { expect, test } from "@playwright/test";
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { fromJSON, toCrossJSON } from "seroval";
 import { applyElectricityBalance } from "../src/modules/subscriptions/lib/electricity";
-import { createDefaultSubscriptionsData, type SubscriptionsData } from "../src/modules/subscriptions/lib/types";
+import { normalizeSubscriptionsData, type SubscriptionsData } from "../src/modules/subscriptions/lib/types";
 
-test("link electricity SMS and preserve an arriving balance when saving an open editor", async ({ context, page }) => {
+async function billsFixture(
+  context: BrowserContext, page: Page, bills: SubscriptionsData["bills"],
+) {
   await context.addCookies([{ name: "life_session", value: createHash("sha256").update("mnt-session-v1:fixture-password").digest("hex"), url: "http://127.0.0.1:3102", httpOnly: true }]);
-  let cloud: SubscriptionsData = { ...createDefaultSubscriptionsData(), updatedAt: "2026-10-01T00:00:00Z", bills: [{
-    id: "power", name: "Electricity", amount: 50000, currency: "MNT", category: "Utilities",
-    frequency: "monthly", nextDue: "2026-10-25", anchorDay: 25, paused: false, essential: true,
-    autopay: true, notes: "",
-  }] };
+  let cloud = normalizeSubscriptionsData({ updatedAt: "2026-10-01T00:00:00Z", bills });
   let writes = 0;
   await page.route("**/_serverFn/**", async route => {
     const url = new URL(route.request().url());
@@ -18,7 +16,7 @@ test("link electricity SMS and preserve an arriving balance when saving an open 
     const payload = route.request().postData() ?? url.searchParams.get("payload");
     const input = payload ? fromJSON(JSON.parse(payload)) as { data: { pathname?: string; value?: SubscriptionsData } } : null;
     let result: unknown;
-    if (name.includes("getRealtimeConfig")) result = null;
+    if (name.includes("getRealtimeConfig")) result = { enabled: false };
     else if (name.includes("getBillRates")) result = { retrievedAt: new Date().toISOString(), rates: [], dailyChanges: [], incomeRate: null };
     else if (name.includes("getStorageStatus")) {
       const service = { configured: true, connected: true };
@@ -29,31 +27,73 @@ test("link electricity SMS and preserve an arriving balance when saving an open 
       ? { data: cloud, updatedAt: cloud.updatedAt } : null };
     else if (name.includes("saveJsonBlob") && input?.data.pathname === "subscriptions/data.json") {
       writes++;
-      cloud = input.data.value!;
+      cloud = normalizeSubscriptionsData(input.data.value);
       result = { ok: true, value: cloud, updatedAt: cloud.updatedAt };
     } else { await route.continue(); return; }
     await route.fulfill({ status: 200, headers: { "content-type": "application/json", "x-tss-serialized": "true" },
       body: JSON.stringify(toCrossJSON({ result, error: undefined, context: {} })) });
   });
+  return { read: () => cloud, update: (value: SubscriptionsData) => { cloud = value; }, writes: () => writes };
+}
+
+test("link electricity SMS and preserve an arriving balance when saving an open editor", async ({ context, page }) => {
+  await page.clock.setFixedTime(new Date("2026-10-16T04:00:00.000Z"));
+  const cloud = await billsFixture(context, page, [{
+    id: "power", name: "Electricity", amount: 50000, currency: "MNT", category: "Utilities",
+    frequency: "monthly", nextDue: "2026-10-25", anchorDay: 25, paused: false, essential: true,
+    autopay: true, notes: "",
+  }]);
   await page.goto("/subscriptions");
   await page.getByRole("button", { name: "Засах Electricity", exact: true }).click();
   await page.getByLabel("Цахилгаан эрчим хүчний дансны код (зөвчтэй)").fill("2162264");
   await page.getByRole("button", { name: "Хуулийн төслийг хадгалах", exact: true }).click();
-  await expect.poll(() => writes).toBe(1);
+  await expect.poll(cloud.writes).toBe(1);
   await expect(page.getByText("Үүлд хадгалагдсан өөрчлөлтүүд", { exact: true })).toBeVisible();
   await expect(page.getByText("Awaiting electricity bill · using estimated amount", { exact: true })).toBeVisible();
-  expect(cloud.bills[0].electricityAccountCode).toBe("2162264");
+  expect(cloud.read().bills[0].electricityAccountCode).toBe("2162264");
   await page.getByRole("button", { name: "Засах Electricity", exact: true }).click();
   await page.getByLabel("Санамж бичиг (зөвчлөх боломжгүй)", { exact: true }).fill("Edited while SMS arrives");
-  cloud = applyElectricityBalance(cloud, { accountCode: "2162264", balance: 6932 }, new Date("2026-10-17T02:00:00Z")).data;
-  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  const receivedAt = new Date("2026-10-17T02:00:00Z");
+  cloud.update(applyElectricityBalance(cloud.read(), { accountCode: "2162264", balance: 6932 }, receivedAt, receivedAt).data);
+  await page.evaluate(async (path) => {
+    const { refreshDocuments } = await import(path);
+    await refreshDocuments(["subscriptions/data.json"]);
+  }, "/src/lib/sync-registry.ts");
   await expect(page.getByText("Outstanding balance from SMS · checked 2026-10-17", { exact: true })).toBeAttached();
   await page.getByRole("button", { name: "Хуулийн төслийг хадгалах", exact: true }).click();
-  await expect.poll(() => writes).toBe(2);
-  expect(cloud.bills[0].amount).toBe(6932);
-  expect(cloud.bills[0].notes).toBe("Edited while SMS arrives");
-  expect(cloud.bills[0].nextDue).toBe("2026-10-25");
-  expect(cloud.payments).toHaveLength(0);
+  await expect.poll(cloud.writes).toBe(2);
+  expect(cloud.read().bills[0].amount).toBe(6932);
+  expect(cloud.read().bills[0].notes).toBe("Edited while SMS arrives");
+  expect(cloud.read().bills[0].nextDue).toBe("2026-10-25");
+  expect(cloud.read().payments).toHaveLength(0);
   await page.setViewportSize({ width: 390, height: 900 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test("an hourly bill can toggle its essential setting from the card and editor", async ({ page, context }) => {
+  const cloud = await billsFixture(context, page, [{
+    id: "compute", name: "Compute", amount: 5000, currency: "MNT", category: "Utilities",
+    frequency: "hourly", nextDue: "2026-12-15", anchorDay: 15, paused: false,
+    hourlyCredit: { observedAt: "2026-12-14T14:30:00.000Z", balance: "8.5678", threshold: "1", rate: "3.7839" },
+    autopay: false, notes: "",
+  }]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/subscriptions");
+  const toggle = page.getByRole("button", { name: "Зайлшгүй төлбөр · Compute", exact: true });
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByRole("button", { name: "Төлсөн гэж тэмдэглэх" })).toHaveCount(0);
+  await toggle.click();
+  await expect.poll(() => cloud.read().bills[0].essential).toBe(true);
+  await page.reload();
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+
+  await page.getByRole("button", { name: "Засах Compute", exact: true }).click();
+  const editor = page.getByRole("dialog");
+  const essential = editor.getByRole("checkbox", { name: /Зайлшгүй төлбөр/ });
+  await expect(essential).toBeChecked();
+  await essential.uncheck();
+  await editor.getByRole("button", { name: "Хуулийн төслийг хадгалах", exact: true }).click();
+  await expect.poll(() => cloud.read().bills[0].essential).toBe(false);
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  expect(cloud.read().payments).toHaveLength(0);
 });

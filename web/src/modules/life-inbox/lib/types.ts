@@ -1,7 +1,7 @@
 export const SYSTEM_MESSAGE_SEVERITIES = ["info", "success", "warning", "critical"] as const;
 export const SYSTEM_MESSAGE_DESTINATIONS = [
   "spend", "electricity", "subscriptions", "savings", "notes", "fasting",
-  "movies", "status", "korean", "finance", "gaming", "ai",
+  "movies", "status", "finance", "gaming", "ai",
 ] as const;
 
 export type SystemMessageSeverity = typeof SYSTEM_MESSAGE_SEVERITIES[number];

@@ -80,6 +80,7 @@ export type SavingsGoals = {
   accounts: SavingsAccount[];
   transactions: SavingsTransaction[];
   plans: SavingsPlan[];
+  deletedAccountIds?: string[];
 };
 
 const DEFAULT_EMERGENCY_FUND: SavingsAccount = {
@@ -141,6 +142,26 @@ export const isSavingsDate = (value: unknown): value is string =>
   new Date(value).toISOString().slice(0, 10) === value;
 const validId = (value: unknown): value is string =>
   typeof value === "string" && value.length > 0 && value.length <= 100;
+
+function isGoalAccountId(value: unknown): value is string {
+  return validId(value) && value !== RETIREMENT_ACCOUNT_ID && value !== EMERGENCY_FUND_ACCOUNT_ID;
+}
+
+function applySavingsAccountDeletions(goals: SavingsGoals, ids: unknown[]): SavingsGoals {
+  const deleted = new Set(ids.filter(isGoalAccountId));
+  if (!deleted.size) return goals;
+  return {
+    ...goals,
+    deletedAccountIds: [...deleted].sort(),
+    accounts: goals.accounts.filter(({ id }) => !deleted.has(id)),
+    transactions: goals.transactions.filter(({ accountId }) => !deleted.has(accountId)),
+  };
+}
+
+export function deleteSavingsAccount(goals: SavingsGoals, accountId: string): SavingsGoals {
+  if (!isGoalAccountId(accountId) || !goals.accounts.some(({ id }) => id === accountId)) return goals;
+  return applySavingsAccountDeletions(goals, [...(goals.deletedAccountIds ?? []), accountId]);
+}
 
 function parseSavingsPriority(value: unknown): number | undefined {
   if (value === "low") return 1;
@@ -253,14 +274,14 @@ export function normalizeSavingsGoals(raw: unknown): SavingsGoals {
       : [],
   };
   const { openingBalance, targetAmount, accountNumber } = emergencyFundAccount(goals);
-  return {
+  return applySavingsAccountDeletions({
     ...goals,
     accounts: [
       // Keep the reserved account in the existing array for older clients.
       { ...DEFAULT_EMERGENCY_FUND, openingBalance, targetAmount, accountNumber },
       ...goals.accounts.filter(({ id }) => id !== EMERGENCY_FUND_ACCOUNT_ID),
     ],
-  };
+  }, Array.isArray(data.deletedAccountIds) ? data.deletedAccountIds : []);
 }
 
 export function savingsAccountBalance(
@@ -487,7 +508,7 @@ export function mergeSavingsGoals(args: MergeArgs<SavingsGoals>): SavingsGoals {
       archived: field("archived"),
     };
   });
-  return {
+  return applySavingsAccountDeletions({
     retirementName: pickScalar(
       base?.retirementName,
       local.retirementName,
@@ -508,5 +529,9 @@ export function mergeSavingsGoals(args: MergeArgs<SavingsGoals>): SavingsGoals {
       newer,
     ),
     plans: mergeById(base?.plans, local.plans, remote.plans, newer),
-  };
+  }, [
+    ...(base?.deletedAccountIds ?? []),
+    ...(local.deletedAccountIds ?? []),
+    ...(remote.deletedAccountIds ?? []),
+  ]);
 }

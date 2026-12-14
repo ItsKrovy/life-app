@@ -104,6 +104,27 @@ test("page search ranks direct destinations and opens them from keyboard and tou
   await expect(page.getByRole("navigation", { name: "Хэрэгслүүд", exact: true }).getByRole("link", { name: "Халаагуур" })).toHaveAttribute("aria-current", "page");
 });
 
+test("retired Korean learning entry points are unavailable", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator('a[href^="/korean"]')).toHaveCount(0);
+  const search = page.getByRole("dialog", { name: "Хуудас хайх" });
+  await expect(async () => {
+    if (!await search.isVisible()) {
+      await page.getByRole("button", { name: "Хэсгүүдээс хайх" }).click();
+    }
+    await expect(search).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 10_000 });
+  await search.getByRole("combobox").fill("Солонгос");
+  await expect(search.getByRole("status")).toHaveText("Хуудас олдсонгүй.");
+
+  for (const path of ["/korean", "/korean/grades"]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { name: "Хуудас олдсонгүй" })).toBeVisible();
+  }
+  const result = await page.request.post("/api/korean/operation", { data: { action: "read" } });
+  expect(result.status()).toBe(404);
+});
+
 test("spending export downloads a backup and keeps feedback above mobile navigation", async ({ page }) => {
   const hydrationErrors: string[] = [];
   page.on("pageerror", error => hydrationErrors.push(error.message));

@@ -4,7 +4,7 @@
 
 The [integration checkpoint](security-v2-final-integration.md) records the latest signed-client and synthetic results. Follow the [personal release checklist](life-v3.0.0-release-plan.md) for v3.0.0. The enterprise release rehearsal below records deferred work.
 
-The historical evidence below predates the personal release decision and the completed Hyper-V pilot. Real Google and private sync acceptance on Android, a fresh verified recovery point, and the owner cutover approval remain open.
+The historical evidence below predates the personal release decision and the completed Hyper-V pilot. See the [Web README](../web/README.md) for the current feature inventory. Real Google and private sync acceptance on Android, a fresh verified recovery point, and the owner cutover approval remain open.
 
 ## Incident and backups
 
