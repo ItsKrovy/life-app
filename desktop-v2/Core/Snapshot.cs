@@ -46,7 +46,8 @@ public sealed record Transaction(string Id, string? Note, string? Category, stri
 public sealed record BankReceipt(string? Direction, decimal? Amount = null, decimal? Balance = null,
     string? Note = null, DateTimeOffset? OccurredAt = null);
 public sealed record BalanceComparison(decimal? CurrentBalance, string? Basis, string? CurrentObservedOn);
-public sealed record Bill(string Id, string Name, decimal Amount, string NextDue, string? Frequency);
+public sealed record Bill(string Id, string Name, decimal Amount, string NextDue, string? Frequency, BillDiscount? Discount = null);
+public sealed record BillDiscount(string? EndsOn);
 public sealed record HourlyBillForecast(string Id, string Name, decimal Amount, string Currency, string NextDue, DateTimeOffset EstimatedAt);
 public sealed record Bills(Bill[]? Items, string[]? UnavailableBillIds, BillEditing? Editing = null,
     HourlyBillForecast[]? HourlyForecasts = null);
