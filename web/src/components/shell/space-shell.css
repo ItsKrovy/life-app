@@ -97,7 +97,7 @@
 .v2-module-top > svg { margin-left: auto; color: var(--muted-foreground); }
 .v2-module-icon { display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--muted); }
 .v2-module-card > p { margin: 10px 0 24px; color: var(--muted-foreground); font-size: 13px; }
-.finance-overview { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; }
+.finance-overview { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; }
 .finance-overview .v2-widget { min-width: 0; padding: 8px 24px; }
 .finance-overview .v2-widget:first-child { padding-left: 0; }
 .finance-overview .v2-widget:last-child { padding-right: 0; }

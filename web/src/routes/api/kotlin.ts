@@ -28,6 +28,9 @@ import { handleSteamWishlistMobile, loadSteamWishlist } from "@/modules/spend/li
 import { canEditExpenseCategory, canEditTransactionCategory, handleExpenseCategory } from "@/modules/spend/lib/expense-category.server";
 import { handleExpenseCreate } from "@/modules/spend/lib/expense-create.server";
 import { loadSpendData } from "@/modules/spend/lib/spend-blob";
+import { lifetimeExpenses } from "@/modules/spend/lib/archive";
+import { canAllocateExpense, usedSavingsReceipts } from "@/modules/spend/lib/finance-allocation";
+import { handleFinanceAllocation } from "@/modules/spend/lib/finance-allocation.server";
 
 import { loadHeaterSchedule } from "@/modules/status/lib/blob";
 import { handleHeaterMobile } from "@/modules/status/lib/service.server";
@@ -102,9 +105,11 @@ async function snapshotResponse(request: Request) {
     const coordinatedEditing = coordinatorEnabled();
     const enableBillPayments = coordinatedEditing && snapshot.currency === "MNT";
     const linkable = new Set(enableBillPayments ? spend.expenses.filter(isBillLinkableExpense).map(row => row.id) : []);
+    const allocationRows = new Map(lifetimeExpenses(spend).map(row => [row.id, row]));
+    const usedReceipts = usedSavingsReceipts(spend);
     return json({
       ...snapshot,
-      capabilities: { expenseCreate: coordinatedEditing ? 1 : 0 },
+      capabilities: { expenseCreate: coordinatedEditing ? 1 : 0, financeAllocation: 1 },
       bills: snapshot.bills && { ...snapshot.bills,
         editing: coordinatedEditing ? billEditing(subscriptions, enableBillPayments) : undefined },
       spend: {
@@ -112,10 +117,17 @@ async function snapshotResponse(request: Request) {
         expenses: snapshot.spend.expenses.map(expense => ({
           ...expense, categoryEditable: coordinatedEditing && canEditExpenseCategory(expense),
         })),
-        transactions: snapshot.spend.transactions.map(row => ({
-          ...row, categoryEditable: coordinatedEditing && canEditTransactionCategory(row),
-          billLinkable: !row.bankOnly && row.bank?.direction !== "income" && linkable.has(row.id) ? true : undefined,
-        })),
+        transactions: snapshot.spend.transactions.map(row => {
+          const expense = !row.bankOnly && row.bank?.direction !== "income" ? allocationRows.get(row.id) : undefined;
+          return {
+            ...row, categoryEditable: coordinatedEditing && canEditTransactionCategory(row),
+            billLinkable: !!expense && linkable.has(row.id) ? true : undefined,
+            loanLinkable: !!expense && canAllocateExpense(expense, "loan", usedReceipts) ? true : undefined,
+            savingsLinkable: !!expense && !!savings && snapshot.currency === "MNT" && canAllocateExpense(expense, "savings", usedReceipts) ? true : undefined,
+            loanId: expense?.financeAllocation?.kind === "loan" ? expense.financeAllocation.targetId : undefined,
+            savingsAccountId: expense?.financeAllocation?.kind === "savings" ? expense.financeAllocation.targetId : undefined,
+          };
+        }),
       },
       heater,
       fasting,
@@ -164,6 +176,8 @@ export const Route = createFileRoute("/api/kotlin")({
           return handleExpenseCategory(request);
         if (new URL(request.url).searchParams.get("module") === "expense-create")
           return handleExpenseCreate(request);
+        if (new URL(request.url).searchParams.get("module") === "finance-allocation")
+          return handleFinanceAllocation(request);
         if (new URL(request.url).searchParams.get("module") === "bills")
           return handleBillsMobile(request);
         if (new URL(request.url).searchParams.get("module") === "expense-bill-payment")

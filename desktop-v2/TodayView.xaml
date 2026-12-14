@@ -4,6 +4,7 @@
              xmlns:local="clr-namespace:desktop_v2"
              xmlns:core="clr-namespace:Life.Core;assembly=Life.Core">
     <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="VisibleWhenTrue"/>
         <Style x:Key="Figure" TargetType="TextBlock">
             <Setter Property="FontSize" Value="26"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
@@ -62,6 +63,18 @@
                     </StackPanel>
                 </Border>
             </UniformGrid>
+            <Border Style="{StaticResource WorkspaceCard}" Margin="0,0,0,12"
+                    Visibility="{Binding HasOpenLoans, Converter={StaticResource VisibleWhenTrue}}">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="Зээл" Style="{StaticResource WorkspaceButton}"
+                            Command="{x:Static local:WorkspaceCommands.Navigate}" CommandParameter="{x:Static core:WorkspacePage.Loans}" Margin="8,0,0,0"/>
+                    <StackPanel>
+                        <TextBlock Text="{Binding TotalLoanBalance}" Style="{StaticResource WorkspaceSection}" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding LoanHeadline}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding LoanBudget}" Style="{StaticResource WorkspaceMetadata}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="3*"/>

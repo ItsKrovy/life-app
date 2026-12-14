@@ -13,6 +13,7 @@ test("a temporary bill discount saves, reloads, expires on the next cycle, and s
   let cloud = normalizeSubscriptionsData({ updatedAt: "2026-11-09T00:00:00Z", bills: [{
     id: "internet", name: "Internet", amount: 50000, currency: "MNT", category: "Internet & phone",
     frequency: "monthly", nextDue: "2026-11-09", anchorDay: 9, paused: false, autopay: false, notes: "",
+    serviceWindow: { kind: "previous-calendar" },
   }] });
   await context.route("**/_serverFn/**", async route => {
     const url = new URL(route.request().url());
@@ -47,6 +48,12 @@ test("a temporary bill discount saves, reloads, expires on the next cycle, and s
   await page.clock.install({ time: new Date("2026-11-09T04:00:00Z") });
   await page.goto("/subscriptions");
   await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+  await expect(page.getByRole("heading", { name: "Таны төлбөрүүд" })).toBeVisible();
+  await expect(page.getByText("10 хоногийн доторх төлбөрүүд", { exact: true })).toBeVisible();
+  await expect(page.getByText("Сарын нийт төлбөр", { exact: true })).toBeVisible();
+  await expect(page.getByText("Жилд 600,000₮", { exact: true })).toBeVisible();
+  const billCard = page.locator("article").filter({ hasText: "Internet" });
+  await expect(billCard.getByText("26/10/01 - 26/10/31", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Засах Internet", exact: true }).click();
   let dialog = page.getByRole("dialog");
   await dialog.getByRole("switch", { name: "Түр зуурын хөнгөлөлт" }).click();
@@ -60,7 +67,7 @@ test("a temporary bill discount saves, reloads, expires on the next cycle, and s
   await dialog.getByRole("button", { name: "Төлбөр хадгалах", exact: true }).click();
   await page.clock.runFor(1500);
   await expect.poll(() => cloud.bills[0].discount).toEqual({ percent: 30, startsOn: "2026-11-09", endsOn: "2026-12-09" });
-  await expect(page.locator("article").filter({ hasText: "Internet" })).toContainText("30% хямд");
+  await expect(billCard).toContainText("30% хямдралтай · үндсэн үнэ = 50,000MNT");
   await page.reload();
   await page.getByRole("button", { name: "Засах Internet", exact: true }).click();
   dialog = page.getByRole("dialog");
@@ -77,7 +84,8 @@ test("a temporary bill discount saves, reloads, expires on the next cycle, and s
   await expect.poll(() => cloud.bills[0].nextDue).toBe("2026-12-09");
   expect(cloud.bills[0].amount).toBe(50000);
   expect(cloud.payments[0].amount).toBe(35000);
-  await expect(page.locator("article").filter({ hasText: "Internet" })).toContainText("Хямдрал 12 сарын 9 нд дууссан · үндсэн үнийг сэргээгдсэн");
+  await expect(billCard).toContainText("Хямдрал 12 сарын 9 нд дууссан · үндсэн үнэ сэргээгдсэн");
+  await expect(billCard).toContainText("Эцсийн хугацаа 30 хоногийн дараа · 12 сарын 9 -нд");
   const actions = page.getByRole("button", { name: "Төлбөрийн үйлдлүүд · Internet", exact: true });
   await actions.click();
   await page.getByRole("menuitem", { name: "Үлдэгдлээс төлөх", exact: true }).click();

@@ -70,7 +70,7 @@ test("prepaid and postpaid clamp leap-day anniversaries", () => {
   assert.equal(shiftMonth("2024-02-29", 1, 31), "2024-03-31");
 });
 
-test("period copy keeps one year when the window stays inside it", () => {
-  assert.equal(formatPeriod("2026-09-01", "2026-09-30"), "2026 оны 9-р сарын 1 – 9-р сарын 30");
-  assert.equal(formatPeriod("2025-12-15", "2026-01-14"), "2025 оны 12-р сарын 15 – 2026 оны 1-р сарын 14");
+test("period copy uses short calendar dates on both sides of the range", () => {
+  assert.equal(formatPeriod("2026-09-01", "2026-09-30"), "26/09/01 - 26/09/30");
+  assert.equal(formatPeriod("2026-12-30", "2027-01-06"), "26/12/30 - 27/01/06");
 });

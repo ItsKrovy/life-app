@@ -40,10 +40,12 @@ Use `createModuleStore` from `src/lib/module-store.ts`. Every module owns one JS
 
 ## Talking to savings
 
-Spend and savings stay separate. Cycle savings and legacy self-tax rows in Spend do
-**not** bump the compound planner — deposits are logged by hand in Savings.
+Spend and Savings keep separate documents. Cycle reserves and legacy self-tax
+rows never create deposits automatically. The explicit expense allocation action
+uses `finance-allocation.server.ts` and the Savings ledger writer. Recovery uses
+the coordinator receipt and the original operation ID.
 
-If another module should add money to savings, call:
+For existing browser-only reminder and transfer interactions, use the public Savings bridge:
 
 ```ts
 import {

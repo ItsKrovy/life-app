@@ -10,6 +10,9 @@ import life.android.data.GoalSavingsAccount
 import life.android.data.GoalSavingsPlan
 import life.android.data.GoalSavingsSnapshot
 import life.android.data.CategoryInfo
+import life.android.data.Loan
+import life.android.data.LoanPayment
+import life.android.data.LoansSnapshot
 import life.android.data.MobileSnapshot
 import life.android.data.RealtimeConfig
 import life.android.data.SavingsSnapshot
@@ -22,6 +25,24 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SnapshotMergeTest {
+    @Test
+    fun compactEventsPreserveLoansAndFullRefreshOwnsRepaymentHistory() {
+        val loan = Loan("fixture-loan", 100.5, "2026-12-17", createdAt = "2026-12-15T00:00:00Z")
+        val loans = LoansSnapshot(all = listOf(loan), pending = listOf(loan))
+        val start = snap("2026-12-15T01:00:00Z", emptyList())
+        val previous = start.copy(spend = start.spend.copy(loans = loans))
+        val event = snap("2026-12-15T01:02:00Z", listOf(expense("new")))
+        val paid = loan.copy(paidAt = "2026-12-15T01:01:00Z",
+            payments = listOf(LoanPayment("fixture-payment", 100.5, "2026-12-15", expenseId = "debit")))
+        val full = snap("2026-12-15T01:01:00Z", emptyList())
+        val merged = SnapshotMerge.mergeRealtime(previous, event)
+        assertEquals(loans, merged.spend.loans)
+        val freshLoans = LoansSnapshot(all = listOf(paid))
+        val refreshed = SnapshotMerge.mergeFullGet(merged, full.copy(spend = full.spend.copy(loans = freshLoans)))
+        assertEquals(freshLoans, refreshed.spend.loans)
+        assertEquals("new", refreshed.spend.expenses.single().id)
+    }
+
     @Test
     fun compactEventsPreserveSavedGoalsAndAnOverlappingFullGetCanClearTheOldPlan() {
         val account = GoalSavingsAccount("gpu", "GPU", 100_000.0, 900_000.0)

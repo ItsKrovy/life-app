@@ -57,7 +57,7 @@
                 </StackPanel>
                 <Label Content="Банкны SMS-ийн _гүйлгээний утга (заавал биш)" Target="{Binding ElementName=Remarks}" Margin="0,8,0,0"/>
                 <TextBox x:Name="Remarks" MaxLength="1000" Padding="6,4"/>
-                <Label Content="_Тэмдэглэл (заавал биш)" Target="{Binding ElementName=Notes}" Margin="0,8,0,0"/>
+                <Label Content="_Санамж бичиг (заавал биш)" Target="{Binding ElementName=Notes}" Margin="0,8,0,0"/>
                 <TextBox x:Name="Notes" MaxLength="1000" MinHeight="60" MaxHeight="100" Padding="6,4"
                          AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
             </StackPanel>

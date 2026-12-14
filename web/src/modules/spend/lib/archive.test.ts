@@ -216,7 +216,7 @@ const checks = [
     next.revenue.entries.length === 1 &&
       latestRevenue(next.revenue)?.amount === 2_400_000,
   ],
-  ["pending loans deleted", next.loans.every((l) => l.id !== "loan-pending")],
+  ["pending loans carry into the new cycle", next.loans.some((l) => l.id === "loan-pending")],
   ["paid loans kept", next.loans.some((l) => l.id === "loan-paid")],
   [
     "wishlist items kept",

@@ -54,6 +54,7 @@ fun HomeScreen(
     onRefresh: () -> Unit,
     onOpenSpend: () -> Unit,
     onOpenSavings: () -> Unit,
+    onOpenLoans: () -> Unit,
     onOpenActivity: () -> Unit,
 ) {
     val colors = lifeColors
@@ -141,12 +142,17 @@ fun HomeScreen(
 
             val loanAdvice = spend.loans.advice.firstOrNull()
             if (loanAdvice != null) {
-                LifeCard(tone = Copy.loanTone(loanAdvice.tone)) {
+                LifeCard(tone = Copy.loanTone(loanAdvice.tone), onClick = onOpenLoans) {
                     Eyebrow("Зээл")
                     Spacer(Modifier.height(6.dp))
                     Text(Copy.loanTitle(loanAdvice), color = colors.text, fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
                     Spacer(Modifier.height(4.dp))
-                    Muted(Copy.loanTip(loanAdvice, currency))
+                    val overview = spend.loans.overview
+                    Muted(overview?.let { "Нийт үлдэгдэл ${Money.format(it.outstanding, currency)}" }
+                        ?: Copy.loanTip(loanAdvice, currency))
+                    overview?.remainingAfterLoans?.let { remaining ->
+                        Muted("Мөчлөгийн зээлд нөөцөлсний дараа ${Money.format(remaining, currency)}")
+                    }
                 }
             } else if (!spend.wishes.paused) {
                 val wish = spend.wishes.next

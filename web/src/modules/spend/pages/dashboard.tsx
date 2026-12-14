@@ -32,7 +32,7 @@ import { ForeseeSlider } from "../components/ForeseeSlider";
 import { FinanceOverviewLink } from "@/modules/ai/finance-overview-link";
 import { AddExpenseDialog } from "../components/AddExpenseDialog";
 import { pauseSavingsBillAdvice, pendingPauseSavings } from "../lib/pause-savings";
-import { LoanCard } from "../components/LoanCard";
+import { LoanOverview } from "@/modules/loans/overview";
 import { OverviewCard, type OverviewMetric } from "../components/OverviewCard";
 import { PaceBanner } from "../components/PaceBanner";
 import { RefreshBalanceButton } from "../components/RefreshBalanceButton";
@@ -46,7 +46,7 @@ import {
   useRestoreSpendWindow,
   useWishes,
 } from "../hooks/useFinance";
-import { activeLoans, soonestLoan } from "../lib/loans";
+import { activeLoans, loanCycle, loanRemaining, soonestLoan } from "../lib/loans";
 import {
   activeWishes,
   adviseWish,
@@ -309,7 +309,7 @@ export function DashboardPage() {
   if (nextLoan) {
     metrics.push({
       label: "Дараагийн зээлийн төлбөр",
-      value: formatShortAmount(nextLoan.amount),
+      value: formatShortAmount(loanRemaining(nextLoan)),
       detail: `Төлөх хугацаа ${format(new Date(`${nextLoan.dueDate}T12:00:00`), "M-'р' 'сарын' d")}.`,
       icon: Landmark,
       tone: "warn",
@@ -494,19 +494,8 @@ export function DashboardPage() {
         <DataBoundary source={subscriptionsStore} label="Төлбөр тавих…" compact>
           {estimatesLoading ? <DataLoading label="Төлбөрийн тооцоо…" compact /> : <BillSpendCard advice={bills} />}
         </DataBoundary>
-        <LoanCard
-          loans={pendingLoans}
-          currency={currency}
-          now={viewDate}
-          dailyPace={
-            survival.status === "active" && displaySurvival > 0
-              ? displaySurvival
-              : hasHardLimit
-                ? dailyLimit
-                : undefined
-          }
-          leftover={afterBills ?? undefined}
-        />
+        {pendingLoans.length > 0 && <LoanOverview loans={allLoans} currency={currency} now={viewDate}
+          cycle={loanCycle(survival, pauseSaving)} />}
         {pendingLoans.length === 0 && pendingWishes.length > 0 && (
           <WishCard
             wishes={pendingWishes}

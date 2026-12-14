@@ -62,11 +62,12 @@ test("link electricity SMS and preserve an arriving balance when saving an open 
   await page.getByLabel("Цахилгаан эрчим хүчний дансны код (зөвчтэй)").fill("2162264");
   await page.getByRole("button", { name: "Төлбөр хадгалах", exact: true }).click();
   await expect.poll(cloud.writes).toBe(1);
-  await expect(page.getByText("Үүлд хадгалагдсан өөрчлөлтүүд", { exact: true })).toBeVisible();
+  await expect(page.getByText("Үүлд хадгалагдсан өөрчлөлтүүд", { exact: true })).toHaveCount(0);
   await expect(page.getByText("Awaiting electricity bill · using estimated amount", { exact: true })).toBeVisible();
   expect(cloud.read().bills[0].electricityAccountCode).toBe("2162264");
   await page.getByRole("button", { name: "Засах Electricity", exact: true }).click();
-  await page.locator("textarea").and(page.getByLabel("Санамж бичиг (зөвчлөх боломжгүй)", { exact: true })).fill("Edited while SMS arrives");
+  await expect(page.getByLabel("Банкны SMS-ийн гүйлгээний утга (заавал биш)", { exact: true })).toBeVisible();
+  await page.getByLabel("Санамж бичиг (заавал биш)", { exact: true }).fill("Edited while SMS arrives");
   const receivedAt = new Date("2026-10-17T02:00:00Z");
   cloud.update(applyElectricityBalance(cloud.read(), { accountCode: "2162264", balance: 6932 }, receivedAt, receivedAt).data);
   await page.evaluate(async (path) => {
@@ -104,6 +105,7 @@ test("the hourly bill row keeps essential editing in the editor and can pause an
   const essential = editor.getByRole("checkbox", { name: /Зайлшгүй төлбөр/ });
   const save = editor.getByRole("button", { name: "Төлбөр хадгалах", exact: true });
   await edit.tap();
+  await expect(editor.getByText(/Дараагийн төлбөрийн хугацаа ·/)).toBeVisible();
   await expect(essential).not.toBeChecked();
   await essential.check();
   await save.click();

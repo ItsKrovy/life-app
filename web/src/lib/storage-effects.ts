@@ -6,6 +6,7 @@ import { spendDataFromDocument } from "@/modules/spend/lib/spend-blob";
 import { diffActionLogs } from "@/modules/spend/lib/action-log";
 import { appendActionLogs } from "@/modules/spend/lib/action-log-blob";
 import { finishExpenseBillPayment } from "@/modules/subscriptions/lib/expense-payment.server";
+import { finishFinanceDeposit } from "@/modules/spend/lib/finance-allocation.server";
 import { trackingChangeFromSnapshot } from "@/lib/quick-command/tracking.server";
 import { deliverTrackingReminder, publishTrackingChange } from "@/modules/life-inbox/lib/tracking.server";
 
@@ -24,6 +25,7 @@ export async function deliverStorageEffects(snapshot: Snapshot, previous: Snapsh
   if (trackingChange) await publishTrackingChange(trackingChange);
   await deliverTrackingReminder(snapshot);
   if (!await finishExpenseBillPayment(snapshot)) return;
+  if (!await finishFinanceDeposit(snapshot)) return;
   const before = spendDataFromDocument(previous?.payload);
   const after = spendDataFromDocument(snapshot.payload);
   const entries = diffActionLogs(before, after, {

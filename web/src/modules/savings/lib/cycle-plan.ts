@@ -16,7 +16,7 @@ import {
 } from "@/modules/spend/lib/revenue";
 import { paydayKeep } from "@/modules/spend/lib/savings";
 import { limitExpenses } from "@/modules/spend/lib/stats";
-import { activeLoans, sortByDueDate } from "@/modules/spend/lib/loans";
+import { activeLoans, loanRemaining, sortByDueDate } from "@/modules/spend/lib/loans";
 import {
   billAmount,
   projectedOccurrences,
@@ -107,7 +107,7 @@ export function savingsCycle(
       lastPaidMnt: recentPayment?.amount ?? null,
     };
   });
-  const loans = sortByDueDate(activeLoans(spend.loans)).map(({ amount, dueDate }) => ({ amount, dueDate }));
+  const loans = sortByDueDate(activeLoans(spend.loans)).map(loan => ({ amount: loanRemaining(loan), dueDate: loan.dueDate }));
   const loanCommitments = loans.reduce(
     (sum, loan) => loan.dueDate <= cycle.endDate ? sum + loan.amount : sum, 0,
   );

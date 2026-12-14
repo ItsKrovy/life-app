@@ -41,9 +41,10 @@ export function spendingExpenses(expenses: Expense[]): Expense[] {
 
 /** Original cash debits remain until the bank reports the returned money. */
 function cashExpenses(expenses: Expense[]): Expense[] {
-  return expenses.filter((e) => {
-    if (isRecoveryIncome(e) || isSavingsExpense(e) || isSelfTaxExpense(e) || isLoanPaymentExpense(e)) return false
-    return true
+  return expenses.flatMap((e) => {
+    const counted = e.financeAllocation?.countedCashAmount
+    if (typeof counted === 'number' && Number.isFinite(counted) && counted > 0) return [{ ...e, amount: counted }]
+    return isRecoveryIncome(e) || isSavingsExpense(e) || isSelfTaxExpense(e) || isLoanPaymentExpense(e) ? [] : [e]
   })
 }
 

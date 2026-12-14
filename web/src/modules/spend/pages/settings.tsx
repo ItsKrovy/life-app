@@ -11,7 +11,6 @@ import { toast } from 'sonner'
 import { downloadBlob } from '@/lib/download'
 import { useEstimates } from '@/modules/subscriptions/lib/use-estimates'
 import { subscriptionsStore } from '@/modules/subscriptions/lib/store'
-import { LoanManager } from '../components/LoanManager'
 import { CategorySettings } from '../components/CategorySettings'
 import { RefreshBalanceButton } from '../components/RefreshBalanceButton'
 import { DailyDefaultForm, RevenueForm } from '../components/RevenueForm'
@@ -20,13 +19,11 @@ import {
   useAppData,
   useClearAllData,
   useCloudSync,
-  useLoans,
   useSetBudget,
   useSetPaydayKeep,
   useSyncState,
   useUpdateSettings,
 } from '../hooks/useFinance'
-import { activeLoans } from '../lib/loans'
 import { exportData, importData } from '../lib/storage'
 import { formatMoney } from '../lib/format'
 import { survivalWithBillHold } from '../lib/bill-hold'
@@ -39,7 +36,6 @@ const CURRENCIES = ['MNT', 'USD', 'EUR', 'GBP', 'CAD', 'AUD', 'JPY', 'INR', 'CHF
 export function SettingsPage() {
   const { data } = useAppData()
   const { budget, settings, revenue: revenueConfig } = data
-  const { data: loans = [] } = useLoans()
   const setBudget = useSetBudget()
   const setPaydayKeep = useSetPaydayKeep()
   const updateSettings = useUpdateSettings()
@@ -149,7 +145,6 @@ export function SettingsPage() {
   const currentDaily = budget?.dailyLimit ?? 0
   const currentCurrency = settings?.currency ?? DEFAULT_CURRENCY
   const latest = revenueConfig ? latestRevenue(revenueConfig) : null
-  const pendingLoans = activeLoans(loans)
   const rawSubscriptions = useSyncExternalStore(
     subscriptionsStore.subscribe,
     subscriptionsStore.get,
@@ -358,21 +353,6 @@ export function SettingsPage() {
             SMS-ээр автоматаар үүссэн мөчлөгт зарлагын бүртгэл анх унтраалттай байна. Шинэ зарлага нэмэхийн тулд бүртгэлийг асаана уу. Банкны орлого, зарлага гүйлгээнд харагдаж, үлдэгдлийг шинэчилнэ. Өдрийн хязгаар хэвээр байх бөгөөд хэтэрвэл хэдэн хоног зарлагагүй байхыг тооцож харуулна. Өнөөдөр хэсгийн «Үлдэгдлээс дахин тооцох» үйлдэл өнөөдрөөс шинэ тооцоо эхлүүлж, үлдэгдлээр өдрийн шинэ хязгаар тогтооно.
           </p>
           <SpendToggles />
-        </section>
-
-        <section className="card">
-          <h2>Зээл</h2>
-          {pendingLoans.length > 0 && (
-            <p className="muted settings-desc">
-              {pendingLoans.length} хүлээлттэй байна
-            </p>
-          )}
-          <LoanManager
-            loans={loans}
-            currency={currentCurrency}
-            dailyPace={currentDaily > 0 ? currentDaily : undefined}
-            onMessage={setMessage}
-          />
         </section>
 
         {survival.setupMode !== 'balance' && <section className="card">

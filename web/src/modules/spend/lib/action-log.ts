@@ -238,7 +238,7 @@ function archiveAmounts(archive: CycleArchive): {
 }
 
 function loanSig(loan: Loan): string {
-  return [Math.round(loan.amount), loan.dueDate, loan.note, loan.paidAt ?? ""].join(
+  return [loan.amount, loan.dueDate, loan.note, loan.reminderDays ?? "", loan.paidAt ?? ""].join(
     "|",
   );
 }
@@ -764,7 +764,7 @@ export function diffActionLogs(
           type: "loan_added",
           source,
           cycleId: nextCycleId,
-          title: "Зээлийн сануулга нэмсэн",
+          title: "Зээл нэмсэн",
           detail: loan.note.trim() || `Төлөх хугацаа ${formatDay(loan.dueDate)}`,
           amounts: { amount: loan.amount },
           meta: { loanId: loan.id, dueDate: loan.dueDate },
@@ -773,6 +773,18 @@ export function diffActionLogs(
       continue;
     }
     const before = prevLoans.get(loan.id)!;
+    const beforePaymentIds = new Set((before.payments ?? []).map(payment => payment.id));
+    for (const payment of loan.payments ?? []) {
+      if (beforePaymentIds.has(payment.id)) continue;
+      logs.push(entry({
+        id: `loan-installment:${payment.id}`,
+        at, source, cycleId: nextCycleId, type: "loan_paid",
+        title: "Зээлийн төлөлт бүртгэсэн",
+        detail: loan.note.trim() || undefined,
+        amounts: { amount: payment.amount },
+        meta: { loanId: loan.id, date: payment.date, ...(payment.expenseId ? { expenseId: payment.expenseId } : {}) },
+      }));
+    }
     if (!isLoanPaid(before) && isLoanPaid(loan)) {
       logs.push(
         entry({
@@ -781,7 +793,7 @@ export function diffActionLogs(
           type: "loan_paid",
           source,
           cycleId: nextCycleId,
-          title: "Зээлийг төлсөн гэж тэмдэглэсэн",
+          title: "Зээлийг төлж дууссан",
           detail: loan.note.trim() || undefined,
           amounts: { amount: loan.amount },
           meta: { loanId: loan.id },
@@ -795,7 +807,7 @@ export function diffActionLogs(
           type: "loan_added",
           source,
           cycleId: nextCycleId,
-          title: "Зээлийн сануулга шинэчлэгдсэн",
+          title: "Зээлийн мэдээлэл шинэчлэгдсэн",
           detail: loan.note.trim() || undefined,
           amounts: { amount: loan.amount },
           meta: { loanId: loan.id, dueDate: loan.dueDate },
@@ -814,7 +826,7 @@ export function diffActionLogs(
           type: "loan_deleted",
           source,
           cycleId: nextCycleId,
-          title: "Зээлийн сануулга устгагдсан",
+          title: "Зээл устгасан",
           detail: loan.note.trim() || undefined,
           amounts: { amount: loan.amount },
           meta: { loanId: loan.id },

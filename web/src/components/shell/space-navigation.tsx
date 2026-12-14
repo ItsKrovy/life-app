@@ -1,5 +1,5 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Home, Inbox, Wallet, PiggyBank, ReceiptText, NotebookPen, Clapperboard, Timer, CloudSun, Gamepad2, Settings, Sparkles, Zap, type LucideIcon } from "lucide-react";
+import { Home, Inbox, Wallet, PiggyBank, Landmark, ReceiptText, NotebookPen, Clapperboard, Timer, CloudSun, Gamepad2, Settings, Sparkles, Zap, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export const spaceGroupLabels = { finance: "Санхүү", personal: "Хувийн", utilities: "Хэрэгслүүд" } as const;
@@ -8,6 +8,7 @@ export type SpaceGroup = keyof typeof spaceGroupLabels;
 export const spaceDestinations: { id: string; title: string; description: string; group: SpaceGroup; icon: LucideIcon }[] = [
   { id: "finance", title: "Зарлага", description: "Төсөв, гүйлгээ, дүн шинжилгээ", group: "finance", icon: Wallet },
   { id: "savings", title: "Хадгаламж", description: "Хадгаламж, хүү, хуримтлалын зорилго", group: "finance", icon: PiggyBank },
+  { id: "loans", title: "Зээл", description: "Үлдэгдэл, төлөх хугацаа, төлөлтийн түүх", group: "finance", icon: Landmark },
   { id: "subscriptions", title: "Төлбөрүүд", description: "Захиалга, удахгүй төлөх төлбөр", group: "finance", icon: ReceiptText },
   { id: "notes", title: "Тэмдэглэл", description: "Хувийн тэмдэглэл, хийх ажлын жагсаалт", group: "personal", icon: NotebookPen },
   { id: "movies", title: "Үзэх жагсаалт", description: "Үзэх кино, цувралын жагсаалт", group: "personal", icon: Clapperboard },

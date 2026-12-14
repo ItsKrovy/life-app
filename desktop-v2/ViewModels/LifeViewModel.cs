@@ -215,11 +215,10 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
             var upcoming = (snapshot?.Items ?? []).Where(row => row is not null);
             var cycleEnd = BillCycleEnd;
             var hourly = (snapshot?.HourlyForecasts ?? []).Where(row => row is not null).Select(row =>
-                new BillRow(row.Name, $"Hourly · Нөхөлтийн тооцоо {TimeZoneDate(row.EstimatedAt)}",
+                new BillRow(row.Name, $"Hourly · Дараагийн төлбөрийн хугацаа · {TimeZoneDate(row.EstimatedAt)}",
                     FormatMoney(row.Amount, row.Currency), row.NextDue, cycleEnd));
             if (BillEditor is not { } editor)
-                return upcoming.Select(row => new BillRow(row.Name, BillFrequency(row.Frequency), Money(row.Amount),
-                        row.NextDue, cycleEnd, Today: billDate, Discount: row.Discount))
+                return upcoming.Select(row => new BillRow(row.Name, BillFrequency(row.Frequency), Money(row.Amount), row.NextDue, cycleEnd, Schedule: row, Today: billDate))
                     .Concat(hourly).OrderBy(row => row.Date, StringComparer.Ordinal)
                     .ToArray();
 
@@ -231,7 +230,7 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
                 var amount = scheduled is not null ? SavingsMoney(scheduled.Amount) : FormatMoney(fields.Amount, fields.Currency);
                 return new BillRow(fields.Name, BillFrequency(fields.Frequency), amount,
                     bill.PaymentDue ?? scheduled?.NextDue ?? fields.NextDue.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-                    cycleEnd, bill, billDate, scheduled?.Discount);
+                    cycleEnd, bill, Schedule: scheduled, Today: billDate);
             }).Concat(hourly).OrderBy(row => row.Date, StringComparer.Ordinal).ToArray();
         }
     }
@@ -694,6 +693,7 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
         remote?.Tick(resumed);
         session?.Tick(now, resumed, preferences.FastingAlerts);
         RefreshClock(now);
+        RefreshLoanCalendar(now);
         if (nextSteamPriceChange is { } expires && expires <= now)
             UpdateSteamGames(now);
     }
@@ -726,6 +726,8 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
         UpdateSteamGames(DateTimeOffset.UtcNow);
         foreach (var name in new[] { nameof(IsConnected), nameof(SyncStatus), nameof(SyncError), nameof(CacheError), nameof(CalendarDate),
                      nameof(LastSync), nameof(LiveStatus), nameof(Spending), nameof(Recent), nameof(SavingsAccounts), nameof(HasSavings),
+                     nameof(Loans), nameof(LoanMetrics), nameof(LoanHeadline), nameof(CanManageLoans), nameof(HasOpenLoans),
+                     nameof(LoanBudget), nameof(TotalLoanBalance),
                      nameof(BalanceObserved), nameof(TodayTotal), nameof(DailySurvival), nameof(CycleDaysLeft), nameof(NextBills), nameof(RecentActivity),
                      nameof(ExpenseCaptureStatus), nameof(ExpenseCaptureLabel), nameof(CanOpenExpenseCapture), nameof(LedgerCacheNotice),
                      nameof(BillSections), nameof(BillCycleSummary), nameof(CanAddBill), nameof(Balance), nameof(BalanceTitle), nameof(SavingsBalance), nameof(SavingsDailyInterest),
@@ -762,12 +764,17 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
                     ? day.ToString("yyyy.MM.dd") : transaction.Date ?? "";
                 var direction = isCredit ? "+" : "−";
                 var billName = transaction.BillId is { } billId ? billNames[billId].FirstOrDefault()?.Fields.Name : null;
-                var linkedBill = billName is not null ? $"Төлбөр · {billName}" : transaction.BillId is null ? "" : "Төлбөртэй холбосон";
+                var linkedBill = transaction.LoanId is { } loanId
+                    ? $"Зээлийн төлөлт · {Loans.FirstOrDefault(item => item.Loan.Id == loanId)?.Title ?? "Зээл"}"
+                    : transaction.SavingsAccountId is { } accountId
+                        ? $"Хадгаламжийн орлого · {SavingsAccounts.FirstOrDefault(item => item.Account.Id == accountId)?.Account.Name ?? "Хадгаламж"}"
+                        : billName is not null ? $"Төлбөр · {billName}" : transaction.BillId is null ? "" : "Төлбөртэй холбосон";
                 var linkable = transaction is { BillLinkable: true, BankOnly: false, BillId: null, Date: not null } && !isCredit;
                 var receipt = transaction.Bank is { } bank ? new ReceiptDetail(Money(bank.Amount), Money(bank.Balance),
                     bank.OccurredAt is { } time ? TimeZoneDate(time) : date, bank.Note ?? "") : null;
                 row.Apply(expense, categories, date, $"{direction}{Money(Math.Abs(transaction.Amount))}", bankDetail,
-                    linkable ? transaction : null, linkedBill, receipt);
+                    linkable ? transaction : null, linkedBill, receipt,
+                    transaction.LoanLinkable || transaction.SavingsLinkable ? transaction : null);
                 next.Add(row);
             }
             var visible = next.ToHashSet();
@@ -963,7 +970,7 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
 
     internal static string SavingsMoney(decimal? value) => FormatMoney(value, "MNT");
 
-    private static string FormatMoney(decimal? value, string currency) => value is { } amount
+    internal static string FormatMoney(decimal? value, string currency) => value is { } amount
         ? $"{amount:#,##0.##} {(currency == "MNT" ? "₮" : currency)}" : "—";
 
     private string CategoryName(string? category) =>

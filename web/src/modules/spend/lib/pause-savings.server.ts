@@ -60,7 +60,7 @@ export function matchingPauseReceipts(data: AppData, hold: PauseSavingsHold, tod
       || Date.parse(row.occurredAt) < Date.parse(hold.createdAt) || used.has(row.id)
       || !isOwnAccountTransfer(row.note) && !isSavingsTransferRemarks(row.note)) return false;
     const expense = expensesBySms.get(row.id);
-    return !expense || (isSavingsExpense(expense) && !expense.revenueEntryId && !expense.id.startsWith("pause-saving-"));
+    return !expense || (isSavingsExpense(expense) && !expense.financeAllocation && !expense.revenueEntryId && !expense.id.startsWith("pause-saving-"));
   });
 }
 

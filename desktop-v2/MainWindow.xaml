@@ -193,6 +193,8 @@
                                 Visibility="{Binding CanRetry, Converter={StaticResource VisibleWhenTrue}}"/>
                         <Button Content="Төлбөртэй холбох" Click="LinkExpenseToBill" Margin="0,4,0,0" Padding="10,4"
                                 Visibility="{Binding ShowLinkBill, Converter={StaticResource VisibleWhenTrue}}"/>
+                        <Button Content="Хадгаламж эсвэл зээлд бүртгэх" Click="AllocateExpense" Margin="0,4,0,0" Padding="10,4"
+                                Visibility="{Binding ShowAllocation, Converter={StaticResource VisibleWhenTrue}}"/>
                     </StackPanel>
                     <TextBlock Grid.Column="3" Text="{Binding Amount}" TextAlignment="Right" Margin="8,0,0,0"
                                TextWrapping="Wrap" VerticalAlignment="Center" FontSize="15" FontWeight="SemiBold"/>
@@ -316,6 +318,18 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
+                        <Border Style="{StaticResource Card}" Margin="0,0,0,10"
+                                Visibility="{Binding HasOpenLoans, Converter={StaticResource VisibleWhenTrue}}">
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Content="Зээл" Style="{StaticResource WorkspaceButton}"
+                                        Command="{x:Static local:WorkspaceCommands.Navigate}" CommandParameter="{x:Static core:WorkspacePage.Loans}" Margin="8,0,0,0"/>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding TotalLoanBalance}" Style="{StaticResource SectionTitle}" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding LoanHeadline}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding LoanBudget}" Style="{StaticResource WorkspaceMetadata}" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
                                 <TextBlock Text="Цахилгаан халаагуур"/>
@@ -431,6 +445,64 @@
                     </Border>
                 </DockPanel>
             </ContentControl>
+            <ContentControl x:Name="LoansPage">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="24,20,24,24">
+                        <TextBlock Text="Зээл" Style="{StaticResource WorkspaceTitle}"/>
+                        <WrapPanel Margin="0,10,0,12" IsEnabled="{Binding CanManageLoans}">
+                            <Button Content="_Зээл нэмэх" Tag="save-loan" Click="OpenLoanAction" Style="{StaticResource WorkspacePrimary}" Margin="0,0,8,0"/>
+                            <Button Content="_AI зөвлөмж" Tag="suggest-loans" Click="OpenLoanAction" Style="{StaticResource WorkspaceButton}"/>
+                        </WrapPanel>
+                        <ItemsControl ItemsSource="{Binding LoanMetrics}">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource WorkspaceCard}" Margin="0,0,8,8">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Label}" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{Binding Value}" Style="{StaticResource SectionTitle}" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="{Binding LoanBudget}" TextWrapping="Wrap" Style="{StaticResource WorkspaceMetadata}"/>
+                        <ItemsControl x:Name="LoanCards" ItemsSource="{Binding Loans}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource WorkspaceCard}" Margin="0,8,0,0">
+                                        <StackPanel>
+                                            <DockPanel>
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding Balance}" FontSize="18" FontWeight="SemiBold" Margin="10,0,0,0"/>
+                                                <TextBlock Text="{Binding Title}" Style="{StaticResource WorkspaceSection}" TextWrapping="Wrap"/>
+                                            </DockPanel>
+                                            <TextBlock Text="{Binding Status}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                            <TextBlock Text="{Binding Detail}" Style="{StaticResource WorkspaceMetadata}" TextWrapping="Wrap"/>
+                                            <WrapPanel Margin="0,10,0,0" IsEnabled="{Binding DataContext.CanManageLoans, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                       Visibility="{Binding IsOpen, Converter={StaticResource VisibleWhenTrue}}">
+                                                <Button Content="Төлөлт бүртгэх" Tag="pay-loan" Click="OpenLoanAction" Style="{StaticResource WorkspaceButton}" Margin="0,0,8,6"/>
+                                                <Button Content="Засах" Tag="save-loan" Click="OpenLoanAction" Style="{StaticResource WorkspaceButton}" Margin="0,0,8,6"/>
+                                                <Button Content="Устгах" Tag="delete-loan" Click="OpenLoanAction" Style="{StaticResource WorkspaceButton}" Margin="0,0,8,6"
+                                                        Visibility="{Binding CanDelete, Converter={StaticResource VisibleWhenTrue}}"/>
+                                            </WrapPanel>
+                                            <Expander Header="Төлөлтийн түүх" Margin="0,8,0,0" Visibility="{Binding HasPayments, Converter={StaticResource VisibleWhenTrue}}">
+                                                <TextBlock Text="{Binding PaymentHistory}" TextWrapping="Wrap" Margin="4"/>
+                                            </Expander>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="{Binding LoanHeadline}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource EmptyTable}">
+                                    <Style.Triggers><DataTrigger Binding="{Binding HasItems, ElementName=LoanCards}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </StackPanel>
+                </ScrollViewer>
+            </ContentControl>
             <ContentControl x:Name="SavingsPage">
                 <ScrollViewer>
                     <StackPanel Margin="22,18">
@@ -542,7 +614,9 @@
                                                TextWrapping="Wrap"/>
                                     <TextBlock Text="{Binding Deadline}" Style="{StaticResource BillOptionalText}"
                                                Opacity="0.76" Margin="0,3,0,0"/>
-                                    <TextBlock Text="{Binding ExpiredDiscount}" Style="{StaticResource BillOptionalText}"
+                                    <TextBlock Text="{Binding DiscountNote}" Style="{StaticResource BillOptionalText}"
+                                               Opacity="0.76" Margin="0,3,0,0" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding ServicePeriod}" Style="{StaticResource BillOptionalText}"
                                                Opacity="0.76" Margin="0,3,0,0"/>
                                 </StackPanel>
                                 <TextBlock Grid.Column="2" Text="{Binding Amount}" FontSize="15" FontWeight="SemiBold"
@@ -588,7 +662,7 @@
                                     <TextBlock Text="&#xE8C7;" Style="{StaticResource BillIcon}" FontSize="22"/>
                                 </Border>
                                 <StackPanel VerticalAlignment="Center">
-                                    <TextBlock Text="Төлбөр" Style="{StaticResource PageTitle}" Margin="0"/>
+                                    <TextBlock Text="Таны төлбөрүүд" Style="{StaticResource PageTitle}" Margin="0"/>
                                     <TextBlock Text="{Binding BillCycleSummary}" Style="{StaticResource BillOptionalText}"
                                                Opacity="0.82" Margin="0,4,0,0"/>
                                 </StackPanel>

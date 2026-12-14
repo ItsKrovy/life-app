@@ -113,7 +113,8 @@ test("only regular savings can be deleted, with confirmation and persistence", a
   const cloud = await savingsFixture(context);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/savings");
-  await expect(page.getByText("Таны үүлдрийн дансанд хадгалагдсан")).toBeVisible();
+  await expect(page.getByText("1,300,000.00 ₮", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("Таны үүлдрийн дансанд хадгалагдсан")).toHaveCount(0);
 
   const deleteButtons = page.getByRole("button", { name: /Хадгаламж устгах/ });
   await expect(deleteButtons).toHaveCount(0);
@@ -123,6 +124,7 @@ test("only regular savings can be deleted, with confirmation and persistence", a
   await dialog.getByLabel("Хадгаламжийн нэр").fill("Test goal");
   await dialog.getByRole("button", { name: "Данс хадгалах" }).click();
   await page.getByRole("button", { name: "Орлого бүртгэл", exact: true }).click();
+  await expect(dialog.getByText(/Банканд хийсэн гүйлгээг бүртгэхэд/)).toHaveCount(0);
   await dialog.getByLabel("Дүн (₮)").fill("20000");
   await dialog.getByRole("button", { name: "Гүйлгээ бүртгэх" }).click();
   await expect.poll(() => cloud().goals.transactions.length).toBe(1);
@@ -145,7 +147,7 @@ test("only regular savings can be deleted, with confirmation and persistence", a
   expect(cloud().goals.transactions).toEqual([]);
 
   await page.reload();
-  await expect(page.getByText("Таны үүлдрийн дансанд хадгалагдсан")).toBeVisible();
+  await expect(page.getByText("1,300,000.00 ₮", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("Test goal")).toHaveCount(0);
   await expect(deleteButtons).toHaveCount(0);
   await page.getByRole("link", { name: "Сангаа нээх" }).click();
@@ -158,7 +160,7 @@ test("savings goal importance can be set and edited on the 1–10 scale", async 
   const cloud = await savingsFixture(context);
   await page.clock.install({ time: new Date("2026-11-01T04:00:00Z") });
   await page.goto("/savings");
-  await expect(page.getByText("Таны үүлдрийн дансанд хадгалагдсан")).toBeVisible();
+  await expect(page.getByText("1,300,000.00 ₮", { exact: true }).first()).toBeVisible();
 
   await page.getByRole("button", { name: "Хадгаламж нэмэх" }).click();
   const dialog = page.getByRole("dialog");
@@ -249,7 +251,7 @@ test("save the current cycle to the cloud and a future salary plan in the browse
   await expect(page).toHaveURL(/\/ai\/savings$/);
   await page.getByRole("link", { name: "Хадгаламж руу очих", exact: true }).click();
   await expect(page).toHaveURL(/\/savings$/);
-  await expect(page.getByText("Таны үүлдрийн дансанд хадгалагдсан")).toBeVisible();
+  await expect(page.getByText("1,300,000.00 ₮", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("Хамтарсан хэмнэлт · Насандаа эцсийн хугацаа 60 · 2058-11-23")).toBeVisible();
   await page.getByRole("link", { name: "Нээлттэй тэтгэврийн төлөвлөх систем" }).click();
   await expect(page.getByText("32 жил 22 хоног", { exact: true })).toBeVisible();

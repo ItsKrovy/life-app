@@ -20,6 +20,7 @@ if (args is ["--update-smoke", var feedPath, var markerPath])
 
 TestSchedule();
 TestBillCycle();
+TestLoans();
 TestFasting();
 TestRealtimePayload();
 Check(WorkspaceRoute.Resolve("/spend/expenses") == WorkspacePage.Transactions &&
@@ -86,18 +87,51 @@ static void TestBillCycle()
     Check(!Row("2026-11-30", survival, paused: true).CanRecordPayment &&
           !Row("2026-11-30", survival, editable: false).CanRecordPayment,
         "Paused and read-only bills cannot be marked.");
+
+    var schedule = JsonSerializer.Deserialize<Bill>("""
+        { "id": "bill", "name": "Internet", "amount": 94400, "nextDue": "2027-01-06", "frequency": "monthly",
+          "periodStart": "2026-12-30", "periodEnd": "2027-01-06", "originalAmount": 118000, "originalCurrency": "MNT",
+          "discount": { "percent": 20, "startsOn": "2026-12-04", "endsOn": "2027-02-04" } }
+        """, LifeJson.Options)!;
+    var discounted = Row(schedule.NextDue, survival) with { Schedule = schedule };
+    Check(discounted.ServicePeriod == "26/12/30 - 27/01/06" &&
+          discounted.DiscountNote == "20% хямдралтай · үндсэн үнэ = 118,000MNT",
+        "Bill rows use the supplied service dates and grouped original price.");
+    Check((Row("2027-02-04", survival) with { Schedule = schedule }).DiscountNote ==
+          "Хямдрал 2 сарын 4 нд дууссан · үндсэн үнэ сэргээгдсэн" && next.ServicePeriod == "" && next.DiscountNote == "",
+        "Bill rows label a restored price and allow older snapshots without service dates or discount metadata.");
+
     var deadline = Row("2026-12-20", survival) with { Today = new(2026, 12, 15) };
     Check(deadline.DisplayDate == "12 сарын 20 -нд" &&
           deadline.Deadline == "Эцсийн хугацаа 5 хоногийн дараа",
         "Upcoming bills show the local month, day and number of days left.");
-    var expiredBill = JsonSerializer.Deserialize<Bill>("""
-        { "id": "bill", "name": "Internet", "amount": 50000, "nextDue": "2026-12-20", "frequency": "monthly",
-          "discount": { "percent": 30, "startsOn": "2026-11-20", "endsOn": "2026-12-20" } }
+    var legacyDiscount = JsonSerializer.Deserialize<BillDiscount>("""{"endsOn":"2026-12-20"}""", LifeJson.Options);
+    Check((deadline with { Schedule = schedule with { Discount = legacyDiscount } }).DiscountNote ==
+          "Хямдрал 12 сарын 20 нд дууссан · үндсэн үнэ сэргээгдсэн" &&
+          (deadline with { Schedule = schedule with { Discount = new(EndsOn: new(2026, 12, 21)) } }).DiscountNote == "",
+        "Older bill snapshots with an end date alone can still show the expiry.");
+}
+
+static void TestLoans()
+{
+    var spend = JsonSerializer.Deserialize<Spend>("""
+        {"loans":{"all":[
+            {"id":"open","note":"Loan","amount":100.25,"dueDate":"2026-12-17","createdAt":"2026-12-01","reminderDays":2,
+             "payments":[{"id":"first","amount":25.13,"date":"2026-12-15","expenseId":"debit"}]},
+            {"id":"settled","note":"Old","amount":50,"dueDate":"2026-12-10","createdAt":"2026-12-01","paidAt":"2026-12-10"},
+            {"id":"silent","note":"Silent","amount":25,"dueDate":"2026-12-16","createdAt":"2026-12-01","reminderDays":null}
+        ],"overview":{"outstanding":100.12,"paid":75.13,"dueSoonAmount":100.12,"dueSoonCount":2,
+                      "overdueCount":0,"remainingAfterLoans":-15.01}}}
         """, LifeJson.Options)!;
-    Check((deadline with { Discount = expiredBill.Discount }).ExpiredDiscount ==
-          "Хямдрал 12 сарын 20 нд дууссан · үндсэн үнийг сэргээгдсэн" &&
-          (deadline with { Discount = new("2026-12-21") }).ExpiredDiscount.Length == 0,
-        "The bill only shows the expiry message when its due date reaches the end of the discount.");
+    var loans = spend.Loans!.All!;
+    var today = new DateOnly(2026, 12, 15);
+    Check(WorkspaceRoute.Resolve("/loans") == WorkspacePage.Loans
+        && loans[0].Remaining == 75.12m && loans[0].ReminderDue(today) && !loans[0].CanDelete,
+        "The loan workspace preserves cents, inclusive reminder days, and payments linked to receipts.");
+    Check(loans[1].Remaining == 0 && !loans[1].ReminderDue(today)
+        && !loans[2].ReminderDue(today) && loans[2].ReminderDue(today.AddDays(1))
+        && spend.Loans.Overview?.RemainingAfterLoans == -15.01m,
+        "Legacy paid loans stay settled, early reminders are optional, and the overview shows a shortfall.");
 }
 
 static void TestFasting()
@@ -203,6 +237,20 @@ static async Task TestAuthenticatedHttp()
     }
     await Reply("""{"ok":true}""");
     await save;
+
+    const string loanOperation = "fixture-loan-payment";
+    var repayment = api.FinanceAsync(connection, new("pay-loan", loanOperation, "loan", Expense:
+        new("debit", 125.51m, "2026-12-15")), timeout.Token);
+    request = await server.GetContextAsync().WaitAsync(timeout.Token);
+    using (var bodyJson = await JsonDocument.ParseAsync(request.Request.InputStream, cancellationToken: timeout.Token))
+    {
+        Check(request.Request.Url?.Query == "?module=finance-allocation"
+            && bodyJson.RootElement.GetProperty("operationId").GetString() == loanOperation
+            && bodyJson.RootElement.GetProperty("expense").GetProperty("amount").GetDecimal() == 125.51m,
+            "Send the exact amount and stable operation ID to the shared loan endpoint.");
+    }
+    await Reply("""{"ok":true,"operationId":"fixture-loan-payment"}""");
+    await repayment;
 
     var futureSuggestion = api.SuggestSavingsAsync(connection, timeout.Token, 3_650_000.75m);
     request = await server.GetContextAsync().WaitAsync(timeout.Token);

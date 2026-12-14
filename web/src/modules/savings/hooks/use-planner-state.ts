@@ -203,7 +203,7 @@ export function usePlannerState() {
   const removeDeposit = useCallback((id: string) => {
     setPlannerSettings((prev) => {
       const row = prev.depositHistory.find((entry) => entry.id === id);
-      if (!row) return prev;
+      if (!row || (row.source === "spend" && row.id.startsWith("finance-"))) return prev;
       return {
         ...prev,
         balance: Math.round((prev.balance - row.amount) * 100) / 100,

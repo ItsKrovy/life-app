@@ -97,6 +97,18 @@ public partial class MainWindow : Window
     private void OpenSavingsSuggestions(object sender, RoutedEventArgs e) =>
         new SavingsSuggestionsWindow(viewModel) { Owner = this }.ShowDialog();
 
+    private void OpenLoanAction(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: string action } element)
+            new LoanActionWindow(viewModel, action, element.DataContext as LoanRow) { Owner = this }.ShowDialog();
+    }
+
+    private void AllocateExpense(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: TransactionRow { ShowAllocation: true, AllocatableExpense: { } expense } })
+            new LoanActionWindow(viewModel, "allocate", expense: expense) { Owner = this }.ShowDialog();
+    }
+
     private void AddBill(object sender, RoutedEventArgs e) => OpenBill(null);
 
     private void EditBill(object sender, RoutedEventArgs e)

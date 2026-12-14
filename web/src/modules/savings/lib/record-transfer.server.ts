@@ -15,7 +15,7 @@ export async function updatePlanner(operationId: string, update: (settings: Plan
   }, "ui", operationId);
 }
 
-export function recordTransfer(settings: PlannerSettings, transfer: SavingsTransaction): PlannerSettings {
+export function recordTransfer(settings: PlannerSettings, transfer: SavingsTransaction, expenseId?: string): PlannerSettings {
   const retirement = transfer.accountId === RETIREMENT_ACCOUNT_ID;
   const existing = (retirement ? settings.depositHistory : settings.goals.transactions).find(({ id }) => id === transfer.id);
   if (existing) {
@@ -30,10 +30,13 @@ export function recordTransfer(settings: PlannerSettings, transfer: SavingsTrans
     if (transfer.amount < 0 && balance < 0)
       throw new ProtocolError(400, "You cannot withdraw more than this account's balance.");
     const { id, amount, date, note } = transfer;
-    return { ...settings, balance, depositHistory: [{ id, amount, date, note, source: "manual" }, ...settings.depositHistory] };
+    return { ...settings, balance, depositHistory: [{ id, amount, date, note,
+      ...(expenseId ? { source: "spend" as const, sourceId: expenseId } : { source: "manual" as const }),
+    }, ...settings.depositHistory] };
   }
   try {
-    return { ...settings, goals: recordSavingsTransaction(settings.goals, transfer) };
+    return { ...settings, goals: recordSavingsTransaction(settings.goals,
+      expenseId ? { ...transfer, sourceExpenseId: expenseId } : transfer) };
   } catch (error) {
     throw new ProtocolError(400, error instanceof Error ? error.message : "Check the account, date, and amount.");
   }

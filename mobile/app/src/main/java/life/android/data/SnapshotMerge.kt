@@ -28,6 +28,8 @@ object SnapshotMerge {
                 balanceComparison = incoming.spend.balanceComparison
                     ?: previous.spend.balanceComparison?.takeIf { it.basis == "bank" },
                 betting = previous.spend.betting,
+                loans = previous.spend.loans,
+                wishes = previous.spend.wishes,
                 billAdvice = incoming.spend.billAdvice ?: previous.spend.billAdvice?.copy(leftover = null, rawLeftover = null, shortfall = null, safeToSpend = null, spendableAfterBills = null),
                 latestExpense = incoming.latestExpense
                     ?: incoming.spend.latestExpense
