@@ -68,7 +68,7 @@ export function ExpenseForm({ initial, onDone, compact }: ExpenseFormProps) {
     try {
       if (isEdit && initial) {
         const chosen = unpaidSchedules(bills).find((bill) => occurrenceId(bill.id, bill.nextDue) === selectedBill)
-        if (selectedBill && category === 'bills' && !chosen) throw new Error('Энэ хуулийн төсөл өөрчлөгдсөн. Үүнийг дахин сонгоно уу.')
+        if (selectedBill && category === 'bills' && !chosen) throw new Error('Төлбөрийн хуваарь өөрчлөгдсөн байна. Төлбөрөө дахин сонгоно уу.')
         if (chosen && category === 'bills') {
           await linkBill.mutateAsync({ id: initial.id, amount: num, category, note, date, billId: chosen.id, dueDate: chosen.nextDue })
         } else {
@@ -175,10 +175,10 @@ export function ExpenseForm({ initial, onDone, compact }: ExpenseFormProps) {
           <label htmlFor="expense-bill">Төлбөртэй холбоос (зөвчтэй)</label>
           {!selectedBill && suggestion && currency === 'MNT' && (
             <div>
-              <p>Энэ хуулийн төсөл таны хэлснийг хэлээд байна уу: <strong>{suggestion.name}</strong>?</p>
+              <p><strong>{suggestion.name}</strong> төлбөртэй холбох уу?</p>
               <p className="form-hint">₮{billAmount(suggestion).toLocaleString()} · Үр дүнгийн хувьд {suggestion.nextDue}
                 {period ? ` · Үйлчилгээ ${period.start} – ${period.end}` : ''}</p>
-              <button type="button" className="btn ghost" onClick={() => setSelectedBill(occurrenceId(suggestion.id, suggestion.nextDue))}>Тийм ээ, энэ хуулийн төслийг холбоно уу</button>
+              <button type="button" className="btn ghost" onClick={() => setSelectedBill(occurrenceId(suggestion.id, suggestion.nextDue))}>Энэ төлбөрийг холбох</button>
               <button type="button" className="btn ghost" onClick={() => setRejected([...rejected, occurrenceId(suggestion.id, suggestion.nextDue)])}>Үгүй ээ, өөр нэг үзүүлээрэй</button>
             </div>
           )}
@@ -188,7 +188,7 @@ export function ExpenseForm({ initial, onDone, compact }: ExpenseFormProps) {
             {allBills.map((bill) => <option key={occurrenceId(bill.id, bill.nextDue)} value={occurrenceId(bill.id, bill.nextDue)}>{bill.name} · төлөх хугацаа {bill.nextDue}</option>)}
           </select>
           {currency !== 'MNT' && <p className="form-hint">Биллийн холболт нь MNT-ийн зардлыг шаарддаг.</p>}
-          {selectedBill && <p className="form-hint">Энэ төслийг төлсөн үнэгүй тэмдэглэл. {allBills.find((bill) => occurrenceId(bill.id, bill.nextDue) === selectedBill)?.essential ? 'Энэ зардал нь нөөцлөсөн санг татаж, таны зарцуулалтын хязгаарлагдахгүй байна.' : 'Энэ зардал нь таны зарцуулалтын хязгаарт тооцогддог хэвээр байна.'}</p>}
+          {selectedBill && <p className="form-hint">Хадгалахад энэ төлбөрийг төлсөнд тооцно. {allBills.find((bill) => occurrenceId(bill.id, bill.nextDue) === selectedBill)?.essential ? 'Дүнг Нөөцөлсөн сангаас суутгах бөгөөд өдрийн зарлагын хязгаарт тооцохгүй.' : 'Энэ зарлага өдрийн зарлагын хязгаарт тооцогдоно.'}</p>}
           <Link to="/$module" params={{ module: 'subscriptions' }}>Төлбөр нэмэх эсвэл удирдах</Link>
         </div>
       )}

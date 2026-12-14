@@ -4,6 +4,8 @@ import { fromJSON, toCrossJSON } from "seroval";
 import { applyElectricityBalance } from "../src/modules/subscriptions/lib/electricity";
 import { normalizeSubscriptionsData, type SubscriptionsData } from "../src/modules/subscriptions/lib/types";
 
+test.use({ hasTouch: true });
+
 async function billsFixture(
   context: BrowserContext, page: Page, bills: SubscriptionsData["bills"],
 ) {
@@ -43,16 +45,28 @@ test("link electricity SMS and preserve an arriving balance when saving an open 
     frequency: "monthly", nextDue: "2026-10-25", anchorDay: 25, paused: false, essential: true,
     autopay: true, notes: "",
   }]);
+  await page.setViewportSize({ width: 790, height: 900 });
   await page.goto("/subscriptions");
+  const row = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Electricity", exact: true }) });
+  await expect(row.getByText("Эцсийн хугацаа 9 хоногийн дараа · 10 сарын 25 -нд", { exact: true })).toBeVisible();
+  await expect(row.getByRole("button", { name: /Автоматаар бүрхсэн|Төлсөн гэж тэмдэглэх/ })).toHaveCount(0);
+  for (const width of [320, 390, 790, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    const heading = row.getByRole("heading", { name: "Electricity", exact: true });
+    await expect.poll(() => heading.evaluate((element) =>
+      element.getBoundingClientRect().height <= Number.parseFloat(getComputedStyle(element).lineHeight) + 1,
+    ), { message: `Bill name fits at ${width}px` }).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
   await page.getByRole("button", { name: "Засах Electricity", exact: true }).click();
   await page.getByLabel("Цахилгаан эрчим хүчний дансны код (зөвчтэй)").fill("2162264");
-  await page.getByRole("button", { name: "Хуулийн төслийг хадгалах", exact: true }).click();
+  await page.getByRole("button", { name: "Төлбөр хадгалах", exact: true }).click();
   await expect.poll(cloud.writes).toBe(1);
   await expect(page.getByText("Үүлд хадгалагдсан өөрчлөлтүүд", { exact: true })).toBeVisible();
   await expect(page.getByText("Awaiting electricity bill · using estimated amount", { exact: true })).toBeVisible();
   expect(cloud.read().bills[0].electricityAccountCode).toBe("2162264");
   await page.getByRole("button", { name: "Засах Electricity", exact: true }).click();
-  await page.getByLabel("Санамж бичиг (зөвчлөх боломжгүй)", { exact: true }).fill("Edited while SMS arrives");
+  await page.locator("textarea").and(page.getByLabel("Санамж бичиг (зөвчлөх боломжгүй)", { exact: true })).fill("Edited while SMS arrives");
   const receivedAt = new Date("2026-10-17T02:00:00Z");
   cloud.update(applyElectricityBalance(cloud.read(), { accountCode: "2162264", balance: 6932 }, receivedAt, receivedAt).data);
   await page.evaluate(async (path) => {
@@ -60,7 +74,7 @@ test("link electricity SMS and preserve an arriving balance when saving an open 
     await refreshDocuments(["subscriptions/data.json"]);
   }, "/src/lib/sync-registry.ts");
   await expect(page.getByText("Outstanding balance from SMS · checked 2026-10-17", { exact: true })).toBeAttached();
-  await page.getByRole("button", { name: "Хуулийн төслийг хадгалах", exact: true }).click();
+  await page.getByRole("button", { name: "Төлбөр хадгалах", exact: true }).click();
   await expect.poll(cloud.writes).toBe(2);
   expect(cloud.read().bills[0].amount).toBe(6932);
   expect(cloud.read().bills[0].notes).toBe("Edited while SMS arrives");
@@ -70,7 +84,9 @@ test("link electricity SMS and preserve an arriving balance when saving an open 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-test("an hourly bill can toggle its essential setting from the card and editor", async ({ page, context }) => {
+test("the hourly bill row keeps essential editing in the editor and can pause and resume", async ({ page, context }) => {
+  await page.clock.setFixedTime(new Date("2026-12-15T04:00:00Z"));
+  await page.addInitScript(() => localStorage.setItem("life-v2-theme", "light"));
   const cloud = await billsFixture(context, page, [{
     id: "compute", name: "Compute", amount: 5000, currency: "MNT", category: "Utilities",
     frequency: "hourly", nextDue: "2026-12-15", anchorDay: 15, paused: false,
@@ -79,21 +95,30 @@ test("an hourly bill can toggle its essential setting from the card and editor",
   }]);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/subscriptions");
-  const toggle = page.getByRole("button", { name: "Зайлшгүй төлбөр · Compute", exact: true });
-  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator("html")).toHaveClass(/\blight\b/);
+  const essentialAction = page.getByRole("button", { name: /^Зайлшгүй төлбөр(?: ·|$)/ });
+  await expect(essentialAction).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Төлсөн гэж тэмдэглэх" })).toHaveCount(0);
-  await toggle.click();
-  await expect.poll(() => cloud.read().bills[0].essential).toBe(true);
-  await page.reload();
-  await expect(toggle).toHaveAttribute("aria-pressed", "true");
-
-  await page.getByRole("button", { name: "Засах Compute", exact: true }).click();
+  const edit = page.getByRole("button", { name: "Засах Compute", exact: true });
   const editor = page.getByRole("dialog");
   const essential = editor.getByRole("checkbox", { name: /Зайлшгүй төлбөр/ });
+  const save = editor.getByRole("button", { name: "Төлбөр хадгалах", exact: true });
+  await edit.tap();
+  await expect(essential).not.toBeChecked();
+  await essential.check();
+  await save.click();
+  await expect.poll(() => cloud.read().bills[0].essential).toBe(true);
+  await page.reload();
+  await expect(essentialAction).toHaveCount(0);
+  await edit.click();
   await expect(essential).toBeChecked();
   await essential.uncheck();
-  await editor.getByRole("button", { name: "Хуулийн төслийг хадгалах", exact: true }).click();
+  await save.click();
   await expect.poll(() => cloud.read().bills[0].essential).toBe(false);
-  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+  await page.getByRole("button", { name: "Түр зогсоох Compute", exact: true }).tap();
+  await expect.poll(() => cloud.read().bills[0].paused).toBe(true);
+  await page.getByRole("combobox", { name: "Шилгээний төлбөр", exact: true }).selectOption("paused");
+  await page.getByRole("button", { name: "Дахин эхлүүлэх Compute", exact: true }).click();
+  await expect.poll(() => cloud.read().bills[0].paused).toBe(false);
   expect(cloud.read().payments).toHaveLength(0);
 });

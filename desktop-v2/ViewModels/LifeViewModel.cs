@@ -203,6 +203,7 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
     public TransactionRow[] Transactions { get; private set; } = [];
     public BillEditing? BillEditor => session?.Current?.Bills?.Editing;
     public bool CanAddBill => BillEditor is not null;
+    private DateOnly billDate = GetBillDate(DateTimeOffset.UtcNow);
     private DateOnly? BillCycleEnd => session?.Current?.Spend?.Survival?.BillCycleEnd;
     public string BillCycleSummary => BillCycleEnd is { } end ? $"Мөчлөгийн сүүлийн өдөр · {end:yyyy-MM-dd}" : "";
 
@@ -217,7 +218,8 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
                 new BillRow(row.Name, $"Hourly · Нөхөлтийн тооцоо {TimeZoneDate(row.EstimatedAt)}",
                     FormatMoney(row.Amount, row.Currency), row.NextDue, cycleEnd));
             if (BillEditor is not { } editor)
-                return upcoming.Select(row => new BillRow(row.Name, BillFrequency(row.Frequency), Money(row.Amount), row.NextDue, cycleEnd))
+                return upcoming.Select(row => new BillRow(row.Name, BillFrequency(row.Frequency), Money(row.Amount),
+                        row.NextDue, cycleEnd, Today: billDate, Discount: row.Discount))
                     .Concat(hourly).OrderBy(row => row.Date, StringComparer.Ordinal)
                     .ToArray();
 
@@ -229,7 +231,7 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
                 var amount = scheduled is not null ? SavingsMoney(scheduled.Amount) : FormatMoney(fields.Amount, fields.Currency);
                 return new BillRow(fields.Name, BillFrequency(fields.Frequency), amount,
                     bill.PaymentDue ?? scheduled?.NextDue ?? fields.NextDue.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-                    cycleEnd, bill);
+                    cycleEnd, bill, billDate, scheduled?.Discount);
             }).Concat(hourly).OrderBy(row => row.Date, StringComparer.Ordinal).ToArray();
         }
     }
@@ -698,6 +700,12 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
 
     private void RefreshClock(DateTimeOffset now)
     {
+        var today = GetBillDate(now);
+        if (billDate != today)
+        {
+            billDate = today;
+            OnChanged(nameof(BillSections));
+        }
         var label = session?.Heater?.At(now).Label ?? "Хуваарь байхгүй";
         if (Heater != label)
         {
@@ -963,6 +971,9 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
 
     private static string TimeZoneDate(DateTimeOffset date) =>
         TimeZoneInfo.ConvertTimeBySystemTimeZoneId(date, LifeConnection.TimeZone).ToString("yyyy.MM.dd HH:mm");
+
+    private static DateOnly GetBillDate(DateTimeOffset now) =>
+        DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeBySystemTimeZoneId(now, LifeConnection.TimeZone).DateTime);
 
     private static bool IsStorageError(Exception error) =>
         error is IOException or UnauthorizedAccessException or Win32Exception or ArgumentException or JsonException or SecurityException;

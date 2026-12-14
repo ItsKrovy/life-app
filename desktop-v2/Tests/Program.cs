@@ -86,6 +86,18 @@ static void TestBillCycle()
     Check(!Row("2026-11-30", survival, paused: true).CanRecordPayment &&
           !Row("2026-11-30", survival, editable: false).CanRecordPayment,
         "Paused and read-only bills cannot be marked.");
+    var deadline = Row("2026-12-20", survival) with { Today = new(2026, 12, 15) };
+    Check(deadline.DisplayDate == "12 сарын 20 -нд" &&
+          deadline.Deadline == "Эцсийн хугацаа 5 хоногийн дараа",
+        "Upcoming bills show the local month, day and number of days left.");
+    var expiredBill = JsonSerializer.Deserialize<Bill>("""
+        { "id": "bill", "name": "Internet", "amount": 50000, "nextDue": "2026-12-20", "frequency": "monthly",
+          "discount": { "percent": 30, "startsOn": "2026-11-20", "endsOn": "2026-12-20" } }
+        """, LifeJson.Options)!;
+    Check((deadline with { Discount = expiredBill.Discount }).ExpiredDiscount ==
+          "Хямдрал 12 сарын 20 нд дууссан · үндсэн үнийг сэргээгдсэн" &&
+          (deadline with { Discount = new("2026-12-21") }).ExpiredDiscount.Length == 0,
+        "The bill only shows the expiry message when its due date reaches the end of the discount.");
 }
 
 static void TestFasting()

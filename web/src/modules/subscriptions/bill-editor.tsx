@@ -299,7 +299,7 @@ export function BillEditor({
             Төлбөр устгах
           </Button>
         )}
-        <Button type="submit" className="ml-auto">Хуулийн төслийг хадгалах</Button>
+        <Button type="submit" className="ml-auto">Төлбөр хадгалах</Button>
       </div>
     </form>
   );
