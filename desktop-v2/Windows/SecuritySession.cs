@@ -21,6 +21,7 @@ internal sealed class SecuritySession : IDisposable
     private readonly Uri issuer;
     private readonly Uri hub;
     private readonly string credential;
+    private readonly string keyName;
     private readonly SemaphoreSlim gate = new(1);
     private readonly HttpClient http = new(new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false });
     private string? access;
@@ -32,6 +33,7 @@ internal sealed class SecuritySession : IDisposable
         this.issuer = issuer;
         this.hub = hub;
         credential = "Life.Wpf.SecurityV2." + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(issuer + "\n" + hub)));
+        keyName = credential + ".Device";
     }
 
     internal static SecuritySession? FromBuild()
@@ -55,7 +57,7 @@ internal sealed class SecuritySession : IDisposable
     }
 
     internal Uri Portal => new(hub, "/api/security-v2/portal");
-    internal bool HasRefresh => Credentials.Read(credential) is { } value && Token.IsMatch(value);
+    internal bool HasRefresh => CngKey.Exists(keyName) || ReadRefresh() is not null;
     internal bool AccessExpired => access is not null && Stopwatch.GetElapsedTime(checkedAt) >= validity;
 
     internal async Task<LifeConnection> SignIn(string password, string secretKey, string deviceCode, CancellationToken cancellation)
@@ -80,7 +82,8 @@ internal sealed class SecuritySession : IDisposable
                     pending.GetProperty("response").GetString()!, production: true), cancellation);
                 var grant = await Request("login/finish", new { challenge = pending.GetProperty("challenge").GetString(),
                     proof, deviceGrant = deviceCode }, null, cancellation);
-                return await Accept(grant, cancellation);
+                var next = await AcceptLegacy(grant, cancellation);
+                return await RestoreTrust(cancellation) ?? next;
             }
             finally { CryptographicOperations.ZeroMemory(keys.Authentication); }
         }
@@ -111,9 +114,15 @@ internal sealed class SecuritySession : IDisposable
         await gate.WaitAsync(cancellation);
         try
         {
-            var refresh = Credentials.Read(credential);
-            await Request("session/logout", refresh is null ? new { } : new { refresh }, access, cancellation);
+            using var key = OpenDeviceKey();
+            var forgot = key is not null && await ProveDevice(key, "forget", allowOldIssuer: ReadRefresh() is not null, cancellation) is not null;
+            if (!forgot)
+            {
+                var refresh = ReadRefresh();
+                await Request("session/logout", refresh is null ? new { } : new { refresh }, access, cancellation);
+            }
             Credentials.Delete(credential);
+            key?.Delete();
             access = null;
         }
         finally { gate.Release(); }
@@ -121,26 +130,107 @@ internal sealed class SecuritySession : IDisposable
 
     private async Task<LifeConnection> Rotate(CancellationToken cancellation)
     {
-        if (Credentials.Read(credential) is not { } refresh || !Token.IsMatch(refresh))
-            throw new LifeApiException("Төхөөрөмжийн эрхийг баталгаажуулна уу.", unauthorized: true);
         try
         {
-            return await Accept(await Request("session/refresh", new { refresh }, null, cancellation), cancellation);
+            if (await RestoreTrust(cancellation) is { } trusted) return trusted;
+            var refresh = ReadRefresh() ?? throw new AuthorityRejected("authentication_failed");
+            return await AcceptLegacy(await Request("session/refresh", new { refresh }, null, cancellation), cancellation);
         }
-        catch (LifeApiException error) when (error.Unauthorized)
+        catch (AuthorityRejected error) when (error.Code == "authentication_failed")
         {
             access = null;
             Credentials.Delete(credential);
-            throw;
+            using var key = OpenDeviceKey();
+            key?.Delete();
+            throw new LifeApiException("Төхөөрөмжийн эрхийг баталгаажуулна уу.", unauthorized: true);
         }
     }
 
-    private async Task<LifeConnection> Accept(JsonElement grant, CancellationToken cancellation)
+    private string? ReadRefresh() => Credentials.Read(credential) is { } value && Token.IsMatch(value) ? value : null;
+
+    private CngKey? OpenDeviceKey() => CngKey.Exists(keyName) ? CngKey.Open(keyName) : null;
+
+    private async Task<LifeConnection?> RestoreTrust(CancellationToken cancellation)
+    {
+        using var existing = OpenDeviceKey();
+        if (existing is not null)
+        {
+            try
+            {
+                if (await ProveDevice(existing, "resume", allowOldIssuer: false, cancellation) is { } active)
+                {
+                    Credentials.Delete(credential);
+                    return await AcceptTrusted(active, cancellation);
+                }
+            }
+            catch (AuthorityRejected error) when (error.Code == "not_found" && ReadRefresh() is not null) { return null; }
+        }
+        var refresh = ReadRefresh();
+        if (refresh is null) return null;
+        using var key = existing is null ? CngKey.Create(CngAlgorithm.ECDsaP256, keyName,
+            new CngKeyCreationParameters { ExportPolicy = CngExportPolicies.None, KeyUsage = CngKeyUsages.Signing }) : null;
+        var deviceKey = existing ?? key!;
+        try
+        {
+            await Request("device/trust", new { refresh, publicKey = PublicKey(deviceKey),
+                signature = SignDevice(deviceKey, "trust", refresh) }, null, cancellation);
+        }
+        catch (AuthorityRejected error) when (error.Code == "not_found") { return null; }
+        var enrolled = await ProveDevice(deviceKey, "resume", allowOldIssuer: false, cancellation)
+            ?? throw new InvalidDataException("The enrolled device key was not accepted.");
+        Credentials.Delete(credential);
+        return await AcceptTrusted(enrolled, cancellation);
+    }
+
+    private static string Encode(byte[] bytes) => Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+
+    private static string PublicKey(CngKey key)
+    {
+        using var signer = new ECDsaCng(key);
+        return Encode(signer.ExportSubjectPublicKeyInfo());
+    }
+
+    private static string SignDevice(CngKey key, string action, string payload)
+    {
+        using var signer = new ECDsaCng(key);
+        return Encode(signer.SignData(Encoding.ASCII.GetBytes($"device-key:windows:{action}:{payload}"),
+            HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence));
+    }
+
+    private async Task<JsonElement?> ProveDevice(CngKey key, string action, bool allowOldIssuer, CancellationToken cancellation)
+    {
+        JsonElement pending;
+        try { pending = await Request($"device/{action}/start", new { publicKey = PublicKey(key) }, null, cancellation); }
+        catch (AuthorityRejected error) when (error.Code == "device_not_trusted" || (allowOldIssuer && error.Code == "not_found")) { return null; }
+        var challenge = pending.GetProperty("challenge").GetString();
+        if (challenge is null || !Token.IsMatch(challenge)) throw new InvalidDataException("Invalid device challenge.");
+        var signature = SignDevice(key, action, challenge);
+        try { return await Request($"device/{action}/finish", new { challenge, signature }, null, cancellation); }
+        catch (AuthorityRejected error) when (error.Code == "device_not_trusted") { return null; }
+        catch (AuthorityRejected error) when (error.Code == "authentication_failed")
+        { throw new InvalidDataException("Device challenge could not be completed.", error); }
+    }
+
+    private async Task<LifeConnection> AcceptLegacy(JsonElement grant, CancellationToken cancellation)
+    {
+        var refresh = grant.GetProperty("refresh").GetString() ?? "";
+        if (!Token.IsMatch(refresh)) throw new InvalidDataException("Invalid session response.");
+        Credentials.Write(credential, refresh);
+        return await AcceptAccess(grant, cancellation);
+    }
+
+    private async Task<LifeConnection> AcceptTrusted(JsonElement grant, CancellationToken cancellation)
+    {
+        try { return await AcceptAccess(grant, cancellation); }
+        catch (AuthorityRejected error) when (error.Code == "authentication_failed")
+        { throw new InvalidDataException("Device access could not be confirmed.", error); }
+    }
+
+    private async Task<LifeConnection> AcceptAccess(JsonElement grant, CancellationToken cancellation)
     {
         var nextAccess = grant.GetProperty("access").GetString() ?? "";
-        var refresh = grant.GetProperty("refresh").GetString() ?? "";
-        if (!Token.IsMatch(nextAccess) || !Token.IsMatch(refresh)) throw new InvalidDataException("Invalid session response.");
-        Credentials.Write(credential, refresh);
+        if (!Token.IsMatch(nextAccess)) throw new InvalidDataException("Invalid session response.");
+        var requestedAt = Stopwatch.GetTimestamp();
         var self = await Request("me", null, nextAccess, cancellation);
         if (self.GetProperty("environment").GetString() != Realm || self.GetProperty("platform").GetString() != "windows"
             || !self.GetProperty("device").TryGetGuid(out var device) || device == Guid.Empty)
@@ -148,7 +238,7 @@ internal sealed class SecuritySession : IDisposable
         var duration = self.GetProperty("expiresAt").GetDateTimeOffset() - self.GetProperty("serverTime").GetDateTimeOffset();
         if (duration <= TimeSpan.Zero || duration > TimeSpan.FromMinutes(15)) throw new InvalidDataException("Invalid session expiry.");
         access = nextAccess;
-        checkedAt = Stopwatch.GetTimestamp();
+        checkedAt = requestedAt;
         validity = duration;
         return new LifeConnection(hub, "", device) { SessionAccess = Access };
     }
@@ -161,9 +251,6 @@ internal sealed class SecuritySession : IDisposable
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
         deadline.CancelAfter(TimeSpan.FromSeconds(12));
         using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, deadline.Token);
-        if (!response.IsSuccessStatusCode)
-            throw new LifeApiException(response.StatusCode == HttpStatusCode.TooManyRequests ? "Түр хүлээгээд дахин оролдоно уу."
-                : "Life бүртгэлийн баталгаажуулалт амжилтгүй.", unauthorized: response.StatusCode == HttpStatusCode.Unauthorized);
         using var content = await response.Content.ReadAsStreamAsync(deadline.Token);
         var buffer = new byte[8193];
         try
@@ -171,10 +258,25 @@ internal sealed class SecuritySession : IDisposable
             var length = await content.ReadAtLeastAsync(buffer, buffer.Length, false, deadline.Token);
             if (length == buffer.Length) throw new InvalidDataException("Authority response is too large.");
             using var result = JsonDocument.Parse(buffer.AsMemory(0, length));
+            if (result.RootElement.ValueKind != JsonValueKind.Object) throw new InvalidDataException("Invalid authority response.");
+            if (!response.IsSuccessStatusCode)
+            {
+                var code = result.RootElement.TryGetProperty("error", out var value) && value.ValueKind == JsonValueKind.String
+                    ? value.GetString() : null;
+                if ((response.StatusCode, code) is (HttpStatusCode.NotFound, "device_not_trusted" or "not_found")
+                    or (HttpStatusCode.Unauthorized, "authentication_failed")) throw new AuthorityRejected(code!);
+                throw new LifeApiException(response.StatusCode == HttpStatusCode.TooManyRequests ? "Түр хүлээгээд дахин оролдоно уу."
+                    : "Life бүртгэлийн баталгаажуулалт амжилтгүй.");
+            }
             return result.RootElement.Clone();
         }
         finally { CryptographicOperations.ZeroMemory(buffer); }
     }
 
     public void Dispose() => http.Dispose();
+
+    private sealed class AuthorityRejected(string code) : IOException("Authority rejected the device request.")
+    {
+        internal string Code { get; } = code;
+    }
 }

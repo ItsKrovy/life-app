@@ -3,7 +3,8 @@
   "git": {
     "deploymentEnabled": {
       "codex/security-v2": false,
-      "codex/finance-realtime-privacy": false
+      "codex/finance-realtime-privacy": false,
+      "codex/native-device-continuity": false
     }
   },
   "crons": [

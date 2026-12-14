@@ -1,5 +1,7 @@
 package life.android.data
 
+import life.android.BuildConfig
+
 import android.os.Handler
 import android.os.Looper
 import kotlinx.coroutines.CoroutineDispatcher
@@ -289,7 +291,7 @@ class LifeRepository(
 
     fun setKeepListening(enabled: Boolean) {
         prefs.keepListening = enabled
-        if (enabled && secrets.hasSecret()) {
+        if ((BuildConfig.SECURITY_V2 || enabled) && secrets.hasSecret()) {
             ListenService.start(appContext)
         } else {
             ListenService.stop(appContext)
@@ -501,6 +503,7 @@ class LifeRepository(
     }
 
     private fun startListeningIfEnabled() {
+        if (BuildConfig.SECURITY_V2) return // Activity and boot receiver own foreground-service starts.
         if (!secrets.hasSecret()) return
         if (!prefs.keepListening) return
         main.post { ListenService.start(appContext) }

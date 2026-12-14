@@ -107,6 +107,16 @@ export function authorityHandler(auth: AuthAuthority, origins: readonly string[]
         throw new AuthError(403, "same_origin_required");
       }
       const field = await fields(request);
+      if (action === "device/trust") {
+        await auth.trustDevice(platform, field("refresh", 43), field("publicKey", 122), field("signature", 100));
+        return json(response, 200, { ok: true });
+      }
+      if (action === "device/resume/start" || action === "device/forget/start") {
+        return json(response, 200, await auth.trustedChallenge(platform, field("publicKey", 122), action === "device/forget/start"));
+      }
+      if (action === "device/resume/finish" || action === "device/forget/finish") {
+        return json(response, 200, await auth.trustedFinish(platform, field("challenge", 43), field("signature", 100), action === "device/forget/finish"));
+      }
       if (action === "login/start") return json(response, 200, await auth.loginStart(platform, field("request")));
       if (action === "login/finish" || action === "session/refresh") {
         const session = action === "login/finish"

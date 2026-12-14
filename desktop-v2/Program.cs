@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Markup;
+using desktop_v2.Windows;
 using Velopack;
 
 namespace desktop_v2;
@@ -8,9 +9,15 @@ namespace desktop_v2;
 internal static class Program
 {
     [STAThread]
-    public static void Main()
+    public static void Main(string[] args)
     {
-        VelopackApp.Build().SetAutoApplyOnStartup(false).Run();
+        if (args.FirstOrDefault() == BackgroundRecovery.Watch)
+        {
+            BackgroundRecovery.WatchProcess(args);
+            return;
+        }
+        VelopackApp.Build().SetAutoApplyOnStartup(false)
+            .OnBeforeUninstallFastCallback(_ => LocalSettings.RemoveStartup()).Run();
         var mongolian = CultureInfo.GetCultureInfo("mn-MN");
         CultureInfo.DefaultThreadCurrentCulture = mongolian;
         CultureInfo.DefaultThreadCurrentUICulture = mongolian;

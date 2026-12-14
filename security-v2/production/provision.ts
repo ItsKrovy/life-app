@@ -14,11 +14,12 @@ async function main() {
   await ready;
   const bootstrap = randomBytes(32).toString("base64url");
   const recovery = randomBytes(32).toString("base64url");
-  const [schema, lifecycle, authority, machine] = await Promise.all([
+  const [schema, lifecycle, authority, machine, trustedDevice] = await Promise.all([
     readFile(new URL("../staging/schema.sql", import.meta.url), "utf8"),
     readFile(new URL("./lifecycle.sql", import.meta.url), "utf8"),
     readFile(new URL("./authority.sql", import.meta.url), "utf8"),
     readFile(new URL("./machine.sql", import.meta.url), "utf8"),
+    readFile(new URL("./trusted-device.sql", import.meta.url), "utf8"),
   ]);
   const sql = await connect(config);
   try {
@@ -29,6 +30,7 @@ async function main() {
       await tx.unsafe(lifecycle);
       await tx.unsafe(authority);
       await tx.unsafe(machine);
+      await tx.unsafe(trustedDevice);
       await tx`insert into life_auth.deployment(id) values (${config.authority})`;
       // Exclusive files are created before committing the enrollment digests.
       await writeFile(join(directory, "issuer-state.json"), JSON.stringify({

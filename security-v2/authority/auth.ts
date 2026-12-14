@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, createPublicKey, randomBytes, randomUUID, timingSafeEqual, verify } from "node:crypto";
 import { ready, server } from "@serenity-kit/opaque";
 import type { Sql, TransactionSql } from "postgres";
 import { decodeBase64Url } from "../vault.ts";
@@ -31,6 +31,22 @@ const token = () => randomBytes(32).toString("base64url");
 const digest = (value: string) => createHash("sha256").update(value, "utf8").digest();
 const denied = () => new AuthError(401, "authentication_failed");
 const matchingDigest = (stored: Buffer | null, expected: Buffer) => stored !== null && timingSafeEqual(stored, expected);
+const trustedPurpose = (platform: Platform, forget: boolean) => `device-key:${platform}:${forget ? "forget" : "resume"}`;
+
+function devicePublicKey(value: string) {
+  try {
+    fixedSize(value, 91);
+    const key = createPublicKey({ key: Buffer.from(value, "base64url"), format: "der", type: "spki" });
+    if (key.asymmetricKeyType === "ec" && key.asymmetricKeyDetails?.namedCurve === "prime256v1" &&
+        key.export({ format: "der", type: "spki" }).toString("base64url") === value) return key;
+  } catch { /* Reject malformed and non-canonical public keys. */ }
+  throw new AuthError(400, "invalid_device_key");
+}
+
+function verifyDeviceSignature(publicKey: string, message: string, signature: string) {
+  if (!/^[A-Za-z0-9_-]+$/u.test(signature) || !verify("sha256", Buffer.from(message, "ascii"),
+    devicePublicKey(publicKey), Buffer.from(signature, "base64url"))) throw denied();
+}
 const fixedSize = (value: string, bytes: number) => {
   try {
     if (value.length !== Math.ceil(bytes * 4 / 3) || decodeBase64Url(value).length !== bytes) throw denied();
@@ -319,6 +335,64 @@ export class AuthAuthority {
     if (rotated === "google_required") throw new AuthError(403, "google_reverification_required");
     if (rotated !== "rotated") throw denied();
     return credentials;
+  }
+
+  private checkTrustedPlatform(platform: Platform) {
+    if (!this.production || (platform !== "android" && platform !== "windows")) throw new AuthError(404, "not_found");
+  }
+
+  async trustDevice(platform: Platform, refresh: string, publicKey: string, signature: string) {
+    this.checkTrustedPlatform(platform);
+    fixedSize(refresh, 32);
+    verifyDeviceSignature(publicKey, `device-key:${platform}:trust:${refresh}`, signature);
+    const previous = digest(refresh);
+    await this.sql.begin(async tx => {
+      // Serialize enrollment with device, owner and account revocation.
+      await tx`select singleton from life_auth.account where singleton for share`;
+      const [session] = await tx`select s.device from life_auth.session s join life_auth.device d on d.id = s.device
+        where d.platform = ${platform} and d.trusted_key is null and s.refresh_digest = ${previous}
+          and s.refresh_expires_at > clock_timestamp()
+          and (d.platform <> 'android' or exists (select 1 from life_auth.owner o where o.subject = d.subject))
+        for update of s`;
+      if (!session) throw denied();
+      await tx`update life_auth.device set trusted_key = ${publicKey},
+        owner_expires_at = case when platform = 'android' then 'infinity'::timestamptz end
+        where id = ${session.device}`;
+      // Retire the entire bearer refresh family. Only signed challenges can renew this device.
+      await tx`delete from life_auth.used_refresh where device = ${session.device}`;
+      await tx`update life_auth.session set refresh_digest = ${digest(token())}
+        where device = ${session.device}`;
+    });
+  }
+
+  async trustedChallenge(platform: Platform, publicKey: string, forget: boolean) {
+    this.checkTrustedPlatform(platform);
+    devicePublicKey(publicKey);
+    const [device] = await this.sql`select d.id from life_auth.device d join life_auth.session s on s.device = d.id
+      where d.trusted_key = ${publicKey} and d.platform = ${platform}`;
+    if (!device) throw new AuthError(404, "device_not_trusted");
+    await this.limit(`device-key:${device.id}`, 20);
+    const purpose = trustedPurpose(platform, forget);
+    return { challenge: await this.challenge(purpose, JSON.stringify({ device: device.id, publicKey }), 60) };
+  }
+
+  async trustedFinish(platform: Platform, challenge: string, signature: string, forget: boolean) {
+    this.checkTrustedPlatform(platform);
+    const purpose = trustedPurpose(platform, forget);
+    const { device, publicKey } = JSON.parse(await this.consume(challenge, purpose));
+    verifyDeviceSignature(publicKey, `${purpose}:${challenge}`, signature);
+    if (forget) {
+      await this.sql`delete from life_auth.device where id = ${device} and platform = ${platform} and trusted_key = ${publicKey}`;
+      return { ok: true };
+    }
+    const access = token();
+    const [session] = await this.sql`update life_auth.session s
+      set access_digest = ${digest(access)}, access_expires_at = clock_timestamp() + interval '15 minutes',
+        refresh_expires_at = clock_timestamp() + interval '7 days'
+      from life_auth.device d where d.id = s.device and d.id = ${device} and d.platform = ${platform} and d.trusted_key = ${publicKey}
+      returning s.device`;
+    if (!session) throw new AuthError(404, "device_not_trusted");
+    return { access };
   }
 
   async renewGoogle(refresh: string, grant: string) {

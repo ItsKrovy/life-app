@@ -1,7 +1,6 @@
 package life.android
 
 import android.os.Bundle
-import android.os.SystemClock
 import android.net.ConnectivityManager
 import android.net.Network
 import android.view.WindowManager
@@ -16,14 +15,12 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import life.android.ui.LifeRoot
 import life.android.ui.LifeViewModel
 import life.android.security.SecurityGate
-import life.android.security.SecuritySession
 import life.android.security.SecurityState
+import life.android.notify.ListenService
 
 class MainActivity : ComponentActivity() {
     private val container get() = (application as LifeApp).container
@@ -50,14 +47,12 @@ class MainActivity : ComponentActivity() {
                 if (BuildConfig.SECURITY_V2) {
                     container.security.restore()
                     checkSession()
+                    if (container.canRestoreSession() && !ListenService.running.value) ListenService.start(this@MainActivity)
                 }
                 if (!BuildConfig.SECURITY_V2 || container.security.state.value is SecurityState.Active) vm.onResume()
                 if (BuildConfig.SECURITY_V2) {
-                    container.security.state.collectLatest { state ->
-                        if (state is SecurityState.Active) {
-                            delay(SecuritySession.renewalDelay(state.expiresAt, SystemClock.elapsedRealtime()))
-                            checkSession()
-                        }
+                    container.security.state.collect { state ->
+                        if (state is SecurityState.Active && !ListenService.running.value) ListenService.start(this@MainActivity)
                     }
                 }
             }

@@ -49,6 +49,9 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
     private Preferences preferences = new();
     private bool disposed;
     private bool connecting;
+    private bool retrySecurity = true;
+    private long lastSecurityAttempt;
+    private long lastExpiredRefresh;
     private bool savedStartup;
     private string savedServer = LifeConnection.DefaultServer;
     private string savedPcName = Environment.MachineName;
@@ -386,7 +389,7 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
         OnChanged(nameof(Appearance));
         try
         {
-            StartWithWindows = savedStartup = LocalSettings.StartsWithWindows();
+            StartWithWindows = savedStartup = LocalSettings.InitializeStartup();
             if (preferences.Shortcut is { Length: > 0 } hotkey)
                 shortcut.Register(hotkey);
         }
@@ -463,25 +466,29 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
 
     private async Task ResumeSecurityAsync()
     {
+        if (security is null || Connecting || disposed) return;
+        lastSecurityAttempt = Stopwatch.GetTimestamp();
         try
         {
-            if (security is { HasRefresh: true }) await OpenSecurityAsync(security.Reconnect);
+            retrySecurity = security.HasRefresh;
+            if (retrySecurity) await OpenSecurityAsync(security.Reconnect, restoring: true);
         }
-        catch (Exception error) when (IsStorageError(error))
+        catch (Exception error) when (IsStorageError(error) || error is CryptographicException)
         {
             ConnectionMessage = "Windows хадгалсан сессийг уншиж чадсангүй.";
         }
     }
 
-    private async Task<bool> OpenSecurityAsync(Func<CancellationToken, Task<LifeConnection>> connect)
+    private async Task<bool> OpenSecurityAsync(Func<CancellationToken, Task<LifeConnection>> connect, bool restoring = false)
     {
         if (security is null || Connecting || disposed)
             return false;
         Connecting = true;
-        ConnectionMessage = "Бүртгэлийг баталгаажуулж байна…";
+        ConnectionMessage = restoring ? "Хадгалсан сессийг сэргээж байна…" : "Бүртгэлийг баталгаажуулж байна…";
         try
         {
             var next = await connect(lifetime.Token);
+            retrySecurity = true;
             var snapshot = await api.SnapshotAsync(next, lifetime.Token);
             if (disposed) return false;
             Server = savedServer = next.ToString();
@@ -493,7 +500,9 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
         catch (Exception error) when (IsStorageError(error) || error is LifeApiException or HttpRequestException
             or OperationCanceledException or CryptographicException or FormatException or DllNotFoundException or EntryPointNotFoundException)
         {
-            ConnectionMessage = "Life бүртгэлээр нэвтэрч чадсангүй. Холболт, нууц үг, түлхүүр болон төхөөрөмжийн кодоо шалгана уу.";
+            ConnectionMessage = restoring && error is not LifeApiException { Unauthorized: true }
+                ? "Сессийг түр сэргээж чадсангүй. Life автоматаар дахин оролдоно."
+                : "Life бүртгэлээр нэвтэрч чадсангүй. Холболт, нууц үг, түлхүүр болон төхөөрөмжийн кодоо шалгана уу.";
             return false;
         }
         finally { Connecting = false; }
@@ -586,6 +595,7 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
     private async Task DisconnectSecurityAsync(SecuritySession active)
     {
         Connecting = true;
+        retrySecurity = false;
         CloseConnection();
         try
         {
@@ -654,7 +664,7 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
 
     public void Resume()
     {
-        if (security is not null && session is null) _ = ResumeSecurityAsync();
+        if (security is not null && session is null && retrySecurity) _ = ResumeSecurityAsync();
         Tick(resumed: true);
         remote?.Resume();
         session?.Refresh();
@@ -662,10 +672,22 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
             Editor?.Refresh();
     }
 
+    public void NetworkAvailable()
+    {
+        if (security is not null && session is null && retrySecurity) _ = ResumeSecurityAsync();
+        else Refresh();
+    }
+
     public void Tick(bool resumed = false)
     {
-        if (security?.AccessExpired == true && session is { Current: not null, IsRefreshing: false })
+        if (security is not null && session is null && retrySecurity && Stopwatch.GetElapsedTime(lastSecurityAttempt) >= TimeSpan.FromSeconds(30))
+            _ = ResumeSecurityAsync();
+        if (security?.AccessExpired == true && session is { IsRefreshing: false } &&
+            Stopwatch.GetElapsedTime(lastExpiredRefresh) >= TimeSpan.FromSeconds(30))
+        {
+            lastExpiredRefresh = Stopwatch.GetTimestamp();
             session.Refresh();
+        }
         var now = DateTimeOffset.UtcNow;
         remote?.Tick(resumed);
         session?.Tick(now, resumed, preferences.FastingAlerts);
