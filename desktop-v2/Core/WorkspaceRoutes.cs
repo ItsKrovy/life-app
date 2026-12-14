@@ -1,6 +1,6 @@
 namespace Life.Core;
 
-public enum WorkspacePage { Today, Spend, Transactions, Savings, Bills, Activity, Salary, Steam, Heater, Settings }
+public enum WorkspacePage { Today, Spend, Transactions, Savings, Bills, Activity, Salary, Steam, Heater, Settings, Loans }
 
 public sealed record WorkspaceRoute(WorkspacePage Page, string Title, string Group, string Icon, params string[] Aliases)
 {
@@ -10,6 +10,7 @@ public sealed record WorkspaceRoute(WorkspacePage Page, string Title, string Gro
         new(WorkspacePage.Spend, "Зарлага", "Санхүү", "\uE8C7", "/spend", "/finance", "Spend", "Finance", "Overview"),
         new(WorkspacePage.Transactions, "Гүйлгээ", "Санхүү", "\uE8A5", "/spend/transactions", "/spend/expenses", "Transactions", "Ledger"),
         new(WorkspacePage.Savings, "Хадгаламж", "Санхүү", "\uE8D0", "/savings", "/savings/plan", "/ai/savings", "Savings", "Accounts", "Savings Plan"),
+        new(WorkspacePage.Loans, "Зээл", "Санхүү", "\uE8C7", "/loans", "Loans", "Debt"),
         new(WorkspacePage.Bills, "Төлбөр", "Санхүү", "\uE8C4", "/subscriptions", "Bills", "Subscriptions"),
         new(WorkspacePage.Activity, "Үйл ажиллагаа", "Санхүү", "\uE945", "/spend/logs", "Activity", "Logs"),
         new(WorkspacePage.Salary, "Цалин", "Санхүү", "\uE8D4", "/spend/salary-logs", "Salary"),

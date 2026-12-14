@@ -318,7 +318,7 @@ const checks: Array<[string, boolean]> = [
   ["late credit on Monday still ends next month", cycleEndDateFromPayday(22, new Date(2026, 7, 24)) === "2026-09-22"],
   ["GOOGLE credit does not auto-save", googleCycle.data.revenue.saveThisMonth === false],
   ["GOOGLE credit drops old obligations", googleCycle.data.selfTax.accrued === 0],
-  ["GOOGLE credit drops pending loans", googleCycle.data.loans.length === 0],
+  ["GOOGLE credit carries pending loans into the new cycle", googleCycle.data.loans.some(loan => loan.id === "loan-pending")],
   ["GOOGLE credit starts the cycle with tracking on", googleCycle.data.settings.trackingEnabled === true],
   ["GOOGLE credit remaining is the bank balance", googleSnap.remaining === 2_500_000],
   ["GOOGLE credit retry is a no-op", googleAgain.duplicate === true && googleAgain.data.archives.length === 1],

@@ -11,7 +11,7 @@ import { targetDateAtAge } from "@/modules/savings/lib/calendar-countdown";
 import { calculateMonthlyAccrual } from "@/modules/savings/lib/interest-accrual";
 import type { PlannerSettings } from "@/modules/savings/lib/defaults";
 import { latestSavingsPlan, savingsAccountBalance, savingsPlanRetirementDeadline, savingsPlanRetirementImpact } from "@/modules/savings/lib/goals";
-import { activeLoans, adviseLoan, sortByDueDate } from "./loans";
+import { activeLoans, adviseLoan, loanCycle, loanRemaining, sortByDueDate, summarizeLoans } from "./loans";
 import { survivalWithBillHold } from "./bill-hold";
 import { afterPauseSavings, pauseSavingsBillAdvice, pendingPauseSavings } from "./pause-savings";
 import { buildBalanceComparison } from "./balance-comparison";
@@ -255,8 +255,9 @@ export function buildSpendView(
     latestExpense: latestExpense(expenses),
     loans: {
       all: data.loans ?? [],
-      pending: pendingLoans,
-      next: nextLoan,
+      pending: pendingLoans.map(loan => ({ ...loan, amount: loanRemaining(loan) })),
+      next: nextLoan ? { ...nextLoan, amount: loanRemaining(nextLoan) } : null,
+      overview: summarizeLoans(data.loans ?? [], now, loanCycle(survival, pauseSavingsAmount)),
       pausedWishes: wishesArePaused(data.loans),
       advice: pendingLoans.map((loan) => {
         const advice = adviseLoan(loan, now, {
@@ -265,7 +266,7 @@ export function buildSpendView(
         });
         return {
           id: loan.id,
-          amount: loan.amount,
+          amount: loanRemaining(loan),
           dueDate: loan.dueDate,
           note: loan.note,
           daysUntil: advice.daysUntil,
@@ -500,6 +501,10 @@ export function buildMobileSnapshot(input: {
  */
 const PUSHER_MAX_ADDED = 5;
 
+function compactExpense({ financeAllocation: _, ...expense }: Expense) {
+  return expense;
+}
+
 export function buildRealtimePayload(
   snapshot: MobileSnapshot,
   addedExpenses?: Expense[],
@@ -507,8 +512,9 @@ export function buildRealtimePayload(
   const added = (addedExpenses ?? snapshot.addedExpenses).slice(
     0,
     PUSHER_MAX_ADDED,
-  );
+  ).map(compactExpense);
   const s = snapshot.spend;
+  const latest = s.latestExpense ? compactExpense(s.latestExpense) : null;
   const savings = snapshot.savings;
   return {
     ok: true as const,
@@ -516,7 +522,7 @@ export function buildRealtimePayload(
     generatedAt: snapshot.generatedAt,
     currency: snapshot.currency,
     addedExpenses: added,
-    latestExpense: s.latestExpense,
+    latestExpense: latest,
     spend: {
       updatedAt: s.updatedAt,
       billAdvice: s.billAdvice,

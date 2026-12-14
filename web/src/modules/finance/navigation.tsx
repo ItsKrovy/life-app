@@ -1,11 +1,12 @@
 import { Link } from "@tanstack/react-router";
-import { PiggyBank, ReceiptText, Wallet } from "lucide-react";
+import { Landmark, PiggyBank, ReceiptText, Wallet } from "lucide-react";
 
-export const financeIds = ["finance", "spend", "savings", "subscriptions"];
+export const financeIds = ["finance", "spend", "savings", "loans", "subscriptions"];
 
 const financeLinks = [
   { id: "spend", label: "Зарлага", Icon: Wallet },
   { id: "savings", label: "Хадгаламж", Icon: PiggyBank },
+  { id: "loans", label: "Зээл", Icon: Landmark },
   { id: "subscriptions", label: "Төлбөр", Icon: ReceiptText },
 ];
 

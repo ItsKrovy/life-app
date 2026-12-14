@@ -26,6 +26,7 @@ export type SavingsTransaction = {
   amount: number; // Signed: withdrawals are negative. Immutable money event.
   date: string;
   note: string;
+  sourceExpenseId?: string;
 };
 
 export type SavingsPlanAccount = {
@@ -149,6 +150,8 @@ function isGoalAccountId(value: unknown): value is string {
 
 function applySavingsAccountDeletions(goals: SavingsGoals, ids: unknown[]): SavingsGoals {
   const deleted = new Set(ids.filter(isGoalAccountId));
+  for (const transaction of goals.transactions)
+    if (transaction.sourceExpenseId) deleted.delete(transaction.accountId);
   if (!deleted.size) return goals;
   return {
     ...goals,
@@ -160,6 +163,7 @@ function applySavingsAccountDeletions(goals: SavingsGoals, ids: unknown[]): Savi
 
 export function deleteSavingsAccount(goals: SavingsGoals, accountId: string): SavingsGoals {
   if (!isGoalAccountId(accountId) || !goals.accounts.some(({ id }) => id === accountId)) return goals;
+  if (goals.transactions.some(transaction => transaction.accountId === accountId && transaction.sourceExpenseId)) return goals;
   return applySavingsAccountDeletions(goals, [...(goals.deletedAccountIds ?? []), accountId]);
 }
 

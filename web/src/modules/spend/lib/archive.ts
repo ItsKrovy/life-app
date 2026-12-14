@@ -97,8 +97,7 @@ export function createCycleArchive(data: AppData, now = new Date()): CycleArchiv
  *
  * Safe properties:
  * - Past expenses move into `archives` (never deleted).
- * - Pending loans are dropped from live data (copied into the archive).
- * - Paid loans and wishlist items stay.
+ * - Loans and their payment history carry into the next cycle.
  * - Expense tracking starts enabled.
  */
 export function applyNewBalance(data: AppData, input: NewBalanceInput): AppData {
@@ -117,7 +116,7 @@ export function applyNewBalance(data: AppData, input: NewBalanceInput): AppData 
       )?.id
     : undefined
 
-  const paidLoans = (data.loans ?? []).filter((l) => isLoanPaid(l))
+  const loans = data.loans ?? []
   const newLoan = input.loan ? createLoan(input.loan) : undefined
 
   const revenue = withNewRevenueEntry(
@@ -159,7 +158,7 @@ export function applyNewBalance(data: AppData, input: NewBalanceInput): AppData 
     ...data,
     expenses,
     revenue,
-    loans: newLoan ? [newLoan, ...paidLoans] : paidLoans,
+    loans: newLoan ? [newLoan, ...loans] : loans,
     selfTax: { accrued: 0, rate: 0 },
     settings: {
       ...data.settings,

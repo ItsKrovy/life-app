@@ -62,7 +62,6 @@ export function RevenueForm({
         income: income.trim() ? Number(income) : undefined,
         endDate,
         saveThisMonth: answers.saveThisMonth,
-        loan: answers.loan,
       })
       setAmount('')
       setIncome('')

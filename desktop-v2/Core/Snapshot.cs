@@ -30,23 +30,28 @@ public sealed record Expense(string Id, decimal Amount, string? Note, string? Ca
     bool CategoryEditable = false);
 public sealed record ExpenseCategoryChange(string OperationId, string ExpenseId, string ExpectedCategory, string Category, bool BankOnly = false);
 public sealed record ExpenseCreate(string OperationId, decimal Amount, string Note, string Category, DateOnly Date, string Currency);
-public sealed record Capabilities(int ExpenseCreate = 0);
+public sealed record Capabilities(int ExpenseCreate = 0, int FinanceAllocation = 0);
 public sealed record Category(string Id, string Label);
 public sealed record Spend(
     decimal? TodayTotal, decimal? WeekTotal, decimal? MonthTotal,
     Expense[]? Expenses, Category[]? Categories, Transaction[]? Transactions,
-    BalanceComparison? BalanceComparison, Survival? Survival = null, bool? TrackingEnabled = null);
+    BalanceComparison? BalanceComparison, Survival? Survival = null, bool? TrackingEnabled = null,
+    LoansSnapshot? Loans = null);
 public sealed record Survival(string? Status, decimal? Remaining, DateOnly? EndDate = null, decimal? DailySurvival = null, int? DaysLeft = null)
 {
     public DateOnly? BillCycleEnd => Status is "active" or "awaiting_balance" ? EndDate : null;
 }
 public sealed record Transaction(string Id, string? Note, string? Category, string? Date,
     decimal Amount, BankReceipt? Bank, bool BankOnly = false, bool? CategoryEditable = null, DateTimeOffset? CreatedAt = null,
-    string? BillId = null, bool BillLinkable = false);
+    string? BillId = null, bool BillLinkable = false, bool SavingsLinkable = false, bool LoanLinkable = false,
+    string? SavingsAccountId = null, string? LoanId = null);
 public sealed record BankReceipt(string? Direction, decimal? Amount = null, decimal? Balance = null,
     string? Note = null, DateTimeOffset? OccurredAt = null);
 public sealed record BalanceComparison(decimal? CurrentBalance, string? Basis, string? CurrentObservedOn);
-public sealed record Bill(string Id, string Name, decimal Amount, string NextDue, string? Frequency);
+public sealed record Bill(string Id, string Name, decimal Amount, string NextDue, string? Frequency,
+    DateOnly? PeriodStart = null, DateOnly? PeriodEnd = null, decimal? OriginalAmount = null,
+    string? OriginalCurrency = null, BillDiscount? Discount = null);
+public sealed record BillDiscount(decimal Percent, DateOnly StartsOn, DateOnly EndsOn);
 public sealed record HourlyBillForecast(string Id, string Name, decimal Amount, string Currency, string NextDue, DateTimeOffset EstimatedAt);
 public sealed record Bills(Bill[]? Items, string[]? UnavailableBillIds, BillEditing? Editing = null,
     HourlyBillForecast[]? HourlyForecasts = null);

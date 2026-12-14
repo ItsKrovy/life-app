@@ -38,12 +38,10 @@ import {
 } from "../lib/savings";
 import { addExpense } from "../lib/apply-expense";
 import { requestBalanceRefresh } from "../lib/refresh-balance.functions";
-import { createLoan } from "../lib/loans";
 import { createWish } from "../lib/wishes";
 import { subscriptionsStore } from "@/modules/subscriptions/lib/store";
 import { recordPayment } from "@/modules/subscriptions/lib/calc";
 import { linkExpenseToBill } from "../lib/link-expense-bill";
-import { markExpenseAsSavings } from "../lib/reclassify-expense";
 import { recordExpenseRefund, setExpenseRefunded } from "../lib/refund-expense";
 import { setIncomeRecovered } from "../lib/recover-expense";
 import { saveCategory, deleteCategory } from '../lib/categories';
@@ -179,6 +177,7 @@ export function useUpdateExpense() {
       await updateAppData((d) => {
         const existing = d.expenses.find((e) => e.id === input.id);
         if (!existing) return d;
+        if (existing.financeAllocation) throw new Error("Энэ гүйлгээ зээл эсвэл хадгаламжтай холбогдсон байна.");
         const patched: Expense = {
           ...existing,
           amount: input.amount,
@@ -196,13 +195,6 @@ export function useUpdateExpense() {
       return input.id;
     }
   );
-}
-
-export function useMarkExpenseAsSavings() {
-  return useStoreMutation(async (id: string) => {
-    await updateAppData((data) => markExpenseAsSavings(data, id));
-    return id;
-  });
 }
 
 export function useSetExpenseRefunded() {
@@ -226,6 +218,7 @@ export function useDeleteExpense() {
       const { id } = input;
       await updateAppData((d) => {
         const removed = d.expenses.find((e) => e.id === id);
+        if (removed?.financeAllocation) throw new Error("Энэ гүйлгээ зээл эсвэл хадгаламжтай холбогдсон байна.");
         const expenses = d.expenses.filter((e) => e.id !== id);
         const latest = latestRevenue(d.revenue);
         const turningOffCurrentSavings = Boolean(
@@ -395,41 +388,6 @@ export function useLoans() {
     ...q,
     data: q.data?.loans ?? [],
   };
-}
-
-export function useAddLoan() {
-  return useStoreMutation(
-    async (input: { amount: number; dueDate: string; note?: string }) => {
-      const loan = createLoan(input);
-      await updateAppData((d) => ({
-        ...d,
-        loans: [loan, ...(d.loans ?? [])],
-      }));
-      return loan;
-    }
-  );
-}
-
-export function useMarkLoanPaid() {
-  return useStoreMutation(async (id: string) => {
-    await updateAppData((d) => ({
-      ...d,
-      loans: (d.loans ?? []).map((l) =>
-        l.id === id ? { ...l, paidAt: new Date().toISOString() } : l
-      ),
-    }));
-    return id;
-  });
-}
-
-export function useDeleteLoan() {
-  return useStoreMutation(async (id: string) => {
-    await updateAppData((d) => ({
-      ...d,
-      loans: (d.loans ?? []).filter((l) => l.id !== id),
-    }));
-    return id;
-  });
 }
 
 export function useWishes() {

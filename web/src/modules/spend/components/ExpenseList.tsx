@@ -1,7 +1,8 @@
 import clsx from 'clsx'
 import { format, parseISO } from 'date-fns'
-import { ArrowDownLeft, Pencil, PiggyBank, RotateCcw, Trash2 } from 'lucide-react'
+import { ArrowDownLeft, Landmark, Pencil, PiggyBank, RotateCcw, Trash2 } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
+import { ExpenseAllocationDialog } from '@/modules/loans/expense-allocation-dialog'
 import { Button } from '@/components/ui/button'
 import { DEFAULT_TIME_ZONE } from '@/lib/timezone'
 import {
@@ -25,12 +26,12 @@ import {
   type Expense,
   type BankTransaction,
 } from '../types'
+import { canAllocateExpense, usedSavingsReceipts } from '../lib/finance-allocation'
 import { transactionRows } from '../lib/bank-ledger'
 import { formatMoney } from '../lib/format'
 import {
   useAppData,
   useDeleteExpense,
-  useMarkExpenseAsSavings,
   useSetExpenseRefunded,
   useSetIncomeRecovered,
 } from '../hooks/useFinance'
@@ -65,10 +66,10 @@ export function ExpenseList({
   const { data: appData } = useAppData()
   const bankCategoryLabels = appData?.bankCategoryLabels
   const del = useDeleteExpense()
-  const markAsSavings = useMarkExpenseAsSavings()
   const setRefunded = useSetExpenseRefunded()
   const setRecovered = useSetIncomeRecovered()
   const listCurrency = currency
+  const [allocation, setAllocation] = useState<{ kind: "savings" | "loan"; expense: Pick<Expense, "id" | "amount" | "date"> } | null>(null)
   const [editing, setEditing] = useState<Expense | null>(null)
   const editReturnFocus = useRef<HTMLElement | null>(null)
   const [pendingDelete, setPendingDelete] = useState<Expense | null>(null)
@@ -80,6 +81,7 @@ export function ExpenseList({
   const [refundExpenseId, setRefundExpenseId] = useState<string | null>(null)
   const [openActionsId, setOpenActionsId] = useState<string | null>(null)
   const pendingRefund = expenses.find((expense) => expense.id === refundExpenseId)
+  const usedReceipts = usedSavingsReceipts(appData)
 
   const rows = useMemo(() => transactionRows(expenses, transactions ?? [], [], bankCategoryLabels),
     [expenses, transactions, bankCategoryLabels])
@@ -144,6 +146,12 @@ export function ExpenseList({
             const cat = income ? { label: 'Орлого', emoji: '↙', color: '#22c55e' }
               : e.bankOnly && !e.bankCategorized ? { ...category, label: 'Банкны төлбөр' } : category
             const rowReadOnly = readOnly || e.bankOnly || (editableIds && !editableIds.has(e.id))
+            const amount = e.bank?.amount ?? e.amount
+            const canAllocate = !readOnly && !e.bankOnly && !income
+            const toSavings = canAllocate && currency === 'MNT' && canAllocateExpense({ ...e, amount }, 'savings', usedReceipts)
+            const toLoan = canAllocate && canAllocateExpense({ ...e, amount }, 'loan', usedReceipts)
+            const allocated = e.financeAllocation
+            const openAllocation = (kind: "savings" | "loan") => setAllocation({ kind, expense: { id: e.id, amount, date: e.date } })
             const reserved = isReservedExpense(e)
             const savings = isSavingsExpense(e)
             const selfTax = isSelfTaxExpense(e)
@@ -178,12 +186,12 @@ export function ExpenseList({
                     {reserved && <span className="savings-badge">Шаардлагатай төлбөр · зарцуулалтгүй</span>}
                     {e.billOccurrenceId && !reserved && <span className="self-tax-badge">Төлбөр төлөлт</span>}
                     {savings && (
-                      <span className="savings-badge">Хэрэглээгүй</span>
+                      <span className="savings-badge">{allocated ? "Хадгаламжид бүртгэсэн" : "Хадгаламжийн шилжүүлэг"}</span>
                     )}
                     {selfTax && (
                       <span className="savings-badge">Хэрэглээгүй</span>
                     )}
-                    {loanPayment && <span className="savings-badge">Зээлийн төлбөр · зарцуулалт биш</span>}
+                    {loanPayment && <span className="savings-badge">Зээлийн төлөлт{allocated ? " · Бүртгэсэн" : ""}</span>}
                   </div>
                   <div className="expense-sub">
                     {recovered
@@ -212,7 +220,7 @@ export function ExpenseList({
                 <div className="expense-amount">
                   {income ? '+' : transactions ? '−' : ''}{formatMoney(e.bank?.amount ?? e.amount, currency, { precise: Boolean(e.bank) })}
                 </div>
-                {(!rowReadOnly || recoveryEditable) && (
+                {((!rowReadOnly && !allocated) || recoveryEditable || toSavings || toLoan) && (
                   <ExpenseActionsMenu label={e.note || cat.label} open={openActionsId === e.id}
                     onOpenChange={(open) => setOpenActionsId(open ? e.id : null)}>
                     {recoveryEditable && e.bank && (
@@ -226,7 +234,7 @@ export function ExpenseList({
                         <span className={clsx('expense-recover-switch', recovered && 'active')} aria-hidden="true"><i /></span>
                       </button>
                     )}
-                    {!income && canRefundExpense(e) && (
+                    {!rowReadOnly && !income && canRefundExpense(e) && (
                       <button
                         type="button"
                         className={clsx('refund-action', refunded && 'active')}
@@ -239,39 +247,18 @@ export function ExpenseList({
                         <span>{refunded ? 'Буцаан төлбөрийг засварлах эсвэл буцаах' : 'Буцаалт'}</span>
                       </button>
                     )}
-                    {!income && !savings && !selfTax && !loanPayment && !refunded && !recovered && !e.bet && (
-                      <>
-                        <button
-                          type="button"
-                          className="savings-action"
-                          aria-label="Санхүүжилт гэж тэмдэглэ"
-                          title="Санхүүжилт гэж тэмдэглэ"
-                          disabled={markAsSavings.isPending || Boolean(e.billOccurrenceId)}
-                          onClick={() => {
-                            if (
-                              confirm(
-                                `Марк ${formatMoney(e.amount, listCurrency)} хэмнэлтийн хувьд? Энэ нь цаашид зардал гэж тооцогдохгүй болно.`,
-                              )
-                            ) {
-                              void markAsSavings.mutateAsync(e.id)
-                            }
-                          }}
-                        >
-                          <PiggyBank size={15} />
-                          <span>Санхүүжилт гэж тэмдэглэ</span>
-                        </button>
-                        <button
-                          type="button"
-                          aria-label="Засах"
-                          title="Засах"
-                          onClick={() => setEditing(e)}
-                        >
-                          <Pencil size={15} />
-                          <span>Засах</span>
-                        </button>
-                      </>
+                    {toSavings && <button type="button" className="savings-action" onClick={() => openAllocation("savings")}>
+                      <PiggyBank size={15} /> Хадгаламжид орлого нэмэх
+                    </button>}
+                    {toLoan && <button type="button" onClick={() => openAllocation("loan")}>
+                      <Landmark size={15} /> Зээлийн төлөлтөөр бүртгэх
+                    </button>}
+                    {!rowReadOnly && !allocated && !income && !savings && !selfTax && !loanPayment && !refunded && !recovered && !e.bet && (
+                      <button type="button" aria-label="Засах" title="Засах" onClick={() => setEditing(e)}>
+                        <Pencil size={15} /> <span>Засах</span>
+                      </button>
                     )}
-                    {!income && <button
+                    {!rowReadOnly && !allocated && !income && <button
                       type="button"
                       className="danger"
                       aria-label="Устгах"
@@ -292,6 +279,8 @@ export function ExpenseList({
           })}
         </ul>
       )}
+
+      {allocation && <ExpenseAllocationDialog {...allocation} currency={currency} onClose={() => setAllocation(null)} />}
 
       <Dialog open={editing !== null} onOpenChange={(open) => { if (!open) setEditing(null) }}>
         <DialogContent className="spend-module expense-dialog"

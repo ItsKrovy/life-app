@@ -148,10 +148,19 @@ function mergeExpenseBets(
   const archivedIds = new Set(archives.flatMap((archive) => archive.expenses.map(({ id }) => id)));
   const moved = new Set<string>();
   const revisions = new Map<string, ExpenseBet | undefined>();
+  const allocated = new Map<string, Expense>();
+
+  for (const [id, right] of remote) {
+    const ancestor = base.get(id);
+    if (!right.financeAllocation && !ancestor?.financeAllocation) continue;
+    allocated.set(id, right);
+    if (priorLiveIds.has(id) && archivedIds.has(id) && (!localLiveIds.has(id) || !remoteLiveIds.has(id)))
+      moved.add(id);
+  }
 
   for (const [id, left] of local) {
     const right = remote.get(id);
-    if (!right) continue;
+    if (!right || allocated.has(id)) continue;
     const ancestor = base.get(id);
     if (!ancestor?.bet && !left.bet && !right.bet) continue;
     // A rollover moves the expense even when the other device records an outcome.
@@ -164,7 +173,8 @@ function mergeExpenseBets(
     else revisions.set(id, preferred);
   }
 
-  const applyRevision = (row: Expense) => revisions.has(row.id) ? { ...row, bet: revisions.get(row.id) } : row;
+  const applyRevision = (row: Expense) => allocated.get(row.id)
+    ?? (revisions.has(row.id) ? { ...row, bet: revisions.get(row.id) } : row);
   const live = expenses.filter(({ id }) => !moved.has(id)).map(applyRevision);
   const closed = archives.map((archive) => ({ ...archive, expenses: archive.expenses.map(applyRevision) }));
 

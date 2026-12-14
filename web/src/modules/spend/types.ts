@@ -76,6 +76,14 @@ export interface Expense {
   /** Existing expense manually linked to a bill; keep it when undoing payment. */
   billLinkedExpense?: boolean
   billLinkOperationId?: string
+  /** A recorded allocation to an account or loan. The bank receipt is unchanged. */
+  financeAllocation?: {
+    operationId: string
+    targetId: string
+    kind: 'savings' | 'loan'
+    /** Cash already charged in the spending window before the classification changed. */
+    countedCashAmount?: number
+  }
   billId?: string
   /** Occurrence identity JSON.stringify([billId, dueDate]). */
   billOccurrenceId?: string
@@ -200,8 +208,19 @@ export interface Loan {
   /** Optional label, e.g. "Car loan". */
   note: string
   createdAt: string
-  /** ISO timestamp when the reminder was cleared. Omitted while pending. */
+  /** ISO timestamp when this loan was settled, including older settled reminders. */
   paidAt?: string
+  updatedAt?: string
+  /** Calendar days before the due date to show an in-app reminder. Null disables early reminders. */
+  reminderDays?: number | null
+  payments?: LoanPayment[]
+}
+
+export interface LoanPayment {
+  id: string
+  amount: number
+  date: string
+  expenseId?: string
 }
 
 /**

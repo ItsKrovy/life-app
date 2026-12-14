@@ -10,6 +10,7 @@
  */
 import { fastingModule } from "@/modules/fasting/module";
 import { subscriptionsModule } from "@/modules/subscriptions/module";
+import { loansModule } from "@/modules/loans/module";
 import { savingsModule } from "@/modules/savings/module";
 import { spendModule } from "@/modules/spend/module";
 import { RESERVED_MODULE_IDS, type LifeModule } from "@/modules/types";
@@ -29,6 +30,7 @@ export const modules: LifeModule[] = [
   moviesModule,
   spendModule,
   savingsModule,
+  loansModule,
   subscriptionsModule,
   notesModule,
   fastingModule,

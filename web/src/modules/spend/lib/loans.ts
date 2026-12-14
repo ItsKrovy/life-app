@@ -1,16 +1,56 @@
 import { differenceInCalendarDays, format, parseISO, startOfDay } from 'date-fns'
 import type { Loan } from '../types'
-import { formatMoney, pluralDays } from './format'
-import { daysInclusive } from './revenue'
-
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
+import { daysInclusive, type SurvivalSnapshot } from './revenue'
+import { isSavingsDate, savingsMoney } from '@/modules/savings/lib/goals'
+import { afterPauseSavings } from './pause-savings'
 
 export function isLoanPaid(loan: Pick<Loan, 'paidAt'>): boolean {
   return Boolean(loan.paidAt)
 }
 
 export function activeLoans(loans: Loan[] | undefined | null): Loan[] {
-  return (loans ?? []).filter((l) => !isLoanPaid(l) && l.amount > 0)
+  return (loans ?? []).filter((loan) => loanRemaining(loan) > 0)
+}
+
+export function loanPaidAmount(loan: Loan): number {
+  if (isLoanPaid(loan)) return loan.amount
+  return savingsMoney((loan.payments ?? []).reduce((sum, payment) => sum + payment.amount, 0))
+}
+
+export function loanRemaining(loan: Loan): number {
+  return Math.max(0, savingsMoney(loan.amount - loanPaidAmount(loan)))
+}
+
+export function loanReminderDays(loan: Loan): number | null {
+  return loan.reminderDays === undefined ? 7 : loan.reminderDays
+}
+
+export function loanReminderDue(loan: Loan, now: Date): boolean {
+  const days = daysUntilDue(loan.dueDate, now)
+  const reminder = loanReminderDays(loan)
+  return loanRemaining(loan) > 0 && (days <= 0 || (reminder !== null && days <= reminder))
+}
+
+export function summarizeLoans(loans: Loan[], now: Date, cycle?: { endDate: string; cash: number }) {
+  const open = sortByDueDate(activeLoans(loans))
+  const total = (rows: Loan[]) => savingsMoney(rows.reduce((sum, loan) => sum + loanRemaining(loan), 0))
+  const overdue = open.filter(loan => daysUntilDue(loan.dueDate, now) < 0)
+  const dueSoon = open.filter(loan => daysUntilDue(loan.dueDate, now) <= 7)
+  const cycleDue = cycle ? total(open.filter(loan => loan.dueDate <= cycle.endDate)) : null
+  return {
+    outstanding: total(open),
+    paid: savingsMoney(loans.reduce((sum, loan) => sum + loanPaidAmount(loan), 0)),
+    overdueCount: overdue.length,
+    dueSoonCount: dueSoon.length,
+    dueSoonAmount: total(dueSoon),
+    cycleDue,
+    remainingAfterLoans: cycle && cycleDue !== null ? savingsMoney(cycle.cash - cycleDue) : null,
+  }
+}
+
+export function loanCycle(survival: SurvivalSnapshot, pauseSavingsAmount: number) {
+  if (survival.status !== 'active' || !survival.endDate) return undefined
+  return { endDate: format(survival.endDate, 'yyyy-MM-dd'), cash: afterPauseSavings(survival.remaining, pauseSavingsAmount) ?? 0 }
 }
 
 export function sortByDueDate(loans: Loan[]): Loan[] {
@@ -72,7 +112,8 @@ export function adviseLoan(
   const daysUntil = differenceInCalendarDays(due, today)
   const daysLeft =
     daysUntil < 0 ? 1 : Math.max(1, daysInclusive(today, due))
-  const dailySetAside = Math.max(1, Math.round(loan.amount / daysLeft))
+  const remaining = loanRemaining(loan)
+  const dailySetAside = Math.ceil(remaining / daysLeft)
   const dailyPace =
     typeof opts?.dailyPace === 'number' && opts.dailyPace > 0
       ? opts.dailyPace
@@ -81,7 +122,7 @@ export function adviseLoan(
     typeof opts?.leftover === 'number' && opts.leftover > 0
       ? opts.leftover
       : null
-  const leftoverCovers = leftover != null && leftover >= loan.amount
+  const leftoverCovers = leftover != null && leftover >= remaining
   const suggestedDaily =
     dailyPace != null ? Math.max(0, Math.round(dailyPace - dailySetAside)) : null
   const urgency = loanUrgency(daysUntil)
@@ -101,48 +142,7 @@ export function adviseLoan(
 
 export function loanLabel(loan: Pick<Loan, 'note'>): string {
   const note = loan.note.trim()
-  return note || 'Loan payment'
-}
-
-export function loanTitle(advice: LoanAdvice): string {
-  const name = loanLabel(advice.loan)
-  if (advice.urgency === 'overdue') {
-    return `${name} is ${pluralDays(Math.abs(advice.daysUntil))} overdue`
-  }
-  if (advice.urgency === 'today') return `${name} is due today`
-  if (advice.daysUntil === 1) return `${name} is due tomorrow`
-  return `${name} is due in ${pluralDays(advice.daysUntil)}`
-}
-
-export function loanDueLabel(dueDate: string): string {
-  return format(parseLoanDate(dueDate), "M-'р' 'сарын' d")
-}
-
-export function loanTip(advice: LoanAdvice, currency: string): string {
-  const amount = formatMoney(advice.loan.amount, currency)
-  const due = loanDueLabel(advice.loan.dueDate)
-  const setAside = formatMoney(advice.dailySetAside, currency)
-
-  if (advice.urgency === 'overdue') {
-    return `Pay ${amount} as soon as you can. Spend as little as possible until it's cleared.`
-  }
-
-  if (advice.leftoverCovers && advice.leftover != null) {
-    return `Your leftover ${formatMoney(advice.leftover, currency)} already covers this ${amount} payment — no need to cut spending.`
-  }
-
-  if (advice.urgency === 'today') {
-    return `Set aside ${amount} today if you can so you can pay it off.`
-  }
-
-  if (advice.suggestedDaily != null && advice.dailyPace != null) {
-    if (advice.suggestedDaily <= 0) {
-      return `Spend as little as you can for the next ${pluralDays(advice.daysLeft)} to pay this off — about ${setAside} less per day than usual so you have ${amount} by ${due}.`
-    }
-    return `You can spend less for the next ${pluralDays(advice.daysLeft)} to pay this off — about ${formatMoney(advice.suggestedDaily, currency)}/day instead of ${formatMoney(advice.dailyPace, currency)} (set aside ${setAside}/day) so you have ${amount} by ${due}.`
-  }
-
-  return `Set aside about ${setAside}/day for the next ${pluralDays(advice.daysLeft)} to pay ${amount} on ${due}.`
+  return note || 'Зээл'
 }
 
 export function createLoan(input: {
@@ -166,7 +166,11 @@ export function normalizeLoan(raw: unknown): Loan | null {
   if (typeof r.amount !== 'number' || !Number.isFinite(r.amount) || r.amount <= 0) {
     return null
   }
-  if (typeof r.dueDate !== 'string' || !DATE_RE.test(r.dueDate)) return null
+  if (!isSavingsDate(r.dueDate)) return null
+  const payments = new Map((Array.isArray(r.payments) ? r.payments : [])
+    .filter(payment => payment && typeof payment.id === 'string' && payment.id
+      && Number.isFinite(payment.amount) && payment.amount > 0 && isSavingsDate(payment.date))
+    .map(payment => [payment.id, payment]))
   return {
     id: r.id,
     amount: r.amount,
@@ -178,6 +182,10 @@ export function normalizeLoan(raw: unknown): Loan | null {
         : new Date().toISOString(),
     paidAt:
       typeof r.paidAt === 'string' && r.paidAt ? r.paidAt : undefined,
+    ...(typeof r.updatedAt === 'string' && r.updatedAt ? { updatedAt: r.updatedAt } : {}),
+    ...(r.reminderDays === null || (Number.isInteger(r.reminderDays) && r.reminderDays! >= 0 && r.reminderDays! <= 90)
+      ? { reminderDays: r.reminderDays } : {}),
+    ...(payments.size ? { payments: [...payments.values()] } : {}),
   }
 }
 

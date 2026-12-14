@@ -29,6 +29,8 @@ internal sealed class TransactionRow
     public string Amount { get; private set; } = "";
     public ReceiptDetail? Receipt { get; private set; }
     public Transaction? LinkableExpense { get; private set; }
+    public Transaction? AllocatableExpense { get; private set; }
+    public bool ShowAllocation => !HasPending && AllocatableExpense is not null;
     public string LinkedBill { get; private set; } = "";
     public bool IsCredit => bankDetail == "Банкны орлого";
     public bool IsBank => bankDetail is "Банкны орлого" or "Банкны зарлага";
@@ -66,11 +68,13 @@ internal sealed class TransactionRow
     }
 
     public void Apply(Expense data, Category[] currentCategories, string date, string amount, string bankDetail = "",
-        Transaction? linkableExpense = null, string linkedBill = "", ReceiptDetail? receipt = null)
+        Transaction? linkableExpense = null, string linkedBill = "", ReceiptDetail? receipt = null,
+        Transaction? allocatableExpense = null)
     {
         current = data;
         categories = currentCategories;
         LinkableExpense = linkableExpense;
+        AllocatableExpense = allocatableExpense;
         if (Receipt != receipt)
         {
             Receipt = receipt;
@@ -168,6 +172,7 @@ internal sealed class TransactionRow
         Changed(nameof(HasPicker));
         Changed(nameof(CanPick));
         Changed(nameof(ShowLinkBill));
+        Changed(nameof(ShowAllocation));
         Changed(nameof(CanRetry));
     }
 

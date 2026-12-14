@@ -54,6 +54,7 @@ import { applyEssentialCharge, releaseEssentialCharge } from "@/modules/spend/li
 const field =
   "w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring";
 const panel = "rounded-[20px] border border-border bg-card/50 p-5";
+const amountFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
 const presets = [
   { name: "Electricity", category: "Utilities", icon: Zap, essential: true },
   { name: "Internet", category: "Internet & phone", icon: Wifi, essential: true },
@@ -101,15 +102,22 @@ export function SubscriptionsPage() {
   }, []);
   const active = data.bills.filter((b) => !b.paused);
   const monthly = monthlyCost(active);
+  const yearly = monthly * 12;
   const occurrenceAdvice = billAdvice(data, null, today);
   const spendView = spendData ? buildSpendView(spendData, new Date(), data) : null;
   const coverage = spendView?.billAdvice;
+  const fundStatus = coverage?.reservedFund.status;
+  const fundMessage = fundStatus === "no_cycle"
+    ? "Зайлшгүй төлбөрийн мөнгийг үлдэгдлээс нөөцлөхийн тулд Зарлага хэсэгт төсвийн мөчлөг эхлүүлнэ үү."
+    : fundStatus === "incomplete"
+      ? "Зарим зайлшгүй төлбөрийн төгрөгөөр тооцсон дүн тодорхойгүй тул сангийн тооцоо дутуу байна."
+      : fundStatus === undefined ? "Одоогийн төсвийн мөчлөгийг ачаалж байна…" : null;
   const fundCycle = coverage?.reservedFund.status === "active"
     && coverage.reservedFund.cycleStart
     && coverage.reservedFund.cycleEnd
     ? { startDate: coverage.reservedFund.cycleStart, endDate: coverage.reservedFund.cycleEnd }
     : null;
-  const overdue = occurrenceAdvice.marked.filter((b) => b.daysUntil < 0);
+  const overdueCount = occurrenceAdvice.marked.filter((b) => b.daysUntil < 0).length;
   const paid = data.payments
     .filter((p) => p.paidOn.slice(0, 7) === today.slice(0, 7))
     .reduce((sum, p) => sum + p.amount, 0);
@@ -133,27 +141,24 @@ export function SubscriptionsPage() {
           <h1 className="mt-2 text-3xl font-semibold tracking-tight">
             Төлбөр, захиалга
           </h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Юу ирснийг мэдэж байгаарай. Юу төлсөн бэ гэдгийг хянаарай.
-          </p>
         </div>
         <Button onClick={() => setEditor(blankBill())}>
           <Plus className="h-4 w-4" />
           Төлбөр нэмэх
         </Button>
       </header>
-      <p className="text-xs text-muted-foreground" role="status">
-        {storage.status === "synced"
-          ? "Үүлд хадгалагдсан өөрчлөлтүүд"
-          : storage.status === "syncing"
-            ? "Хувьсгалуудыг хадгалах…"
+      {(storage.status !== "synced" || storage.error) && (
+        <p className="text-xs text-muted-foreground" role="status">
+          {storage.status === "syncing"
+            ? "Өөрчлөлтийг хадгалж байна…"
             : storage.status === "loading" || storage.status === "boot"
               ? "Төлбөр тавих…"
               : storage.status === "conflict"
                 ? "Синхронизацсан диалогт хадгалах хуулбарыг сонгоно уу."
-                : "Энэ төхөөрөмж дээр хадгалагдсан · синхронизац нь хүлээгдэж байна"}
-        {storage.error ? ` · ${storage.error}` : ""}
-      </p>
+                : storage.status !== "synced" && "Энэ төхөөрөмж дээр хадгалагдсан · синхронизац нь хүлээгдэж байна"}
+          {storage.error && (storage.status === "synced" ? storage.error : ` · ${storage.error}`)}
+        </p>
+      )}
       {isLoading && <p className="text-xs text-muted-foreground" role="status">Төлбөрийн тооцоо…</p>}
       <section className={panel} aria-label="Нөөцөлсөн сан ба бусад төлбөрийн тойм">
         <p className="life-eyebrow">Нөөцөлсөн сан</p>
@@ -161,43 +166,32 @@ export function SubscriptionsPage() {
           <div><p className="text-xs text-muted-foreground">Нөөцлөх шаардлагатай дүн</p><p className="mt-1 font-semibold">{coverage?.reservedFund.required == null ? "—" : formatMNT(coverage.reservedFund.required)}</p></div>
           <div><p className="text-xs text-muted-foreground">Энэ мөчлөгт сангаас татсан дүн</p><p className="mt-1 font-semibold">{coverage?.reservedFund.drawn == null ? "—" : formatMNT(coverage.reservedFund.drawn)}</p></div>
           <div><p className="text-xs text-muted-foreground">Дутуу дүн</p><p className="mt-1 font-semibold">{coverage?.reservedFund.shortfall == null ? "—" : formatMNT(coverage.reservedFund.shortfall)}</p></div>
-          <div><p className="text-xs text-muted-foreground">Тооцоонд орсон бусад төлбөр</p><p className="mt-1 font-semibold">{coverage?.markedTotal == null ? "—" : formatMNT(coverage.markedTotal)}</p></div>
-          <div><p className="text-xs text-muted-foreground">Төлбөрүүдийг хасвал зарцуулж болох дүн</p><p className="mt-1 font-semibold">{coverage?.spendableAfterBills == null ? "—" : formatMNT(coverage.spendableAfterBills)}</p></div>
+          <div><p className="text-xs text-muted-foreground">Төлөгдөөгүй төлбөрүүдийн дүн</p><p className="mt-1 font-semibold">{coverage?.markedTotal == null ? "—" : formatMNT(coverage.markedTotal)}</p></div>
+          <div><p className="text-xs text-muted-foreground">Төлбөрийн дараах халаасны мөнгө</p><p className="mt-1 font-semibold">{coverage?.spendableAfterBills == null ? "—" : formatMNT(coverage.spendableAfterBills)}</p></div>
         </div>
-        <p className="mt-3 text-xs text-muted-foreground">
-          {coverage?.reservedFund.status === "no_cycle"
-            ? "Зайлшгүй төлбөрийн мөнгийг үлдэгдлээс нөөцлөхийн тулд Зарлага хэсэгт төсвийн мөчлөг эхлүүлнэ үү."
-            : coverage?.reservedFund.status === "incomplete"
-              ? "Зарим зайлшгүй төлбөрийн төгрөгөөр тооцсон дүн тодорхойгүй тул сангийн тооцоо дутуу байна."
-              : coverage?.reservedFund.cycleStart && coverage.reservedFund.cycleEnd
-                ? `${coverage.reservedFund.cycleEnd} хүртэлх ${coverage.reservedFund.occurrenceCount} зайлшгүй төлбөр Нөөцөлсөн сангийн тооцоонд багтсан.`
-                : "Одоогийн төсвийн мөчлөгийг ачаалж байна…"}
-        </p>
+        {fundMessage && <p className="mt-3 text-xs text-muted-foreground">{fundMessage}</p>}
       </section>
       <section
         className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
-        aria-label="Биллийн ерөнхий мэдээлэл"
+        aria-label="Төлбөрийн тойм"
       >
         {[
           {
-            label: "Сарын тооцоо",
+            label: "Сарын нийт төлбөр",
             value: displayEstimate(monthly),
-            detail: `${displayEstimate(monthly * 12)} / жил · сар, жилийн хуваарьтай төлбөр`,
+            detail: isLoading || !Number.isFinite(yearly) ? null : `Жилд ${amountFormat.format(yearly)}₮`,
           },
           {
-            label: `Ирэх хугацаа ${AUTO_COVER_HORIZON_DAYS} days`,
+            label: `${AUTO_COVER_HORIZON_DAYS} хоногийн доторх төлбөрүүд`,
             value: occurrenceAdvice.dueSoonTotal === null ? "Estimate unavailable" : displayEstimate(occurrenceAdvice.dueSoonTotal),
-            detail: `${occurrenceAdvice.dueSoonCount} төлбөргүй тохиолдол${occurrenceAdvice.dueSoonCount === 1 ? "" : "s"}, үдэх хугацааг багтаасан`,
           },
           {
             label: "Хугацаа хэтэрсэн",
-            value: String(overdue.length),
-            detail: `${displayEstimate(overdue.reduce((s, b) => s + b.amount, 0))} · төлбөргүй тохиолдлууд`,
+            value: String(overdueCount),
           },
           {
             label: "Энэ сард төлсөн",
             value: formatMNT(paid),
-            detail: "Бодит бүртгэлтэй төлбөрүүд",
           },
         ].map((stat) => (
           <div key={stat.label} className={panel}>
@@ -205,7 +199,7 @@ export function SubscriptionsPage() {
             <p className="mt-2 text-2xl font-semibold tabular-nums">
               {stat.value}
             </p>
-            <p className="mt-2 text-xs text-muted-foreground">{stat.detail}</p>
+            {stat.detail && <p className="mt-2 text-xs text-muted-foreground">{stat.detail}</p>}
           </div>
         ))}
       </section>
@@ -231,10 +225,10 @@ export function SubscriptionsPage() {
               </Button>
             ))}
           </div>
-          <section className="space-y-3" aria-label="Давтагдах төлбөрүүд">
+          <section className="space-y-3" aria-labelledby="bill-list-heading">
             <div className="flex flex-wrap items-center gap-3">
-              <h2 className="mr-auto text-lg font-semibold">
-                Таны давтагдашгүй төлбөрүүд
+              <h2 id="bill-list-heading" className="mr-auto text-lg font-semibold">
+                Таны төлбөрүүд
               </h2>
               <input
                 className={`${field} sm:!w-52`}
@@ -283,10 +277,13 @@ export function SubscriptionsPage() {
                 const status = bill.paused
                   ? "Түр зогссон"
                   : days < 0
-                    ? `${-days}г хугацаа хэтэрсэн`
+                    ? `${-days} хоногийн өмнө төлөх байсан`
                     : days === 0
                       ? "Өнөөдөр төлнө"
-                      : `Ирэх хугацаа ${days}d`;
+                      : `Төлбөрийн хугацаа ${days} хоногийн дараа`;
+                const dueLabel = !bill.paused && days > 0
+                  ? `${Number(bill.nextDue.slice(5, 7))} сарын ${Number(bill.nextDue.slice(8))} -нд`
+                  : bill.nextDue;
                 return (
                   <article
                     key={bill.id}
@@ -320,10 +317,10 @@ export function SubscriptionsPage() {
                       {bill.discount && (
                         <p className="mt-1 text-xs text-muted-foreground">
                           {discountPercent > 0
-                            ? `${discountPercent}% хямд · ердийн байдлаар ${bill.amount} ${bill.currency ?? "MNT"} · бүрэн үнэ ${bill.discount.endsOn}`
+                            ? `${discountPercent}% хямдралтай · үндсэн үнэ = ${amountFormat.format(bill.amount)}${bill.currency ?? "MNT"}`
                             : bill.nextDue < bill.discount.startsOn
-                              ? `${bill.discount.percent}%-ийн хямрал ${bill.discount.startsOn} хүртэл ${bill.discount.endsOn} (ангай)`
-                              : `Хямрал дууссан ${bill.discount.endsOn} · анхны үнийг сэргээсэн`}
+                              ? `${bill.discount.percent}% хямдрал · ${bill.discount.startsOn} - ${bill.discount.endsOn}`
+                              : `Хямдрал дууссан ${bill.discount.endsOn} · үндсэн үнэ сэргээгдсэн`}
                         </p>
                       )}
                       {!isLoading && (
@@ -333,14 +330,14 @@ export function SubscriptionsPage() {
                         />
                       )}
                       {forecast ? <div className="mt-1 space-y-1 text-xs text-muted-foreground">
-                        <p>{bill.paused ? "Түр зогссон" : "Дараагийн нөхөлтийн тооцоо"} · <time dateTime={forecast.dueAt}>{formatRefillTime(forecast.dueAt)}</time></p>
+                        <p>{bill.paused ? "Түр зогссон" : "Дараагийн төлбөрийн хугацаа"} · <time dateTime={forecast.dueAt}>{formatRefillTime(forecast.dueAt)}</time></p>
                         {!bill.paused && days < 0 && <p>Үйлчилгээний үлдэгдлээ шинэчилнэ үү.</p>}
                       </div> : <p className={`mt-1 text-xs ${late ? "text-rose-400" : !bill.paused && days <= AUTO_COVER_HORIZON_DAYS ? "text-amber-400" : "text-muted-foreground"}`}>
-                        {status} · {bill.nextDue}
+                        {status} · <time dateTime={bill.nextDue}>{dueLabel}</time>
                       </p>}
                       {period && (
                         <p className="mt-1 text-xs text-muted-foreground">
-                          Хүрэлцэнэ {formatPeriod(period.start, period.end)}
+                          {formatPeriod(period.start, period.end)}
                         </p>
                       )}
                     </div>
@@ -437,9 +434,6 @@ export function SubscriptionsPage() {
                 );
               })
             )}
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              Тооллого нь таны хэмнэсэн мөнгийг ашигладаг; жилийн төлбөрийг 12 сарын хугацаанд хуваадаг. Үйлчилгээний хугацаа нь төлбөрийн дагуу давтагдаж, үүрэг даалгавруудад харагддаг; хадгалагдаж буй мөнгө нь төлбөрийн хугацааг дагаж мөрдөж байна. Тоглолтыг зогсоох нь төлбөрийг нийтээс хасаж, төлбөрийн хугацааг нь хадгалдаг. Авто төлбөр бол тэмдэглэгээ: төлбөр бүртгэл дуусаад баталгаажуулна. Энд төлбөр бүртгэх нь зарцуулах гүйлгээг нэмэхгүй.
-            </p>
           </section>
         </TabsContent>
         <TabsContent value="history">
@@ -505,15 +499,12 @@ export function SubscriptionsPage() {
           if (!open) setEditor(null);
         }}
       >
-        <DialogContent>
+        <DialogContent aria-describedby={undefined}>
           <DialogTitle>
             {editor && data.bills.some((b) => b.id === editor.id)
               ? "Төлбөр засах"
               : "Дахин давтагдах төлбөр нэмэх"}
           </DialogTitle>
-          <DialogDescription>
-            Өөрчлөгдөх төлбөрүүдэд тооцоолсон хэмжээг ашиглаж, энэ төлбөрийн худалдан авалтын үйлчилгээний хугацааг тогтооно. Та төлбөр хийхдээ бодит хэмжээг тэмдэглэж болно.
-          </DialogDescription>
           {editor && (
             <BillEditor
               key={editor.id}

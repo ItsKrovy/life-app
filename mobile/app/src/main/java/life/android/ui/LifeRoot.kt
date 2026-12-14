@@ -26,6 +26,7 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Savings
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Button
@@ -60,6 +61,7 @@ import life.android.data.Money
 import life.android.ui.activity.ActivityScreen
 import life.android.ui.components.Muted
 import life.android.ui.home.HomeScreen
+import life.android.ui.loans.LoansScreen
 import life.android.ui.savings.SavingsScreen
 import life.android.ui.settings.AppUpdatePrompt
 import life.android.ui.settings.SettingsScreen
@@ -183,6 +185,7 @@ private fun MainShell(
         Triple("spend", "Зарлага", Icons.Outlined.AccountBalanceWallet),
         Triple("activity", "Үйл ажиллагаа", Icons.Outlined.ReceiptLong),
         Triple("savings", "Хадгаламж", Icons.Outlined.Savings),
+        Triple("loans", "Зээл", Icons.Outlined.AccountBalance),
         Triple("settings", "Тохиргоо", Icons.Outlined.Settings),
     )
     Scaffold(
@@ -222,6 +225,7 @@ private fun MainShell(
                         fromCache, vm::refresh,
                         onOpenSpend = { vm.openTab("spend") },
                         onOpenSavings = { vm.openTab("savings") },
+                        onOpenLoans = { vm.openTab("loans") },
                         onOpenActivity = { vm.openTab("activity") },
                     )
                     "spend" -> {
@@ -238,6 +242,7 @@ private fun MainShell(
                     "activity" -> ActivityScreen(
                         snapshot, highlightedIds, refreshing, vm::refresh, vm::clearHighlights, vm.prefs.baseUrl,
                     )
+                    "loans" -> LoansScreen(snapshot, refreshing, vm::refresh, vm.prefs.baseUrl)
                     "savings" -> SavingsScreen(snapshot, refreshing, vm::refresh, vm.prefs.baseUrl)
                     "quick-commands" -> QuickCommandsScreen(vm)
                     "life-inbox" -> LifeInboxScreen(vm)

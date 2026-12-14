@@ -59,6 +59,7 @@ export function GoalAccounts({ state }: { state: PlannerState }) {
   const [dialog, setDialog] = useState<AccountDialog | null>(null);
   const addAccount = useRef<HTMLButtonElement>(null);
   const { birthday, goals, targetRetirementAge } = state.settings;
+  const linkedAccounts = new Set(goals.transactions.filter(row => row.sourceExpenseId).map(row => row.accountId));
   const retirementDate = targetDateAtAge(birthday, targetRetirementAge);
   const emergencyFund = emergencyFundAccount(goals);
   const emergencyBalance = savingsAccountBalance(emergencyFund, goals.transactions);
@@ -209,7 +210,7 @@ export function GoalAccounts({ state }: { state: PlannerState }) {
                 )}
                 <div className="flex flex-wrap items-center gap-2">
                   <AccountTransferButtons account={account} onOpen={setDialog} />
-                  <DeleteSavingsButton account={account} onOpen={setDialog} />
+                  {!linkedAccounts.has(account.id) && <DeleteSavingsButton account={account} onOpen={setDialog} />}
                 </div>
               </CardContent>
             </Card>
@@ -266,7 +267,7 @@ export function GoalAccounts({ state }: { state: PlannerState }) {
                     >
                       Санах
                     </Button>
-                    <DeleteSavingsButton account={a} onOpen={setDialog} />
+                    {!linkedAccounts.has(a.id) && <DeleteSavingsButton account={a} onOpen={setDialog} />}
                   </div>
                 </div>
               ))}
@@ -401,6 +402,7 @@ function SavingsAccountDialog({ dialog, onClose, focusFallback }: {
       <DialogContent
         className="max-h-[90dvh] overflow-y-auto"
         showCloseButton={dialog?.kind !== "delete"}
+        {...(dialog?.kind === "deposit" || dialog?.kind === "withdraw" ? { "aria-describedby": undefined } : {})}
         onOpenAutoFocus={() => {
           previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         }}
@@ -551,11 +553,7 @@ function AccountEditor({
               ? `Орлого бүртгэл · ${account!.name}`
               : `Зарлага бүртгэх · ${account!.name}`}
         </DialogTitle>
-        <DialogDescription>
-          {editing
-            ? "Төгрөгөөр хадгаламжийн зорилгоо тохируулна."
-            : "Банканд хийсэн гүйлгээг бүртгэхэд дансны үлдэгдэл шинэчлэгдэнэ."}
-        </DialogDescription>
+        {editing && <DialogDescription>Төгрөгөөр хадгаламжийн зорилгоо тохируулна.</DialogDescription>}
       </DialogHeader>
       <form onSubmit={submit} className="space-y-4">
         {editing ? (

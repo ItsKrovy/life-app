@@ -324,7 +324,8 @@ export function applyDebitSms(
       Math.round(parsed.balance),
       now,
       {
-        expectedBankChange: patched.revenueEntryId ? 0 : -Math.round(parsed.amount),
+        expectedBankChange: patched.revenueEntryId || patched.financeAllocation?.countedCashAmount !== undefined
+          ? 0 : -Math.round(parsed.amount),
       },
     );
     return { data: next, expense: patched, duplicate: false };

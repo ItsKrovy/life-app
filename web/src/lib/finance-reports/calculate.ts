@@ -2,6 +2,7 @@ import { lifetimeExpenses } from "../../modules/spend/lib/archive";
 import { dedupeExpenses } from "../../modules/spend/lib/appData";
 import { coalesceSelfTaxTransfers } from "../../modules/spend/lib/self-tax-transfer";
 import { compareBankTransactions } from "../../modules/spend/lib/bank-ledger";
+import { activeLoans, loanRemaining, sortByDueDate } from "../../modules/spend/lib/loans";
 import { getCategories, getCategory, isLoanPaymentExpense, isRecoveryIncome, isReservedExpense, isSavingsExpense, isSelfTaxExpense, type Expense } from "../../modules/spend/types";
 import { billAmount, projectedOccurrences } from "../../modules/subscriptions/lib/calc";
 import { billOriginalAmount } from "../../modules/subscriptions/lib/discount";
@@ -72,18 +73,21 @@ function totalsFor(s: ReportSources, all: Expense[], range: DateRange, period: R
   const linked = new Set(all.map(e => e.smsKey));
   const deposits = s.savings ? [...new Map(s.savings.depositHistory.filter(d => d.source !== "foresee" && !d.note?.startsWith("Skipped ·"))
     .map(d => [d.sourceId ?? d.id, d])).values()].filter(d => contains(range, (d.valueDate ?? d.date).slice(0, 10))) : null;
+  const goalTransfers = s.savings?.goals.transactions.filter(row => contains(range, row.date)) ?? [];
+  const manualLoanPayments = s.spend.loans.flatMap(loan => loan.payments ?? [])
+    .filter(payment => !payment.expenseId && contains(range, payment.date));
   const spending = amount(regular);
   return {
     spending, essentialBills: billTotal,
     discretionary: amount(regular.filter(e => e.category === "shopping" || e.category === "entertainment")),
     savingsTransfers: amount(rows.filter(e => isSavingsExpense(e) && !isSelfTaxExpense(e))),
-    selfTax: amount(rows.filter(isSelfTaxExpense)), loanPayments: amount(rows.filter(isLoanPaymentExpense)),
+    selfTax: amount(rows.filter(isSelfTaxExpense)), loanPayments: sum([amount(rows.filter(isLoanPaymentExpense)), amount(manualLoanPayments)]),
     refunds: sum(all.filter(e => e.refundReceivedOn && contains(range, e.refundReceivedOn) && cutoffIncludes(e.refundUpdatedAt ?? e.refundedAt, period.cutoff))
       .map(e => minor(e.refundAmount ?? 0))),
     recoveryIncome: amount(rows.filter(isRecoveryIncome)), betting: amount(rows.filter(e => Boolean(e.bet))),
     bankInflows: amount(bank.filter(t => t.direction === "income")), bankOutflows: amount(bank.filter(t => t.direction === "expense")),
     bankOnlyOutflows: amount(bank.filter(t => t.direction === "expense" && !linked.has(t.id))),
-    deposits: deposits ? amount(deposits.filter(d => d.reminderKind !== "interest")) : null,
+    deposits: deposits ? sum([amount(deposits.filter(d => d.reminderKind !== "interest")), amount(goalTransfers)]) : null,
     creditedInterest: deposits ? amount(deposits.filter(d => d.reminderKind === "interest")) : null,
     budget: historicalBudget(s, range, period.timezone),
     dailyAverage: Math.round(spending / Math.max(1, countDays(range))), categories,
@@ -104,7 +108,7 @@ export function calculateReport(s: ReportSources, period: ReportPeriod, generate
   const warnings = [...s.warnings,
     "Figures describe recorded activity. Bank SMS may omit transactions below notification thresholds; bank credits are observed inflows, not verified salary or household income.",
     "Purchase debits remain in their original period; refund cash, betting, recoveries, essential bills, transfers and loan payments are separate. These totals differ deliberately from the daily budget's net-spending calculation.",
-    "Date-only bill/deposit records are included by financial date; their exact intraday time is unavailable. Late-arriving receipts can change a later report, never this saved snapshot.",
+    "Date-only bill, loan and deposit records are included by financial date; their exact intraday time is unavailable. Late-arriving receipts can change a later report, never this saved snapshot.",
   ];
   if (all.some(e => e.refundedAt && (!e.refundReceivedOn || e.refundAmount === undefined))) warnings.push("Some older refunds have no received date/amount; no cash refund was inferred.");
   const linkedBills = new Set(all.map(e => e.billOccurrenceId));
@@ -160,14 +164,16 @@ export function calculateReport(s: ReportSources, period: ReportPeriod, generate
   })) : null;
   const currentBank = observed(shiftDate(currentDate, 1));
   const reserve = sum(bills?.flatMap(b => b.amount === null ? [] : [b.amount]) ?? []);
+  const loans = sortByDueDate(activeLoans(s.spend.loans)).map(loan => ({ due: loan.dueDate, amount: minor(loanRemaining(loan)) }));
+  const dueLoans = sum(loans.filter(loan => loan.due <= shiftDate(currentDate, 6)).map(loan => loan.amount));
   const current = {
     asOf: generatedAt.toISOString(), bankBalance: currentBank,
     runwayDays: currentBank && completed.dailyAverage > 0 && bills && !bills.some(b => b.amount === null)
-      ? Math.max(0, Math.floor((currentBank.amount - reserve) / completed.dailyAverage)) : null,
+      ? Math.max(0, Math.floor((currentBank.amount - reserve - dueLoans) / completed.dailyAverage)) : null,
     bills,
-    loans: s.spend.loans.filter(l => !l.paidAt).map(l => ({ due: l.dueDate, amount: minor(l.amount) })),
+    loans,
   };
-  warnings.push("Runway estimates assume the recorded seven-day purchase rate continues, after listed bills. Loan reminders are not a complete debt ledger. Savings deposits and Spend transfers are separate ledgers and are never added together.");
+  warnings.push("Runway estimates assume the recorded seven-day purchase rate continues, after listed bills and loans due within the same window. Savings deposits and Spend transfers can describe the same debit and are never added together.");
   for (const source of s.sources) if (source.updatedAt && generatedAt.getTime() - Date.parse(source.updatedAt) > 7 * 86400000) warnings.push(`${source.pathname} has not changed in over seven days; verify source freshness.`);
   const signals: string[] = [];
   const enough = covered(period.completed) && comparisons.previous.available;
@@ -176,6 +182,7 @@ export function calculateReport(s: ReportSources, period: ReportPeriod, generate
   if (overspent) signals.push("Recorded purchase spending exceeded the recoverable historical daily budgets.");
   if (comparisons.previous.available && completed.discretionary > comparisons.previous.totals!.discretionary) signals.push("Discretionary purchases increased over the preceding completed days.");
   if (bills?.some(b => b.due < currentDate)) signals.push("There are overdue bill obligations; postponing payment is not an improvement.");
+  if (loans.some(loan => loan.due < currentDate)) signals.push("Some recorded loans have an overdue balance.");
   if (bills?.some(b => b.amount === null)) signals.push("Some upcoming obligations lack a currency conversion.");
   signals.push("Unclassified bank inflows and incomplete account coverage prevent a general financial-health improvement verdict.");
   const assessment = !enough ? "insufficient_data" : overspent || (comparisons.previous.available && completed.discretionary > comparisons.previous.totals!.discretionary) ? "worse" : "mixed";
@@ -215,7 +222,9 @@ export function calculateReport(s: ReportSources, period: ReportPeriod, generate
     { id: "comparison.previous", label: "Өмнөх бүтэн өдрүүд", value: comparisonEvidence(comparisons.previous), insertable: false },
     { id: "comparison.month", label: "Өмнөх сарын дууссан өдрүүд", value: comparisonEvidence(comparisons.month), insertable: false },
     { id: "current.obligations", label: "Төлбөрийн үүрэг (үйлдвэрлэлтийн байдлаар)", value: bills === null ? "unavailable" : `${bills.length} listed unpaid obligations; known amounts total ${money(reserve, facts.currency)}. ${bills.some(b => b.amount === null) ? "Unconverted foreign bills excluded." : ""}`, insertable: false },
-    { id: "current.runway", label: "Бүртгэгдсэн төлбөрийн дараах одоогийн нисэх онгоцны буудлын тооцоо", value: current.runwayDays === null ? "unavailable" : `${current.runwayDays} days` },
+    { id: "current.loanOutstanding", label: "Бүртгэсэн зээлийн төлөх үлдэгдэл", value: money(sum(loans.map(loan => loan.amount)), facts.currency) },
+    { id: "current.loanDueSoon", label: "Хугацаа хэтэрсэн болон ойрын долоо хоногт төлөх зээлийн үлдэгдэл", value: money(dueLoans, facts.currency) },
+    { id: "current.runway", label: "Бүртгэсэн төлбөр, зээлийг нөөцөлсний дараах зарцуулж хүрэлцэх хоног", value: current.runwayDays === null ? "unavailable" : `${current.runwayDays} days` },
     { id: "savings.estimatedInterest", label: "Цаг хугацааны тооцоолсон нийт ногдох хүү", value: estimatedGrossInterest === null ? "unavailable" : money(estimatedGrossInterest, facts.currency) },
     { id: "quality", label: "Хязгаарлалт", value: warnings.join(" "), insertable: false },
     { id: "assessment", label: "Үнэлгээ", value: `${assessment}: ${signals.join(" ")}`, insertable: false },

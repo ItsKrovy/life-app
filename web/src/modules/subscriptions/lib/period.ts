@@ -1,8 +1,6 @@
 import type { Bill, Category, ServiceWindow } from "./types";
 import { validDate } from "./types";
 
-const MONTHS = Array.from({ length: 12 }, (_, index) => `${index + 1}-р сарын`);
-
 export function suggestedServiceWindow(category: Category): ServiceWindow {
   if (category === "Utilities" || category === "Internet & phone") return { kind: "previous-calendar" };
   if (category === "Home") return { kind: "calendar" };
@@ -104,10 +102,6 @@ export function advanceServiceWindow(bill: Bill): ServiceWindow | undefined {
 }
 
 export function formatPeriod(start: string, end: string): string {
-  const [ys, ms, ds] = start.split("-").map(Number);
-  const [ye, me, de] = end.split("-").map(Number);
-  if (!MONTHS[ms - 1] || !MONTHS[me - 1]) return `${start} – ${end}`;
-  const left = `${MONTHS[ms - 1]} ${ds}`;
-  const right = `${MONTHS[me - 1]} ${de}`;
-  return ys === ye ? `${ys} оны ${left} – ${right}` : `${ys} оны ${left} – ${ye} оны ${right}`;
+  if (!validDate(start) || !validDate(end)) return `${start} - ${end}`;
+  return `${start.slice(2).replaceAll("-", "/")} - ${end.slice(2).replaceAll("-", "/")}`;
 }

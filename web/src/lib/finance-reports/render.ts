@@ -47,7 +47,7 @@ export function renderReport(facts: ReportFacts, ai: AiOverview | null, options:
     ["Хамгийн сүүлд ажиглагдсан банкны үлдэгдэл", boundary(facts.current.bankBalance)], ["Бүртгэгдсэн төлбөрийн дараа гүйлтийн замын тооцоо", facts.current.runwayDays === null ? "Мэдээлэлгүй" : `${facts.current.runwayDays} хоног`],
   ], paragraphs: ["Runway нь долоо хоногт дууссан худалдан авалтын дундажаа ашигладаг; бүртгэлдээгүй үүрэг, хуучирсан үлдэгдэл, ирээдүйн орлогог эс тооцдог."] });
   sections.push({ title: "Ойрын долоон өдрийн төлбөр болон хугацаа нь дууссан үүрэг", headers: ["Төлөх хугацаа", "Төлбөр", "Төлөв / тооцоо"], rows: facts.current.bills?.map(b => [b.due, b.estimated ? `${b.name} · Нөхөлтийн тооцоо` : b.name, `${fmt(b.amount)}${b.rate ? ` · ${b.original} · rate ${b.rate}` : b.amount === null ? ` · ${b.original} (үйлчлүүлэлт байхгүй)` : ""}`]) ?? [], paragraphs: facts.current.bills === null ? ["Биллийн эх үүсвэр олдохгүй байна."] : facts.current.bills.length ? [] : ["Энэ хүрээнд төлбөргүй үүрэг хүлээлт бүртгэгдээгүй."] });
-  sections.push({ title: "Зээлийн сануулга хүлээгдэж байна", headers: ["Төлөх хугацаа", "Дүн"], rows: facts.current.loans.map(l => [l.due, fmt(l.amount)]), paragraphs: ["Эдгээр сануулга нь нийт үлдсэн өрийг тогтоодоггүй."] });
+  sections.push({ title: "Бүртгэсэн зээлийн үлдэгдэл", headers: ["Төлөх хугацаа", "Үлдэгдэл"], rows: facts.current.loans.map(l => [l.due, fmt(l.amount)]) });
   sections.push({ title: "Үнэлгээ", paragraphs: [assessmentLabels[facts.assessment], ...facts.signals] });
   sections.push({ title: "Ирэх долоо хоногийн гурван арга хэмжээ", paragraphs: ai ? claims(ai.actions) : [
     "Өөрчлөлтийг үнэлэхээсээ өмнө банкны SMS дамжуулалт болон бүртгэгдсэн худалдан авалтын түүх нь тохирсон эсэхийг шалгаарай.",

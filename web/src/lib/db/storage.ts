@@ -174,6 +174,40 @@ export async function modifyDocument<T>(
   return result;
 }
 
+/** Legacy storage can commit a journal entry and its destination in one database transaction. */
+export async function modifyLegacyDocumentPair(
+  paths: readonly [string, string],
+  operationIds: readonly [string, string],
+  modify: (rows: readonly [StoredDocument | null, StoredDocument | null]) =>
+    readonly [DocumentUpdate<null>["save"], DocumentUpdate<null>["save"]],
+): Promise<void> {
+  if (coordinatorEnabled()) throw new Error("Use coordinator revisions for this write");
+  await ensureSchema();
+  const changed = await getDb().transaction(async tx => {
+    for (const pathname of [...paths].sort())
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${pathname}), 0)`);
+    const [control] = await tx.select().from(documentStorageControl).where(eq(documentStorageControl.id, 1));
+    if (control?.mode !== "legacy") throw new Error("Document authority changed");
+    const rows = await Promise.all(paths.map(async pathname => {
+      const [row] = await tx.select().from(documents).where(eq(documents.pathname, pathname)).limit(1);
+      return row ?? null;
+    }));
+    const changes = modify([rows[0], rows[1]]);
+    const saved: string[] = [];
+    for (const [index, change] of changes.entries()) {
+      if (!change) continue;
+      const pathname = paths[index];
+      const { payload, updatedAt = new Date() } = change;
+      await tx.insert(documents).values({ pathname, payload, updatedAt })
+        .onConflictDoUpdate({ target: documents.pathname, set: { payload, updatedAt } });
+      saved.push(pathname);
+    }
+    return saved;
+  });
+  await Promise.all(changed.map(path =>
+    publishDocumentChanged(path, operationIds[path === paths[0] ? 0 : 1])));
+}
+
 export async function listStoredFiles(prefix?: string): Promise<
   Array<{
     pathname: string;

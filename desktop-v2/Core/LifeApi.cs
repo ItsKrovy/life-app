@@ -126,6 +126,21 @@ public sealed class LifeApi : ILifeApi, IDisposable
 
     private sealed record ExpenseBillPaymentReply(bool Ok, string? OperationId, string? Error);
 
+    public async Task<string?> FinanceAsync(LifeConnection connection, FinanceChange change, CancellationToken token)
+    {
+        using var response = await SendAsync(connection, "/api/kotlin?module=finance-allocation", change, token,
+            timeout: change.Action == "suggest-loans" ? TimeSpan.FromMinutes(3) : null);
+        FinanceReply? reply;
+        try { reply = await response.Content.ReadFromJsonAsync<FinanceReply>(LifeJson.Options, token); }
+        catch (JsonException) { reply = null; }
+        if (!response.IsSuccessStatusCode || reply is not { Ok: true } || reply.OperationId != change.OperationId)
+            throw new LifeApiException(reply?.Error ?? "Санхүүгийн хүсэлтийг баталгаажуулж чадсангүй.",
+                conflict: response.StatusCode == HttpStatusCode.Conflict, rejected: (int)response.StatusCode is >= 400 and < 500);
+        return reply.Recommendation;
+    }
+
+    private sealed record FinanceReply(bool Ok, string? OperationId, string? Error, string? Recommendation);
+
     public async Task SaveSteamWishAsync(LifeConnection connection, SteamWishChange change, CancellationToken token)
     {
         using var response = await SendAsync(connection, "/api/kotlin?module=steam-wishlist", change, token);

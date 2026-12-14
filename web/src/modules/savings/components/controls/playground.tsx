@@ -317,14 +317,14 @@ export function Playground({ state }: Props) {
                   <span className={`font-medium tabular-nums ${d.amount >= 0 ? "text-emerald-400" : "text-red-400"}`}>
                     {d.amount >= 0 ? "+" : ""}{formatMNT(d.amount)}
                   </span>
-                  <button
+                  {!(d.source === "spend" && d.id.startsWith("finance-")) && <button
                     type="button"
                     className="text-muted-foreground hover:text-red-400"
                     aria-label={`Арилжааг устгах ${d.date}`}
                     onClick={() => removeDeposit(d.id)}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
-                  </button>
+                  </button>}
                 </li>
               ))}
             </ul>

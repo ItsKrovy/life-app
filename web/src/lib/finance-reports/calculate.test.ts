@@ -81,6 +81,25 @@ test("refund cash and transfers retain separate dates and meanings", () => {
   assert.equal(f.totals.loanPayments, 2000); assert.equal(f.totals.betting, 3000);
   assert.ok(f.warnings.some(w => w.includes("older refunds")));
 });
+test("reports count linked and manual repayments once and use outstanding loan principal", () => {
+  const s = fixtureSources();
+  s.spend.expenses = [expense("payment", "2026-11-04", 20.25, { kind: "loan" }),
+    expense("deposit", "2026-11-04", 10, { kind: "savings" })];
+  s.spend.loans = [{ id: "loan", amount: 100, dueDate: "2026-11-08", note: "Fixture",
+    createdAt: "2026-11-03T00:00:00Z", payments: [
+      { id: "linked", date: "2026-11-04", amount: 20.25, expenseId: "payment" },
+      { id: "manual", date: "2026-11-04", amount: 15.5 },
+    ] }];
+  s.savings!.goals.transactions = [
+    { id: "deposit", accountId: "emergency-fund", amount: 10, date: "2026-11-04", note: "", sourceExpenseId: "deposit" },
+  ];
+  const f = calculateReport(s, weekly, now);
+  assert.equal(f.totals.loanPayments, 3575);
+  assert.deepEqual(f.current.loans, [{ due: "2026-11-08", amount: 6425 }]);
+  assert.equal(f.totals.deposits, 1000);
+  assert.equal(f.totals.savingsTransfers, 1000);
+});
+
 test("manual overview includes today through the captured cutoff but comparisons use completed days", () => {
   const s = fixtureSources(), cutoff = new Date("2026-11-07T07:00:00Z");
   s.spend.expenses = [expense("old", "2026-10-31", 10), expense("today", "2026-11-07", 100), expense("future", "2026-11-07", 999, { createdAt: "2026-11-07T08:00:00Z" })];

@@ -166,7 +166,6 @@ export function BillEditor({
           <Input type="number" inputMode="decimal" step="any" required value={credit.balance}
             onChange={(event) => setCredit({ ...credit, balance: event.target.value, observedAt: new Date().toISOString() })} />
         </Label>
-        <p className="text-xs text-muted-foreground">Бүх дүнг дээр сонгосон валютаар оруулна. Цаг тутам суутгана гэж үзэж, үлдэгдэл босгоос доош орох цагийг тооцно.</p>
         {credit.observedAt && <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
           <span>Үлдэгдэл харсан цаг {formatRefillTime(credit.observedAt)}</span>
           <Button type="button" variant="outline" size="sm" onClick={() => setCredit({ ...credit, observedAt: new Date().toISOString() })}>
@@ -174,7 +173,7 @@ export function BillEditor({
           </Button>
         </div>}
         <p role="status" className="text-sm font-medium">
-          {forecast ? `Дараагийн нөхөлтийн тооцоо · ${formatRefillTime(forecast.dueAt)} (Улаанбаатар)` : "Дараагийн нөхөлтийг тооцохын тулд үлдэгдэл, босго, цагийн үнийг оруулна уу."}
+          {forecast ? `Дараагийн төлбөрийн хугацаа · ${formatRefillTime(forecast.dueAt)} (Улаанбаатар)` : "Дараагийн нөхөлтийг тооцохын тулд үлдэгдэл, босго, цагийн үнийг оруулна уу."}
         </p>
         {creditError && <p className="text-xs text-rose-400" role="alert">{creditError}</p>}
       </fieldset> : <fieldset className="space-y-3 rounded-xl border border-border p-3">
@@ -255,11 +254,9 @@ export function BillEditor({
         />
         <span>
           Зайлшгүй төлбөр
-          <span className="mt-0.5 block text-xs text-muted-foreground">
-            {hourly
-              ? "Тооцоолсон нөхөлт одоогийн төсвийн мөчлөгт багтвал нэг удаагийн нөхөх дүнг Нөөцөлсөн санд тооцно."
-              : "Төлбөрийн мөнгийг үлдэгдлээс Нөөцөлсөн санд хуваарилна. Төлөх үед сангаас татсан дүнг өдрийн зарлагын хязгаарт тооцохгүй. Бусад төлбөрийг зарлагын хязгаарт тооцно."}
-          </span>
+          {hourly && <span className="mt-0.5 block text-xs text-muted-foreground">
+            Тооцоолсон нөхөлт одоогийн төсвийн мөчлөгт багтвал нэг удаагийн нөхөх дүнг Нөөцөлсөн санд тооцно.
+          </span>}
         </span>
       </label>
       {!hourly && <>
@@ -268,23 +265,17 @@ export function BillEditor({
           Авто төлбөрийг үйлчилгээ үзүүлэгчтэй тохируулна
         </label>
         <label className="block space-y-1 text-sm">
-          <span>Санамж бичиг (зөвчлөх боломжгүй)</span>
+          <span>Банкны SMS-ийн гүйлгээний утга (заавал биш)</span>
           <input className={field} name="remarks" maxLength={1000} defaultValue={bill.remarks ?? ""} placeholder="жишээ нь MONPAPOS" />
-          <span className="block text-xs text-muted-foreground">
-            SMS зардал нь энэ бичгийг тэмдэглэлдээ агуулсан тохиолдолд төлсөн гэж автомат байдлаар тэмдэглэж, үсгийн хэлбэрийг үл тоомсорлоно. Хэрэв хэд хэдэн төлбөр нийцвэл хамгийн ойрын MNT хэмжээ ялна.
-          </span>
         </label>
         <label className="block space-y-1 text-sm">
           <span>Цахилгаан эрчим хүчний дансны код (зөвчтэй)</span>
-          <input className={field} name="electricityAccountCode" inputMode="numeric" pattern="[0-9]{1,20}" maxLength={20} defaultValue={bill.electricityAccountCode ?? ""} placeholder="e.g. 2162264" aria-describedby="electricity-code-help" />
-          <span id="electricity-code-help" className="block text-xs text-muted-foreground">
-            137004-ийн хариулт энэ сарын MNT-ийн төлбөрийг шинэчлэв. Үргэлж үлдэгдэл таны тооцоог хадгалахгүй; үлдэгдлийн шалгалт хэзээ ч төлсөн гэж тэмдэглэгддэггүй.
-          </span>
+          <input className={field} name="electricityAccountCode" inputMode="numeric" pattern="[0-9]{1,20}" maxLength={20} defaultValue={bill.electricityAccountCode ?? ""} placeholder="e.g. 2162264" />
         </label>
         {smsError && <p className="text-xs text-rose-400" role="alert">{smsError}</p>}
       </>}
       <label className="block space-y-1 text-sm">
-        <span>Санамж бичиг (зөвчлөх боломжгүй)</span>
+        <span>Санамж бичиг (заавал биш)</span>
         <textarea className={field} name="notes" maxLength={1000} defaultValue={bill.notes} placeholder="Нягтлан бодох бүртгэлийн баримт бичиг эсвэл төлбөрийн даалгавар" />
       </label>
       <div className="flex justify-between gap-2">

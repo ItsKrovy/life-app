@@ -37,7 +37,7 @@ export function SubscriptionsWidget() {
             ? "Нөөцөлсөн санг төсвийн мөчлөг эхэлмэгц тооцно. "
             : ""}
         {next && forecast
-          ? `Дараагийн нөхөлтийн тооцоо · ${next.name} · ${formatRefillTime(forecast.dueAt)}`
+          ? `Дараагийн төлбөрийн хугацаа · ${next.name} · ${formatRefillTime(forecast.dueAt)}`
           : next
           ? `Дараагийн төлөгдөөгүй төлбөр: ${next.name} · ${next.nextDue}${period ? ` · бүрэлдэхүүн ${formatPeriod(period.start, period.end)}` : ""}`
           : "Цахилгаан, интернет, өдөр тутмын захиалгаа нэмнэ үү."}

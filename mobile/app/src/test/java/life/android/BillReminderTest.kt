@@ -105,8 +105,8 @@ class BillReminderTest {
     }
 
     @Test fun periodLineShowsTheServiceThePaymentBuys() {
-        assertEquals("Хамрах хугацаа: 2026 оны 9-р сарын 1 – 9-р сарын 30", BillCopy.periodLine("2026-09-01", "2026-09-30"))
-        assertEquals("Хамрах хугацаа: 2025 оны 12-р сарын 15 – 2026 оны 1-р сарын 14", BillCopy.periodLine("2025-12-15", "2026-01-14"))
+        assertEquals("26/09/01 - 26/09/30", BillCopy.periodLine("2026-09-01", "2026-09-30"))
+        assertEquals("26/12/30 - 27/01/06", BillCopy.periodLine("2026-12-30", "2027-01-06"))
         assertNull(BillCopy.periodLine(null, "2026-09-30"))
         assertNull(BillCopy.periodLine("broken", "2026-09-30"))
     }

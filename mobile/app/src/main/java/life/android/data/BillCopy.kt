@@ -6,7 +6,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 object BillCopy {
-    private val periodDate = DateTimeFormatter.ofPattern("M-р сарын d", MONGOLIAN_LOCALE)
+    private val periodDate = DateTimeFormatter.ofPattern("yy/MM/dd", MONGOLIAN_LOCALE)
     private val refillTime = DateTimeFormatter.ofPattern("M-р сарын d HH:mm", MONGOLIAN_LOCALE)
         .withZone(ZoneId.of("Asia/Ulaanbaatar"))
 
@@ -20,20 +20,14 @@ object BillCopy {
     fun nextLine(advice: BillAdvice?): String? = advice?.next?.let {
         val amount = it.amount?.let { amount -> Money.format(amount, "MNT") } ?: "Дүнг тооцоолоогүй"
         val estimated = it.estimatedAt?.let { at -> runCatching { refillTime.format(Instant.parse(at)) }.getOrNull() }
-        if (estimated != null) "Дараагийн нөхөлтийн тооцоо: ${it.name} · $estimated · $amount"
+        if (estimated != null) "Дараагийн төлбөрийн хугацаа · ${it.name} · $estimated · $amount"
         else "Дараагийн төлбөр: ${it.name} · ${formatDay(it.nextDue)} · $amount"
     }
 
     fun periodLine(start: String?, end: String?): String? {
         val startDate = start?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: return null
         val endDate = end?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: return null
-        val left = startDate.format(periodDate)
-        val right = endDate.format(periodDate)
-        return if (startDate.year == endDate.year) {
-            "Хамрах хугацаа: ${endDate.year} оны $left – $right"
-        } else {
-            "Хамрах хугацаа: ${startDate.year} оны $left – ${endDate.year} оны $right"
-        }
+        return "${startDate.format(periodDate)} - ${endDate.format(periodDate)}"
     }
 
     fun warning(advice: BillAdvice?): String? {
@@ -52,7 +46,7 @@ object BillCopy {
             advice.shortfall == null || advice.marked.size != advice.markedCount || advice.marked.any { it.coverage == "unknown" } ->
                 "$whenDue. Төлбөрт хүрэлцэх эсэхийг тооцохын тулд төгрөгийн үлдэгдэл, валютын ханшаа шинэчилнэ үү."
             advice.shortfall == 0.0 ->
-                "$whenDue. Төлбөрүүдийг хасвал ${Money.format(advice.spendableAfterBills ?: advice.safeToSpend ?: 0.0, "MNT")} зарцуулж болно."
+                "$whenDue. Төлбөрийн дараах халаасны мөнгө · ${Money.format(advice.spendableAfterBills ?: advice.safeToSpend ?: 0.0, "MNT")}"
             missed != null ->
                 "${missed.name}: Нэмэлт зарлага гаргахгүй байсан ч бүх төлбөрийг хугацаанд нь төлөхөд ${Money.format(advice.shortfall, "MNT")} дутуу байна."
             advice.zeroSpendDays != null && unfunded.isNotEmpty() && unfunded.all { it.achievableByDue == true } && advice.fundingEnd != null ->

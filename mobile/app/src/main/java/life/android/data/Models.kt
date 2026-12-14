@@ -254,6 +254,25 @@ data class Loan(
     val note: String = "",
     val createdAt: String,
     val paidAt: String? = null,
+    val reminderDays: Int? = 7,
+    val payments: List<LoanPayment> = emptyList(),
+)
+
+@Serializable
+data class LoanPayment(
+    val id: String,
+    val amount: Double,
+    val date: String,
+    val expenseId: String? = null,
+)
+
+@Serializable
+data class LoanOverview(
+    val outstanding: Double,
+    val paid: Double,
+    val dueSoonAmount: Double,
+    val overdueCount: Int,
+    val remainingAfterLoans: Double? = null,
 )
 
 @Serializable
@@ -279,6 +298,7 @@ data class LoansSnapshot(
     val next: Loan? = null,
     val pausedWishes: Boolean = false,
     val advice: List<LoanAdvice> = emptyList(),
+    val overview: LoanOverview? = null,
 )
 
 @Serializable
