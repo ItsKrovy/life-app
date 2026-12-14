@@ -152,7 +152,7 @@ internal fun NotificationSettings(vm: LifeViewModel) {
     LifeCard {
         Eyebrow("Мэдэгдэл ба арын ажиллагаа")
         ToggleRow("Зарлагын баннер", "Шинэ зарлагыг апп дотор 3 секунд харуулна.", expenseBanner, vm::setNotifications)
-        ToggleRow("Самбарын байнгын мэдэгдэл", "Арын горимд холболтыг хадгалж, нийт дүнг шинэчилнэ.", listening, vm::setKeepListening)
+        ToggleRow("Самбарын байнгын мэдэгдэл", "Мэдэгдэл дээр шинэчлэгдсэн нийт дүнг харуулна.", listening, vm::setKeepListening)
         ToggleRow("Төлбөрийн сануулга", "Төлөх өдрийн өмнөх өглөө сануулна.", reminders, vm::setBillReminders)
         ToggleRow("Life Inbox мэдэгдэл", "Системийн шинэ мессежийг Android мэдэгдлээр харуулна.", commands.systemNotifications, vm.quickCommands::setSystemNotifications)
         PermissionWarningContent(vm, access, listening, reminders, commands.systemNotifications, false, false)

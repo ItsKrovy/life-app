@@ -114,18 +114,15 @@ class AppContainer(context: Context) {
     }
 
     internal suspend fun maintainSession(background: Boolean = false, rejectedAccess: String? = null): Boolean {
-        if (background && (!security.hasRefresh() || (!prefs.keepListening && !prefs.smsSubmitEnabled))) return true
+        if (background && !security.hasRefresh()) return true
         security.resume(rejectedAccess)
-        when (val state = security.state.value) {
+        when (security.state.value) {
             is SecurityState.Locked -> {
+                if (security.hasRefresh()) return false
                 ListenService.stop(app)
                 return true
             }
-            is SecurityState.Active -> {
-                if (!security.issuerAvailable) return false
-                if (prefs.keepListening) SecurityMaintenanceWorker.enqueue(app, state.expiresAt)
-                return true
-            }
+            is SecurityState.Active -> return security.issuerAvailable
             SecurityState.GoogleVerified -> return true
             else -> return false
         }
@@ -156,8 +153,11 @@ class AppContainer(context: Context) {
             quickCommands.credentialsSaved()
             recoverSms()
         }
-        if (prefs.keepListening) SecurityMaintenanceWorker.enqueue(app, device.expiresAt)
+        SecurityMaintenanceWorker.enqueue(app, device.expiresAt)
+        refreshListenNotification(force = previous?.id != device.id)
         expires = securityScope.launch {
+            delay(SecuritySession.renewalDelay(device.expiresAt, SystemClock.elapsedRealtime()))
+            checkSession()
             delay((device.expiresAt - SystemClock.elapsedRealtime()).coerceAtLeast(0L))
             security.expire(device.access)
             checkSession()
@@ -183,9 +183,9 @@ class AppContainer(context: Context) {
         notifications.deleteNotificationChannel("fasting-timer")
     }
 
-    private fun refreshListenNotification() {
+    private fun refreshListenNotification(force: Boolean = false) {
         val state = repository.state.value
-        if (secrets.hasSecret()) notifier.updateListen(state.snapshotOrNull(), state.liveOrNull())
+        if (secrets.hasSecret()) notifier.updateListen(state.snapshotOrNull(), state.liveOrNull(), force)
     }
 
     private suspend fun refreshAfterQuickCommand() {

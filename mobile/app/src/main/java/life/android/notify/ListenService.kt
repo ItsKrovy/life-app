@@ -14,6 +14,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.os.Build
 import android.os.IBinder
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -22,6 +23,7 @@ import life.android.BuildConfig
 import life.android.R
 import life.android.data.liveOrNull
 import life.android.data.snapshotOrNull
+import life.android.security.SecurityState
 
 class ListenService : Service() {
     private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main)
@@ -31,18 +33,16 @@ class ListenService : Service() {
     private val network = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) { container.networkAvailable() }
     }
+    private var watchingNetwork = false
 
     override fun onCreate() {
         super.onCreate()
         if (BuildConfig.SECURITY_V2) {
-            connectivity.registerDefaultNetworkCallback(network)
+            watchingNetwork = runCatching { connectivity.registerDefaultNetworkCallback(network) }.isSuccess
             scope.launch {
                 container.security.state.collect {
-                    if (it is life.android.security.SecurityState.Locked) stopSelf()
-                    else if (active.value && !container.secrets.hasSecret()) {
-                        ServiceCompat.startForeground(this@ListenService, ExpenseNotifier.LISTEN_ID,
-                            fallbackNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-                    }
+                    if (it is SecurityState.Locked && !container.canRestoreSession()) stopSelf()
+                    else if (active.value && !container.secrets.hasSecret()) showForeground()
                 }
             }
         }
@@ -58,7 +58,7 @@ class ListenService : Service() {
     }
 
     override fun onDestroy() {
-        if (BuildConfig.SECURITY_V2) connectivity.unregisterNetworkCallback(network)
+        if (watchingNetwork) runCatching { connectivity.unregisterNetworkCallback(network) }
         active.value = false
         scope.cancel()
         super.onDestroy()
@@ -67,36 +67,40 @@ class ListenService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        // If we got here via startForegroundService, startForeground MUST run
-        // or the system kills the process. Do not return / stopSelf first.
         ensureChannel()
+        if (!showForeground()) {
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         val app = application as? LifeApp
         val authorized = !BuildConfig.SECURITY_V2 || app?.container?.secrets?.hasSecret() == true
-        val state = app?.container?.repository?.state?.value.takeIf { authorized }
-        val notification = try {
-            app?.container?.notifier?.listenNotification(
-                state?.snapshotOrNull(),
-                state?.liveOrNull(),
-            ) ?: fallbackNotification()
-        } catch (_: Throwable) {
-            fallbackNotification()
-        }
-        ServiceCompat.startForeground(
-            this,
-            ExpenseNotifier.LISTEN_ID,
-            notification,
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
-        )
         if (app == null || (!authorized && !app.container.canRestoreSession()) ||
-            !app.container.prefs.keepListening || !app.container.notifier.canPost()
+            (!BuildConfig.SECURITY_V2 && (!app.container.prefs.keepListening || !app.container.notifier.canPost()))
         ) {
-            stopSelf()
+            stopSelf(startId)
             return START_NOT_STICKY
         }
         active.value = true
         app.container.checkSession()
         app.container.repository.ensureRealtime()
+        if (authorized) {
+            val state = container.repository.state.value
+            container.notifier.updateListen(state.snapshotOrNull(), state.liveOrNull(), force = true)
+        }
         return START_STICKY
+    }
+
+    private fun showForeground(): Boolean = try {
+        // Promote before doing any Keystore, session or network work.
+        ServiceCompat.startForeground(this, ExpenseNotifier.LISTEN_ID, fallbackNotification(),
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        true
+    } catch (error: IllegalStateException) {
+        Log.w("LifeBackground", "Android deferred foreground promotion (${error.javaClass.simpleName}).")
+        false
+    } catch (error: SecurityException) {
+        Log.w("LifeBackground", "Android denied foreground promotion (${error.javaClass.simpleName}).")
+        false
     }
 
     private fun ensureChannel() {
@@ -130,7 +134,7 @@ class ListenService : Service() {
         fun start(context: Context) {
             val appCtx = context.applicationContext
             val app = appCtx as? LifeApp
-            if (app != null && (!app.container.notifier.canPost() ||
+            if (!BuildConfig.SECURITY_V2 && app != null && (!app.container.notifier.canPost() ||
                     appCtx.getSystemService(NotificationManager::class.java)
                         .getNotificationChannel(ExpenseNotifier.CHANNEL_LISTEN)?.importance == NotificationManager.IMPORTANCE_NONE)) {
                 return
@@ -138,8 +142,10 @@ class ListenService : Service() {
             val intent = Intent(appCtx, ListenService::class.java)
             try {
                 ContextCompat.startForegroundService(appCtx, intent)
-            } catch (_: Exception) {
-                // Android 12+ rejects some background FGS starts. Do not crash.
+            } catch (error: IllegalStateException) {
+                Log.w("LifeBackground", "Android deferred the foreground service (${error.javaClass.simpleName}).")
+            } catch (error: SecurityException) {
+                Log.w("LifeBackground", "Android denied the foreground service (${error.javaClass.simpleName}).")
             }
         }
 

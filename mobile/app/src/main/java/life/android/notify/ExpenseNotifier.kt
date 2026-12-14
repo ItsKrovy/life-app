@@ -95,7 +95,7 @@ class ExpenseNotifier(
 
     @Synchronized
     @SuppressLint("MissingPermission")
-    fun updateListen(snapshot: MobileSnapshot?, @Suppress("UNUSED_PARAMETER") live: LiveStatus?) {
+    fun updateListen(snapshot: MobileSnapshot?, @Suppress("UNUSED_PARAMETER") live: LiveStatus?, force: Boolean = false) {
         val notifications = NotificationManagerCompat.from(context)
         if (!prefs.keepListening || !canPost() || !notifications.areNotificationsEnabled() ||
             notifications.getNotificationChannel(CHANNEL_LISTEN)?.importance == NotificationManager.IMPORTANCE_NONE) {
@@ -103,7 +103,7 @@ class ExpenseNotifier(
             return
         }
         val dashboard = dashboard(snapshot)
-        if (dashboard == lastDashboard) return
+        if (!force && dashboard == lastDashboard) return
         runCatching {
             notifications.notify(LISTEN_ID, render(dashboard))
             lastDashboard = dashboard

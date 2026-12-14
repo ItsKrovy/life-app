@@ -108,3 +108,11 @@ verified snapshot, rotate machine credentials independently, and enroll devices
 afresh. These steps recover access. Vault recovery needs a compatible wrapped
 vault key and the independent decryption material. Rehearse both from a spare
 authorized client before relying on either.
+
+## Native device continuity
+
+Validate the issuer and both clients on a new synthetic HTTPS pilot. Cover a legacy refresh grant after Android's Google lease elapses, an already expired legacy refresh grant, offline resumption after the full seven-day session window, process and OS restart, in-place update, and portal revocation while a second Pusher subscriber remains connected. Use the dedicated Windows 11 VM for WPF acceptance and a separate test Pusher app for generated events.
+
+After the separate production authentication approval, verify the authority recovery point and database identity. Apply `security-v2/production/trusted-device.sql` as the schema owner before rolling out the issuer code. Keep the new issuer endpoints available before releasing the Android and WPF builds. The clients can migrate current refresh grants without changing device IDs. An already expired pre-migration refresh grant requires fresh enrollment. Existing Web and Tauri clients use the existing protocol.
+
+For reversal, preserve signed device recovery using an issuer build that supports `device/resume` and `device/forget`. A device that completed migration has retired its bearer refresh family. An older issuer or client cannot recover that device with the retired grant. Use a forward repair or explicitly approved device re-enrollment when the signed endpoint cannot be restored.

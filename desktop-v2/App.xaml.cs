@@ -1,5 +1,7 @@
 using System.Security.Principal;
 using System.ComponentModel;
+using System.Diagnostics;
+using System.Net.NetworkInformation;
 using System.Windows;
 using System.Windows.Threading;
 using desktop_v2.ViewModels;
@@ -47,6 +49,12 @@ public partial class App : Application
             return;
         }
 
+        if (!e.Args.Contains(BackgroundRecovery.Supervised))
+        {
+            try { BackgroundRecovery.Start(); }
+            catch (Win32Exception) { Trace.TraceWarning("Life background recovery could not start."); }
+        }
+
         shortcut = new GlobalShortcut(() => Open());
         viewModel = new LifeViewModel(new LocalSettings(), shortcut);
         WorkspaceTheme.Apply(viewModel.Appearance);
@@ -86,6 +94,7 @@ public partial class App : Application
         activationWait = ThreadPool.RegisterWaitForSingleObject(activation,
             (_, _) => Dispatcher.InvokeAsync(() => Open()), null, Timeout.Infinite, executeOnlyOnce: false);
         SystemEvents.PowerModeChanged += PowerModeChanged;
+        NetworkChange.NetworkAvailabilityChanged += NetworkAvailabilityChanged;
         SystemEvents.UserPreferenceChanged += UserPreferenceChanged;
         lastTick = DateTimeOffset.UtcNow;
         timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
@@ -182,6 +191,11 @@ public partial class App : Application
     private bool CanInstallUpdate() => !quitting && !suspended && window is { HasOpenEdits: false } &&
         viewModel is { HasOpenEdits: false };
 
+    private void NetworkAvailabilityChanged(object? sender, NetworkAvailabilityEventArgs e)
+    {
+        if (e.IsAvailable) Dispatcher.InvokeAsync(() => { if (!suspended && !quitting) viewModel?.NetworkAvailable(); });
+    }
+
     private async void RequestExit(bool restartToUpdate)
     {
         if (preparingExit || quitting || (restartToUpdate && updates is not { HasUpdate: true }))
@@ -209,6 +223,7 @@ public partial class App : Application
     {
         quitting = true;
         SystemEvents.PowerModeChanged -= PowerModeChanged;
+        NetworkChange.NetworkAvailabilityChanged -= NetworkAvailabilityChanged;
         SystemEvents.UserPreferenceChanged -= UserPreferenceChanged;
         timer?.Stop();
         activationWait?.Unregister(null);
