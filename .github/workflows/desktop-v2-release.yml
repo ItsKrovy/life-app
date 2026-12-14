@@ -5,7 +5,7 @@ on:
     branches: [master]
     paths:
       - desktop-v2/**
-      - shared/fasting/**
+      - web/src/modules/fasting/data/**
       - .github/workflows/desktop-v2-release.yml
   workflow_dispatch:
     inputs:

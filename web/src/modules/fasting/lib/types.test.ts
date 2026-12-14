@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import fixtures from "../../../../../shared/fasting/fixtures.json";
+import fixtures from "../data/fixtures.json";
 import {
   activeSession,
   applyFastingAction,

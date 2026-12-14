@@ -1,4 +1,4 @@
-import catalog from "../../../../../shared/fasting/catalog.json";
+import catalog from "../data/catalog.json";
 export { catalog };
 export const catalogVersion = catalog.version;
 export const timeline = catalog.timelineIds.map((id) =>

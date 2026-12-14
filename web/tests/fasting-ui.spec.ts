@@ -359,18 +359,18 @@ test("Marathon starts without duration, syncs, changes plans and records its end
     const other = await second.newPage();
     await fixture(other, state);
     await other.goto("/status/fasting");
-    await expect(other.getByRole("heading", { name: "Өндөр хоолны байдал" })).toBeVisible();
-    await expect(other.getByText("Марафон · хугацаагүй · Started", { exact: false })).toBeVisible();
-    await expect(other.locator(".status-fasting-countdown")).toContainText("Өнгөрсөн хугацаа");
+    await expect(other).toHaveURL(/\/fasting$/);
+    await expect(other.getByRole("heading", { name: "Мацаг", exact: true })).toBeVisible();
+    await expect(other.locator(".v2-statusbar").getByRole("timer")).toHaveAttribute("aria-label", "Өнгөрсөн мацгийн хугацаа");
     await page.screenshot({ path: "/tmp/life-fasting-marathon.png", fullPage: true });
     await page.getByRole("button", { name: "Мацаг дуусгах", exact: true }).click();
     await page.getByRole("button", { name: "Мацаг дуусгаж бүртгэх", exact: true }).click();
     await expect.poll(() => state.cloud.sessions[0].endedAt).toBeTruthy();
     await expect(indicator).toHaveCount(0);
-    await page.getByRole("link", { name: "Түүх", exact: true }).click();
-    await expect(page.getByText("Fast recorded · Марафон · хугацаагүй", { exact: false })).toBeVisible();
+    await page.getByRole("link", { name: "History", exact: true }).click();
+    await expect(page.getByText("Шуурхай бичлэг · Марафон · хугацаагүй", { exact: false })).toBeVisible();
     await other.getByRole("button", { name: /Blob:.*Supabase:.*Coordinator:/ }).click();
-    await expect(other.getByText("Үйл ажиллагаагүй хурдан", { exact: true })).toBeVisible();
+    await expect(other.locator(".v2-statusbar .fasting-indicator")).toHaveCount(0);
   } finally {
     await second.close();
   }

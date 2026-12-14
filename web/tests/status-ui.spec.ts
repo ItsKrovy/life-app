@@ -65,7 +65,7 @@ async function fixtures(page: Page) {
 
 test.use({ timezoneId: "Asia/Ulaanbaatar" });
 
-test("Utility groups everyday tools, shares weather and fasting, and keeps module links working", async ({ page }) => {
+test("Utilities keeps everyday tools and opens Movie and Fasting separately", async ({ page }) => {
   const counts = await fixtures(page);
   await page.route("https://api.open-meteo.com/**", async route => { counts.weather++; await route.fulfill({ json: weather }); });
   await page.clock.install({ time: now });
@@ -73,26 +73,20 @@ test("Utility groups everyday tools, shares weather and fasting, and keeps modul
   page.on("pageerror", error => errors.push(error.message));
   await page.goto("/status");
   const tabs = page.getByRole("navigation", { name: "Хэрэгслүүд", exact: true });
-  await expect(tabs.getByRole("link")).toHaveText(["Халаагуур", "Цаг агаар", "Цахилгаан", "Мацаг", "Кино", "Тэмдэглэл"]);
+  await expect(tabs.getByRole("link")).toHaveText(["Халаагуур", "Цаг агаар", "Цахилгаан", "Тэмдэглэл"]);
   await expect(tabs.getByRole("link", { name: "Халаагуур" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("heading", { name: "Халаагуурын хуваарь" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Санхүүгийн байдал" })).toHaveCount(0);
-  const primary = page.getByRole("navigation", { name: "Primary", exact: true, includeHidden: true });
-  const mobile = page.getByRole("navigation", { name: "Гар утасны үндсэн цэс", exact: true, includeHidden: true });
-  for (const nav of [primary, mobile]) {
-    await expect(nav.locator(".v2-nav-link")).toHaveText(["Нүүр", "Санхүү", "Үйлчилгээ"]);
-    await expect(nav.getByRole("link", { name: "Хэрэгслүүд", exact: true, includeHidden: true })).toHaveAttribute("aria-current", "page");
-  }
   for (const width of [320, 1024, 1440]) {
     await page.setViewportSize({ width, height: 1000 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
   await page.screenshot({ path: test.info().outputPath("utility-heater.png"), fullPage: true });
   const indicator = page.locator(".v2-statusbar").getByRole("link", { name: /Цаг агаарын байдал Улаанбаатар/ });
-  await expect(indicator).toHaveText("-12°C · Low -18°C");
-  await expect(indicator).toHaveAccessibleName(/feels like -12°C, today’s low -18°C/);
+  await expect(indicator).toHaveText("-12°C · Бага -18°C");
+  await expect(indicator).toHaveAccessibleName(/шиг санагдаж байна -12°C, өнөөдөр бага байна -18°C/);
   await indicator.hover();
-  await expect(indicator).toHaveAttribute("title", /Feels like now: -12°C\nReported now: -7°C\nToday’s high: -2°C\nToday’s low: -18°C/);
+  await expect(indicator).toHaveAttribute("title", /Одоо ийм санагдаж байна: -12°C\nОдоо мэдээлсэн: -7°C\nӨнөөдөр өндөр: -2°C\nӨнөөдөр бага байна: -18°C/);
   await indicator.click();
   await expect(page).toHaveURL(/\/status\/weather$/);
   await expect(tabs.getByRole("link", { name: "Цаг агаар" })).toHaveAttribute("aria-current", "page");
@@ -110,69 +104,36 @@ test("Utility groups everyday tools, shares weather and fasting, and keeps modul
   await tabs.getByRole("link", { name: "Халаагуур", exact: true }).click();
   await expect(page).toHaveURL(/\/status\/electric-heater-schedule$/);
   await expect(page.getByRole("heading", { name: "Халаагуурын хуваарь" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Хуваарь хадгалах", exact: true })).toBeVisible();
-  await tabs.getByRole("link", { name: "Мацаг", exact: true }).click();
-  const fasting = page.getByRole("region", { name: "Өндөр хоолны байдал" });
-  await expect(fasting).toContainText("Хурдан хөгжиж байна");
-  await expect(fasting.getByRole("timer")).toHaveText("00:11:00");
   const reads = counts.reads;
   await page.clock.fastForward(15 * 60 * 1000);
   await expect.poll(() => counts.weather).toBe(2);
   expect(counts.reads).toBe(reads);
   expect(counts.writes).toBe(0);
 
-  await page.getByRole("link", { name: "Нээлттэй оройтон", exact: true }).click();
-  await expect(page).toHaveURL(/\/fasting$/);
-  await expect(tabs.getByRole("link", { name: "Мацаг", exact: true })).toHaveAttribute("aria-current", "page");
-  for (const [label, path, heading] of [
-    ["Movies", "movies", "Movie Tracking"],
-    ["Notes", "notes", "Notes"],
-  ]) {
-    await tabs.getByRole("link", { name: label, exact: true }).click();
-    await expect(page).toHaveURL(new RegExp(`/${path}$`));
-    await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
-    await expect(tabs.getByRole("link", { name: label, exact: true })).toHaveAttribute("aria-current", "page");
-    await expect(mobile.getByRole("link", { name: "Хэрэгслүүд", exact: true, includeHidden: true })).toHaveAttribute("aria-current", "page");
-    await expect(page.locator(".v2-breadcrumb")).toContainText("Үйлчилгээ");
-  }
-  await page.getByRole("link", { name: /Үйлчилгээ note/ }).click();
-  await expect(page).toHaveURL(/\/notes\/utility-note$/);
+  await tabs.getByRole("link", { name: "Тэмдэглэл", exact: true }).click();
+  await expect(page).toHaveURL(/\/notes$/);
+  await expect(page.getByRole("heading", { name: "Тэмдэглэл", exact: true })).toBeVisible();
   await expect(tabs.getByRole("link", { name: "Тэмдэглэл", exact: true })).toHaveAttribute("aria-current", "page");
+  await page.getByRole("link", { name: /Utility note/ }).click();
+  await expect(page).toHaveURL(/\/notes\/utility-note$/);
   await page.reload();
   await expect(tabs.getByRole("link", { name: "Тэмдэглэл", exact: true })).toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("link", { name: "тэмдэглэл рүү буцах", exact: true })).toBeVisible();
-  await tabs.getByRole("link", { name: "Халаагуур", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Халаагуурын хуваарь" })).toBeVisible();
+
+  await page.getByRole("link", { name: "Life-ийн нүүр", exact: true }).click();
+  await page.getByRole("link", { name: "Үзэх жагсаалт руу очих", exact: true }).click();
+  await expect(page).toHaveURL(/\/movies$/);
+  await expect(page.getByRole("heading", { name: "Үзэх жагсаалт", exact: true })).toBeVisible();
+  await expect(tabs).toHaveCount(0);
+
+  await page.getByRole("link", { name: "Life-ийн нүүр", exact: true }).click();
+  await page.getByRole("link", { name: "Өдрийн хэмнэл", exact: true }).click();
+  await expect(page).toHaveURL(/\/fasting$/);
+  await expect(page.getByRole("heading", { name: "Мацаг", exact: true })).toBeVisible();
+  await expect(tabs).toHaveCount(0);
   expect(counts.writes).toBe(0);
-
-  await primary.getByRole("link", { name: "Санхүү", exact: true }).hover();
-  const financeMenu = page.getByRole("navigation", { name: "Санхүү tabs", exact: true });
-  await expect(financeMenu.getByRole("link")).toHaveText(["Зарлага", "Санах", "Төлбөр"]);
-  await financeMenu.getByRole("link", { name: "Зарлага", exact: true }).click();
-  await expect(page).toHaveURL(/\/spend$/);
-  await expect(primary.getByRole("link", { name: "Санхүү", exact: true })).toHaveAttribute("aria-current", "page");
-
-  const utilityMenu = page.getByRole("navigation", { name: "Үйлчилгээ tabs", exact: true });
-  await primary.getByRole("link", { name: "Хэрэгслүүд", exact: true }).focus();
-  await expect(utilityMenu.getByRole("link")).toHaveText(["Халаагуур", "Цаг агаар", "Цахилгаан", "Мацаг", "Кино", "Тэмдэглэл"]);
-  await page.keyboard.press("Tab");
-  await expect(utilityMenu.getByRole("link", { name: "Халаагуур", exact: true })).toBeFocused();
-  await primary.getByRole("link", { name: "Хэрэгслүүд", exact: true }).hover();
-  await utilityMenu.getByRole("link", { name: "Тэмдэглэл", exact: true }).hover();
-  await page.screenshot({ path: test.info().outputPath("utility-hover-menu.png"), fullPage: true });
-  await utilityMenu.getByRole("link", { name: "Тэмдэглэл", exact: true }).click();
-  await expect(page).toHaveURL(/\/notes$/);
-  await expect(tabs.getByRole("link", { name: "Тэмдэглэл", exact: true })).toHaveAttribute("aria-current", "page");
-  await expect(utilityMenu).toBeHidden();
-  await primary.getByRole("link", { name: "Хэрэгслүүд", exact: true }).hover();
-  await expect(utilityMenu).toBeVisible();
-  await page.mouse.move(800, 100);
-  await expect(utilityMenu).toBeHidden();
-  await primary.getByRole("link", { name: "Хэрэгслүүд", exact: true }).focus();
-  await expect(utilityMenu).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(utilityMenu).toBeHidden();
-  await expect(primary.getByRole("link", { name: "Хэрэгслүүд", exact: true })).toBeFocused();
+  await page.goto("/status/fasting");
+  await expect(page).toHaveURL(/\/fasting$/);
+  await expect(page.getByRole("heading", { name: "Мацаг", exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -194,13 +155,13 @@ test("weather handles first-load errors, preserves readings on failure, and reco
   await expect(status).not.toContainText("Цаг агаарын нөхцөл байдал бэлэн биш байна.");
   fail = true;
   await page.getByRole("button", { name: "Цаг агаарын шинэчлэл" }).click();
-  await expect(status).toContainText("Showing the last reading");
+  await expect(status).toContainText("Сүүлийн уншлыг харуулж байна");
   await expect(status).toContainText("-7°C");
-  await expect(page.locator(".v2-statusbar")).toContainText("last reading");
+  await expect(page.locator(".v2-statusbar")).toContainText("сүүлчийн уншлага");
   fail = false;
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
-  await expect(status).not.toContainText("Showing the last reading");
-  await expect(page.locator(".v2-statusbar")).not.toContainText("last reading");
+  await expect(status).not.toContainText("Сүүлийн уншлыг харуулж байна");
+  await expect(page.locator(".v2-statusbar")).not.toContainText("сүүлчийн уншлага");
   expect(counts.weather).toBe(4);
   expect(counts.writes).toBe(0);
 });

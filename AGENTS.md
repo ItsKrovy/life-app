@@ -1,5 +1,13 @@
 # Life App — Repository Instructions
 
+## Windows WPF is the highest implementation priority
+
+Treat `desktop-v2` as the highest-priority Life client for every new feature, bug fix, and other product implementation. Include the corresponding WPF work in the same changeset, even when the request starts with Web, Android, Tauri, or a backend service. Exclude WPF only when the user explicitly asks to exclude it.
+
+- Inspect the native WPF entry points and plan the WPF change first. Implement and verify it before treating the work on other clients as complete. Shared API, storage, or synchronization prerequisites may be implemented first when WPF depends on them.
+- When WPF lacks the feature, screen, workflow, or integration, implement the missing native support as part of the task. For a bug in a capability WPF lacks, implement the corrected behavior in WPF. Reuse shared contracts and business rules where available.
+- Follow [Desktop-v2 builds](#desktop-v2-builds) for testing, Release builds, local installer packaging, and documentation. If a concrete blocker prevents WPF implementation or verification, report the blocker and the remaining WPF work, and leave the task incomplete.
+
 ## Documentation and README maintenance
 
 Documentation is part of every implementation task. A change is not complete until the affected documentation has been updated.
@@ -153,7 +161,7 @@ Treat Life as a connected multi-platform system rather than a collection of inde
 - Preserve supported compact expense events used for immediate notifications, subject to the current authorization and data-minimization requirements.
 - Do not expose private financial information through public Pusher channels.
 - Preserve compatibility across supported client versions when changing document schemas, events, and API contracts.
-- When introducing a cross-platform capability, inspect each client's existing implementation and either implement support or explicitly document its platform-specific availability.
+- When introducing a cross-platform capability, implement WPF support under the priority rule above. Inspect the other clients and either implement their support or explicitly document their platform-specific availability.
 
 Update the READMEs of all affected clients and services when synchronization behavior changes.
 
@@ -393,6 +401,7 @@ When modifying an established feature, check whether its documentation, tests, A
 A task is complete only when:
 
 - The requested functionality is implemented.
+- WPF includes and verifies the corresponding feature, fix, or behavior unless the user explicitly excluded WPF.
 - Existing data and supported workflows are preserved.
 - Cross-platform consequences have been considered.
 - Relevant builds and tests have been completed.

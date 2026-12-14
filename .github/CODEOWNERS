@@ -1,7 +1,7 @@
 # Configure ref protection to require code-owner approval on these paths.
 /.github/ @ItsKrovy
 /security-v2/ @ItsKrovy
-/shared/ @ItsKrovy
+/web/src/modules/fasting/data/ @ItsKrovy
 /mobile/ @ItsKrovy
 /web/src/lib/auth* @ItsKrovy
 /web/src/lib/session* @ItsKrovy

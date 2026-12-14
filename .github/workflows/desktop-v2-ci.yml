@@ -4,13 +4,13 @@ on:
   pull_request:
     paths:
       - desktop-v2/**
-      - shared/fasting/**
+      - web/src/modules/fasting/data/**
       - .github/workflows/desktop-v2-ci.yml
   push:
     branches: [master]
     paths:
       - desktop-v2/**
-      - shared/fasting/**
+      - web/src/modules/fasting/data/**
       - .github/workflows/desktop-v2-ci.yml
   workflow_dispatch:
 

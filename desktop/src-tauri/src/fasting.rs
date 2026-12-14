@@ -262,9 +262,9 @@ mod parity_tests {
     #[test]
     fn shared_timing_and_catalog_fixtures() {
         let fixtures: serde_json::Value =
-            serde_json::from_str(include_str!("../../../shared/fasting/fixtures.json")).unwrap();
+            serde_json::from_str(include_str!("../../../web/src/modules/fasting/data/fixtures.json")).unwrap();
         let catalog: serde_json::Value =
-            serde_json::from_str(include_str!("../../../shared/fasting/catalog.json")).unwrap();
+            serde_json::from_str(include_str!("../../../web/src/modules/fasting/data/catalog.json")).unwrap();
         let checkpoints: Vec<i64> = catalog["timelineIds"]
             .as_array()
             .unwrap()

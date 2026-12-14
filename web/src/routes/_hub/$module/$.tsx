@@ -1,7 +1,12 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { getModule } from "@/modules/registry";
 
 export const Route = createFileRoute("/_hub/$module/$")({
+  beforeLoad: ({ params }) => {
+    if (params.module === "status" && params._splat?.replace(/\/$/, "") === "fasting") {
+      throw redirect({ to: "/$module", params: { module: "fasting" }, replace: true });
+    }
+  },
   component: ModuleSplatPage,
 });
 

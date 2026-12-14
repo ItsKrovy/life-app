@@ -5,6 +5,6 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <EmbeddedResource Include="../../shared/fasting/catalog.json" LogicalName="fasting-catalog.json" />
+    <EmbeddedResource Include="../../web/src/modules/fasting/data/catalog.json" LogicalName="fasting-catalog.json" />
   </ItemGroup>
 </Project>
