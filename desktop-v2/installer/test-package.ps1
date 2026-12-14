@@ -18,7 +18,7 @@ $registration = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\LifeW
 $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'Life for Windows.lnk'
 $exe = Join-Path $install 'current\Life.exe'
 $updater = Join-Path $install 'Update.exe'
-$startup = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+$startup = 'Software\Microsoft\Windows\CurrentVersion\Run'
 
 if ((Test-Path -LiteralPath $install) -or (Test-Path $registration) -or (Test-Path -LiteralPath $shortcut)) {
     throw 'The installer smoke test requires a Windows profile without Life WPF installed.'
@@ -35,6 +35,14 @@ function Invoke-CheckedProcess($path, $arguments, $allowedExitCodes = @(0)) {
 
 function Get-InstalledLife {
     Get-CimInstance Win32_Process -Filter "Name = 'Life.exe'" | Where-Object { $_.ExecutablePath -eq $exe }
+}
+
+function Get-LifeStartup {
+    $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($startup)
+    if ($key) {
+        try { return $key.GetValue('Life WPF') }
+        finally { $key.Dispose() }
+    }
 }
 
 function Wait-InstalledLife($arguments) {
@@ -64,7 +72,7 @@ try {
     }
     $runningPid = [int]$Matches[1]
     for ($attempt = 0; $attempt -lt 80; ++$attempt) {
-        if (Get-ItemPropertyValue $startup -Name 'Life WPF' -ErrorAction SilentlyContinue) { break }
+        if (Get-LifeStartup) { break }
         Start-Sleep -Milliseconds 250
     }
     if ($attempt -eq 80) { throw 'Life did not register background startup for the current user.' }
@@ -78,8 +86,7 @@ try {
     if (Test-Path -LiteralPath $updater) { Invoke-CheckedProcess $updater 'uninstall --silent' }
     Remove-Item -LiteralPath $staging -Recurse -Force
 }
-if ((Test-Path -LiteralPath $shortcut) -or (Test-Path $registration) -or
-    (Get-ItemPropertyValue $startup -Name 'Life WPF' -ErrorAction SilentlyContinue)) {
+if ((Test-Path -LiteralPath $shortcut) -or (Test-Path $registration) -or (Get-LifeStartup)) {
     throw 'Uninstall left a shortcut, registration or startup entry.'
 }
 Write-Output 'Per-user install, background crash recovery and uninstall smoke test passed.'
