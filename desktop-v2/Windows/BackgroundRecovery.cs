@@ -23,6 +23,8 @@ internal static class BackgroundRecovery
         try
         {
             using var initial = Process.GetProcessById(pid);
+            // Keep the handle open so ExitCode remains available after the process exits.
+            _ = initial.SafeHandle;
             if (initial.StartTime.ToUniversalTime().Ticks != started ||
                 !string.Equals(initial.MainModule?.FileName, Environment.ProcessPath, StringComparison.OrdinalIgnoreCase)) return;
             initial.WaitForExit();
