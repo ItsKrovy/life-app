@@ -137,7 +137,7 @@ try {
       if (deployment?.id !== state.authority) throw new Error("Synthetic authority belongs to a different pilot");
     }
     if (!initialized.ready) {
-      const scripts = await Promise.all(["staging/schema.sql", "production/lifecycle.sql", "production/authority.sql", "production/machine.sql"]
+      const scripts = await Promise.all(["staging/schema.sql", "production/lifecycle.sql", "production/authority.sql", "production/machine.sql", "production/trusted-device.sql"]
         .map(path => readFile(join(lab, path), "utf8")));
       const bootstrap = token(), recovery = token();
       await writeFile(join(directory, "test-recovery.txt"), recovery + "\n", { mode: 0o600 });

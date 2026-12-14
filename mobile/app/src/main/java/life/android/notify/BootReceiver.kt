@@ -3,7 +3,9 @@ package life.android.notify
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import life.android.BuildConfig
 import life.android.LifeApp
+import life.android.work.SecurityMaintenanceWorker
 
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
@@ -21,7 +23,10 @@ class BootReceiver : BroadcastReceiver() {
         }
         if (action == Intent.ACTION_BOOT_COMPLETED || action == Intent.ACTION_MY_PACKAGE_REPLACED) {
             // Start during the broadcast while the foreground-service exemption applies.
-            if (container.prefs.keepListening && (container.secrets.hasSecret() || container.canRestoreSession())) {
+            if (container.canRestoreSession()) {
+                SecurityMaintenanceWorker.enqueue(app)
+                ListenService.start(app)
+            } else if (!BuildConfig.SECURITY_V2 && container.prefs.keepListening && container.secrets.hasSecret()) {
                 ListenService.start(app)
             }
         }

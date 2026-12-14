@@ -47,6 +47,7 @@ test("a temporary bill discount saves, reloads, expires on the next cycle, and s
   page.on("pageerror", error => errors.push(error.message));
   await page.clock.install({ time: new Date("2026-11-09T04:00:00Z") });
   await page.goto("/subscriptions");
+  await expect(page.locator("html")).toHaveClass(/\bdark\b/);
   await expect(page.getByRole("heading", { name: "Таны төлбөрүүд" })).toBeVisible();
   await expect(page.getByText("10 хоногийн доторх төлбөрүүд", { exact: true })).toBeVisible();
   await expect(page.getByText("Сарын нийт төлбөр", { exact: true })).toBeVisible();
@@ -63,7 +64,7 @@ test("a temporary bill discount saves, reloads, expires on the next cycle, and s
     await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width}px overflow`).toBe(true);
   }
-  await dialog.getByRole("button", { name: "Хуулийн төслийг хадгалах", exact: true }).click();
+  await dialog.getByRole("button", { name: "Төлбөр хадгалах", exact: true }).click();
   await page.clock.runFor(1500);
   await expect.poll(() => cloud.bills[0].discount).toEqual({ percent: 30, startsOn: "2026-11-09", endsOn: "2026-12-09" });
   await expect(billCard).toContainText("30% хямдралтай · үндсэн үнэ = 50,000MNT");
@@ -73,7 +74,9 @@ test("a temporary bill discount saves, reloads, expires on the next cycle, and s
   await expect(dialog.getByRole("switch", { name: "Түр зуурын хөнгөлөлт" })).toBeChecked();
   await expect(dialog.getByLabel("Хямрал (%)")).toHaveValue("30");
   await dialog.getByRole("button", { name: "Хаах", exact: true }).click();
-  await page.getByRole("button", { name: "Төлсөн гэж тэмдэглэх", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Төлсөн гэж тэмдэглэх", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Төлбөрийн үйлдлүүд · Internet", exact: true }).press("ArrowDown");
+  await page.getByRole("menuitem", { name: "Төлсөн гэж тэмдэглэх", exact: true }).press("Enter");
   dialog = page.getByRole("dialog");
   await expect(dialog.getByLabel("Бодит дүн (₮)")).toHaveValue("35000");
   await dialog.getByRole("button", { name: "Төлбөрийг баталгаажуулах", exact: true }).click();
@@ -81,8 +84,17 @@ test("a temporary bill discount saves, reloads, expires on the next cycle, and s
   await expect.poll(() => cloud.bills[0].nextDue).toBe("2026-12-09");
   expect(cloud.bills[0].amount).toBe(50000);
   expect(cloud.payments[0].amount).toBe(35000);
-  await expect(billCard).toContainText("үндсэн үнэ сэргээгдсэн");
-  await expect(billCard).toContainText("Төлбөрийн хугацаа 30 хоногийн дараа · 12 сарын 9 -нд");
+  await expect(billCard).toContainText("Хямдрал 12 сарын 9 нд дууссан · үндсэн үнэ сэргээгдсэн");
+  await expect(billCard).toContainText("Эцсийн хугацаа 30 хоногийн дараа · 12 сарын 9 -нд");
+  const actions = page.getByRole("button", { name: "Төлбөрийн үйлдлүүд · Internet", exact: true });
+  await actions.click();
+  await page.getByRole("menuitem", { name: "Үлдэгдлээс төлөх", exact: true }).click();
+  await page.clock.runFor(1500);
+  await expect.poll(() => cloud.bills[0].coverFromLeftoverDue).toBe("2026-12-09");
+  await actions.click();
+  await page.getByRole("menuitem", { name: "Үлдэгдлээс төлөх тэмдэглэгээг арилгах", exact: true }).click();
+  await page.clock.runFor(1500);
+  await expect.poll(() => cloud.bills[0].coverFromLeftoverDue).toBeUndefined();
   await page.getByRole("tab", { name: /Төлбөрийн түүх/ }).click();
   await page.getByRole("button", { name: "Төлбөрийг буцаах Internet хүлээсэн 2026-11-09" }).click();
   await page.clock.runFor(1500);
@@ -91,14 +103,14 @@ test("a temporary bill discount saves, reloads, expires on the next cycle, and s
   await page.getByRole("button", { name: "Засах Internet", exact: true }).click();
   dialog = page.getByRole("dialog");
   await dialog.getByRole("switch", { name: "Түр зуурын хөнгөлөлт" }).click();
-  await dialog.getByRole("button", { name: "Хуулийн төслийг хадгалах", exact: true }).click();
+  await dialog.getByRole("button", { name: "Төлбөр хадгалах", exact: true }).click();
   await page.clock.runFor(1500);
   await expect.poll(() => cloud.bills[0].discount).toBeUndefined();
   await page.getByRole("button", { name: "Засах Internet", exact: true }).click();
   dialog = page.getByRole("dialog");
   await dialog.getByLabel("Валюта · тооцоо MNT").selectOption("USD");
   await dialog.getByLabel("Анхны хэмжээ").fill("14.99");
-  await dialog.getByRole("button", { name: "Хуулийн төслийг хадгалах", exact: true }).click();
+  await dialog.getByRole("button", { name: "Төлбөр хадгалах", exact: true }).click();
   await expect(page.locator("article").filter({ hasText: "Internet" })).toContainText("53,964");
   await page.reload();
   await expect(page.locator("article").filter({ hasText: "Internet" })).toContainText("53,964");

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { createHash, generateKeyPairSync, randomBytes, randomUUID, sign } from "node:crypto";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { createServer } from "node:https";
 import { createServer as netServer } from "node:net";
@@ -39,7 +39,7 @@ test("HTTPS issuer protects enrollment, device grants, refresh families, recover
     await pg.initialise();
     await pg.start();
     pgStarted = true;
-    const scripts = await Promise.all(["../staging/schema.sql", "./lifecycle.sql", "./authority.sql", "./machine.sql"]
+    const scripts = await Promise.all(["../staging/schema.sql", "./lifecycle.sql", "./authority.sql", "./machine.sql", "./trusted-device.sql"]
       .map(path => readFile(new URL(path, import.meta.url), "utf8")));
     const code = () => randomBytes(32).toString("base64url");
     const recovery = code(), bootstrap = code(), authority = randomUUID();
@@ -179,15 +179,55 @@ test("HTTPS issuer protects enrollment, device grants, refresh families, recover
     await sql`update life_auth.device set owner_expires_at = clock_timestamp() where subject = 'owner-a'`;
     const needsOwner = await expect(native("android", "session/refresh", { refresh: android.refresh }), 403);
     assert.equal(needsOwner.error, "google_reverification_required");
+    const oldRefresh = android.refresh;
     await expect(native("android", "google/renew", { refresh: android.refresh, grant: (await googleProof("owner-b")).grant }), 401);
     android = await expect(native("android", "google/renew", {
       refresh: android.refresh, grant: (await googleProof("owner-a")).grant,
     }), 200);
     const androidPrincipal = await realtimePrincipal(android.access);
     assert.ok(androidPrincipal);
+    function deviceKey(platform: "android" | "windows") {
+      const { publicKey, privateKey } = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
+      const wire = publicKey.export({ type: "spki", format: "der" }).toString("base64url");
+      const signed = (challenge: string, action = "resume") => ({ challenge,
+        signature: sign("sha256", Buffer.from(`device-key:${platform}:${action}:${challenge}`), privateKey).toString("base64url") });
+      const start = (action = "resume", status = 200) => expect(native(platform, `device/${action}/start`, { publicKey: wire }), status);
+      const finish = (body: ReturnType<typeof signed>, action = "resume", status = 200) =>
+        expect(native(platform, `device/${action}/finish`, body), status);
+      const trust = (refresh: string, status = 200) => expect(native(platform, "device/trust", {
+        refresh, publicKey: wire, signature: signed(refresh, "trust").signature,
+      }), status);
+      return { wire, start, finish, trust, signed };
+    }
+    const phone = deviceKey("android");
+    const reinstall = deviceKey("android");
+    await reinstall.start("resume", 404);
+    await sql`update life_auth.device set owner_expires_at = clock_timestamp() where id = ${androidPrincipal}`;
+    await phone.trust(android.refresh);
+    await expect(native("android", "session/refresh", { refresh: android.refresh }), 401);
+    await expect(native("android", "session/refresh", { refresh: oldRefresh }), 401);
+    await expect(native("windows", "device/resume/start", { publicKey: phone.wire }), 404);
+    await sql`update life_auth.session set access_expires_at = clock_timestamp() - interval '8 weeks',
+      refresh_expires_at = clock_timestamp() - interval '7 weeks',
+      authenticated_at = clock_timestamp() - interval '8 weeks' where device = ${androidPrincipal}`;
+    await expect(native("android", "me", undefined, android.access), 401);
+    const { challenge: savedChallenge } = await phone.start();
+    await phone.finish(reinstall.signed(savedChallenge), "resume", 401);
+    const { challenge: abandonedChallenge } = await phone.start();
+    await phone.finish(phone.signed(abandonedChallenge)); // Simulates an access response lost at process death.
+    await phone.finish(phone.signed(abandonedChallenge), "resume", 401);
+    const { access: resumedAccess } = await phone.finish(phone.signed((await phone.start()).challenge));
+    assert.equal((await expect(native("android", "me", undefined, resumedAccess), 200)).device, androidPrincipal);
+    const [appSession] = await sql`select accepted from life_auth.check_app_session(${authority},
+      ${createHash("sha256").update(resumedAccess).digest()}, true)`;
+    assert.equal(appSession.accepted, true);
+    assert.equal(await realtimePrincipal(resumedAccess), androidPrincipal);
+    const pendingPhone = phone.signed((await phone.start()).challenge);
     const staleGoogleGrant = (await googleProof("owner-a")).grant;
     await expect(web("owner/revoke", { subject: "owner-a" }), 200);
-    assert.equal(await realtimePrincipal(android.access), null);
+    assert.equal(await realtimePrincipal(resumedAccess), null);
+    await phone.finish(pendingPhone, "resume", 404);
+    await phone.start("resume", 404);
     assert.equal(await deliverRealtimeRevocation(sql, async device => { assert.equal(device, androidPrincipal); }), true);
     await expect(native("android", "me", undefined, android.access), 401);
     await expect(native("android", "session/refresh", { refresh: android.refresh }), 401);
@@ -197,9 +237,24 @@ test("HTTPS issuer protects enrollment, device grants, refresh families, recover
       ...await begin("android"), deviceGrant: await approve("android"), grant: staleGoogleGrant,
     }), 401);
 
-    const spareDevice = await expect(native("windows", "login/finish", {
+    const pc = deviceKey("windows");
+    const windowsLogin = async () => expect(native("windows", "login/finish", {
       ...await begin("windows"), deviceGrant: await approve("windows"),
     }), 200);
+    const expiredWindows = await windowsLogin();
+    const { device: expiredId } = await expect(native("windows", "me", undefined, expiredWindows.access), 200);
+    await sql`update life_auth.session set access_expires_at = clock_timestamp() - interval '2 days',
+      refresh_expires_at = clock_timestamp() - interval '1 day' where device = ${expiredId}`;
+    await pc.trust(expiredWindows.refresh, 401);
+    const windows = await windowsLogin();
+    await pc.trust(windows.refresh);
+    const { access: resumedWindows } = await pc.finish(pc.signed((await pc.start()).challenge));
+    const { challenge: forget } = await pc.start("forget");
+    await pc.finish(pc.signed(forget), "forget", 401);
+    await pc.finish(pc.signed((await pc.start("forget")).challenge, "forget"), "forget");
+    await expect(native("windows", "me", undefined, resumedWindows), 401);
+    const spareDevice = await windowsLogin();
+    await pc.trust(spareDevice.refresh);
     const next = await input(password + " changed");
     const replacement = await startRegistration(next.authentication, productionIdentity);
     const staleLogin = await begin("web");
@@ -207,6 +262,7 @@ test("HTTPS issuer protects enrollment, device grants, refresh families, recover
     await expect(web("credential/finish", { challenge: change.challenge, record: replacement.finish(change.response) }), 200);
     await expect(web("login/finish", staleLogin), 401);
     await expect(native("windows", "me", undefined, spareDevice.access), 401);
+    await pc.start("resume", 404);
     await expect(web("login/finish", await begin("web", next.authentication)), 200);
 
     const recoveredKey = generateSecretKey();

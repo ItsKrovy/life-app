@@ -111,7 +111,7 @@ class LifeViewModel(private val container: AppContainer) : ViewModel() {
     internal fun refreshPermissions() {
         _access.value = FeatureAccess.read(container.app)
         if (!container.secrets.hasSecret()) return
-        if (prefs.keepListening && access.value.dashboard) {
+        if (BuildConfig.SECURITY_V2 || (prefs.keepListening && access.value.dashboard)) {
             if (!dashboardRunning.value) ListenService.start(container.app)
             container.notifier.updateListen(container.cache.load(), null)
         } else if (dashboardRunning.value) {

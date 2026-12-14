@@ -24,6 +24,7 @@ internal sealed class LocalSettings
 {
     private const string ConnectionTarget = "Life.Wpf.Connection";
     private const string StartupKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    private const string StartupPreferences = @"Software\Life\Windows\Startup";
     private static readonly string StartupName = SecuritySession.IsolatedPilot ? "Life WPF Security Pilot" : "Life WPF";
     private static readonly string DirectoryPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Life",
@@ -148,6 +149,14 @@ internal sealed class LocalSettings
     public static bool StartsWithWindows() =>
         Registry.CurrentUser.OpenSubKey(StartupKey) is { } key && ReadStartup(key);
 
+    public static bool InitializeStartup()
+    {
+        using var configured = Registry.CurrentUser.OpenSubKey(StartupPreferences);
+        if (configured?.GetValue(StartupName) is null && File.Exists(Path.Combine(AppContext.BaseDirectory, "..", "Update.exe")))
+            SetStartup(true);
+        return StartsWithWindows();
+    }
+
     private static bool ReadStartup(RegistryKey key)
     {
         using (key)
@@ -161,6 +170,16 @@ internal sealed class LocalSettings
             key.SetValue(StartupName, $"\"{Environment.ProcessPath}\" --background");
         else
             key.DeleteValue(StartupName, throwOnMissingValue: false);
+        using var configured = Registry.CurrentUser.CreateSubKey(StartupPreferences);
+        configured.SetValue(StartupName, enable ? 1 : 0);
+    }
+
+    public static void RemoveStartup()
+    {
+        using var startup = Registry.CurrentUser.OpenSubKey(StartupKey, writable: true);
+        startup?.DeleteValue(StartupName, throwOnMissingValue: false);
+        using var configured = Registry.CurrentUser.OpenSubKey(StartupPreferences, writable: true);
+        configured?.DeleteValue(StartupName, throwOnMissingValue: false);
     }
 
     private static T? Read<T>(string filename)

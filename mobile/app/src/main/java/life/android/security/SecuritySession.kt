@@ -111,10 +111,12 @@ internal class SecuritySession(
     private val changed: (VerifiedDevice?) -> Unit,
     private val endEnrollment: () -> Unit,
 ) {
-    private val storage by lazy {
+    private val namespace by lazy {
         val scope = BuildConfig.SECURITY_V2_ISSUER.toHttpUrl().host + "-" + BuildConfig.SECURITY_V2_ISSUER.toHttpUrl().port
-        AndroidRefreshStore(context.applicationContext, "${context.packageName}.v2.$scope")
+        "${context.packageName}.v2.$scope"
     }
+    private val storage by lazy { AndroidRefreshStore(context.applicationContext, namespace) }
+    private val deviceKey by lazy { TrustedDeviceKey("$namespace/device/v1") }
     private val google by lazy { CredentialManager.create(context.applicationContext) }
     private val api = AndroidAuthority()
     private val accessFiles by lazy { DeviceFiles(context, "session-access") }
@@ -150,7 +152,7 @@ internal class SecuritySession(
         mutable.value = SecurityState.Active(device.expiresAt)
     }
 
-    fun hasRefresh(): Boolean = storage.exists()
+    fun hasRefresh(): Boolean = storage.exists() || runCatching { deviceKey.exists() }.getOrDefault(true)
 
     suspend fun restore() = operations.withLock { restoreAccess() }
 
@@ -203,24 +205,30 @@ internal class SecuritySession(
                     return@withLock
                 }
             }
-            val refresh = withContext(Dispatchers.IO) { storage.read() }
-            if (refresh == null) {
-                forgetAccess()
-                lock("Үргэлжлүүлэхийн тулд Google хаягаа баталгаажуулна уу.")
-                return@withLock
-            }
-            // Commit a returned refresh rotation even if the Activity or worker loses its scope.
             withContext(NonCancellable) {
-                activate(api.request("session/refresh", JSONObject().put("refresh", refresh)))
+                if (restoreTrust()) return@withContext
+                val (refresh, hadKey) = withContext(Dispatchers.IO) { storage.read() to deviceKey.exists() }
+                if (refresh != null) {
+                    // Persist legacy rotations even if the Activity or worker loses its scope.
+                    activate(api.request("session/refresh", JSONObject().put("refresh", refresh)))
+                } else {
+                    forgetAccess()
+                    withContext(Dispatchers.IO) { deviceKey.clear() }
+                    lock(if (hadKey) message(AuthorityFailure(401, "authentication_failed"))
+                        else "Үргэлжлүүлэхийн тулд Google хаягаа баталгаажуулна уу.")
+                }
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            renewGoogle = error is AuthorityFailure && error.code == "google_reverification_required"
+            renewGoogle = error is AuthorityFailure && error.status == 403 && error.code == "google_reverification_required"
             val rejected = error is AuthorityFailure && error.status == 401 && error.code == "authentication_failed"
             if (rejected || renewGoogle) {
                 forgetAccess()
-                if (rejected) withContext(Dispatchers.IO) { storage.clear() }
+                if (rejected) withContext(Dispatchers.IO) {
+                    storage.clear()
+                    deviceKey.clear()
+                }
                 lock(message(error))
             } else {
                 issuerAvailable = false
@@ -297,19 +305,25 @@ internal class SecuritySession(
                 val (wire, local) = withContext(Dispatchers.Default) { NativePake.start(authentication).split('\n', limit = 2) }
                 val pending = api.request("login/start", JSONObject().put("request", wire))
                 val response = withContext(Dispatchers.Default) { NativePake.finish(authentication, local, pending.getString("response")) }
-                activate(api.request("login/finish", JSONObject()
-                    .put("challenge", pending.getString("challenge")).put("proof", response)
-                    .put("grant", proof).put("deviceGrant", deviceCode)))
-                ownerProof = null
-                accountSalt = null
+                withContext(NonCancellable) {
+                    val session = api.request("login/finish", JSONObject()
+                        .put("challenge", pending.getString("challenge")).put("proof", response)
+                        .put("grant", proof).put("deviceGrant", deviceCode))
+                    val refresh = session.getString("refresh")
+                    withContext(Dispatchers.IO) { storage.write(refresh) }
+                    if (!restoreTrust()) confirm(session.getString("access"))
+                    ownerProof = null
+                    accountSalt = null
+                }
             } finally {
                 authentication.fill(0)
             }
         } catch (cancelled: CancellationException) {
-            lock("Нэвтрэлтийг дахин эхлүүлнэ үү.")
+            if (mutable.value !is SecurityState.Active) lock("Нэвтрэлтийг дахин эхлүүлнэ үү.")
             throw cancelled
         } catch (error: Exception) {
-            lock(message(error))
+            if (hasRefresh()) mutable.value = SecurityState.Unavailable("Нэвтрэх эрхийг шалгаж чадсангүй. Дахин оролдоно уу.")
+            else lock(message(error))
         }
     }
 
@@ -328,14 +342,79 @@ internal class SecuritySession(
             val refresh = withContext(Dispatchers.IO) { runCatching { storage.read() }.getOrNull() }
             endEnrollment()
             forgetAccess()
-            withContext(Dispatchers.IO) { storage.clear() }
+            val result = runCatching {
+                val key = withContext(Dispatchers.IO) { deviceKey.publicKey() }
+                if (key == null || proveDevice(key, "forget", allowOldIssuer = refresh != null) == null) {
+                    val body = JSONObject()
+                    if (refresh != null) body.put("refresh", refresh)
+                    api.request("session/logout", body, access)
+                }
+            }
+            withContext(Dispatchers.IO) {
+                storage.clear()
+                deviceKey.clear()
+            }
             renewGoogle = false
             lock("Бүртгэлээс гарлаа.")
-            val body = JSONObject()
-            if (refresh != null) body.put("refresh", refresh)
-            if (runCatching { api.request("session/logout", body, access) }.isFailure) {
+            if (result.isFailure) {
                 lock("Энэ төхөөрөмжөөс гарлаа. Серверийн төхөөрөмжийн эрхийг бүртгэлийн порталаас цуцална уу.")
             }
+        }
+    }
+
+    private suspend fun restoreTrust(): Boolean {
+        val existing = withContext(Dispatchers.IO) { deviceKey.publicKey() }
+        if (existing != null) {
+            val active = try {
+                proveDevice(existing, "resume", allowOldIssuer = false)
+            } catch (error: AuthorityFailure) {
+                if (error.status == 404 && error.code == "not_found" && storage.exists()) return false
+                throw error
+            }
+            if (active != null) {
+                acceptTrusted(active)
+                return true
+            }
+        }
+        val refresh = withContext(Dispatchers.IO) { storage.read() } ?: return false
+        val key = existing ?: checkNotNull(withContext(Dispatchers.IO) { deviceKey.publicKey(create = true) })
+        try {
+            val signature = withContext(Dispatchers.IO) { deviceKey.sign("trust", refresh) }
+            api.request("device/trust", JSONObject().put("refresh", refresh).put("publicKey", key).put("signature", signature))
+        } catch (error: AuthorityFailure) {
+            if (error.status == 404 && error.code == "not_found") return false
+            throw error
+        }
+        acceptTrusted(checkNotNull(proveDevice(key, "resume", allowOldIssuer = false)))
+        return true
+    }
+
+    private suspend fun acceptTrusted(active: JSONObject) {
+        withContext(Dispatchers.IO) { storage.clear() }
+        try {
+            confirm(active.getString("access"))
+        } catch (error: AuthorityFailure) {
+            if (error.status == 401 && error.code == "authentication_failed") throw IllegalStateException("Device access could not be confirmed", error)
+            throw error
+        }
+    }
+
+    private suspend fun proveDevice(key: String, action: String, allowOldIssuer: Boolean): JSONObject? {
+        val pending = try {
+            api.request("device/$action/start", JSONObject().put("publicKey", key))
+        } catch (error: AuthorityFailure) {
+            if (error.status == 404 && (error.code == "device_not_trusted" || allowOldIssuer && error.code == "not_found")) return null
+            throw error
+        }
+        val challenge = pending.getString("challenge")
+        check(challenge.matches(Regex("[A-Za-z0-9_-]{43}")))
+        val signature = withContext(Dispatchers.IO) { deviceKey.sign(action, challenge) }
+        return try {
+            api.request("device/$action/finish", JSONObject().put("challenge", challenge).put("signature", signature))
+        } catch (error: AuthorityFailure) {
+            if (error.status == 404 && error.code == "device_not_trusted") return null
+            if (error.status == 401 && error.code == "authentication_failed") throw IllegalStateException("Device challenge failed", error)
+            throw error
         }
     }
 

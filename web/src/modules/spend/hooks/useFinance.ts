@@ -155,7 +155,7 @@ export function useLinkExpenseToBill() {
     const bills = subscriptionsStore.get();
     const bill = bills.bills.find((b) => b.id === input.billId);
     if (!bill || bill.paused || bill.nextDue !== input.dueDate) {
-      throw new Error("Энэ хуулийн төсөл өөрчлөгдсөн. Үүнийг дахин сонгоно уу.");
+      throw new Error("Төлбөрийн хуваарь өөрчлөгдсөн байна. Төлбөрөө дахин сонгоно уу.");
     }
     const nextBills = recordPayment(bills, bill.id, input.amount, input.date, input.dueDate, bill.conversion);
     if (nextBills === bills) throw new Error("Энэ төлбөрийг аль хэдийн төлсөн.");

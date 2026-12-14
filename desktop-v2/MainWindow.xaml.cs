@@ -123,9 +123,17 @@ public partial class MainWindow : Window
             new BillEditorWindow(editor, bill, viewModel.SaveBillAsync) { Owner = this }.ShowDialog();
     }
 
+    private void OpenBillActions(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { ContextMenu: { } menu } button) return;
+        menu.PlacementTarget = button;
+        menu.IsOpen = true;
+    }
+
     private void RecordBillPayment(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement { DataContext: BillRow { CanRecordPayment: true } bill })
+        if (sender is FrameworkElement { DataContext: BillRow { CanRecordPayment: true, Editable: { } editable } bill }
+            && viewModel.CanStartBillPayment(editable))
             new BillPaymentWindow(viewModel, bill) { Owner = this }.ShowDialog();
     }
 

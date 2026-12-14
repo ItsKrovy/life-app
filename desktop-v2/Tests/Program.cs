@@ -93,13 +93,23 @@ static void TestBillCycle()
           "periodStart": "2026-12-30", "periodEnd": "2027-01-06", "originalAmount": 118000, "originalCurrency": "MNT",
           "discount": { "percent": 20, "startsOn": "2026-12-04", "endsOn": "2027-02-04" } }
         """, LifeJson.Options)!;
-    var discounted = next with { Schedule = schedule };
+    var discounted = Row(schedule.NextDue, survival) with { Schedule = schedule };
     Check(discounted.ServicePeriod == "26/12/30 - 27/01/06" &&
           discounted.DiscountNote == "20% хямдралтай · үндсэн үнэ = 118,000MNT",
         "Bill rows use the supplied service dates and grouped original price.");
-    Check((discounted with { Schedule = schedule with { NextDue = "2027-02-04" } }).DiscountNote ==
-          "Хямдрал дууссан 2027-02-04 · үндсэн үнэ сэргээгдсэн" && next.ServicePeriod == "" && next.DiscountNote == "",
+    Check((Row("2027-02-04", survival) with { Schedule = schedule }).DiscountNote ==
+          "Хямдрал 2 сарын 4 нд дууссан · үндсэн үнэ сэргээгдсэн" && next.ServicePeriod == "" && next.DiscountNote == "",
         "Bill rows label a restored price and allow older snapshots without service dates or discount metadata.");
+
+    var deadline = Row("2026-12-20", survival) with { Today = new(2026, 12, 15) };
+    Check(deadline.DisplayDate == "12 сарын 20 -нд" &&
+          deadline.Deadline == "Эцсийн хугацаа 5 хоногийн дараа",
+        "Upcoming bills show the local month, day and number of days left.");
+    var legacyDiscount = JsonSerializer.Deserialize<BillDiscount>("""{"endsOn":"2026-12-20"}""", LifeJson.Options);
+    Check((deadline with { Schedule = schedule with { Discount = legacyDiscount } }).DiscountNote ==
+          "Хямдрал 12 сарын 20 нд дууссан · үндсэн үнэ сэргээгдсэн" &&
+          (deadline with { Schedule = schedule with { Discount = new(EndsOn: new(2026, 12, 21)) } }).DiscountNote == "",
+        "Older bill snapshots with an end date alone can still show the expiry.");
 }
 
 static void TestLoans()

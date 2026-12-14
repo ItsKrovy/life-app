@@ -20,7 +20,9 @@ import {
   Pencil,
   Pause,
   Play,
+  Ellipsis,
 } from "lucide-react";
+import { DropdownMenu } from "radix-ui";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -55,6 +57,7 @@ const field =
   "w-full rounded-xl border border-border bg-card px-3 py-2.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring";
 const panel = "rounded-[20px] border border-border bg-card/50 p-5";
 const amountFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
+const billMenuItem = "cursor-default rounded-md px-3 py-2 outline-none data-highlighted:bg-accent data-highlighted:text-accent-foreground";
 const presets = [
   { name: "Electricity", category: "Utilities", icon: Zap, essential: true },
   { name: "Internet", category: "Internet & phone", icon: Wifi, essential: true },
@@ -77,6 +80,11 @@ function blankBill(name = "", category: Category = "Utilities", essential = fals
     notes: "",
   };
 }
+
+function billMonthDay(isoDate: string) {
+  return `${Number(isoDate.slice(5, 7))} сарын ${Number(isoDate.slice(8, 10))}`;
+}
+
 export function SubscriptionsPage() {
   const rawData = useSyncExternalStore(
     store.subscribe,
@@ -225,7 +233,7 @@ export function SubscriptionsPage() {
               </Button>
             ))}
           </div>
-          <section className="space-y-3" aria-labelledby="bill-list-heading">
+          <section className="@container space-y-3" aria-labelledby="bill-list-heading">
             <div className="flex flex-wrap items-center gap-3">
               <h2 id="bill-list-heading" className="mr-auto text-lg font-semibold">
                 Таны төлбөрүүд
@@ -274,41 +282,44 @@ export function SubscriptionsPage() {
                 const heldInFund = isHeldByReservedFund(bill, fundCycle, today);
                 const autoCovered = isBillAutoCovered(bill, today, fundCycle);
                 const marked = isBillCovered(bill, today, fundCycle);
+                const canRecordPayment = !bill.paused && !hourly;
+                const canManageCoverage = canRecordPayment && !nextCycle && !heldInFund && !autoCovered;
+                const pauseLabel = bill.paused ? "Дахин эхлүүлэх" : "Түр зогсоох";
                 const status = bill.paused
                   ? "Түр зогссон"
                   : days < 0
                     ? `${-days} хоногийн өмнө төлөх байсан`
                     : days === 0
                       ? "Өнөөдөр төлнө"
-                      : `Төлбөрийн хугацаа ${days} хоногийн дараа`;
-                const dueLabel = !bill.paused && days > 0
-                  ? `${Number(bill.nextDue.slice(5, 7))} сарын ${Number(bill.nextDue.slice(8))} -нд`
-                  : bill.nextDue;
+                      : `Эцсийн хугацаа ${days} хоногийн дараа`;
+                const dueLabel = !bill.paused && days > 0 ? `${billMonthDay(bill.nextDue)} -нд` : bill.nextDue;
                 return (
                   <article
                     key={bill.id}
-                    className={`${panel} flex flex-wrap items-center gap-4 ${marked ? "border-emerald-500/40" : ""} ${late ? "border-rose-500/40" : ""}`}
+                    className={`${panel} grid grid-cols-[minmax(0,1fr)] gap-x-4 gap-y-3 @min-[32rem]:grid-cols-[minmax(0,1fr)_minmax(0,42%)] @min-[52rem]:grid-cols-[minmax(0,1fr)_minmax(0,34%)_auto] @min-[52rem]:items-center ${marked ? "border-emerald-500/40" : ""} ${late ? "border-rose-500/40" : ""}`}
                   >
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground">
-                      <CalendarClock className="h-5 w-5" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <h3 className="break-words font-medium">{bill.name}</h3>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        {billCategoryLabels[bill.category]} · {billFrequencyLabels[bill.frequency]}
-                        {bill.essential && !hourly ? " · Зайлшгүй төлбөр" : ""}
-                        {bill.autopay ? " · Авто төлбөр" : ""}
-                      </p>
-                      {bill.notes && (
-                        <p className="mt-2 whitespace-pre-wrap break-words text-xs text-muted-foreground">
-                          {bill.notes}
+                    <div className="flex min-w-0 items-start gap-4">
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground">
+                        <CalendarClock className="h-5 w-5" />
+                      </div>
+                      <div className="min-w-0 wrap-anywhere">
+                        <h3 className="font-medium">{bill.name}</h3>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {billCategoryLabels[bill.category]} · {billFrequencyLabels[bill.frequency]}
+                          {bill.essential && !hourly ? " · Зайлшгүй төлбөр" : ""}
+                          {bill.autopay ? " · Авто төлбөр" : ""}
                         </p>
-                      )}
-                      {bill.electricityAccountCode && (
-                        <p className="mt-2 text-xs text-muted-foreground">{electricityStatus(bill)}</p>
-                      )}
+                        {bill.notes && (
+                          <p className="mt-2 whitespace-pre-wrap text-xs text-muted-foreground">
+                            {bill.notes}
+                          </p>
+                        )}
+                        {bill.electricityAccountCode && (
+                          <p className="mt-2 text-xs text-muted-foreground">{electricityStatus(bill)}</p>
+                        )}
+                      </div>
                     </div>
-                    <div className="text-right">
+                    <div className="min-w-0 wrap-anywhere @min-[32rem]:text-right">
                       <p className="font-semibold tabular-nums">
                         {bill.currency && bill.currency !== "MNT"
                           ? `${billOriginalAmount(bill)} ${bill.currency} ≈ ${displayEstimate(billAmount(bill))}`
@@ -320,7 +331,7 @@ export function SubscriptionsPage() {
                             ? `${discountPercent}% хямдралтай · үндсэн үнэ = ${amountFormat.format(bill.amount)}${bill.currency ?? "MNT"}`
                             : bill.nextDue < bill.discount.startsOn
                               ? `${bill.discount.percent}% хямдрал · ${bill.discount.startsOn} - ${bill.discount.endsOn}`
-                              : `Хямдрал дууссан ${bill.discount.endsOn} · үндсэн үнэ сэргээгдсэн`}
+                              : <>Хямдрал <time dateTime={bill.discount.endsOn}>{billMonthDay(bill.discount.endsOn)} нд</time> дууссан · үндсэн үнэ сэргээгдсэн</>}
                         </p>
                       )}
                       {!isLoading && (
@@ -341,63 +352,7 @@ export function SubscriptionsPage() {
                         </p>
                       )}
                     </div>
-                    <div className="flex w-full flex-wrap gap-2 border-t border-border pt-3 sm:w-auto sm:border-0 sm:pt-0">
-                      {hourly && <Button
-                        size="sm"
-                        variant={bill.essential ? "secondary" : "outline"}
-                        aria-pressed={bill.essential === true}
-                        aria-label={`Зайлшгүй төлбөр · ${bill.name}`}
-                        onClick={() => store.set((prev) => ({
-                          ...prev,
-                          updatedAt: new Date().toISOString(),
-                          bills: prev.bills.map((b) => b.id === bill.id && b.frequency === "hourly"
-                            ? { ...b, essential: !b.essential }
-                            : b),
-                        }))}
-                      >
-                        Зайлшгүй төлбөр
-                      </Button>}
-                      {!hourly && <Button
-                        size="sm"
-                        variant={marked ? "secondary" : "outline"}
-                        disabled={bill.paused || nextCycle || heldInFund || autoCovered}
-                        aria-label={`${heldInFund ? "Нөөцөлсөн санд багтсан" : autoCovered ? "Үлдсэнээс автоматаар бүрдэнэ" : marked ? "Үлдсэн зүйлээс бүрдсэн" : "Үлдсэнээс бүрхүүл"}: ${bill.name}, төлөх огноо ${bill.nextDue}, ${marked ? "тэмдэглэсэн" : "тэмдэглээгүй"}`}
-                        aria-pressed={marked}
-                        title={bill.paused
-                          ? "Энэ төслийг хамрахын тулд тэмдэглэхээс өмнө үргэлжлүүлээрэй."
-                          : nextCycle
-                            ? "Энэ хуулийн төсөл нь дараагийн циклд хамаарах бөгөөд одоогийн циклээс хамрагдах боломжгүй юм."
-                            : heldInFund
-                            ? "Энэ зайлшгүй төлбөр Нөөцөлсөн санд багтсан тул бусад төлбөрийн дүнд дахин тооцохгүй."
-                            : autoCovered
-                            ? `Урьдчилсан төлбөрүүд ${AUTO_COVER_HORIZON_DAYS} өдрүүдийг автоматаар хамруулна.`
-                            : undefined}
-                        onClick={() => store.set((prev) => ({
-                          ...prev,
-                          updatedAt: new Date().toISOString(),
-                          bills: prev.bills.map((b) => b.id === bill.id ? {
-                            ...b,
-                            coverFromLeftoverDue: marked ? undefined : b.nextDue,
-                          } : b),
-                        }))}
-                      >
-                        {heldInFund
-                          ? `Нөөцөлсөн санд багтсан · ${displayEstimate(billAmount(bill))}`
-                          : autoCovered
-                          ? `Автоматаар бүрхсэн · ${displayEstimate(billAmount(bill))}`
-                          : marked
-                            ? `Үлдсэнээс бүрдсэн · ${displayEstimate(billAmount(bill))}`
-                            : "Үлдсэнээс бүрхүүл"}
-                      </Button>}
-                      {!bill.paused && !hourly && (
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          onClick={() => setPayment(bill)}
-                        >
-                          Төлсөн гэж тэмдэглэх
-                        </Button>
-                      )}
+                    <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3 @min-[32rem]:col-span-2 @min-[52rem]:col-span-1 @min-[52rem]:justify-end @min-[52rem]:border-t-0 @min-[52rem]:pt-0">
                       <Button
                         variant="ghost"
                         size="sm"
@@ -409,7 +364,7 @@ export function SubscriptionsPage() {
                       <Button
                         variant="ghost"
                         size="sm"
-                        aria-label={`${bill.paused ? "Дахин эхлүүлэх" : "Зуух"} ${bill.name}`}
+                        aria-label={`${pauseLabel} ${bill.name}`}
                         onClick={() =>
                           store.set((prev) => ({
                             ...prev,
@@ -427,8 +382,39 @@ export function SubscriptionsPage() {
                         ) : (
                           <Pause className="h-4 w-4" />
                         )}
-                        {bill.paused ? "Дахин эхлүүлэх" : "Зуух"}
+                        {pauseLabel}
                       </Button>
+                      {canRecordPayment && (
+                        <DropdownMenu.Root modal={false}>
+                          <DropdownMenu.Trigger asChild>
+                            <Button variant="ghost" size="icon" aria-label={`Төлбөрийн үйлдлүүд · ${bill.name}`}>
+                              <Ellipsis className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenu.Trigger>
+                          <DropdownMenu.Portal>
+                            <DropdownMenu.Content align="end" sideOffset={4} className="z-50 rounded-lg border border-border bg-popover p-1 text-sm text-popover-foreground shadow-md">
+                              <DropdownMenu.Item className={billMenuItem} onSelect={() => setPayment(bill)}>
+                                Төлсөн гэж тэмдэглэх
+                              </DropdownMenu.Item>
+                              {canManageCoverage && (
+                                <DropdownMenu.Item
+                                  className={billMenuItem}
+                                  onSelect={() => store.set((prev) => ({
+                                    ...prev,
+                                    updatedAt: new Date().toISOString(),
+                                    bills: prev.bills.map((b) => b.id === bill.id ? {
+                                      ...b,
+                                      coverFromLeftoverDue: marked ? undefined : b.nextDue,
+                                    } : b),
+                                  }))}
+                                >
+                                  {marked ? "Үлдэгдлээс төлөх тэмдэглэгээг арилгах" : "Үлдэгдлээс төлөх"}
+                                </DropdownMenu.Item>
+                              )}
+                            </DropdownMenu.Content>
+                          </DropdownMenu.Portal>
+                        </DropdownMenu.Root>
+                      )}
                     </div>
                   </article>
                 );

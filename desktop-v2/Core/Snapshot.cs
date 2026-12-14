@@ -51,7 +51,7 @@ public sealed record BalanceComparison(decimal? CurrentBalance, string? Basis, s
 public sealed record Bill(string Id, string Name, decimal Amount, string NextDue, string? Frequency,
     DateOnly? PeriodStart = null, DateOnly? PeriodEnd = null, decimal? OriginalAmount = null,
     string? OriginalCurrency = null, BillDiscount? Discount = null);
-public sealed record BillDiscount(decimal Percent, DateOnly StartsOn, DateOnly EndsOn);
+public sealed record BillDiscount(decimal? Percent = null, DateOnly? StartsOn = null, DateOnly? EndsOn = null);
 public sealed record HourlyBillForecast(string Id, string Name, decimal Amount, string Currency, string NextDue, DateTimeOffset EstimatedAt);
 public sealed record Bills(Bill[]? Items, string[]? UnavailableBillIds, BillEditing? Editing = null,
     HourlyBillForecast[]? HourlyForecasts = null);
