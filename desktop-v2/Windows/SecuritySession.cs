@@ -82,8 +82,8 @@ internal sealed class SecuritySession : IDisposable
                     pending.GetProperty("response").GetString()!, production: true), cancellation);
                 var grant = await Request("login/finish", new { challenge = pending.GetProperty("challenge").GetString(),
                     proof, deviceGrant = deviceCode }, null, cancellation);
-                var next = await AcceptLegacy(grant, cancellation);
-                return await RestoreTrust(cancellation) ?? next;
+                SaveRefresh(grant);
+                return await RestoreTrust(cancellation) ?? await AcceptAccess(grant, cancellation);
             }
             finally { CryptographicOperations.ZeroMemory(keys.Authentication); }
         }
@@ -133,17 +133,25 @@ internal sealed class SecuritySession : IDisposable
         try
         {
             if (await RestoreTrust(cancellation) is { } trusted) return trusted;
-            var refresh = ReadRefresh() ?? throw new AuthorityRejected("authentication_failed");
-            return await AcceptLegacy(await Request("session/refresh", new { refresh }, null, cancellation), cancellation);
+            var refresh = ReadRefresh();
+            if (refresh is null) throw RevokeLocalSession();
+            var grant = await Request("session/refresh", new { refresh }, null, cancellation);
+            SaveRefresh(grant);
+            return await AcceptAccess(grant, cancellation);
         }
-        catch (AuthorityRejected error) when (error.Code == "authentication_failed")
+        catch (AuthorityRejected error) when (error.RejectsRenewal)
         {
-            access = null;
-            Credentials.Delete(credential);
-            using var key = OpenDeviceKey();
-            key?.Delete();
-            throw new LifeApiException("Төхөөрөмжийн эрхийг баталгаажуулна уу.", unauthorized: true);
+            throw RevokeLocalSession();
         }
+    }
+
+    private LifeApiException RevokeLocalSession()
+    {
+        access = null;
+        Credentials.Delete(credential);
+        using var key = OpenDeviceKey();
+        key?.Delete();
+        return new LifeApiException("Төхөөрөмжийн эрхийг баталгаажуулна уу.", unauthorized: true);
     }
 
     private string? ReadRefresh() => Credentials.Read(credential) is { } value && Token.IsMatch(value) ? value : null;
@@ -160,7 +168,7 @@ internal sealed class SecuritySession : IDisposable
                 if (await ProveDevice(existing, "resume", allowOldIssuer: false, cancellation) is { } active)
                 {
                     Credentials.Delete(credential);
-                    return await AcceptTrusted(active, cancellation);
+                    return await AcceptAccess(active, cancellation);
                 }
             }
             catch (AuthorityRejected error) when (error.Code == "not_found" && ReadRefresh() is not null) { return null; }
@@ -179,7 +187,7 @@ internal sealed class SecuritySession : IDisposable
         var enrolled = await ProveDevice(deviceKey, "resume", allowOldIssuer: false, cancellation)
             ?? throw new InvalidDataException("The enrolled device key was not accepted.");
         Credentials.Delete(credential);
-        return await AcceptTrusted(enrolled, cancellation);
+        return await AcceptAccess(enrolled, cancellation);
     }
 
     private static string Encode(byte[] bytes) => Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
@@ -207,23 +215,13 @@ internal sealed class SecuritySession : IDisposable
         var signature = SignDevice(key, action, challenge);
         try { return await Request($"device/{action}/finish", new { challenge, signature }, null, cancellation); }
         catch (AuthorityRejected error) when (error.Code == "device_not_trusted") { return null; }
-        catch (AuthorityRejected error) when (error.Code == "authentication_failed")
-        { throw new InvalidDataException("Device challenge could not be completed.", error); }
     }
 
-    private async Task<LifeConnection> AcceptLegacy(JsonElement grant, CancellationToken cancellation)
+    private void SaveRefresh(JsonElement grant)
     {
         var refresh = grant.GetProperty("refresh").GetString() ?? "";
         if (!Token.IsMatch(refresh)) throw new InvalidDataException("Invalid session response.");
         Credentials.Write(credential, refresh);
-        return await AcceptAccess(grant, cancellation);
-    }
-
-    private async Task<LifeConnection> AcceptTrusted(JsonElement grant, CancellationToken cancellation)
-    {
-        try { return await AcceptAccess(grant, cancellation); }
-        catch (AuthorityRejected error) when (error.Code == "authentication_failed")
-        { throw new InvalidDataException("Device access could not be confirmed.", error); }
     }
 
     private async Task<LifeConnection> AcceptAccess(JsonElement grant, CancellationToken cancellation)
@@ -264,7 +262,7 @@ internal sealed class SecuritySession : IDisposable
                 var code = result.RootElement.TryGetProperty("error", out var value) && value.ValueKind == JsonValueKind.String
                     ? value.GetString() : null;
                 if ((response.StatusCode, code) is (HttpStatusCode.NotFound, "device_not_trusted" or "not_found")
-                    or (HttpStatusCode.Unauthorized, "authentication_failed")) throw new AuthorityRejected(code!);
+                    or (HttpStatusCode.Unauthorized, "authentication_failed")) throw new AuthorityRejected(path, code!);
                 throw new LifeApiException(response.StatusCode == HttpStatusCode.TooManyRequests ? "Түр хүлээгээд дахин оролдоно уу."
                     : "Life бүртгэлийн баталгаажуулалт амжилтгүй.");
             }
@@ -274,9 +272,4 @@ internal sealed class SecuritySession : IDisposable
     }
 
     public void Dispose() => http.Dispose();
-
-    private sealed class AuthorityRejected(string code) : IOException("Authority rejected the device request.")
-    {
-        internal string Code { get; } = code;
-    }
 }

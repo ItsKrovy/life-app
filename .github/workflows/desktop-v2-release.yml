@@ -94,6 +94,14 @@ jobs:
           AWS_ACCESS_KEY_ID: ${{ secrets.DESKTOP_R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.DESKTOP_R2_SECRET_ACCESS_KEY }}
         run: node desktop-v2/release/release.mjs plan
+      - name: Check Windows device renewal on the configured issuer
+        if: steps.plan.outputs.action == 'publish'
+        shell: bash
+        env:
+          ISSUER: ${{ vars.LIFE_SECURITY_ISSUER }}
+        run: |
+          node security-v2/production/check-device-trust.mjs "$ISSUER" windows ||
+            echo "::warning::Windows device renewal could not be verified. Check the issuer deployment and trusted-device.sql."
       - name: Build and test the selected version
         if: steps.plan.outputs.action == 'publish'
         env:

@@ -115,4 +115,14 @@ Validate the issuer and both clients on a new synthetic HTTPS pilot. Cover a leg
 
 After the separate production authentication approval, verify the authority recovery point and database identity. Apply `security-v2/production/trusted-device.sql` as the schema owner before rolling out the issuer code. Keep the new issuer endpoints available before releasing the Android and WPF builds. The clients can migrate current refresh grants without changing device IDs. An already expired pre-migration refresh grant requires fresh enrollment. Existing Web and Tauri clients use the existing protocol.
 
+Verify the public issuer separately from the client build. A healthy `GET /api/android/status` can coexist with an old issuer or missing schema. Run the following from the repository root with the exact HTTPS origin used by the release.
+
+```bash
+node security-v2/production/check-device-trust.mjs "$LIFE_SECURITY_ISSUER"
+```
+
+The check submits a new, unregistered P-256 public key to each platform's `device/resume/start`. Only `404 device_not_trusted` confirms that the issuer performed the key lookup. `404 not_found` means the deployed route is missing. On `503`, check the issuer's connection to the intended authority and the `trusted_key` migration. The command never supplies credentials or enrolls a device. The Android and WPF release workflows run the check for their platform and emit a warning if it fails. The workflows do not deploy the issuer.
+
+Confirm the transition separately using aggregate counts of devices with a registered key and a successful signed renewal. An Android device that still has a valid refresh grant can migrate even after its old Google approval expires. Preserve the installation and app data. If the old Google prompt is still visible, **Дахин шалгах** retries recovery. Do not manually mark a device trusted or extend its bearer grants.
+
 For reversal, preserve signed device recovery using an issuer build that supports `device/resume` and `device/forget`. A device that completed migration has retired its bearer refresh family. An older issuer or client cannot recover that device with the retired grant. Use a forward repair or explicitly approved device re-enrollment when the signed endpoint cannot be restored.

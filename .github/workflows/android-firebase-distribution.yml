@@ -111,6 +111,13 @@ jobs:
         run: |
           git fetch --tags origin
           python3 mobile/scripts/release.py plan
+      - name: Check Android device renewal on the configured issuer
+        if: steps.plan.outputs.action != 'skip'
+        env:
+          ISSUER: ${{ vars.LIFE_SECURITY_ISSUER }}
+        run: |
+          node security-v2/production/check-device-trust.mjs "$ISSUER" android ||
+            echo "::warning::Android device renewal could not be verified. Check the issuer deployment and trusted-device.sql."
 
   acceptance:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/security-v2' && inputs.acceptance_code != ''

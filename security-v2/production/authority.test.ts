@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { createHash, generateKeyPairSync, randomBytes, randomUUID, sign } from "node:crypto";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { createServer } from "node:https";
@@ -7,6 +7,7 @@ import { createServer as netServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { promisify } from "node:util";
 import { ready, server } from "@serenity-kit/opaque";
 import EmbeddedPostgres from "embedded-postgres";
 import postgres from "postgres";
@@ -39,7 +40,7 @@ test("HTTPS issuer protects enrollment, device grants, refresh families, recover
     await pg.initialise();
     await pg.start();
     pgStarted = true;
-    const scripts = await Promise.all(["../staging/schema.sql", "./lifecycle.sql", "./authority.sql", "./machine.sql", "./trusted-device.sql"]
+    const scripts = await Promise.all(["../staging/schema.sql", "./lifecycle.sql", "./authority.sql", "./machine.sql"]
       .map(path => readFile(new URL(path, import.meta.url), "utf8")));
     const code = () => randomBytes(32).toString("base64url");
     const recovery = code(), bootstrap = code(), authority = randomUUID();
@@ -77,7 +78,7 @@ test("HTTPS issuer protects enrollment, device grants, refresh families, recover
       });
     const expect = async (request: ReturnType<typeof web>, status: number) => {
       const response = await request;
-      assert.equal(response.status(), status, await response.text());
+      assert.equal(response.status(), status);
       return response.json();
     };
     await expect(web("register/start", { bootstrap: code(), request: code() }), 401);
@@ -199,11 +200,32 @@ test("HTTPS issuer protects enrollment, device grants, refresh families, recover
       }), status);
       return { wire, start, finish, trust, signed };
     }
+    // Start with the pre-upgrade database and two installed clients. The issuer's
+    // ordinary status route is healthy even when signed renewal cannot work.
+    const windowsLogin = async () => expect(native("windows", "login/finish", {
+      ...await begin("windows"), deviceGrant: await approve("windows"),
+    }), 200);
+    const windows = await windowsLogin();
+    const windowsPrincipal = (await expect(native("windows", "me", undefined, windows.access), 200)).device;
     const phone = deviceKey("android");
+    const pc = deviceKey("windows");
     const reinstall = deviceKey("android");
-    await reinstall.start("resume", 404);
+    await expect(native("android", "status"), 200);
+    assert.equal((await phone.start("resume", 503)).error, "authority_unavailable");
+    const checkDeployment = () => promisify(execFile)(process.execPath,
+      ["production/check-device-trust.mjs", origin], { env: { NODE_EXTRA_CA_CERTS: cert } });
+    await assert.rejects(checkDeployment(), /device renewal unavailable/);
+    const migration = await readFile(new URL("./trusted-device.sql", import.meta.url), "utf8");
+    await sql.unsafe(migration);
+    await checkDeployment();
+    for (const client of [phone, pc]) {
+      assert.equal((await client.start("resume", 404)).error, "device_not_trusted");
+    }
     await sql`update life_auth.device set owner_expires_at = clock_timestamp() where id = ${androidPrincipal}`;
     await phone.trust(android.refresh);
+    await pc.trust(windows.refresh);
+    // Repeating the migration must preserve both keys and device identities.
+    await sql.unsafe(migration);
     await expect(native("android", "session/refresh", { refresh: android.refresh }), 401);
     await expect(native("android", "session/refresh", { refresh: oldRefresh }), 401);
     await expect(native("windows", "device/resume/start", { publicKey: phone.wire }), 404);
@@ -237,18 +259,15 @@ test("HTTPS issuer protects enrollment, device grants, refresh families, recover
       ...await begin("android"), deviceGrant: await approve("android"), grant: staleGoogleGrant,
     }), 401);
 
-    const pc = deviceKey("windows");
-    const windowsLogin = async () => expect(native("windows", "login/finish", {
-      ...await begin("windows"), deviceGrant: await approve("windows"),
-    }), 200);
     const expiredWindows = await windowsLogin();
     const { device: expiredId } = await expect(native("windows", "me", undefined, expiredWindows.access), 200);
     await sql`update life_auth.session set access_expires_at = clock_timestamp() - interval '2 days',
       refresh_expires_at = clock_timestamp() - interval '1 day' where device = ${expiredId}`;
     await pc.trust(expiredWindows.refresh, 401);
-    const windows = await windowsLogin();
-    await pc.trust(windows.refresh);
+    await sql`update life_auth.session set access_expires_at = clock_timestamp() - interval '8 days',
+      refresh_expires_at = clock_timestamp() - interval '1 day' where device = ${windowsPrincipal}`;
     const { access: resumedWindows } = await pc.finish(pc.signed((await pc.start()).challenge));
+    assert.equal((await expect(native("windows", "me", undefined, resumedWindows), 200)).device, windowsPrincipal);
     const { challenge: forget } = await pc.start("forget");
     await pc.finish(pc.signed(forget), "forget", 401);
     await pc.finish(pc.signed((await pc.start("forget")).challenge, "forget"), "forget");

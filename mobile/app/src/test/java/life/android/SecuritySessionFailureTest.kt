@@ -15,6 +15,22 @@ import javax.net.ssl.SSLHandshakeException
 
 class SecuritySessionFailureTest {
     @Test
+    fun aRejectedAccessOrSpentChallengeDoesNotEraseTheRenewalCredential() {
+        for (path in listOf("me", "device/resume/start", "device/resume/finish")) {
+            assertFalse(path, AuthorityFailure(401, "authentication_failed", path).rejectsRenewal)
+            assertFalse(path, AuthorityFailure(403, "google_reverification_required", path).requiresGoogle)
+        }
+        for (path in listOf("session/refresh", "device/trust")) {
+            assertTrue(path, AuthorityFailure(401, "authentication_failed", path).rejectsRenewal)
+            assertFalse(path, AuthorityFailure(401, "invalid_response", path).rejectsRenewal)
+            assertFalse(path, AuthorityFailure(404, "not_found", path).rejectsRenewal)
+            assertFalse(path, AuthorityFailure(503, "authentication_failed", path).rejectsRenewal)
+        }
+        assertTrue(AuthorityFailure(403, "google_reverification_required", "session/refresh").requiresGoogle)
+        assertFalse(AuthorityFailure(403, "google_reverification_required", "device/trust").requiresGoogle)
+    }
+
+    @Test
     fun recognizesIssuerAndNetworkOutages() {
         assertTrue(AuthorityFailure(429, "try_again_later").isIssuerOutage())
         assertTrue(AuthorityFailure(503, "authority_unavailable").isIssuerOutage())

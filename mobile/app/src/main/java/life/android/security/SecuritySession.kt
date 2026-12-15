@@ -46,7 +46,12 @@ internal object NativePake {
     @JvmStatic external fun finish(authentication: ByteArray, state: String, response: String): String
 }
 
-internal class AuthorityFailure(val status: Int, val code: String) : Exception(code)
+internal class AuthorityFailure(val status: Int, val code: String, private val path: String? = null) : Exception(code) {
+    // Only these two requests present the stored refresh grant during automatic recovery.
+    val rejectsRenewal get() = status == 401 && code == "authentication_failed" &&
+        (path == "session/refresh" || path == "device/trust")
+    val requiresGoogle get() = status == 403 && code == "google_reverification_required" && path == "session/refresh"
+}
 internal class AuthorityNetworkFailure(cause: IOException) : Exception(cause)
 
 internal fun Exception.isIssuerOutage(): Boolean = when (this) {
@@ -82,7 +87,7 @@ private class AndroidAuthority {
                         if (response.code == 401 || response.code == 403) throw invalid
                         throw error
                     }
-                    if (!response.isSuccessful) throw AuthorityFailure(response.code, result.optString("error"))
+                    if (!response.isSuccessful) throw AuthorityFailure(response.code, result.optString("error"), path)
                     result
                 }
             } catch (error: IOException) {
@@ -147,6 +152,7 @@ internal class SecuritySession(
     }
 
     private fun publish(device: VerifiedDevice) {
+        renewGoogle = false
         current = device
         changed(device)
         mutable.value = SecurityState.Active(device.expiresAt)
@@ -221,8 +227,8 @@ internal class SecuritySession(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            renewGoogle = error is AuthorityFailure && error.status == 403 && error.code == "google_reverification_required"
-            val rejected = error is AuthorityFailure && error.status == 401 && error.code == "authentication_failed"
+            renewGoogle = error is AuthorityFailure && error.requiresGoogle
+            val rejected = error is AuthorityFailure && error.rejectsRenewal
             if (rejected || renewGoogle) {
                 forgetAccess()
                 if (rejected) withContext(Dispatchers.IO) {
@@ -276,7 +282,6 @@ internal class SecuritySession(
                 withContext(NonCancellable) {
                     activate(api.request("google/renew", JSONObject().put("refresh", refresh).put("grant", proof.getString("grant"))))
                 }
-                renewGoogle = false
                 return@withLock
             }
             accountSalt = status.getString("salt")
@@ -391,12 +396,7 @@ internal class SecuritySession(
 
     private suspend fun acceptTrusted(active: JSONObject) {
         withContext(Dispatchers.IO) { storage.clear() }
-        try {
-            confirm(active.getString("access"))
-        } catch (error: AuthorityFailure) {
-            if (error.status == 401 && error.code == "authentication_failed") throw IllegalStateException("Device access could not be confirmed", error)
-            throw error
-        }
+        confirm(active.getString("access"))
     }
 
     private suspend fun proveDevice(key: String, action: String, allowOldIssuer: Boolean): JSONObject? {
@@ -413,7 +413,6 @@ internal class SecuritySession(
             api.request("device/$action/finish", JSONObject().put("challenge", challenge).put("signature", signature))
         } catch (error: AuthorityFailure) {
             if (error.status == 404 && error.code == "device_not_trusted") return null
-            if (error.status == 401 && error.code == "authentication_failed") throw IllegalStateException("Device challenge failed", error)
             throw error
         }
     }

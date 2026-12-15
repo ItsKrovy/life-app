@@ -23,6 +23,13 @@ TestBillCycle();
 TestLoans();
 TestFasting();
 TestRealtimePayload();
+foreach (var path in new[] { "me", "device/resume/start", "device/resume/finish" })
+    Check(!new desktop_v2.Windows.AuthorityRejected(path, "authentication_failed").RejectsRenewal,
+        $"A rejected {path} must preserve the saved Windows renewal credential.");
+foreach (var path in new[] { "session/refresh", "device/trust" })
+    Check(new desktop_v2.Windows.AuthorityRejected(path, "authentication_failed").RejectsRenewal &&
+          !new desktop_v2.Windows.AuthorityRejected(path, "not_found").RejectsRenewal,
+        $"Only a definitive rejection of the refresh grant at {path} ends renewal.");
 Check(WorkspaceRoute.Resolve("/spend/expenses") == WorkspacePage.Transactions &&
       WorkspaceRoute.Resolve("/finance/") == WorkspacePage.Spend && WorkspaceRoute.Resolve("/savings/plan") == WorkspacePage.Savings &&
       WorkspaceRoute.Resolve("/status") == WorkspacePage.Heater && WorkspaceRoute.Resolve("/unsupported") is null,

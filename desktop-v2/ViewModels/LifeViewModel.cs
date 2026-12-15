@@ -499,9 +499,19 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
         }
         catch (OperationCanceledException) when (disposed) { return false; }
         catch (Exception error) when (IsStorageError(error) || error is LifeApiException or HttpRequestException
-            or OperationCanceledException or CryptographicException or FormatException or DllNotFoundException or EntryPointNotFoundException)
+            or OperationCanceledException or CryptographicException or FormatException or InvalidDataException
+            or DllNotFoundException or EntryPointNotFoundException)
         {
-            ConnectionMessage = restoring && error is not LifeApiException { Unauthorized: true }
+            // Sign-in can persist the grant before device enrollment or snapshot confirmation fails.
+            if (session is null)
+            {
+                try { retrySecurity = security.HasRefresh; }
+                catch (Exception readError) when (IsStorageError(readError) || readError is CryptographicException)
+                {
+                    retrySecurity = true;
+                }
+            }
+            ConnectionMessage = session is null && retrySecurity
                 ? "Сессийг түр сэргээж чадсангүй. Life автоматаар дахин оролдоно."
                 : "Life бүртгэлээр нэвтэрч чадсангүй. Холболт, нууц үг, түлхүүр болон төхөөрөмжийн кодоо шалгана уу.";
             return false;
