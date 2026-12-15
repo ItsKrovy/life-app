@@ -3,75 +3,173 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Life · Бүртгэлийн хамгаалалт</title>
+  <title>Life Issuer · Бүртгэлийн хамгаалалт</title>
   <link rel="stylesheet" href="./portal.css">
   <script defer src="./portal.js"></script>
 </head>
 <body>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <defs>
+    <g id="mark" fill="currentColor" stroke="none">
+      <path d="M3 3h7v10a8 8 0 0 0 8 8H9a6 6 0 0 1-6-6Z"/>
+      <path d="M12 14C12 7 16 3 22 3c0 7-3 11-10 11Z"/>
+      <path d="M13 16c4-1 7 0 9 4-5 0-7-1-9-4Z"/>
+    </g>
+    <g id="lock"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 15v2"/></g>
+    <g id="key"><circle cx="16" cy="8" r="6"/><path d="m11 11-9 9v2h5v-3h3v-3l3-3"/></g>
+    <g id="eye"><path d="M2 12q10-16 20 0-10 16-20 0Z"/><circle cx="12" cy="12" r="3"/></g>
+    <path id="arrow" d="M4 12h16m-6-6 6 6-6 6"/>
+    <path id="leave" d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5m-1-8h13m-5-5 5 5-5 5"/>
+    <path id="refresh-icon" d="M20 4v6h-6M4 20v-6h6m-6 0a8.2 8.2 0 0 0 15.5 1.5M20 10A8.2 8.2 0 0 0 4.5 8.5"/>
+    <path id="plus" d="M12 5v14M5 12h14"/>
+    <path id="close" d="m6 6 12 12M6 18 18 6"/>
+    <g id="display"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8m-4-4v4"/></g>
+    <g id="phone"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M11 18h2"/></g>
+    <g id="browser"><rect x="2" y="3" width="20" height="18" rx="3"/><path d="M2 9h20M6 6h.1M9 6h.1"/></g>
+    <g id="person"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-5h4a6 6 0 0 1 6 5v2"/></g>
+    <g id="message"><path d="M5 3h14a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H9l-6 3V6a3 3 0 0 1 2-3Z"/><path d="M8 9h9m-9 5h5"/></g>
+    <g id="shield"><path d="M12 2Q8 5 3 5v6q0 7 9 11 9-4 9-11V5q-5 0-9-3Z"/><path d="m8.5 12 2.5 2.5 5-5"/></g>
+    <g id="copy"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></g>
+  </defs>
+</svg>
 <main>
-  <h1>Бүртгэлийн хамгаалалт</h1>
-  <p id="status" role="status" aria-live="polite"></p>
-  <form id="login" hidden>
-    <label>Нууц үг<input name="password" type="password" autocomplete="off" maxlength="1024" required></label>
-    <label>Secret Key<input name="key" type="password" autocomplete="off" maxlength="51" required></label>
-    <section id="registration" hidden>
-      <label>Нэг удаагийн эхлүүлэх код<input name="bootstrap" type="password" autocomplete="off" maxlength="43"></label>
-      <button type="button" id="generate">Secret Key үүсгэх</button>
-      <output id="generated"></output>
-      <p>Secret Key-гээ хувийн, найдвартай газар хадгална уу.</p>
-    </section>
-    <button id="submit">Нэвтрэх</button>
-    <button type="button" id="show-recovery">Эрх сэргээх</button>
-  </form>
-  <section id="account" hidden>
-    <p><a id="open-app" href="/">Life-ийг нээх</a></p>
-    <button type="button" id="reauth">Дахин баталгаажуулах</button>
-    <button type="button" id="logout">Гарах</button>
-    <h2>Төхөөрөмжүүд</h2>
-    <ul id="devices"></ul>
-    <form id="device-approval">
-      <label>Шинэ төхөөрөмж
-        <select name="platform">
-          <option value="android">Android</option>
-          <option value="windows">Windows</option>
-          <option value="tauri">Tauri</option>
-        </select>
-      </label>
-      <button>Зөвшөөрөх код үүсгэх</button>
-      <output id="device-code"></output>
-    </form>
-    <h2>Google эзэмшигчийн баталгаажуулалт</h2>
-    <ul id="owners"></ul>
-    <form id="pair">
-      <label>Бүртгэх Google хаяг<input name="email" type="email" maxlength="254" required></label>
-      <label>Таних нэр<input name="label" maxlength="48" required></label>
-      <button>Холбох код үүсгэх</button>
-      <output id="pair-code"></output>
-    </form>
-    <h2>SMS дамжуулагч</h2>
-    <ul id="machines"></ul>
-    <form id="machine">
-      <label>Нэр<input name="label" maxlength="48" required></label>
-      <button>Дамжуулагчийн түлхүүр үүсгэх</button>
-      <output id="machine-code"></output>
-    </form>
-    <button type="button" id="show-change">Нууц үг солих</button>
+  <section id="entry" class="entry">
+    <div id="cover" class="cover">
+      <!-- landscape -->
+      <div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#mark"/></svg>Life <span>Issuer</span></div>
+      <div class="cover-caption"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#shield"/></svg>Бүртгэлийн хамгаалалт</div>
+    </div>
+    <div class="credentials">
+      <div id="notice"><p id="status" role="status" aria-live="polite">Холболтыг шалгаж байна…</p>
+        <button id="retry" type="button" hidden>Дахин оролдох</button>
+      </div>
+      <form id="login" hidden>
+        <h1 id="login-title">Life-д нэвтрэх</h1>
+        <p id="login-hint">Нууц үг болон Secret Key-гээ оруулна уу.</p>
+        <label for="password">Нууц үг</label>
+        <div class="field"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#lock"/></svg>
+          <input id="password" name="password" type="password" autocomplete="off" maxlength="1024" required>
+          <button class="reveal" type="button" aria-label="Нууц үг харуулах" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#eye"/></svg></button>
+        </div>
+        <label for="secret">Secret Key</label>
+        <div class="field"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#key"/></svg>
+          <input id="secret" name="key" type="password" autocomplete="off" maxlength="51" spellcheck="false" required>
+          <button class="reveal" type="button" aria-label="Secret Key харуулах" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#eye"/></svg></button>
+        </div>
+        <section id="registration" hidden>
+          <label>Нэг удаагийн эхлүүлэх код<input name="bootstrap" type="password" autocomplete="off" maxlength="43"></label>
+          <button type="button" id="generate">Secret Key үүсгэх</button>
+          <output id="generated"></output>
+          <p>Secret Key-гээ хувийн, найдвартай газар хадгална уу.</p>
+        </section>
+        <button id="submit" class="primary"><span>Нэвтрэх</span><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#arrow"/></svg></button>
+        <button type="button" class="text" id="show-recovery">Эрх сэргээх</button>
+        <button type="button" class="text" id="back" hidden>Буцах</button>
+      </form>
+      <form id="replace" hidden>
+        <h1 id="replace-title"></h1>
+        <p>Шинэчилсний дараа бүх төхөөрөмжөөс гарна.</p>
+        <label id="current-password">Одоогийн нууц үг<input name="current" type="password" autocomplete="off" maxlength="1024"></label>
+        <label id="recovery-field">Сэргээх код<input name="recovery" type="password" autocomplete="off" maxlength="43"></label>
+        <label>Шинэ нууц үг<input name="password" type="password" autocomplete="off" maxlength="1024" required></label>
+        <label>Шинэ нууц үг давтах<input name="confirm" type="password" autocomplete="off" maxlength="1024" required></label>
+        <label>Secret Key<input name="key" type="password" autocomplete="off" maxlength="51" required></label>
+        <section id="next-recovery-field" hidden>
+          <button type="button" id="make-recovery">Шинэ сэргээх код үүсгэх</button>
+          <output id="next-recovery"></output>
+          <label class="check"><input name="saved" type="checkbox">Шинэ кодыг хувийн газар хадгалсан.</label>
+        </section>
+        <div class="actions"><button type="button" id="cancel">Буцах</button><button class="primary">Баталгаажуулах</button></div>
+      </form>
+    </div>
   </section>
-  <form id="replace" hidden>
-    <h2 id="replace-title"></h2>
-    <label id="current-password">Одоогийн нууц үг<input name="current" type="password" autocomplete="off" maxlength="1024"></label>
-    <label id="recovery-field">Сэргээх код<input name="recovery" type="password" autocomplete="off" maxlength="43"></label>
-    <label>Шинэ нууц үг<input name="password" type="password" autocomplete="off" maxlength="1024" required></label>
-    <label>Шинэ нууц үг давтах<input name="confirm" type="password" autocomplete="off" maxlength="1024" required></label>
-    <label>Secret Key<input name="key" type="password" autocomplete="off" maxlength="51" required></label>
-    <section id="next-recovery-field" hidden>
-      <button type="button" id="make-recovery">Шинэ сэргээх код үүсгэх</button>
-      <output id="next-recovery"></output>
-      <label><input name="saved" type="checkbox">Шинэ кодыг хувийн газар хадгалсан.</label>
+  <section id="account" hidden>
+    <header>
+      <div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#mark"/></svg>Life <span>Issuer</span></div>
+      <a id="open-app" class="primary" href="/" hidden>Life-ийг нээх<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#arrow"/></svg></a>
+      <button type="button" class="quiet" id="logout"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#leave"/></svg>Гарах</button>
+    </header>
+    <section class="hero" id="hero">
+      <h1>Бүртгэлийн хамгаалалт</h1>
+      <dl>
+        <div><dt>Идэвхтэй</dt><dd id="active-count">–</dd></div>
+        <div><dt>Итгэмжлэгдсэн</dt><dd id="trusted-count">–</dd></div>
+        <div><dt>Нийт төхөөрөмж</dt><dd id="total-count">–</dd></div>
+      </dl>
     </section>
-    <button>Баталгаажуулах</button>
-    <button type="button" id="cancel">Буцах</button>
-  </form>
+    <nav aria-label="Хамгаалалтын тохиргоо">
+      <button aria-pressed="true" aria-controls="device-panel"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#display"/></svg>Төхөөрөмжүүд</button>
+      <button aria-pressed="false" aria-controls="owner-panel"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#person"/></svg>Google хаяг</button>
+      <button aria-pressed="false" aria-controls="machine-panel"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#message"/></svg>SMS дамжуулагч</button>
+      <button aria-pressed="false" aria-controls="password-panel"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#key"/></svg>Нууц үг</button>
+    </nav>
+    <div id="account-notice"></div>
+    <div id="restricted" hidden>
+      <p>Эрх өөрчлөхийн тулд нууц үг болон Secret Key-гээ дахин оруулна уу.</p>
+      <button class="primary" id="reauth">Дахин баталгаажуулах</button>
+    </div>
+    <section class="panel" id="device-panel">
+      <div class="heading">
+        <div><h2>Миний төхөөрөмжүүд</h2><p id="updated"></p></div>
+        <button id="refresh" title="Жагсаалт шинэчлэх" aria-label="Жагсаалт шинэчлэх"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#refresh-icon"/></svg></button>
+        <button class="primary" id="add"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#plus"/></svg>Төхөөрөмж нэмэх</button>
+      </div>
+      <ul id="devices"></ul>
+      <details id="expired" hidden><summary></summary><ul id="expired-devices"></ul></details>
+      <p class="hint">Идэвхтэй төхөөрөмжийн хандах эрх хүчинтэй байна. Тухайн төхөөрөмж яг одоо онлайн эсэхийг шалгадаггүй.</p>
+    </section>
+    <section class="panel" id="owner-panel" hidden>
+      <div class="heading"><div><h2>Google хаяг</h2><p>Android төхөөрөмжийн эзэмшигчийг баталгаажуулахад ашиглана. Гурав хүртэлх хаяг холбож болно.</p></div></div>
+      <ul id="owners"></ul>
+      <form id="pair">
+        <label>Бүртгэх Google хаяг<input name="email" type="email" maxlength="254" required></label>
+        <label>Таних нэр<input name="label" maxlength="48" required></label>
+        <button class="primary">Холбох код үүсгэх</button>
+        <output id="pair-code"></output>
+      </form>
+    </section>
+    <section class="panel" id="machine-panel" hidden>
+      <div class="heading"><div><h2>SMS дамжуулагч</h2><p>Дамжуулагч бүр өөрийн түлхүүрээр 90 хоногийн турш SMS илгээх эрхтэй.</p></div></div>
+      <ul id="machines"></ul>
+      <form id="machine">
+        <label>Дамжуулагчийн нэр<input name="label" maxlength="48" required></label>
+        <button class="primary">Дамжуулагчийн түлхүүр үүсгэх</button>
+        <output id="machine-code"></output>
+      </form>
+    </section>
+    <section class="panel" id="password-panel" hidden>
+      <div class="heading"><div><h2>Нууц үг</h2><p>Нууц үгээ солиход бүх төхөөрөмжөөс гарч, итгэмжлэгдсэн төхөөрөмжүүдийн эрх цуцлагдана.</p></div>
+        <button class="primary" id="show-change">Нууц үг солих</button>
+      </div>
+    </section>
+  </section>
 </main>
+<dialog id="approval" aria-labelledby="approval-title">
+  <form id="device-approval">
+    <button type="button" class="quiet dismiss" aria-label="Хаах"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#close"/></svg></button>
+    <h2 id="approval-title">Төхөөрөмж нэмэх</h2>
+    <p>Төхөөрөмжөө сонгоод нэг удаагийн код үүсгэнэ үү. Кодыг зөвхөн өөрийн Life аппд оруулаарай.</p>
+    <label>Төхөөрөмж
+      <select name="platform">
+        <option value="android">Android</option>
+        <option value="windows">Windows</option>
+        <option value="tauri">Tauri</option>
+      </select>
+    </label>
+    <button class="primary">Зөвшөөрөх код үүсгэх</button>
+    <output id="device-code"></output>
+    <p class="dialog-status" role="status"></p>
+  </form>
+</dialog>
+<dialog id="confirm" aria-labelledby="confirm-title" aria-describedby="effect">
+  <h2 id="confirm-title"></h2>
+  <strong id="target"></strong>
+  <p id="effect"></p>
+  <p class="dialog-status" role="status"></p>
+  <div class="actions">
+    <button class="dismiss" autofocus>Болих</button>
+    <button class="danger" id="proceed">Эрх цуцлах</button>
+  </div>
+</dialog>
 </body>
 </html>

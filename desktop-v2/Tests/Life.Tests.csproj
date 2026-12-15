@@ -6,11 +6,15 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../ViewModels/IssuerDevice.cs" Link="IssuerDevice.cs" />
     <Compile Include="../ViewModels/ActionCommand.cs" Link="ActionCommand.cs" />
     <Compile Include="../ViewModels/BillRow.cs" Link="BillRow.cs" />
     <Compile Include="../ViewModels/HeaterEditor.cs" Link="HeaterEditor.cs" />
     <Compile Include="../ViewModels/TransactionRow.cs" Link="TransactionRow.cs" />
     <Compile Include="../Windows/DesktopUpdates.cs" Link="DesktopUpdates.cs" />
+    <Compile Include="../Windows/IssuerClient.cs" Link="IssuerClient.cs" />
+    <Compile Include="../../security-v2/dotnet/Vault.cs" Link="Vault.cs" />
+    <Compile Include="../../security-v2/windows/NativePake.cs" Link="NativePake.cs" />
     <Compile Include="../Windows/AuthorityRejected.cs" Link="AuthorityRejected.cs" />
     <Compile Include="../Windows/SignedReleaseSource.cs" Link="SignedReleaseSource.cs" />
     <PackageReference Include="Velopack" Version="1.2.161" />

@@ -99,11 +99,49 @@ test("HTTPS issuer protects enrollment, device grants, refresh families, recover
       const data = await expect(platform === "web" ? web("login/start", request) : native(platform, "login/start", request), 200);
       return { challenge: data.challenge, proof: attempt.finish(data.response) };
     }
+    await expect(web("devices"), 401);
+    await expect(native("windows", "devices"), 404);
+    await page.clock.install();
     await page.goto(origin + "/portal");
+    page.setDefaultTimeout(5_000);
+    const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+    await page.setViewportSize({ width: 360, height: 760 });
+    await page.locator("#login").waitFor();
+    assert.ok(await fits());
+    await page.locator("#show-recovery").click();
+    await page.locator("#make-recovery").click();
+    await page.locator("#cancel").click();
+    assert.equal(await page.locator("#next-recovery").textContent(), "");
     await page.locator('#login input[name="password"]').fill(password);
     await page.locator('#login input[name="key"]').fill(secret);
     await page.locator("#submit").click();
-    await page.locator("#account").waitFor({ state: "visible" });
+    await page.locator("#devices .current").waitFor();
+    assert.equal(await page.locator("#active-count").textContent(), "1");
+    assert.equal(await page.locator("#devices button").count(), 0);
+    assert.ok(await fits());
+    await page.locator("#add").click();
+    await page.locator("#device-approval select").selectOption("windows");
+    await page.locator("#device-approval .primary").click();
+    await page.locator("#device-code:not(:empty)").waitFor();
+    await page.keyboard.press("Escape");
+    await page.locator("#approval").waitFor({ state: "hidden" });
+    await page.waitForFunction(() => !document.querySelector("#device-code")?.textContent);
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.locator('[aria-controls="machine-panel"]').click();
+    await page.locator("#machines li").waitFor();
+    await page.locator('#machine input[name="label"]').fill("Fixture relay");
+    await page.locator("#machine .primary").click();
+    await page.locator("#machine-code:not(:empty)").waitFor();
+    await page.locator("#machines .remove").click();
+    await page.locator("#proceed").click();
+    await page.locator("#status").filter({ hasText: "Эрхийг цуцаллаа" }).waitFor();
+    assert.equal(await page.locator("#machines .remove").count(), 0);
+    assert.equal(await page.locator("#machine-code").textContent(), "");
+    await page.locator('[aria-controls="device-panel"]').click();
+    const roster = async () => await expect(web("devices"), 200) as {
+      id: string; state: string; current: boolean; trusted: boolean; access_until: string | null;
+    }[];
     assert.ok((await context.cookies()).every(cookie => cookie.name.startsWith("__Host-life-v2-")
       && cookie.secure && cookie.httpOnly && cookie.sameSite === "Strict"));
     assert.equal((await context.request.post(origin + "/api/web/session/logout", {
@@ -178,6 +216,9 @@ test("HTTPS issuer protects enrollment, device grants, refresh families, recover
     await googleProof("owner-c", await pair("owner-c"));
     await googleProof("owner-four", await pair("owner-four"), 403);
     await sql`update life_auth.device set owner_expires_at = clock_timestamp() where subject = 'owner-a'`;
+    const beforeMigration = await roster();
+    assert.equal(beforeMigration.find(row => row.id === tauriPrincipal)?.state, "expired");
+    assert.equal(beforeMigration.find(row => !row.current && row.id !== tauriPrincipal)?.state, "verify");
     const needsOwner = await expect(native("android", "session/refresh", { refresh: android.refresh }), 403);
     assert.equal(needsOwner.error, "google_reverification_required");
     const oldRefresh = android.refresh;
@@ -266,6 +307,10 @@ test("HTTPS issuer protects enrollment, device grants, refresh families, recover
     await pc.trust(expiredWindows.refresh, 401);
     await sql`update life_auth.session set access_expires_at = clock_timestamp() - interval '8 days',
       refresh_expires_at = clock_timestamp() - interval '1 day' where device = ${windowsPrincipal}`;
+    const beforeResume = await roster();
+    assert.equal(beforeResume.find(row => row.id === expiredId)?.state, "expired");
+    const sleeping = beforeResume.find(row => row.id === windowsPrincipal);
+    assert.ok(sleeping?.trusted && sleeping.state === "idle" && sleeping.access_until === null);
     const { access: resumedWindows } = await pc.finish(pc.signed((await pc.start()).challenge));
     assert.equal((await expect(native("windows", "me", undefined, resumedWindows), 200)).device, windowsPrincipal);
     const { challenge: forget } = await pc.start("forget");
@@ -274,6 +319,51 @@ test("HTTPS issuer protects enrollment, device grants, refresh families, recover
     await expect(native("windows", "me", undefined, resumedWindows), 401);
     const spareDevice = await windowsLogin();
     await pc.trust(spareDevice.refresh);
+    // A second trusted installation is disabled from the actual portal with
+    // a surviving control client and a signed renewal already in flight.
+    const other = await windowsLogin();
+    const otherKey = deviceKey("windows");
+    await otherKey.trust(other.refresh);
+    const otherId = await realtimePrincipal(other.access);
+    assert.ok(otherId);
+    const snapshot = await roster();
+    const target = snapshot.find(row => row.id === otherId);
+    assert.ok(target?.trusted && target.state === "active" && target.access_until);
+    assert.deepEqual(Object.keys(target).sort(), [
+      "access_until", "current", "enrolled_at", "id", "manage_until", "platform", "server_time", "state", "trusted",
+    ]);
+    const attempt = otherKey.signed((await otherKey.start()).challenge);
+    await sql`update life_auth.session set authenticated_at = clock_timestamp() - interval '6 minutes'
+      where device = ${snapshot.find(row => row.current)!.id}`;
+    await page.locator("#refresh").click();
+    await page.locator("#restricted").waitFor();
+    assert.equal(await page.locator("#active-count").textContent(), "3");
+    assert.equal(await page.locator("#expired-devices li").count(), 2);
+    await expect(web("device/revoke", { device: otherId }), 403);
+    await page.locator("#reauth").click();
+    await page.locator("#password").fill(password);
+    await page.locator("#secret").fill(secret);
+    await page.locator("#submit").click();
+    const targetRow = page.locator("#devices li").filter({ hasText: otherId.slice(0, 8).toUpperCase() });
+    await targetRow.locator("button").click();
+    assert.ok(await fits());
+    await page.locator("#confirm .dismiss").click();
+    await expect(native("windows", "me", undefined, other.access), 200);
+    await targetRow.locator("button").click();
+    await page.locator("#proceed").click();
+    await page.locator("#status").filter({ hasText: "Эрхийг цуцаллаа" }).waitFor();
+    assert.equal(await targetRow.count(), 0);
+    assert.equal(await page.locator("#active-count").textContent(), "2");
+    assert.equal(await page.locator("#trusted-count").textContent(), "1");
+    assert.equal(await realtimePrincipal(other.access), null);
+    await otherKey.finish(attempt, "resume", 404);
+    await otherKey.start("resume", 404);
+    await expect(native("windows", "me", undefined, other.access), 401);
+    await expect(native("windows", "me", undefined, spareDevice.access), 200);
+    assert.equal(await deliverRealtimeRevocation(sql, async device => { assert.equal(device, otherId); }), true);
+    await page.clock.fastForward(16 * 60_000);
+    await page.locator("#updated").filter({ hasText: "Жагсаалтыг шинэчилнэ үү" }).waitFor();
+    await page.locator("#restricted").waitFor();
     const next = await input(password + " changed");
     const replacement = await startRegistration(next.authentication, productionIdentity);
     const staleLogin = await begin("web");

@@ -23,6 +23,7 @@ TestBillCycle();
 TestLoans();
 TestFasting();
 TestRealtimePayload();
+TestIssuerDevices();
 foreach (var path in new[] { "me", "device/resume/start", "device/resume/finish" })
     Check(!new desktop_v2.Windows.AuthorityRejected(path, "authentication_failed").RejectsRenewal,
         $"A rejected {path} must preserve the saved Windows renewal credential.");
@@ -51,6 +52,28 @@ static void Check(bool condition, string detail)
 {
     if (!condition)
         throw new InvalidOperationException(detail);
+}
+
+static void TestIssuerDevices()
+{
+    var pc = Guid.NewGuid();
+    var phone = Guid.NewGuid();
+    var entries = JsonSerializer.SerializeToElement(new object[]
+    {
+        new { current = true, platform = "web", id = Guid.NewGuid() },
+        new { current = false, platform = "android", id = phone, enrolled_at = "2026-01-01T18:10:00Z", state = "active", trusted = true },
+        new { current = false, platform = "windows", id = pc, enrolled_at = "2026-01-01T18:00:00Z", state = "idle", trusted = true },
+        new { current = false, platform = "tauri", id = Guid.NewGuid(), enrolled_at = "2026-01-01T18:15:00Z", state = "expired" },
+        new { current = false, platform = "web", id = Guid.NewGuid(), enrolled_at = "2026-01-01T18:20:00Z" }
+    });
+    var rows = IssuerDevice.Read(entries, pc);
+    Check(rows.Length == 4 && rows[0].ThisPc && rows[0].Id == pc && rows[0].Trusted && rows[0].State == "idle",
+        "The management session is hidden and this Windows installation is identified separately.");
+    Check(rows[1].Id == phone && !rows[1].ThisPc && rows[1].Detail.Contains("2026.01.02 02:10") &&
+        rows[1].Confirmation.Contains(rows[1].Title) && rows[1].Action == "Эрх цуцлах",
+        "The visible revoke action identifies the target and uses Ulaanbaatar time.");
+    Check(rows[2].Status == "Төлөв тодорхойгүй" && rows[3].Action == "Жагсаалтаас хасах",
+        "Old responses must not imply activity and expired sessions are distinguished.");
 }
 
 static void TestSchedule()
@@ -177,6 +200,39 @@ static void TestRealtimePayload()
         "A release signal conveys only the version.");
 }
 
+static async Task TestIssuerRequests(HttpListener server, string origin, CancellationToken token)
+{
+    using var admin = new desktop_v2.Windows.IssuerClient(new Uri(origin), management: true);
+    using var native = new desktop_v2.Windows.IssuerClient(new Uri(origin), management: false);
+    async Task Reply(string path, string json, bool cookie, int status = 200)
+    {
+        var context = await server.GetContextAsync().WaitAsync(token);
+        Check(context.Request.Url?.AbsolutePath == path && context.Request.Headers["Authorization"] == null,
+            "Device management cannot rely on a Windows bearer grant.");
+        Check((context.Request.Cookies["fixture"] != null) == cookie, "Portal cookies must stay in one window.");
+        Check(context.Request.Headers["Origin"] == (context.Request.HttpMethod == "POST" ? origin : null),
+            "Only management posts supply the configured origin.");
+        context.Response.SetCookie(new Cookie("fixture", "local", "/"));
+        context.Response.StatusCode = status;
+        context.Response.ContentType = "application/json";
+        context.Response.Close(System.Text.Encoding.UTF8.GetBytes(json), false);
+    }
+    var list = admin.Request("devices", null, null, token);
+    await Reply("/api/web/devices", "[]", false);
+    Check((await list).GetArrayLength() == 0, "The roster is an array.");
+    var revoke = admin.Request("device/revoke", new { device = Guid.NewGuid() }, null, token);
+    await Reply("/api/web/device/revoke", """{"error":"reauthentication_required"}""", true, 403);
+    try
+    {
+        await revoke;
+        throw new InvalidOperationException("An expired management session cannot revoke a device.");
+    }
+    catch (desktop_v2.Windows.AuthorityRejected rejected) { Check(!rejected.RejectsRenewal, "Preserve native trust."); }
+    var status = native.Request("status", null, null, token);
+    await Reply("/api/windows/status", "{}", false);
+    await status;
+}
+
 static async Task TestAuthenticatedHttp()
 {
     try
@@ -196,6 +252,7 @@ static async Task TestAuthenticatedHttp()
     server.Start();
     using var api = new LifeApi();
     using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+    await TestIssuerRequests(server, origin, timeout.Token);
     var connection = LifeConnection.Create(origin, "test");
     var fetch = api.SnapshotAsync(connection, timeout.Token);
     var request = await server.GetContextAsync().WaitAsync(timeout.Token);

@@ -167,6 +167,12 @@ public partial class MainWindow : Window
             Secret.Clear();
     }
 
+    private void ManageDevices(object sender, RoutedEventArgs e)
+    {
+        if (viewModel.OpenDeviceManagement() is { } client)
+            new DeviceAccessWindow(client, viewModel.LocalDevice) { Owner = this }.ShowDialog();
+    }
+
     private void OpenSecurityPortal(object sender, RoutedEventArgs e) => viewModel.OpenSecurityPortal();
 
     private async void ConnectSecurity(object sender, RoutedEventArgs e)

@@ -456,6 +456,12 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
         finally { Connecting = false; }
     }
 
+    internal Guid? LocalDevice => connection?.Scope;
+    public string DeviceIdentity => LocalDevice is { } id
+        ? $"Энэ компьютер  ·  Windows  ·  {IssuerDevice.ShortId(id)}"
+        : "Бүртгэлтэй төхөөрөмжүүдээ харах, хандах эрхийг нь цуцлах";
+    internal IssuerClient? OpenDeviceManagement() => security?.OpenManagement();
+
     public void OpenSecurityPortal()
     {
         if (security is not null)
@@ -734,7 +740,7 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
         RefreshClock(DateTimeOffset.UtcNow);
         UpdateTransactions();
         UpdateSteamGames(DateTimeOffset.UtcNow);
-        foreach (var name in new[] { nameof(IsConnected), nameof(SyncStatus), nameof(SyncError), nameof(CacheError), nameof(CalendarDate),
+        foreach (var name in new[] { nameof(IsConnected), nameof(DeviceIdentity), nameof(SyncStatus), nameof(SyncError), nameof(CacheError), nameof(CalendarDate),
                      nameof(LastSync), nameof(LiveStatus), nameof(Spending), nameof(Recent), nameof(SavingsAccounts), nameof(HasSavings),
                      nameof(Loans), nameof(LoanMetrics), nameof(LoanHeadline), nameof(CanManageLoans), nameof(HasOpenLoans),
                      nameof(LoanBudget), nameof(TotalLoanBalance),

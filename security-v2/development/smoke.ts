@@ -42,7 +42,8 @@ try {
   await password.fill(fixture.password);
   await key.fill(fixture.secretKey);
   await page.locator("#submit").click();
-  await page.locator("#account").waitFor({ state: "visible", timeout: 12_000 });
+  await page.locator("#devices .current").waitFor({ state: "visible", timeout: 12_000 });
+  assert.ok(await page.locator("#devices .active").count() >= 1);
   const cookies = (await context.cookies()).filter(cookie => cookie.name.startsWith("__Host-life-v2-"));
   assert.equal(cookies.length, 2);
   assert.ok(cookies.every(cookie => cookie.secure && cookie.httpOnly && cookie.sameSite === "Strict"));
@@ -58,12 +59,15 @@ try {
   const restarted = await newContext({ ...saved, cookies: saved.cookies.filter(cookie => cookie.name !== "__Host-life-v2-access") });
   const reopened = await restarted.newPage();
   await restarted.route(session, route => route.abort());
-  await reopened.goto(portal);
+  await reopened.goto(portal + "#add-windows");
   await reopened.locator("#status").filter({ hasText: /\S/u }).waitFor({ state: "visible", timeout: 12_000 });
   assert.equal(await reopened.locator("#account").isVisible(), false);
   await restarted.unroute(session);
   await reopened.reload();
-  await reopened.locator("#account").waitFor({ state: "visible", timeout: 12_000 });
+  await reopened.locator("#approval").waitFor({ state: "visible", timeout: 12_000 });
+  assert.equal(await reopened.locator("#device-approval select").inputValue(), "windows");
+  assert.equal(await reopened.locator("#device-code").textContent(), "");
+  await reopened.keyboard.press("Escape");
   const rotated = (await restarted.cookies()).filter(cookie => cookie.name.startsWith("__Host-life-v2-"));
   assert.equal(rotated.length, 2);
   assert.ok(rotated.every(cookie => cookies.every(previous => previous.value !== cookie.value)));

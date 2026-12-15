@@ -485,8 +485,28 @@ export class AuthAuthority {
 
   async devices(access: string) {
     const active = await this.access("web", access);
-    return this.sql`select id, platform, enrolled_at, id = ${active.device} as current from life_auth.device
-      order by enrolled_at desc`;
+    // A device row can outlive its session. A trusted key, in turn, can resume
+    // after the refresh window. Older authority schemas don't have trusted_key.
+    return this.sql`with roster as (
+      select d.id, d.platform, d.enrolled_at, d.id = ${active.device} as current,
+        s.device is not null and (to_jsonb(d)->>'trusted_key') is not null as trusted,
+        s.refresh_expires_at, d.owner_expires_at, s.authenticated_at,
+        least(s.access_expires_at, s.refresh_expires_at, d.owner_expires_at) as deadline,
+        statement_timestamp() as server_time
+      from life_auth.device d left join life_auth.session s on s.device = d.id
+    )
+    select id, platform, enrolled_at, current, trusted, server_time,
+      case
+        when refresh_expires_at is null then 'expired'
+        when deadline > server_time then 'active'
+        when trusted then 'idle'
+        when refresh_expires_at <= server_time then 'expired'
+        when owner_expires_at <= server_time then 'verify'
+        else 'idle'
+      end as state,
+      case when refresh_expires_at is not null and deadline > server_time then deadline end as access_until,
+      case when current then authenticated_at + interval '5 minutes' end as manage_until
+    from roster order by current desc, enrolled_at desc`;
   }
 
   async revokeDevice(access: string, device: string) {

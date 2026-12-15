@@ -1,0 +1,68 @@
+<Window x:Class="desktop_v2.DeviceAccessWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Life Issuer" Width="700" Height="600" MinWidth="430" MinHeight="380"
+        MaxHeight="{Binding Source={x:Static SystemParameters.WorkArea}, Path=Height}"
+        Background="{DynamicResource CanvasBrush}" Foreground="{DynamicResource TextBrush}"
+        FontFamily="{StaticResource WorkspaceFont}" WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        FocusManager.FocusedElement="{Binding ElementName=Password}">
+    <DockPanel Margin="24">
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,16">
+            <TextBlock Text="Life Issuer" Foreground="{DynamicResource AccentBrush}" FontWeight="SemiBold"/>
+            <TextBlock Text="Төхөөрөмжийн эрх" Style="{StaticResource WorkspaceTitle}"/>
+            <TextBlock x:Name="Summary" Margin="0,6,0,0" FontSize="14" Foreground="{DynamicResource MutedBrush}"
+                       TextWrapping="Wrap" Text="Төхөөрөмжүүдээ хянахын тулд Life бүртгэлээ баталгаажуулна уу. Удирдах эрх 5 минутын турш хүчинтэй."/>
+        </StackPanel>
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
+            <Button DockPanel.Dock="Right" Style="{StaticResource WorkspaceButton}" IsCancel="True" Content="Хаах" Margin="12,0,0,0"/>
+            <TextBlock x:Name="Status" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
+        </DockPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <Grid x:Name="ContentArea">
+                <Border x:Name="SignIn" Style="{StaticResource WorkspaceCard}" VerticalAlignment="Top">
+                    <StackPanel>
+                        <Label Content="_Нууц үг" Target="{Binding ElementName=Password}"/>
+                        <PasswordBox x:Name="Password" MaxLength="1024" Padding="8"/>
+                        <Label Content="_Secret Key" Target="{Binding ElementName=Secret}" Margin="0,8,0,0"/>
+                        <PasswordBox x:Name="Secret" MaxLength="51" Padding="8"/>
+                        <Button Style="{StaticResource WorkspacePrimary}" Click="Verify" IsDefault="True" Content="Баталгаажуулах"
+                                Margin="0,18,0,0" HorizontalAlignment="Left"/>
+                    </StackPanel>
+                </Border>
+                <StackPanel x:Name="Roster" Visibility="Collapsed">
+                    <DockPanel Margin="0,0,0,12">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource WorkspaceButton}" Content="Шинэчлэх" Click="Refresh"/>
+                        <TextBlock Text="Идэвхтэй гэдэг нь тухайн мөчид хандах эрх хүчинтэй байгааг заана. Цагийг Улаанбаатарын цагаар харуулна."
+                                   Style="{StaticResource WorkspaceMetadata}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                    </DockPanel>
+                    <ItemsControl x:Name="Devices">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Style="{StaticResource WorkspaceCard}" Margin="0,0,0,8">
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Content="{Binding Action}" Click="Revoke" Margin="12,0,0,0"
+                                                AutomationProperties.HelpText="{Binding Title}" VerticalAlignment="Center">
+                                            <Button.Style>
+                                                <Style TargetType="Button" BasedOn="{StaticResource WorkspaceButton}">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding ThisPc}" Value="True">
+                                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                        </Button>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="15" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{Binding Detail}" Margin="0,5,0,0" Style="{StaticResource WorkspaceMetadata}"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Grid>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

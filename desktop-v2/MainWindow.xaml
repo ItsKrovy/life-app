@@ -981,6 +981,16 @@
                         </StackPanel>
                         </StackPanel>
                         <StackPanel Visibility="{Binding SecurityV2, Converter={StaticResource VisibleWhenTrue}}">
+                            <Border Style="{StaticResource WorkspaceCard}" Margin="0,4,0,10">
+                                <DockPanel>
+                                    <Button Content="Төхөөрөмжийн эрх" Style="{StaticResource WorkspacePrimary}" DockPanel.Dock="Right"
+                                            Click="ManageDevices" IsEnabled="{Binding CanConnect}" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                                    <StackPanel>
+                                        <TextBlock Text="Life Issuer" FontWeight="SemiBold" FontSize="16"/>
+                                        <TextBlock Text="{Binding DeviceIdentity}" Style="{StaticResource WorkspaceMetadata}" Margin="0,4,0,0"/>
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
                             <Label Content="_Нууц үг" Target="{Binding ElementName=AccountPassword}"/>
                             <PasswordBox x:Name="AccountPassword" MaxLength="1024" IsEnabled="{Binding CanConnect}"/>
                             <Label Content="_Secret Key" Target="{Binding ElementName=AccountKey}"/>
