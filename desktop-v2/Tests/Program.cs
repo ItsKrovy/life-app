@@ -218,6 +218,12 @@ static async Task TestAuthenticatedHttp()
     request = await server.GetContextAsync().WaitAsync(timeout.Token);
     Check(request.Request.Url?.Query == "?module=savings" && request.Request.HttpMethod == "POST"
         && request.Request.Headers["x-mobile-secret"] == "test", "Use the authenticated savings endpoint.");
+    using (var bodyJson = await JsonDocument.ParseAsync(request.Request.InputStream, cancellationToken: timeout.Token))
+    {
+        var command = bodyJson.RootElement;
+        Check(command.GetProperty("action").GetString() == "suggest" && command.GetPropertyCount() == 1,
+            "Request the current cycle without sending local loan records or model settings.");
+    }
     var suggestionReply = """
         {"ok":true,"draft":{"proof":"signing-fixture","recommendation":{"summary":"Preview","allocations":[{"accountId":"retirement","amount":12.34,"reason":"Goal"}]}}}
         """;
@@ -256,8 +262,10 @@ static async Task TestAuthenticatedHttp()
     request = await server.GetContextAsync().WaitAsync(timeout.Token);
     using (var bodyJson = await JsonDocument.ParseAsync(request.Request.InputStream, cancellationToken: timeout.Token))
     {
-        Check(bodyJson.RootElement.GetProperty("futureSalary").GetDecimal() == 3_650_000.75m,
-            "Send the expected take-home salary without rounding away cents.");
+        var command = bodyJson.RootElement;
+        Check(command.GetProperty("action").GetString() == "suggest" && command.GetPropertyCount() == 2
+            && command.GetProperty("futureSalary").GetDecimal() == 3_650_000.75m,
+            "Send only the suggestion action and exact future salary. The server selects loans for that cycle.");
     }
     await Reply("""{"ok":true,"draft":{"proof":"future-proof","futureSalary":3650000.75,"recommendation":{"summary":"Future plan"}}}""");
     var futureDraft = await futureSuggestion;

@@ -66,7 +66,7 @@ test("finance jobs use real Postgres leases, checkpoints, frozen payloads and we
       let savedBody: unknown;
       await processReport(repo, job.id, true, { ...deps, send: async r => { savedBody = structuredClone(r.rendered); throw new DeliveryError("email_response_unknown", true, true); } });
       const beforeReads = reads, beforeGenerates = generates;
-      assert.equal((await repo.get(job.id))!.model, "gpt-6.2-sol");
+      assert.equal((await repo.get(job.id))!.model, "gpt-6.3-astra");
       instant = new Date(instant.getTime() + 60000);
       const result = await processReport(repo, job.id, true, { ...deps, send: async r => { assert.deepEqual(r.rendered, savedBody); return "email-retried"; } });
       assert.equal(reads, beforeReads); assert.equal(generates, beforeGenerates); assert.equal(result!.deliveryStatus, "accepted");
@@ -179,13 +179,15 @@ test("finance jobs use real Postgres leases, checkpoints, frozen payloads and we
     });
     await t.test("monthly AI reservations prevent concurrent overspend and retain uncertain costs", async () => {
       const budget = new AiBudgetLedger(sql!);
-      const model = "gpt-6.2-sol";
+      const model = "gpt-6.3-astra";
       await assert.rejects(budget.reserve("gpt-6-astra", 400000, 1000000, instant), /ai_budget_model_unpriced/);
       const requests = await Promise.allSettled(Array.from({ length: 3 }, () => budget.reserve(model, 400000, 1000000, instant)));
       assert.equal(requests.filter(r => r.status === "fulfilled").length, 2);
       const id = (requests.find(r => r.status === "fulfilled") as PromiseFulfilledResult<string>).value;
       await budget.settle(id, usageEstimate({ input_tokens: 2000, output_tokens: 1000 }), { input_tokens: 2000, output_tokens: 1000 });
-      assert.equal((await budget.summary(instant)).conservativeSpentAndReservedUsd, 0.435);
+      assert.equal((await budget.summary(instant)).conservativeSpentAndReservedUsd, 0.48);
+      assert.equal(usageEstimate({ input_tokens: 272_000, output_tokens: 1 }), 5_440_040);
+      assert.equal(usageEstimate({ input_tokens: 272_001, output_tokens: 1 }), 10_880_100);
       await budget.reserve(model, 400000, 1000000, instant);
       await assert.rejects(budget.reserve(model, 400000, 1000000, instant), /monthly_budget_exhausted/);
       await budget.reserve(model, 400000, 1000000, new Date("2027-01-01T00:00:00Z"));

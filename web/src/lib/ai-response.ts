@@ -1,12 +1,12 @@
 export const APP_AI_SETTINGS = {
-  model: "gpt-6.2-sol",
-  reasoning: { effort: "xhigh" },
+  model: "gpt-6.3-astra",
+  reasoning: { effort: "max" },
   service_tier: "default",
   max_output_tokens: 32_000,
   store: false,
 } as const;
 
-/** Shared Responses transport for finance reports and savings recommendations. */
+/** Shared Responses transport for finance reports, savings plans and loan advice. */
 export async function generateJsonResponse(
   request: { model: string; [key: string]: unknown },
   fetcher = fetch,

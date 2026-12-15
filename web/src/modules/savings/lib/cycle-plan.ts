@@ -16,7 +16,7 @@ import {
 } from "@/modules/spend/lib/revenue";
 import { paydayKeep } from "@/modules/spend/lib/savings";
 import { limitExpenses } from "@/modules/spend/lib/stats";
-import { activeLoans, loanRemaining, sortByDueDate } from "@/modules/spend/lib/loans";
+import { activeLoans, loanRemaining } from "@/modules/spend/lib/loans";
 import {
   billAmount,
   projectedOccurrences,
@@ -29,6 +29,7 @@ import { targetDateAtAge } from "./calendar-countdown";
 import {
   RETIREMENT_ACCOUNT_ID,
   isSavingsAmount,
+  isSavingsDate,
   latestSavingsPlan,
   savingsAccountBalance,
   savingsMoney,
@@ -77,6 +78,23 @@ function futureWindow(spend: AppData, now: Date, salary: number) {
   };
 }
 
+export function savingsCycleCommitments(
+  cycle: Pick<SavingsPlanRequest, "startDate" | "endDate">,
+  bills: { amountMnt: number | null }[],
+  loans: { amount: number; dueDate: string }[],
+) {
+  const unpaidLoans = loans
+    .filter(({ amount, dueDate }) => isSavingsDate(dueDate) && dueDate >= cycle.startDate &&
+      dueDate <= cycle.endDate && isSavingsAmount(amount) && amount > 0)
+    .map(({ amount, dueDate }) => ({ amount, dueDate }))
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+  const loanCommitments = savingsMoney(unpaidLoans.reduce((sum, loan) => sum + loan.amount, 0));
+  const commitments = savingsMoney(
+    bills.reduce((sum, bill) => sum + (bill.amountMnt ?? 0), 0) + loanCommitments,
+  );
+  return { unpaidLoans, loanCommitments, commitments };
+}
+
 export function savingsCycle(
   spend: AppData,
   subscriptions: SubscriptionsData,
@@ -107,18 +125,15 @@ export function savingsCycle(
       lastPaidMnt: recentPayment?.amount ?? null,
     };
   });
-  const loans = sortByDueDate(activeLoans(spend.loans)).map(loan => ({ amount: loanRemaining(loan), dueDate: loan.dueDate }));
-  const loanCommitments = loans.reduce(
-    (sum, loan) => loan.dueDate <= cycle.endDate ? sum + loan.amount : sum, 0,
+  const { unpaidLoans, loanCommitments, commitments } = savingsCycleCommitments(
+    cycle, bills, activeLoans(spend.loans).map(loan => ({ amount: loanRemaining(loan), dueDate: loan.dueDate })),
   );
   return {
     ...cycle,
     bills,
-    loans,
-    loanCommitments: savingsMoney(loanCommitments),
-    commitments: savingsMoney(
-      bills.reduce((sum, bill) => sum + (bill.amountMnt ?? 0), 0) + loanCommitments,
-    ),
+    loans: unpaidLoans,
+    loanCommitments,
+    commitments,
     paydayKeep: paydayKeep(spend.revenue),
   };
 }

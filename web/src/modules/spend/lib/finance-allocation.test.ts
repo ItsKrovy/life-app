@@ -52,6 +52,8 @@ test("finance allocation preserves bank amounts and cash across retries, repayme
     const url = new URL(target);
     if (url.hostname === "api.openai.com") {
       const body = JSON.parse(init!.body as string);
+      assert.equal(body.model, "gpt-6.3-astra");
+      assert.equal(body.reasoning.effort, "max");
       assert.doesNotMatch(JSON.stringify(body), /PRIVATE/);
       assert.match(body.input[1].content, /"balance":49.27/);
       return Response.json({ status: "completed", output: [{ content: [

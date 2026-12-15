@@ -145,7 +145,9 @@ public partial class SavingsSuggestionsWindow : Window
         Save.IsEnabled = !busy && state.Preview is not null;
         Cancel.IsEnabled = !saving;
         SalaryField.Visibility = IsFuture ? Visibility.Visible : Visibility.Collapsed;
-        ModeHelp.Text = IsFuture ? "Ирэх цалингаа хэрхэн хуваарилахаа тооцоолно уу." : "Одоогийн мөчлөгт зарцуулж болох мөнгөнөөс шилжүүлэх дүнгээ төлөвлөнө үү.";
+        ModeHelp.Text = IsFuture
+            ? "Ирэх цалингаа хэрхэн хуваарилахаа тооцоолно уу. Зөвхөн ирэх мөчлөгт төлөх зээлийн үлдэгдлийг тооцно."
+            : "Одоогийн мөчлөгт шилжүүлэх дүнгээ төлөвлөнө үү. Зөвхөн энэ мөчлөгт төлөх зээлийн үлдэгдлийг тооцно.";
         Save.Content = state.RetrySave && state.Preview is not null ? "_Дахин хадгалах" : IsFuture ? "Энэ компьютерт _хадгалах" : "Төлөвлөгөө _хадгалах";
         Status.Text = state.Status;
         ShowPlan(state.Preview?.Plan ?? state.Saved, state.Preview is not null ? "Санал болгосон төлөвлөгөө" : "Хадгалсан төлөвлөгөө");

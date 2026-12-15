@@ -188,8 +188,8 @@ test("request only planning aggregates from the existing AI service and reject u
     (amount: number, accountId = account.id, livingCosts = 1_000_000): typeof fetch =>
     async (_url, init) => {
       const request = JSON.parse(init?.body as string);
-      assert.equal(request.model, "gpt-6.2-sol");
-      assert.equal(request.reasoning.effort, "xhigh");
+      assert.equal(request.model, "gpt-6.3-astra");
+      assert.equal(request.reasoning.effort, "max");
       assert.equal(request.store, false);
       assert.equal(request.text.format.strict, true);
       assert.deepEqual(request.input.map((message: { role: string }) => message.role), ["developer", "user"]);
@@ -297,15 +297,16 @@ test("fill the plan from saved finance records and use only the entered salary f
   assert.equal(future.plan.endDate, "2026-12-21");
   assert.equal(future.plan.income, 3_800_000);
   assert.equal(future.plan.availableCash, 3_800_000);
-  assert.equal(future.plan.commitments, 350_000);
-  assert.equal(future.finances.loanCommitments, 290_000);
+  assert.equal(future.plan.commitments, 150_000);
+  assert.equal(future.finances.loanCommitments, 90_000);
   for (const input of [current, future]) {
     const prompt = savingsRecommendationRequest(input, "English");
     const context = JSON.parse(prompt.input[1].content);
-    assert.deepEqual(context.finances.unpaidLoans, [
-      { amount: 200_000, dueDate: "2026-11-15" },
-      { amount: 90_000, dueDate: "2026-12-15" },
-    ]);
+    assert.deepEqual(context.finances.unpaidLoans, input === current
+      ? [{ amount: 200_000, dueDate: "2026-11-15" }]
+      : [{ amount: 90_000, dueDate: "2026-12-15" }]);
+    assert.equal(context.finances.loanCommitments, input.finances.loanCommitments);
+    assert.equal(context.commitments, input.plan.commitments);
     assert.equal(context.accounts[0].targetDate, "2058-11-23");
     assert.equal("priority" in context.accounts[0], false);
     assert.deepEqual(context.retirementDeadline, {
@@ -333,6 +334,34 @@ test("fill the plan from saved finance records and use only the entered salary f
   }
   assert.equal(spend.revenue.entries[0].amount, 2_000_000);
   assert.deepEqual(settings.goals.plans, []);
+});
+
+test("only unpaid balances due within the inclusive savings window reach the AI", () => {
+  const spend = cycle();
+  const loan = spend.loans[0];
+  spend.loans = [
+    { ...loan, id: "later", dueDate: "2026-12-01", amount: 765_432 },
+    { ...loan, id: "end", dueDate: "2026-11-30", amount: 500 },
+    { ...loan, id: "paid", paidAt: now.toISOString() },
+    { ...loan, id: "start", dueDate: date, payments: [{ id: "p", amount: 10.25, date }] },
+    { ...loan, id: "earlier", dueDate: "2026-11-04", amount: 123_456 },
+  ];
+  const input = savingsRecommendationInput(normalizePlannerSettings({}), spend, createDefaultSubscriptionsData(), now);
+  assert.deepEqual(input.finances.unpaidLoans, [
+    { amount: 199_989.75, dueDate: date },
+    { amount: 500, dueDate: "2026-11-30" },
+  ]);
+  assert.equal(input.plan.commitments, 200_489.75);
+  assert.equal(input.finances.loanCommitments, 200_489.75);
+
+  // Old browser tabs send earlier debt in the subtotal and all loans in the list.
+  input.finances.unpaidLoans = [spend.loans[0], spend.loans[4]];
+  input.finances.loanCommitments = input.plan.commitments = 123_456;
+  const prompt = savingsRecommendationRequest(input, "English");
+  const context = JSON.parse(prompt.input[1].content);
+  assert.equal(context.commitments, 0);
+  assert.equal(context.retirementProjection, null);
+  assert.doesNotMatch(JSON.stringify(prompt.input), /loan|123456|765432|2026-12-01|2026-11-04/i);
 });
 
 test("omit the future projection when the planned transfer falls after retirement", () => {

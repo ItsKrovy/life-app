@@ -13,8 +13,8 @@ test("Responses requests contain only allowlisted evidence, disable storage, and
     const now = new Date("2026-11-09T01:00:00Z"), facts = calculateReport(sources, reportPeriod("scheduled", now, "Asia/Ulaanbaatar"), now);
     const fetcher: typeof fetch = async (_url, init) => {
       const body = JSON.parse(init!.body as string);
-      assert.equal(body.model, "gpt-6.2-sol");
-      assert.equal(body.reasoning.effort, "xhigh");
+      assert.equal(body.model, "gpt-6.3-astra");
+      assert.equal(body.reasoning.effort, "max");
       assert.equal(body.store, false); assert.equal(body.text.format.type, "json_schema"); assert.equal(body.text.format.strict, true);
       assert.equal((init!.headers as Record<string, string>).Authorization, "Bearer test-key");
       for (const privateValue of ["raw-receipt-id", "private merchant note", "private-account-123"]) assert.ok(!body.input.includes(privateValue));

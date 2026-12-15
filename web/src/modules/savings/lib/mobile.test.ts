@@ -31,9 +31,11 @@ test("desktop savings writes and reviewed AI plans share the synced planner", as
   const at = new Date().toISOString();
   const spend = applyNewBalance(createDefaultAppData(), {
     amount: 2_000_000, income: 2_000_000, saveThisMonth: false, now,
+    receivedOn: format(addDays(now, -2), "yyyy-MM-dd"),
     endDate: format(addDays(now, 10), "yyyy-MM-dd"),
     loan: { amount: 160_000.75, dueDate: format(addDays(now, -1), "yyyy-MM-dd") },
   });
+  spend.loans.push({ ...spend.loans[0], id: "later", amount: 543_210, dueDate: format(addDays(now, 90), "yyyy-MM-dd") });
   const savings = normalizePlannerSettings({ balance: 500_000 });
   const goal = {
     id: "gpu", name: "GPU", openingBalance: 100_000, targetAmount: 1_000_000,
@@ -114,7 +116,7 @@ test("desktop savings writes and reviewed AI plans share the synced planner", as
   assert.match(original.recommendation.summary, /^Зээлийн сануулга\..*Хугацаа хэтэрсэн төлбөр 160,000\.75 ₮/);
   assert.equal(original.recommendation.accounts.find(({ id }: { id: string }) => id === goal.id)?.priority, 8);
   assert.equal("priority" in original.recommendation.accounts.find(({ id }: { id: string }) => id === "retirement"), false);
-  assert.doesNotMatch(requests[0]!, /private-account-number|Bank transfer/);
+  assert.doesNotMatch(requests[0]!, /private-account-number|Bank transfer|543210/);
   const save = { action: "save-plan", operationId: crypto.randomUUID(), draft: original };
   assert.equal((await send({ ...save, draft: {
     ...original, recommendation: { ...original.recommendation, summary: "Forged" },
@@ -142,7 +144,9 @@ test("desktop savings writes and reviewed AI plans share the synced planner", as
   const future = await suggest(3_650_000.75);
   assert.equal(future.futureSalary, 3_650_000.75);
   assert.equal(future.recommendation.availableCash, 3_650_000.75);
-  assert.match(future.recommendation.summary, /^Зээлийн сануулга\./);
+  assert.equal(future.recommendation.commitments, 0);
+  assert.doesNotMatch(future.recommendation.summary, /Зээлийн сануулга/);
+  assert.doesNotMatch(requests.at(-1)!, /unpaidLoans|loanCommitments|160000\.75|543210/);
   assert.match(future.recommendation.cycleId, /^future-/);
   assert.notEqual(future.recommendation.startDate, fresh.draft.recommendation.startDate);
   assert.equal((await send({ action: "validate-future-plan", draft: future })).status, 200);

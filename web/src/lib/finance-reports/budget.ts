@@ -5,9 +5,6 @@ import { ensureSchema, getSql } from "../db/client";
 import { generateOverview, overviewRequest } from "./ai";
 import type { ReportFacts } from "./types";
 
-// Sol's long-context Standard rates cap input (including 12-hour cache writes)
-// at $10/M and output at $15/M. One microdollar per token equals $1/M.
-const INPUT_MICROS = 10, OUTPUT_MICROS = 15;
 export const aiBudgetLimit = () => {
   const dollars = Number(process.env.FINANCE_REPORT_MONTHLY_BUDGET_USD ?? 5);
   if (!Number.isFinite(dollars) || dollars < 0 || dollars > 1000) throw new Error("ai_invalid_budget");
@@ -15,7 +12,10 @@ export const aiBudgetLimit = () => {
 };
 export const usageEstimate = (usage: Record<string, number>) => {
   if (!Number.isSafeInteger(usage.input_tokens) || !Number.isSafeInteger(usage.output_tokens) || usage.input_tokens < 0 || usage.output_tokens < 0) throw new Error("ai_invalid_usage");
-  return usage.input_tokens * INPUT_MICROS + usage.output_tokens * OUTPUT_MICROS;
+  // GPT-6.3 Astra Standard, conservatively pricing all input as 12-hour cache
+  // writes. Above 272k input tokens the whole request uses long-context rates.
+  const longContext = usage.input_tokens > 272_000;
+  return usage.input_tokens * (longContext ? 40 : 20) + usage.output_tokens * (longContext ? 60 : 40);
 };
 
 export class AiBudgetLedger {
@@ -52,7 +52,10 @@ export async function generateBudgetedOverview(facts: ReportFacts, language: str
   const request = overviewRequest(facts, language);
   // UTF-8 bytes bound possible input tokens conservatively. Additional fixed
   // overhead covers message framing. The output limit includes reasoning tokens.
-  const reserve = (Buffer.byteLength(JSON.stringify(request), "utf8") + 2048) * INPUT_MICROS + request.max_output_tokens * OUTPUT_MICROS;
+  const reserve = usageEstimate({
+    input_tokens: Buffer.byteLength(JSON.stringify(request), "utf8") + 2048,
+    output_tokens: request.max_output_tokens,
+  });
   const ledger = aiBudgetLedger(), id = await ledger.reserve(request.model, reserve);
   let usage: Record<string, number> | null = null;
   try {

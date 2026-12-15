@@ -79,7 +79,7 @@ async function savingsFixture(
   return () => cloud.settings;
 }
 
-test("show the unpaid loan reminder above the suggested transfer", async ({ page, context }) => {
+test("show the unpaid loan reminder only for the cycle containing its due date", async ({ page, context }) => {
   const spend = applyNewBalance(createDefaultAppData(), {
     amount: 2_000_000, income: 1_600_000, endDate: "2026-11-22", saveThisMonth: false,
     now: new Date(2026, 10, 1, 12), loan: { amount: 100_000, dueDate: "2026-11-10" },
@@ -105,8 +105,10 @@ test("show the unpaid loan reminder above the suggested transfer", async ({ page
   const future = page.getByRole("dialog");
   await future.getByRole("spinbutton").fill("3800000");
   await future.getByRole("button", { name: "Ирээдүйн AI зөвлөмжийг авна уу" }).tap();
-  await checkReminder(future, "400,000");
-  expect(requests.map(({ finances }) => finances.loanCommitments)).toEqual([100_000, 100_000]);
+  await expect(future.getByRole("heading", { name: "400,000 ₮ санал болгосон шилжүүлэлтээр" })).toBeVisible();
+  await expect(future.getByText(/Зээлийн сануулга/)).toHaveCount(0);
+  expect(requests.map(({ finances }) => finances.loanCommitments)).toEqual([100_000, 0]);
+  expect(requests[1].finances.unpaidLoans).toEqual([]);
 });
 
 test("only regular savings can be deleted, with confirmation and persistence", async ({ page, context }) => {
