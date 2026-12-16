@@ -165,14 +165,13 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
 
     public SpendingCard[] Spending =>
     [
-        new("Зарцуулах боломжтой үлдэгдэл", Money(session?.Current?.Spend?.Survival is { Status: "active" } survival
-            ? survival.Remaining : null)),
+        new(BalanceTitle, Balance),
         new("Өнөөдөр", Money(session?.Current?.Spend?.TodayTotal)),
         new("Энэ долоо хоног", Money(session?.Current?.Spend?.WeekTotal)),
     ];
 
-    public string BalanceTitle => session?.Current?.Spend?.BalanceComparison?.Basis == "bank" ? "Банкны мэдээлсэн үлдэгдэл" : "Тооцоолсон үлдэгдэл";
-    public string Balance => Money(session?.Current?.Spend?.BalanceComparison?.CurrentBalance);
+    public string BalanceTitle => session?.Current?.Spend?.HasBankBalance == true ? "Банкны мэдээлсэн үлдэгдэл" : "Тооцоолсон үлдэгдэл";
+    public string Balance => Money(session?.Current?.Spend?.DisplayBalance);
     public string BalanceObserved => session?.Current?.Spend?.BalanceComparison?.CurrentObservedOn is { Length: > 0 } date
         ? $"Бүртгэсэн огноо · {date}" : "";
     private Savings? CurrentSavings => session?.Current?.Savings;

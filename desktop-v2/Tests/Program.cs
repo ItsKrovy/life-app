@@ -19,6 +19,7 @@ if (args is ["--update-smoke", var feedPath, var markerPath])
 }
 
 TestSchedule();
+TestSpendBalance();
 TestBillCycle();
 TestLoans();
 TestFasting();
@@ -90,6 +91,24 @@ static void TestSchedule()
     Check(repeat.At(at.AddMinutes(30).AddTicks(-1)).On && !repeat.At(at.AddMinutes(30)).On, "A cycle's on edge is exclusive.");
     Check(repeat.At(at.AddMinutes(180)).On, "Repeating cycles recur.");
     Check(!(schedule with { Enabled = false }).At(at).Active, "A paused schedule is inactive.");
+}
+
+static void TestSpendBalance()
+{
+    var spend = JsonSerializer.Deserialize<Spend>("""
+        { "balanceComparison": { "basis": "bank", "currentBalance": 120001.50, "currentObservedOn": "2026-10-11" },
+          "survival": { "status": "active", "remaining": 120001.50, "daysLeft": 6, "dailySurvival": 20000.25 } }
+        """, LifeJson.Options)!;
+    Check(spend.HasBankBalance && spend.DisplayBalance == 120001.50m && spend.DailyAllowance == 20000.25m,
+        "All balance cards use the same SMS receipt and the server's daily allowance, including cents.");
+    var held = spend with { Survival = spend.Survival! with { Remaining = 90001.50m, DailySurvival = 15000.25m } };
+    Check(held.DisplayBalance == spend.DisplayBalance && held.DailyAllowance == 15000.25m,
+        "A hold changes the daily plan without changing the bank receipt.");
+    var manual = held with { BalanceComparison = null };
+    Check(!manual.HasBankBalance && manual.DisplayBalance == 90001.50m,
+        "Without a bank receipt the active manual cycle supplies the balance.");
+    Check((spend with { Survival = spend.Survival! with { Status = "awaiting_balance" } }).DailyAllowance is null,
+        "A closed window cannot offer a stale daily allowance.");
 }
 
 static void TestBillCycle()

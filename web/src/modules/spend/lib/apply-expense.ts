@@ -85,11 +85,6 @@ export function invertSpendable(
 }
 
 export type RetargetOptions = {
-  /**
-   * Allow remaining to go up (incoming credits). Debit SMS still refuse
-   * an increase so a salary-sized bank leftover cannot inflate this cycle.
-   */
-  allowIncrease?: boolean;
   /** Bank reconciliation only: known cash change absent from spending totals. */
   expectedBankChange?: number;
 };
@@ -121,8 +116,9 @@ export function retargetStartBalance(
   const absorbed = absorbedSpend(data.revenue);
   const remaining = spendableAmount(entry.amount, data.revenue) - absorbed - spent;
   const target = Math.max(0, Math.round(remainingTarget));
-  // Debits must not treat a salary-sized bank leftover as this cycle's pot.
-  if (!opts?.allowIncrease && target > remaining + 1) return data;
+  // Any fresh bank receipt establishes cash, even when a previous credit
+  // was missed. Local reclassifications still cannot invent an increase.
+  if (opts?.expectedBankChange === undefined && target > remaining + 1) return data;
 
   const amount = invertSpendable(target + spent + absorbed, data.revenue);
   const entries = data.revenue.entries.map((row) =>

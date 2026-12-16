@@ -207,6 +207,7 @@ test('SMS ingestion and the morning snapshot persist atomically through real Pos
     const mobile = buildMobileSnapshot({ spend: tdbSaved, now: tdbTime }).spend
     assert.equal(mobile.transactions.length, 2)
     assert.equal(mobile.balanceComparison.currentBalance, 25_843.35)
+    assert.equal(mobile.survival.remaining, mobile.balanceComparison.currentBalance)
 
     await saveDocument('spend/data.json', { data: { ...tdbSaved, expenses: [] } })
     const afterDeletion = await ingestIncomingSms({ ...tdbDebit, timestamp: undefined }, tdbTime, 'balance-refresh')
@@ -268,7 +269,7 @@ test('SMS ingestion and the morning snapshot persist atomically through real Pos
       message: `TDB: Tanii 4000000000 dansnaas -5,000.00 MNT zarlaga hiigdej bolomjit uldegdel ${balance} bolloo. 11.26.26` })
     const firstDebit = await ingestIncomingSms(nextDebit('2026-11-26T05:01:00Z', '2,520,843.35'), payday)
     assert.ok(firstDebit.json.expenseId)
-    assert.equal(firstDebit.json.remaining, 2_520_843)
+    assert.equal(firstDebit.json.remaining, 2_520_843.35)
     const trackingOn = await loadSpendData()
     assert.deepEqual(trackingOn.expenses.map(expense => expense.id), [firstDebit.json.expenseId])
 
@@ -276,7 +277,7 @@ test('SMS ingestion and the morning snapshot persist atomically through real Pos
     const pausedDebit = await ingestIncomingSms(nextDebit('2026-11-26T05:02:00Z', '2,515,843.35'), payday)
     assert.equal(pausedDebit.json.skipped, 'tracking_off')
     assert.equal(pausedDebit.json.expenseId, null)
-    assert.equal(pausedDebit.json.remaining, 2_515_843)
+    assert.equal(pausedDebit.json.remaining, 2_515_843.35)
     const paused = await loadSpendData()
     assert.equal(paused.expenses.length, 1)
     assert.equal(paused.bankTransactions?.[0]?.direction, 'expense')
@@ -285,6 +286,16 @@ test('SMS ingestion and the morning snapshot persist atomically through real Pos
     const resumedDebit = await ingestIncomingSms(nextDebit('2026-11-26T05:03:00Z', '2,510,843.35'), payday)
     assert.ok(resumedDebit.json.expenseId)
     assert.deepEqual((await loadSpendData()).expenses.map(expense => expense.id), [resumedDebit.json.expenseId, firstDebit.json.expenseId])
+    const higher = nextDebit('2026-11-26T05:04:00Z', '2,640,000.75')
+    const corrected = await ingestIncomingSms(higher, payday)
+    assert.equal(corrected.json.remaining, 2_640_000.75)
+    assert.equal(corrected.json.startedCycle, false)
+    const latest = await loadSpendData()
+    const current = buildMobileSnapshot({ spend: latest, now: payday }).spend
+    assert.equal(current.survival.remaining, current.balanceComparison.currentBalance)
+    assert.equal(current.dailyLimit, 2_640_000.75 / current.survival.daysLeft)
+    assert.equal((await ingestIncomingSms(higher, payday)).json.duplicate, true)
+    assert.deepEqual(await loadSpendData(), latest)
   } finally {
     if (connected) {
       await getDb().$client.end({ timeout: 1 })

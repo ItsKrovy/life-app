@@ -16,7 +16,6 @@ import {
   CircleHelp,
   Hourglass,
   Landmark,
-  PiggyBank,
   RotateCcw,
   Scale,
   TrendingUp,
@@ -187,6 +186,20 @@ export function DashboardPage() {
     ? (foreseePoint?.daysLeft ?? survival.daysLeft)
     : survival.daysLeft;
 
+  const precise = (amount: number) => formatMoney(amount, currency, { precise: true });
+  const adjustments = !isForeseeMode ? survival.bankAdjustments : undefined;
+  const dailyBasis = adjustments && bankBalance
+    ? [
+        `Банкны SMS · ${precise(bankBalance.amount)}`,
+        adjustments.manual !== 0 && `Гараар бүртгэсэн дүн ${adjustments.manual > 0 ? "+" : "−"}${precise(Math.abs(adjustments.manual))}`,
+        survival.paydayKeep > 0 && `Цалин хүртэл нөөцлөх −${precise(survival.paydayKeep)}`,
+        adjustments.bills > 0 && `Зайлшгүй төлбөр −${precise(adjustments.bills)}`,
+      ].filter(Boolean).join(" · ")
+    : isForeseeMode ? "Төсөөлсөн үлдэгдэл" : "Мөчлөгийн төсөв";
+  const dailyCalculation = adjustments && bankBalance?.amount === displayRemaining
+    ? dailyBasis
+    : `${dailyBasis} · ${precise(displayRemaining)}`;
+
   const metrics: OverviewMetric[] = [
     {
       label: "Бүртгэлгүй дүн",
@@ -234,14 +247,16 @@ export function DashboardPage() {
     },
     {
       label:
-        survival.status === "active" ? "Өдөрт амьд үлдэх" : "Өдрийн дундаж",
+        survival.status === "active" ? "Өдрийн хязгаар" : "Өдрийн дундаж",
       value:
         survival.status === "active"
           ? formatMoney(Math.max(0, displaySurvival), currency)
           : formatMoney(displayAverage, currency),
       detail:
         survival.status === "active"
-          ? `${formatMoney(displayRemaining, currency)} циклийн төсөвт бүхэлдээ ${pluralDays(displayDaysLeft)}.`
+          ? displayRemaining > 0
+            ? `${dailyCalculation} ÷ ${pluralDays(displayDaysLeft)}`
+            : `${dailyCalculation} · Зарцуулах боломжтой дүн үлдээгүй.`
           : pace.days > 0
             ? `Дундаж түвшинд ${pluralDays(pace.days)}.`
             : "Зардлын хурд одоогоор тодорхойгүй байна.",
@@ -262,22 +277,6 @@ export function DashboardPage() {
             : "Хэрэглээгүй төлөвлөсөн зардал одоо бэлэн байна.",
       icon: HandCoins,
       tone: afterBills != null && afterBills > 0 ? "good" : "default",
-    },
-    {
-      label: "Үлдсэн тэнцвэр",
-      value:
-        survival.status === "active"
-          ? formatMoney(displayRemaining, currency)
-          : "—",
-      detail:
-        survival.status === "active"
-          ? `${formatMoney(survival.spentThisCycle, currency)} зарцуулсан ${formatMoney(survival.spendable, currency)} энэ цонх.`
-          : "Үлдсэн цонхны хэмжээг хянахын тулд одоогийн тэнцлийг тохируулах.",
-      icon: PiggyBank,
-      tone:
-        survival.status === "active" && displayRemaining <= 0
-          ? "bad"
-          : "default",
     },
     {
       label: "Энэ долоо хоног",
@@ -431,16 +430,7 @@ export function DashboardPage() {
       )}
 
       <OverviewCard
-        metrics={metrics.filter(
-          (m) =>
-            ![
-              "Spent today",
-              "Projected daily average",
-              "Can spend",
-              "Spendable after commitments",
-              "Remaining balance",
-            ].includes(m.label),
-        )}
+        metrics={metrics}
         forecast={isForeseeMode}
         notice={overviewNotice}
         action={

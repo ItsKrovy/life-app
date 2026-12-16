@@ -2,6 +2,11 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createDefaultAppData, type AppData } from '../types'
 import { normalizeAppData } from './appData'
+import { createDefaultSubscriptionsData } from '@/modules/subscriptions/lib/types'
+import { addExpense } from './apply-expense'
+import { survivalWithBillHold } from './bill-hold'
+import { recordExpenseRefund } from './refund-expense'
+import { spendPreview } from './spend-preview'
 import { applyNewBalance, createCycleArchive } from './archive'
 import { bankBalanceOn, recordDailyBankBalance, transactionRows } from './bank-ledger'
 import { buildBalanceComparison } from './balance-comparison'
@@ -23,6 +28,78 @@ function active(): AppData {
 function receive(data: AppData, direction: 'credited' | 'debited', date: string, amount: number, balance: number, note?: string) {
   return applySms(data, message(direction, date, amount, balance, note), at(date))
 }
+
+test('an existing higher SMS balance funds all six days immediately, without saving or replaying the receipt', () => {
+  const now = at('2026-11-16')
+  const data = receive(active(), 'debited', '2026-11-16', 8_000, 180_001.50, 'SHOP').data
+  assert.equal(data.archives.length, 0)
+  assert.equal(data.missingAmounts, 0)
+  assert.equal(data.revenue.entries[0]?.openingBalance, 100_000)
+  // Older clients refused an increase from a debit, leaving a stale budget.
+  data.revenue.entries[0]!.amount = 100_000
+  for (const saved of [data, { ...data, dailyBalances: [] }, { ...data, bankTransactions: [] }]) {
+    const before = structuredClone(saved)
+    const plan = survivalWithBillHold(saved, now)
+    assert.equal(plan.daysLeft, 6)
+    assert.equal(plan.remaining, 180_001.50)
+    assert.equal(plan.dailySurvival, 30_000.25)
+    const full = buildMobileSnapshot({ spend: saved, now })
+    assert.equal(full.spend.balanceComparison.currentBalance, plan.remaining)
+    assert.equal(full.spend.survival.remaining, plan.remaining)
+    assert.equal(full.spend.dailyLimit, plan.dailySurvival)
+    assert.equal(buildRealtimePayload(full).spend.survival.dailySurvival, plan.dailySurvival)
+    assert.equal(spendPreview({ ...saved, amount: 6_000, dailyLimit: plan.dailySurvival, now }).survival.dailySurvival, 29_000.25)
+    assert.deepEqual(saved, before)
+  }
+})
+
+test('only manual changes after the SMS adjust available cash until a newer receipt replaces them', () => {
+  const day = '2026-11-16'
+  const older = addExpense(active(), { amount: 500, date: day, category: 'food', note: '' }, at(day, '08')).data
+  const first = receive(older, 'debited', day, 8_000, 92_000.50, 'SHOP')
+  const manual = addExpense(first.data, { amount: 1_250.25, date: day, category: 'food', note: '' }, at(day, '13')).data
+  const refund = recordExpenseRefund(manual, first.expense!.id, 100, at(day, '14'))
+  const now = at(day, '15')
+  assert.equal(survivalWithBillHold(refund, now).remaining, 90_850.25)
+  const reset = resetSpendWindow(refund, { paydayKeep: 500, now })
+  assert.equal(survivalWithBillHold(reset, now).remaining, 90_350.25)
+  const newer = applySms(reset, message('debited', day, 2_000, 88_850.25, 'SHOP'), now).data
+  assert.equal(survivalWithBillHold(newer, now).remaining, 88_350.25)
+  const late = applySms(newer, message('debited', day, 500, 120_000), now, undefined, at(day, '11').toISOString())
+  assert.equal(survivalWithBillHold(late.data, now).remaining, 88_350.25)
+  assert.equal(survivalWithBillHold(newer, at('2026-11-17')).dailySurvival, 88_350.25 / 5)
+})
+
+test('payday keep and unpaid essentials are held once, including after tracking is paused', () => {
+  const day = '2026-11-16'
+  const data = active()
+  data.settings.trackingEnabled = false
+  data.revenue.paydayKeep = 3_000
+  const next = receive(data, 'debited', day, 5_000, 150_000.75).data
+  const bills = createDefaultSubscriptionsData()
+  bills.bills.push({ id: 'bill', name: 'Test', amount: 9_000, category: 'Other', frequency: 'monthly',
+    nextDue: day, anchorDay: 16, paused: false, autopay: false, essential: true, notes: '' })
+  const plan = survivalWithBillHold(next, at(day), bills)
+  assert.equal(plan.remaining, 138_000.75)
+  assert.equal(plan.dailySurvival, 138_000.75 / 6)
+  assert.equal(next.expenses.length, 0)
+  assert.equal(buildBalanceComparison(next, at(day)).currentBalance, 150_000.75)
+})
+
+test('a prior receipt cannot replace a new manual opening or revive an ended cycle', () => {
+  const day = '2026-11-16'
+  const data = receive(active(), 'debited', day, 8_000, 92_000.50).data
+  const manual = applyNewBalance(data, { amount: 60_000, saveThisMonth: false, now: at(day, '13'), endDate: '2026-11-21' })
+  assert.equal(survivalWithBillHold(manual, at(day, '14')).dailySurvival, 10_000)
+  const delayed = applySms(manual, message('debited', day, 1_000, 91_000.50), at(day, '14'),
+    undefined, '2026-11-16T12:30:00Z')
+  assert.equal(delayed.data.bankTransactions?.length, 2)
+  assert.deepEqual(delayed.data.revenue, manual.revenue)
+  assert.equal(survivalWithBillHold(delayed.data, at(day, '14')).dailySurvival, 10_000)
+  assert.equal(survivalWithBillHold(data, at('2026-11-22')).status, 'awaiting_balance')
+  const empty = receive(data, 'debited', '2026-11-17', 92_000.50, 0).data
+  assert.equal(survivalWithBillHold(empty, at('2026-11-17')).dailySurvival, 0)
+})
 
 test('income retains the actual amount and cents without becoming spending or self-tax', () => {
   const before = active()

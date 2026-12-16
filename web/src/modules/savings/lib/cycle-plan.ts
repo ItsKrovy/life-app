@@ -7,7 +7,9 @@ import {
 } from "@/modules/spend/types";
 import { lifetimeExpenses } from "@/modules/spend/lib/archive";
 import { bankBalanceOn } from "@/modules/spend/lib/bank-ledger";
+import { survivalWithBillHold } from "@/modules/spend/lib/bill-hold";
 import {
+  currentDailyLimit,
   daysInclusive,
   lastPaydayOnOrBefore,
   nextSalaryCreditAfter,
@@ -46,6 +48,7 @@ function currentWindow(spend: AppData, now: Date) {
     { ...spend.revenue, paydayKeep: undefined },
     spend.expenses,
     now,
+    spend,
   );
   if (live.status !== "active" || !live.entry || !live.endDate) return null;
   return {
@@ -209,7 +212,7 @@ export function savingsRecommendationInput(
           .map(([category, amount]) => ({ category, amount: savingsMoney(amount) })),
       },
       trackingEnabled: isTrackingEnabled(spend.settings),
-      currentDailySpendingLimit: spend.budget.dailyLimit,
+      currentDailySpendingLimit: currentDailyLimit(survivalWithBillHold(spend, now, subscriptions), spend.budget.dailyLimit),
       monthlySpendingLimit: spend.budget.monthlyLimit ?? null,
       lastObservedBankBalance: bankBalance && {
         amount: bankBalance.balance,

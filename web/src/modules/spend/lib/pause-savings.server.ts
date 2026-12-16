@@ -108,7 +108,7 @@ export function finalizePauseSavings(data: AppData, hold: PauseSavingsHold, now:
     id: expenseId, amount: hold.amount, category: "savings", kind: "savings",
     date: hold.date, note: pauseSavingsNote, smsKey: receiptId, createdAt: instant.toISOString(),
   }, now).data;
-  const cash = survivalSnapshot({ ...data.revenue, paydayKeep: 0 }, data.expenses, now);
+  const cash = survivalSnapshot({ ...data.revenue, paydayKeep: 0 }, data.expenses, now, data);
   const debited = !existing && !receiptId && cash.status === "active"
     ? applyBankBalance(recorded, Math.max(0, cash.remaining - hold.amount), now, { reconfigureLimits: true })
     : recorded;

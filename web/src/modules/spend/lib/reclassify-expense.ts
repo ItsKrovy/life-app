@@ -31,9 +31,10 @@ export function markExpenseAsSavings(
   // A savings transfer left the spending account just like a purchase did.
   // Preserve the current cash figure while changing only its classification.
   const remainingBefore = survivalSnapshot(
-    data.revenue,
+    { ...data.revenue, paydayKeep: 0 },
     data.expenses,
     now,
+    data,
   ).remaining
 
   const patched: Expense = {

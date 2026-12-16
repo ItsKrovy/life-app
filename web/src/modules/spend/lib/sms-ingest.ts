@@ -142,7 +142,7 @@ export async function ingestBankSms(
     body.timestamp,
   );
 
-  const snap = survivalSnapshot(result.data.revenue, result.data.expenses, now);
+  const snap = survivalSnapshot(result.data.revenue, result.data.expenses, now, result.data);
   return {
     status: 200,
     json: {
@@ -185,6 +185,7 @@ async function logSmsIngest(
       result.data.revenue,
       result.data.expenses,
       now,
+      result.data,
     );
     entries.push(
       smsActionLog({

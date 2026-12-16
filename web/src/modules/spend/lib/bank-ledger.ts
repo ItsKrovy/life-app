@@ -77,9 +77,22 @@ export function recordDailyBankBalance(data: AppData, date: string, instant: Dat
   return { ...data, dailyBalances }
 }
 
-/** Cached balances are sorted newest first on writes; reads never replay old cycle expenses. */
-export function bankBalanceOn(data: AppData, date: string): DailyBankBalance | null {
-  return (data.dailyBalances ?? []).find(row => row.id <= date) ?? null
+export type BankHistory = Pick<AppData, 'bankTransactions' | 'dailyBalances'>
+
+/** Both lists are sorted newest first. A missing or stale daily cache must not hide a newer receipt. */
+export function bankBalanceOn(data: BankHistory, date: string): DailyBankBalance | null {
+  const cached = data.dailyBalances?.find(row => row.id <= date)
+  const receipt = data.bankTransactions?.find(row => row.date <= date)
+  if (!receipt) return cached ?? null
+  if (cached) {
+    if (cached.transactionId === receipt.id && cached.balance === receipt.balance) return cached
+    if (cached.observedOn > receipt.date || (cached.observedOn === receipt.date &&
+      Date.parse(cached.observedAt) > Date.parse(receipt.occurredAt))) return cached
+  }
+  return {
+    id: receipt.date, transactionId: receipt.id, balance: receipt.balance,
+    observedOn: receipt.date, observedAt: receipt.occurredAt, recordedAt: receipt.recordedAt,
+  }
 }
 
 export type TransactionRow = Expense & { bank?: BankTransaction; bankOnly?: boolean; bankCategorized?: boolean; betIncome?: boolean }

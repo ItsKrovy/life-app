@@ -5,7 +5,7 @@ import type { AppData } from "../types";
 import { formatMoney, pluralDays } from "../lib/format";
 import { spendPreview } from "../lib/spend-preview";
 
-export function SpendPreview(props: Pick<AppData, "expenses" | "revenue" | "bankTransactions"> & {
+export function SpendPreview(props: Pick<AppData, "expenses" | "revenue" | "bankTransactions" | "dailyBalances"> & {
   dailyLimit: number;
   subscriptions?: SubscriptionsData | null;
   currency: string;

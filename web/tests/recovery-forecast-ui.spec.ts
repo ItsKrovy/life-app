@@ -9,7 +9,8 @@ test('cash-limited recovery and Foresee hold future daily allowances out of left
   const now = new Date('2026-11-13T04:00:00Z')
   const cloud = {
     ...createDefaultAppData(), updatedAt: now.toISOString(),
-    revenue: { payday: 22, setupMode: 'balance', spendFrom: '2026-10-23', endDate: '2026-11-23',
+    // Match the 11-day cash-limited unit fixture. Payday starts the next cycle.
+    revenue: { payday: 24, setupMode: 'balance', spendFrom: '2026-10-23', endDate: '2026-11-24',
       entries: [{ id: 'cycle', amount: 2_157_008, receivedOn: '2026-10-23', createdAt: '2026-10-23T00:00:00Z' }] },
     expenses: [
       { id: 'spend', amount: 1_788_865, category: 'food', note: '', date: '2026-10-23', createdAt: '2026-10-23T01:00:00Z' },
@@ -54,7 +55,7 @@ test('cash-limited recovery and Foresee hold future daily allowances out of left
     await expect(page.locator('.v2-balance-value')).toHaveText('₮64,000')
     const forecast = page.locator('.foresee-mode-banner')
     await expect(forecast).toContainText('Урьдчилан таамаглах режим нээгдсэн')
-    const spending = page.locator('.v2-daily-card').filter({ hasText: 'Spendable after marked bills' })
+    const spending = page.locator('.v2-daily-card').filter({ hasText: 'тэмдэглэгдсэн төлбөрүүдийн дараа зарцуулах боломжтой' })
     await expect(spending.locator('strong')).toHaveText(day === 11 ? '₮64,000' : '₮0')
     const status = page.locator('.v2-status-pill')
     await expect(status).toHaveText(day === 11 ? 'Хязгаарлалтын дотор' : 'Бэлэн мөнгөний дутагдал')

@@ -63,11 +63,11 @@ function emptyPoint(status: BalanceComparisonStatus, date: Date | null): Balance
  * Compare both sides before unpaid bill holds: old bill schedules aren't saved.
  */
 export function buildBalanceComparison(data: AppData, now = new Date()): BalanceComparison {
-  if (data.dailyBalances?.length) return buildRecordedBalanceComparison(data, now)
+  if (data.dailyBalances?.length || data.bankTransactions?.length) return buildRecordedBalanceComparison(data, now)
   const today = startOfDay(now)
   const monthDate = subMonths(today, 1)
   const live = cycle(data.revenue, data.expenses, today)
-  const survival = survivalSnapshot(data.revenue, data.expenses, today, { bankTransactions: data.bankTransactions })
+  const survival = survivalSnapshot(data.revenue, data.expenses, today, data)
   const active = live && today >= live.start && survival.status === 'active'
   const result: BalanceComparison = {
     today: format(today, 'yyyy-MM-dd'),
@@ -142,7 +142,7 @@ function buildRecordedBalanceComparison(data: AppData, now: Date): BalanceCompar
   const todayKey = format(today, 'yyyy-MM-dd')
   const monthDate = subMonths(today, 1)
   const current = bankBalanceOn(data, todayKey)
-  const survival = survivalSnapshot(data.revenue, data.expenses, today, { bankTransactions: data.bankTransactions })
+  const survival = survivalSnapshot(data.revenue, data.expenses, today, data)
   const live = cycle(data.revenue, [], today)
   const result: BalanceComparison = {
     today: todayKey, basis: 'bank', currentBalance: current?.balance ?? null,

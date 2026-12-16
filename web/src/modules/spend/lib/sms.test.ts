@@ -119,7 +119,7 @@ paidInApp.expenses = [
 ];
 const linkedPay = applyDebitSms(paidInApp, parsedSelfTax!, SELF_TAX_PAY, now);
 
-const salaryInflate = applyDebitSms(
+const higherBalance = applyDebitSms(
   cycle(1_000_000),
   parsedSalary!,
   SALARY_THEN_DEBIT,
@@ -278,7 +278,9 @@ const checks: Array<[string, boolean]> = [
   ["in-app self-tax payment links sms", linkedPay.expense?.id === "st1" && linkedPay.expense?.smsKey != null],
   ["linked sms does not add a second row", linkedPay.data.expenses.length === 1],
   ["linked sms does not tax again", linkedPay.data.selfTax.accrued === 0],
-  ["salary-sized bank does not inflate cycle", latestRevenue(salaryInflate.data.revenue)?.amount === 1_000_000],
+  ["a higher debit balance reconciles cash without opening a salary cycle",
+    survivalSnapshot(higherBalance.data.revenue, higherBalance.data.expenses, now).remaining === 2_351_879 &&
+    higherBalance.data.revenue.entries[0]?.id === "rev1" && higherBalance.data.archives.length === 0],
   ["MONPAPOS remarks are loan payments", isLoanPaymentRemarks("MONPAPOS")],
   ["MONPAPOS sms is recorded outside spending", ignored.expense?.kind === "loan" && ignored.data.expenses.length === 1],
   ["MONPAPOS sms is remembered", Boolean(ignored.expense?.smsKey)],
@@ -358,7 +360,7 @@ for (const [label, ok] of checks) {
       gapSkipped: gap.skipped,
       selfTaxKind: selfTaxSms.expense?.kind,
       selfTaxAccrued: selfTaxSms.data.selfTax.accrued,
-      salaryStart: latestRevenue(salaryInflate.data.revenue)?.amount,
+      salaryStart: latestRevenue(higherBalance.data.revenue)?.amount,
       googleEnd: googleCycle.data.revenue.endDate,
       googleAmount: latestRevenue(googleCycle.data.revenue)?.amount,
       toSavingRemaining: toSavingSnap.remaining,

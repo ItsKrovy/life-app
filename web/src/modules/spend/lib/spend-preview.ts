@@ -7,7 +7,7 @@ import { cashRecoveryDeficit, confidentSpendBuffer, liveWindowExpenses, recovery
 export type SpendSchedule = { frequency: "once" | "daily" | "weekly"; startDate: string; weekday?: number };
 
 /** Reserve hypothetical purchases in the current window without saving expenses. */
-export function spendPreview(input: Pick<AppData, "expenses" | "revenue" | "bankTransactions"> & {
+export function spendPreview(input: Pick<AppData, "expenses" | "revenue" | "bankTransactions" | "dailyBalances"> & {
   amount: number;
   schedule?: SpendSchedule;
   dailyLimit: number;

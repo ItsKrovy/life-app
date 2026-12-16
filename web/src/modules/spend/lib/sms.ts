@@ -15,7 +15,7 @@ import {
   type AppData,
   type Expense,
 } from "../types";
-import { latestRevenue, nextSalaryCreditAfter, resolveEndDate, survivalSnapshot } from "./revenue";
+import { belongsToCycle, latestRevenue, nextSalaryCreditAfter, resolveEndDate, survivalSnapshot } from "./revenue";
 import { compareBankTransactions, refreshDailyBalances, validBankDate } from "./bank-ledger";
 import type { BankTransaction } from "../types";
 import { categoryForSmsRemarks } from "./categories";
@@ -394,7 +394,6 @@ function applyBankCreditSms(
   // previous cycle's planning settings; only carry over the lifetime counter.
   const previousEnd = data.revenue.endDate === parsed.date ? resolveEndDate(data.revenue, now) : null;
   const reconciled = retargetStartBalance(data, amount, previousEnd ?? now, {
-    allowIncrease: true,
     expectedBankChange: Math.round(parsed.amount),
   });
   const next = applyNewBalance(data, {
@@ -453,7 +452,7 @@ export function applyCreditSms(
     { ...data, seenSmsKeys: rememberSeenSmsKey(data, smsKey) },
     Math.round(parsed.balance),
     now,
-    { allowIncrease: true, reconfigureLimits: true, expectedBankChange: Math.round(parsed.amount) },
+    { reconfigureLimits: true, expectedBankChange: Math.round(parsed.amount) },
   );
   return {
     data: next,
@@ -515,7 +514,9 @@ export function applySms(
     sequence: transactions.reduce((max, row) => Math.max(max, row.sequence ?? 0), 0) + 1,
   };
   // A delayed relay may fill history, but must not reset the live budget to an old SMS.
-  const historical = latest && compareBankTransactions(transaction, latest) < 0;
+  const opening = latestRevenue(data.revenue);
+  const historical = (latest && compareBankTransactions(transaction, latest) < 0)
+    || (opening && !belongsToCycle(opening, transaction.date, occurredAt));
   let result: ApplySmsResult = { data, expense: null, duplicate: false };
   if (!historical) {
     result = parsed.credited

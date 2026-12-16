@@ -114,7 +114,7 @@ export interface RevenueEntry {
 
 /**
  * Current balance and the boundary of its spending window.
- * Remaining = balance − spendings from `spendFrom` (not from the day you typed it in).
+ * The latest in-cycle bank receipt supersedes the manual opening for live cash.
  */
 export interface RevenueConfig {
   /**
@@ -178,7 +178,7 @@ export interface AppSettings {
   categories?: Category[]
   /**
    * When false, bank debits and the add-expense form skip creating expenses.
-   * Automatic SMS cycles start paused. The bank ledger still records receipts.
+   * The bank ledger and daily cash allowance still follow incoming receipts.
    */
   trackingEnabled?: boolean
   /**

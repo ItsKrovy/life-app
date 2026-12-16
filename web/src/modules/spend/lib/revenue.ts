@@ -16,7 +16,7 @@ import type {
   SetupMode,
 } from '../types'
 import { DEFAULT_PAYDAY, isRecoveryIncome, isSavingsExpense } from '../types'
-import { compareBankTransactions } from './bank-ledger'
+import { bankBalanceOn, compareBankTransactions, type BankHistory } from './bank-ledger'
 import {
   absorbedSpend,
   paydayKeep,
@@ -24,7 +24,7 @@ import {
   resolveSavePercent,
   savingsReserve,
 } from './savings'
-import { cashSpentInWindow, liveWindowExpenses, totalInRange } from './stats'
+import { cashAfterBankSms, cashSpentInWindow, liveWindowExpenses, totalInRange } from './stats'
 
 /** Inclusive calendar days from `from` through `to`. 0 if `to` is before `from`. */
 export function daysInclusive(from: Date, to: Date): number {
@@ -208,7 +208,7 @@ export interface SurvivalSnapshot {
    * At least 1 while active.
    */
   daysLeft: number
-  /** Current-balance pot (formerly "revenue"). */
+  /** Opening amount used for cycle progress, not current cash. */
   balance: number
   /** @deprecated alias of balance */
   revenue: number
@@ -216,6 +216,8 @@ export interface SurvivalSnapshot {
   spentThisCycle: number
   /** Signed spending after recovery credits, used to plan later spending. */
   netSpentThisCycle: number
+  /** Present only when an SMS supplies the active cash balance. */
+  bankAdjustments?: { manual: number; bills: number }
   remaining: number
   /**
    * Live allowance: remaining ÷ daysLeft.
@@ -300,6 +302,13 @@ function heldBillReserve(options?: { billReserve?: number }): number {
     : 0
 }
 
+/** The receipt that opens an automatic cycle belongs to that cycle. */
+export function belongsToCycle(entry: RevenueEntry, date: string, occurredAt: string): boolean {
+  if (date !== entry.receivedOn) return date > entry.receivedOn
+  const openedAt = Date.parse(entry.createdAt)
+  return !Number.isFinite(openedAt) || Date.parse(occurredAt) >= openedAt
+}
+
 function incomeBudgetReset(
   entry: RevenueEntry,
   config: RevenueConfig,
@@ -345,7 +354,7 @@ export function survivalSnapshot(
   config: RevenueConfig,
   expenses: Expense[],
   now = new Date(),
-  options?: { billReserve?: number; bankTransactions?: BankTransaction[] },
+  options?: BankHistory & { billReserve?: number },
 ): SurvivalSnapshot {
   const today = startOfDay(now)
   const setupMode =
@@ -392,11 +401,20 @@ export function survivalSnapshot(
   const netSpentThisCycle = through >= budgetStart ? totalInRange(windowExpenses, budgetStart, through) : 0
   const spentThisCycle = Math.max(0, netSpentThisCycle)
   const billReserve = heldBillReserve(options)
-  const planningPot = Math.max(0, planningAmount(entry.amount, config) - absorbedSpend(config) - billReserve)
-  const balance = budgetReset?.balance ?? entry.amount
-  const spendable = budgetReset ? Math.max(0, balance - paydayKeep(config) - billReserve) : planningPot
   const cashSpent = through >= spendFrom ? cashSpentInWindow(expenses, config, spendFrom, through) : 0
-  const remaining = planningPot - cashSpent
+  // Read the same receipt as the balance card, including cycles saved before
+  // debit reconciliation allowed increases. Never apply a previous cycle's
+  // carried balance over a newer manual opening, even on the same day.
+  const latest = options && bankBalanceOn(options, format(through, 'yyyy-MM-dd'))
+  const bank = latest && belongsToCycle(entry, latest.observedOn, latest.observedAt) ? latest : null
+  const keep = paydayKeep(config)
+  // Savings transfers, earlier debits and absorbed spend are already in the SMS.
+  const cash = bank ? cashAfterBankSms(expenses, bank, through) : undefined
+  const remaining = cash === undefined
+    ? Math.max(0, planningAmount(entry.amount, config) - absorbedSpend(config) - billReserve) - cashSpent
+    : Math.round((cash - keep - billReserve) * 100) / 100
+  const balance = budgetReset?.balance ?? entry.amount
+  const spendable = Math.max(0, budgetReset ? balance - keep - billReserve : remaining + cashSpent)
 
   if (endDate < today) {
     return emptySnapshot(config, {
@@ -447,6 +465,8 @@ export function survivalSnapshot(
     revenue: balance,
     spentThisCycle,
     netSpentThisCycle,
+    bankAdjustments: cash !== undefined && bank
+      ? { manual: Math.round((cash - bank.balance) * 100) / 100, bills: billReserve } : undefined,
     remaining,
     dailySurvival,
     baselineDaily,

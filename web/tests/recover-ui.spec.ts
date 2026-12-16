@@ -254,7 +254,7 @@ test("Recover in the three-dot menu offsets all spending with the full income, p
   await expect(
     page
       .locator(".overview-metric")
-      .filter({ hasText: "Өдөрт амьд үлдэх" })
+      .filter({ hasText: "Өдрийн хязгаар" })
       .locator("strong"),
   ).toHaveText("₮55,000");
 
@@ -265,6 +265,8 @@ test("Recover in the three-dot menu offsets all spending with the full income, p
     spentAt,
   );
   cloud = { ...purchase.data, updatedAt: spentAt.toISOString() };
+  // A document saved by an older client can have a stale reconciled cycle amount.
+  cloud.revenue.entries[0]!.amount -= 150_000;
   await page.clock.setSystemTime(spentAt);
   await page.evaluate(async () => {
     const path = "/src/lib/sync-registry.ts";
@@ -277,6 +279,12 @@ test("Recover in the three-dot menu offsets all spending with the full income, p
   await expect(
     hero.getByText("Төсвийн 5%-ийг ашигласан", { exact: true }),
   ).toBeVisible();
+  await expect(hero.locator(".v2-balance-value")).toHaveText("₮1,045,000");
+  const daily = page.locator(".overview-metric").filter({ hasText: "Өдрийн хязгаар" });
+  await expect(daily.locator("strong")).toHaveText("₮58,056");
+  await daily.hover();
+  await expect(daily.getByRole("tooltip")).toContainText("Банкны SMS · ₮1,045,000 ÷ 18 хоног");
+  await expect(page.getByText("Үлдсэн тэнцвэр", { exact: true })).toHaveCount(0);
   expect(writes).toHaveLength(savedWrites);
   expect(errors).toEqual([]);
 });

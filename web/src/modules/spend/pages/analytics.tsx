@@ -171,7 +171,7 @@ export function AnalyticsPage() {
           hint="Нууруудыг эс тооцдог"
         />
         <StatCard
-          label="Өдөрт амьд үлдэх"
+          label="Өдрийн хязгаар"
           value={hasHardLimit ? formatMoney(dailyLimit, currency) : 'Not set'}
           hint={`${tracked} өвөрмөц өдрүүд бүртгэгдсэн`}
         />

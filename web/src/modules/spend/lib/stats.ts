@@ -24,6 +24,7 @@ import {
   isSavingsExpense,
   isSelfTaxExpense,
   type BankTransaction,
+  type DailyBankBalance,
   type CategoryId,
   type Expense,
 } from '../types'
@@ -73,6 +74,24 @@ export function cashSpentInWindow(
     if (config.countSpendAfter && (!e.createdAt || e.createdAt <= config.countSpendAfter)) return false
     return isWithinInterval(parseISO(e.date), { start, end })
   }).map((e) => e.amount)) - refundCreditsThrough(expenses, end)
+}
+
+/** The bank already includes every SMS movement and all earlier cash activity.
+ * A window reset changes pace tracking only. A refund has its own receipt date,
+ * independent of the original purchase (which may itself be linked to an SMS).
+ */
+export function cashAfterBankSms(expenses: Expense[], bank: DailyBankBalance, through: Date): number {
+  const end = format(through, 'yyyy-MM-dd')
+  const observedAt = Date.parse(bank.observedAt)
+  const after = (date: string, at?: string) => date <= end && (date > bank.observedOn ||
+    (date === bank.observedOn && !!at && Date.parse(at) > observedAt))
+  const manual = expenses.filter(e => !e.smsKey && after(e.date, e.createdAt))
+  const debits = sum(cashExpenses(manual).map(e => e.amount))
+  const transfers = sum(manual.filter(e => isSavingsExpense(e) && !e.revenueEntryId &&
+    !e.financeAllocation?.countedCashAmount).map(e => e.amount))
+  const refunds = refundCreditsThrough(expenses.filter(e => e.refundReceivedOn &&
+    after(e.refundReceivedOn, e.refundedAt ?? e.refundUpdatedAt)), through)
+  return Math.round((bank.balance - debits - transfers + refunds) * 100) / 100
 }
 
 /** Cash that counts against the daily spending limit. Essential bill charges do not. */

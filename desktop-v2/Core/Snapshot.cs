@@ -36,7 +36,20 @@ public sealed record Spend(
     decimal? TodayTotal, decimal? WeekTotal, decimal? MonthTotal,
     Expense[]? Expenses, Category[]? Categories, Transaction[]? Transactions,
     BalanceComparison? BalanceComparison, Survival? Survival = null, bool? TrackingEnabled = null,
-    LoansSnapshot? Loans = null);
+    LoansSnapshot? Loans = null)
+{
+    [JsonIgnore]
+    public bool HasBankBalance => BalanceComparison is { Basis: "bank", CurrentBalance: not null };
+
+    [JsonIgnore]
+    public decimal? DisplayBalance => HasBankBalance ? BalanceComparison!.CurrentBalance
+        : Survival is { Status: "active", Remaining: { } available } ? available : BalanceComparison?.CurrentBalance;
+
+    // The server has already applied manual entries and any explicit reserves.
+    [JsonIgnore]
+    public decimal? DailyAllowance => Survival is { Status: "active", DailySurvival: { } daily }
+        ? Math.Max(0, daily) : null;
+}
 public sealed record Survival(string? Status, decimal? Remaining, DateOnly? EndDate = null, decimal? DailySurvival = null, int? DaysLeft = null)
 {
     public DateOnly? BillCycleEnd => Status is "active" or "awaiting_balance" ? EndDate : null;
