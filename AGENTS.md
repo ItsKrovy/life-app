@@ -6,7 +6,7 @@ Treat `desktop-v2` as the highest-priority Life client for every new feature, bu
 
 - Inspect the native WPF entry points and plan the WPF change first. Implement and verify it before treating the work on other clients as complete. Shared API, storage, or synchronization prerequisites may be implemented first when WPF depends on them.
 - When WPF lacks the feature, screen, workflow, or integration, implement the missing native support as part of the task. For a bug in a capability WPF lacks, implement the corrected behavior in WPF. Reuse shared contracts and business rules where available.
-- Follow [Desktop-v2 builds](#desktop-v2-builds) for testing, Release builds, local installer packaging, and documentation. If a concrete blocker prevents WPF implementation or verification, report the blocker and the remaining WPF work, and leave the task incomplete.
+- Follow [Local testing and release builds](#local-testing-and-release-builds) for WPF verification. If a concrete blocker prevents WPF implementation or verification, report the blocker and the remaining WPF work, and leave the task incomplete.
 
 ## Documentation and README maintenance
 
@@ -167,25 +167,22 @@ Update the READMEs of all affected clients and services when synchronization beh
 
 Web-specific implementation rules are in `web/AGENTS.md`.
 
-## Desktop-v2 builds
+## Local testing and release builds
 
-After every change to `desktop-v2`, build the Release solution from the repository root using the Windows .NET 10 SDK.
+Across all platforms, leave release builds, packaging, signing, and distribution to GitHub Actions or the platform's configured deployment workflow. Do not produce local builds or installers for the user unless they explicitly request them. Ordinary handoffs do not require release artifacts or a release workflow run.
+
+Run relevant tests for each affected platform. Agents may build locally in Debug or Release and generate test packages when useful for testing, debugging, or verification. For example, an installer or updater test may require a local installer. A successful compilation alone does not establish functional acceptance.
+
+### Desktop-v2 builds
+
+When a local WPF build is useful for verification, use the Windows .NET 10 SDK from the repository root. These commands build the solution and run the Release fixtures.
 
 ```powershell
 dotnet build desktop-v2/desktop-v2.slnx -c Release
+dotnet run --project desktop-v2/Tests/Life.Tests.csproj -c Release --no-build
 ```
 
-Before handing off the work, use `desktop-v2/installer/package.ps1` to create the x64 installer and its SHA-256 file in `desktop-v2/dist`.
-
-When no version is specified, use the next patch version to preserve earlier installers.
-
-Run the relevant tests for the changed functionality. A successful compilation alone does not establish functional acceptance.
-
-Verify that the installer and checksum were actually generated before reporting the packaging step as successful.
-
-Update `desktop-v2/README.md` to reflect the change before completing the task.
-
-Local installer generation does not constitute authorization to publish a production release.
+Only run `desktop-v2/installer/package.ps1` when a test needs an installer or the user explicitly requests one. For a requested local x64 installer, use the next patch version unless specified otherwise and verify the installer and SHA-256 file in `desktop-v2/dist`. Local packaging does not authorize publishing a production release.
 
 ## Isolated Windows testing in Hyper-V
 
@@ -404,12 +401,12 @@ A task is complete only when:
 - WPF includes and verifies the corresponding feature, fix, or behavior unless the user explicitly excluded WPF.
 - Existing data and supported workflows are preserved.
 - Cross-platform consequences have been considered.
-- Relevant builds and tests have been completed.
-- Required installers or other local artifacts have been generated.
+- Relevant tests and any builds needed for verification have been completed.
+- Any local deliverables explicitly requested by the user have been generated and verified.
 - Every affected platform README has been updated.
 - Related documentation is consistent with the current implementation.
 - Obsolete instructions have been removed or clearly marked as historical.
 - No credentials or private data have been exposed.
 - Remaining limitations and unverified behavior are clearly reported.
 
-The final handoff must summarize implementation changes, affected platforms, test results, generated artifacts, documentation updates, and any remaining deployment or acceptance requirements.
+The final handoff must summarize implementation changes, affected platforms, test results, documentation updates, and any remaining deployment or acceptance requirements. Include links to local artifacts when the user requested them.
