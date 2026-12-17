@@ -103,7 +103,7 @@ test('bank balance syncs without a write and deleting spending preserves the rec
   const hero = page.getByRole('region', { name: 'Хамгийн сүүлд мэдээлсэн банкны үлдэгдэл' })
   await expect(hero.locator('.v2-balance-value')).toHaveText('₮25,843.35')
   await expect(hero.locator('time')).toHaveText('2026.11.18')
-  const daily = page.locator('.overview-metric').filter({ hasText: 'Өдрийн хязгаар' })
+  const daily = page.locator('.overview-metric').filter({ hasText: 'Өнөөдрийн хязгаар' })
   await expect(daily.locator('strong')).toHaveText('₮0')
   await daily.focus()
   await page.keyboard.press('Shift+Tab')
@@ -116,7 +116,9 @@ test('bank balance syncs without a write and deleting spending preserves the rec
   await slider.press('ArrowRight')
   const forecast = page.getByRole('region', { name: 'Цувралын төсөвт үлдсэн төлөвлөгөө' })
   await expect(forecast.locator('.v2-balance-value')).toHaveText('-₮25,588')
+  await expect(page.locator('.overview-metric').getByText('Өдрийн хязгаар', { exact: true })).toBeVisible()
   await slider.press('Home')
+  await expect(daily.locator('.v2-overview-label')).toHaveText('Өнөөдрийн хязгаар')
   await expect(hero.locator('.v2-balance-value')).toHaveText('₮25,843.35')
   for (const [theme, label] of [['light', 'Гэрэлтэй горимд шилжих'], ['dark', 'Бараан горимд шилжих']]) {
     await page.getByRole('button', { name: label }).click()

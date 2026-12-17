@@ -5,6 +5,7 @@ import life.android.data.Leftover
 import life.android.data.Pace
 import life.android.data.SpendSnapshot
 import life.android.data.Survival
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -31,6 +32,13 @@ class PaceCopyTest {
             daysLeft = 8
         ),
     )
+
+    @Test
+    fun overviewLabelsOnlyTheActiveAllowanceAsTodaysLimit() {
+        val spend = snapshot()
+        assertEquals("Өнөөдрийн хязгаар", Copy.surviveLabel(spend))
+        assertEquals("Өдрийн дундаж", Copy.surviveLabel(spend.copy(survival = Survival(status = "daily_only"))))
+    }
 
     @Test
     fun recoveryUsesCyclePlanAndOneWindow() {

@@ -254,7 +254,7 @@ test("Recover in the three-dot menu offsets all spending with the full income, p
   await expect(
     page
       .locator(".overview-metric")
-      .filter({ hasText: "Өдрийн хязгаар" })
+      .filter({ hasText: "Өнөөдрийн хязгаар" })
       .locator("strong"),
   ).toHaveText("₮55,000");
 
@@ -280,7 +280,7 @@ test("Recover in the three-dot menu offsets all spending with the full income, p
     hero.getByText("Төсвийн 5%-ийг ашигласан", { exact: true }),
   ).toBeVisible();
   await expect(hero.locator(".v2-balance-value")).toHaveText("₮1,045,000");
-  const daily = page.locator(".overview-metric").filter({ hasText: "Өдрийн хязгаар" });
+  const daily = page.locator(".overview-metric").filter({ hasText: "Өнөөдрийн хязгаар" });
   await expect(daily.locator("strong")).toHaveText("₮58,056");
   await daily.hover();
   await expect(daily.getByRole("tooltip")).toContainText("Банкны SMS · ₮1,045,000 ÷ 18 хоног");

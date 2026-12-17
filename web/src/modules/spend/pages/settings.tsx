@@ -356,7 +356,7 @@ export function SettingsPage() {
         </section>
 
         {survival.setupMode !== 'balance' && <section className="card">
-          <h2>Өдөр тутмын дутуу хэмжээ</h2>
+          <h2>Өдрийн хязгаар</h2>
           <p className="muted settings-desc">
             Одоогийн байдал:{' '}
             <strong>
@@ -368,7 +368,7 @@ export function SettingsPage() {
           <DailyDefaultForm currency={currentCurrency} />
           <div className="settings-divider" />
           <form className="settings-form" onSubmit={handleBudget}>
-            <label htmlFor="dailyLimit">Өдрийн хязгаарыг хэтрүүлнэ</label>
+            <label htmlFor="dailyLimit">Өдрийн хязгаар</label>
             <input
               id="dailyLimit"
               type="number"

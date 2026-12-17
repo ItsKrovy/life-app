@@ -52,7 +52,7 @@ object Copy {
     }
 
     fun surviveLabel(spend: SpendSnapshot): String =
-        if (spend.survival.status == "active") "Өдөрт зарцуулж болох дүн" else "Өдрийн дундаж"
+        if (spend.survival.status == "active") "Өнөөдрийн хязгаар" else "Өдрийн дундаж"
 
     fun surviveValue(spend: SpendSnapshot): String {
         val currency = spend.currency
@@ -243,7 +243,7 @@ object Copy {
         }
         return PaceBannerCopy(
             Tone.Neutral,
-            if (limit > 0) "Өдөрт зарцуулж болох дүн: ${Money.format(limit, currency)}" else "Өдрийн төсөв тохируулаагүй",
+            if (limit > 0) "Өнөөдрийн хязгаар: ${Money.format(limit, currency)}" else "Өдрийн төсөв тохируулаагүй",
             "",
         )
     }

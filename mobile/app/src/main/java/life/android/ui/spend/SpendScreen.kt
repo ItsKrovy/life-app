@@ -217,7 +217,7 @@ fun SpendScreen(
                         Eyebrow("Төсөв")
                         Spacer(Modifier.height(14.dp))
                         BudgetRow(
-                            label = "Өнөөдөр VS амьд үлдэх",
+                            label = "Өнөөдрийн хязгаар",
                             spent = spend.todayTotal,
                             limit = spend.dailyLimit,
                             currency = currency,
@@ -482,7 +482,11 @@ private fun ForeseeBlock(spend: SpendSnapshot, currency: String) {
         Spacer(Modifier.height(8.dp))
         TwoCol {
             Mini("Тухайн өдрийн илүүдэл", Money.format(point.leftover, currency), Modifier.weight(1f))
-            Mini("Тэр цагаас хойш амьд үлдэх", "${Money.format(point.dailySurvival, currency)}/ өдөр", Modifier.weight(1f))
+            Mini(
+                if (point.day == 1) "Өнөөдрийн хязгаар" else "Өдрийн хязгаар",
+                Money.format(point.dailySurvival, currency),
+                Modifier.weight(1f),
+            )
         }
         Spacer(Modifier.height(8.dp))
         val averagedOver = if (point.averagedOver > 0) point.averagedOver else point.day

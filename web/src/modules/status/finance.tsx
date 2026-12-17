@@ -26,7 +26,7 @@ function SpendSummary() {
     <p className="text-3xl font-semibold tabular-nums">{now ? formatMoney(totalOnDate(data.expenses, now), currency) : "—"}</p>
     <p className="text-sm text-[var(--muted-foreground)]">Өнөөдрийн зарлага</p>
     <p className="border-t border-[var(--border)] pt-3 text-sm">{isTrackingEnabled(data.settings)
-      ? `Өдрийн хязгаар · ${formatMoney(data.budget.dailyLimit, currency)}` : "Зардлын хяналт тавих үйл ажиллагаа зогсоогдсон"}</p>
+      ? `Өнөөдрийн хязгаар · ${formatMoney(data.budget.dailyLimit, currency)}` : "Зардлын хяналт тавих үйл ажиллагаа зогсоогдсон"}</p>
   </div>;
 }
 

@@ -57,7 +57,7 @@
                 </Border>
                 <Border Style="{StaticResource WorkspaceCard}">
                     <StackPanel>
-                        <TextBlock Text="Өдөрт зарцуулах боломжтой дүн" TextWrapping="Wrap"/>
+                        <TextBlock Text="Өнөөдрийн хязгаар" TextWrapping="Wrap"/>
                         <TextBlock Text="{Binding DailySurvival}" Style="{StaticResource Figure}"/>
                         <TextBlock Text="{Binding CycleDaysLeft}" Style="{StaticResource WorkspaceMetadata}" Margin="0,3,0,0"/>
                     </StackPanel>

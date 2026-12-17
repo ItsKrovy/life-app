@@ -8,11 +8,11 @@
     <string name="listen_title">Миний хувийн орон зай</string>
     <string name="listen_text">Эхний өгөгдлийг хүлээж байна</string>
     <string name="notify_you_spent">Зарцуулсан</string>
-    <string name="notify_daily_limit">Өдрийн хязгаар</string>
+    <string name="notify_daily_limit">Өнөөдрийн хязгаар</string>
     <string name="notify_can_spend">Зарцуулж болох дүн</string>
     <string name="notify_remaining">Үлдэгдэл</string>
     <string name="notify_days_left">Үлдсэн хоног</string>
-    <string name="notify_daily_limit_fmt">Өдрийн хязгаар %1$s</string>
+    <string name="notify_daily_limit_fmt">Өнөөдрийн хязгаар %1$s</string>
     <string name="quick_command_action">Шуурхай команд</string>
     <string name="quick_command_prompt">Команд бичих · 99 help</string>
     <string name="quick_command_hint">00 expense · 01 meter · 99 help</string>

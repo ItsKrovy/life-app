@@ -33,6 +33,7 @@ export function BalanceHero({
     total > 0 ? Math.min(100, Math.max(0, (spent / total) * 100)) : 0;
   const cashShort = forecast && cashDeficit > 0;
   const over = cashShort || (dailyLimit > 0 && today > dailyLimit);
+  const limitFrom = forecast ? "Өдрийн хязгаараас" : "Өнөөдрийн хязгаараас";
   const title = forecast
     ? "Цувралын төсөвт үлдсэн төлөвлөгөө"
     : bankBalance
@@ -122,7 +123,9 @@ export function BalanceHero({
             {cashShort
               ? `Мөнгөн мөнгө бол ${formatMoney(cashDeficit, currency)} Ирээдүйн төлөвлөсөн өдрүүдэд санхүүжилт хангалтгүй байна.`
               : dailyLimit > 0
-                ? `${formatMoney(Math.abs(dailyLimit - today), currency)} ${over ? "дээр" : "доор үлдсэн"} таны өдрийн хязгаарлалт`
+                ? over
+                  ? `${limitFrom} ${formatMoney(today - dailyLimit, currency)}-өөр хэтэрсэн.`
+                  : `${limitFrom} ${formatMoney(dailyLimit - today, currency)} үлдсэн.`
                 : "Таны хурдыг хянахад тохируулалтад өдрийн хязгаар нэмнэ үү."}
           </p>
         </section>

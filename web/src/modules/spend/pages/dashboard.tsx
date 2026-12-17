@@ -246,8 +246,9 @@ export function DashboardPage() {
             : "default",
     },
     {
-      label:
-        survival.status === "active" ? "Өдрийн хязгаар" : "Өдрийн дундаж",
+      label: survival.status !== "active"
+        ? "Өдрийн дундаж"
+        : isForeseeMode ? "Өдрийн хязгаар" : "Өнөөдрийн хязгаар",
       value:
         survival.status === "active"
           ? formatMoney(Math.max(0, displaySurvival), currency)

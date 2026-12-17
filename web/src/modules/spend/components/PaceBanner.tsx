@@ -143,7 +143,7 @@ function resolvePace(props: {
   return {
     tone: "neutral",
     icon: <Target size={22} />,
-    title: `Өдөрт зарцуулж болох дүн: ${formatMoney(dailyLimit, currency)}`,
+    title: `Өнөөдрийн хязгаар: ${formatMoney(dailyLimit, currency)}`,
     sub: "",
   };
 }

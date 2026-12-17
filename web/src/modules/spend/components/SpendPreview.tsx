@@ -66,7 +66,7 @@ export function SpendPreview(props: Pick<AppData, "expenses" | "revenue" | "bank
             <div><span>Нийт нэмэлт зардал</span><strong>{money(result.total)}</strong></div>
             <div><span>Зорилготой худалдан авалт</span><strong>{result.dates.length}</strong></div>
             <div><span>Зохион байгуулалтын үлдсэн үлдэгдэл</span><strong>{active ? money(result.survival.remaining) : "—"}</strong></div>
-            <div><span>Өдөрт боломжтой</span><strong>{active ? money(Math.max(0, result.survival.dailySurvival)) : "—"}</strong></div>
+            <div><span>Өдрийн хязгаар</span><strong>{active ? money(Math.max(0, result.survival.dailySurvival)) : "—"}</strong></div>
             <div><span>Хэрэглээгүй нөхөн сэргээх бараа</span><strong>{props.dailyLimit > 0 && !result.survival.awaitingBalance ? pluralDays(result.recovery) : "—"}</strong></div>
           </div>
           <p className="foresee-hint spend-preview-result">
@@ -77,7 +77,9 @@ export function SpendPreview(props: Pick<AppData, "expenses" | "revenue" | "bank
               : !active ? "Балансын нөлөөллийг урьдчилан харахын тулд идэвхтэй тэнцвэр, төгсгөлийн өдрийг тохируулах."
               : `Таны үлдсэн мөнгө хангалттай байх ёстой ${pluralDays(result.survival.daysLeft)}, одоо байгаа нөөцийг салгаж байна.`}
             {result.overToday !== null && !result.survival.awaitingBalance
-              ? result.overToday > 0 ? ` Өнөөдөр байх болно ${money(result.overToday)} өдрийн хязгаарыг давсан.` : " Өнөөдөр өдрийн хязгаарлалтын доор байна."
+              ? result.overToday > 0
+                ? ` Өнөөдрийн хязгаараас ${money(result.overToday)}-өөр хэтэрнэ.`
+                : " Өнөөдрийн хязгаарт багтана."
               : ""}
             {result.recovery > 0 && active && result.recovery >= result.survival.daysLeft
               ? " Засах нь энэ тэнцлийн цонхоос гадна үргэлжилнэ." : ""}
