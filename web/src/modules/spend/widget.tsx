@@ -4,7 +4,7 @@ import { format } from "date-fns";
 import { useSyncExternalStore } from "react";
 import { useEstimates } from "@/modules/subscriptions/lib/use-estimates";
 import { subscriptionsStore } from "@/modules/subscriptions/lib/store";
-import { formatMoney } from "@/modules/spend/lib/format";
+import { formatMoney, pluralDays } from "@/modules/spend/lib/format";
 import { survivalWithBillHold } from "@/modules/spend/lib/bill-hold";
 import { totalOnDate } from "@/modules/spend/lib/stats";
 import { spendStore } from "@/modules/spend/lib/store";
@@ -38,8 +38,8 @@ export function SpendWidget() {
       )}
       {survival.status === "active" && (
         <p className="text-xs text-muted-foreground">
-          {survival.daysLeft} өдөр{survival.daysLeft === 1 ? "" : "s"} зүүн ·{" "}
-          {formatMoney(survival.dailySurvival, currency)}/day
+          {pluralDays(survival.daysLeft)} үлдсэн · Өдөрт{" "}
+          {formatMoney(survival.dailySurvival, currency)}
         </p>
       )}
     </div>

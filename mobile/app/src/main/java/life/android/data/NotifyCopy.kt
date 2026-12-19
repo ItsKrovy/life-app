@@ -101,6 +101,6 @@ object NotifyCopy {
         !spend.hasHardLimit -> null
         over && covered -> "-${Money.format(spend.todayTotal - spend.dailyLimit, currency)} хэтэрсэн · илүүдэл нөхнө"
         over -> "-${Money.format(spend.todayTotal - spend.dailyLimit, currency)} хэтэрсэн"
-        else -> "${Money.format(spend.dailyLimit - spend.todayTotal, currency)} зүүн"
+        else -> "${Money.format(spend.dailyLimit - spend.todayTotal, currency)} үлдсэн"
     }
 }

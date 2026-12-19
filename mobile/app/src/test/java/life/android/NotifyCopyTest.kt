@@ -65,7 +65,7 @@ class NotifyCopyTest {
         val board = NotifyCopy.dashboard(snap())
         assertEquals("₮10,000", board.spent)
         assertEquals("₮32,258", board.limit)
-        assertTrue(board.delta!!.contains("зүүн"))
+        assertEquals("₮22,258 үлдсэн", board.delta)
         assertEquals(NotifyTone.Good, board.deltaTone)
         assertEquals("₮12,000", board.canSpend)
         assertEquals("16 хоног", board.daysLeft)

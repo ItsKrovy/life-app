@@ -40,7 +40,7 @@ export function BudgetBar({
         <div className={clsx('budget-remaining', `tone-${tone}`)}>
           {over
             ? overLabel ?? `${formatMoney(Math.abs(remaining), currency)} давсан`
-            : remainingLabel ?? `${formatMoney(remaining, currency)} зүүн`}
+            : remainingLabel ?? `${formatMoney(remaining, currency)} үлдсэн`}
         </div>
       </div>
       <div className="progress-track">
