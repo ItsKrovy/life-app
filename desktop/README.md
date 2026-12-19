@@ -282,7 +282,8 @@ Manifest-д заасан татах URL нь тухайн репозиторий
 
 Windows орчинд дараах хэрэгслүүдийг суулгана.
 
-- Rust stable, MSVC toolchain.
+- Rust 1.92 буюу түүнээс шинэ stable хувилбар, MSVC toolchain. Tauri 2.13.1 болон холбогдох сангуудын хувилбарыг `src-tauri/Cargo.lock` файлд тогтоосон.
+- Windows Credential Manager-т хандахад `keyring` 4.2, HTTPS хүсэлтэд `reqwest` 0.13 болон `rustls` ашиглана.
 - Microsoft C++ Build Tools — Desktop development with C++.
 - Node.js 24.
 - WebView2.

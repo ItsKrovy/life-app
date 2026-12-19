@@ -21,18 +21,18 @@
   "dependencies": {
     "@serenity-kit/opaque": "1.1.0",
     "esbuild": "0.28.2",
-    "google-auth-library": "11.3.4",
-    "postgres": "3.4.9"
+    "google-auth-library": "11.4.1",
+    "postgres": "4.3.0"
   },
   "devDependencies": {
-    "@types/node": "24.10.1",
+    "@types/node": "26.6.12",
     "@types/pg": "8.23.1",
-    "embedded-postgres": "18.4.0-beta.17",
-    "playwright": "1.64.0",
-    "typescript": "5.9.3"
+    "embedded-postgres": "18.7.0-beta.19",
+    "playwright": "1.66.1",
+    "typescript": "7.1.2"
   },
   "allowScripts": {
     "esbuild@0.28.2": true,
-    "@embedded-postgres/linux-x64@18.4.0-beta.17": true
+    "@embedded-postgres/linux-x64@18.7.0-beta.19": true
   }
 }

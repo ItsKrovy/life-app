@@ -65,7 +65,7 @@ export ANDROID_HOME=/home/adiya/Android/Sdk
 ## Android Studio дээр ажиллуулах
 
 1. Android Studio дээр `mobile` хавтсыг нээнэ.
-2. Gradle sync хийнэ (JDK 21, Android SDK 36).
+2. JDK 21 болон Android SDK Platform 37.2 суулгаад Gradle sync хийнэ. Gradle 9.9.4, Android Gradle Plugin 9.5.3 болон түүний Kotlin дэмжлэгийг ашиглана. Compose BOM 2026.12.00-д зориулж `compileSdk`-г шинэчилсэн. `minSdk` 26, `targetSdk` 36 хэвээр.
 3. `app` тохиргоог сонгож, Android төхөөрөмж эсвэл эмулятор дээр ажиллуулна.
 
 Эсвэл командын мөрөөс:

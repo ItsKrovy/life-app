@@ -32,7 +32,7 @@ npm --prefix web-v2 run dev
 
 ## Шалгах
 
-Chromium суулгаагүй бол `web-v2` хавтсаас `npx playwright install chromium` командыг нэг удаа ажиллуулна. Дараа нь репозиторийн үндсэн хавтсаас шалгана.
+TypeScript 7.1 ашиглан төрлийг шалгана. Playwright 1.66.1-д тохирох Chromium суулгаагүй бол `web-v2` хавтсаас `npx playwright install chromium` командыг нэг удаа ажиллуулна. Дараа нь репозиторийн үндсэн хавтсаас шалгана.
 
 ```bash
 npm --prefix web-v2 run typecheck

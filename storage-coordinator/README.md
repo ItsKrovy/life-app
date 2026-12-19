@@ -14,7 +14,7 @@ Live горимд баримтын хувилбарыг Cloudflare D1, Vercel Bl
 
 ## Хөгжүүлэлт болон тест
 
-Node.js 24 ашиглана. Wrangler нь хамгийн багадаа Node.js 22 шаарддаг.
+Node.js 24 ашиглана. Wrangler 4.176.0-д Node.js 22.19.0 буюу түүнээс шинэ хувилбар шаардлагатай. TypeScript 7.1, Vitest 5.1 болон `@cloudflare/vitest-plugin` 1.13 ашиглан Worker-ийг шалгана. `@vercel/blob` 3.0.0-д тохирох `undici` 6.29.2 хувилбарыг `package.json` дотор заасан.
 
 ```bash
 npm ci

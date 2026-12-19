@@ -1,5 +1,5 @@
 plugins {
-    kotlin("jvm") version "2.0.21"
+    kotlin("jvm") version "2.5.0"
     application
 }
 
@@ -8,9 +8,11 @@ repositories {
 }
 
 dependencies {
-    implementation("org.bouncycastle:bcprov-jdk18on:1.85")
+    implementation("org.bouncycastle:bcprov-jdk18on:1.87")
 }
 
 application {
     mainClass.set("life.securitylab.VectorsKt")
 }
+
+kotlin.sourceSets.named("main") { kotlin.srcDir("src/jvm/kotlin") }
