@@ -1,6 +1,7 @@
 import { ModuleDataBoundary } from "@/components/shell/module-data-boundary";
 import { Link, Navigate } from "@tanstack/react-router";
 import {
+  ChartSpline,
   History,
   Gift,
   Calculator,
@@ -27,6 +28,7 @@ import "@/modules/spend/spend.css";
 const subnav = [
   { href: "/spend", label: "Өнөөдөр", icon: LayoutDashboard, match: "" },
   { href: "/spend/transactions", label: "Гүйлгээ", icon: List, match: "transactions" },
+  { href: "/spend/analytics", label: "Тайлан", icon: ChartSpline, match: "analytics" },
   { href: "/spend/wishlist", label: "Авах жагсаалт", icon: Gift, match: "wishlist" },
   { href: "/spend/what-if", label: "Тоглоомын талбай", icon: Calculator, match: "what-if" },
   {

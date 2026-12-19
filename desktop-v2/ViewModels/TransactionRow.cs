@@ -44,6 +44,12 @@ internal sealed class TransactionRow
                 string.Equals(note, Label(current.Category), StringComparison.OrdinalIgnoreCase) ? "" : note;
         }
     }
+    public bool MatchesSearch(string text) =>
+        Title.Contains(text, StringComparison.CurrentCultureIgnoreCase)
+        || CategoryLabel.Contains(text, StringComparison.CurrentCultureIgnoreCase)
+        || Context.Contains(text, StringComparison.CurrentCultureIgnoreCase)
+        || Amount.Contains(text, StringComparison.CurrentCultureIgnoreCase);
+
     public string Title => Description.Length > 0 ? Description : IsCredit ? "Банкны орлого" : CategoryLabel;
     public string Context => bankDetail.Length > 0 ? $"{Date}  ·  {bankDetail}" : Date;
     public string CategoryLabel => IsCredit ? "Орлого" : Label(SelectedCategory);

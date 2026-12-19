@@ -15,7 +15,7 @@ import { dateLabel, loadDemo, sessionKey, upcoming, weather } from './model'
 import { activePage, pages, type Page } from './navigation'
 import { Overview } from './Overview'
 import { Workspace } from './Workspace'
-import mark from './life.svg'
+import mark from '../../web/src/assets/life.svg'
 import '@fontsource-variable/manrope'
 import './styles.css'
 

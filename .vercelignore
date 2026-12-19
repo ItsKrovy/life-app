@@ -1,7 +1,6 @@
 # The Vercel project's Root Directory is web, so deploy from the repository root.
 # Keep local credentials, recovery copies, and other apps out of the upload.
 /web-v2/
-/shared/steppe.jpg
 /mobile/
 /desktop/
 /storage-coordinator/

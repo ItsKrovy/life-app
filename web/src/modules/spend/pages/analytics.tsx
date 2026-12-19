@@ -102,7 +102,7 @@ export function AnalyticsPage() {
               className={range === d ? 'range-tab active' : 'range-tab'}
               onClick={() => setRange(d)}
             >
-              {d}d
+              {d} хоног
             </button>
           ))}
         </div>

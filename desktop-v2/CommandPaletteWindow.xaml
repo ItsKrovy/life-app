@@ -19,12 +19,12 @@
                 <DataTemplate>
                     <DockPanel>
                         <TextBlock DockPanel.Dock="Right" Text="{Binding Detail}" FontSize="12" VerticalAlignment="Center" Margin="8,0,0,0"/>
-                        <TextBlock Text="{Binding Title}" VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                     </DockPanel>
                 </DataTemplate>
             </ListBox.ItemTemplate>
         </ListBox>
-        <TextBlock x:Name="NoResults" Grid.Row="2" Text="Таарах хуудас эсвэл үйлдэл олдсонгүй."
+        <TextBlock x:Name="NoResults" Grid.Row="2" Text="Хайлттай таарах үр дүн олдсонгүй."
                    Visibility="Collapsed" IsHitTestVisible="False" Margin="10" Style="{StaticResource WorkspaceMetadata}"/>
     </Grid>
 </Window>

@@ -7,8 +7,11 @@ let cached: Theme | null = null;
 
 function readTheme(): Theme {
   if (typeof window === "undefined") return "dark";
-  const saved = localStorage.getItem(THEME_KEY) as Theme | null;
-  return saved === "light" ? "light" : "dark";
+  try {
+    return localStorage.getItem(THEME_KEY) === "light" ? "light" : "dark";
+  } catch {
+    return "dark";
+  }
 }
 
 export function getThemeSnapshot(): Theme {
@@ -29,7 +32,7 @@ export function subscribeTheme(listener: () => void): () => void {
 export function setTheme(theme: Theme): void {
   cached = theme;
   if (typeof window !== "undefined") {
-    localStorage.setItem(THEME_KEY, theme);
+    try { localStorage.setItem(THEME_KEY, theme); } catch { /* Keep the in-memory choice. */ }
     document.documentElement.classList.toggle("dark", theme === "dark");
     document.documentElement.classList.toggle("light", theme === "light");
   }

@@ -40,20 +40,20 @@ export function TrendChart({
         <AreaChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
           <defs>
             <linearGradient id="spendFill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#34d399" stopOpacity={0.45} />
-              <stop offset="100%" stopColor="#34d399" stopOpacity={0.02} />
+              <stop offset="0%" stopColor="var(--chart-1)" stopOpacity={0.45} />
+              <stop offset="100%" stopColor="var(--chart-1)" stopOpacity={0.02} />
             </linearGradient>
           </defs>
-          <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.15)" />
+          <CartesianGrid strokeDasharray="3 3" stroke="var(--life-grid)" vertical={false} />
           <XAxis
             dataKey="label"
-            tick={{ fill: '#94a3b8', fontSize: 11 }}
+            tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }}
             axisLine={false}
             tickLine={false}
             interval="preserveStartEnd"
           />
           <YAxis
-            tick={{ fill: '#94a3b8', fontSize: 11 }}
+            tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }}
             axisLine={false}
             tickLine={false}
             width={52}
@@ -70,13 +70,13 @@ export function TrendChart({
             }}
             formatter={(value) => [
               formatMoney(Number(value ?? 0), currency),
-              'Spent',
+              'Зарлага',
             ]}
           />
           {dailyLimit != null && dailyLimit > 0 && (
             <ReferenceLine
               y={dailyLimit}
-              stroke="#fbbf24"
+              stroke="var(--v2-amber)"
               strokeDasharray="6 4"
               strokeWidth={1.5}
             />
@@ -85,7 +85,7 @@ export function TrendChart({
             isAnimationActive={false}
             type="monotone"
             dataKey="total"
-            stroke="#34d399"
+            stroke="var(--chart-1)"
             strokeWidth={2.5}
             fill="url(#spendFill)"
           />

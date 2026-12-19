@@ -28,8 +28,8 @@ async function openHub(page: Page, context: BrowserContext) {
   await page.goto("/");
   await expect(page.locator(".v2-home")).toBeVisible();
   // The SSR page is visible before React hydrates its links. Wait for a
-  // client-only health result before testing client-side route navigation.
-  await expect(page.getByRole("button", { name: "Blob: Тохируулаагүй Supabase: Тохируулаагүй Coordinator: Тохируулаагүй", exact: true })).toBeVisible();
+  // client-only control before testing client-side route navigation.
+  await expect(page.getByRole("button", { name: "Хажуугийн цэсийг хураах" })).toBeEnabled();
 }
 
 async function injectPageLoader(page: Page, body: string) {

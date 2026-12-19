@@ -472,13 +472,7 @@ export function DashboardPage() {
       {(bills.next ||
         pendingLoans.length > 0 ||
         pendingWishes.length > 0) && (
-        <div className="v2-section-title">
-          <div>
-            <p className="v2-eyebrow">ИРЭХ ӨДРҮҮД</p>
-            <h2>Таны үүрэг, зорилтууд</h2>
-          </div>
-          <span>Яам бүрд зориулсан газар</span>
-        </div>
+        <h2 className="upcoming-title">Удахгүй төлөх төлбөр, зорилтууд</h2>
       )}
       <div className="dashboard-card-stack">
         <DataBoundary source={subscriptionsStore} label="Төлбөр тавих…" compact>

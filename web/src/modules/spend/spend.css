@@ -3285,7 +3285,7 @@ html.light .spend-module {
   --text-soft: var(--muted-foreground);
   --accent-dim: var(--accent-soft);
   --accent-strong: var(--primary);
-  --radius: 0.625rem;
+  --radius: 1.25rem;
   --radius-sm: 8px;
   --shadow: none;
 }
@@ -3304,7 +3304,7 @@ html.light .spend-module {
 }
 .spend-module .page-header h1 {
   font-size: 32px;
-  font-weight: 550;
+  font-weight: 760;
   letter-spacing: -1.2px;
 }
 .spend-module .eyebrow {
@@ -3316,9 +3316,9 @@ html.light .spend-module {
   gap: 9px;
 }
 .spend-module .btn {
-  border-radius: 8px;
-  min-height: 38px;
-  font-size: 11px;
+  border-radius: 11px;
+  min-height: 42px;
+  font-size: 13px;
   box-shadow: none;
 }
 .spend-module .btn.primary {
@@ -3343,7 +3343,7 @@ html.light .spend-module {
   box-shadow: none;
 }
 .spend-module .card h2 {
-  font-weight: 550;
+  font-weight: 700;
 }
 .spend-module .v2-subnav {
   display: flex;
@@ -3360,7 +3360,7 @@ html.light .spend-module {
   gap: 6px;
   padding: 0 0 13px;
   white-space: nowrap;
-  font-size: 11px;
+  font-size: 13px;
   color: var(--muted-foreground);
   border-bottom: 2px solid transparent;
 }
@@ -3380,17 +3380,13 @@ html.light .spend-module {
 .v2-balance-hero {
   --balance-hero-foreground: var(--primary-foreground);
   color: var(--balance-hero-foreground);
-  background: var(--primary);
+  background: linear-gradient(90deg, #0e2297c4, #10268e55), url(../../assets/steppe.jpg) 72% center/cover #102ba5;
   border-radius: var(--radius-xl);
   padding: 27px 29px 20px;
   position: relative;
   overflow: hidden;
   display: flex;
   flex-direction: column;
-}
-html.dark .v2-balance-hero {
-  --balance-hero-foreground: var(--card-foreground);
-  background: var(--card);
 }
 .v2-hero-top {
   display: flex;
@@ -3421,7 +3417,7 @@ html.dark .v2-balance-hero {
   font-size: clamp(33px, 3.5vw, 49px);
   letter-spacing: -1.9px;
   line-height: 1.2;
-  font-weight: 500;
+  font-weight: 760;
   font-variant-numeric: tabular-nums;
   margin: 26px 0 8px;
   position: relative;
@@ -4282,4 +4278,22 @@ html.dark .v2-balance-hero {
   .balance-calendar-table { border-spacing: 2px; }
   .balance-calendar-day { min-height: 52px; }
   .balance-calendar-amount { font-size: 9px; }
+}
+
+.spend-module .range-tabs { max-width: 100%; flex-wrap: wrap; }
+.spend-module .upcoming-title { font-size: 18px; font-weight: 750; letter-spacing: -.025em; }
+.spend-module .range-tab { font-size: 13px; font-weight: 650; flex: 1; white-space: nowrap; }
+.spend-module .header-stats { display: grid; width: 100%; grid-template-columns: repeat(auto-fit,minmax(min(190px,100%),1fr)); gap: 12px; }
+.spend-module .header-stat { padding: 17px 20px; border-radius: 16px; background: var(--card); border: 1px solid var(--border); text-align: left; }
+.spend-module .header-stat strong { font-family: var(--font); font-weight: 760; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.spend-module .header-stat .muted { font-size: 13px; }
+.spend-module .expense-title { font-weight: 700; }
+.spend-module .expense-amount { font-family: var(--font); font-variant-numeric: tabular-nums; font-weight: 720; }
+.spend-module .expense-list > li + li { border-top: 1px solid var(--border); border-top-left-radius: 0; border-top-right-radius: 0; }
+@media (max-width: 640px) {
+  .spend-module .header-stats { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+  .spend-module .header-stat { padding: 12px; }
+  .spend-module .header-stat strong { font-size: 16px; }
+  .spend-module .header-stat .muted { font-size: 12px; }
+  .spend-module .range-tab { font-size: 12px; padding: 7px 5px; }
 }

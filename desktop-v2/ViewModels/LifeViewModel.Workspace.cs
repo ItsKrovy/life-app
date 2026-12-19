@@ -29,7 +29,7 @@ internal sealed partial class LifeViewModel
 
     public string Appearance
     {
-        get => preferences.Appearance is "Dark" or "Light" ? preferences.Appearance : "System";
+        get => preferences.Appearance is "System" or "Light" ? preferences.Appearance : "Dark";
         set
         {
             if (value is not ("System" or "Light" or "Dark") || value == Appearance) return;

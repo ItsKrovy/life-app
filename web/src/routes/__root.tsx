@@ -11,6 +11,7 @@ import { NotFound } from "@/components/shell/not-found";
 import { Toaster } from "@/components/ui/sonner";
 import { APP_NAME } from "@/lib/brand";
 import { startOfflineRuntime } from "@/lib/offline";
+import lifeMark from "@/assets/life.svg";
 import appCss from "@/styles.css?url";
 
 export const Route = createRootRoute({
@@ -27,7 +28,7 @@ export const Route = createRootRoute({
         content: "One place for daily spending, compound savings.",
       },
       { name: "application-name", content: APP_NAME },
-      { name: "theme-color", content: "#171717" },
+      { name: "theme-color", content: "#101521" },
       { name: "mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       {
@@ -38,7 +39,7 @@ export const Route = createRootRoute({
     ],
     links: [
       { rel: "stylesheet", href: appCss },
-      { rel: "icon", href: "/favicon.ico" },
+      { rel: "icon", type: "image/svg+xml", href: lifeMark },
       { rel: "manifest", href: "/manifest.webmanifest" },
       { rel: "apple-touch-icon", href: "/icons/icon-192.png" },
     ],

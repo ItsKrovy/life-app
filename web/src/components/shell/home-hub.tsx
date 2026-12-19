@@ -1,85 +1,129 @@
+import { useSyncExternalStore } from "react";
 import { Link } from "@tanstack/react-router";
-import { useState, useSyncExternalStore } from "react";
 import { format } from "date-fns";
-import { mn } from "date-fns/locale/mn";
-import { Plus, ArrowUpRight, NotebookPen, Clapperboard } from "lucide-react";
-import { AddExpenseDialog } from "@/modules/spend/components/AddExpenseDialog";
-import { ModuleDataBoundary } from "./module-data-boundary";
+import { ArrowRight, Clapperboard, House, Laptop, Phone, ReceiptText, Zap } from "lucide-react";
+import { DataLoading } from "@/components/ui/data-loading";
 import { FastingWidget } from "@/modules/fasting/widget";
-import { NotesWidget } from "@/modules/notes/widget";
+import { FinanceOverview } from "@/modules/finance/widget";
+import { LoanWidget } from "@/modules/loans/overview";
 import { MoviesWidget } from "@/modules/movies/widget";
-import { FinanceCard } from "@/modules/finance/widget";
+import { NotesWidget } from "@/modules/notes/widget";
+import { SavingsWidget } from "@/modules/savings/widget";
 import { SavingsReminders } from "@/modules/spend/components/SavingsReminders";
-import { Button } from "@/components/ui/button";
+import { formatMoney } from "@/modules/spend/lib/format";
+import { billAmount, daysUntil, upcomingSchedules } from "@/modules/subscriptions/lib/calc";
+import { billOriginalAmount } from "@/modules/subscriptions/lib/discount";
+import { subscriptionsStore } from "@/modules/subscriptions/lib/store";
+import { useEstimates } from "@/modules/subscriptions/lib/use-estimates";
+import type { Category, SubscriptionsData } from "@/modules/subscriptions/lib/types";
+import { ModuleDataBoundary } from "./module-data-boundary";
+import { useLocalDay } from "./use-local-day";
+import "@/assets/overview.css";
+import "./home-hub.css";
 
-// The server cannot know the browser's clock or timezone. Use the same neutral
-// text for SSR and hydration, then subscribe to the browser's local minute.
-const getServerMinute = () => null;
-const getLocalMinute = () => Math.floor(Date.now() / 60_000);
-const subscribeLocalMinute = (listener: () => void) => {
-  const timer = window.setInterval(listener, 30_000);
-  window.addEventListener("focus", listener);
-  window.addEventListener("pageshow", listener);
-  return () => {
-    window.clearInterval(timer);
-    window.removeEventListener("focus", listener);
-    window.removeEventListener("pageshow", listener);
-  };
-};
+const billTiles = {
+  Utilities: [Zap, "sand"],
+  "Internet & phone": [Phone, "purple"],
+  Entertainment: [Clapperboard, "rose"],
+  Software: [Laptop, "sky"],
+  Home: [House, "mint"],
+  Other: [ReceiptText, "sky"],
+} satisfies Record<Category, [typeof Zap, string]>;
 
-function HomeGreeting() {
-  const minute = useSyncExternalStore(
-    subscribeLocalMinute,
-    getLocalMinute,
-    getServerMinute,
-  );
-  const now = minute === null ? null : new Date(minute * 60_000);
-  const hello =
-    now === null
-      ? "Тавтай морил."
-      : now.getHours() < 12
-        ? "Өглөөний мэнд."
-        : now.getHours() < 18
-          ? "Өдрийн мэнд."
-          : "Оройн мэнд.";
+function Bills({ subscriptions, day }: { subscriptions: SubscriptionsData; day: number }) {
+  const today = format(day, "yyyy-MM-dd");
+  const bills = upcomingSchedules(subscriptions, today).slice(0, 4);
   return (
-    <div>
-      <p className="v2-eyebrow">
-        {now ? `${format(now, "M-'р' 'сарын' d, EEEE 'гараг'", { locale: mn })} · ` : ""}ӨДРИЙН ЭХЛЭЛ
-      </p>
-      <h1>{hello}</h1>
-      <p className="home-subtitle">Өнөөдрийн бүртгэл, төлөвлөгөөгөө нэг дороос хараарай.</p>
-    </div>
+    <section className="panel soon">
+      <div className="panel-head">
+        <h2>Удахгүй төлөх</h2>
+        <Link className="more" to="/$module" params={{ module: "subscriptions" }}>
+          Бүгд <ArrowRight size={17} />
+        </Link>
+      </div>
+      <div className="row-list">
+        {bills.map((bill) => {
+          const due = daysUntil(bill.nextDue, today);
+          const amount = billAmount(bill);
+          const [Icon, tone] = billTiles[bill.category] ?? billTiles.Other;
+          return (
+            <Link className="list-row" to="/$module" params={{ module: "subscriptions" }} key={bill.id}>
+              <span className={"tile " + tone}>
+                <Icon size={20} />
+              </span>
+              <span className="row-copy">
+                <b>{bill.name}</b>
+                <small className={due < 0 ? "danger" : undefined}>
+                  {bill.nextDue}
+                  {due < 0 ? " · Хэтэрсэн" : due === 0 ? " · Өнөөдөр" : due === 1 ? " · Маргааш" : ""}
+                </small>
+              </span>
+              <b>
+                {Number.isFinite(amount)
+                  ? formatMoney(amount, "MNT", { precise: true })
+                  : formatMoney(billOriginalAmount(bill), bill.currency, { precise: true })}
+              </b>
+            </Link>
+          );
+        })}
+        {!bills.length && <p className="empty">Хүлээгдэж буй төлбөр алга.</p>}
+      </div>
+    </section>
   );
 }
 
 export function HomeHub() {
-  const [expenseOpen, setExpenseOpen] = useState(false);
+  const day = useLocalDay();
+  const raw = useSyncExternalStore(
+    subscriptionsStore.subscribe,
+    subscriptionsStore.get,
+    subscriptionsStore.getServer,
+  );
+  const { data, isLoading } = useEstimates(raw);
   return (
     <div className="v2-home">
-      <header className="life-page-header">
-        <HomeGreeting />
-        <Button type="button" size="lg" onClick={() => setExpenseOpen(true)}><Plus size={17} />Зарлага нэмэх</Button>
-      </header>
       <SavingsReminders />
-      <div className="v2-section-title">
-        <div>
-          <p className="v2-eyebrow">ӨДРИЙН ТОЙМ</p>
-          <h2>Таны өдрийн төлөв</h2>
+      <section aria-label="Өдрийн тойм" className="life-overview dashboard">
+        <ModuleDataBoundary module="spend" compact>
+          {day !== null && <FinanceOverview day={day} subscriptions={data} />}
+        </ModuleDataBoundary>
+        <div className="home-bills">
+          <ModuleDataBoundary module="subscriptions" compact>
+            {day === null || isLoading ? (
+              <DataLoading label="Төлбөрийн тооцоо…" compact />
+            ) : (
+              <Bills day={day} subscriptions={data} />
+            )}
+          </ModuleDataBoundary>
         </div>
-        <span>Санхүү, цаг хугацаа, хувийн тэмдэглэл.</span>
-      </div>
-      <section className="home-dashboard" aria-label="Өдрийн тойм">
-        <FinanceCard />
-        <article className="home-personal-card"><ModuleDataBoundary module="fasting" compact><FastingWidget /></ModuleDataBoundary><Link to="/$module" params={{ module: "fasting" }} className="home-card-footer">Өдрийн хэмнэл<ArrowUpRight size={15} /></Link></article>
-        {([{ id: "movies", title: "Үзэх жагсаалт", description: "Үзэхээр хадгалсан кино, цуврал", icon: Clapperboard, Widget: MoviesWidget }, { id: "notes", title: "Тэмдэглэл, бодлууд", description: "Тэмдэглэл, хийх ажлын жагсаалт", icon: NotebookPen, Widget: NotesWidget }]).map(({ id, title, description, icon: Icon, Widget }) => <article className="home-personal-card" key={id}>
-          <header><span><Icon size={19} /></span><Link to="/$module" params={{ module: id }} aria-label={`Нээх ${title}`}><ArrowUpRight size={17} /></Link></header>
-          <div><h3>{title}</h3><p className="home-card-description">{description}</p></div>
-          <div className="home-widget-content"><ModuleDataBoundary module={id} compact><Widget /></ModuleDataBoundary></div>
-          <Link to="/$module" params={{ module: id }} className="home-card-footer">{id === "movies" ? "Үзэх жагсаалт руу очих" : "Тэмдэглэлээ нээх"}<ArrowUpRight size={15} /></Link>
-        </article>)}
+        <div className="personal-overview">
+          <ModuleDataBoundary module="notes" compact>
+            <NotesWidget />
+          </ModuleDataBoundary>
+          <ModuleDataBoundary module="fasting" compact>
+            <FastingWidget />
+          </ModuleDataBoundary>
+        </div>
       </section>
-      {expenseOpen && <ModuleDataBoundary module="spend"><AddExpenseDialog open={expenseOpen} onOpenChange={setExpenseOpen} /></ModuleDataBoundary>}
+      <div className="home-extras">
+        {(
+          [
+            ["savings", "Хадгаламж", SavingsWidget],
+            ["loans", "Зээл", LoanWidget],
+            ["movies", "Үзэх жагсаалт", MoviesWidget],
+          ] as const
+        ).map(([id, label, Widget]) => (
+          <section className="life-surface" key={id}>
+            <Link to="/$module" params={{ module: id }}>
+              {label}
+              <ArrowRight size={18} />
+            </Link>
+            <ModuleDataBoundary module={id === "loans" ? "spend" : id} compact>
+              <Widget />
+            </ModuleDataBoundary>
+          </section>
+        ))}
+      </div>
     </div>
   );
 }

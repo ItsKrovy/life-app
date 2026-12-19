@@ -185,7 +185,14 @@ public partial class MainWindow
             items.Insert(0, new(viewModel.ExpenseCaptureLabel, "Зарлага", ["Add expense", "Quick capture"], OpenExpense));
         if (viewModel.RefreshCommand.CanExecute(null))
             items.Add(new("Мэдээлэл шинэчлэх", "Синк", ["Refresh", "Sync", "Retry"], () => viewModel.RefreshCommand.Execute(null)));
-        var palette = new CommandPaletteWindow(items) { Owner = this };
+        IEnumerable<PaletteItem> FindTransactions(string query) => viewModel.Transactions
+            .Where(row => row.MatchesSearch(query)).Take(8)
+            .Select(row => new PaletteItem(row.Title, $"{row.Date}  ·  {row.Amount}", [], () =>
+            {
+                if (viewModel.Transactions.Contains(row))
+                    new TransactionDetailsWindow(row) { Owner = this }.ShowDialog();
+            }));
+        var palette = new CommandPaletteWindow(items, FindTransactions) { Owner = this };
         if (palette.ShowDialog() == true) palette.Chosen?.Invoke();
     }
 
@@ -258,11 +265,7 @@ public partial class MainWindow
             var age = today.DayNumber - day.DayNumber;
             if (age < 0 || age >= window) return false;
         }
-        var text = LedgerSearch.Text.Trim();
-        return text.Length == 0 || row.Title.Contains(text, StringComparison.CurrentCultureIgnoreCase)
-            || row.CategoryLabel.Contains(text, StringComparison.CurrentCultureIgnoreCase)
-            || row.Context.Contains(text, StringComparison.CurrentCultureIgnoreCase)
-            || row.Amount.Contains(text, StringComparison.CurrentCultureIgnoreCase);
+        return row.MatchesSearch(LedgerSearch.Text.Trim());
     }
 
     private void ClearLedgerFilters(object sender, RoutedEventArgs e)

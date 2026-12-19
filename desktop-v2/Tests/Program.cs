@@ -553,6 +553,9 @@ static async Task TestTransactionCategory()
     session.Start(WithCategory("other"));
     Check(row.Description == "" && row.CategoryLabel == "Бусад" && row.Options.Length == 2,
         "Display the repeated label once and supply the configured purchase categories.");
+    Check(row.MatchesSearch("БУСАД") && row.MatchesSearch("nov 24") && row.MatchesSearch("65.42")
+          && !row.MatchesSearch("absent fixture"),
+        "Ledger and command palette use the same category, date and amount search.");
     Check(row.CanLinkBill && !row.ShowLinkBill,
         "A non-bill expense is available when recording a bill payment but has no Connect bill action on its row.");
     row.ChooseCategory("other");

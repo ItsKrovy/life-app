@@ -19,7 +19,7 @@
     <Compile Remove="Core/**/*.cs;Tests/**/*.cs" />
     <None Remove="Life.ico" />
     <Resource Include="Life.ico" />
-    <Resource Include="../shared/steppe.jpg" Link="Artwork/steppe.jpg" />
+    <Resource Include="../web/src/assets/steppe.jpg" Link="Artwork/steppe.jpg" />
     <Using Remove="System.Windows.Forms" />
     <Using Remove="System.Drawing" />
     <ProjectReference Include="Core/Life.Core.csproj" />

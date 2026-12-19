@@ -21,11 +21,14 @@ public partial class CommandPaletteWindow : Window
 {
     private readonly IReadOnlyList<PaletteItem> items;
 
+    private readonly Func<string, IEnumerable<PaletteItem>> findTransactions;
+
     internal Action? Chosen { get; private set; }
 
-    internal CommandPaletteWindow(IReadOnlyList<PaletteItem> items)
+    internal CommandPaletteWindow(IReadOnlyList<PaletteItem> items, Func<string, IEnumerable<PaletteItem>> findTransactions)
     {
         this.items = items;
+        this.findTransactions = findTransactions;
         InitializeComponent();
         RefreshResults();
         Loaded += (_, _) => Query.Focus();
@@ -38,7 +41,8 @@ public partial class CommandPaletteWindow : Window
         if (Results is null || NoResults is null) return;
         var query = Query.Text.Trim();
         Results.ItemsSource = query.Length == 0 ? items : items.Select(item => (Item: item, Rank: item.Rank(query)))
-            .Where(match => match.Rank < int.MaxValue).OrderBy(match => match.Rank).Select(match => match.Item).ToArray();
+            .Where(match => match.Rank < int.MaxValue).OrderBy(match => match.Rank).Select(match => match.Item)
+            .Concat(query.Length >= 2 ? findTransactions(query) : []).ToArray();
         Results.SelectedIndex = Results.HasItems ? 0 : -1;
         NoResults.Visibility = Results.HasItems ? Visibility.Collapsed : Visibility.Visible;
     }

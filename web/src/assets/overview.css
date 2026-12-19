@@ -1,0 +1,82 @@
+/* Shared by the connected overview and the isolated design preview. */
+:where(.life-overview) {
+  --overview-muted: var(--muted);
+  & .panel-head, & .more, & .range, & .chart-total { display:flex; align-items:center }
+  .panel,.balance { border-radius:var(--radius); min-width:0; box-shadow:var(--depth) }
+  .panel { border:1px solid var(--line); background:var(--surface); padding:23px var(--pad); container-type:inline-size }
+  .panel-head { justify-content:space-between; gap:12px; min-height:30px }
+  .panel-head h2 { min-width:0 }
+  .more { color:var(--blue); font-weight:700; gap:6px; font-size:13px; white-space:nowrap; min-height:30px }
+  .more:hover { text-decoration:underline }
+  .edit { width:32px; height:32px; color:var(--overview-muted); border:1px solid var(--line); border-radius:10px }
+  .balance { min-height:246px; color:white; background:#102ba5 url(./steppe.jpg) 72% center/cover no-repeat; padding:30px 32px; display:flex; flex-direction:column; justify-content:center; container-type:inline-size }
+  .balance-label { display:flex; align-items:center; gap:8px; font-weight:600; font-size:15px; color:#f1f5ff }
+  .balance .icon { color:#e6ecff; width:29px; height:29px }
+  .balance .icon:hover { background:#ffffff24 }
+  .balance :focus-visible { outline-color:white }
+  .balance strong { overflow-wrap:anywhere; font-size:clamp(32px,7.3cqw,50px); line-height:1.25; letter-spacing:-.04em; margin-top:8px; font-weight:760; text-shadow:0 2px 10px #1627ae25 }
+  .flows { display:flex; gap:clamp(19px,5cqw,38px); margin-top:auto; padding-top:34px }
+  .flows a { min-width:0; overflow-wrap:anywhere; display:flex; align-items:center; gap:10px; font-size:13px; color:#d6e0ff }
+  .flows a:hover b { text-decoration:underline }
+  .flows b { display:block; font-size:clamp(15px,2.8cqw,18px); color:white; margin-top:3px; letter-spacing:-.01em }
+  .flows i { flex:none; display:grid; place-items:center; width:34px; height:34px; border-radius:50%; background:#7effdd2b; color:#7affde }
+  .flows a+a i { background:#ffbac234; color:#ffb0ac }
+  .budget { display:flex; flex-direction:column; padding-top:20px; padding-bottom:18px }
+  .budget-body,.budget-base { display:flex; align-items:center; justify-content:space-between }
+  .budget-body { flex:1; gap:10px; justify-content:space-evenly; padding:14px 0 17px }
+  .donut { flex:none; position:relative; width:clamp(115px,43cqw,137px); aspect-ratio:1; color:var(--blue) }
+  .donut svg { width:100%; transform:rotate(-90deg); fill:none; stroke-width:11 }
+  .donut div { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; flex-direction:column }
+  .donut strong { font-size:clamp(22px,8cqw,28px); letter-spacing:-.045em; color:var(--ink); line-height:1.25 }
+  .donut small { font-size:11px; margin-top:2px }
+  .legend { display:grid; gap:15px; padding-left:10px }
+  .legend span { color:var(--overview-muted); font-size:13px; display:flex; align-items:center; gap:7px }
+  .legend span:before { content:''; width:8px; height:8px; border-radius:50%; background:var(--blue) }
+  .legend div+div span:before { background:#bdccfb }
+  .legend b { font-size:17px; display:block; margin-top:3px; letter-spacing:-.02em; overflow-wrap:anywhere }
+  .over .donut,.over .legend div+div b,.danger { color:var(--red) }
+  .over .legend span:before { background:var(--red) }
+  .budget-base { border-top:1px solid var(--line); padding-top:14px; color:var(--overview-muted); font-size:13px }
+  .budget-base b { color:var(--ink); font-size:14px }
+  .range { position:relative; gap:8px; border:1px solid var(--line); color:var(--soft); border-radius:10px; font-size:13px; min-height:35px; padding:0 11px; font-weight:630 }
+  .range select { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer }
+  .chart-total { gap:10px; margin:12px 0 16px; flex-wrap:wrap }
+  .chart-total strong,.large { font-size:28px; letter-spacing:-.035em; font-weight:760; overflow-wrap:anywhere }
+  .chart-total span { display:flex; align-items:center; gap:4px; font-size:12px; font-weight:740; padding:3px 7px; border-radius:7px }
+  .fall { background:color-mix(in srgb,var(--green) 9%,transparent); color:var(--green) }
+  .rise { background:color-mix(in srgb,var(--red) 9%,transparent); color:var(--red) }
+  .chart-total small { font-size:12px }
+  .trend { display:flex; flex-direction:column; min-height:342px }
+  .chart { position:relative; flex:1; min-height:182px; margin:0 -5px 0 -7px; min-width:0 }
+  .chart > div { position:absolute!important; inset:0 }
+  .tip { color:white; border-radius:9px; padding:8px 10px; background:#1c294a; font-size:12px; box-shadow:0 3px 10px #12225315 }
+  .recharts-wrapper:focus-visible { outline-offset:0 }
+  .row-list { margin-top:10px }
+  .soon,.recent { padding-bottom:10px }
+  .soon { display:flex; flex-direction:column }
+  .soon .row-list { flex:1; display:flex; flex-direction:column }
+  .list-row { width:100%; display:flex; align-items:center; gap:13px; min-height:67px; flex:1; padding:11px 0; border-bottom:1px solid var(--line); text-align:left; font-size:14px }
+  .list-row:last-child { border-bottom:none }
+  .list-row b { font-weight:720; letter-spacing:-.012em }
+  .list-row:not(:disabled):hover .row-copy b,.note button:last-child:hover { color:var(--blue) }
+  .list-row > b { margin-left:auto; white-space:nowrap; font-size:14px; font-variant-numeric:tabular-nums }
+  .row-copy { min-width:0; flex:1 }
+  .row-copy b,.row-copy small { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+  .row-copy small { margin-top:4px; font-size:12px }
+  .tile { flex:none; display:grid; place-items:center; width:40px; height:40px; border-radius:13px }
+  .purple { color:#8055e6; background:#f1ebff }
+  .sand { color:#ba6a27; background:#fff0db }
+  .mint { color:#089467; background:#e3f8f0 }
+  .sky { color:#336ae8; background:#e8f1ff }
+  .rose { color:#e35767; background:#ffe7ea }
+  .category { color:var(--overview-muted); font-size:13px; width:25%; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+  .entry > b { min-width:26%; text-align:right }
+  .positive { color:var(--green) }
+  .empty { margin:25px auto; display:flex; justify-content:center; align-items:center; gap:7px; color:var(--overview-muted) }
+  .personal-overview { display:flex; flex-direction:column; gap:var(--gap); min-width:0 }
+  .tasks { flex:1; padding-bottom:17px }
+  .fasting-link { display:flex; align-items:center; gap:13px; padding-block:19px }
+  .fasting-link small { display:block; margin-top:3px }
+  .fasting-link > svg { margin-left:auto; color:var(--blue) }
+  .fasting-link:hover { border-color:var(--blue) }
+}

@@ -66,6 +66,7 @@ try {
     assert.equal((await page.request.get(base + path)).status(), 404)
   }
   await expect(balance).toHaveText('4,286,500 ₮')
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   await page.waitForSelector('.recharts-area-curve')
   for (const [width, height] of [
     [320, 720],
@@ -185,6 +186,13 @@ try {
   await page.locator('[name=reading]').fill('1300')
   await button(page, 'Заалт шинэчлэх').click()
   await expect(page.getByText('Сарын хэрэглээ · 170 кВт·ц')).toBeVisible()
+  await nav('Тохиргоо')
+  await button(page, 'Цайвар горим').click()
+  await page.reload()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
+  await nav('Тойм')
+  await page.waitForSelector('.recharts-area-curve')
+  await shot(page, 'light')
   await nav('Тохиргоо')
   await button(page, 'Бараан горим').click()
   await nav('Тойм')

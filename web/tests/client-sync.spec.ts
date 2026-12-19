@@ -7,6 +7,11 @@ import type { SaveContext } from "../src/lib/coordinator-client";
 import { emptyFasting } from "../src/modules/fasting/lib/types";
 import { createDefaultSettings } from "../src/modules/savings/lib/defaults";
 
+// A loopback-only browser reports offline even while the fixture endpoints are available.
+test.beforeEach(async ({ context }) => {
+  await context.addInitScript(() => Object.defineProperty(navigator, "onLine", { get: () => true }));
+});
+
 test("open, reload, resume, and manual retry refresh without polling or echoing remote reads", async ({ context, page }) => {
   await context.addCookies([{ name: "life_session", value: createHash("sha256")
     .update("mnt-session-v1:fixture-password").digest("hex"), url: "http://127.0.0.1:3102", httpOnly: true }]);
@@ -168,7 +173,7 @@ test("a cached 3600 expense survives failed saves and retries with Supabase onli
   await page.goto("/spend/expenses");
   await expect(page.locator(".sync-badge")).toHaveText("Синк алдаатай");
   await expect(page.locator(".sync-badge")).toHaveAttribute("title", /Storage unavailable/);
-  await expect(page.locator(".v2-tools .sync-badge")).toBeVisible();
+  await expect(page.locator(".v2-topbar .sync-badge")).toBeVisible();
   await expect(page.getByText("Recovery fixture", { exact: true })).toBeVisible();
   expect(cloud.expenses).toHaveLength(0);
   expect(attempts.length).toBeGreaterThan(0);

@@ -120,13 +120,13 @@ test("Utilities keeps everyday tools and opens Movie and Fasting separately", as
   await expect(tabs.getByRole("link", { name: "Тэмдэглэл", exact: true })).toHaveAttribute("aria-current", "page");
 
   await page.getByRole("link", { name: "Life-ийн нүүр", exact: true }).click();
-  await page.getByRole("link", { name: "Үзэх жагсаалт руу очих", exact: true }).click();
+  await page.getByRole("main").getByRole("link", { name: "Үзэх жагсаалт", exact: true }).click();
   await expect(page).toHaveURL(/\/movies$/);
   await expect(page.getByRole("heading", { name: "Үзэх жагсаалт", exact: true })).toBeVisible();
   await expect(tabs).toHaveCount(0);
 
   await page.getByRole("link", { name: "Life-ийн нүүр", exact: true }).click();
-  await page.getByRole("link", { name: "Өдрийн хэмнэл", exact: true }).click();
+  await page.getByRole("main").getByRole("link", { name: /^Мацаг/ }).click();
   await expect(page).toHaveURL(/\/fasting$/);
   await expect(page.getByRole("heading", { name: "Мацаг", exact: true })).toBeVisible();
   await expect(tabs).toHaveCount(0);

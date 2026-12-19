@@ -1,6 +1,7 @@
 import { useState, useTransition } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { Layers, Loader2, LockKeyhole } from "lucide-react";
+import lifeMark from "@/assets/life.svg";
+import { Loader2, LockKeyhole } from "lucide-react";
 import { APP_NAME } from "@/lib/brand";
 import { login } from "@/lib/auth.functions";
 import { rememberAuthStatus } from "@/lib/offline";
@@ -45,7 +46,7 @@ export function LoginForm({ from }: { from?: string }) {
 
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center gap-6 bg-background px-5 py-12">
-      <div className="flex items-center gap-2.5 text-sm font-medium"><Layers className="size-4" />амьдрал.</div>
+      <div className="flex items-center gap-2 text-3xl font-extrabold tracking-tight"><img src={lifeMark} alt="" width={38} height={38} />Life</div>
       <Card className="relative w-full max-w-sm [--card-spacing:--spacing(6)]">
         <CardHeader className="justify-items-center gap-3 text-center">
           <div className="mb-1 flex size-10 items-center justify-center rounded-lg border bg-muted">

@@ -19,7 +19,9 @@ try {
     mirrorDependencies(root, project),
     mirrorSource(root, project, ['src', 'index.html', 'tsconfig.json', 'package.json', 'scripts', 'tests']),
     mirrorSource(join(root, '..'), mirror, [
-      'shared/steppe.jpg',
+      'web/src/assets/steppe.jpg',
+      'web/src/assets/life.svg',
+      'web/src/assets/overview.css',
       'security-v2/development/isolation.ts',
       'security-v2/development/realtime-acceptance.ts',
     ]),

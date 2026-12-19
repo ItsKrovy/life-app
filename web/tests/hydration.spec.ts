@@ -43,17 +43,17 @@ test("home hydrates with a different browser clock and updates at local midnight
   // The browser is years ahead of the server, at 23:59:30 in Ulaanbaatar.
   await page.clock.install({ time: new Date("2030-01-01T15:59:30Z") });
   await page.goto("/");
-  const header = page.locator(".v2-home > .life-page-header");
+  const header = page.locator(".v2-topbar");
   await expect(header).toContainText("1-р сарын 1, мягмар гараг");
-  await expect(header.getByRole("heading", { level: 1 })).toHaveText("Оройн мэнд.");
+  await expect(header.getByRole("heading", { level: 1 })).toHaveText("Өдрийн тойм");
   expect(hydrationErrors).toEqual([]);
 
   await page.clock.runFor(60_000);
   await expect(header).toContainText("1-р сарын 2, лхагва гараг");
-  await expect(header.getByRole("heading", { level: 1 })).toHaveText("Өглөөний мэнд.");
+  await expect(header.getByRole("heading", { level: 1 })).toHaveText("Өдрийн тойм");
 
   await page.reload();
   await expect(header).toContainText("1-р сарын 2, лхагва гараг");
-  await expect(header.getByRole("heading", { level: 1 })).toHaveText("Өглөөний мэнд.");
+  await expect(header.getByRole("heading", { level: 1 })).toHaveText("Өдрийн тойм");
   expect(hydrationErrors).toEqual([]);
 });

@@ -128,7 +128,7 @@ export function seed(): Model {
       { id: 'summer', text: 'Хөвсгөлийн зун', done: true },
     ],
     hidden: false,
-    dark: false,
+    dark: true,
     read: false,
     fastStart: null,
     fastHours: 16,

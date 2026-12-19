@@ -277,8 +277,8 @@ test("save the current cycle to the cloud and a future salary plan in the browse
   await page.getByLabel("Гэртээ авчрах орлого (MNT, сонголтгүй)").fill("1600000");
   await page.getByRole("button", { name: "Одоогийн үлдэгдэл хадгалах" }).click();
   const cycle = page.getByRole("dialog");
-  await cycle.getByRole("button", { name: "No", exact: true }).click();
-  await cycle.getByRole("button", { name: "Yes", exact: true }).click();
+  await expect(cycle.getByRole("heading", { name: "Шинэ мөчлөг эхлүүлэх" })).toBeVisible();
+  await cycle.getByRole("button", { name: "Эхлүүлэх", exact: true }).click();
   await page.getByRole("link", { name: "Энэ мөчлөгийн хэмнэлтийг төлөвлө" }).click();
   await expect(page).toHaveURL(/\/ai\/savings$/);
   const current = page.locator('[data-slot="card"]').filter({

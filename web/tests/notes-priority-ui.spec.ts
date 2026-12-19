@@ -80,7 +80,7 @@ test("notes start as compact entries, open into an editor, and stay closed on re
   await expect(page.getByRole("link", { name: "Нээх Ideas", exact: true })).toHaveCount(0);
   await page.getByLabel("тэмдэглэлийн нэр", { exact: true }).fill("Weekend shopping");
   await page.getByLabel("тэмдэглэлийн текст", { exact: true }).fill("Bring reusable bags");
-  await page.getByRole("checkbox", { name: "Mark Milk бүрэн бүтэн", exact: true }).check();
+  await page.getByRole("checkbox", { name: "Марк Milk бүрэн бүтэн", exact: true }).check();
   await page.getByRole("button", { name: "Үзэх жагсаалтын элементийг нэмэх", exact: true }).click();
   await page.getByLabel("Бүтээмж", { exact: true }).fill("Coffee");
   await page.getByLabel("Худалдан авах холбоос (зөвчтэй)").fill("https://shop.example/coffee");
@@ -117,16 +117,16 @@ test("drag priority saves once on drop and survives reload; keyboard order and n
   const handle = page.getByRole("button", { name: "Дахин захиалгалах Ideas", exact: true });
   await handle.focus();
   await page.keyboard.press("Home");
-  await expect(titles(page)).toHaveText(["Ideas", "Work", "Худалдан авалт"]);
+  await expect(titles(page)).toHaveText(["Ideas", "Work", "Shopping"]);
   await expect(handle).toBeFocused();
   await page.keyboard.press("ArrowDown");
-  await expect(titles(page)).toHaveText(["Work", "Ideas", "Худалдан авалт"]);
+  await expect(titles(page)).toHaveText(["Work", "Ideas", "Shopping"]);
   await expect.poll(() => fixture.cloud().notes[1].id).toBe("ideas");
   await page.getByRole("button", { name: "Шинэ тэмдэглэл", exact: true }).click();
   await expect(page.getByLabel("тэмдэглэлийн нэр", { exact: true })).toBeFocused();
   await page.getByLabel("тэмдэглэлийн нэр", { exact: true }).fill("First priority");
   await page.getByRole("link", { name: "тэмдэглэл рүү буцах", exact: true }).click();
-  await expect(titles(page)).toHaveText(["First тэргүүлэх байдал", "Work", "Ideas", "Худалдан авалт"]);
+  await expect(titles(page)).toHaveText(["First priority", "Work", "Ideas", "Shopping"]);
   await page.getByRole("link", { name: "Нээх First priority", exact: true }).click();
   await page.getByRole("button", { name: "Устгах First priority", exact: true }).click();
   await page.getByRole("button", { name: "Санах тэмдэглэл", exact: true }).click();
@@ -134,7 +134,7 @@ test("drag priority saves once on drop and survives reload; keyboard order and n
   await page.getByRole("button", { name: "Устгах First priority", exact: true }).click();
   await page.getByRole("button", { name: "Тэмдэглэл устгах", exact: true }).click();
   await expect(page).toHaveURL(/\/notes$/);
-  await expect(titles(page)).toHaveText(["Work", "Ideas", "Худалдан авалт"]);
+  await expect(titles(page)).toHaveText(["Work", "Ideas", "Shopping"]);
   expect(errors).toEqual([]);
 });
 
@@ -160,12 +160,12 @@ test("buylist priorities sort alphabetically above unfinished rows and checked r
   await expect(page.getByRole("checkbox", { name: "Нэн тэргүүнд Zucchini", exact: true })).not.toBeChecked();
   await page.getByRole("checkbox", { name: "Нэн тэргүүнд Apples", exact: true }).check();
   await expect(names).toHaveText(["Apples", "bread", "Coffee", "Zucchini", "Avocado", "Soap"]);
-  await page.getByRole("checkbox", { name: "Mark bread бүрэн бүтэн", exact: true }).check();
+  await page.getByRole("checkbox", { name: "Марк bread бүрэн бүтэн", exact: true }).check();
   await expect(names).toHaveText(["Apples", "Coffee", "Zucchini", "Avocado", "bread", "Soap"]);
   await expect(page.getByRole("checkbox", { name: "Нэн тэргүүнд bread", exact: true })).toBeChecked();
   await page.getByRole("checkbox", { name: "Нэн тэргүүнд Avocado", exact: true }).uncheck();
   await expect(names).toHaveText(["Apples", "Coffee", "Zucchini", "Avocado", "bread", "Soap"]);
-  await page.getByRole("checkbox", { name: "Mark bread бүрэн бус", exact: true }).uncheck();
+  await page.getByRole("checkbox", { name: "Марк bread бүрэн бус", exact: true }).uncheck();
   await expect(names).toHaveText(["Apples", "bread", "Coffee", "Zucchini", "Avocado", "Soap"]);
   await page.getByRole("checkbox", { name: "Нэн тэргүүнд Apples", exact: true }).uncheck();
   await expect(names).toHaveText(["bread", "Coffee", "Zucchini", "Apples", "Avocado", "Soap"]);
@@ -198,7 +198,7 @@ test("buylist priorities sort alphabetically above unfinished rows and checked r
     ) })),
   });
   await page.getByRole("main").getByRole("button", { name: "Синк дахин хийх", exact: true }).click();
-  await expect(names).toHaveText(["Apples", "Apricots", "bread", "Саналууд", "Zucchini", "Avocado", "Soap"]);
+  await expect(names).toHaveText(["Apples", "Apricots", "bread", "Dates", "Zucchini", "Avocado", "Soap"]);
   await expect(page.getByRole("checkbox", { name: "Нэн тэргүүнд Zucchini", exact: true })).toBeChecked();
   expect(fixture.writes).toHaveLength(beforeReload);
   for (const width of [320, 390, 1280]) {
@@ -216,7 +216,9 @@ test.describe("touch notes", () => {
     const fixture = await notesFixture(context);
     await page.goto("/notes");
     await expect(titles(page)).toHaveCount(3);
-    const from = (await page.getByRole("button", { name: "Дахин захиалгалах Ideas", exact: true }).boundingBox())!;
+    const handle = page.getByRole("button", { name: "Дахин захиалгалах Ideas", exact: true });
+    await handle.evaluate(node => node.scrollIntoView({ block: "center" }));
+    const from = (await handle.boundingBox())!;
     const to = (await page.getByRole("button", { name: "Дахин захиалгалах Shopping", exact: true }).boundingBox())!;
     const session = await context.newCDPSession(page);
     const x = from.x + from.width / 2;
