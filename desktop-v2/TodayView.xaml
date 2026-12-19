@@ -41,28 +41,96 @@
                     </Style>
                 </TextBlock.Style>
             </TextBlock>
-            <UniformGrid Columns="3" Margin="0,0,0,12">
-                <Border Style="{StaticResource WorkspaceCard}" Margin="0,0,10,0" Background="{DynamicResource HighlightBrush}">
-                    <StackPanel TextElement.Foreground="{DynamicResource HighlightTextBrush}">
-                        <TextBlock Text="{Binding BalanceTitle}" TextWrapping="Wrap"/>
-                        <TextBlock Text="{Binding Balance}" Style="{StaticResource Figure}"/>
-                        <TextBlock Text="{Binding BalanceObserved}" FontSize="12" TextWrapping="Wrap" Margin="0,3,0,0"/>
-                    </StackPanel>
+            <Grid Margin="0,0,0,12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="3*"/>
+                    <ColumnDefinition Width="2*"/>
+                </Grid.ColumnDefinitions>
+                <Border CornerRadius="16" Margin="0,0,12,0" Background="#1429AC">
+                    <Border CornerRadius="16">
+                        <Border.Background>
+                            <ImageBrush ImageSource="/Life;component/Artwork/steppe.jpg" Stretch="UniformToFill" AlignmentX="Right"/>
+                        </Border.Background>
+                        <Border CornerRadius="16" Padding="20,16" MinHeight="182">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                    <GradientStop Color="#D2142488" Offset="0"/>
+                                    <GradientStop Color="#98142488" Offset="0.47"/>
+                                    <GradientStop Color="#00142488" Offset="0.85"/>
+                                </LinearGradientBrush>
+                            </Border.Background>
+                            <StackPanel TextElement.Foreground="White" VerticalAlignment="Center">
+                                <WrapPanel>
+                                    <TextBlock Text="{Binding BalanceTitle}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                    <ToggleButton x:Name="MaskBalance" Margin="8,0,0,0" Width="32" Height="32"
+                                                  AutomationProperties.Name="{Binding ToolTip, RelativeSource={RelativeSource Self}}"
+                                                  FontFamily="Segoe MDL2 Assets" Foreground="White" Cursor="Hand">
+                                        <ToggleButton.Style>
+                                            <Style TargetType="ToggleButton">
+                                                <Setter Property="ToolTip" Value="Үлдэгдэл нуух"/>
+                                                <Style.Triggers>
+                                                    <Trigger Property="IsChecked" Value="True">
+                                                        <Setter Property="ToolTip" Value="Үлдэгдэл харуулах"/>
+                                                    </Trigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </ToggleButton.Style>
+                                        <ToggleButton.Template>
+                                            <ControlTemplate TargetType="ToggleButton">
+                                                <Border x:Name="Face" CornerRadius="16" Background="#22FFFFFF">
+                                                    <TextBlock x:Name="Eye" Text="&#xE7B3;" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsChecked" Value="True">
+                                                        <Setter TargetName="Eye" Property="Text" Value="&#xED1A;"/>
+                                                    </Trigger>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="Face" Property="Background" Value="#55FFFFFF"/>
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </ToggleButton.Template>
+                                    </ToggleButton>
+                                </WrapPanel>
+                                <TextBlock x:Name="BalanceFigure" FontSize="32">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource Figure}">
+                                            <Setter Property="Text" Value="{Binding Balance}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsChecked, ElementName=MaskBalance}" Value="True">
+                                                    <Setter Property="Text" Value="••••••"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <TextBlock Text="{Binding BalanceObserved}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                            </StackPanel>
+                        </Border>
+                    </Border>
                 </Border>
-                <Border Style="{StaticResource WorkspaceCard}" Margin="0,0,10,0">
-                    <StackPanel>
-                        <TextBlock Text="Өнөөдрийн зарлага" TextWrapping="Wrap"/>
+                <Border Grid.Column="1" Style="{StaticResource WorkspaceCard}" CornerRadius="16">
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Өнөөдрийн зарлага" Style="{StaticResource WorkspaceMetadata}"/>
                         <TextBlock Text="{Binding TodayTotal}" Style="{StaticResource Figure}"/>
-                    </StackPanel>
-                </Border>
-                <Border Style="{StaticResource WorkspaceCard}">
-                    <StackPanel>
-                        <TextBlock Text="Өнөөдрийн хязгаар" TextWrapping="Wrap"/>
+                        <Separator Margin="0,10"/>
+                        <TextBlock Text="Өнөөдрийн хязгаар" Style="{StaticResource WorkspaceMetadata}"/>
                         <TextBlock Text="{Binding DailySurvival}" Style="{StaticResource Figure}"/>
                         <TextBlock Text="{Binding CycleDaysLeft}" Style="{StaticResource WorkspaceMetadata}" Margin="0,3,0,0"/>
                     </StackPanel>
                 </Border>
-            </UniformGrid>
+            </Grid>
+            <ContentControl Content="{Binding CycleProgress}">
+                <ContentControl.Style>
+                    <Style TargetType="ContentControl" BasedOn="{StaticResource CycleProgressCard}">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsChecked, ElementName=MaskBalance}" Value="True">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </ContentControl.Style>
+            </ContentControl>
             <Border Style="{StaticResource WorkspaceCard}" Margin="0,0,0,12"
                     Visibility="{Binding HasOpenLoans, Converter={StaticResource VisibleWhenTrue}}">
                 <DockPanel>
@@ -81,6 +149,35 @@
                     <ColumnDefinition Width="2*"/>
                 </Grid.ColumnDefinitions>
                 <StackPanel Margin="0,0,10,0">
+                    <Border Style="{StaticResource WorkspaceCard}" Margin="0,0,0,12"
+                            Visibility="{Binding HasLedgerRows, Converter={StaticResource VisibleWhenTrue}}">
+                        <StackPanel>
+                            <WrapPanel Margin="0,0,0,10">
+                                <TextBlock Text="Сүүлийн гүйлгээ" Style="{StaticResource WorkspaceSection}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                <Button Content="Бүх гүйлгээ" Style="{StaticResource WorkspaceButton}"
+                                        Command="{x:Static local:WorkspaceCommands.Navigate}" CommandParameter="{x:Static core:WorkspacePage.Transactions}"/>
+                            </WrapPanel>
+                            <ItemsControl ItemsSource="{Binding RecentTransactions}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource OutlineBrush}" Padding="0,9">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="3*"/>
+                                                    <ColumnDefinition Width="2*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Margin="0,0,8,0">
+                                                    <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}" FontWeight="SemiBold"/>
+                                                    <TextBlock Text="{Binding Date}" Style="{StaticResource WorkspaceMetadata}"/>
+                                                </StackPanel>
+                                                <TextBlock Grid.Column="1" Text="{Binding Amount}" TextWrapping="Wrap" TextAlignment="Right" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
                     <Border Style="{StaticResource WorkspaceCard}" Margin="0,0,0,12">
                         <StackPanel>
                             <DockPanel Margin="0,0,0,10">

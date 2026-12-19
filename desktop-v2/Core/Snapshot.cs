@@ -50,7 +50,10 @@ public sealed record Spend(
     public decimal? DailyAllowance => Survival is { Status: "active", DailySurvival: { } daily }
         ? Math.Max(0, daily) : null;
 }
-public sealed record Survival(string? Status, decimal? Remaining, DateOnly? EndDate = null, decimal? DailySurvival = null, int? DaysLeft = null)
+public sealed record CycleUsage(decimal Spent, decimal Savings, decimal LoanPayments, decimal Bills,
+    decimal Used, decimal Total, int? Percent);
+public sealed record Survival(string? Status, decimal? Remaining, DateOnly? EndDate = null, decimal? DailySurvival = null,
+    int? DaysLeft = null, CycleUsage? Usage = null)
 {
     public DateOnly? BillCycleEnd => Status is "active" or "awaiting_balance" ? EndDate : null;
 }

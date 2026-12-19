@@ -29,12 +29,14 @@ import {
   type Expense,
 } from '../types'
 
-/**
- * Transfers and loan payments stay in history but never use spending limits.
- */
+function isSpendingDebit(e: Expense): boolean {
+  return !isRecoveryIncome(e) && !isSavingsExpense(e) && !isSelfTaxExpense(e) && !isLoanPaymentExpense(e)
+}
+
+/** Transfers and loan payments stay in history but never use spending limits. */
 export function spendingExpenses(expenses: Expense[]): Expense[] {
   return [
-    ...cashExpenses(expenses).filter((e) => !isRefundedExpense(e) && (!e.bet || e.bet.status === 'lost')),
+    ...expenses.filter(e => isSpendingDebit(e) && !isRefundedExpense(e) && (!e.bet || e.bet.status === 'lost')),
     // Keep persisted receipts positive; project income as a credit only in spend math.
     ...expenses.filter(isRecoveryIncome).map((e) => ({ ...e, amount: -Math.abs(e.amount) })),
   ]
@@ -43,9 +45,10 @@ export function spendingExpenses(expenses: Expense[]): Expense[] {
 /** Original cash debits remain until the bank reports the returned money. */
 function cashExpenses(expenses: Expense[]): Expense[] {
   return expenses.flatMap((e) => {
+    // A linked payment retains its original cash debit for reconciliation only.
     const counted = e.financeAllocation?.countedCashAmount
     if (typeof counted === 'number' && Number.isFinite(counted) && counted > 0) return [{ ...e, amount: counted }]
-    return isRecoveryIncome(e) || isSavingsExpense(e) || isSelfTaxExpense(e) || isLoanPaymentExpense(e) ? [] : [e]
+    return isSpendingDebit(e) ? [e] : []
   })
 }
 
@@ -97,6 +100,48 @@ export function cashAfterBankSms(expenses: Expense[], bank: DailyBankBalance, th
 /** Cash that counts against the daily spending limit. Essential bill charges do not. */
 export function limitExpenses(expenses: Expense[]): Expense[] {
   return spendingExpenses(expenses).filter((e) => !isReservedExpense(e))
+}
+
+/**
+ * Cash usage runs from the cycle opening or explicit window reset. An incoming
+ * credit may restart pace tracking, but cannot erase a payment already made.
+ * The reconciled balance already includes inflows, so never add them again.
+ */
+export function cycleUsage(
+  expenses: Expense[], start: Date, through: Date, countSpendAfter: string | undefined,
+  remaining: number, transactions?: BankTransaction[],
+) {
+  const from = format(start, 'yyyy-MM-dd')
+  const end = format(through, 'yyyy-MM-dd')
+  const receipts = new Map<string, BankTransaction>()
+  for (const receipt of transactions ?? []) {
+    if (receipt.direction === 'expense' && receipt.date >= from) receipts.set(receipt.id, receipt)
+  }
+  const rows = expenses.filter(e => {
+    // A savings reservation can be linked to a debit after the window was reset.
+    const posted = e.revenueEntryId && e.smsKey ? receipts.get(e.smsKey) : undefined
+    const date = posted?.date ?? e.date
+    return date >= from && date <= end && (!countSpendAfter || (posted?.occurredAt ?? e.createdAt) > countSpendAfter)
+  })
+  const cents = (amount: number) => Math.round(amount * 100)
+  const spent = Math.max(0, sum(limitExpenses(rows).map(e => cents(e.amount))))
+  let savings = 0
+  let loanPayments = 0
+  let bills = 0
+  for (const row of rows) {
+    const receipt = row.smsKey ? receipts.get(row.smsKey) : undefined
+    const amount = cents(receipt?.amount ?? row.amount)
+    if (isLoanPaymentExpense(row)) loanPayments += amount
+    else if (isReservedExpense(row)) bills += amount
+    // An automatic savings reservation has not moved cash until linked to a debit.
+    else if (isSavingsExpense(row) && (!row.revenueEntryId || row.smsKey)) savings += amount
+  }
+  const used = spent + savings + loanPayments + bills
+  const total = used + Math.max(0, cents(remaining))
+  return {
+    spent: spent / 100, savings: savings / 100, loanPayments: loanPayments / 100, bills: bills / 100,
+    used: used / 100, total: total / 100, percent: total > 0 ? Math.round(100 * used / total) : null,
+  }
 }
 
 /**

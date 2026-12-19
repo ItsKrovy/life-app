@@ -318,6 +318,7 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
+                        <ContentControl Content="{Binding CycleProgress}" Style="{StaticResource CycleProgressCard}"/>
                         <Border Style="{StaticResource Card}" Margin="0,0,0,10"
                                 Visibility="{Binding HasOpenLoans, Converter={StaticResource VisibleWhenTrue}}">
                             <DockPanel>

@@ -238,14 +238,16 @@ fun SpendScreen(
                         )
                         Spacer(Modifier.height(16.dp))
                         if (spend.survival.status == "active") {
-                            BudgetRow(
-                                label = "Одоогийн үлдэгдлийн мөчлөг",
-                                spent = spend.survival.spentThisCycle,
-                                limit = spend.survival.spendable,
-                                currency = currency,
-                                footerLeft = "${Money.format(spend.survival.remaining, currency)} зүүн",
-                                footerRight = "${formatDay(spend.survival.endDate)} хүртэл",
-                            )
+                            spend.survival.usage?.let { usage ->
+                                BudgetRow(
+                                    label = "Ашигласан",
+                                    spent = usage.used,
+                                    limit = usage.total,
+                                    currency = currency,
+                                    footerLeft = "Төсвийн үлдэгдэл ${Money.format(spend.survival.remaining, currency, precise = true)}",
+                                    footerRight = usage.percent?.let { "$it%" },
+                                )
+                            }
                         } else {
                             BudgetRow(
                                 label = "Энэ сар",
@@ -394,8 +396,8 @@ private fun SurvivalBlock(spend: SpendSnapshot, currency: String) {
         if (s.status == "active") {
             Spacer(Modifier.height(16.dp))
             TwoCol {
-                Mini("Үлдсэн төсөв", Money.format(s.remaining, currency), Modifier.weight(1f), if (broke) Tone.Bad else Tone.Default)
-                Mini("Зарцуулсан", Money.format(s.spentThisCycle, currency), Modifier.weight(1f))
+                Mini("Төсвийн үлдэгдэл", Money.format(s.remaining, currency, precise = true), Modifier.weight(1f), if (broke) Tone.Bad else Tone.Default)
+                Mini("Зарцуулсан", Money.format(s.usage?.spent ?: s.spentThisCycle, currency, precise = true), Modifier.weight(1f))
             }
             Spacer(Modifier.height(8.dp))
             TwoCol {
@@ -403,14 +405,17 @@ private fun SurvivalBlock(spend: SpendSnapshot, currency: String) {
                 Mini("Үлдсэн хоног", "${s.daysLeft}", Modifier.weight(1f))
             }
             Spacer(Modifier.height(12.dp))
-            val pot = s.spendable
-            val frac = if (pot > 0) (s.spentThisCycle / pot).toFloat() else 0f
-            ProgressTrack(frac, tone = tone, height = 10.dp)
-            Spacer(Modifier.height(6.dp))
-            Muted(
-                if (pot > 0) "Цувралын төсвийн ${(frac * 100).toInt()}% ашигласан"
-                else "—",
-            )
+            s.usage?.let { usage ->
+                usage.percent?.let { percent ->
+                    val fraction = percent / 100f
+                    ProgressTrack(fraction, modifier = Modifier.progressSemantics(fraction), tone = tone, height = 10.dp)
+                    Spacer(Modifier.height(6.dp))
+                    Muted("Ашигласан ${Money.format(usage.used, currency, precise = true)} / " +
+                        "${Money.format(usage.total, currency, precise = true)} ($percent%)")
+                }
+                val detail = Copy.usageDetails(usage, currency)
+                if (detail.isNotEmpty()) Muted(detail)
+            }
             if (s.saveThisMonth) {
                 Spacer(Modifier.height(6.dp))
                 Muted(

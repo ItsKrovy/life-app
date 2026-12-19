@@ -1,6 +1,7 @@
 ### Hello :smile:
 
 - [Веб](web/README.md)
+- [Вебийн шинэ загвар — зохиомол өгөгдөлтэй локал хувилбар](web-v2/README.md)
 - [Android](mobile/README.md)
 - [Windows — WPF](desktop-v2/README.md)
 - [Windows — Tauri](desktop/README.md)

@@ -100,6 +100,10 @@ test("paying an essential bill preserves cycle and 30-day averages across web, m
   assert.deepEqual(realtime.spend.leftover, after.leftover);
   assert.deepEqual(realtime.spend.pace, after.pace);
   assert.equal(after.survival.remaining, before.survival.remaining);
+  assert.equal(before.survival.usage?.bills, 0);
+  assert.equal(after.survival.usage?.bills, 150000);
+  assert.equal(after.survival.usage?.spent, 400000);
+  assert.equal(after.survival.usage?.used, 550000);
   assert.equal(after.billAdvice?.reservedFund.drawn, bill.amount);
   assert.equal(after.billAdvice?.reservedFund.required, 0);
   assert.equal(after.expenses.length, 2);

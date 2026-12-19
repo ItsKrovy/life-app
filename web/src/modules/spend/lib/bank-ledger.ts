@@ -10,6 +10,11 @@ export function compareBankTransactions(a: BankTransaction, b: BankTransaction):
     (a.sequence ?? 0) - (b.sequence ?? 0) || a.id.localeCompare(b.id)
 }
 
+/** Only explicit proceeds, never an ambiguous credit, lender name or loan repayment. */
+export function isLoanDisbursement(note: string): boolean {
+  return /(?:^|[^\p{L}])(?:loan\s+(?:disbursement|proceeds|disbursed)|зээл(?:ийн)?\s+олголт|зээл\s+олгов|zeel(?:iin)?\s+olgolt)(?:$|[^\p{L}])/iu.test(note)
+}
+
 export function normalizeBankTransactions(raw: unknown): BankTransaction[] {
   if (!Array.isArray(raw)) return []
   const rows = new Map<string, BankTransaction>()

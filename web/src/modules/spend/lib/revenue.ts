@@ -16,7 +16,7 @@ import type {
   SetupMode,
 } from '../types'
 import { DEFAULT_PAYDAY, isRecoveryIncome, isSavingsExpense } from '../types'
-import { bankBalanceOn, compareBankTransactions, type BankHistory } from './bank-ledger'
+import { bankBalanceOn, compareBankTransactions, isLoanDisbursement, type BankHistory } from './bank-ledger'
 import {
   absorbedSpend,
   paydayKeep,
@@ -24,7 +24,7 @@ import {
   resolveSavePercent,
   savingsReserve,
 } from './savings'
-import { cashAfterBankSms, cashSpentInWindow, liveWindowExpenses, totalInRange } from './stats'
+import { cashAfterBankSms, cashSpentInWindow, cycleUsage, liveWindowExpenses, totalInRange } from './stats'
 
 /** Inclusive calendar days from `from` through `to`. 0 if `to` is before `from`. */
 export function daysInclusive(from: Date, to: Date): number {
@@ -208,12 +208,14 @@ export interface SurvivalSnapshot {
    * At least 1 while active.
    */
   daysLeft: number
-  /** Opening amount used for cycle progress, not current cash. */
+  /** Opening amount for pace tracking, including any income reset. */
   balance: number
   /** @deprecated alias of balance */
   revenue: number
-  /** Budget progress counts spending after a recovery credit reset. */
+  /** Spending for pace tracking after an income reset. */
   spentThisCycle: number
+  /** Active cycle cash usage, independent of automatic pace resets. */
+  usage?: ReturnType<typeof cycleUsage>
   /** Signed spending after recovery credits, used to plan later spending. */
   netSpentThisCycle: number
   /** Present only when an SMS supplies the active cash balance. */
@@ -234,7 +236,7 @@ export interface SurvivalSnapshot {
   savePercent: number
   /** Percent of the recorded balance reserved for savings. */
   savingsReserved: number
-  /** Cycle budget for progress, adjusted for reserves and income resets. */
+  /** Legacy planning budget, adjusted for reserves and income resets. */
   spendable: number
   /** Cash to still have on the account at the end date. */
   paydayKeep: number
@@ -341,7 +343,8 @@ function incomeBudgetReset(
 
   let reset: BankTransaction | undefined
   for (const receipt of receipts) {
-    if (receipt.direction === 'income' && Math.round(receipt.balance * 100) > Math.round(opening * 100)) {
+    if (receipt.direction === 'income' && !isLoanDisbursement(receipt.note) &&
+      Math.round(receipt.balance * 100) > Math.round(opening * 100)) {
       reset = receipt
       opening = receipt.balance
     }
@@ -464,6 +467,7 @@ export function survivalSnapshot(
     balance,
     revenue: balance,
     spentThisCycle,
+    usage: cycleUsage(expenses, spendFrom, through, config.countSpendAfter, remaining, bankTransactions),
     netSpentThisCycle,
     bankAdjustments: cash !== undefined && bank
       ? { manual: Math.round((cash - bank.balance) * 100) / 100, bills: billReserve } : undefined,

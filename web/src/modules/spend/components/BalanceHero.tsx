@@ -2,12 +2,13 @@ import { ArrowUpRight, ArrowDownRight, Wallet } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { format, parseISO } from "date-fns";
 import { formatMoney, pluralDays } from "../lib/format";
+import type { SurvivalSnapshot } from "../lib/revenue";
+import { CycleProgress } from "./CycleProgress";
 
 type Props = {
   bankBalance?: { amount: number; observedOn: string };
   remaining: number | null;
-  spent: number;
-  total: number;
+  usage: SurvivalSnapshot["usage"];
   daysLeft: number;
   today: number;
   dailyLimit: number;
@@ -19,8 +20,7 @@ type Props = {
 export function BalanceHero({
   bankBalance,
   remaining,
-  spent,
-  total,
+  usage,
   daysLeft,
   today,
   dailyLimit,
@@ -29,8 +29,6 @@ export function BalanceHero({
   forecast,
   cashDeficit = 0,
 }: Props) {
-  const used =
-    total > 0 ? Math.min(100, Math.max(0, (spent / total) * 100)) : 0;
   const cashShort = forecast && cashDeficit > 0;
   const over = cashShort || (dailyLimit > 0 && today > dailyLimit);
   const limitFrom = forecast ? "Өдрийн хязгаараас" : "Өнөөдрийн хязгаараас";
@@ -75,19 +73,7 @@ export function BalanceHero({
           </p>
         )}
         {remaining !== null && (
-          <div className="v2-balance-progress">
-            <div>
-              <span>{formatMoney(spent, currency)} -г үрсэн</span>
-              {total > 0 && (
-                <span>Төсвийн {Math.round(used)}%-ийг ашигласан</span>
-              )}
-            </div>
-            {total > 0 && (
-              <div className="v2-progress-track" aria-hidden="true">
-                <div style={{ width: `${used}%` }} />
-              </div>
-            )}
-          </div>
+          <CycleProgress usage={usage} remaining={remaining} currency={currency} />
         )}
         <div className="v2-hero-bottom">
           <Link

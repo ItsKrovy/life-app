@@ -3437,24 +3437,28 @@ html.dark .v2-balance-hero {
   position: relative;
   z-index: 1;
 }
-.v2-balance-progress > div:first-child {
+.v2-progress-details {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  font-size: 9px;
-  color: color-mix(in oklch, var(--balance-hero-foreground) 72%, transparent);
-  margin-bottom: 9px;
-  gap: 12px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in oklch, var(--balance-hero-foreground, currentColor) 85%, transparent);
+  gap: 4px 12px;
+}
+.v2-balance-progress > * + * {
+  margin-top: 9px;
 }
 .v2-progress-track {
   height: 5px;
   border-radius: 9px;
-  background: color-mix(in oklch, var(--balance-hero-foreground) 15%, transparent);
+  background: color-mix(in oklch, var(--balance-hero-foreground, currentColor) 15%, transparent);
   overflow: hidden;
 }
 .v2-progress-track > div {
   height: 100%;
   border-radius: 9px;
-  background: var(--balance-hero-foreground);
+  background: var(--balance-hero-foreground, currentColor);
 }
 .v2-hero-bottom {
   display: flex;

@@ -97,18 +97,15 @@ object Copy {
         }
         "no_setup" -> "Вэб хувилбарт дансны үлдэгдэл, төсөв дуусах огноогоо оруулаарай. Эсвэл өдрийн төсвөө шууд тогтоож болно."
         "daily_only" -> "Зөвхөн өдрийн төсөв тохируулсан байна."
-        else -> if (s.remaining <= 0) {
-            "Нийт зарцуулсан дүн: ${Money.format(s.spentThisCycle, currency)}" +
-                (if (s.saveThisMonth) " · Хуримтлуулахаар төлөвлөсөн мөнгийг хассан төсөв: " else " · Нийт төсөв: ") +
-                Money.format(s.spendable, currency) +
-                (s.endDate?.let { " · Дуусах огноо: ${formatDay(it)}" } ?: "") + "."
-        } else {
-            (if (s.saveThisMonth) "Хуримтлуулахаар төлөвлөсөн мөнгийг хассан төсөв: " else "Нийт төсөв: ") +
-                "${Money.format(s.spendable, currency)} · Үлдэгдэл: ${Money.format(s.remaining, currency)}" +
-                " · ${s.daysLeft} хоног үлдсэн" +
-                (s.endDate?.let { " (${formatDay(it)})" } ?: "")
-        }
+        else -> "${s.daysLeft} хоног үлдсэн" + (s.endDate?.let { " · ${formatDay(it)} хүртэл" } ?: "")
     }
+
+    fun usageDetails(usage: CycleUsage, currency: String): String = buildList {
+        fun money(value: Double) = Money.format(value, currency, precise = true)
+        if (usage.loanPayments > 0) add("Зээлийн төлөлт ${money(usage.loanPayments)}")
+        if (usage.savings > 0) add("Хуримтлал ${money(usage.savings)}")
+        if (usage.bills > 0) add("Төлбөр ${money(usage.bills)}")
+    }.joinToString(" · ")
 
     fun loanTitle(advice: LoanAdvice): String {
         val name = advice.note.trim().ifEmpty { "Зээлийн төлбөр" }

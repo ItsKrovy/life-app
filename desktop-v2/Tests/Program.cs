@@ -109,6 +109,22 @@ static void TestSpendBalance()
         "Without a bank receipt the active manual cycle supplies the balance.");
     Check((spend with { Survival = spend.Survival! with { Status = "awaiting_balance" } }).DailyAllowance is null,
         "A closed window cannot offer a stale daily allowance.");
+    var cycle = JsonSerializer.Deserialize<Survival>("""
+        { "status": "active", "remaining": 26500, "spentThisCycle": 0, "spendable": 460000,
+          "usage": { "spent": 190000, "savings": 100000, "loanPayments": 143500, "bills": 0,
+                     "used": 433500, "total": 460000, "percent": 94 } }
+        """, LifeJson.Options)!;
+    static string Format(decimal? value) => FormattableString.Invariant($"{value:0.##}");
+    var row = CycleProgressRow.Create(cycle, Format)!;
+    Check(row.Percent == 94 && row.Summary.Contains("433500") && row.Summary.Contains("460000") &&
+          row.Summary.Contains("26500") && row.Detail.Contains("Зарцуулсан 190000") &&
+          row.Detail.Contains("Хуримтлал 100000") && row.Detail.Contains("Зээлийн төлөлт 143500") &&
+          !row.Detail.Contains("Төлбөр"),
+        "Both dashboards show the server's cash usage and separate transfers from everyday spending.");
+    Check(CycleProgressRow.Create(spend.Survival, Format) is null &&
+          CycleProgressRow.Create(cycle with { Status = "awaiting_balance" }, Format) is null &&
+          CycleProgressRow.Create(cycle with { Usage = cycle.Usage! with { Percent = null } }, Format) is null,
+        "Older snapshots, inactive cycles and empty budgets cannot show a stale percentage.");
 }
 
 static void TestBillCycle()

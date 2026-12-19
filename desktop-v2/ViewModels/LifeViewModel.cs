@@ -529,6 +529,7 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
         session?.Dispose();
         Transactions = [];
         OnChanged(nameof(Transactions));
+        OnChanged(nameof(RecentTransactions));
         OnChanged(nameof(HasLedgerRows));
         Editor?.Dispose();
         remote?.Dispose();
@@ -632,6 +633,7 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
         session = null;
         Transactions = [];
         OnChanged(nameof(Transactions));
+        OnChanged(nameof(RecentTransactions));
         OnChanged(nameof(HasLedgerRows));
         remote?.Dispose();
         remote = null;
@@ -743,7 +745,8 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
                      nameof(LastSync), nameof(LiveStatus), nameof(Spending), nameof(Recent), nameof(SavingsAccounts), nameof(HasSavings),
                      nameof(Loans), nameof(LoanMetrics), nameof(LoanHeadline), nameof(CanManageLoans), nameof(HasOpenLoans),
                      nameof(LoanBudget), nameof(TotalLoanBalance),
-                     nameof(BalanceObserved), nameof(TodayTotal), nameof(DailySurvival), nameof(CycleDaysLeft), nameof(NextBills), nameof(RecentActivity),
+                     nameof(BalanceObserved), nameof(TodayTotal), nameof(DailySurvival), nameof(CycleDaysLeft), nameof(CycleProgress),
+                     nameof(NextBills), nameof(RecentActivity),
                      nameof(ExpenseCaptureStatus), nameof(ExpenseCaptureLabel), nameof(CanOpenExpenseCapture), nameof(LedgerCacheNotice),
                      nameof(BillSections), nameof(BillCycleSummary), nameof(CanAddBill), nameof(Balance), nameof(BalanceTitle), nameof(SavingsBalance), nameof(SavingsDailyInterest),
                      nameof(SavingsMonthlyInterest), nameof(BillsNotice), nameof(ExpenseEmpty), nameof(TransactionEmpty),
@@ -798,6 +801,7 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
         if (Transactions.SequenceEqual(next)) return;
         Transactions = next.ToArray();
         OnChanged(nameof(Transactions));
+        OnChanged(nameof(RecentTransactions));
         OnChanged(nameof(HasLedgerRows));
     }
 

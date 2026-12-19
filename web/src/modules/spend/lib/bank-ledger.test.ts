@@ -29,6 +29,79 @@ function receive(data: AppData, direction: 'credited' | 'debited', date: string,
   return applySms(data, message(direction, date, amount, balance, note), at(date))
 }
 
+test('usage includes posted savings and loan payments once without increasing everyday spending', () => {
+  const reset = receive(active(), 'credited', '2026-10-27', 360_000, 460_000).data
+  const purchase = receive(reset, 'debited', '2026-10-28', 190_000, 270_000, 'SHOP').data
+  const loan = receive(purchase, 'debited', '2026-10-29', 143_500, 126_500, 'MONPAPOS').data
+  const saved = receive(loan, 'debited', '2026-10-30', 100_000, 26_500, 'Savings').data
+  const now = at('2026-10-30')
+  const before = structuredClone(saved)
+  const plan = survivalWithBillHold(saved, now)
+  assert.equal(survivalWithBillHold(purchase, now).usage?.percent, 41)
+  assert.equal(plan.budgetReset?.balance, 460_000)
+  assert.equal(plan.baselineDaily, survivalWithBillHold(purchase, now).baselineDaily)
+  assert.equal(plan.spentThisCycle, 190_000)
+  assert.equal(plan.remaining, 26_500)
+  assert.deepEqual(plan.usage, { spent: 190_000, savings: 100_000, loanPayments: 143_500, bills: 0,
+    used: 433_500, total: 460_000, percent: 94 })
+  const full = buildMobileSnapshot({ spend: saved, now })
+  assert.equal(full.spend.balanceComparison.currentBalance, 26_500)
+  assert.equal(full.spend.monthTotal, 190_000)
+  assert.equal(full.spend.monthlyCap, 460_000)
+  assert.deepEqual(full.spend.survival.usage, plan.usage)
+  assert.equal('usage' in buildRealtimePayload(full).spend.survival, false)
+  assert.deepEqual(saved, before)
+  const restarted = resetSpendWindow(saved, { paydayKeep: 0, now })
+  assert.equal(survivalWithBillHold(restarted, now).usage?.used, 0)
+  assert.equal(survivalWithBillHold(saved, at('2026-11-22')).usage, undefined)
+})
+
+test('repayment followed by borrowing or an ordinary credit keeps usage and counts incoming cash once', () => {
+  const loan = receive(active(), 'debited', '2026-10-27', 60_000, 40_000, 'MONPAPOS').data
+  for (const note of ['Loan disbursement', 'Зээлийн олголт', 'TRANSFER']) {
+    const credit = receive(loan, 'credited', '2026-10-28', 80_000, 120_000, note).data
+    const plan = survivalWithBillHold(credit, at('2026-10-28'))
+    assert.deepEqual(plan.usage, { spent: 0, savings: 0, loanPayments: 60_000, bills: 0,
+      used: 60_000, total: 180_000, percent: 33 })
+    assert.equal(plan.remaining, 120_000)
+    assert.equal(plan.budgetReset !== undefined, note === 'TRANSFER')
+    assert.equal(credit.loans.length, 0)
+  }
+  const longCycle = { ...loan, revenue: { ...loan.revenue, endDate: '2026-11-30' } }
+  const proceeds = receive(longCycle, 'credited', '2026-11-22', 3_000_000, 3_040_000, 'Loan proceeds')
+  assert.equal(proceeds.startedCycle, undefined)
+  assert.equal(proceeds.data.archives.length, 0)
+  assert.equal(survivalWithBillHold(proceeds.data, at('2026-11-22')).usage?.loanPayments, 60_000)
+})
+
+test('a reservation is not a transfer, and a later matching receipt counts only once', () => {
+  const cycle = applyNewBalance(createDefaultAppData(), { amount: 100_000, endDate: '2026-11-21',
+    saveThisMonth: true, now: at('2026-10-22') })
+  assert.equal(survivalWithBillHold(cycle, at('2026-10-22')).usage?.savings, 0)
+  const linked = receive(cycle, 'debited', '2026-10-23', 10_000, 90_000, 'Savings').data
+  assert.equal(linked.expenses.length, 1)
+  assert.equal(survivalWithBillHold(linked, at('2026-10-23')).usage?.savings, 10_000)
+  const laterWindow = { ...linked, revenue: { ...linked.revenue, spendFrom: '2026-10-23',
+    countSpendAfter: '2026-10-23T06:00:00.000Z' } }
+  assert.equal(survivalWithBillHold(laterWindow, at('2026-10-23')).usage?.savings, 10_000)
+  assert.equal(survivalWithBillHold(linked, at('2026-10-22')).usage?.savings, 0)
+})
+
+test('usage handles an empty budget, a deficit and soft resets without inventing transactions', () => {
+  const now = at('2026-10-27')
+  const data = active()
+  data.revenue.paydayKeep = 100_000
+  assert.equal(survivalWithBillHold(data, now).usage?.percent, null)
+  const purchase = addExpense(data, { amount: 1200, category: 'food', note: '', date: '2026-10-27' }, now).data
+  const plan = survivalWithBillHold(purchase, now)
+  assert.equal(plan.remaining, -1200)
+  assert.equal(plan.usage?.percent, 100)
+  assert.equal(plan.usage?.used, 1200)
+  const start = resetSpendWindow(purchase, { paydayKeep: 0, now })
+  const later = addExpense(start, { amount: 100, category: 'food', note: '', date: '2026-10-27' }, at('2026-10-27', '13')).data
+  assert.equal(survivalWithBillHold(later, now).usage?.spent, 100)
+})
+
 test('an existing higher SMS balance funds all six days immediately, without saving or replaying the receipt', () => {
   const now = at('2026-11-16')
   const data = receive(active(), 'debited', '2026-11-16', 8_000, 180_001.50, 'SHOP').data

@@ -158,6 +158,8 @@ test('income joins its receipt once and never becomes a spending notification on
   assert.equal(mobile.spend.monthTotal, 100_000)
   assert.equal(mobile.spend.survival.spentThisCycle, 100_000)
   assert.equal(mobile.spend.survival.remaining, 900_000)
+  assert.equal(mobile.spend.survival.usage?.total, 1_000_000)
+  assert.equal(mobile.spend.survival.usage?.percent, 10)
   assert.equal(mobile.spend.transactions.filter(isRecoveryIncome).length, 1)
   assert.equal(mobile.spend.expenses.some(isRecoveryIncome), false)
   assert.equal(isRecoveryIncome(mobile.spend.latestExpense!), false)

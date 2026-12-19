@@ -7,6 +7,7 @@ import { formatMoney, pluralDays } from "../lib/format";
 import { type SurvivalSnapshot } from "../lib/revenue";
 import { Collapsible } from "./Collapsible";
 import { DailyDefaultForm, RevenueForm } from "./RevenueForm";
+import { CycleProgress } from "./CycleProgress";
 import { StatChip } from "./StatGrid";
 
 interface SurvivalCardProps {
@@ -231,7 +232,7 @@ function ActiveSurvivalCard({
   currency: string;
   onResetWindow?: () => void;
 }) {
-  const pot = survival.spendable;
+  const spent = survival.usage?.spent ?? survival.spentThisCycle;
   const broke = survival.remaining <= 0;
   const tight =
     !broke && survival.dailySurvival < survival.baselineDaily * 0.75;
@@ -258,7 +259,7 @@ function ActiveSurvivalCard({
           />
           <StatChip
             label="Зарцуулсан"
-            value={formatMoney(survival.spentThisCycle, currency)}
+            value={formatMoney(spent, currency)}
           />
           <StatChip
             label={
@@ -288,32 +289,7 @@ function ActiveSurvivalCard({
               : `Ядаж ${formatMoney(Math.max(0, survival.dailySurvival), currency)}/өдөр амьд үлдэх`}
           </h3>
           <p className="muted">
-            {broke ? (
-              <>
-                Та зарцуулсан{" "}
-                {formatMoney(survival.spentThisCycle, currency)} нь{" "}
-                {formatMoney(pot, currency)}
-                {survival.saveThisMonth || survival.paydayKeep > 0
-                  ? " зарцуулах боломжтой"
-                  : ""}
-                {survival.endDate && (
-                  <> — дуусах огноо {format(survival.endDate, "M-'р' 'сарын' d")}</>
-                )}
-                .
-              </>
-            ) : (
-              <>
-                {formatMoney(survival.remaining, currency)} зүүн талд{" "}
-                {formatMoney(pot, currency)}
-                {survival.saveThisMonth || survival.paydayKeep > 0
-                  ? " зарцуулах боломжтой"
-                  : ""} ·{" "}
-                {pluralDays(survival.daysLeft)} хүртэл{" "}
-                {survival.endDate
-                  ? format(survival.endDate, "M-'р' 'сарын' d")
-                  : "эцсийн өдөр"}
-              </>
-            )}
+            Төсвийн үлдэгдэл {formatMoney(survival.remaining, currency)} · {pluralDays(survival.daysLeft)} үлдсэн
           </p>
         </div>
       </div>
@@ -326,8 +302,8 @@ function ActiveSurvivalCard({
           </strong>
         </div>
         <div>
-          <span className="muted">Энэ цонхыг зарцуулсан</span>
-          <strong>{formatMoney(survival.spentThisCycle, currency)}</strong>
+          <span className="muted">Зарцуулсан</span>
+          <strong>{formatMoney(spent, currency)}</strong>
         </div>
         <div>
           <span className="muted">Үндсэн түвшин (түвшинээр хуваагдсан)</span>
@@ -354,23 +330,8 @@ function ActiveSurvivalCard({
         </p>
       )}
 
-      <div className="progress-track survival-track">
-        <div
-          className={clsx("progress-fill", `tone-${tone}`)}
-          style={{
-            width: `${Math.min(
-              100,
-              pot > 0 ? (survival.spentThisCycle / pot) * 100 : 0,
-            )}%`,
-          }}
-        />
-      </div>
+      <CycleProgress usage={survival.usage} remaining={survival.remaining} currency={currency} />
       <div className="budget-meta">
-        <span>
-          {pot > 0
-            ? `${((survival.spentThisCycle / pot) * 100).toFixed(0)}% · Нийт ${survival.saveThisMonth || survival.paydayKeep > 0 ? "зарцуулах боломжтой " : ""}ашигласан тэнцвэр`
-            : "—"}
-        </span>
         {survival.cycleStart && (
           <span>
             Зарлага тооцож эхэлсэн огноо {format(survival.cycleStart, "M-'р' 'сарын' d")}

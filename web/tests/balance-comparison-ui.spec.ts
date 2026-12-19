@@ -111,6 +111,7 @@ test('bank balance syncs without a write and deleting spending preserves the rec
   await expect(daily).toBeFocused()
   await expect(daily.getByRole('tooltip')).toContainText('Банкны SMS · ₮25,843.35 · Цалин хүртэл нөөцлөх −₮51,431')
   await expect(hero.locator('.v2-progress-track > div')).toHaveAttribute('style', /width: 100%/)
+  await expect(hero).toContainText('Төсвийн үлдэгдэл -₮25,587.65')
   await expect(card).not.toContainText('25,843.35')
   const slider = page.locator('.foresee-slider').getByRole('slider')
   await slider.press('ArrowRight')

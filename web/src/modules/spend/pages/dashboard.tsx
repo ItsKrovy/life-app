@@ -399,8 +399,7 @@ export function DashboardPage() {
       <BalanceHero
         bankBalance={bankBalance}
         remaining={survival.status === "active" ? displayRemaining : null}
-        spent={survival.spentThisCycle}
-        total={survival.spendable}
+        usage={survival.usage}
         daysLeft={displayDaysLeft}
         today={isForeseeMode ? displayAverage : todayTotal}
         dailyLimit={isForeseeMode ? dailyPlan : dailyLimit}

@@ -247,9 +247,9 @@ test("Recover in the three-dot menu offsets all spending with the full income, p
     name: "Хамгийн сүүлд мэдээлсэн банкны үлдэгдэл",
   });
   await expect(hero.locator(".v2-balance-value")).toHaveText("₮1,100,000");
-  await expect(hero.getByText("₮0 -г үрсэн", { exact: true })).toBeVisible();
+  await expect(hero.getByText("Зарцуулсан ₮100,000", { exact: true })).toBeVisible();
   await expect(
-    hero.getByText("Төсвийн 0%-ийг ашигласан", { exact: true }),
+    hero.getByText("Төсвийн 8%-ийг ашигласан", { exact: true }),
   ).toBeVisible();
   await expect(
     page
@@ -274,10 +274,10 @@ test("Recover in the three-dot menu offsets all spending with the full income, p
     await refreshDocuments(["spend/data.json"]);
   });
   await expect(
-    hero.getByText("₮55,000 -г үрсэн", { exact: true }),
+    hero.getByText("Зарцуулсан ₮155,000", { exact: true }),
   ).toBeVisible();
   await expect(
-    hero.getByText("Төсвийн 5%-ийг ашигласан", { exact: true }),
+    hero.getByText("Төсвийн 13%-ийг ашигласан", { exact: true }),
   ).toBeVisible();
   await expect(hero.locator(".v2-balance-value")).toHaveText("₮1,045,000");
   const daily = page.locator(".overview-metric").filter({ hasText: "Өнөөдрийн хязгаар" });
@@ -285,6 +285,57 @@ test("Recover in the three-dot menu offsets all spending with the full income, p
   await daily.hover();
   await expect(daily.getByRole("tooltip")).toContainText("Банкны SMS · ₮1,045,000 ÷ 18 хоног");
   await expect(page.getByText("Үлдсэн тэнцвэр", { exact: true })).toHaveCount(0);
+  const savedAt = new Date("2026-10-30T06:01:00Z");
+  const transfer = applySms(
+    cloud,
+    "110*****02 has been debited with 1,037,500.00. Date: 2026-10-30. Remarks: Savings Balance: 7,500.00,",
+    savedAt,
+  );
+  cloud = { ...transfer.data, updatedAt: savedAt.toISOString() };
+  await page.clock.setSystemTime(savedAt);
+  await page.evaluate(async () => {
+    const path = "/src/lib/sync-registry.ts";
+    const { refreshDocuments } = await import(path);
+    await refreshDocuments(["spend/data.json"]);
+  });
+  await expect(hero.locator(".v2-balance-value")).toHaveText("₮7,500");
+  await expect(hero).toContainText("Зарцуулсан ₮155,000");
+  await expect(hero).toContainText("Төсвийн 99%-ийг ашигласан");
+  await expect(hero).toContainText("Ашигласан ₮1,192,500 / ₮1,200,000");
+  await expect(hero).toContainText("Хуримтлал ₮1,037,500");
+  await expect(hero).toContainText("Төсвийн үлдэгдэл ₮7,500");
+  await expect(hero.locator(".v2-progress-track > div")).toHaveAttribute("style", /width: 99%/);
+
+  const paidAt = new Date("2026-10-30T07:01:00Z");
+  const paid = applySms(
+    cloud,
+    "110*****02 has been debited with 5,000.00. Date: 2026-10-30. Remarks: MONPAPOS Balance: 2,500.00,",
+    paidAt,
+  );
+  const borrowedAt = new Date("2026-10-30T08:01:00Z");
+  const borrowed = applySms(
+    paid.data,
+    "110*****02 has been credited with 1,500,000.00. Date: 2026-10-30. Remarks: Loan proceeds Balance: 1,502,500.00,",
+    borrowedAt,
+  );
+  cloud = { ...borrowed.data, updatedAt: borrowedAt.toISOString() };
+  await page.clock.setSystemTime(borrowedAt);
+  await page.evaluate(async () => {
+    const path = "/src/lib/sync-registry.ts";
+    const { refreshDocuments } = await import(path);
+    await refreshDocuments(["spend/data.json"]);
+  });
+  await expect(hero.getByRole("progressbar", { name: "Төсвийн ашиглалт" })).toHaveAttribute("aria-valuenow", "44");
+  await expect(hero).toContainText("Зарцуулсан ₮155,000");
+  await expect(hero).toContainText("Зээлийн төлөлт ₮5,000");
+  await expect(hero).toContainText("Хуримтлал ₮1,037,500");
+  await expect(hero).toContainText("Ашигласан ₮1,197,500 / ₮2,700,000");
+  await expect(hero).toContainText("Төсвийн үлдэгдэл ₮1,502,500");
+  for (const width of [320, 390, 1280]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await hero.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  }
+  await page.clock.runFor(1500);
   expect(writes).toHaveLength(savedWrites);
   expect(errors).toEqual([]);
 });

@@ -187,6 +187,17 @@ data class Pace(
 )
 
 @Serializable
+data class CycleUsage(
+    val spent: Double,
+    val savings: Double,
+    val loanPayments: Double,
+    val bills: Double,
+    val used: Double,
+    val total: Double,
+    val percent: Int? = null,
+)
+
+@Serializable
 data class Survival(
     val status: String = "no_setup",
     val payday: Int = 0,
@@ -209,6 +220,8 @@ data class Survival(
     val savePercent: Double = 0.0,
     val savingsReserved: Double = 0.0,
     val spendable: Double = 0.0,
+    // Full snapshots only. The older spending plan cannot reconstruct transfers.
+    val usage: CycleUsage? = null,
 )
 
 @Serializable

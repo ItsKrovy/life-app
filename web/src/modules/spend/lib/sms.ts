@@ -16,7 +16,7 @@ import {
   type Expense,
 } from "../types";
 import { belongsToCycle, latestRevenue, nextSalaryCreditAfter, resolveEndDate, survivalSnapshot } from "./revenue";
-import { compareBankTransactions, refreshDailyBalances, validBankDate } from "./bank-ledger";
+import { compareBankTransactions, isLoanDisbursement, refreshDailyBalances, validBankDate } from "./bank-ledger";
 import type { BankTransaction } from "../types";
 import { categoryForSmsRemarks } from "./categories";
 
@@ -379,7 +379,7 @@ function applyBankCreditSms(
   // The original balance date survives resets of the live spending window.
   const currentCycle = latestRevenue(data.revenue);
   if (
-    parsed.amount < MIN_CYCLE_CREDIT || amount <= 0 ||
+    isLoanDisbursement(parsed.remarks) || parsed.amount < MIN_CYCLE_CREDIT || amount <= 0 ||
     day < CYCLE_CREDIT_FIRST_DAY || day > CYCLE_CREDIT_LAST_DAY ||
     (currentCycle && currentCycle.receivedOn >= windowStart)
   ) {

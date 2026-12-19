@@ -76,6 +76,7 @@ function serializeSurvival(survival: SurvivalSnapshot) {
     balance: survival.balance,
     revenue: survival.revenue,
     spentThisCycle: survival.spentThisCycle,
+    usage: survival.usage,
     remaining: survival.remaining,
     dailySurvival: survival.dailySurvival,
     baselineDaily: survival.baselineDaily,
@@ -514,6 +515,8 @@ export function buildRealtimePayload(
     PUSHER_MAX_ADDED,
   ).map(compactExpense);
   const s = snapshot.spend;
+  // Only the authenticated snapshot needs the cycle's transfer breakdown.
+  const { usage: _, ...survival } = s.survival;
   const latest = s.latestExpense ? compactExpense(s.latestExpense) : null;
   const savings = snapshot.savings;
   return {
@@ -542,7 +545,7 @@ export function buildRealtimePayload(
       leftover: s.leftover,
       pace: s.pace,
       missingAmounts: s.missingAmounts,
-      survival: s.survival,
+      survival,
       budget: s.budget,
       settings: s.settings,
       // Only the labels needed for this notification; remark rules stay in storage.

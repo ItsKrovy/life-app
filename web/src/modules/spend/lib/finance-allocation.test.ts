@@ -8,6 +8,7 @@ import { createDefaultAppData, type Expense } from "../types";
 import { applyNewBalance } from "./archive";
 import { finishFinanceDeposit, handleFinanceAllocation } from "./finance-allocation.server";
 import { loanRemaining, summarizeLoans } from "./loans";
+import { thisMonthTotal } from "./stats";
 import { survivalSnapshot } from "./revenue";
 import { SPEND_BLOB_PATH, spendDataFromDocument } from "./spend-blob";
 
@@ -142,4 +143,12 @@ test("finance allocation preserves bank amounts and cash across retries, repayme
   assert.equal((await send({ ...raced, operationId: crypto.randomUUID() })).status, 200);
   assert.equal(planner().balance, 510);
   assert.equal(planner().depositHistory[0].sourceId, racedExpense.id);
+  const final = spend();
+  const plan = survivalSnapshot(final.revenue, final.expenses, now, final);
+  assert.equal(plan.spentThisCycle, 0);
+  assert.equal(thisMonthTotal(final.expenses, now), 0);
+  assert.equal(plan.usage?.savings, 110.75);
+  assert.equal(plan.usage?.loanPayments, 50.73);
+  assert.equal(plan.usage?.used, 161.48);
+  assert.equal(remaining(), balance);
 });
