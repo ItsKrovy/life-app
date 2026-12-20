@@ -18,6 +18,8 @@ if (unexpected.length || (mode !== undefined &&
 const pusher = pusherFile ? await readTestPusherApp(pusherFile) : null;
 if (pusher && pusher.appId === productionAppId) throw new Error("The realtime app must be distinct from production");
 if (!/^[a-z0-9-]{1,30}$/u.test(name)) throw new Error("Use a short synthetic pilot name");
+if (name.startsWith("sealed-") && (pusher || !/^sealed-[a-z0-9-]{8,23}$/u.test(name)))
+  throw new Error("Use a fresh sealed- name without external services");
 const lab = fileURLToPath(new URL("..", import.meta.url));
 const repo = join(lab, "..");
 const state = join(lab, ".staging", pusher ? "realtime-https-pilots" : "isolated-https-pilots", name);
@@ -60,7 +62,7 @@ try {
   await Promise.all([
     mirrorSource(repo, run, ["web/src", "web/public", "web/vite.config.ts", "web/tsconfig.json", "web/package.json",
       "security-v2/authority", "security-v2/staging/schema.sql", "security-v2/staging/style.css", "security-v2/staging/profile.ts",
-      "security-v2/production", "security-v2/development", "security-v2/vault.ts", "security-v2/vault-approval.ts",
+      "security-v2/production", "security-v2/development", "security-v2/vault.ts", "security-v2/shadow.ts", "security-v2/shadow-store.ts", "security-v2/shadow-paths.json", "security-v2/empty-spend.json", "security-v2/vault-approval.ts",
       "security-v2/pake-client.ts", "security-v2/owner.ts", "security-v2/package.json"]),
     ...["web", "security-v2"].map(project => mirrorDependencies(join(repo, project), join(run, project))),
   ]);

@@ -50,12 +50,13 @@ export function normalizeDailyBalances(raw: unknown): DailyBankBalance[] {
 
 /** Run on writes only. Repair carried days after delayed SMS delivery, in one pass. */
 export function refreshDailyBalances(
-  transactions: BankTransaction[], previous: DailyBankBalance[], recordedAt: string, extraDate?: string,
+  transactions: BankTransaction[], previous: DailyBankBalance[], recordedAt: string, extraDate?: string | readonly string[],
 ): DailyBankBalance[] {
   const ordered = [...transactions].sort(compareBankTransactions)
   const existing = new Map(previous.map(row => [row.id, row]))
   const dates = new Set([...existing.keys(), ...ordered.map(row => row.date)])
-  if (extraDate) dates.add(extraDate)
+  if (typeof extraDate === 'string') dates.add(extraDate)
+  else for (const date of extraDate ?? []) dates.add(date)
   let index = 0
   let latest: BankTransaction | undefined
   const rows: DailyBankBalance[] = []
@@ -75,7 +76,7 @@ export function refreshDailyBalances(
 }
 
 /** Morning cron records yesterday, excluding any SMS from this morning. Retry is a no-op. */
-export function recordDailyBankBalance(data: AppData, date: string, instant: Date): AppData {
+export function recordDailyBankBalance(data: AppData, date: string | readonly string[], instant: Date): AppData {
   const previous = data.dailyBalances ?? []
   const dailyBalances = refreshDailyBalances(data.bankTransactions ?? [], previous, instant.toISOString(), date)
   if (dailyBalances.length === previous.length && dailyBalances.every((row, i) => row === previous[i])) return data

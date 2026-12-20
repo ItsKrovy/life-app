@@ -1,5 +1,7 @@
 # Security V2 acceptance and production cutover
 
+For the separate financial vault rollout, see the [owner-initiated transfer and recovery instructions](security-v2-shadow.md#owner-initiated-transfer). The authentication rollback described below predates vault creation. Once a vault exists, retain issuer support for vault credential rewrapping. Once a private head exists, an older Web deployment can expose stale ordinary records and split writes between stores.
+
 ## Historical acceptance evidence
 
 The table records the cutover candidate. See the [Web README](../web/README.md) for the current feature inventory.

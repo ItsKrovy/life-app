@@ -1,3 +1,4 @@
+using System.Net.Http;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
@@ -24,6 +25,7 @@ internal sealed class SecuritySession : IDisposable
 
     private SecuritySession(Uri issuer, Uri hub)
     {
+        if (EncryptedOnly && issuer == hub) throw new InvalidOperationException("Distinct HTTPS origins required.");
         this.issuer = issuer;
         client = new(issuer, management: false);
         this.hub = hub;
@@ -38,6 +40,8 @@ internal sealed class SecuritySession : IDisposable
         return string.IsNullOrEmpty(issuer) && string.IsNullOrEmpty(hub) ? null : new(Origin(issuer), Origin(hub));
     }
 
+    internal static bool EncryptedOnly { get; } = string.Equals(BuildSetting("SecurityV2EncryptedOnly"), "true", StringComparison.OrdinalIgnoreCase);
+    internal static bool SupportsVault => IsolatedPilot || EncryptedOnly;
     internal static bool IsolatedPilot { get; } = BuildSetting("SecurityV2Isolated") == "true";
 
     private static string? BuildSetting(string name) => typeof(SecuritySession).Assembly
@@ -55,10 +59,55 @@ internal sealed class SecuritySession : IDisposable
 
     internal async Task<bool> UnlockVault(string password, string secret, string? recovery, CancellationToken cancellation)
     {
-        if (!IsolatedPilot) throw new InvalidOperationException();
+        if (!SupportsVault) throw new InvalidOperationException();
         var bearer = await Access(cancellation);
         return await Vault.Unlock(token => Request("vault", null, bearer, token), password, secret, recovery,
             () => bearer == access ? validity - Stopwatch.GetElapsedTime(checkedAt) : TimeSpan.Zero, cancellation);
+    }
+
+    internal async Task<RealtimeConfig?> EncryptedState(CancellationToken token)
+    {
+        if (!EncryptedOnly) throw new InvalidOperationException();
+        using var http = new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false })
+            { MaxResponseContentBufferSize = 4096, Timeout = TimeSpan.FromSeconds(15) };
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(hub, "/api/security-v2/vault-state"));
+        request.Headers.Authorization = new("Bearer", await Access(token));
+        using var response = await http.SendAsync(request, token);
+        response.EnsureSuccessStatusCode();
+        using var document = JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync(token));
+        var root = document.RootElement;
+        if (!root.TryGetProperty("privateOnly", out var mode) || mode.ValueKind != JsonValueKind.True)
+            throw new InvalidDataException();
+        if (!root.TryGetProperty("realtime", out var metadata)) throw new InvalidDataException();
+        var config = metadata.Deserialize<RealtimeConfig>(LifeJson.Options);
+        if (config is not null && config.Channel != "presence-life-documents") throw new InvalidDataException();
+        return config;
+    }
+
+    internal event Action? ShadowChanged;
+    internal void RefreshShadow()
+    {
+        if (SupportsVault && Vault.Unlocked) ShadowChanged?.Invoke();
+    }
+
+    internal sealed record ShadowResult(int Revision, bool IsPrivate, bool HasPending, ShadowSpend.View? Spend,
+        int Count, long? Latest, bool Importing);
+    internal async Task<ShadowResult> VerifyShadow(CancellationToken token, bool refreshOnly, ShadowSpend.Edit? edit = null)
+    {
+        if (!SupportsVault || (IsolatedPilot && hub.AbsoluteUri != "https://localhost:8791/") || !Vault.Unlocked ||
+            access is not { } bearer || AccessExpired) throw new InvalidOperationException();
+        using var http = new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false })
+        {
+            BaseAddress = new Uri(hub, "/api/security-v2/"), MaxResponseContentBufferSize = 6 * 1024 * 1024,
+            Timeout = TimeSpan.FromSeconds(15)
+        };
+        var directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "Life", IsolatedPilot ? "WindowsSecurityPilot" : "Windows", EncryptedOnly ? "encrypted-v1" : "shadow-v1");
+        var sync = new ShadowSync(Vault, http, bearer, directory, EncryptedOnly);
+        var revision = await sync.Run(token, refreshOnly, edit);
+        // A separate inbox outage must not make a verified purchase look unsaved.
+        var (count, latest) = edit is null ? await sync.ReadReceipts(token) : (0, (long?)null);
+        return new(revision, sync.IsPrivate, sync.HasPending, sync.Spend, count, latest, sync.Importing);
     }
 
     internal Uri Portal => new(hub, "/api/security-v2/portal#add-windows");

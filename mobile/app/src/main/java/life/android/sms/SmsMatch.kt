@@ -17,6 +17,17 @@ object SmsMatch {
         RegexOption.IGNORE_CASE,
     )
 
+    fun electricityReply(text: String): String? {
+        val prefix = electricityReceipt.find(text.trim())?.value ?: return null
+        val amount = Regex("""uldegdel:\s*([\d,.]+)""", RegexOption.IGNORE_CASE).find(prefix)?.groupValues?.get(1)
+        if (amount != null) {
+            if (!amount.matches(Regex("""(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?"""))) return null
+            val minor = amount.replace(",", "").toBigDecimal().movePointRight(2)
+            if (minor > 9_007_199_254_740_991L.toBigDecimal()) return null
+        }
+        return prefix
+    }
+
     fun isRelayMessage(body: String): Boolean = looksLikeBank(body) || electricityReceipt.containsMatchIn(body.trim())
 
     fun looksLikeBank(body: String): Boolean {

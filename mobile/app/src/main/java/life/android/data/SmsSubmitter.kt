@@ -53,6 +53,7 @@ class SmsSubmitter(
     enum class CredentialStatus { Unchecked, Checking, Valid, Rejected, Unavailable, Unsupported }
 
     fun checkCredential(baseUrl: String, secret: String): CredentialStatus {
+        if (life.android.BuildConfig.SECURITY_V2_ENCRYPTED_ONLY) return CredentialStatus.Unsupported
         return try {
             val request = Request.Builder().url("$baseUrl/api")
                 .header("x-sms-secret", secret).head().build()
@@ -86,6 +87,27 @@ class SmsSubmitter(
     fun relayAsDevice(baseUrl: String, access: String, payload: SmsPayload): Result =
         post(baseUrl, "/api/kotlin?module=sms-relay", access, payload, mobile = true)
 
+    internal fun relayProtected(access: String, record: life.android.security.ShadowDocument): Result {
+        check(life.android.BuildConfig.SECURITY_V2_VAULT_ENABLED &&
+            record.kind == "sms" && record.recordId == "inbox")
+        val request = Request.Builder()
+            .url(life.android.BuildConfig.SECURITY_V2_HUB + "/api/security-v2/shadow-sms")
+            .withDeviceAuthorization(access)
+            .post(kotlinx.serialization.json.Json.encodeToString(record).toRequestBody(JSON)).build()
+        return try {
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return Result.Rejected(response.code, "Шифрлэсэн SMS хүлээн авсангүй.")
+                val source = response.body.source()
+                check(!source.request(1025))
+                val receipt = kotlinx.serialization.json.Json.decodeFromString<Map<String, String>>(source.readUtf8())
+                check(receipt["operationId"] == record.operationId && receipt["digest"] == record.digest())
+                Result.Accepted(false, null)
+            }
+        } catch (_: Exception) {
+            Result.Network("Шифрлэсэн SMS-ийн хариуг шалгаж чадсангүй.")
+        }
+    }
+
     private fun post(
         baseUrl: String,
         path: String,
@@ -93,6 +115,9 @@ class SmsSubmitter(
         payload: SmsPayload,
         mobile: Boolean,
     ): Result {
+        // A legacy job or a balance refresh must never serialize a raw payload.
+        if (life.android.BuildConfig.SECURITY_V2_ENCRYPTED_ONLY)
+            return Result.Rejected(403, "Зөвхөн шифрлэсэн SMS илгээнэ.")
         val url = baseUrl.trim().trimEnd('/') + path
         val body = try {
             LifeJson.encodeToString(SmsPayload.serializer(), payload)

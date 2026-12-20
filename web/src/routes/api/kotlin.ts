@@ -6,6 +6,7 @@ import { handleMoviesMobile } from "@/modules/movies/lib/service.server";
 import { handleDesktopMobile } from "@/modules/desktop/lib/service.server";
 import { createFileRoute } from "@tanstack/react-router";
 import { coordinatorEnabled, documentsConfigured } from "@/lib/coordinator-client";
+import { syntheticEnvironment } from "@/lib/synthetic-environment.server";
 import { authPilotEnabled, authorizeDevice } from "@/lib/auth-v2.server";
 import { loadDocument } from "@/lib/db/storage";
 import { ELECTRICITY_DATA_PATH } from "@/lib/storage-protocol";
@@ -195,6 +196,8 @@ export const Route = createFileRoute("/api/kotlin")({
         if (!documentsConfigured()) {
           return json({ error: "Database not configured" }, 503);
         }
+        const pilot = syntheticEnvironment();
+        if (pilot?.realtime || pilot?.privateOnly) return json({ error: "environment_mismatch" }, 403);
         let body: IncomingSms;
         try {
           body = (await request.json()) as IncomingSms;

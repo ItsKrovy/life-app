@@ -1,3 +1,5 @@
+import { rehearseShadows } from "./shadow-store.fixture.ts";
+import postgres from "postgres";
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -35,9 +37,10 @@ test("isolated Postgres fixture rejects plaintext and reused IVs, and a verified
   assert.ok(address && typeof address !== "string");
   await new Promise<void>((resolve, reject) => tcp.close(error => error ? reject(error) : resolve()));
   const directory = await mkdtemp(join(tmpdir(), "life-security-fictional-"));
+  const passwordDb = randomBytes(24).toString("hex");
   const pg = new EmbeddedPostgres({
     databaseDir: join(directory, "db"), port: address.port, persistent: false,
-    password: randomBytes(24).toString("hex"), onLog() {}, onError() {},
+    password: passwordDb, onLog() {}, onError() {},
   });
   let source: Database | undefined;
   let restored: Database | undefined;
@@ -90,6 +93,11 @@ test("isolated Postgres fixture rejects plaintext and reused IVs, and a verified
     const fresh = await deriveAccountKeys(password, secret, Uint8Array.from(Buffer.from(recovered.wraps[0].salt, "hex")));
     const key = await unwrapVaultKey(fresh.unlock, wrapContext, recovered.wraps[0].envelope);
     assert.equal(decodeBalance(await open(key, balanceContext, recovered.balances[0].envelope)), balance);
+    const connect = (database: string) => postgres({ host: "127.0.0.1", port: address.port,
+      database, user: "postgres", password: passwordDb });
+    const primary = connect("fictional_source"), replica = connect("fictional_restore");
+    try { await rehearseShadows(primary, replica); }
+    finally { await Promise.all([primary.end(), replica.end()]); }
   } finally {
     await Promise.allSettled([source?.end(), restored?.end()]);
     if (started) await pg.stop();

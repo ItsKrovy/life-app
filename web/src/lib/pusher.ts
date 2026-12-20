@@ -1,5 +1,6 @@
 import Pusher from "pusher";
 import { withRealtimeRecipients } from "./auth-v2.server";
+import { encryptedOnly } from "./encrypted-mode.server";
 import { syntheticEnvironment } from "./synthetic-environment.server";
 import { DOCUMENT_PATHS } from "./storage-protocol";
 
@@ -112,4 +113,20 @@ export async function triggerPusher(
   }
   await pusher.trigger(channel, event, payload);
   return true;
+}
+
+// This path is deliberately absent from DOCUMENT_PATHS. The legacy document
+// APIs must never gain write access to the encrypted history.
+export async function publishShadowChange(operationId: string) {
+  if ((!syntheticEnvironment()?.realtime && !encryptedOnly()) || documentChannel() !== PRIVATE_DOCUMENT_CHANNEL ||
+      !/^[A-Za-z0-9_-]{16,100}$/u.test(operationId)) return false;
+  const pusher = getClient();
+  if (!pusher) return false;
+  return withRealtimeRecipients(async principals => {
+    for (let start = 0; start < principals.length; start += 100) {
+      await pusher.trigger(principals.slice(start, start + 100).map(realtimeDeviceChannel), "document-changed", {
+        pathname: "vault/shadow.json", operationId,
+      });
+    }
+  });
 }

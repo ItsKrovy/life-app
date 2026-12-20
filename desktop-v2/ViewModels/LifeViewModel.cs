@@ -455,9 +455,12 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
         finally { Connecting = false; }
     }
 
-    public bool VaultPilot => security is not null && SecuritySession.IsolatedPilot;
-    internal SecuritySession? VaultSession => VaultPilot && IsConnected ? security : null;
-    internal Guid? LocalDevice => connection?.Scope;
+    private Guid? encryptedDevice;
+    private CancellationTokenSource? encryptedSocket;
+    public bool VaultAvailable => security is not null && SecuritySession.SupportsVault;
+    public bool CanOpenVault => VaultAvailable && (IsConnected || encryptedDevice.HasValue);
+    internal SecuritySession? VaultSession => CanOpenVault ? security : null;
+    internal Guid? LocalDevice => encryptedDevice ?? connection?.Scope;
     public string DeviceIdentity => LocalDevice is { } id
         ? $"Энэ компьютер  ·  Windows  ·  {IssuerDevice.ShortId(id)}"
         : "Бүртгэлтэй төхөөрөмжүүдээ харах, хандах эрхийг нь цуцлах";
@@ -495,7 +498,24 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
         ConnectionMessage = restoring ? "Хадгалсан сессийг сэргээж байна…" : "Бүртгэлийг баталгаажуулж байна…";
         try
         {
+            if (SecuritySession.EncryptedOnly) CloseEncrypted();
             var next = await connect(lifetime.Token);
+            if (SecuritySession.EncryptedOnly)
+            {
+                var config = await security.EncryptedState(lifetime.Token);
+                if (disposed) return false;
+                retrySecurity = false;
+                encryptedDevice = next.Scope;
+                OnChanged(nameof(CanOpenVault));
+                OnChanged(nameof(DeviceIdentity));
+                ConnectionMessage = "Холбогдлоо. Санхүүгийн бүртгэлээ харахын тулд «Түлхүүрийн сан» хэсгийг нээнэ үү.";
+                if (config?.Channel == "presence-life-documents" && config.SocketUri() is { } socket)
+                {
+                    encryptedSocket = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+                    _ = WatchEncrypted(next, socket, config.Channel, encryptedSocket.Token);
+                }
+                return true;
+            }
             retrySecurity = true;
             var snapshot = await api.SnapshotAsync(next, lifetime.Token);
             if (disposed) return false;
@@ -507,7 +527,7 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
         catch (OperationCanceledException) when (disposed) { return false; }
         catch (Exception error) when (IsStorageError(error) || error is LifeApiException or HttpRequestException
             or OperationCanceledException or CryptographicException or FormatException or InvalidDataException
-            or DllNotFoundException or EntryPointNotFoundException)
+            or DllNotFoundException or EntryPointNotFoundException or System.Text.Json.JsonException)
         {
             // Sign-in can persist the grant before device enrollment or snapshot confirmation fails.
             if (session is null)
@@ -559,6 +579,7 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
         OnChanged(nameof(Editor));
         session.DocumentChanged += pathname =>
         {
+            if (pathname == "vault/shadow.json") security?.RefreshShadow();
             if (editorRequested && pathname == "status/data.json")
                 Editor?.Refresh();
             if (pathname == "desktop/data.json")
@@ -566,6 +587,7 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
         };
         session.Subscribed += () =>
         {
+            security?.RefreshShadow();
             if (editorRequested)
                 Editor?.Refresh();
             remote?.Refresh();
@@ -629,8 +651,39 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
         finally { Connecting = false; }
     }
 
+    // No legacy SyncSession, snapshot, cache, editor or remote-control worker
+    // is started for an encrypted connection.
+    private async Task WatchEncrypted(LifeConnection owner, Uri socket, string channel, CancellationToken token)
+    {
+        var operations = new IdHistory(1000);
+        try
+        {
+            await pusher.RunAsync(socket, channel,
+                (requested, id, deadline) => api.AuthorizeRealtimeAsync(owner, requested, id, deadline),
+                message =>
+                {
+                    if (token.IsCancellationRequested) return;
+                    if (message.State == RealtimeState.Subscribed ||
+                        message.Document is { Pathname: "vault/shadow.json" } change && operations.Add(change.OperationId))
+                        security?.RefreshShadow();
+                }, token);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+    }
+
+    private void CloseEncrypted()
+    {
+        encryptedSocket?.Cancel();
+        encryptedSocket?.Dispose();
+        encryptedSocket = null;
+        encryptedDevice = null;
+        OnChanged(nameof(CanOpenVault));
+        OnChanged(nameof(DeviceIdentity));
+    }
+
     private void CloseConnection()
     {
+        CloseEncrypted();
         session?.Dispose();
         session = null;
         Transactions = [];
@@ -747,7 +800,7 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
         RefreshClock(DateTimeOffset.UtcNow);
         UpdateTransactions();
         UpdateSteamGames(DateTimeOffset.UtcNow);
-        foreach (var name in new[] { nameof(IsConnected), nameof(DeviceIdentity), nameof(SyncStatus), nameof(SyncError), nameof(CacheError), nameof(CalendarDate),
+        foreach (var name in new[] { nameof(IsConnected), nameof(CanOpenVault), nameof(DeviceIdentity), nameof(SyncStatus), nameof(SyncError), nameof(CacheError), nameof(CalendarDate),
                      nameof(LastSync), nameof(LiveStatus), nameof(Spending), nameof(Recent), nameof(SavingsAccounts), nameof(HasSavings),
                      nameof(Loans), nameof(LoanMetrics), nameof(LoanHeadline), nameof(CanManageLoans), nameof(HasOpenLoans),
                      nameof(LoanBudget), nameof(TotalLoanBalance),
@@ -1025,6 +1078,7 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
     {
         disposed = true;
         lifetime.Cancel();
+        CloseEncrypted();
         session?.Dispose();
         Editor?.Dispose();
         remote?.Dispose();

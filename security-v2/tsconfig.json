@@ -5,6 +5,7 @@
     "allowImportingTsExtensions": true,
     "erasableSyntaxOnly": true,
     "strict": true,
+    "resolveJsonModule": true,
     "lib": ["ES2024", "DOM"],
     "types": ["node"]
   },

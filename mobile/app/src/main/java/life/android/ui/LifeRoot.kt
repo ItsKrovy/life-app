@@ -1,5 +1,7 @@
 package life.android.ui
 
+import androidx.compose.foundation.layout.safeDrawingPadding
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -80,6 +82,12 @@ fun LifeRoot(vm: LifeViewModel) {
     val dark by vm.darkTheme.collectAsStateWithLifecycle()
     LifeTheme(darkTheme = dark) {
         val state by vm.state.collectAsStateWithLifecycle()
+        if (life.android.BuildConfig.SECURITY_V2_ENCRYPTED_ONLY) {
+            androidx.compose.material3.Surface(Modifier.fillMaxSize().safeDrawingPadding()) {
+                SettingsScreen(vm, state, dark)
+            }
+            return@LifeTheme
+        }
         val toast by vm.toast.collectAsStateWithLifecycle()
         val refreshing by vm.refreshing.collectAsStateWithLifecycle()
         val tab by vm.tab.collectAsStateWithLifecycle()

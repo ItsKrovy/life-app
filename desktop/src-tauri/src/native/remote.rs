@@ -118,6 +118,9 @@ pub async fn save_remote_settings(
     name: String,
 ) -> Result<(), String> {
     windows::require_settings(&window)?;
+    if super::security::encrypted_only() {
+        return Err("Шифрлэсэн горимд алсаас унтраах боломжгүй.".into());
+    }
     // Stop local work before waiting for any network/configuration lock.
     if !enabled {
         let mut remote = state.remote.lock().unwrap();

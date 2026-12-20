@@ -1,6 +1,8 @@
 # Life App Security V2
 
-The [staging and owner enrollment guide](security-v2-staging.md) covers the subsequent staging authentication implementation. The [acceptance and cutover record](security-v2-cutover.md) tracks backup verification, the production-side pilot and the remaining gates. The audit and lab results below record the initial architecture phase. See the [current isolated vault and recovery protocol](security-v2-review.md#phase-1-vault-pilot) and the [encryption roadmap](../plan.md) for subsequent work.
+The [staging and owner enrollment guide](security-v2-staging.md) covers the subsequent staging authentication implementation. The [acceptance and cutover record](security-v2-cutover.md) tracks backup verification, the production-side pilot and the remaining gates. The audit and lab results below record the initial architecture phase. See the [current isolated vault and recovery protocol](security-v2-review.md#phase-1-vault-pilot), the [encrypted document rehearsal](security-v2-shadow.md) and the [encryption roadmap](../plan.md) for subsequent work.
+
+The [encrypted workspace implementation and acceptance guide](security-v2-shadow.md) describes the optional application profile and local fixtures. The design and historical inventory below predate this work. The deployed financial path remains readable to the backend.
 
 ## Scope and current authority
 

@@ -1,3 +1,6 @@
+import { appendSms, authorizeSmsDevice, checkVaultStore, deliverShadows, parseSmsShadow, vaultSchema } from "../shadow-store.ts";
+import { openShadow, sealShadow, shadowDigest } from "../shadow.ts";
+import { rehearseRestore } from "./restore.fixture.ts";
 import assert from "node:assert/strict";
 import { execFile, execFileSync } from "node:child_process";
 import { createHash, generateKeyPairSync, randomBytes, randomUUID, sign } from "node:crypto";
@@ -57,7 +60,11 @@ test("HTTPS issuer protects enrollment, device grants, refresh families, recover
     const disabled = new AuthAuthority(sql, server.createSetup(), randomBytes(32), undefined, "production");
     assert.equal((await disabled.status()).vaultEnabled, undefined);
     await assert.rejects(disabled.readVault("web", code()), { status: 404 });
-    const auth = new AuthAuthority(sql, server.createSetup(), randomBytes(32), { audience, proof: google }, "production", true);
+    const setup = server.createSetup(), stateKey = randomBytes(32);
+    const auth = new AuthAuthority(sql, setup, stateKey, { audience, proof: google }, "production", true);
+    const encrypted = new AuthAuthority(sql, setup, stateKey, { audience, proof: google }, "production", false, true);
+    assert.equal((await encrypted.status()).encryptedOnly, true);
+    await assert.rejects(encrypted.issueSmsMachine(code(), "fixture"), { status: 404 });
     const assets = await portalAssets();
     const key = join(scratch, "key.pem"), cert = join(scratch, "cert.pem");
     execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
@@ -253,6 +260,45 @@ test("HTTPS issuer protects enrollment, device grants, refresh families, recover
       ...await begin("windows"), deviceGrant: await approve("windows"),
     }), 200);
     const windows = await windowsLogin();
+    const permitsSms = (access: string) => authorizeSmsDevice(origin, "Bearer " + access, async (url, init) => {
+      assert.equal(url, origin + "/api/android/me");
+      assert.equal(init.redirect, "error");
+      const response = await context.request.get(url, { headers: init.headers as Record<string, string>, maxRedirects: 0 });
+      return { ok: response.ok(), json: () => response.json() };
+    });
+    assert.equal(await permitsSms(windows.access), false);
+    assert.equal(await permitsSms(code()), false);
+    assert.equal(await permitsSms(android.access), true);
+    await sql.unsafe("CREATE DATABASE life_vault_fixture");
+    const data = postgres({ host: "127.0.0.1", port: address.port, database: "life_vault_fixture", user: "postgres", password: passwordDb });
+    const smsKey = new Uint8Array(randomBytes(32));
+    try {
+      await data.unsafe(vaultSchema(authority));
+      await checkVaultStore(data, authority);
+      await assert.rejects(checkVaultStore(data, randomUUID()));
+      await assert.rejects(checkVaultStore(sql, authority));
+      const sms = { message: "TDB: Tanii 000 dansand 1,234.01 MNT orlogo hiigdej bolomjit uldegdel 3,215.04 bolloo. 01.02.26.",
+        timestamp: "2026-01-02T00:00:00Z", date: "2026-01-02", credited: true, amountMinor: 123401, balanceMinor: 321504 };
+      const account = randomUUID(), operationId = randomUUID();
+      const scope = { kind: "sms", recordId: "inbox", keyEpoch: 1 } as const;
+      const bytes = new TextEncoder().encode(JSON.stringify(sms));
+      const entry = await sealShadow(smsKey, account, { ...scope, operationId, revision: 1, previous: null }, bytes);
+      assert.throws(() => parseSmsShadow(sms));
+      assert.throws(() => parseSmsShadow({ ...entry, ...sms }));
+      const receipt = { operationId, digest: await shadowDigest(entry) };
+      for (let attempt = 0; attempt < 2; attempt++) assert.deepEqual(await appendSms(data, entry, true), receipt);
+      const rows = await data`select * from life_shadow_sms_v1`;
+      assert.equal(rows.length, 1);
+      assert.doesNotMatch(JSON.stringify(rows), /TDB:|3,215|balanceMinor/);
+      assert.deepEqual(await openShadow(smsKey, account, scope, rows[0].envelope), bytes);
+      await deliverShadows(data, async () => false, 1);
+      const delivered: string[] = [];
+      await deliverShadows(data, async id => { delivered.push(id); return true; }, 1);
+      assert.deepEqual(delivered, [operationId]);
+      await deliverShadows(data, async () => assert.fail("Already delivered"), 1);
+      await data.unsafe("CREATE TABLE documents (pathname text)");
+      await assert.rejects(checkVaultStore(data, authority));
+    } finally { smsKey.fill(0); await data.end(); }
     const windowsPrincipal = (await expect(native("windows", "me", undefined, windows.access), 200)).device;
     const phone = deviceKey("android");
     const pc = deviceKey("windows");
@@ -269,6 +315,7 @@ test("HTTPS issuer protects enrollment, device grants, refresh families, recover
       assert.equal((await client.start("resume", 404)).error, "device_not_trusted");
     }
     await sql`update life_auth.device set owner_expires_at = clock_timestamp() where id = ${androidPrincipal}`;
+    assert.equal(await permitsSms(android.access), false);
     await phone.trust(android.refresh);
     await pc.trust(windows.refresh);
     // Repeating the migration must preserve both keys and device identities.
@@ -295,6 +342,7 @@ test("HTTPS issuer protects enrollment, device grants, refresh families, recover
     const staleGoogleGrant = (await googleProof("owner-a")).grant;
     await expect(web("owner/revoke", { subject: "owner-a" }), 200);
     assert.equal(await realtimePrincipal(resumedAccess), null);
+    assert.equal(await permitsSms(resumedAccess), false);
     await phone.finish(pendingPhone, "resume", 404);
     await phone.start("resume", 404);
     assert.equal(await deliverRealtimeRevocation(sql, async device => { assert.equal(device, androidPrincipal); }), true);
@@ -437,6 +485,11 @@ test("HTTPS issuer protects enrollment, device grants, refresh families, recover
       }), forged ? 401 : 409);
       assert.ok(JSON.stringify(await expect(web("vault"), 200)) === JSON.stringify(saved));
     }
+    await pg.createDatabase("clean_restore");
+    const clean = postgres({ host: "127.0.0.1", port: address.port, database: "clean_restore", user: "postgres", password: passwordDb });
+    try {
+      await rehearseRestore(sql, clean, scripts, setup, stateKey, restored.accountRecovery, restored.vaultRecovery, finalKeys.unlock);
+    } finally { await clean.end(); }
     finalKeys.authentication.fill(0);
     finalKeys.unlock.fill(0);
     await expect(web("session/logout", {}), 200);

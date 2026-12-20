@@ -4,7 +4,7 @@ import { networkInterfaces } from "node:os";
 import { isAbsolute } from "node:path";
 import { realtimeProfile, realtimeProxy, type TestPusherApp } from "./realtime-acceptance.ts";
 
-const systemCredentials = /^(DATABASE_URL|PG(?:HOST|PORT|USER|PASSWORD|DATABASE|SERVICE|OPTIONS|SSL)|DOCUMENT_STORAGE|APP_PASSWORD|SMS_SECRET|MOBILE_SECRET|COORDINATOR_|REPLICA_|STORAGE_NAMESPACE|BLOB_|CLOUDFLARE_|PUSHER_|RESEND_|OPENAI_|OPENROUTER_|TMDB_|CRON_SECRET|X_CRON_SECRET|FINANCE_REPORT|LIFE_AUTH_V2_|LIFE_ISSUER_|LIFE_PUSHER_|AWS_|VERCEL_|NODE_OPTIONS|NODE_EXTRA_CA_CERTS|NODE_TLS_REJECT_UNAUTHORIZED|NODE_USE_ENV_PROXY|HTTPS?_PROXY|ALL_PROXY|NO_PROXY)/iu;
+const systemCredentials = /^(DATABASE_URL|PG(?:HOST|PORT|USER|PASSWORD|DATABASE|SERVICE|OPTIONS|SSL)|DOCUMENT_STORAGE|APP_PASSWORD|SMS_SECRET|MOBILE_SECRET|COORDINATOR_|REPLICA_|STORAGE_NAMESPACE|BLOB_|CLOUDFLARE_|PUSHER_|RESEND_|OPENAI_|OPENROUTER_|TMDB_|CRON_SECRET|X_CRON_SECRET|FINANCE_REPORT|LIFE_AUTH_V2_|LIFE_FINANCIAL_|LIFE_VAULT_|LIFE_ISSUER_|LIFE_PUSHER_|AWS_|VERCEL_|NODE_OPTIONS|NODE_EXTRA_CA_CERTS|NODE_TLS_REJECT_UNAUTHORIZED|NODE_USE_ENV_PROXY|HTTPS?_PROXY|ALL_PROXY|NO_PROXY)/iu;
 const profile = "life-synthetic-isolated-v1";
 const fixtureId = /^[a-f0-9]{64}$/u;
 
@@ -54,6 +54,7 @@ type Identity = {
   certificate: string;
   certificateKey: string;
   realtime?: TestPusherApp;
+  privateOnly?: boolean;
 };
 
 export function validateSyntheticWeb(env: NodeJS.ProcessEnv, directory = process.cwd()): Identity | null {
@@ -70,11 +71,14 @@ export function validateSyntheticWeb(env: NodeJS.ProcessEnv, directory = process
     throw new Error("Synthetic identity must be an owner-only file");
   }
   const identity = JSON.parse(readFileSync(file, "utf8")) as Identity;
+  if (identity.privateOnly && (identity.realtime || !/\/isolated-https-pilots\/sealed-[a-z0-9-]{8,23}$/u.test(identity.runtime)))
+    throw new Error("Unexpected sealed runtime");
   if (identity.profile !== selected || !fixtureId.test(identity.id) || identity.network !== namespaceId() ||
       Boolean(identity.realtime) !== (selected === realtimeProfile)) {
     throw new Error("Synthetic identity does not match the active namespace");
   }
   const expected: NodeJS.ProcessEnv = {
+    ...(identity.privateOnly ? { LIFE_FINANCIAL_MODE: "encrypted-v1", LIFE_AUTH_V2_POLICY: "required" } : {}),
     DATABASE_URL: identity.databaseUrl,
     DOCUMENT_STORAGE: "legacy",
     APP_PASSWORD: identity.legacyWeb,

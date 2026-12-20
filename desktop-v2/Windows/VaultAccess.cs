@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -12,10 +13,56 @@ internal sealed class VaultAccess : IDisposable
     private readonly object sync = new();
     private byte[]? key;
     private Timer? expiry;
+    private string? account;
+    private long openedAt;
+    private TimeSpan lifetime;
     private long generation;
     private bool disposed;
 
-    internal bool Unlocked { get { lock (sync) return key is not null; } }
+    private bool Active()
+    {
+        if (key is not null && Stopwatch.GetElapsedTime(openedAt) >= lifetime) Clear();
+        return key is not null;
+    }
+
+    internal bool Unlocked { get { lock (sync) return Active(); } }
+
+    internal (string Account, long Ticket) Capture()
+    {
+        lock (sync)
+        {
+            if (!Active()) throw new OperationCanceledException();
+            return (account!, generation);
+        }
+    }
+
+    internal void Check(long ticket)
+    {
+        lock (sync)
+            if (!Active() || ticket != generation) throw new OperationCanceledException();
+    }
+
+    internal ShadowDocument Seal(long ticket, byte[] payload, ShadowDocument? parent, bool privateEdit = false)
+    {
+        lock (sync)
+        {
+            Check(ticket);
+            var sealedCopy = ShadowDocument.Seal(key!, account!, payload, parent, privateEdit);
+            Check(ticket);
+            return sealedCopy;
+        }
+    }
+
+    internal byte[] Open(long ticket, ShadowDocument document, bool sms = false)
+    {
+        lock (sync)
+        {
+            Check(ticket);
+            var bytes = document.Open(key!, account!, sms);
+            try { Check(ticket); return bytes; }
+            catch { CryptographicOperations.ZeroMemory(bytes); throw; }
+        }
+    }
 
     internal async Task<bool> Unlock(Func<CancellationToken, Task<JsonElement>> read, string password, string secret,
         string? recovery, Func<TimeSpan> remaining, CancellationToken token)
@@ -37,7 +84,10 @@ internal sealed class VaultAccess : IDisposable
                 token.ThrowIfCancellationRequested();
                 var duration = remaining();
                 if (generation != attempt || duration <= TimeSpan.Zero) throw new OperationCanceledException();
-                expiry = ExpireAfter(attempt, duration);
+                account = response.GetProperty("vault").GetProperty("accountId").GetString();
+                openedAt = Stopwatch.GetTimestamp();
+                lifetime = duration < TimeSpan.FromMinutes(5) ? duration : TimeSpan.FromMinutes(5);
+                expiry = ExpireAfter(attempt, lifetime);
                 key = candidate;
                 candidate = null;
                 return true;
@@ -49,14 +99,13 @@ internal sealed class VaultAccess : IDisposable
     // Keep the long-lived timer out of the closure holding the unlock inputs.
     private Timer ExpireAfter(long attempt, TimeSpan remaining)
     {
-        var maximum = TimeSpan.FromMinutes(5);
         return new Timer(_ =>
         {
             lock (sync)
             {
                 if (generation == attempt) Clear();
             }
-        }, null, remaining < maximum ? remaining : maximum, Timeout.InfiniteTimeSpan);
+        }, null, remaining, Timeout.InfiniteTimeSpan);
     }
 
     internal static byte[] Unwrap(JsonElement response, string password, string secret, string? recovery)
@@ -99,6 +148,7 @@ internal sealed class VaultAccess : IDisposable
         expiry = null;
         if (key is not null) CryptographicOperations.ZeroMemory(key);
         key = null;
+        account = null;
     }
 
     internal void Lock()

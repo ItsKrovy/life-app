@@ -1,3 +1,4 @@
+import { commandAliases, commandParser } from "./parse";
 import { coordinatorEnabled, documentsConfigured } from "@/lib/coordinator-client";
 import { ProtocolError } from "@/lib/storage-protocol";
 import { recordMeterReading } from "@/modules/electricity/lib/reading-write.server";
@@ -43,28 +44,28 @@ function meterArguments(args: string) {
 }
 
 function trackingCommand(enabled: boolean) {
-  const alias = enabled ? "enable" : "disable";
+  const code = enabled ? "11" : "12";
   return define({
-    code: enabled ? "11" : "12",
+    code,
     name: enabled ? "Зарлагын бүртгэл асаах" : "Зарлагын бүртгэл унтраах",
-    aliases: [alias, `${alias} expense`],
+    aliases: commandAliases[code],
     description: enabled ? "Зарлагын бүртгэлийг идэвхжүүлнэ." : "Зарлагын бүртгэлийг түр зогсооно.",
     usage: enabled ? "11 · enable" : "12 · disable",
-    examples: [alias, `${alias} expense`],
+    examples: commandAliases[code],
     security: "device-auth", changesData: true, generatesMessage: true,
   }, noArguments, (_, context) => setExpenseTracking(enabled, context));
 }
 
 const registry = [
   define({
-    code: "00", name: "Зарлага бүртгэх", aliases: ["expense"],
+    code: "00", name: "Зарлага бүртгэх", aliases: commandAliases["00"],
     description: "Одоогийн валютаар зарлага болон тэмдэглэл нэмнэ.",
     usage: "00 <amount> <category> [note]",
     examples: ["00 12500 food", "expense 25000 food Lunch with friends"],
     security: "device-auth", changesData: true, generatesMessage: false,
   }, parseExpenseArguments, recordCommandExpense),
   define({
-    code: "01", name: "Тоолуурын заалт бүртгэх", aliases: ["meter"],
+    code: "01", name: "Тоолуурын заалт бүртгэх", aliases: commandAliases["01"],
     description: "Илгээсэн өдрийн цахилгааны нийлбэр заалтыг кВт·ц-аар бүртгэнэ.",
     usage: "01 <kWh>",
     examples: ["01 15.3", "meter 15.3"],
@@ -77,7 +78,7 @@ const registry = [
   reserved("06", "Мацаг дуусгах", ["fast end"], "06 end", "Мацгийн бүртгэл дуусгах."),
   reserved("07", "Тэмдэглэл нэмэх", ["note"], "07 buy milk tomorrow", "Шинэ тэмдэглэл үүсгэх."),
   define({
-    code: "08", name: "Төлбөр бүртгэх", aliases: ["bill"],
+    code: "08", name: "Төлбөр бүртгэх", aliases: commandAliases["08"],
     description: "Төлбөрийн нэр, дүнгээр тохирох зарлагыг олж, төлсөнд тооцно.",
     usage: "08 <bill name>",
     examples: ["08 Starlink", "bill Starlink"],
@@ -87,7 +88,7 @@ const registry = [
   trackingCommand(true),
   trackingCommand(false),
   define({
-    code: "99", name: "Командын лавлах", aliases: ["help", "commands"],
+    code: "99", name: "Командын лавлах", aliases: commandAliases["99"],
     description: "Ашиглах боломжтой командуудыг харуулна.",
     usage: "99 · help",
     examples: ["99", "help", "commands"],
@@ -101,24 +102,7 @@ const registry = [
   }, () => true),
 ];
 
-const routes = registry.flatMap(definition => [definition.code, ...definition.aliases].map(alias => ({
-  definition, alias,
-}))).sort((left, right) => right.alias.length - left.alias.length).map(({ definition, alias }) => ({
-  definition,
-  pattern: new RegExp(`^${alias.replaceAll(" ", "\\s+")}(?=$|\\s|-)`, "i"),
-}));
-
-export function parseCommand(text: string) {
-  for (const { definition, pattern } of routes) {
-    const name = pattern.exec(text);
-    if (!name) continue;
-    // A dash touching the command, or surrounded by spaces, is a separator.
-    // A negative value entered after a space remains a signed argument.
-    const rest = text.slice(name[0].length).replace(/^(?:-\s*|\s+-\s+)/, "");
-    return { definition, args: rest.trim() };
-  }
-  return null;
-}
+export const parseCommand = commandParser(registry);
 
 export function commandDefinitions(): QuickCommandDefinition[] {
   return registry.map(({ available, run: _run, ...command }) => ({ ...command, available: available() }));

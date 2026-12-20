@@ -80,9 +80,10 @@ export class AuthAuthority {
   private readonly identity: typeof productionIdentity;
   readonly environment: string;
   readonly vaultEnabled: boolean;
+  readonly encryptedOnly: boolean;
 
   constructor(sql: Sql, setup: string, stateKey: Buffer, google?: { audience: string; proof: GoogleOwnerProof },
-    profile: "staging" | "production" = "staging", vaultPilot = false) {
+    profile: "staging" | "production" = "staging", vaultPilot = false, encryptedOnly = false) {
     if (stateKey.length !== 32) throw new Error("Invalid authentication state key");
     this.sql = sql;
     this.setup = setup;
@@ -90,7 +91,8 @@ export class AuthAuthority {
     this.google = google?.proof;
     this.audience = google?.audience;
     this.production = profile === "production";
-    this.vaultEnabled = this.production && vaultPilot;
+    this.encryptedOnly = this.production && encryptedOnly;
+    this.vaultEnabled = this.production && (vaultPilot || encryptedOnly);
     this.identity = this.production ? productionIdentity : stagingIdentity;
     this.environment = this.production ? productionMarker : stagingMarker;
   }
@@ -98,7 +100,7 @@ export class AuthAuthority {
   async status() {
     const account = await this.account();
     return { environment: this.environment, profile: kdfProfile, salt: account.salt, registered: Boolean(account.opaque_record),
-      ...(this.vaultEnabled && { vaultEnabled: true }), googleClientId: this.audience ?? null };
+      ...(this.vaultEnabled && { vaultEnabled: true }), ...(this.encryptedOnly && { encryptedOnly: true }), googleClientId: this.audience ?? null };
   }
 
   private async account() {
@@ -181,6 +183,14 @@ export class AuthAuthority {
     const account = await this.account();
     await this.access(platform, access);
     return { salt: account.salt, vault: publicVault(account.vault) };
+  }
+
+  async importAccount(access: string) {
+    if (!this.encryptedOnly) throw new AuthError(404, "not_found");
+    const account = await this.account();
+    await this.recent(access);
+    if (!account.vault) throw new AuthError(409, "vault_required");
+    return { accountId: account.vault.accountId };
   }
 
   async createVault(access: string, challenge: string, proof: string, vault: VaultRecord) {
@@ -488,6 +498,7 @@ export class AuthAuthority {
   }
 
   async issueSmsMachine(access: string, label: string) {
+    if (this.encryptedOnly) throw new AuthError(404, "not_found");
     if (!this.production) throw new AuthError(404, "not_found");
     if (!label || label.length > 48 || label.trim() !== label) throw new AuthError(400, "invalid_request");
     await this.limit("machine-issue", 8);

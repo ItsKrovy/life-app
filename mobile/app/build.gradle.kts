@@ -13,6 +13,7 @@ fun readSigningProperties(path: String): Properties? =
     }
 
 val isolatedPilot = providers.gradleProperty("securityV2IsolatedPackage").orNull == "true"
+val encryptedOnly = providers.gradleProperty("securityV2EncryptedOnly").orNull?.toBooleanStrict() ?: false
 val acceptanceBuild = providers.gradleProperty("securityV2Acceptance").orNull == "true"
 val directSigning = if (isolatedPilot) null else readSigningProperties("keystore.properties")
 val playSigning = if (isolatedPilot) null else readSigningProperties(
@@ -25,6 +26,7 @@ val issuer = providers.gradleProperty("securityV2Issuer").orElse("").get()
 val securityHub = providers.gradleProperty("securityV2Hub").orElse("").get()
 val securityGoogleId = providers.gradleProperty("securityV2GoogleClientId").orElse("").get()
 val securityV2 = listOf(issuer, securityHub, securityGoogleId).any { it.isNotEmpty() }
+require(!encryptedOnly || securityV2) { "Encrypted mode requires Security V2." }
 require(!acceptanceBuild || securityV2) { "Android acceptance requires a Security V2 issuer and hub." }
 if (isolatedPilot) {
     require(issuer == "https://localhost:8790" && securityHub == "https://localhost:8791" &&
@@ -62,7 +64,11 @@ android {
         vectorDrawables.useSupportLibrary = true
         buildConfigField("boolean", "SECURITY_V2", securityV2.toString())
         buildConfigField("boolean", "SECURITY_V2_ISOLATED", (isolatedPilot || acceptanceBuild).toString())
+        val shadowPaths = rootProject.file("../security-v2/shadow-paths.json").readLines().joinToString("")
+        buildConfigField("String", "SHADOW_PATHS", "\"${shadowPaths.replace("\"", "\\\"")}\"")
         buildConfigField("boolean", "SECURITY_V2_VAULT_PILOT", isolatedPilot.toString())
+        buildConfigField("boolean", "SECURITY_V2_ENCRYPTED_ONLY", encryptedOnly.toString())
+        buildConfigField("boolean", "SECURITY_V2_VAULT_ENABLED", (isolatedPilot || encryptedOnly).toString())
         buildConfigField("String", "SECURITY_V2_ISSUER", "\"$issuer\"")
         buildConfigField("String", "SECURITY_V2_HUB", "\"$securityHub\"")
         buildConfigField("String", "SECURITY_V2_GOOGLE_ID", "\"$securityGoogleId\"")

@@ -39,6 +39,7 @@ internal static class VaultFixtures
             _ => Task.FromResult(Response(revision)), recoveryKey is null ? password : "", recoveryKey is null ? secret : "",
             recoveryKey, () => TimeSpan.FromSeconds(seconds), default);
         if (!await Open(code) || !vault.Unlocked) throw new Exception("Vault did not open.");
+        await ShadowFixtures.Run(vault, key, accountId);
         vault.Lock();
         if (vault.Unlocked) throw new Exception("Manual lock failed.");
         foreach (var test in new Func<Task<bool>>[] {

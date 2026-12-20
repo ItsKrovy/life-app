@@ -1,10 +1,12 @@
 # Independent Security V2 review handoff
 
-This document records deferred commercialization work. The [personal v3.0.0 release checklist](life-v3.0.0-release-plan.md) governs the current release.
+Security V2 authentication shipped in the [personal v3.0.0 release](life-v3.0.0-release-plan.md). This handoff records the earlier release gates and the outstanding independent review of financial encryption. It does not record an audit or authorize a production change.
 
 ## Scope and evidence
 
-Review the exact candidate commit and record its SHA on every acceptance result. This handoff includes the revocable realtime checkpoint at `99cf788` and the subsequent integration evidence. Production received the separately approved Web hotfix at `5c070dc`. Stage A requires a separate authorization to deploy production authentication. Stage B legacy retirement and Stage C real balance encryption each require their own authorization. [Integration evidence and owner enrollment](security-v2-final-integration.md)
+The [production transfer deployment](security-v2-shadow.md#owner-initiated-transfer) is outside the earlier acceptance evidence. Review the fresh owner check, source identity and completeness, limits of the three-minute pause, writes in flight from older deployments, revision-one conflict handling, recovery after a lost reply and retention of readable replicas. No independent approval has been recorded for this code.
+
+Review the exact candidate commit and record its SHA on every acceptance result. This handoff includes the revocable realtime checkpoint at `99cf788` and the subsequent integration evidence. Production received the separately approved Web hotfix at `5c070dc`. Stage A covered the separately authorized authentication rollout. Stage B legacy retirement and Stage C real balance encryption each require their own authorization. [Integration evidence and owner enrollment](security-v2-final-integration.md)
 
 | Review area | Source and evidence |
 | --- | --- |
@@ -43,6 +45,17 @@ Review the client’s AES-256-GCM envelope, 96-bit random nonces, 128-bit tags, 
 The current lockfile checks give zero npm audit findings for the Security V2 lab, storage coordinator, and release tooling. Web has eight moderate findings and zero high or critical. Review the remaining advisories and direct and transitive native dependencies against the exact packaged build. Include signed updater trust roots, Web XSS and issuer delivery, Google audience and revocable devices, role grants, Pusher per-device transport, and production build and provider account access. Include the active historical Firebase API key with API-level restrictions and no Android app restriction in the provider usage review. Report developer checks as internal evidence. An independent reviewer still needs to assess the exact deployment candidate and resolved findings. [Git and provider metadata evidence](security-v2-readiness.md#release-approval-and-git-checkpoint)
 
 External sign-off is required on OPAQUE and native key handling, device and browser revocation races, provider privilege separation and build provenance, and the real financial migration's authenticated head, key rotation and complete recovery evidence. The independent reviewer should also resolve the impact of the historical public Pusher exposure from whatever provider evidence still exists. Software fixtures establish local behavior. Provider logs and the exact signed artifacts are required for the operational claims.
+
+## Encrypted workspace review scope
+
+The [current rehearsal and test commands](security-v2-shadow.md) describe development evidence. An independent reviewer must still evaluate a pinned candidate. Record the commit, client artifact digests, reproduction steps, limitations and disposition of findings without including credentials or customer records.
+
+- Verify all four clients authenticate `life` and `life-private`, enforce one-way history after an independent edit, retain a conflicted pending write, and reject an unexpected predecessor. Check fresh-device rollback separately from locally pinned history.
+- Review `shadow-store.ts` for transaction boundaries, replay equality, cross-table nonce reservations, restore and legacy index creation. Include failed writes, local-only ciphertext, concurrent writers and rotation in the scope.
+- Verify the [encrypted-only application profile](security-v2-shadow.md#encrypted-only-application-profile) at the deployed routing boundary, including server functions, scheduled jobs, old clients, a mismatched issuer, prior service workers and browser caches. Review the dedicated database identity, privileges, TLS, schema and cross-environment rejection. Verify the private device channel and CSP on the actual hub.
+- Trace the original SMS from the Android receiver, existing outbox and manual inbox read through retries and revocation to a dedicated database and unlocked clients. Confirm utility balances cannot update the bank balance, replayed bank observations cannot recreate removed entries, and pending messages never go through legacy endpoints. Inspect old releases and independent relays separately.
+- Confirm the sealed profile has no ordinary financial source or write path. Inspect the client template, raw JSON patching, expense precision, archived payments, daily balances, saved receipt prefix, omitted tail, encrypted report retention and lock behavior. Check the ordinary relay and historical copies separately.
+- Repeat the two-browser Pusher run with signed native clients and verify the actual Android receiver and outbox. The simulated browser inbox and protocol-level Windows grants provide no native lifecycle evidence.
 
 ## Acceptance still required
 

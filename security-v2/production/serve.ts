@@ -18,6 +18,10 @@ async function main() {
   const config = configuration();
   const origin = httpsOrigin(process.env.LIFE_ISSUER_ORIGIN ?? "");
   const hub = httpsOrigin(process.env.LIFE_ISSUER_WEB_ORIGIN ?? "");
+  const mode = process.env.LIFE_FINANCIAL_MODE;
+  if (mode !== undefined && mode !== "encrypted-v1") throw new Error("Unknown financial mode");
+  const encryptedOnly = mode === "encrypted-v1";
+  if (encryptedOnly && hub.origin === origin.origin) throw new Error("Dedicated issuer origin required");
   const vaultPilot = process.env.LIFE_ISSUER_VAULT_PILOT === "1";
   if (vaultPilot) {
     const { assertSyntheticSandbox } = await import("../development/isolation.ts");
@@ -36,7 +40,7 @@ async function main() {
     privateFile(process.env.LIFE_ISSUER_STATE_FILE),
     privateFile(process.env.LIFE_ISSUER_TLS_KEY_FILE),
     readFile(process.env.LIFE_ISSUER_TLS_CERT_FILE ?? "", "utf8"),
-    portalAssets(),
+    portalAssets(vaultPilot || encryptedOnly),
     ready,
   ]);
   const { setup, stateKey } = JSON.parse(state);
@@ -60,9 +64,15 @@ async function main() {
         throw new Error("Vault pilot database mismatch");
       }
     }
+    if (encryptedOnly) {
+      // Require prior explicit provisioning. Never migrate at startup.
+      const [schema] = await sql`select exists(select from information_schema.columns where
+        table_schema = 'life_auth' and table_name = 'account' and column_name = 'vault' and data_type = 'jsonb') as ready`;
+      if (!schema.ready) throw new Error("Vault schema required");
+    }
     stopRealtime = await startRealtimeRevocations(sql);
     const auth = new AuthAuthority(sql, setup, Buffer.from(stateKey, "hex"),
-      { audience, proof: new GoogleOwnerProof(audience) }, "production", vaultPilot);
+      { audience, proof: new GoogleOwnerProof(audience) }, "production", vaultPilot, encryptedOnly);
     const service = createServer({ cert, key, minVersion: "TLSv1.2", requestTimeout: 10_000, headersTimeout: 10_000 },
       authorityHandler(auth, [origin.origin, hub.origin], assets, true));
     service.maxHeadersCount = 48;
