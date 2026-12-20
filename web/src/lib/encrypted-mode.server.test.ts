@@ -48,13 +48,14 @@ test("encrypted portal refuses an ordinary issuer and only allows its configured
   try {
     Object.assign(process.env, valid, { LIFE_PUSHER_PRIVATE: "1", PUSHER_CLUSTER: "test1" });
     globalThis.fetch = async input => {
-      if (String(input).endsWith("/portal")) return new Response("", { headers: { "Content-Type": "text/html" } });
+      if (String(input).endsWith("/portal")) return new Response('<a id="open-app" hidden>Life</a>', { headers: { "Content-Type": "text/html" } });
       return Response.json(status);
     };
     const get = (action: string) => handleEncryptedHub(new Request(valid.LIFE_AUTH_V2_WEB_ORIGIN + "/api/security-v2/" + action));
     assert.equal((await get("status")).status, 503);
     status = { encryptedOnly: true, vaultEnabled: true };
     assert.equal((await get("status")).status, 200);
+    assert.match(await (await get("portal")).text(), /href="\/workspace"/u);
     const policy = async () => (await get("portal")).headers.get("content-security-policy")!;
     assert.ok((await policy()).includes("connect-src 'self' wss://ws-test1.pusher.com;"));
     process.env.PUSHER_CLUSTER = "test1.example.invalid/path";

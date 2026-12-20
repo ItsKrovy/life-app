@@ -379,6 +379,10 @@ pub fn vault_unlocked() -> bool {
     vault_slot().unlocked(Instant::now())
 }
 
+pub fn overview() -> Option<vault::Overview> {
+    vault_slot().overview()
+}
+
 pub async fn unlock_vault(
     window: &tauri::WebviewWindow,
     password: String,
@@ -595,6 +599,10 @@ pub async fn verify_shadow(directory: &std::path::Path, refresh_only: bool) -> R
     if let Some(head) = &remote {
         if !refresh_only || !pending.try_exists().map_err(|_| SHADOW_ERROR)? {
             storage::write(&cache, head)?;
+        }
+        if encrypted_only() {
+            let verified = client.verify(head)?;
+            vault_slot().present(ticket, head.revision, &verified)?;
         }
     }
     if refresh_only || remote.as_ref().is_some_and(Shadow::is_private) {

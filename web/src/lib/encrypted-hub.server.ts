@@ -1,3 +1,5 @@
+import { workspacePage } from "../private/page";
+import { readAuthCookie, V2_ACCESS_COOKIE } from "./auth-v2.server";
 import { proxySecurityV2 } from "./auth-v2-proxy.server";
 import { downloadDesktopRelease, notifyRelease } from "./desktop-releases/http";
 import { documentChannel, PRIVATE_DOCUMENT_CHANNEL, pusherCluster } from "./pusher";
@@ -16,7 +18,19 @@ export async function handleEncryptedHub(request: Request, importing = false) {
   if (sandbox && !sandbox.privateOnly) throw new Error("Invalid workspace profile");
   if (method === "GET" && pathname === "/api" && sandbox)
     return Response.json({ ok: true, syntheticId: sandbox.id }, { headers });
-  if (method === "GET" && (pathname === "/" || pathname === "/login"))
+  // A cookie only selects the landing page. It never grants access to data.
+  const landing = pathname === "/" || pathname === "/workspace" || /^\/(?:finance|spend|savings|loans|subscriptions|status|electricity|movies|notes|gaming|fasting|ai|life-inbox)(?:\/[-a-z0-9]+)*\/?$/u.test(pathname);
+  if (!importing && method === "GET" && landing &&
+      /^[A-Za-z0-9_-]{43}$/u.test(readAuthCookie(request, V2_ACCESS_COOKIE) ?? "")) {
+    const cluster = pusherCluster();
+    const socket = documentChannel() === PRIVATE_DOCUMENT_CHANNEL && /^[a-z0-9-]{1,32}$/u.test(cluster)
+      ? ` wss://ws-${cluster}.pusher.com` : "";
+    return new Response(workspacePage, { headers: { ...headers,
+      "Content-Type": "text/html; charset=utf-8", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer",
+      "Content-Security-Policy": `default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'${socket}; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`,
+    } });
+  }
+  if (method === "GET" && (landing || pathname === "/login"))
     return new Response(null, { status: 303, headers: { ...headers, Location: "/api/security-v2/portal" } });
   if (method === "POST" && pathname === "/api/realtime/authorize") return authorizeRealtime(request);
   // Dispatch only the two release handlers. Never fall through to the ordinary router.
@@ -51,6 +65,12 @@ export async function handleEncryptedHub(request: Request, importing = false) {
       response.headers.set("Content-Security-Policy",
         policy.replace("connect-src 'self';", `connect-src 'self' wss://ws-${cluster}.pusher.com;`));
     }
+  }
+  if (!importing && response.ok && action === "portal") {
+    // Leave the issuer's own navigation and sign-in logic untouched.
+    const html = (await response.text()).replace('<a id="open-app"',
+      '<a class="primary" href="/workspace">Life-ийг нээх</a><a id="open-app"');
+    return new Response(html, { headers: response.headers });
   }
   return response;
 }

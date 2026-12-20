@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { assertSyntheticSandbox, rejectDotenv, rejectInheritedCredentials } from "./isolation.ts";
@@ -26,7 +26,7 @@ async function runIsolated() {
       ...["security-v2", "web"].map(project => mirrorDependencies(join("..", project), join(mirror, project))),
     ]);
     const [bin, args] = sandboxCommand(mirror, ["../security-v2/development/test-encrypted-web.ts", "--inside"], {
-      directory: join(sandboxWork, "web"), state,
+      directory: join(sandboxWork, "web"), state, browserCache: join(homedir(), ".cache", "ms-playwright"),
     });
     const child = spawnSync(bin, args, { env: {}, stdio: ["ignore", "inherit", "inherit"] });
     if (child.error) throw child.error;
@@ -40,8 +40,8 @@ async function verify() {
   rejectDotenv(process.cwd());
   const { PATH, HOME, TZ } = process.env;
   const env = { PATH, HOME, TZ };
-  for (const args of [["scripts/run-tests.mjs"], ["scripts/prepare-speedup-ocr.mjs"], ["node_modules/vite/bin/vite.js", "build"]]) {
-    const result = spawnSync(process.execPath, args, { env, stdio: ["ignore", "inherit", "inherit"] });
+  for (const args of [["scripts/run-tests.mjs"], ["scripts/prepare-speedup-ocr.mjs"], ["scripts/build-private.mjs"], ["scripts/test-private.mjs"], ["node_modules/vite/bin/vite.js", "build"]]) {
+    const result = spawnSync(process.execPath, args, { env: args[0] === "scripts/test-private.mjs" ? process.env : env, stdio: ["ignore", "inherit", "inherit"] });
     if (result.error) throw result.error;
     assert.equal(result.status, 0, args[0]);
   }
@@ -68,6 +68,24 @@ async function verify() {
       assert.ok(root);
       assert.equal(root.status, code === 404 ? 303 : 503);
       if (code === 404) assert.equal(root.headers.get("location"), "/api/security-v2/portal");
+      const entry = await fetch(origin + "/workspace", { redirect: "manual" });
+      assert.equal(entry.status, mode === "encrypted-v1" ? 303 : 503);
+      const workspace = await fetch(origin + "/workspace", {
+        headers: { cookie: "__Host-life-v2-access=" + "x".repeat(43) }, redirect: "manual",
+      });
+      assert.equal(workspace.status, mode === "encrypted-v1" ? 200 : 503);
+      if (workspace.ok) {
+        assert.equal(workspace.headers.get("cache-control"), "no-store");
+        assert.match(workspace.headers.get("content-security-policy") ?? "", /frame-ancestors 'none'/u);
+        assert.match(await workspace.text(), /Нүүр рүү орох/u);
+        for (const asset of ["workspace.js", "workspace.css", "frame.html"]) {
+          const response = await fetch(origin + "/life-private/" + asset);
+          assert.equal(response.status, 200, asset);
+          const body = await response.text();
+          if (asset === "frame.html") assert.match(body, /connect-src 'none'/u);
+          assert.ok(body.length > 500, asset);
+        }
+      }
       // No signature or public key. The two allowed methods must reach their
       // own checks without contacting R2, Postgres or Pusher.
       for (const [method, path, status, error] of [

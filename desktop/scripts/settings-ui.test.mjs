@@ -185,7 +185,17 @@ test("settings connection, secrets, unsaved preferences, and update controls", a
     const recovered = await page.evaluate(() => window.calls.filter(call => call.command === "unlock_vault").at(-1).arguments_);
     assert.deepEqual(recovered, { password: "", secretKey: "", recovery: "LV1-synthetic" });
     assert.equal(await page.locator("#vault-recovery").inputValue(), "");
-    await page.evaluate(() => { window.fixture.vaultUnlocked = false; });
+    await page.evaluate(() => {
+      window.fixture.encryptedOnly = true;
+      window.fixture.overview = { revision: 2, count: 1, lastMnt: 1.25 };
+      window.fixture.heater = { label: "Fixture heater" };
+    });
+    await page.locator("#private-summary").filter({ hasText: "1.25 ₮" }).waitFor();
+    assert.equal(await page.locator("#heater-status").textContent(), "Fixture heater");
+    await page.locator("#vault-lock").click();
+    await page.locator("#vault-form").waitFor();
+    assert.equal(await page.locator("#private-summary").textContent(), "");
+    assert.doesNotMatch(await page.locator("#heater-status").textContent(), /Fixture/);
     await page.locator("#vault-recovery").fill("discard on blur");
     await page.evaluate(() => window.dispatchEvent(new Event("blur")));
     assert.equal(await page.locator("#vault-recovery").inputValue(), "");

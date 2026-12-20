@@ -91,6 +91,7 @@ pub struct View {
     pub security_v2: bool,
     pub encrypted_only: bool,
     pub vault_unlocked: Option<bool>,
+    pub overview: Option<crate::vault::Overview>,
 }
 
 pub fn notify(app: &tauri::AppHandle, shared: &Shared, alert: Alert) {

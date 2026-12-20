@@ -40,6 +40,19 @@ function render(state) {
   $("server").readOnly = !!state.securityV2;
   const vaultAvailable = state.securityV2 && state.preferences.connected && typeof state.vaultUnlocked === "boolean";
   $("vault").hidden = !vaultAvailable;
+  $("vault-heading").textContent = state.encryptedOnly ? "Миний хувийн орон зай" : "Түлхүүрийн сан";
+  $("shadow-check").textContent = state.encryptedOnly ? "Шинэчлэх" : "Шифрлэсэн хуулбар шалгах";
+  if (state.encryptedOnly) {
+    const view = vaultAvailable && state.vaultUnlocked && document.hasFocus() && state.overview;
+    if (view) {
+      const parts = [`Хувилбар ${view.revision}`];
+      if (view.count != null) parts.push(`Энэ мөчлөгийн зарлага · ${view.count}`);
+      if (view.lastMnt != null) parts.push(`Сүүлийн зарлага · ${view.lastMnt.toLocaleString("mn-MN")} ₮`);
+      $("private-summary").textContent = parts.join("  ·  ");
+      $("private-summary").hidden = false;
+      if (!state.heater) $("heater-status").textContent = "Халаагуурын хуваарь байхгүй";
+    } else clearOverview();
+  } else clearSummary();
   $("vault-status").textContent = state.vaultUnlocked ? "Нээлттэй" : "Түгжээтэй";
   $("vault-form").hidden = !!state.vaultUnlocked;
   $("shadow-check").hidden = !state.vaultUnlocked;
@@ -61,6 +74,19 @@ function render(state) {
   }
 }
 
+function clearSummary() {
+  $("private-summary").textContent = "";
+  $("private-summary").hidden = true;
+}
+
+function clearOverview() {
+  clearSummary();
+  if (!current?.encryptedOnly) return;
+  $("heater-status").textContent = "Хуваариа харахын тулд сангаа нээнэ үү.";
+  $("heater-next").textContent = "";
+  current.overview = current.heater = null;
+}
+
 function clearVaultFields() {
   for (const id of ["vault-password", "vault-secret", "vault-recovery"]) $(id).value = "";
 }
@@ -72,7 +98,7 @@ $("vault-recover").addEventListener("change", () => {
   $("vault-account").hidden = $("vault-password").disabled = $("vault-secret").disabled = recovering;
   $("vault-recovery-field").hidden = $("vault-recovery").disabled = !recovering;
 });
-window.addEventListener("blur", clearVaultFields);
+window.addEventListener("blur", () => { clearVaultFields(); clearOverview(); });
 $("vault-form").addEventListener("submit", event => {
   event.preventDefault();
   action(async () => {
@@ -88,6 +114,7 @@ $("shadow-check").addEventListener("click", () => action(() => invoke("verify_sh
 $("vault-lock").addEventListener("click", async () => {
   if (!invoke) return;
   try {
+    clearOverview();
     await invoke("lock_vault");
     await refreshState();
   } catch {
@@ -171,7 +198,8 @@ $("settings-form").addEventListener("submit", (event) => {
 });
 $("disconnect").addEventListener("click", () => action(async () => { await invoke("disconnect"); $("secret").value = ""; }, "Мэдээлэлүүдийг тасалдуулж, хадгалагдсан халаалтны хуваарийг устгасан."));
 $("open-life").addEventListener("click", () => action(() => invoke("open_life"), "Life нээлттэй байна."));
-$("refresh").addEventListener("click", () => action(() => invoke("refresh"), "Шинэчлэх хүсэлт."));
+$("refresh").addEventListener("click", () => action(() =>
+  invoke(current?.encryptedOnly && current?.vaultUnlocked ? "verify_shadow" : "refresh"), "Шинэчлэх хүсэлт."));
 $("test-notification").addEventListener("click", () => action(() => invoke("test_notification"), "Туршилтыг илгээв. Хэрэв баннер гарч ирэхгүй бол Windows мэдэгдлийн тохиргоог шалгана уу."));
 $("token-form").addEventListener("submit", (event) => {
   event.preventDefault();

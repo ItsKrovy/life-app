@@ -147,11 +147,24 @@ pub(crate) fn open(
     Ok(key)
 }
 
+// Only these display fields may cross the settings IPC boundary. The original
+// documents, expense notes and heater schedule never leave the Rust side.
+#[derive(Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Overview {
+    revision: i32,
+    count: Option<usize>,
+    last_mnt: Option<f64>,
+    #[serde(skip)]
+    pub heater: Option<crate::schedule::HeaterSchedule>,
+}
+
 // A lock cancels any unlock still waiting for HTTP or the password KDF.
 #[derive(Default)]
 pub(crate) struct Slot {
     generation: u64,
     active: Option<(Instant, Key)>,
+    overview: Option<Overview>,
     account: String,
 }
 
@@ -159,6 +172,7 @@ impl Slot {
     pub(crate) fn lock(&mut self) -> u64 {
         self.generation = self.generation.wrapping_add(1);
         self.active = None;
+        self.overview = None;
         self.account.clear();
         self.generation
     }
@@ -198,6 +212,48 @@ impl Slot {
             return Err(LOCKED.into());
         }
         Ok(result)
+    }
+
+    pub(crate) fn present(
+        &mut self,
+        ticket: u64,
+        revision: i32,
+        verified: &[u8],
+    ) -> Result<(), String> {
+        if self.ticket()?.0 != ticket {
+            return Err(LOCKED.into());
+        }
+        let rows: Vec<(String, Option<String>)> =
+            serde_json::from_slice(verified).map_err(|_| crate::shadow::INVALID)?;
+        let document = |path: &str| -> Option<Value> {
+            let text = rows.iter().find(|row| row.0 == path)?.1.as_deref()?;
+            let mut raw: Value = serde_json::from_str(text).ok()?;
+            Some(match raw.get_mut("data") {
+                Some(data) => data.take(),
+                None => raw,
+            })
+        };
+        let spend = document("spend/data.json");
+        let expenses = spend.as_ref().and_then(|s| s["expenses"].as_array());
+        let last_mnt = spend
+            .as_ref()
+            .filter(|s| s["settings"]["currency"] == "MNT")
+            .and_then(|_| expenses?.first()?["amount"].as_f64());
+        let heater = document("status/data.json").and_then(|s| serde_json::from_value(s).ok());
+        self.overview = Some(Overview {
+            revision,
+            count: expenses.map(Vec::len),
+            last_mnt,
+            heater,
+        });
+        Ok(())
+    }
+
+    pub(crate) fn overview(&mut self) -> Option<Overview> {
+        if !self.unlocked(Instant::now()) {
+            return None;
+        }
+        self.overview.clone()
     }
 
     pub(crate) fn unlocked(&mut self, now: Instant) -> bool {
@@ -285,7 +341,20 @@ mod tests {
         assert!(slot.unlocked(now));
         assert!(slot.with_key(stale, |_| Ok(())).is_err());
         assert!(slot.with_key(fresh, |_| Ok(())).is_ok());
+        let rows = serde_json::to_vec(&[
+            ("spend/data.json", r#"{"data":{"settings":{"currency":"MNT"},"expenses":[{"note":"private","amount":1.25}]}}"#),
+            ("status/data.json", r#"{"data":{"enabled":false}}"#),
+        ]).unwrap();
+        assert!(slot.present(stale, 2, &rows).is_err());
+        slot.present(fresh, 2, &rows).unwrap();
+        let view = slot.overview().unwrap();
+        assert!(!view.heater.as_ref().unwrap().enabled);
+        assert_eq!(
+            serde_json::to_value(view).unwrap(),
+            serde_json::json!({"revision":2,"count":1,"lastMnt":1.25})
+        );
         assert!(!slot.unlocked(deadline));
+        assert!(slot.overview().is_none());
         assert!(slot.install(fresh, deadline, key(), "test".into()).is_err());
         let next = slot.lock();
         slot.install(next, deadline, key(), "test".into()).unwrap();

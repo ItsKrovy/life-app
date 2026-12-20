@@ -26,13 +26,23 @@ pub fn get_state(
     let inner = state.inner.lock().unwrap();
     let mut preferences = inner.preferences.clone();
     preferences.start_with_windows = app.autolaunch().is_enabled().unwrap_or(false);
+    let overview = if security::encrypted_only()
+        && preferences.connected
+        && window.is_focused().unwrap_or(false)
+    {
+        security::overview()
+    } else {
+        None
+    };
+    let schedule = if security::encrypted_only() {
+        overview.as_ref().and_then(|v| v.heater.as_ref())
+    } else {
+        inner.cache.heater.as_ref()
+    };
     Ok(View {
         preferences,
-        heater: inner
-            .cache
-            .heater
-            .as_ref()
-            .map(|s| s.status(Utc::now().timestamp_millis())),
+        heater: schedule.map(|s| s.status(Utc::now().timestamp_millis())),
+        overview,
         sync_status: inner.sync_status.clone(),
         realtime_status: inner.realtime_status.clone(),
         last_sync: inner.last_sync,
@@ -64,7 +74,11 @@ pub async fn unlock_vault(
     if !state.inner.lock().unwrap().preferences.connected {
         return Err("Эхлээд төхөөрөмжөө холбоно уу.".into());
     }
-    security::unlock_vault(&window, password, secret_key, recovery).await
+    security::unlock_vault(&window, password, secret_key, recovery).await?;
+    if security::encrypted_only() {
+        security::verify_shadow(&state.directory, true).await?;
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -80,7 +94,7 @@ pub async fn verify_shadow(
     if !window.is_focused().unwrap_or(false) || !state.inner.lock().unwrap().preferences.connected {
         return Err(crate::vault::LOCKED.into());
     }
-    security::verify_shadow(&state.directory, false).await
+    security::verify_shadow(&state.directory, security::encrypted_only()).await
 }
 
 #[tauri::command]

@@ -21,6 +21,10 @@ function changes(raw: unknown, before: unknown, after: unknown): unknown {
   if (before === after || JSON.stringify(before) === JSON.stringify(after)) return raw;
   if (Array.isArray(before) && Array.isArray(after) && Array.isArray(raw) &&
       [...before, ...after, ...raw].some(object)) {
+    // Ordered, unkeyed schedules can be replaced only if normalization
+    // preserved every original field and array position.
+    if (JSON.stringify(raw) === JSON.stringify(before) &&
+        [...before, ...after].every(row => object(row) && !("id" in row) && !("smsId" in row))) return after;
     const original = byId(raw), base = byId(before);
     if (original.size !== base.size || [...base.keys()].some(id => !original.has(id))) throw new Error("invalid_shadow");
     return [...byId(after)].map(([id, row]) => base.has(id) ? changes(original.get(id), base.get(id), row) : row);
@@ -54,13 +58,14 @@ export function checkShadowNumbers(text: string) {
   }
 }
 
-export function patchShadowDocument(text: string, before: unknown, after: unknown, updatedAt: string) {
+export function patchShadowDocument(text: string, before: unknown, after: unknown, updatedAt: string, field: "data" | "settings" = "data") {
   if (before === after) return text;
   checkShadowNumbers(text);
   const source = JSON.parse(text);
-  const wrapped = Object.hasOwn(source, "data");
-  const next = changes(wrapped ? source.data : source, before, after);
+  const wrapped = Object.hasOwn(source, field);
+  if (!wrapped && field === "settings") throw new Error("invalid_shadow");
+  const next = changes(wrapped ? source[field] : source, before, after);
   if (!object(next)) throw new Error("invalid_shadow");
-  const data = { ...next, updatedAt };
-  return JSON.stringify(wrapped ? { ...source, updatedAt, data } : data);
+  const data = field === "settings" ? next : { ...next, updatedAt };
+  return JSON.stringify(wrapped ? { ...source, updatedAt, [field]: data } : data);
 }

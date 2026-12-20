@@ -8,10 +8,8 @@ import type {
 } from "./types";
 import { parseInboxQuery, validateMessageDraft } from "./validation.server";
 
-const retentionMs = 180 * 24 * 60 * 60_000;
+import { activeHistory, defaultReminder, inboxPage, messageCursor } from "./inbox-view";
 const historyLimit = 150;
-const pageSize = 30;
-const defaultReminder: TrackingReminderPreferences = { enabled: false, hours: 6 };
 
 type InboxData = {
   version: 1;
@@ -41,31 +39,9 @@ export async function readInboxData(): Promise<InboxData> {
   return fromPayload((await readCoordinatedHead(LIFE_INBOX_DATA_PATH))?.payload);
 }
 
-function activeHistory(messages: SystemMessage[], now: Date) {
-  const cutoff = new Date(now.getTime() - retentionMs).toISOString();
-  return messages.filter(message => message.createdAt >= cutoff);
-}
-
-function messageCursor(message: SystemMessage) {
-  return `${message.createdAt}~${message.id}`;
-}
-
 export async function readLifeInbox(query: unknown, now = new Date()): Promise<LifeInboxPage> {
-  const { messageModule, severity, cursor } = parseInboxQuery(query);
-  const { messages, reminder } = await readInboxData();
-  const retained = activeHistory(messages, now);
-  const matching = retained.filter(message =>
-    (!messageModule || message.module === messageModule) && (!severity || message.severity === severity) &&
-    (!cursor || messageCursor(message) < cursor));
-  const page = matching.slice(0, pageSize);
-  return {
-    version: 1,
-    messages: page,
-    modules: [...new Set(retained.map(message => message.module))].sort(),
-    unreadCount: retained.filter(message => !message.readAt).length,
-    ...(matching.length > pageSize && { nextCursor: messageCursor(page[page.length - 1]) }),
-    reminder,
-  };
+  const parsed = parseInboxQuery(query);
+  return inboxPage(await readInboxData(), parsed, now);
 }
 
 export function editInbox<T>(

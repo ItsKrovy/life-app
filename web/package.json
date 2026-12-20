@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "predev": "node scripts/prepare-speedup-ocr.mjs",
+    "predev": "node scripts/prepare-speedup-ocr.mjs && node scripts/build-private.mjs",
     "dev": "vite dev",
-    "prebuild": "node scripts/prepare-speedup-ocr.mjs",
+    "prebuild": "node scripts/prepare-speedup-ocr.mjs && node scripts/build-private.mjs",
     "build": "vite build",
     "start": "node .output/server/index.mjs",
     "lint": "eslint",

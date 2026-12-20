@@ -9,7 +9,7 @@ self.addEventListener("install", (event) => {
       for (const path of ["/", "/login", "/manifest.webmanifest", "/favicon.ico"]) {
         try {
           const res = await fetch(path, { credentials: "same-origin" });
-          if (res.ok) {
+          if (res.ok && !res.headers.get("Cache-Control")?.includes("no-store")) {
             await cache.put(path, res.clone());
             if (path === "/") await cache.put(SHELL_PATH, res.clone());
           }
@@ -56,7 +56,7 @@ self.addEventListener("fetch", (event) => {
 
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith("/_serverFn")) return;
-  if (url.pathname.startsWith("/api/")) return;
+  if (url.pathname.startsWith("/api/") || url.pathname === "/workspace" || url.pathname.startsWith("/life-private/")) return;
   if (request.headers.get("x-tsr-serverFn") === "true") return;
 
   if (request.mode === "navigate") {
@@ -82,7 +82,7 @@ function isCacheableAsset(url) {
 async function networkFirstNavigate(request, url) {
   try {
     const response = await fetch(request);
-    if (response.ok) {
+    if (response.ok && !response.headers.get("Cache-Control")?.includes("no-store")) {
       const cache = await caches.open(CACHE);
       await cache.put(request, response.clone());
       if (url.pathname === "/" || url.pathname === "") {
