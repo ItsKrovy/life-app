@@ -37,7 +37,13 @@ public partial class MainWindow
         ShowPage(WorkspacePage.Today);
         SetLedgerRows();
         viewModel.PropertyChanged += WorkspaceDataChanged;
-        viewModel.ConnectionChanged += ClearLedgerContext;
+        viewModel.ConnectionChanged += () =>
+        {
+            ClearLedgerContext();
+            // Manual sign-in and automatic recovery both arrive here after the hub accepted the snapshot.
+            if (returnAfterSignIn && viewModel.IsConnected) OpenToday();
+            returnAfterSignIn = false;
+        };
         Loaded += RestoreSavedBounds;
     }
 
@@ -108,6 +114,7 @@ public partial class MainWindow
     private void ShowPage(WorkspacePage page)
     {
         if (pages is null) return;
+        returnAfterSignIn = false;
         pages[currentPage].Visibility = Visibility.Collapsed;
         currentPage = page;
         pages[page].Visibility = Visibility.Visible;
@@ -200,6 +207,7 @@ public partial class MainWindow
     {
         if (sender is Button { Tag: string name } && FindName(name) is FrameworkElement section)
         {
+            if (section != ConnectionSection) returnAfterSignIn = false;
             section.BringIntoView();
             section.Focus();
         }

@@ -9,6 +9,7 @@ namespace desktop_v2;
 public partial class MainWindow : Window
 {
     private readonly LifeViewModel viewModel;
+    private bool returnAfterSignIn;
 
     internal MainWindow(LifeViewModel viewModel)
     {
@@ -22,7 +23,12 @@ public partial class MainWindow : Window
         InitializeWorkspace();
     }
 
-    internal void OpenSettings() => NavigateTo(WorkspacePage.Settings);
+    internal void OpenSettings(bool forSignIn = false)
+    {
+        NavigateTo(WorkspacePage.Settings);
+        returnAfterSignIn = forSignIn;
+    }
+
     internal void OpenToday() => NavigateTo(WorkspacePage.Today);
     internal bool HasOpenEdits
     {
@@ -183,6 +189,7 @@ public partial class MainWindow : Window
         AccountPassword.Clear();
         AccountKey.Clear();
         DeviceGrant.Clear();
+        returnAfterSignIn = true;
         await viewModel.ConnectSecurityAsync(password, secret, grant);
     }
 }

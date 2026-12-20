@@ -106,7 +106,7 @@ public partial class App : Application
         {
             viewModel.Initialize();
             if (!viewModel.IsConnected && window.IsVisible)
-                window.OpenSettings();
+                window.OpenSettings(forSignIn: viewModel.SecurityV2);
         });
         Dispatcher.InvokeAsync(() => updates.Check());
     }
