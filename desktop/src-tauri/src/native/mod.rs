@@ -133,6 +133,7 @@ pub fn run() {
             commands::get_state,
             commands::unlock_vault,
             commands::lock_vault,
+            commands::verify_shadow,
             commands::save_settings,
             commands::disconnect,
             commands::open_life,

@@ -60,7 +60,7 @@ try {
   await Promise.all([
     mirrorSource(repo, run, ["web/src", "web/public", "web/vite.config.ts", "web/tsconfig.json", "web/package.json",
       "security-v2/authority", "security-v2/staging/schema.sql", "security-v2/staging/style.css", "security-v2/staging/profile.ts",
-      "security-v2/production", "security-v2/development", "security-v2/vault.ts", "security-v2/vault-approval.ts",
+      "security-v2/production", "security-v2/development", "security-v2/vault.ts", "security-v2/shadow.ts", "security-v2/shadow-store.ts", "security-v2/shadow-paths.json", "security-v2/vault-approval.ts",
       "security-v2/pake-client.ts", "security-v2/owner.ts", "security-v2/package.json"]),
     ...["web", "security-v2"].map(project => mirrorDependencies(join(repo, project), join(run, project))),
   ]);

@@ -1,3 +1,4 @@
+using System.Net.Http;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
@@ -59,6 +60,29 @@ internal sealed class SecuritySession : IDisposable
         var bearer = await Access(cancellation);
         return await Vault.Unlock(token => Request("vault", null, bearer, token), password, secret, recovery,
             () => bearer == access ? validity - Stopwatch.GetElapsedTime(checkedAt) : TimeSpan.Zero, cancellation);
+    }
+
+    internal event Action? ShadowChanged;
+    internal void RefreshShadow()
+    {
+        if (IsolatedPilot && Vault.Unlocked) ShadowChanged?.Invoke();
+    }
+
+    internal async Task<(int Revision, int Count, long? Latest)> VerifyShadow(CancellationToken token, bool refreshOnly)
+    {
+        if (!IsolatedPilot || hub.AbsoluteUri != "https://localhost:8791/" || !Vault.Unlocked ||
+            access is not { } bearer || AccessExpired) throw new InvalidOperationException();
+        using var http = new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false })
+        {
+            BaseAddress = new Uri(hub, "/api/security-v2/"), MaxResponseContentBufferSize = 6 * 1024 * 1024,
+            Timeout = TimeSpan.FromSeconds(15)
+        };
+        var directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "Life", "WindowsSecurityPilot", "shadow-v1");
+        var sync = new ShadowSync(Vault, http, bearer, directory);
+        var revision = await sync.Run(token, refreshOnly);
+        var (count, latest) = await sync.ReadReceipts(token);
+        return (revision, count, latest);
     }
 
     internal Uri Portal => new(hub, "/api/security-v2/portal#add-windows");

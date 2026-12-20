@@ -36,7 +36,7 @@ async function main() {
     privateFile(process.env.LIFE_ISSUER_STATE_FILE),
     privateFile(process.env.LIFE_ISSUER_TLS_KEY_FILE),
     readFile(process.env.LIFE_ISSUER_TLS_CERT_FILE ?? "", "utf8"),
-    portalAssets(),
+    portalAssets(vaultPilot),
     ready,
   ]);
   const { setup, stateKey } = JSON.parse(state);

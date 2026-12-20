@@ -77,12 +77,28 @@ class AppContainer(context: Context) {
                 if (paths == null || QuickCommandRepository.COMMAND_DOCUMENT in paths || QuickCommandRepository.INBOX_DOCUMENT in paths) {
                     launch { quickCommands.refresh(paths) }
                 }
+                if (paths == null || "vault/shadow.json" in paths) launch { refreshShadow() }
                 if (desktop.state.value.loaded && (paths == null || "desktop/data.json" in paths)) desktop.refresh()
             }
         },
     )
 
+    private suspend fun refreshShadow() {
+        if (!BuildConfig.SECURITY_V2_VAULT_PILOT || !security.vaultUnlocked.value) return
+        try { security.verifyShadow(refreshOnly = true) }
+        catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+        catch (_: Exception) { /* Keep the verified snapshot and allow manual retry. */ }
+    }
+
     fun onCreate() {
+        if (BuildConfig.SECURITY_V2_VAULT_PILOT) securityScope.launch {
+            security.vaultUnlocked.collect { opened ->
+                if (opened) {
+                    recoverSms()
+                    refreshShadow()
+                }
+            }
+        }
         if (!BuildConfig.SECURITY_V2) prefs.initializeOnboarding(secrets.hasSecret(), life.android.sms.SmsInbox(app).hasReadPermission())
         retireFastingReminders()
         if (prefs.smsSubmitEnabled) recoverSms()

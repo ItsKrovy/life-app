@@ -447,7 +447,7 @@ class LifeRepository(
     }
 
     private suspend fun handleRefreshBalance(raw: String) {
-        if (!prefs.smsBalanceEnabled) return
+        if (!prefs.smsBalanceEnabled || prefs.protectBankSms) return
         val credential = secrets.mobileCredential() ?: return
         val baseUrl = prefs.baseUrl
         val requested = runCatching {
@@ -469,7 +469,7 @@ class LifeRepository(
         }
         val result = withContext(io) {
             // The list may have changed while the inbox or credentials were read.
-            if (prefs.smsBalanceEnabled && baseUrl == prefs.baseUrl && smsInbox.hasReadPermission() &&
+            if (prefs.smsBalanceEnabled && !prefs.protectBankSms && baseUrl == prefs.baseUrl && smsInbox.hasReadPermission() &&
                 credential.sessionId == secrets.mobileCredential()?.sessionId &&
                 SmsSenderFilter.isAllowed(payload.sender, prefs.smsAllowedSenders)) {
                 smsSubmitter.submitAsMobile(baseUrl, credential.secret, payload)

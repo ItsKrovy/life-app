@@ -41,6 +41,7 @@ function render(state) {
   $("vault").hidden = !vaultAvailable;
   $("vault-status").textContent = state.vaultUnlocked ? "Нээлттэй" : "Түгжээтэй";
   $("vault-form").hidden = !!state.vaultUnlocked;
+  $("shadow-check").hidden = !state.vaultUnlocked;
   $("vault-lock").hidden = !state.vaultUnlocked;
   if (!vaultAvailable || state.vaultUnlocked) clearVaultFields();
   $("secret-label").textContent = state.preferences.connected ? "Гар утасны нууц (захиалсан нууцыг хадгалахын тулд хоосон байлгана)" : "Гар утасны нууц түлхүүр";
@@ -81,14 +82,24 @@ $("vault-form").addEventListener("submit", event => {
     catch (error) { $("vault-error").textContent = String(error); throw error; }
   }, "");
 });
-$("vault-lock").addEventListener("click", () => action(() => invoke("lock_vault"), ""));
+$("shadow-check").addEventListener("click", () => action(() => invoke("verify_shadow"),
+  "Шифрлэсэн хуулбарыг тайлж шалгалаа. Эх өгөгдөл өөрчлөгдөөгүй."));
+$("vault-lock").addEventListener("click", async () => {
+  if (!invoke) return;
+  try {
+    await invoke("lock_vault");
+    await refreshState();
+  } catch {
+    $("vault-error").textContent = "Сангийн төлөвийг шалгаж чадсангүй.";
+  }
+});
 
 async function refreshState() { if (invoke) render(await invoke("get_state")); }
 
 async function action(callback, success) {
   if (busy || !invoke) return;
   busy = true;
-  document.querySelectorAll("button").forEach((button) => { button.disabled = true; });
+  document.querySelectorAll("button").forEach((button) => { button.disabled = button.id !== "vault-lock"; });
   $("message").classList.remove("error");
   $("message").textContent = "Ажиллах…";
   try { await callback(); $("message").textContent = success; }

@@ -390,16 +390,202 @@ pub async fn unlock_vault(
     let response = request("vault", None, Some(&active.access))
         .await
         .map_err(|error| error.message("vault"))?;
+    let account = response["vault"]["accountId"]
+        .as_str()
+        .unwrap_or_default()
+        .to_owned();
     let key =
         tokio::task::spawn_blocking(move || vault::open(&response, &password, &secret, &recovery))
             .await
             .map_err(|_| vault::LOCKED)??;
     let until = active.until.min(Instant::now() + Duration::from_secs(300));
-    vault_slot().install(ticket, until, key)?;
+    vault_slot().install(ticket, until, key, account)?;
     tokio::spawn(async move {
         tokio::time::sleep_until(until.into()).await;
         // A newer unlock may have a later deadline.
         vault_unlocked();
     });
     Ok(())
+}
+
+use crate::shadow::{validate, Shadow, INVALID as SHADOW_ERROR};
+
+struct PilotShadow<'a> {
+    http: reqwest::Client,
+    bearer: &'a str,
+    account: String,
+    ticket: u64,
+}
+
+impl PilotShadow<'_> {
+    async fn request(
+        &self,
+        path: &str,
+        body: Option<&Shadow>,
+    ) -> Result<Zeroizing<Vec<u8>>, String> {
+        vault_slot().with_key(self.ticket, |_| Ok(()))?;
+        let url = format!("https://localhost:8791/api/security-v2/{path}");
+        let request = match body {
+            Some(entry) => self.http.post(url).json(entry),
+            None => self.http.get(url),
+        };
+        let mut response = request
+            .bearer_auth(self.bearer)
+            .send()
+            .await
+            .map_err(|_| SHADOW_ERROR)?;
+        if response.status().as_u16() == 401 {
+            lock_vault();
+        }
+        if !response.status().is_success() {
+            return Err(SHADOW_ERROR.into());
+        }
+        let mut bytes = Zeroizing::new(Vec::new());
+        while let Some(chunk) = response.chunk().await.map_err(|_| SHADOW_ERROR)? {
+            if bytes.len() + chunk.len() > 6 * 1024 * 1024 {
+                return Err(SHADOW_ERROR.into());
+            }
+            bytes.extend_from_slice(&chunk);
+        }
+        vault_slot().with_key(self.ticket, |_| Ok(()))?;
+        Ok(bytes)
+    }
+
+    fn verify(&self, entry: &Shadow) -> Result<Zeroizing<Vec<u8>>, String> {
+        let bytes = vault_slot().with_key(self.ticket, |key| entry.open(key, &self.account))?;
+        validate(&bytes)?;
+        Ok(bytes)
+    }
+
+    async fn fetch(&self, revision: Option<i32>) -> Result<Option<Shadow>, String> {
+        let path =
+            revision.map_or_else(|| "shadow".to_owned(), |id| format!("shadow?revision={id}"));
+        let result = self.request(&path, None).await?;
+        #[derive(serde::Deserialize)]
+        struct Reply {
+            #[serde(deserialize_with = "serde::Deserialize::deserialize")]
+            head: Option<Shadow>,
+        }
+        let reply: Reply = serde_json::from_slice(&result).map_err(|_| SHADOW_ERROR)?;
+        if let Some(head) = &reply.head {
+            self.verify(head)?;
+        }
+        if revision.is_some() && reply.head.as_ref().map(|h| h.revision) != revision {
+            return Err(SHADOW_ERROR.into());
+        }
+        Ok(reply.head)
+    }
+
+    async fn commit(
+        &self,
+        entry: &Shadow,
+        cache: &std::path::Path,
+        pending: &std::path::Path,
+    ) -> Result<(), String> {
+        self.verify(entry)?;
+        let reply: Value = serde_json::from_slice(&self.request("shadow", Some(entry)).await?)
+            .map_err(|_| SHADOW_ERROR)?;
+        if reply["digest"] != entry.digest()
+            || reply["revision"] != entry.revision
+            || self
+                .fetch(Some(entry.revision))
+                .await?
+                .ok_or(SHADOW_ERROR)?
+                .digest()
+                != entry.digest()
+        {
+            return Err(SHADOW_ERROR.into());
+        }
+        storage::write(cache, entry)?;
+        std::fs::remove_file(pending).map_err(|_| SHADOW_ERROR.to_string())
+    }
+}
+
+pub async fn verify_shadow(directory: &std::path::Path, refresh_only: bool) -> Result<i32, String> {
+    if !isolated() || hub()? != "https://localhost:8791" {
+        return Err(CONFIGURATION.into());
+    }
+    let current = session().lock().await;
+    let active = current.as_ref().ok_or(vault::LOCKED)?;
+    let (ticket, account) = vault_slot().ticket()?;
+    let cache = directory.join(format!("shadow-{account}.snapshot"));
+    let pending = directory.join(format!("shadow-{account}.pending"));
+    let client = PilotShadow {
+        ticket,
+        account,
+        bearer: &active.access,
+        http: reqwest::Client::builder()
+            .redirect(reqwest::redirect::Policy::none())
+            .timeout(Duration::from_secs(15))
+            .build()
+            .map_err(|_| SHADOW_ERROR)?,
+    };
+    let read = |path: &std::path::Path| -> Result<Option<Shadow>, String> {
+        match std::fs::read(path) {
+            Ok(bytes) => {
+                let entry: Shadow = serde_json::from_slice(&bytes).map_err(|_| SHADOW_ERROR)?;
+                client.verify(&entry)?;
+                Ok(Some(entry))
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(_) => Err(SHADOW_ERROR.into()),
+        }
+    };
+    let mut pinned = read(&cache)?;
+    if let Some(retry) = if refresh_only { None } else { read(&pending)? } {
+        let digest = pinned.as_ref().map(Shadow::digest);
+        if digest.as_deref() != Some(&retry.digest())
+            && (retry.previous != digest
+                || retry.revision.checked_sub(1) != Some(pinned.as_ref().map_or(0, |p| p.revision)))
+        {
+            return Err(SHADOW_ERROR.into());
+        }
+        client.commit(&retry, &cache, &pending).await?;
+        pinned = Some(retry);
+    }
+    let remote = client.fetch(None).await?;
+    if let Some(pin) = &pinned {
+        let mut cursor = remote.as_ref().ok_or(SHADOW_ERROR)?.clone();
+        while cursor.revision > pin.revision {
+            let prior = if cursor.revision - 1 == pin.revision {
+                pin.clone()
+            } else {
+                client
+                    .fetch(Some(cursor.revision - 1))
+                    .await?
+                    .ok_or(SHADOW_ERROR)?
+            };
+            if cursor.previous != Some(prior.digest()) {
+                return Err(SHADOW_ERROR.into());
+            }
+            cursor = prior;
+        }
+        if cursor.digest() != pin.digest() {
+            return Err(SHADOW_ERROR.into());
+        }
+    }
+    if let Some(head) = &remote {
+        if !refresh_only || !pending.try_exists().map_err(|_| SHADOW_ERROR)? {
+            storage::write(&cache, head)?;
+        }
+    }
+    if refresh_only {
+        return Ok(remote.as_ref().map_or(0, |head| head.revision));
+    }
+    let source = client.request("shadow-source", None).await?;
+    validate(&source)?;
+    if let Some(head) = &remote {
+        if client.verify(head)? == source {
+            return Ok(head.revision);
+        }
+    }
+    let next = vault_slot().with_key(ticket, |key| {
+        Shadow::seal(key, &client.account, &source, remote.as_ref())
+    })?;
+    if client.verify(&next)? != source {
+        return Err(SHADOW_ERROR.into());
+    }
+    storage::write(&pending, &next)?;
+    client.commit(&next, &cache, &pending).await?;
+    Ok(next.revision)
 }

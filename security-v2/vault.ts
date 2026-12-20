@@ -60,7 +60,7 @@ export async function deriveAccountKeys(password: string, secretKey: string, sal
 }
 
 export type RecordContext = {
-  purpose: "vault-key" | "balance";
+  purpose: "vault-key" | "balance" | "document";
   accountId: string;
   recordId: string;
   keyEpoch: number;
@@ -70,7 +70,7 @@ export type RecordContext = {
 function recordAad({ purpose, accountId, recordId, keyEpoch, revision }: RecordContext) {
   const validId = (id: string) => id.length >= 1 && id.length <= 64 && !/[^a-z0-9-]/u.test(id);
   const validCounter = (value: number) => Number.isInteger(value) && value >= 1 && value <= 2_147_483_647;
-  if ((purpose !== "vault-key" && purpose !== "balance") || !validId(accountId) || !validId(recordId)
+  if ((purpose !== "vault-key" && purpose !== "balance" && purpose !== "document") || !validId(accountId) || !validId(recordId)
       || !validCounter(keyEpoch) || !validCounter(revision)) {
     throw new Error("Invalid encrypted record context");
   }

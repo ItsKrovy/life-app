@@ -159,6 +159,13 @@
         <div><h2>Түлхүүрийн сан</h2><p id="vault-state" role="status"></p></div>
         <button id="vault-lock" hidden>Түгжих</button>
       </div>
+      <button id="shadow-check" hidden>Шифрлэсэн хуулбар шалгах</button>
+      <div id="shadow-tools" hidden>
+        <p id="shadow-summary" role="status"></p>
+        <label>Команд турших<input id="shadow-command" autocomplete="off" spellcheck="false" maxlength="1200" placeholder="99"></label>
+        <p>Сүүлд шалгасан хуулбар дээр нэг командын үр дүнг үзнэ. Өөрчлөлтийг хадгалахгүй.</p>
+        <button type="button" id="shadow-preview">Үр дүнг харах</button>
+      </div>
       <form id="vault-create" hidden autocomplete="off">
         <p>Сэргээх түлхүүрийг бүртгэл сэргээх кодоос тусад нь найдвартай газар хадгална уу. Нууц үг эсвэл Secret Key-гээ алдвал санг сэргээхэд энэ түлхүүр хэрэгтэй.</p>
         <button type="button" id="vault-generate">Сэргээх түлхүүр үүсгэх</button>
@@ -177,7 +184,7 @@
         <label>Сангийн сэргээх түлхүүр<input name="recovery" type="password" maxlength="47" placeholder="LV1-…" required></label>
         <button>Сэргээх түлхүүрээр нээх</button>
       </form>
-      <p class="hint">Туршилтын орчинд зөвхөн түлхүүрийн хандалтыг шалгана. Санхүүгийн өгөгдөл өөрчлөгдөхгүй. Энэ хуудсаас гарах, өөр таб руу шилжих эсвэл баталгаажуулалтын хугацаа дуусахад сан түгжигдэнэ.</p>
+      <p class="hint">Туршилтын хуулбарыг шалгахад эх өгөгдөл өөрчлөгдөхгүй. Энэ хуудсаас гарах, өөр таб руу шилжих эсвэл баталгаажуулалтын хугацаа дуусахад сан түгжигдэнэ.</p>
     </section>
   </section>
 </main>

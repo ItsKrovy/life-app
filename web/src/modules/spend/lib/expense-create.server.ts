@@ -16,9 +16,8 @@ export type ExpenseCreate = {
   currency: string;
 };
 
-export function validExpenseAmount(amount: number) {
-  return amount > 0 && Number.isSafeInteger(Math.round(amount * 100)) && Math.round(amount * 100) / 100 === amount;
-}
+export { validExpenseAmount } from "./expense-input";
+import { validExpenseAmount } from "./expense-input";
 
 /** Preserve fields unknown to this version when writing just one new expense. */
 export function unpackSpendWrite(payload: unknown) {

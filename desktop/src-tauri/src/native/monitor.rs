@@ -332,6 +332,7 @@ async fn session(app: &tauri::AppHandle, shared: &Shared, config: &WorkerConfig)
     let mut last_change_alert = HashMap::<String, i64>::new();
     let mut document_refresh_at = None;
     let mut remote_refresh_at = None;
+    let mut shadow_refresh_at = None;
     let mut last_document_sync = 0;
     let mut fasting_reconciled = shared.inner.lock().unwrap().sync_status == "Connected";
     // RAII abort ensures configuration changes cannot leave old authenticated sockets running.
@@ -384,6 +385,12 @@ async fn session(app: &tauri::AppHandle, shared: &Shared, config: &WorkerConfig)
                 let now = Utc::now().timestamp_millis();
                 let resumed = now < previous_tick || now - previous_tick > 90_000;
                 previous_tick = now;
+                if shadow_refresh_at.is_some_and(|at| now >= at) || resumed {
+                    shadow_refresh_at = None;
+                    if security::vault_unlocked() {
+                        let _ = security::verify_shadow(&shared.directory, true).await;
+                    }
+                }
                 let document_due = document_refresh_at.is_some_and(|at| now >= at);
                 if remote_refresh_at.is_some_and(|at| now >= at) {
                     remote_refresh_at = None;
@@ -415,6 +422,9 @@ async fn session(app: &tauri::AppHandle, shared: &Shared, config: &WorkerConfig)
                     shared.inner.lock().unwrap().realtime_status = status.into();
                     fasting_reconciled = false;
                     // Re-subscribe catch-up replaces periodic storage polling.
+                    if status == SUBSCRIBED_STATUS && security::vault_unlocked() {
+                        shadow_refresh_at = Some(Utc::now().timestamp_millis() + 300);
+                    }
                     if status == SUBSCRIBED_STATUS && document_refresh_at.is_none() {
                         document_refresh_at = Some(Utc::now().timestamp_millis() + 300);
                     }
@@ -437,6 +447,15 @@ async fn session(app: &tauri::AppHandle, shared: &Shared, config: &WorkerConfig)
                         }
                         "document-changed" => {
                             let (Some(path), Some(operation)) = (data["pathname"].as_str(), data["operationId"].as_str()) else { continue; };
+                            if path == "vault/shadow.json" {
+                                if security::vault_unlocked() && !operation.is_empty() && operation.len() <= 100
+                                    && !seen_operations.iter().any(|id| id == operation) {
+                                    seen_operations.push_back(operation.to_owned());
+                                    while seen_operations.len() > 1000 { seen_operations.pop_front(); }
+                                    shadow_refresh_at.get_or_insert(Utc::now().timestamp_millis() + 300);
+                                }
+                                continue;
+                            }
                             if path == "desktop/data.json" {
                                 if !operation.is_empty() && operation.len() <= 256 && !seen_operations.iter().any(|id| id == operation) {
                                     seen_operations.push_back(operation.to_owned());

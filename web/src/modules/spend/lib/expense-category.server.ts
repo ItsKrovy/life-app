@@ -9,11 +9,8 @@ import type { TransactionRow } from "./bank-ledger";
 import { SPEND_BLOB_PATH } from "./paths";
 import { spendDataFromDocument } from "./spend-blob";
 
-export function canEditExpenseCategory(expense: Expense): boolean {
-  return typeof expense.category === "string" && expense.category.length > 0
-    && (!expense.kind || expense.kind === "spend") && !expense.bet && !expense.billId
-    && !expense.billOccurrenceId && expense.category !== "savings" && expense.category !== "self_tax";
-}
+import { canEditExpenseCategory } from "./expense-eligibility";
+export { canEditExpenseCategory } from "./expense-eligibility";
 
 export function canEditTransactionCategory(row: TransactionRow): boolean {
   return row.bankOnly ? row.bank?.direction === "expense"

@@ -15,6 +15,8 @@ public partial class VaultWindow : Window
 {
     private readonly SecuritySession session;
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private readonly DispatcherTimer refresh = new() { Interval = TimeSpan.FromMilliseconds(350) };
+    private bool refreshQueued;
     private CancellationTokenSource? pending;
 
     internal VaultWindow(SecuritySession session)
@@ -23,16 +25,39 @@ public partial class VaultWindow : Window
         InitializeComponent();
         Lock();
         timer.Tick += (_, _) => { if (!session.Vault.Unlocked) Lock(); };
+        session.ShadowChanged += QueueRefresh;
+        refresh.Tick += async (_, _) =>
+        {
+            refresh.Stop();
+            if (pending is not null) { refreshQueued = true; return; }
+            if (session.Vault.Unlocked) await CheckShadow(true);
+        };
         Deactivated += (_, _) => Lock();
         SystemEvents.SessionSwitch += SessionChanged;
+        SystemEvents.PowerModeChanged += PowerChanged;
         Closed += (_, _) =>
         {
+            session.ShadowChanged -= QueueRefresh;
             SystemEvents.SessionSwitch -= SessionChanged;
+            SystemEvents.PowerModeChanged -= PowerChanged;
             Lock();
         };
     }
 
-    private void SessionChanged(object sender, SessionSwitchEventArgs e) => Dispatcher.InvokeAsync(Lock);
+    private void PowerChanged(object sender, PowerModeChangedEventArgs e)
+    {
+        if (e.Mode is PowerModes.Suspend or PowerModes.Resume)
+        {
+            session.Vault.Lock();
+            Dispatcher.InvokeAsync(Lock);
+        }
+    }
+
+    private void SessionChanged(object sender, SessionSwitchEventArgs e)
+    {
+        session.Vault.Lock();
+        Dispatcher.InvokeAsync(Lock);
+    }
 
     private void ClearInputs()
     {
@@ -55,10 +80,53 @@ public partial class VaultWindow : Window
         pending?.Cancel();
         session.Vault.Lock();
         timer.Stop();
+        refresh.Stop();
+        refreshQueued = false;
         ClearInputs();
         Status.Text = "Сан түгжээтэй байна.";
         Inputs.Visibility = Visibility.Visible;
-        LockButton.Visibility = Visibility.Collapsed;
+        ShadowButton.Visibility = LockButton.Visibility = Visibility.Collapsed;
+    }
+
+    private void QueueRefresh()
+    {
+        refresh.Stop();
+        refresh.Start();
+    }
+
+    private async void VerifyShadow(object sender, RoutedEventArgs e) => await CheckShadow(false);
+
+    private async Task CheckShadow(bool refreshOnly)
+    {
+        if (pending is not null) return;
+        using var attempt = pending = new CancellationTokenSource();
+        ShadowButton.IsEnabled = false;
+        Status.Text = "Туршилтын өгөгдлийн хуулбарыг шалгаж байна…";
+        try
+        {
+            var (revision, count, balance) = await session.VerifyShadow(attempt.Token, refreshOnly);
+            if (!attempt.IsCancellationRequested && session.Vault.Unlocked)
+            {
+                Status.Text = revision == 0 ? "Сан нээлттэй. Шифрлэсэн хуулбар хараахан үүсээгүй байна."
+                    : $"Шифрлэсэн хуулбарыг тайлж шалгалаа. Хувилбар {revision}. Эх өгөгдөл өөрчлөгдөөгүй.";
+                if (balance is { } minor)
+                    Status.Text += $" Шифрлэсэн SMS ({count}) дэх сүүлийн үлдэгдэл {minor / 100m:N2} ₮.";
+            }
+        }
+        catch (Exception error) when (error is HttpRequestException or OperationCanceledException or IOException
+            or InvalidDataException or JsonException or CryptographicException or ArgumentException or FormatException
+            or KeyNotFoundException or InvalidOperationException or UnauthorizedAccessException or OverflowException)
+        {
+            if (!attempt.IsCancellationRequested && session.Vault.Unlocked)
+                Status.Text = "Хуулбарыг шалгаж чадсангүй. Холболт болон хувилбарын зөрүүг шалгана уу.";
+        }
+        finally
+        {
+            pending = null;
+            ShadowButton.IsEnabled = true;
+            if (refreshQueued && session.Vault.Unlocked) QueueRefresh();
+            refreshQueued = false;
+        }
     }
 
     private void LockClick(object sender, RoutedEventArgs e) => Lock();
@@ -90,8 +158,9 @@ public partial class VaultWindow : Window
             }
             Status.Text = "Сан нээлттэй. Өөр цонх руу шилжихэд эсвэл таван минутын дотор автоматаар түгжинэ.";
             Inputs.Visibility = Visibility.Collapsed;
-            LockButton.Visibility = Visibility.Visible;
+            ShadowButton.Visibility = LockButton.Visibility = Visibility.Visible;
             timer.Start();
+            QueueRefresh();
         }
         catch (OperationCanceledException) when (attempt.IsCancellationRequested) { }
         catch (Exception error) when (error is CryptographicException or FormatException or ArgumentException)

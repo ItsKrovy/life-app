@@ -152,21 +152,52 @@ pub(crate) fn open(
 pub(crate) struct Slot {
     generation: u64,
     active: Option<(Instant, Key)>,
+    account: String,
 }
 
 impl Slot {
     pub(crate) fn lock(&mut self) -> u64 {
         self.generation = self.generation.wrapping_add(1);
         self.active = None;
+        self.account.clear();
         self.generation
     }
 
-    pub(crate) fn install(&mut self, ticket: u64, until: Instant, key: Key) -> Result<(), String> {
+    pub(crate) fn install(
+        &mut self,
+        ticket: u64,
+        until: Instant,
+        key: Key,
+        account: String,
+    ) -> Result<(), String> {
         if self.generation != ticket || until <= Instant::now() {
             return Err(LOCKED.into());
         }
+        self.account = account;
         self.active = Some((until, key));
         Ok(())
+    }
+
+    pub(crate) fn ticket(&mut self) -> Result<(u64, String), String> {
+        if !self.unlocked(Instant::now()) {
+            return Err(LOCKED.into());
+        }
+        Ok((self.generation, self.account.clone()))
+    }
+
+    pub(crate) fn with_key<T>(
+        &mut self,
+        ticket: u64,
+        task: impl FnOnce(&Key) -> Result<T, String>,
+    ) -> Result<T, String> {
+        if self.ticket()?.0 != ticket {
+            return Err(LOCKED.into());
+        }
+        let result = task(&self.active.as_ref().ok_or(LOCKED)?.1)?;
+        if !self.unlocked(Instant::now()) {
+            return Err(LOCKED.into());
+        }
+        Ok(result)
     }
 
     pub(crate) fn unlocked(&mut self, now: Instant) -> bool {
@@ -247,15 +278,17 @@ mod tests {
         let key = || Zeroizing::new([7u8; 32]);
         let stale = slot.lock();
         let fresh = slot.lock();
-        assert!(slot.install(stale, deadline, key()).is_err());
-        assert!(slot.install(fresh, now, key()).is_err());
+        assert!(slot.install(stale, deadline, key(), "test".into()).is_err());
+        assert!(slot.install(fresh, now, key(), "test".into()).is_err());
         assert!(!slot.unlocked(now));
-        slot.install(fresh, deadline, key()).unwrap();
+        slot.install(fresh, deadline, key(), "test".into()).unwrap();
         assert!(slot.unlocked(now));
+        assert!(slot.with_key(stale, |_| Ok(())).is_err());
+        assert!(slot.with_key(fresh, |_| Ok(())).is_ok());
         assert!(!slot.unlocked(deadline));
-        assert!(slot.install(fresh, deadline, key()).is_err());
+        assert!(slot.install(fresh, deadline, key(), "test".into()).is_err());
         let next = slot.lock();
-        slot.install(next, deadline, key()).unwrap();
+        slot.install(next, deadline, key(), "test".into()).unwrap();
         slot.lock();
         assert!(!slot.unlocked(now));
     }

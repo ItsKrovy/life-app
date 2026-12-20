@@ -96,6 +96,7 @@ export async function exerciseVault(page: Page, password: string, secret: string
   await page.locator("#replace input[name=savedSecret]").check();
   await fill("replace", { recovery, password: password + " reset", confirm: password + " reset" });
   await click("#make-recovery");
+  const accountRecovery = await page.locator("#next-recovery").innerText();
   await page.locator("#replace input[name=saved]").check();
   await click("#replace .primary");
   await page.locator("#status[data-error=true]").filter({ hasText: "LV1-" }).waitFor();
@@ -112,5 +113,5 @@ export async function exerciseVault(page: Page, password: string, secret: string
   await page.clock.fastForward(301_000);
   await visible("#restricted");
   assert.equal(await page.locator("#vault-lock").isVisible(), false);
-  return { password: password + " reset", secret: restored };
+  return { password: password + " reset", secret: restored, accountRecovery, vaultRecovery };
 }

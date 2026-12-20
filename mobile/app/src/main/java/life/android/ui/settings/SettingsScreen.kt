@@ -73,7 +73,7 @@ fun SettingsScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Text("Тохиргоо", color = colors.text, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-        if (BuildConfig.SECURITY_V2_VAULT_PILOT) VaultSettings(vm.security)
+        if (BuildConfig.SECURITY_V2_VAULT_PILOT) VaultSettings(vm.security, prefs)
         LifeCard {
             Eyebrow("Шуурхай команд ба мэдэгдэл")
             OutlinedButton(onClick = { vm.openTab("quick-commands") }) { Text("Шуурхай команд") }

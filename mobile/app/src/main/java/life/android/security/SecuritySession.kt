@@ -145,6 +145,20 @@ internal class SecuritySession(
 
     fun lockVault() = vault.lock()
 
+    fun protectSms(operation: String, observation: life.android.sms.BankObservation, saved: ShadowDocument?): ShadowDocument {
+        check(BuildConfig.SECURITY_V2_VAULT_PILOT)
+        val bytes = kotlinx.serialization.json.Json.encodeToString(observation).encodeToByteArray()
+        return try { vault.protectSms(operation, bytes, saved) } finally { bytes.fill(0) }
+    }
+
+    suspend fun verifyShadow(refreshOnly: Boolean = false): String = operations.withLock {
+        val active = checkNotNull(current)
+        check(BuildConfig.SECURITY_V2_VAULT_PILOT && mutable.value is SecurityState.Active &&
+            active.expiresAt > SystemClock.elapsedRealtime())
+        val revision = withContext(Dispatchers.IO) { ShadowSync(context, vault, active.access).run(refreshOnly) }
+        "Шифрлэсэн хуулбарыг тайлж шалгалаа. Хувилбар $revision."
+    }
+
     suspend fun unlockVault(input: VaultInput): String? {
         check(BuildConfig.SECURITY_V2_VAULT_PILOT)
         val attempt = vault.begin()
@@ -158,7 +172,7 @@ internal class SecuritySession(
                 val data = LifeJson.decodeFromString(VaultResponse.serializer(), response.toString())
                 val wrapped = data.vault ?: return@withLock "Эхлээд Life Issuer порталд түлхүүрийн сан үүсгэнэ үү."
                 withContext(Dispatchers.Default) {
-                    vault.finish(attempt, active.expiresAt, wrapped.unwrap(input, data.salt))
+                    vault.finish(attempt, active.expiresAt, wrapped.unwrap(input, data.salt), wrapped.accountId)
                 }
                 null
             }

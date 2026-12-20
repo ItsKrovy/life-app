@@ -16,6 +16,7 @@
     <StartupObject>desktop_v2.Program</StartupObject>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="../security-v2/shadow-paths.json" LogicalName="shadow-paths.json" />
     <Compile Remove="Core/**/*.cs;Tests/**/*.cs" />
     <None Remove="Life.ico" />
     <Resource Include="Life.ico" />

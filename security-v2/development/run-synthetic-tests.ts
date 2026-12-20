@@ -18,7 +18,7 @@ const lab = join(mirror, "security-v2");
 try {
   const topLevel = (await readdir(".")).filter(name => /^(?!\.)(?:[^/]+\.(?:ts|sql)|package\.json)$/u.test(name));
   await Promise.all([
-    mirrorSource(".", lab, [...topLevel, "authority", "production", "staging", "interop", ...(directory === "interop" ? [probe] : [])]),
+    mirrorSource(".", lab, [...topLevel, "shadow-paths.json", "authority", "production", "staging", "interop", ...(directory === "interop" ? [probe] : [])]),
     mirrorDependencies(".", lab),
   ]);
   const [binary, args] = sandboxCommand(mirror, ["--test", ...files], {

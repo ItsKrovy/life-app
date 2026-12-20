@@ -13,6 +13,7 @@
     "test:isolation": "node --test development/isolation.test.ts",
     "pilot": "node development/pilot.ts",
     "pilot:sms": "node development/run-pilot-client.ts sms",
+    "pilot:shadow": "node development/run-pilot-client.ts shadow",
     "pilot:smoke": "node development/run-pilot-client.ts smoke"
   },
   "engines": {

@@ -559,6 +559,7 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
         OnChanged(nameof(Editor));
         session.DocumentChanged += pathname =>
         {
+            if (pathname == "vault/shadow.json") security?.RefreshShadow();
             if (editorRequested && pathname == "status/data.json")
                 Editor?.Refresh();
             if (pathname == "desktop/data.json")
@@ -566,6 +567,7 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
         };
         session.Subscribed += () =>
         {
+            security?.RefreshShadow();
             if (editorRequested)
                 Editor?.Refresh();
             remote?.Refresh();

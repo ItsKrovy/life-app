@@ -62,6 +62,8 @@ android {
         vectorDrawables.useSupportLibrary = true
         buildConfigField("boolean", "SECURITY_V2", securityV2.toString())
         buildConfigField("boolean", "SECURITY_V2_ISOLATED", (isolatedPilot || acceptanceBuild).toString())
+        val shadowPaths = rootProject.file("../security-v2/shadow-paths.json").readLines().joinToString("")
+        buildConfigField("String", "SHADOW_PATHS", "\"${shadowPaths.replace("\"", "\\\"")}\"")
         buildConfigField("boolean", "SECURITY_V2_VAULT_PILOT", isolatedPilot.toString())
         buildConfigField("String", "SECURITY_V2_ISSUER", "\"$issuer\"")
         buildConfigField("String", "SECURITY_V2_HUB", "\"$securityHub\"")

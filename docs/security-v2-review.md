@@ -40,6 +40,10 @@ Authenticated `GET /api/{platform}/vault` returns the account salt and a nullabl
 
 After authorizing a replacement, `credential/start` returns the encrypted copies. The client opens one and checks the new wrapper locally. A revision-specific HKDF approval derived from the vault key proves possession against a stored SHA-256 verifier. The issuer checks it under the account row lock, then atomically updates the wrapper, verifier, OPAQUE record and credential epoch and revokes device grants. It cannot inspect the new ciphertext. Keep the recovery copy independently usable and verify restoration before any future data migration. No vault key, recovery key, password or Secret Key belongs in the request body. No document or Pusher event is needed for an unlock.
 
+## Encrypted document rehearsal
+
+After vault access works, use a fresh disposable account for the [encrypted snapshot, bank SMS and recovery rehearsal](security-v2-shadow.md). The pilot validates a separate encrypted copy. Existing financial records and the standard Android-to-Vercel SMS path retain their current format.
+
 ## Isolated developer environment
 
 Use Node.js 24 and Bubblewrap on Linux or WSL with user namespaces enabled. Install the locked dependencies in `security-v2` and `web` and install Chromium for Playwright. Run these commands from the repository root.

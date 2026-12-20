@@ -1,3 +1,4 @@
+import { rehearseRestore } from "./restore.fixture.ts";
 import assert from "node:assert/strict";
 import { execFile, execFileSync } from "node:child_process";
 import { createHash, generateKeyPairSync, randomBytes, randomUUID, sign } from "node:crypto";
@@ -57,7 +58,8 @@ test("HTTPS issuer protects enrollment, device grants, refresh families, recover
     const disabled = new AuthAuthority(sql, server.createSetup(), randomBytes(32), undefined, "production");
     assert.equal((await disabled.status()).vaultEnabled, undefined);
     await assert.rejects(disabled.readVault("web", code()), { status: 404 });
-    const auth = new AuthAuthority(sql, server.createSetup(), randomBytes(32), { audience, proof: google }, "production", true);
+    const setup = server.createSetup(), stateKey = randomBytes(32);
+    const auth = new AuthAuthority(sql, setup, stateKey, { audience, proof: google }, "production", true);
     const assets = await portalAssets();
     const key = join(scratch, "key.pem"), cert = join(scratch, "cert.pem");
     execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
@@ -437,6 +439,11 @@ test("HTTPS issuer protects enrollment, device grants, refresh families, recover
       }), forged ? 401 : 409);
       assert.ok(JSON.stringify(await expect(web("vault"), 200)) === JSON.stringify(saved));
     }
+    await pg.createDatabase("clean_restore");
+    const clean = postgres({ host: "127.0.0.1", port: address.port, database: "clean_restore", user: "postgres", password: passwordDb });
+    try {
+      await rehearseRestore(sql, clean, scripts, setup, stateKey, restored.accountRecovery, restored.vaultRecovery, finalKeys.unlock);
+    } finally { await clean.end(); }
     finalKeys.authentication.fill(0);
     finalKeys.unlock.fill(0);
     await expect(web("session/logout", {}), 200);

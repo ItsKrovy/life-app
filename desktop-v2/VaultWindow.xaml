@@ -27,6 +27,8 @@
                         <Button Style="{StaticResource WorkspacePrimary}" Click="Unlock" IsDefault="True" Content="Нээх"
                                 HorizontalAlignment="Left" Margin="0,16,0,0"/>
                     </StackPanel>
+                    <Button x:Name="ShadowButton" Style="{StaticResource WorkspaceButton}" Click="VerifyShadow"
+                            Content="Шифрлэсэн хуулбар шалгах" Visibility="Collapsed" HorizontalAlignment="Left" Margin="0,16,0,0"/>
                     <Button x:Name="LockButton" Style="{StaticResource WorkspacePrimary}" Click="LockClick" Content="Түгжих"
                             Visibility="Collapsed" HorizontalAlignment="Left" Margin="0,16,0,0"/>
                 </StackPanel>

@@ -16,6 +16,8 @@ internal data class PendingSms(
     val device: String?,
     val captureId: String,
     val payload: SmsPayload,
+    val protectedBank: Boolean = false,
+    val sealed: life.android.security.ShadowDocument? = null,
 )
 
 internal class SmsOutbox(context: Context) {
@@ -27,6 +29,11 @@ internal class SmsOutbox(context: Context) {
     private val oldDirectory = File(context.noBackupFilesDir, "sms-outbox")
 
     fun add(entry: PendingSms): String = UUID.randomUUID().toString().also { write(it, entry) }
+
+    fun stageProtected(id: String, entry: PendingSms, encrypted: life.android.security.ShadowDocument) {
+        check(validId(id) && encrypted.operationId == id && encrypted.kind == "sms")
+        write(id, entry.copy(protectedBank = true, sealed = encrypted))
+    }
 
     private fun write(id: String, entry: PendingSms) {
         check(directory.isDirectory || directory.mkdirs() || directory.isDirectory)

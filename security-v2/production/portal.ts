@@ -1,3 +1,6 @@
+import { verifyShadow, type Review } from "./shadow-client.ts";
+// The isolated launcher alone injects the Web financial calculation module.
+declare const reviewPilotWorkspace: Review;
 import { startLogin, startRegistration } from "../pake-client.ts";
 import { decodeBase64Url, deriveAccountKeys, encodeBase64Url, generateSecretKey, newVaultKey } from "../vault.ts";
 import { createVault, openVault, replaceVaultCredential, type VaultRecord } from "./portal-vault.ts";
@@ -46,6 +49,10 @@ const messages: Record<string, string> = {
   vault_confirmation: "Сангийн сэргээх түлхүүр үүсгээд хадгалсан түлхүүрээ яг хэвээр нь оруулна уу.",
   vault_failed: "Санг нээж чадсангүй. Нууц үг болон Secret Key-гээ шалгана уу.",
   vault_recovery_failed: "Сангийн сэргээх түлхүүрээ шалгана уу. LV1- гэж эхэлсэн түлхүүр хэрэгтэй.",
+  shadow_conflict: "Хуулбар өөр төхөөрөмж дээр өөрчлөгдсөн байна. Илгээгүй хувилбар энэ хөтөч дээр хадгалагдсан.",
+  shadow_required: "Эхлээд зарлагын өгөгдөлтэй шифрлэсэн хуулбараа шалгана уу.",
+  invalid_command: "Команд болон өгөгдлөө шалгана уу. Лавлахыг 99 командаар харна.",
+  invalid_shadow: "Хуулбарын бүрэн бүтэн байдлыг баталгаажуулж чадсангүй.",
   vault_changed: "Сангийн төлөв өөрчлөгдсөн байна. Хуудсыг шинэчлээд дахин оролдоно уу.",
   vault_locked: "Түлхүүрийн сан түгжигдлээ.",
 };
@@ -524,6 +531,14 @@ const unlockForm = element<HTMLFormElement>("vault-unlock");
 const restoreForm = element<HTMLFormElement>("vault-restore");
 let hasVault: boolean | undefined;
 let activeVaultKey: Key | undefined;
+let vaultAccount: string | undefined;
+let shadowChannel: BroadcastChannel | undefined;
+let refreshRequested = false;
+let refreshing = false;
+const shadowSummary = element("shadow-summary");
+const shadowCommand = element<HTMLInputElement>("shadow-command");
+const previewButton = element<HTMLButtonElement>("shadow-preview");
+const shadowButton = element<HTMLButtonElement>("shadow-check");
 let recoveryCheck: string | undefined;
 let vaultGeneration = 0;
 
@@ -532,6 +547,8 @@ function renderVault() {
   element("vault-state").textContent = disabled ? "Дахин баталгаажуулна уу." : hasVault === undefined ? "Сангийн төлөвийг шалгана уу."
     : !hasVault ? "Сан үүсгээгүй байна." : activeVaultKey ? "Нээлттэй" : "Түгжээтэй";
   element("vault-lock").hidden = !activeVaultKey;
+  shadowButton.hidden = !activeVaultKey || !proxied || location.origin !== "https://localhost:8791";
+  element("shadow-tools").hidden = shadowButton.hidden || typeof reviewPilotWorkspace !== "function";
   createForm.hidden = disabled || hasVault !== false;
   unlockForm.hidden = restoreForm.hidden = disabled || !hasVault || !!activeVaultKey;
 }
@@ -543,9 +560,14 @@ function clearDraft(keepCheck = false) {
 }
 
 function lockVault(keepCheck = false) {
+  shadowChannel?.close();
+  shadowChannel = undefined;
+  refreshRequested = false;
+  shadowCommand.value = shadowSummary.textContent = "";
   vaultGeneration++;
   activeVaultKey?.fill(0);
   activeVaultKey = undefined;
+  vaultAccount = undefined;
   clearDraft(keepCheck);
   unlockForm.reset();
   restoreForm.reset();
@@ -568,7 +590,56 @@ async function loadVault() {
   return result.vault;
 }
 
+async function refreshShadow() {
+  if (shadowButton.hidden || !activeVaultKey || !vaultAccount || typeof reviewPilotWorkspace !== "function") return;
+  refreshRequested = true;
+  if (refreshing) return;
+  refreshing = true;
+  try {
+    while (refreshRequested && activeVaultKey && vaultAccount) {
+      refreshRequested = false;
+      const generation = vaultGeneration;
+      const check = () => checkAccess(generation);
+      try {
+        const result = await verifyShadow(vaultAccount, activeVaultKey, check, api, reviewPilotWorkspace, { refreshOnly: true });
+        check();
+        if (!busy) shadowSummary.textContent = result.summary;
+      } catch (error) {
+        if (generation === vaultGeneration) {
+          shadowSummary.textContent = "";
+          if (error instanceof Error && error.message === "authentication_failed") showError(error);
+          else if (!busy) announce("Хуулбар шинэчлэгдсэнгүй. Дахин шалгана уу.", true);
+        }
+      }
+    }
+  } finally { refreshing = false; }
+}
+
 element("vault-lock").onclick = () => lockVault();
+shadowButton.onclick = () => void run(shadowButton, async () => {
+  const generation = vaultGeneration;
+  const check = () => checkAccess(generation);
+  check();
+  if (!activeVaultKey || !vaultAccount || shadowButton.hidden) throw new Error("vault_locked");
+  shadowSummary.textContent = "";
+  const { revision, summary } = await verifyShadow(vaultAccount, activeVaultKey, check, api,
+    typeof reviewPilotWorkspace === "function" ? reviewPilotWorkspace : undefined);
+  check();
+  shadowSummary.textContent = summary;
+  announce(`Шифрлэсэн хуулбарыг тайлж шалгалаа. Хувилбар ${revision}. Эх өгөгдөл өөрчлөгдөөгүй.`);
+});
+previewButton.onclick = () => void run(previewButton, async () => {
+  const generation = vaultGeneration;
+  const check = () => checkAccess(generation);
+  check();
+  if (!activeVaultKey || !vaultAccount || shadowButton.hidden) throw new Error("vault_locked");
+  const command = shadowCommand.value.trim();
+  shadowCommand.value = shadowSummary.textContent = "";
+  if (!command) throw new Error("invalid_command");
+  const result = await verifyShadow(vaultAccount, activeVaultKey, check, api, reviewPilotWorkspace, { command });
+  check();
+  shadowSummary.textContent = "Туршилт · " + result.summary;
+});
 async function confirmationHash(code: string) {
   const bytes = new TextEncoder().encode(code);
   try { return encodeBase64Url(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))); }
@@ -627,8 +698,16 @@ async function unlockVault(data: FormData) {
   try {
     checkAccess(generation);
     activeVaultKey = key;
+    vaultAccount = record.accountId;
     renderVault();
     element("vault-lock").focus();
+    if (!shadowButton.hidden && typeof reviewPilotWorkspace === "function") {
+      if (typeof BroadcastChannel !== "undefined") {
+        shadowChannel = new BroadcastChannel("life-shadow-v1");
+        shadowChannel.onmessage = event => { if (event.data === "refresh") void refreshShadow(); };
+      }
+      void refreshShadow();
+    }
   } finally { if (activeVaultKey !== key) key.fill(0); }
 }
 submit(unlockForm, unlockVault);

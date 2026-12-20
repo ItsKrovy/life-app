@@ -26,7 +26,7 @@ import life.android.ui.components.LifeCard
 import life.android.ui.components.Muted
 
 @Composable
-internal fun VaultSettings(session: SecuritySession) {
+internal fun VaultSettings(session: SecuritySession, prefs: life.android.data.PrefsStore) {
     val opened by session.vaultUnlocked.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var recovery by remember { mutableStateOf(false) }
@@ -51,7 +51,25 @@ internal fun VaultSettings(session: SecuritySession) {
         Eyebrow("Түлхүүрийн сан · Тусгаарласан туршилт")
         if (opened) {
             Muted("Сан нээлттэй. Энэ дэлгэцээс гарах эсвэл 5 минут өнгөрөхөд сан автоматаар түгжигдэнэ.")
-            OutlinedButton(onClick = session::lockVault) { Text("Түгжих") }
+            var bankProtected by remember { mutableStateOf(prefs.protectBankSms) }
+            Muted("Шифрлэсэн горимд банкны SMS-г тусдаа дараалалд хадгална. Сан түгжээтэй үед илгээхгүй. Үндсэн үлдэгдэл шинэчлэгдэхгүй.")
+            if (bankProtected) Muted("Энгийн горимд шилжвэл сервер банкны SMS-г унших боломжтой. Үлдэгдэл шинэчлэхэд өмнөх SMS-г дахин уншиж болно.")
+            OutlinedButton(onClick = {
+                prefs.protectBankSms = !bankProtected
+                bankProtected = prefs.protectBankSms
+            }) { Text(if (bankProtected) "Банкны SMS-г энгийн горимоор илгээх" else "Банкны SMS-г шифрлэж илгээх") }
+            Button(enabled = work == null, onClick = {
+                notice = null
+                work = scope.launch(start = CoroutineStart.LAZY) {
+                    try { notice = session.verifyShadow() }
+                    catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+                    catch (_: Exception) { notice = "Хуулбарыг шалгаж чадсангүй. Холболт болон хувилбарын зөрүүг шалгана уу." }
+                    finally { work = null }
+                }
+                work?.start()
+            }) { Text("Шифрлэсэн хуулбар шалгах") }
+            notice?.let { Muted(it) }
+            OutlinedButton(onClick = { work?.cancel(); clear(); session.lockVault() }) { Text("Түгжих") }
         } else {
             Muted("Сан түгжээтэй. Life Issuer порталд үүсгэсэн сангаа энэ төхөөрөмж дээр нээнэ.")
             if (work == null) {
@@ -82,7 +100,7 @@ internal fun VaultSettings(session: SecuritySession) {
                 OutlinedButton(onClick = { work?.cancel(); session.lockVault() }) { Text("Цуцлах") }
             }
         }
-        Muted("Энэ туршилтаар санхүүгийн өгөгдлийг шифрлэхгүй.")
+        Muted("Туршилтын хуулбарыг шалгахад эх өгөгдөл өөрчлөгдөхгүй.")
     }
 }
 

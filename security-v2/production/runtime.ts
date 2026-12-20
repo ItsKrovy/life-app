@@ -43,12 +43,16 @@ export async function connect(config: ReturnType<typeof configuration>) {
   });
 }
 
-export async function portalAssets(): Promise<Assets> {
+export async function portalAssets(vaultPilot = false): Promise<Assets> {
   const [html, landscape, css, bundle] = await Promise.all([
     readFile(new URL("./portal.html", import.meta.url), "utf8"),
     readFile(new URL("./landscape.svg", import.meta.url), "utf8"),
     readFile(new URL("./portal.css", import.meta.url), "utf8"),
     build({ entryPoints: [fileURLToPath(new URL("./portal.ts", import.meta.url))],
+      ...(vaultPilot ? {
+        inject: [fileURLToPath(new URL("../../web/src/lib/shadow-review.ts", import.meta.url))],
+        tsconfig: fileURLToPath(new URL("../../web/tsconfig.json", import.meta.url)),
+      } : {}),
       bundle: true, write: false, format: "iife", platform: "browser", target: ["chrome120", "safari17", "firefox121"] }),
   ]);
   return {

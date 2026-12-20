@@ -1,3 +1,4 @@
+import { shadowSchema } from "../shadow-store.ts";
 import { spawn, execFileSync, type ChildProcess } from "node:child_process";
 import { randomBytes, randomUUID, X509Certificate } from "node:crypto";
 import { chmod, lstat, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -169,7 +170,10 @@ try {
   } finally { await sql.end(); }
 
   const appDatabase = connect("life_pilot_data");
-  try { await seedSyntheticDocuments(appDatabase, state.nonce, !realtime); }
+  try {
+    await seedSyntheticDocuments(appDatabase, state.nonce, !realtime);
+    await appDatabase.unsafe(shadowSchema);
+  }
   finally { await appDatabase.end(); }
 
   if (realtime) {

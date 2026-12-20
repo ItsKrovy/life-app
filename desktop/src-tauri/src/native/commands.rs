@@ -69,6 +69,22 @@ pub async fn unlock_vault(
 }
 
 #[tauri::command]
+pub async fn verify_shadow(
+    window: WebviewWindow,
+    state: State<'_, Arc<Shared>>,
+) -> Result<i32, String> {
+    windows::require_settings(&window)?;
+    let _guard = state
+        .config_lock
+        .try_lock()
+        .map_err(|_| crate::vault::LOCKED)?;
+    if !window.is_focused().unwrap_or(false) || !state.inner.lock().unwrap().preferences.connected {
+        return Err(crate::vault::LOCKED.into());
+    }
+    security::verify_shadow(&state.directory, false).await
+}
+
+#[tauri::command]
 pub fn lock_vault(window: WebviewWindow) -> Result<(), String> {
     windows::require_settings(&window)?;
     security::lock_vault();

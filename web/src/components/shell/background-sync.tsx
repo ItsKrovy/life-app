@@ -22,6 +22,11 @@ export function BackgroundSync() {
   useEffect(() => {
     const stopForegroundSync = startForegroundSync(refreshDocuments);
     const live = createLiveSync(refreshDocuments);
+    // Only the isolated hub can relay this private invalidation to an
+    // unlocked issuer tab. No key, document or credential crosses tabs.
+    const pilot = location.origin === "https://localhost:8791" && typeof BroadcastChannel !== "undefined"
+      ? new BroadcastChannel("life-shadow-v1") : undefined;
+    const shadow = pilot && createLiveSync(async () => pilot.postMessage("refresh"), new Set(["vault/shadow.json"]));
     let stopped = false;
     let pusher: Pusher | undefined;
     let connecting = false;
@@ -59,10 +64,13 @@ export function BackgroundSync() {
           subscribed = channelName;
           const channel = connection.subscribe(channelName);
           channel.bind("document-changed", live.changed);
+          const privatePilot = shadow && config.channel === "presence-life-documents";
+          if (privatePilot) channel.bind("document-changed", shadow.changed);
           // Initial subscription and every re-subscribe catch missed events.
           channel.bind("pusher:subscription_succeeded", () => {
             retryAuthorization = false;
             live.reconnect();
+            if (privatePilot) shadow.reconnect();
           });
         };
         if (config.channel === "presence-life-documents") {
@@ -96,6 +104,8 @@ export function BackgroundSync() {
       stopped = true;
       stopForegroundSync();
       live.stop();
+      shadow?.stop();
+      pilot?.close();
       window.removeEventListener("online", connect);
       window.removeEventListener("life-v2-session-renewed", renewed);
       document.removeEventListener("visibilitychange", visible);

@@ -6,7 +6,7 @@ import { modifyDocument } from "@/lib/db/storage";
 import { matches, ProtocolError, type Receipt, type Snapshot, type Version } from "@/lib/storage-protocol";
 import type { Expense } from "@/modules/spend/types";
 import { lifetimeExpenses } from "@/modules/spend/lib/archive";
-import { canEditExpenseCategory } from "@/modules/spend/lib/expense-category.server";
+import { isBillLinkableExpense } from "./expense-eligibility";
 import { billExpenseFields } from "@/modules/spend/lib/link-expense-bill";
 import { SPEND_BLOB_PATH, spendDataFromDocument } from "@/modules/spend/lib/spend-blob";
 import { subscriptionsFromPayload } from "./blob";
@@ -35,10 +35,7 @@ async function receipt(pathname: string, operationId: string) {
   )).receipt;
 }
 
-export function isBillLinkableExpense(expense: Expense) {
-  return canEditExpenseCategory(expense) && !expense.refundedAt && !expense.billLinkedExpense
-    && Number.isFinite(expense.amount) && expense.amount > 0 && validDate(expense.date);
-}
+export { isBillLinkableExpense } from "./expense-eligibility";
 
 async function readChange(request: Request): Promise<Change> {
   const raw = await request.text();
