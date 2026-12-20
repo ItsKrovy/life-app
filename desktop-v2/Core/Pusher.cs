@@ -14,7 +14,15 @@ public interface IRealtime
 public enum RealtimeState { Unavailable, Connecting, Subscribed, Reconnecting }
 public sealed record RealtimeSignature(string? Auth, [property: JsonPropertyName("user_data")] string? UserData);
 public sealed record RealtimeMessage(RealtimeState? State = null, DocumentChange? Document = null, ExpenseEvent? Expense = null,
-    bool UpdatesSubscribed = false, string? ReleaseVersion = null);
+    bool UpdatesSubscribed = false, string? ReleaseVersion = null)
+{
+    public void ForwardRelease(Action<string?>? check)
+    {
+        // A subscription (including reconnection) catches releases missed while offline.
+        if (UpdatesSubscribed || ReleaseVersion is not null)
+            check?.Invoke(ReleaseVersion);
+    }
+}
 
 public sealed class Pusher : IRealtime
 {

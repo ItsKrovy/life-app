@@ -1,4 +1,5 @@
 import { proxySecurityV2 } from "./auth-v2-proxy.server";
+import { downloadDesktopRelease, notifyRelease } from "./desktop-releases/http";
 import { documentChannel, PRIVATE_DOCUMENT_CHANNEL, pusherCluster } from "./pusher";
 import { authorizeRealtime } from "./realtime-auth.server";
 import { handleShadow } from "./shadow.server";
@@ -18,6 +19,11 @@ export async function handleEncryptedHub(request: Request, importing = false) {
   if (method === "GET" && (pathname === "/" || pathname === "/login"))
     return new Response(null, { status: 303, headers: { ...headers, Location: "/api/security-v2/portal" } });
   if (method === "POST" && pathname === "/api/realtime/authorize") return authorizeRealtime(request);
+  // Dispatch only the two release handlers. Never fall through to the ordinary router.
+  if (!sandbox && !importing) {
+    if (method === "POST" && pathname === "/api/releases/notify") return notifyRelease(request);
+    if (method === "GET" && pathname === "/api/releases/download") return downloadDesktopRelease();
+  }
   const prefix = "/api/security-v2/";
   if (!pathname.startsWith(prefix) || (method !== "GET" && method !== "POST")) return blocked();
   const action = pathname.slice(prefix.length);

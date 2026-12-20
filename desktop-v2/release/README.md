@@ -6,26 +6,24 @@
 
 Workflow нь Windows дээр .NET 10 ашиглан аппыг хөрвүүлж, тест ажиллуулна. Татаж авах файл бүрийн хэмжээ, SHA-256 хяналтын нийлбэрийг шалгаад R2 дээрх `desktop-v2/latest.json`-ийг нөхцөлт бичилтээр шинэчилнэ. Нийтлэх оролдлого бүрд тусдаа хавтас үүсгэж, өмнөх багцыг хэвээр хадгална. Шинэчлэлтэд бүтэн x64 багц ашиглана.
 
-See the [R2 release storage guide](../../docs/r2-release-storage.md) for retention, the weekly maintenance workflow, dry runs, and storage limits.
+Манифестыг нийтэд нээлттэй хаягаар дахин шалгасны дараа `notify` команд суулгагчийн холбоосыг GitHub Actions-ийн **Summary** хэсэгт бичнэ. Дараа нь `POST /api/releases/notify` хүсэлтээр `version`, `runId` утгыг илгээнэ. Web амжилттай хариулсны дараа л **Summary** хэсэгт мэдэгдлийг баталгаажуулсан тухай тэмдэглэнэ.
 
-## Нэг удаагийн конфигураци
+Багц хадгалах хугацаа, долоо хоног тутмын цэвэрлэгээ, туршилтын ажиллуулалт болон багтаамжийн хязгаарыг [R2 дээр хувилбар хадгалах заавар](../../docs/r2-release-storage.md)-аас үзнэ үү.
 
-| Байршил | Нэр | Үнэ цэнэ |
+## Анхны тохиргоо
+
+| Байршил | Нэр | Утга |
 | --- | --- | --- |
-| GitHub Үйл ажиллагааны нууц | `CLOUDFLARE_ACCOUNT_ID` | Одоо байгаа Cloudflare дансны ID |
-| GitHub Үйл ажиллагааны нууцууд | `DESKTOP_R2_ACCESS_KEY_ID`, `DESKTOP_R2_SECRET_ACCESS_KEY` | R2 S3 объектын унших/ бичэх үнэмлэх `software-releases` хүртэл хүрээлэгдсэн |
-| GitHub Үйл ажиллагааны нууц | `DESKTOP_RELEASE_SIGNING_KEY` | Манифестүүд дээр гарын үсэг зурахад зориулсан PEM-кодлогдсон RSA хувийн түлхүүр |
-| GitHub Үйл ажиллагааны нууц болон Vercel Үйлдвэрлэлийн орчин | `RELEASE_WEBHOOK_SECRET` | Үүнтэй ижил санамсаргүй нууц, дор хаяж 32 тэмдэгт |
-| GitHub Үйл ажиллагааны хувьсагч болон Vercel Үйлдвэрлэлийн орчин | `DESKTOP_RELEASE_PUBLIC_KEY` | Base64 кодлогдсон DER SubjectPublicKeyInfo нь RSA түлхүүртэй нийцэх болно |
-| GitHub Үйл ажиллагааны хувьсагч | `DESKTOP_RELEASE_ENABLED` | Анхны суулгалт зөвшөөрөгдсөн үед `true` байлгана |
+| GitHub Actions secret | `CLOUDFLARE_ACCOUNT_ID` | Ашиглаж буй Cloudflare бүртгэлийн ID |
+| GitHub Actions secrets | `DESKTOP_R2_ACCESS_KEY_ID`, `DESKTOP_R2_SECRET_ACCESS_KEY` | Зөвхөн `software-releases` bucket дэх R2 объектуудыг унших, бичих эрхтэй S3 түлхүүрүүд |
+| GitHub Actions secret | `DESKTOP_RELEASE_SIGNING_KEY` | Манифестад гарын үсэг зурах PEM форматтай RSA хувийн түлхүүр |
+| GitHub Actions secret болон Vercel Production | `RELEASE_WEBHOOK_SECRET` | Хоёр орчинд ижил, дор хаяж 32 тэмдэгттэй санамсаргүй нууц утга |
+| GitHub Actions variable болон Vercel Production | `DESKTOP_RELEASE_PUBLIC_KEY` | Гарын үсгийн түлхүүрт тохирох RSA нийтийн түлхүүрийг DER SubjectPublicKeyInfo форматаар гаргаж, Base64-аар кодолсон утга |
+| GitHub Actions variable | `DESKTOP_RELEASE_ENABLED` | Нийтлэх зөвшөөрөл авсны дараа `true` болгоно |
 
-The existing Cloudflare Workers API token is used by the Storage Coordinator
-workflow. This release workflow requires S3 credentials for the conditional writes.
-The Vercel route uses the existing `DATABASE_URL` and `PUSHER_*` environment values.
-It initializes a private notification receipt table through the existing database
-schema setup. [R2 credentials](https://developers.cloudflare.com/r2/api/tokens/) · [R2 conditional writes](https://developers.cloudflare.com/r2/api/s3/conditional-operations/)
+Storage Coordinator-ийн workflow нь Cloudflare Workers API token ашигладаг. Харин хувилбар нийтлэх үед R2 дээр нөхцөлт бичилт хийхэд S3 хандалтын эрх шаардлагатай. [R2 credentials](https://developers.cloudflare.com/r2/api/tokens/) · [R2 conditional writes](https://developers.cloudflare.com/r2/api/s3/conditional-operations/)
 
-Аюулгүй орон нутгийн захиалгаар суулгах түлхүүрүүдийг үүсгэж, хувийн түлхүүрээ GitHub нууц болон аюулгүй хамгаалалтад хадгалах. Суулгасан аппликейшнүүд олон нийтийн хагас хэсгийг засах.
+Анхны тохиргоонд түлхүүр үүсгэх бол репозиториос гадуур, хандалтыг нь хязгаарласан орчинд дараах командуудыг ажиллуулна. Хувийн түлхүүрийг GitHub Actions secret-д хадгалж, аюулгүй газар нөөцөлнө. Суулгасан апп өөрт нь суулгасан нийтийн түлхүүрээр манифестыг шалгадаг тул мэдэгдлийн алдааг засахдаа түлхүүрийг солихгүй.
 
 ```sh
 openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out desktop-release.pem
@@ -33,35 +31,24 @@ openssl pkey -in desktop-release.pem -pubout -outform DER | openssl base64 -A
 openssl rand -hex 32
 ```
 
-The manifest signature protects automatic updates. For a Windows publisher
-signature on the initial setup and binaries, configure a trusted Authenticode
-certificate or managed signing service on the Windows runner. Set the optional
-`DESKTOP_AUTHENTICODE_SIGN_TEMPLATE` Actions variable to the Velopack signing
-command containing `{{file}}`. Configure any signing-provider credentials in
-GitHub Secrets and expose them only to the packaging step. A signed installer
-can be checked with `Get-AuthenticodeSignature`. [Velopack code signing](https://docs.velopack.io/packaging/signing)
+Автомат шинэчлэлтийг манифестын гарын үсгээр баталгаажуулна. Суулгагч болон програмын файлуудад гарын үсэг зурах бол Windows runner дээр итгэмжлэгдсэн Authenticode сертификат эсвэл гарын үсгийн үйлчилгээ тохируулна. `DESKTOP_AUTHENTICODE_SIGN_TEMPLATE` хувьсагчид `{{file}}` агуулсан Velopack командыг зааж болно. Үйлчилгээний нэвтрэх мэдээллийг GitHub Secrets-д хадгалж, зөвхөн багц бэлтгэх алхамд дамжуулна. Суулгагчийн гарын үсгийг `Get-AuthenticodeSignature` командаар шалгана. [Velopack code signing](https://docs.velopack.io/packaging/signing)
 
-On Cloudflare, bypass cache for the exact path `/desktop-v2/latest.json` on
-`download.glpzghoo.space`. Leave the versioned package paths cacheable.
-For the permanent link on the download domain, create a 302 Redirect Rule
-matching host `download.glpzghoo.space` and exact path `/desktop-v2/download`
-with destination `https://glpzghoo.vercel.app/api/releases/download`.
-The web endpoint reads the signed manifest and redirects to the versioned R2
-installer. [Cloudflare cache rules](https://developers.cloudflare.com/cache/how-to/cache-rules/settings/) · [Cloudflare single redirects](https://developers.cloudflare.com/rules/url-forwarding/single-redirects/)
+Cloudflare дээр `download.glpzghoo.space` домэйны `/desktop-v2/latest.json` замд кешийг тойрох дүрэм тохируулна. Хувилбар тус бүрийн багцыг кешлэх боломжтой хэвээр үлдээнэ. Тогтмол татах холбоосын хувьд энэ домэйны `/desktop-v2/download` замыг `https://glpzghoo.vercel.app/api/releases/download` руу шилжүүлэх 302 Redirect Rule үүсгэнэ. Web нь манифестын гарын үсгийг шалгаад R2 дээрх тухайн хувилбарын суулгагч руу шилжүүлнэ. [Cloudflare cache rules](https://developers.cloudflare.com/cache/how-to/cache-rules/settings/) · [Cloudflare single redirects](https://developers.cloudflare.com/rules/url-forwarding/single-redirects/)
 
-## Бүртгэх, баталгаажуулах
+## Мэдэгдэл ба татах холбоосыг шалгах
 
-1. Вэб маршрутууд болон Vercel орчны хувьсагчдыг байршуулах. Гарын үсэг зураагүй суулгагч болон тусгаарлагдсан шинэчлэлийн туршилтын хувьд **Windows (WPF) **-ийг Life-д зориулж барьж байлгах**.
-2. Авторизацсан дараа `DESKTOP_RELEASE_ENABLED=true`-ийг тохируулж, хүссэн нэмэгдэлтэй `master` дээр Life-ийг Windows (WPF) **-д зориулж гаргана уу. Инсталяторын ажлын товчлолын холбоосыг баталгаажуулж, вэб хууц алхам амжилттай явагдана.
-3. Дахин чиглүүлэх дүрмийг тохируулсны дараа `https://download.glpzghoo.space/desktop-v2/download`-аас татаж аваарай. Вэб хувилбар нь `https://glpzghoo.vercel.app/api/releases/download` юм.
-4. Windows туршилтын компьютер дээр хувилбарыг суулгана уу. Life-ийг холбоод програмыг Pusher-д захиалагдах боломжтой болгоно уу. Програм ажиллаж байхад нь хоёр дахь зөвшөөрөгдсөн хувилбарыг нийтэлнэ үү. Татаж авах хугацаа дууссан эсэхийг шалгах, хүлээлтээ дахин эхлүүлэхээр халаагч засвар нээлттэй үлдээгээрэй. Засварлахыг хадгалж, Life-ийг шинэ хувилбар руу автоматаар дахин эхлүүлэхээ баталгаажуулна уу. **Сэтгэлүүд → Аппликейн шинэчлэлтүүд**-ийн доор хувилбарыг шалгана уу.
-5. Саатуулсан үйл явдлыг туршихын тулд хэвлэхээс өмнө туршилтын компьютерээ тасалж, хэвлэсний дараа дахин холбох эсвэл дахин эхлүүлнэ үү. Гаргаар дахин туршихын тулд **Show updates** ашиглана уу.
+Web нь ердийн болон шифрлэсэн горимд `POST /api/releases/notify` хүсэлтийн хугацаа, HMAC гарын үсэг, R2 дээрх гарын үсэгтэй манифест болон багцуудыг шалгана. Pusher-ийн `desktop-updates` сувагт `desktop-update-available` үйл явдал илгээхэд зөвхөн хувилбарын дугаар дамжина. Үүнд Vercel дээрх `PUSHER_*` тохиргоог ашиглана. Pusher хүсэлтийг хүлээж авсны дараа `DATABASE_URL`-аар холбогдсон сангийн `desktop_release_notifications` хүснэгтэд бүртгэнэ. Зөвхөн энэ хүснэгтийг шаардлагатай үед үүсгэнэ. Ижил хүсэлт дахин ирвэл `duplicate` гэж хариулна.
 
-Орон нутгийн Windows тоног төхөөрөмж нь тусдаа аппликейшний ID болон буцалтгүй дамжуулалтыг ашигладаг. Энэ нь гарын үсэг татгалзсан, буцалтгүй татаж авсан, зарлиггүйгээр сэргээсэн, давтагдал устгасан, нээлттэй засварлалтын дараа шинэ хувилбар руу дахин эхлүүлсэн байдлыг баталгаажуулдаг.
+1. Web-ийг байршуулсны дараа `POST /api/releases/notify` руу гарын үсэггүй хоосон хүсэлт илгээхэд `401` буцах ёстой. Энэ шалгалтаар мэдэгдэл илгээхгүй. Нийтэлсэн хувилбар байгаа бол `GET /api/releases/download` нь суулгагч руу `302` хариугаар шилжүүлнэ.
+2. Зөвшөөрөгдсөн хувилбарыг нийтлэхдээ **Release Life for Windows (WPF)** workflow-ийн **Summary** хэсгээс суулгагчийн холбоос болон **Notify running desktop apps** алхмын үр дүнг шалгана.
+3. Туршилтын Windows төхөөрөмж дээр Pusher-ийн мэдэгдэл ирэхэд шинэчлэлт татагдаж, нээлттэй засварыг хадгалсны дараа апп дахин эхэлж байгаа эсэхийг шалгана. Суулгасан хувилбарын дугаар **Тохиргоо → Аппын шинэчлэлт** хэсэгт харагдана.
+4. Мэдэгдэл тасарсан тохиолдлыг шалгахдаа туршилтын төхөөрөмжийг сүлжээнээс түр салгаад дахин холбоно. Апп эхлэхэд болон шинэчлэлтийн сувагт дахин холбогдоход гарын үсэгтэй манифестыг шалгана. Гараар шалгахдаа **Шинэчлэлт шалгах** товчийг дарна.
 
-## Эргүүлэлт
+Локал `npm --prefix desktop-v2/release test` тест нь R2 болон webhook-ийн хариуг орлуулж, `404` гарсан ч суулгагчийн холбоос үлдэх, ижил хувилбарын мэдэгдлийг дахин илгээх боломжтойг шалгана. Windows-ийн `desktop-v2/installer/test-update.ps1` тест нь тусдаа аппын ID ашиглаж, буруу гарын үсэг, дутуу таталт, дахин холболт, давхардсан мэдэгдэл болон засвар дуусах хүртэл дахин эхлүүлэхийг хойшлуулах нөхцөлийг шалгана.
 
-- **Манефест үйлдэхээс өмнө бүтээн байгуулалт эсвэл борлуулалт бүтэлгүйтдэг.** Ажлын урсгалыг дахин ажиллуул. Хамгийн сүүлд нийтлэгдсэн хувилбар нь үнэний эх сурвалж хэвээр байна. Хуучин хэсэгчилсэн борлуулалт 30 хоногийн дараа цэвэрлэх боломжтой болно.
-- **Номлогдсоны дараа мэдэгдэл бүтэлгүйтдэг.** Үүнтэй адил ажлын урсгалыг дахин ажиллуул. Хөгжүүлэх, дахин холбох болон гарын хяналт Pusher-аас хараат бус байдлаар гарын үсэг зурсан R2 түгээлийг ашигладаг.
-- **Номлогдсон хувилбар нь алдаатай.** Суулгасан үйлчлүүлэгчид урагшлахын тулд сайн мэддэг эх үүсвэрийг дээд хувилбар болгон бүтээх. Одоогийн манифест объектыг R2-д хувилбарын бүртгэл болгон хадгалах. Яаралтай завсарлахын тулд засвар бэлтгэх үед олон нийтийн манифест замыг түр зогсооно. Засварласан манифест батлагдсаны дараа блокийг нь арилгаж, олон нийтийн харагдахуйц байдлыг шалгах, мэдэгдэл хүргэх зорилгоор уг ажлыг дахин ажиллуул. Аппликэйшн нь үе шаттай багцыг хэрэглэхээс өмнө гарын үсэг зурсан манифестиг дахин шалгадаг. `DESKTOP_RELEASE_ENABLED`-ийг зогсоох нь ирээдүйн релизүүдийг зогсооно.
-- **Тэмдэглэлийн түлхүүр алга болсон эсвэл эвдэрсэн.** Бараалахыг зогсоож, шинэ найдвартай суулгагчг өөр олон нийтийн түлхүүртэй хуваарилах. Одоогоор байгаа суулгагууд анхны түлхүүрээ тавиад, өөр суулгагч хэрэгтэй.
+## Алдаа гарсан үед
+
+- **Манифестыг шинэчлэхээс өмнө алдаа гарвал** анхны workflow-г дахин ажиллуулна. Өмнөх манифест хүчинтэй хэвээр байна. Дутуу байршуулсан багцыг цэвэрлэх хүртэлх үндсэн хугацаа 30 хоног.
+- **Нийтэлсний дараа мэдэгдэл амжилтгүй болбол** эхлээд Web-ийн хариуг шалгана. `404` болон `encrypted_only` алдаа хамт ирвэл шифрлэсэн горимд дээрх хоёр замыг дэмждэг Web хувилбарыг байршуулж, гарын үсэггүй хүсэлт `401` буцааж байгааг баталгаажуулна. Дараа нь GitHub Actions дээр анхны workflow-ийн **Re-run failed jobs** үйлдлийг сонгоно. Манифестын `runId` болон commit таарч байвал багцыг дахин үүсгэхгүйгээр мэдэгдлийг давтана. Шинэ хувилбар аль хэдийн нийтлэгдсэн бол хуучин ажлыг алгасна.
+- **Нийтэлсэн хувилбар алдаатай бол** өмнөх хэвийн ажиллаж байсан эх кодоос илүү өндөр дугаартай хувилбар бэлтгэнэ. Одоогийн манифестыг R2 дээр хадгална. Түгээлтийг яаралтай зогсоох шаардлагатай бол засвар бэлтгэх хугацаанд манифестын нийтэд нээлттэй замыг түр хаана. Зассан манифестыг баталгаажуулсны дараа замыг нээж, анхны workflow-г дахин ажиллуулан манифестыг шалгуулж, мэдэгдлийг илгээнэ. Апп татсан багцыг суулгахын өмнө манифестыг дахин шалгадаг. `DESKTOP_RELEASE_ENABLED`-ийг идэвхгүй болгох нь зөвхөн дараагийн нийтлэлтийг зогсооно.
+- **Гарын үсгийн хувийн түлхүүр алдагдсан эсвэл ашиглах боломжгүй болсон бол** нийтлэлтийг зогсооно. Шинэ түлхүүрт шилжих зөвшөөрөл авсны дараа шинэ нийтийн түлхүүртэй, итгэмжлэгдсэн суулгагчийг тусад нь түгээнэ. Өмнө суулгасан апп анхны нийтийн түлхүүрээ ашигладаг тул шинэ суулгагч шаардлагатай.

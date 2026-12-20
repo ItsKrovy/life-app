@@ -309,8 +309,7 @@ public sealed class SyncSession : IDisposable
 
     private void OnRealtime(RealtimeMessage message)
     {
-        if (message.UpdatesSubscribed || message.ReleaseVersion is not null)
-            ReleaseAvailable?.Invoke(message.ReleaseVersion);
+        message.ForwardRelease(ReleaseAvailable);
         if (message.State is { } state)
         {
             var wasSubscribed = Live == RealtimeState.Subscribed;

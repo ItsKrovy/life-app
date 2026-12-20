@@ -663,6 +663,7 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
                 message =>
                 {
                     if (token.IsCancellationRequested) return;
+                    message.ForwardRelease(ReleaseAvailable);
                     if (message.State == RealtimeState.Subscribed ||
                         message.Document is { Pathname: "vault/shadow.json" } change && operations.Add(change.OperationId))
                         security?.RefreshShadow();

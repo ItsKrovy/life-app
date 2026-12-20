@@ -49,6 +49,7 @@ async function verify() {
   for (const [mode, code] of [["encrypted-v1", 404], ["wrong-mode", 503]] as const) {
     const service = spawn(process.execPath, [".output/server/index.mjs"], {
       env: { ...env, HOST: "127.0.0.1", PORT: "8601", LIFE_FINANCIAL_MODE: mode,
+        RELEASE_WEBHOOK_SECRET: "fixture-secret-of-adequate-length",
         LIFE_AUTH_V2_POLICY: "required", LIFE_AUTH_V2_ISSUER_ORIGIN: "https://issuer.example.invalid",
         LIFE_AUTH_V2_WEB_ORIGIN: "https://hub.example.invalid", LIFE_AUTH_V2_AUTHORITY: "11111111-2222-4333-8444-555555555555" },
       stdio: ["ignore", "ignore", "inherit"],
@@ -67,6 +68,19 @@ async function verify() {
       assert.ok(root);
       assert.equal(root.status, code === 404 ? 303 : 503);
       if (code === 404) assert.equal(root.headers.get("location"), "/api/security-v2/portal");
+      // No signature or public key. The two allowed methods must reach their
+      // own checks without contacting R2, Postgres or Pusher.
+      for (const [method, path, status, error] of [
+        ["POST", "/api/releases/notify", 401, "Invalid or expired release signature."],
+        ["GET", "/api/releases/download", 503, "Desktop downloads are unavailable."],
+        ["GET", "/api/releases/notify", 404, "encrypted_only"],
+        ["POST", "/api/releases/download", 404, "encrypted_only"],
+        ["POST", "/api/releases/notify/extra", 404, "encrypted_only"],
+      ] as const) {
+        const response = await fetch(origin + path, { method, redirect: "manual", signal: AbortSignal.timeout(3000) });
+        assert.equal(response.status, mode === "encrypted-v1" ? status : 503, method + " " + path);
+        assert.equal((await response.json()).error, mode === "encrypted-v1" ? error : "vault_unavailable");
+      }
       for (const path of ["/api", "/api/kotlin", "/api/kotlin?module=sms-relay", "/api/kotlin?module=quick-command",
         "/api/reports/dispatch", "/api/cj", "/api/security-v2/shadow-source", "/_serverFn/test"]) {
         for (const method of ["GET", "POST"]) {

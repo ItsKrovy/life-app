@@ -237,8 +237,15 @@ static void TestRealtimePayload()
     Check(Pusher.DecodeEvent("document-changed", frame.RootElement)?.Document == new DocumentChange("status/data.json", "operation1"),
         "Decode the string payload Pusher uses on the wire.");
     using var release = JsonDocument.Parse("""{"version":"0.1.7","url":"https://example.invalid/update.exe"}""");
-    Check(Pusher.DecodeEvent("desktop-update-available", release.RootElement) == new RealtimeMessage(ReleaseVersion: "0.1.7"),
+    var announced = Pusher.DecodeEvent("desktop-update-available", release.RootElement);
+    Check(announced == new RealtimeMessage(ReleaseVersion: "0.1.7"),
         "A release signal conveys only the version.");
+    var checks = new List<string?>();
+    new RealtimeMessage(UpdatesSubscribed: true).ForwardRelease(checks.Add);
+    announced!.ForwardRelease(checks.Add);
+    new RealtimeMessage(Document: new("vault/shadow.json", "operation2")).ForwardRelease(checks.Add);
+    new RealtimeMessage(State: RealtimeState.Subscribed).ForwardRelease(checks.Add);
+    Check(checks.SequenceEqual([null, "0.1.7"]), "Only the update subscription and release signals check the signed feed.");
 }
 
 static async Task TestIssuerRequests(HttpListener server, string origin, CancellationToken token)
