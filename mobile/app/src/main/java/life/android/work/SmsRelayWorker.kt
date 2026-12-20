@@ -98,7 +98,12 @@ class SmsRelayWorker(context: Context, params: WorkerParameters) : CoroutineWork
                 container.smsOutbox.hold(id)
                 return Result.success()
             }
-            if (!container.security.vaultUnlocked.value) return Result.success()
+            if (!container.security.vaultUnlocked.value) {
+                if (!container.security.canResumeVault) return Result.success()
+                withContext(Dispatchers.Main.immediate) { container.maintainSession() }
+                if (!container.security.vaultUnlocked.value ||
+                    container.secrets.mobileCredential()?.secret != account.secret) return Result.retry()
+            }
             val observation = life.android.sms.protectedObservation(entry.payload, BuildConfig.SECURITY_V2_ENCRYPTED_ONLY, entry.viaBalanceRefresh) ?: run {
                 container.smsOutbox.hold(id)
                 return Result.success()

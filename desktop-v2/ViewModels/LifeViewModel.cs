@@ -68,7 +68,7 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
         this.settings = settings;
         this.shortcut = shortcut;
         if (PrivateWorkspace && security is not null) security.ShadowChanged += RefreshDashboard;
-        RefreshCommand = new ActionCommand(Refresh, () => IsConnected || PrivateOpen);
+        RefreshCommand = new ActionCommand(Refresh, () => IsConnected || CanOpenVault);
         DisconnectCommand = new ActionCommand(Disconnect, () => (IsConnected || SecurityV2) && !Connecting);
         SavePreferencesCommand = new ActionCommand(SavePreferences);
         SaveShortcutCommand = new ActionCommand(SaveShortcut);
@@ -510,6 +510,7 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
                 if (disposed) return false;
                 retrySecurity = false;
                 encryptedDevice = next.Scope;
+                RefreshCommand.Update();
                 OnChanged(nameof(SyncStatus));
                 OnChanged(nameof(CanOpenVault));
                 OnChanged(nameof(DeviceIdentity));
@@ -519,6 +520,7 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
                     encryptedSocket = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
                     _ = WatchEncrypted(next, socket, config.Channel, encryptedSocket.Token);
                 }
+                await RestoreDashboard();
                 return true;
             }
             retrySecurity = true;
@@ -730,7 +732,7 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
 
     private void Refresh()
     {
-        if (PrivateWorkspace) { RefreshDashboard(); return; }
+        if (PrivateWorkspace) { if (PrivateOpen) RefreshDashboard(); else _ = RestoreDashboard(); return; }
         session?.Refresh();
         remote?.Refresh();
         if (editorRequested)
@@ -749,7 +751,7 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
     {
         if (security is not null && session is null && retrySecurity) _ = ResumeSecurityAsync();
         Tick(resumed: true);
-        RefreshDashboard();
+        if (PrivateOpen) RefreshDashboard(); else _ = RestoreDashboard();
         remote?.Resume();
         session?.Refresh();
         if (editorRequested)
@@ -772,7 +774,13 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
             lastExpiredRefresh = Stopwatch.GetTimestamp();
             session.Refresh();
         }
-        if (PrivateOpen && security?.Vault.Unlocked != true) LockDashboard();
+        if (PrivateOpen && security?.Vault.Unlocked != true)
+        {
+            LockDashboard();
+            if (security?.AccessExpired == false && !Connecting) _ = RestoreDashboard();
+        }
+        if (encryptedDevice.HasValue && security?.AccessExpired == true && !Connecting)
+            _ = ResumeSecurityAsync();
         var now = DateTimeOffset.UtcNow;
         remote?.Tick(resumed);
         session?.Tick(now, resumed, preferences.FastingAlerts);

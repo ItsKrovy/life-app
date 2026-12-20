@@ -21,6 +21,39 @@ internal sealed class SecuritySession : IDisposable
     private readonly SemaphoreSlim gate = new(1);
     private readonly SemaphoreSlim shadowGate = new(1);
     private string? access;
+    private Guid deviceId;
+    private string VaultTarget => credential + ".Vault.v1";
+    private bool rememberBlocked;
+    internal bool CanResumeVault => EncryptedOnly && !rememberBlocked && Credentials.Read(VaultTarget) is not null;
+
+    internal void ForgetVault()
+    {
+        rememberBlocked = true;
+        Vault.Lock();
+        if (EncryptedOnly) Credentials.Delete(VaultTarget);
+    }
+
+    private Func<byte[]>? DeviceKey(byte[] binding, byte[]? candidate)
+    {
+        if (!EncryptedOnly || deviceId == Guid.Empty || (candidate is null && rememberBlocked)) return null;
+        using var device = OpenDeviceKey();
+        if (device is null || ReadRefresh() is not null) return null;
+        var entropy = SHA256.HashData(Encoding.UTF8.GetBytes(
+            $"{VaultTarget}\n{deviceId:D}\n{PublicKey(device)}\n{Convert.ToHexString(binding)}"));
+        byte[] sealedKey;
+        if (candidate is not null)
+        {
+            sealedKey = ProtectedData.Protect(candidate, entropy, DataProtectionScope.CurrentUser);
+            Credentials.Write(VaultTarget, Convert.ToBase64String(sealedKey));
+            rememberBlocked = false;
+        }
+        else
+        {
+            if (Credentials.Read(VaultTarget) is not { } value) return null;
+            sealedKey = Convert.FromBase64String(value);
+        }
+        return () => ProtectedData.Unprotect(sealedKey, entropy, DataProtectionScope.CurrentUser);
+    }
     private long checkedAt;
     private TimeSpan validity;
 
@@ -58,12 +91,14 @@ internal sealed class SecuritySession : IDisposable
 
     internal VaultAccess Vault { get; } = new();
 
-    internal async Task<bool> UnlockVault(string password, string secret, string? recovery, CancellationToken cancellation)
+    internal async Task<bool> UnlockVault(string password, string secret, string? recovery, CancellationToken cancellation, bool restore = false)
     {
         if (!SupportsVault) throw new InvalidOperationException();
+        if (restore && !CanResumeVault) return false;
         var bearer = await Access(cancellation);
+        if (recovery is not null && EncryptedOnly) ForgetVault();
         return await Vault.Unlock(token => Request("vault", null, bearer, token), password, secret, recovery,
-            () => bearer == access ? validity - Stopwatch.GetElapsedTime(checkedAt) : TimeSpan.Zero, cancellation);
+            () => bearer == access ? validity - Stopwatch.GetElapsedTime(checkedAt) : TimeSpan.Zero, cancellation, EncryptedOnly ? DeviceKey : null, restore);
     }
 
     internal async Task<RealtimeConfig?> EncryptedState(CancellationToken token)
@@ -135,8 +170,17 @@ internal sealed class SecuritySession : IDisposable
         {
             if (!Token.IsMatch(deviceCode)) throw new ArgumentException("Төхөөрөмж зөвшөөрөх кодоо шалгана уу.");
             var grant = await client.Login(password, secretKey, deviceCode, cancellation);
+            ForgetVault();
             SaveRefresh(grant);
-            return await RestoreTrust(cancellation) ?? await AcceptAccess(grant, cancellation);
+            var connection = await RestoreTrust(cancellation) ?? await AcceptAccess(grant, cancellation);
+            if (EncryptedOnly)
+            {
+                var bearer = access!;
+                await Vault.Unlock(token => Request("vault", null, bearer, token), password, secretKey, null,
+                    () => bearer == access ? validity - Stopwatch.GetElapsedTime(checkedAt) : TimeSpan.Zero,
+                    cancellation, DeviceKey);
+            }
+            return connection;
         }
         finally { gate.Release(); }
     }
@@ -162,7 +206,7 @@ internal sealed class SecuritySession : IDisposable
 
     internal async Task SignOut(CancellationToken cancellation)
     {
-        Vault.Lock();
+        ForgetVault();
         await gate.WaitAsync(cancellation);
         try
         {
@@ -201,6 +245,7 @@ internal sealed class SecuritySession : IDisposable
     private LifeApiException RevokeLocalSession()
     {
         access = null;
+        ForgetVault();
         Credentials.Delete(credential);
         using var key = OpenDeviceKey();
         key?.Delete();
@@ -288,6 +333,7 @@ internal sealed class SecuritySession : IDisposable
             throw new InvalidDataException("Invalid device response.");
         var duration = self.GetProperty("expiresAt").GetDateTimeOffset() - self.GetProperty("serverTime").GetDateTimeOffset();
         if (duration <= TimeSpan.Zero || duration > TimeSpan.FromMinutes(15)) throw new InvalidDataException("Invalid session expiry.");
+        deviceId = device;
         access = nextAccess;
         checkedAt = requestedAt;
         validity = duration;

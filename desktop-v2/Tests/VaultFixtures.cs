@@ -51,6 +51,39 @@ internal static class VaultFixtures
             catch (Exception e) when (e is CryptographicException or FormatException or OperationCanceledException) { }
             if (vault.Unlocked) throw new Exception("Failed unlock retained key.");
         }
+        // Simulate an OS protector. Only the authenticated binding and sealed
+        // ciphertext survive the first VaultAccess instance.
+        var protector = RandomNumberGenerator.GetBytes(32);
+        string? remembered = null;
+        Func<byte[]>? Store(byte[] binding, byte[]? value)
+        {
+            var context = new Vault.Context("document", accountId, Convert.ToHexStringLower(binding), 1, 1);
+            if (value is not null) remembered = Vault.Seal(protector, context, value);
+            return remembered is { } sealedKey ? () => Vault.Open(protector, context, sealedKey) : null;
+        }
+        using (var first = new VaultAccess())
+        {
+            await first.Unlock(_ => Task.FromResult(Response()), password, secret, null,
+                () => TimeSpan.FromMinutes(15), default, Store);
+            if (!first.Remembered || remembered is null) throw new Exception("Device did not remember credential unlock.");
+        }
+        Task<bool> Resume(int revision = 3) => vault.Unlock(_ => Task.FromResult(Response(revision)),
+            "", "", null, () => TimeSpan.FromMinutes(15), default, Store, restore: true);
+        if (!await Resume()) throw new Exception("Restart lost the protected key.");
+        var firstTicket = vault.Capture().Ticket;
+        var data = vault.Seal(firstTicket, [1, 2, 3], null, true);
+        vault.Lock();
+        if (!await Resume()) throw new Exception("Session renewal lost the protected key.");
+        vault.LockIfCurrent(firstTicket);
+        if (!vault.Open(vault.Capture().Ticket, data).SequenceEqual(new byte[] { 1, 2, 3 }))
+            throw new Exception("Old response invalidated a new grant.");
+        try { await Resume(4); throw new Exception("Changed wrapper restored."); }
+        catch (CryptographicException) { }
+        if (vault.Unlocked) throw new Exception("Rewrap retained the key.");
+        remembered = null;
+        if (await Resume()) throw new Exception("Manual lock restored a deleted key.");
+        await vault.Unlock(_ => Task.FromResult(Response()), "", "", code, () => TimeSpan.FromMinutes(1), default, Store);
+        if (remembered is not null || vault.Remembered) throw new Exception("Recovery was remembered.");
         var gate = new TaskCompletionSource<JsonElement>();
         var pending = vault.Unlock(_ => gate.Task, "", "", code, () => TimeSpan.FromMinutes(1), default);
         vault.Lock();

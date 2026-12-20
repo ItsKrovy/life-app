@@ -13,6 +13,8 @@
                 <StackPanel>
                     <TextBlock x:Name="Status" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
                     <StackPanel x:Name="Inputs" Margin="0,12,0,0">
+                        <TextBlock x:Name="RememberHint" Visibility="Collapsed" TextWrapping="Wrap" Margin="0,0,0,8"
+                                   Text="Нууц үг, Secret Key-гээ оруулбал энэ компьютерт Life дараагийн удаа автоматаар нээгдэнэ. «Түгжих» товчоор зогсооно."/>
                         <CheckBox x:Name="Recover" Content="Сангийн сэргээх түлхүүр ашиглах" Click="ChangeMode"/>
                         <StackPanel x:Name="Credentials">
                             <Label Content="_Нууц үг" Target="{Binding ElementName=Password}"/>

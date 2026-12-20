@@ -29,6 +29,11 @@ internal class WrappedVault(
     }
 }
 
+internal fun WrappedVault.deviceBinding(issuer: String, hub: String, device: String, publicKey: String, salt: String): ByteArray =
+    java.security.MessageDigest.getInstance("SHA-256").digest(kotlinx.serialization.json.Json.encodeToString(
+        listOf(issuer, hub, device, publicKey, salt, accountId, revision.toString(), wrappedKey),
+    ).encodeToByteArray())
+
 // These inputs are never serialized or included in a request.
 internal sealed interface VaultInput {
     class Credential(val password: String, val secretKey: String) : VaultInput
@@ -73,12 +78,33 @@ internal class VaultAccess(private val scope: CoroutineScope, private val now: (
 
     @Synchronized
     fun loadFailed(ticket: Long, message: String) {
-        if (generation != ticket || key == null) return
+        if (generation != ticket || !unlocked.value) return
         display.value = (display.value as? LifeState.Ready)?.copy(lastError = message, live = LiveStatus.Offline)
             ?: LifeState.Failed(message, cached = null, unauthorized = false, serverDown = false)
     }
 
     private var key: ByteArray? = null
+    private var readProtected: (() -> ByteArray)? = null
+
+    val remembered get() = synchronized(this) { readProtected != null }
+
+    @Synchronized
+    fun pause() {
+        if (key != null) lock()
+    }
+
+    @Synchronized
+    fun lockIfCurrent(ticket: Long) {
+        if (ticket == generation) lock()
+    }
+
+    private inline fun <T> useKey(block: (ByteArray) -> T): T {
+        val temporary = readProtected?.invoke() ?: return block(checkNotNull(key))
+        try {
+            require(temporary.size == 32)
+            return block(temporary)
+        } finally { temporary.fill(0) }
+    }
     private var account: String? = null
     private var deadline = 0L
     private var expiry: Job? = null
@@ -91,6 +117,7 @@ internal class VaultAccess(private val scope: CoroutineScope, private val now: (
         expiry = null
         key?.fill(0)
         key = null
+        readProtected = null
         account = null
         display.value = LifeState.Booting
         unlocked.value = false
@@ -111,45 +138,50 @@ internal class VaultAccess(private val scope: CoroutineScope, private val now: (
     @Synchronized
     fun checkTicket(ticket: Long) {
         if (now() >= deadline) lock()
-        check(generation == ticket && key != null)
+        check(generation == ticket && unlocked.value)
     }
 
     @Synchronized
     fun open(ticket: Long, head: ShadowDocument): ByteArray {
         checkTicket(ticket)
         require(head.kind == "workspace")
-        val bytes = head.open(checkNotNull(key), checkNotNull(account))
+        val bytes = useKey { head.open(it, checkNotNull(account)) }
         try { checkTicket(ticket); return bytes } catch (error: Exception) { bytes.fill(0); throw error }
     }
 
     @Synchronized
     fun seal(ticket: Long, source: ByteArray, parent: ShadowDocument?): ShadowDocument {
         checkTicket(ticket)
-        return ShadowDocument.seal(checkNotNull(key), checkNotNull(account), source, parent).also { checkTicket(ticket) }
+        return useKey { ShadowDocument.seal(it, checkNotNull(account), source, parent) }.also { checkTicket(ticket) }
     }
 
     @Synchronized
     fun protectSms(operation: String, bytes: ByteArray, saved: ShadowDocument?): ShadowDocument {
         val (id, ticket) = capture()
-        val active = checkNotNull(key)
-        val encrypted = saved ?: ShadowDocument.sealSms(active, id, operation, bytes)
-        require(encrypted.kind == "sms" && encrypted.operationId == operation)
-        val verified = encrypted.open(active, id)
-        try { check(verified.contentEquals(bytes)) } finally { verified.fill(0) }
-        checkTicket(ticket)
-        return encrypted
+        return useKey { active ->
+            val encrypted = saved ?: ShadowDocument.sealSms(active, id, operation, bytes)
+            require(encrypted.kind == "sms" && encrypted.operationId == operation)
+            val verified = encrypted.open(active, id)
+            try { check(verified.contentEquals(bytes)) } finally { verified.fill(0) }
+            checkTicket(ticket)
+            encrypted
+        }
     }
 
-    suspend fun finish(attempt: Long, validUntil: Long, candidate: ByteArray, accountId: String? = null) {
+    suspend fun finish(attempt: Long, validUntil: Long, candidate: ByteArray, accountId: String? = null,
+        protect: ((ByteArray) -> (() -> ByteArray))? = null) {
         try {
             currentCoroutineContext().ensureActive()
             require(candidate.size == 32)
             synchronized(this) {
-                val remaining = minOf(validUntil - now(), 300_000L)
-                check(attempt == generation && remaining > 0)
-                key = candidate.copyOf()
+                check(attempt == generation && validUntil > now())
+                val reader = protect?.invoke(candidate)
+                deadline = if (reader == null) minOf(validUntil, now() + 300_000L) else validUntil
+                val remaining = deadline - now()
+                check(remaining > 0)
+                readProtected = reader
+                if (reader == null) key = candidate.copyOf()
                 account = accountId
-                deadline = minOf(validUntil, now() + 300_000L)
                 unlocked.value = true
                 expiry = scope.launch {
                     delay(remaining)

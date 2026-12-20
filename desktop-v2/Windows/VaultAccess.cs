@@ -6,13 +6,27 @@ using Life.SecurityLab;
 
 namespace desktop_v2.Windows;
 
-// A device grant can fetch wrappers but cannot open either one. An unlock is
-// scoped to the foreground dialog, never persisted or restored with the grant.
+// A trusted device supplies an OS-protected key only for the current issuer
+// envelope. Recovery and temporary unlocks never create a device record.
 internal sealed class VaultAccess : IDisposable
 {
     private readonly object sync = new();
     private byte[]? key;
+    private Func<byte[]>? readProtected;
     private Timer? expiry;
+    internal bool Remembered { get { lock (sync) return Active() && readProtected is not null; } }
+
+    private T UseKey<T>(Func<byte[], T> operation)
+    {
+        if (readProtected is null) return operation(key!);
+        var temporary = readProtected();
+        try
+        {
+            if (temporary.Length != 32) throw new InvalidDataException();
+            return operation(temporary);
+        }
+        finally { CryptographicOperations.ZeroMemory(temporary); }
+    }
     private string? account;
     private long openedAt;
     private TimeSpan lifetime;
@@ -21,8 +35,8 @@ internal sealed class VaultAccess : IDisposable
 
     private bool Active()
     {
-        if (key is not null && Stopwatch.GetElapsedTime(openedAt) >= lifetime) Clear();
-        return key is not null;
+        if ((key is not null || readProtected is not null) && Stopwatch.GetElapsedTime(openedAt) >= lifetime) Clear();
+        return key is not null || readProtected is not null;
     }
 
     internal bool Unlocked { get { lock (sync) return Active(); } }
@@ -47,7 +61,7 @@ internal sealed class VaultAccess : IDisposable
         lock (sync)
         {
             Check(ticket);
-            var sealedCopy = ShadowDocument.Seal(key!, account!, payload, parent, privateEdit);
+            var sealedCopy = UseKey(k => ShadowDocument.Seal(k, account!, payload, parent, privateEdit));
             Check(ticket);
             return sealedCopy;
         }
@@ -58,14 +72,15 @@ internal sealed class VaultAccess : IDisposable
         lock (sync)
         {
             Check(ticket);
-            var bytes = document.Open(key!, account!, sms);
+            var bytes = UseKey(k => document.Open(k, account!, sms));
             try { Check(ticket); return bytes; }
             catch { CryptographicOperations.ZeroMemory(bytes); throw; }
         }
     }
 
     internal async Task<bool> Unlock(Func<CancellationToken, Task<JsonElement>> read, string password, string secret,
-        string? recovery, Func<TimeSpan> remaining, CancellationToken token)
+        string? recovery, Func<TimeSpan> remaining, CancellationToken token,
+        Func<byte[], byte[]?, Func<byte[]>?>? device = null, bool restore = false)
     {
         long attempt;
         lock (sync)
@@ -76,7 +91,8 @@ internal sealed class VaultAccess : IDisposable
         }
         var response = await read(token);
         if (response.GetProperty("vault").ValueKind == JsonValueKind.Null) return false;
-        var candidate = await Task.Run(() => Unwrap(response, password, secret, recovery), token);
+        if (restore && (device is null || recovery is not null)) return false;
+        var candidate = restore ? null : await Task.Run(() => Unwrap(response, password, secret, recovery), token);
         try
         {
             lock (sync)
@@ -84,12 +100,35 @@ internal sealed class VaultAccess : IDisposable
                 token.ThrowIfCancellationRequested();
                 var duration = remaining();
                 if (generation != attempt || duration <= TimeSpan.Zero) throw new OperationCanceledException();
-                account = response.GetProperty("vault").GetProperty("accountId").GetString();
+                var record = response.GetProperty("vault");
+                var accountId = record.GetProperty("accountId").GetString();
+                if (!Guid.TryParseExact(accountId, "D", out var id) || id == Guid.Empty || id.ToString("D") != accountId ||
+                    record.GetProperty("revision").GetInt32() <= 0) throw new InvalidDataException();
+                if (device is not null && recovery is null)
+                {
+                    var binding = SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new[] {
+                        response.GetProperty("salt"), record.GetProperty("accountId"), record.GetProperty("revision"),
+                        record.GetProperty("wrappedKey")
+                    }));
+                    var reader = device(binding, candidate);
+                    if (reader is not null)
+                    {
+                        var probe = reader();
+                        try
+                        {
+                            if (probe.Length != 32 || (candidate is not null && !CryptographicOperations.FixedTimeEquals(probe, candidate)))
+                                throw new CryptographicException();
+                        }
+                        finally { CryptographicOperations.ZeroMemory(probe); }
+                    }
+                    if (reader is null && restore) return false;
+                    readProtected = reader;
+                }
+                account = accountId;
                 openedAt = Stopwatch.GetTimestamp();
-                lifetime = duration < TimeSpan.FromMinutes(5) ? duration : TimeSpan.FromMinutes(5);
+                lifetime = readProtected is not null || duration < TimeSpan.FromMinutes(5) ? duration : TimeSpan.FromMinutes(5);
                 expiry = ExpireAfter(attempt, lifetime);
-                key = candidate;
-                candidate = null;
+                if (readProtected is null) { key = candidate; candidate = null; }
                 return true;
             }
         }
@@ -148,7 +187,13 @@ internal sealed class VaultAccess : IDisposable
         expiry = null;
         if (key is not null) CryptographicOperations.ZeroMemory(key);
         key = null;
+        readProtected = null;
         account = null;
+    }
+
+    internal void LockIfCurrent(long ticket)
+    {
+        lock (sync) { if (ticket == generation) Clear(); }
     }
 
     internal void Lock()

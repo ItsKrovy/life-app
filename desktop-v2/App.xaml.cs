@@ -91,7 +91,8 @@ public partial class App : Application
             window.ShowShutdownCountdown();
         };
         viewModel.StatusChanged += UpdateTray;
-        Deactivated += (_, _) => viewModel?.LockDashboard();
+        Activated += (_, _) => viewModel?.SetPrivateActive(true);
+        Deactivated += (_, _) => viewModel?.SetPrivateActive(false);
         activationWait = ThreadPool.RegisterWaitForSingleObject(activation,
             (_, _) => Dispatcher.InvokeAsync(() => Open()), null, Timeout.Infinite, executeOnlyOnce: false);
         SystemEvents.SessionSwitch += SessionChanged;
@@ -107,7 +108,7 @@ public partial class App : Application
         Dispatcher.InvokeAsync(() =>
         {
             viewModel.Initialize();
-            if (!viewModel.IsConnected && window.IsVisible)
+            if (!viewModel.IsConnected && window.IsVisible && !(viewModel.PrivateWorkspace && viewModel.Connecting))
                 window.OpenSettings();
         });
         Dispatcher.InvokeAsync(() => updates.Check());
@@ -175,7 +176,8 @@ public partial class App : Application
     }
 
     private void SessionChanged(object sender, SessionSwitchEventArgs e) =>
-        Dispatcher.InvokeAsync(() => viewModel?.LockDashboard());
+        Dispatcher.InvokeAsync(() => viewModel?.SetPrivateActive(
+            e.Reason == SessionSwitchReason.SessionUnlock && window?.IsActive == true));
 
     private void PowerModeChanged(object sender, PowerModeChangedEventArgs e) => Dispatcher.InvokeAsync(() =>
     {

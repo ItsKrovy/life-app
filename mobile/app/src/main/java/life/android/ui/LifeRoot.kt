@@ -179,13 +179,14 @@ fun LifeRoot(vm: LifeViewModel) {
 @Composable
 private fun PrivateWorkspace(vm: LifeViewModel, dark: Boolean) {
     val unlocked by vm.security.vaultUnlocked.collectAsStateWithLifecycle()
+    val resuming by vm.security.resumingVault.collectAsStateWithLifecycle()
     val dashboard by vm.security.dashboard.collectAsStateWithLifecycle()
     val refreshing by vm.security.loadingDashboard.collectAsStateWithLifecycle()
     val tab by vm.tab.collectAsStateWithLifecycle()
     androidx.lifecycle.compose.LifecycleResumeEffect(vm.security) {
-        onPauseOrDispose { vm.security.lockVault() }
+        onPauseOrDispose { vm.security.pauseVault() }
     }
-    LaunchedEffect(unlocked) { if (!unlocked) vm.openTab("home") }
+    LaunchedEffect(unlocked, resuming) { if (!unlocked && !resuming) vm.openTab("home") }
     val ready = dashboard as? LifeState.Ready
     if (unlocked && ready != null) {
         MainShell(vm, ready, ready.snapshot, ready.live, ready.lastError, false,
@@ -193,7 +194,7 @@ private fun PrivateWorkspace(vm: LifeViewModel, dark: Boolean) {
             refreshing, emptySet())
     } else {
         androidx.compose.material3.Surface(Modifier.fillMaxSize().safeDrawingPadding()) {
-            if (unlocked && dashboard !is LifeState.Failed) {
+            if (resuming || (unlocked && dashboard !is LifeState.Failed)) {
                 Splash("Тоймыг ачаалж байна…")
             } else {
                 Column(

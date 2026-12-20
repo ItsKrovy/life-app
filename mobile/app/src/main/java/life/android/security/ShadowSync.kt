@@ -35,7 +35,7 @@ internal class ShadowSync(context: Context, private val vault: VaultAccess, priv
                 .withDeviceAuthorization(bearer).header("Cache-Control", "no-store")
             if (candidate != null) request.post(Json.encodeToString(candidate).toRequestBody("application/json".toMediaType()))
             return http.newCall(request.build()).execute().use { response ->
-                if (response.code == 401) vault.lock()
+                if (response.code == 401) vault.lockIfCurrent(ticket)
                 check(response.isSuccessful)
                 val source = checkNotNull(response.body).source()
                 check(!source.request(6L * 1024 * 1024 + 1))

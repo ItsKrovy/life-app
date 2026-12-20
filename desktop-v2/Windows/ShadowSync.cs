@@ -37,7 +37,7 @@ internal sealed class ShadowSync(VaultAccess vault, HttpClient http, string bear
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
         if (body is not null) request.Content = JsonContent.Create(body, options: ShadowDocument.Json);
         using var response = await http.SendAsync(request, token).ConfigureAwait(false);
-        if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized) vault.Lock();
+        if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized) vault.LockIfCurrent(ticket);
         response.EnsureSuccessStatusCode();
         if (path == "shadow" && body is null)
             Importing = response.Headers.Contains("X-Life-Vault-Import");

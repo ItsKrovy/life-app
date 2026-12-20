@@ -128,6 +128,11 @@ internal class SecuritySession(
     private val api = AndroidAuthority()
     private val accessFiles by lazy { DeviceFiles(context, "session-access") }
     private val accessFile = File(context.noBackupFilesDir, "session-access")
+    private val vaultFile = File(context.noBackupFilesDir, "trusted-vault-v1")
+    private val protectedVault by lazy { DeviceFiles(context, "trusted-vault") }
+    private val resuming = MutableStateFlow(BuildConfig.SECURITY_V2_ENCRYPTED_ONLY && vaultFile.exists())
+    val resumingVault = resuming.asStateFlow()
+    @Volatile private var manualLock = false
     private val bootCount get() = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
     private val operations = Mutex()
     private var restored = false
@@ -148,6 +153,66 @@ internal class SecuritySession(
     val loadingDashboard = loading.asStateFlow()
 
     fun lockVault() = vault.lock()
+    val remembered get() = vault.remembered
+    val canResumeVault get() = BuildConfig.SECURITY_V2_ENCRYPTED_ONLY && !manualLock && vaultFile.exists()
+    fun pauseVault() = vault.pause()
+
+    fun forgetVault() {
+        manualLock = true
+        vault.lock()
+        resuming.value = false
+        if (BuildConfig.SECURITY_V2_ENCRYPTED_ONLY) protectedVault.delete(vaultFile)
+    }
+
+    private suspend fun openWorkspace(active: VerifiedDevice, input: VaultInput?, attempt: Long): String? {
+        check(active.expiresAt > SystemClock.elapsedRealtime())
+        val response = api.request("vault", access = active.access)
+        val data = LifeJson.decodeFromString(VaultResponse.serializer(), response.toString())
+        val wrapped = data.vault ?: return "Эхлээд Life Issuer порталд түлхүүрийн сан үүсгэнэ үү."
+        withContext(Dispatchers.IO) {
+            val publicKey = if (BuildConfig.SECURITY_V2_ENCRYPTED_ONLY && input !is VaultInput.Recovery &&
+                !storage.exists()) deviceKey.publicKey() else null
+            if (publicKey == null) {
+                if (input != null) vault.finish(attempt, active.expiresAt, wrapped.unwrap(input, data.salt), wrapped.accountId)
+            } else {
+                val binding = wrapped.deviceBinding(BuildConfig.SECURITY_V2_ISSUER, BuildConfig.SECURITY_V2_HUB,
+                    active.id, publicKey, data.salt)
+                // The opener captures only public binding information. No password,
+                // Secret Key, recovery material or clear vault key survives this call.
+                val reader = deviceReader(binding)
+                val candidate = input?.let { wrapped.unwrap(it, data.salt) } ?: reader()
+                vault.finish(attempt, active.expiresAt, candidate, wrapped.accountId) { key ->
+                    if (input != null) {
+                        protectedVault.writeBytes(vaultFile, key, binding)
+                        manualLock = false
+                    } else check(!manualLock)
+                    reader
+                }
+            }
+        }
+        return null
+    }
+
+    private fun deviceReader(binding: ByteArray): () -> ByteArray = {
+        checkNotNull(protectedVault.readBytes(vaultFile, binding))
+    }
+
+    // Called with operations held. Revalidate the current issuer envelope on
+    // process start and after renewal, including when WorkManager starts Life.
+    private suspend fun resumeVault(active: VerifiedDevice, input: VaultInput.Credential? = null) {
+        if (!BuildConfig.SECURITY_V2_ENCRYPTED_ONLY || vaultUnlocked.value) return
+        if (input == null && (manualLock || !vaultFile.exists())) { resuming.value = false; return }
+        val attempt = vault.begin()
+        resuming.value = true
+        try {
+            openWorkspace(active, input, attempt)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // An outage must not discard a remembered device or its session.
+            vault.lockIfCurrent(attempt)
+        } finally { resuming.value = false }
+    }
 
     fun protectSms(operation: String, bytes: ByteArray, saved: ShadowDocument?): ShadowDocument {
         try {
@@ -176,6 +241,7 @@ internal class SecuritySession(
 
     suspend fun unlockVault(input: VaultInput): String? {
         check(BuildConfig.SECURITY_V2_VAULT_ENABLED)
+        if (input is VaultInput.Recovery) forgetVault()
         val attempt = vault.begin()
         var access: String? = null
         return try {
@@ -183,13 +249,7 @@ internal class SecuritySession(
                 val active = checkNotNull(current)
                 check(mutable.value is SecurityState.Active && active.expiresAt > SystemClock.elapsedRealtime())
                 access = active.access
-                val response = api.request("vault", access = active.access)
-                val data = LifeJson.decodeFromString(VaultResponse.serializer(), response.toString())
-                val wrapped = data.vault ?: return@withLock "Эхлээд Life Issuer порталд түлхүүрийн сан үүсгэнэ үү."
-                withContext(Dispatchers.Default) {
-                    vault.finish(attempt, active.expiresAt, wrapped.unwrap(input, data.salt), wrapped.accountId)
-                }
-                null
+                openWorkspace(active, input, attempt)
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -203,6 +263,7 @@ internal class SecuritySession(
     }
 
     private fun clearActiveSession() {
+        resuming.value = false
         lockVault()
         current = null
         ownerProof = null
@@ -216,7 +277,10 @@ internal class SecuritySession(
     }
 
     private fun publish(device: VerifiedDevice) {
-        if (current?.access != device.access || current?.id != device.id) lockVault()
+        if (current?.access != device.access || current?.id != device.id) {
+            resuming.value = BuildConfig.SECURITY_V2_ENCRYPTED_ONLY && !manualLock && vaultFile.exists()
+            lockVault()
+        }
         renewGoogle = false
         current = device
         changed(device)
@@ -273,6 +337,7 @@ internal class SecuritySession(
                         mutable.value = SecurityState.Unavailable("Нэвтрэх эрхийг шинэчилж байна.")
                     }
                 } else {
+                    resumeVault(active)
                     return@withLock
                 }
             }
@@ -284,6 +349,7 @@ internal class SecuritySession(
                     activate(api.request("session/refresh", JSONObject().put("refresh", refresh)))
                 } else {
                     forgetAccess()
+                    forgetVault()
                     withContext(Dispatchers.IO) { deviceKey.clear() }
                     lock(if (hadKey) message(AuthorityFailure(401, "authentication_failed"))
                         else "Үргэлжлүүлэхийн тулд Google хаягаа баталгаажуулна уу.")
@@ -296,12 +362,14 @@ internal class SecuritySession(
             val rejected = error is AuthorityFailure && error.rejectsRenewal
             if (rejected || renewGoogle) {
                 forgetAccess()
+                if (rejected) forgetVault()
                 if (rejected) withContext(Dispatchers.IO) {
                     storage.clear()
                     deviceKey.clear()
                 }
                 lock(message(error))
             } else {
+                resuming.value = false
                 issuerAvailable = false
                 if (current?.let { it.expiresAt > SystemClock.elapsedRealtime() } == true) return@withLock
                 clearActiveSession()
@@ -380,8 +448,10 @@ internal class SecuritySession(
                         .put("challenge", pending.getString("challenge")).put("proof", response)
                         .put("grant", proof).put("deviceGrant", deviceCode))
                     val refresh = session.getString("refresh")
+                    forgetVault()
                     withContext(Dispatchers.IO) { storage.write(refresh) }
                     if (!restoreTrust()) confirm(session.getString("access"))
+                    resumeVault(checkNotNull(current), VaultInput.Credential(password, secretKey))
                     ownerProof = null
                     accountSalt = null
                 }
@@ -407,7 +477,7 @@ internal class SecuritySession(
     }
 
     suspend fun signOut() = operations.withLock {
-        lockVault()
+        forgetVault()
         withContext(NonCancellable) {
             val access = current?.access
             val refresh = withContext(Dispatchers.IO) { runCatching { storage.read() }.getOrNull() }
@@ -510,6 +580,7 @@ internal class SecuritySession(
         issuerAvailable = true
         lastConfirmed = requestedAt
         publish(verified)
+        resumeVault(verified)
     }
 
     internal companion object {

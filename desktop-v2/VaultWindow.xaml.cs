@@ -28,6 +28,7 @@ public partial class VaultWindow : Window
     {
         this.session = session;
         InitializeComponent();
+        if (SecuritySession.EncryptedOnly) RememberHint.Visibility = Visibility.Visible;
         if (SecuritySession.EncryptedOnly && session.Vault.Unlocked)
         {
             Inputs.Visibility = Visibility.Collapsed;
@@ -204,7 +205,12 @@ public partial class VaultWindow : Window
         }
     }
 
-    private void LockClick(object sender, RoutedEventArgs e) => Lock();
+    private void LockClick(object sender, RoutedEventArgs e)
+    {
+        Lock();
+        try { session.ForgetVault(); }
+        catch (System.ComponentModel.Win32Exception) { Status.Text = "Хадгалсан түлхүүрийг устгаж чадсангүй. Бүртгэлээс гарна уу."; }
+    }
 
     private void Portal(object sender, RoutedEventArgs e)
     {

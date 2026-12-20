@@ -51,7 +51,8 @@ internal fun VaultSettings(session: SecuritySession, prefs: life.android.data.Pr
         val encrypted = life.android.BuildConfig.SECURITY_V2_ENCRYPTED_ONLY
         Eyebrow(if (encrypted) "Шифрлэсэн мэдээлэл" else "Түлхүүрийн сан · Тусгаарласан туршилт")
         if (opened) {
-            Muted("Сан нээлттэй. Аппаас гарах эсвэл 5 минут өнгөрөхөд сан автоматаар түгжигдэнэ.")
+            Muted(if (encrypted && session.remembered) "Энэ төхөөрөмж дээр Life автоматаар нээгдэнэ. «Түгжих» товчийг дарвал дараагийн удаа нууц үг, Secret Key шаардана."
+                else "Сан нээлттэй. Аппаас гарах эсвэл 5 минут өнгөрөхөд сан автоматаар түгжигдэнэ.")
             var bankProtected by remember { mutableStateOf(prefs.protectBankSms) }
             if (bankProtected) Muted("Сан түгжээтэй үед банкны SMS утсан дээр хүлээнэ. Web дээр сангаа нээж, гүйлгээг шалгаад хадгалахад үлдэгдэл шинэчлэгдэнэ.")
             if (!encrypted && bankProtected) Muted("Энгийн горимд шилжвэл сервер банкны SMS-г унших боломжтой. Үлдэгдэл шинэчлэхэд өмнөх SMS-г дахин уншиж болно.")
@@ -70,9 +71,9 @@ internal fun VaultSettings(session: SecuritySession, prefs: life.android.data.Pr
                 work?.start()
             }) { Text("Шифрлэсэн хуулбар шалгах") }
             notice?.let { Muted(it) }
-            OutlinedButton(onClick = { work?.cancel(); clear(); session.lockVault() }) { Text("Түгжих") }
+            OutlinedButton(onClick = { work?.cancel(); clear(); session.forgetVault() }) { Text("Түгжих") }
         } else {
-            Muted(if (encrypted) "Нууц үг болон Secret Key-гээ оруулж, мэдээллээ энэ төхөөрөмж дээр нээнэ үү."
+            Muted(if (encrypted) "Нууц үг болон Secret Key-гээ оруулна уу. Дараагийн удаа энэ итгэмжлэгдсэн төхөөрөмж дээр Life автоматаар нээгдэнэ."
                 else "Сан түгжээтэй. Life Issuer порталд үүсгэсэн сангаа энэ төхөөрөмж дээр нээнэ.")
             if (work == null) {
                 if (!recovery) VaultField(password, 1024, "Нууц үг")

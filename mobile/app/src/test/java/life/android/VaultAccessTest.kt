@@ -10,6 +10,7 @@ import life.android.security.VaultInput
 import life.android.security.VaultResponse
 import life.android.security.WrappedVault
 import life.android.security.unwrap
+import life.android.security.deviceBinding
 import life.securitylab.Vault
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertFalse
@@ -68,6 +69,62 @@ class VaultAccessTest {
         }
         assertThrows(IllegalArgumentException::class.java) {
             vault.unwrap(VaultInput.Recovery(Vault.encode(recovery)), response.salt)
+        }
+    }
+
+    @Test
+    fun trustedDeviceSurvivesBackgroundAndRestartsButCannotOutliveAccess() = runTest {
+        val account = UUID.randomUUID().toString()
+        val key = bytes()
+        val opened = VaultAccess(this) { testScheduler.currentTime }
+        val candidate = key.copyOf()
+        var temporary: ByteArray? = null
+        val reader = { key.copyOf().also { temporary = it } }
+        opened.finish(opened.begin(), 900_000, candidate, account) { reader }
+        assertTrue(candidate.all { it == 0.toByte() })
+        opened.pause()
+        advanceTimeBy(301_000)
+        assertTrue(opened.isUnlocked.value && opened.remembered)
+        val operation = UUID.randomUUID().toString()
+        val payload = "fixture".encodeToByteArray()
+        val sms = opened.protectSms(operation, payload, null)
+        assertTrue(checkNotNull(temporary).all { it == 0.toByte() })
+        opened.lock()
+        val restored = VaultAccess(this) { testScheduler.currentTime }
+        val ticket = restored.begin()
+        restored.finish(ticket, 900_000, reader(), account) { reader }
+        restored.pause()
+        assertTrue(restored.protectSms(operation, payload, sms) === sms)
+        advanceTimeBy(599_000)
+        runCurrent()
+        assertFalse(restored.isUnlocked.value)
+        assertTrue(runCatching { restored.protectSms(operation, payload, sms) }.isFailure)
+        val next = restored.begin()
+        restored.finish(next, 1_800_000, reader(), account) { reader }
+        restored.lockIfCurrent(ticket)
+        assertTrue(restored.isUnlocked.value)
+        restored.lock()
+        var stored = false
+        assertTrue(runCatching { restored.finish(next, 1_800_000, reader(), account) {
+            stored = true
+            reader
+        } }.isFailure)
+        assertFalse(stored || restored.isUnlocked.value)
+    }
+
+    @Test
+    fun savedUnlockIsBoundToDeviceOriginsAndCurrentWrapper() {
+        val id = UUID.randomUUID().toString()
+        val record = WrappedVault(id, 1, "first", "recovery")
+        fun binding(v: WrappedVault = record, device: String = "one", issuer: String = "issuer", hub: String = "hub",
+            publicKey: String = "public", salt: String = "salt") = v.deviceBinding(issuer, hub, device, publicKey, salt)
+        val expected = binding()
+        assertArrayEquals(expected, binding())
+        listOf(binding(device = "other"), binding(issuer = "other"), binding(hub = "other"), binding(publicKey = "new"),
+            binding(salt = "other"), binding(WrappedVault(id, 2, "first", "recovery")),
+            binding(WrappedVault(id, 1, "changed", "recovery")),
+            binding(WrappedVault(UUID.randomUUID().toString(), 1, "first", "recovery"))).forEach {
+            assertFalse(expected.contentEquals(it))
         }
     }
 

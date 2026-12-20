@@ -27,7 +27,7 @@ public partial class MainWindow : Window
                 foreach (var owned in OwnedWindows.Cast<Window>().Where(w => w is not VaultWindow).ToArray()) owned.Close();
                 ClearLedgerFilters(this, new RoutedEventArgs());
             };
-            IsVisibleChanged += (_, _) => { if (!IsVisible) viewModel.LockDashboard(); };
+            IsVisibleChanged += (_, _) => { if (!IsVisible) viewModel.SetPrivateActive(false); };
         }
     }
 
@@ -178,7 +178,7 @@ public partial class MainWindow : Window
 
     private void PrivateActionClick(object sender, RoutedEventArgs e)
     {
-        if (viewModel.PrivateOpen) viewModel.LockDashboard();
+        if (viewModel.PrivateOpen) viewModel.ForgetDashboard();
         else if (viewModel.CanOpenVault) OpenVault(sender, e);
         else OpenSettings();
     }
@@ -192,7 +192,11 @@ public partial class MainWindow : Window
             viewModel.ShowDashboard(dashboard);
             OpenToday();
         }
-        else if (viewModel.PrivateWorkspace) viewModel.LockDashboard();
+        else if (viewModel.PrivateWorkspace)
+        {
+            viewModel.LockDashboard();
+            viewModel.SetPrivateActive(IsActive);
+        }
     }
 
     private void ManageDevices(object sender, RoutedEventArgs e)
@@ -211,6 +215,6 @@ public partial class MainWindow : Window
         AccountPassword.Clear();
         AccountKey.Clear();
         DeviceGrant.Clear();
-        await viewModel.ConnectSecurityAsync(password, secret, grant);
+        if (await viewModel.ConnectSecurityAsync(password, secret, grant) && viewModel.PrivateOpen) OpenToday();
     }
 }
