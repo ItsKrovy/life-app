@@ -18,6 +18,16 @@ async function main() {
   const config = configuration();
   const origin = httpsOrigin(process.env.LIFE_ISSUER_ORIGIN ?? "");
   const hub = httpsOrigin(process.env.LIFE_ISSUER_WEB_ORIGIN ?? "");
+  const vaultPilot = process.env.LIFE_ISSUER_VAULT_PILOT === "1";
+  if (vaultPilot) {
+    const { assertSyntheticSandbox } = await import("../development/isolation.ts");
+    assertSyntheticSandbox(process.env);
+    const target = new URL(config.databaseUrl);
+    if (origin.origin !== "https://localhost:8790" || hub.origin !== "https://localhost:8791" ||
+        target.host !== "127.0.0.1:58790" || target.pathname !== "/life_pilot_auth") {
+      throw new Error("Vault pilot requires the synthetic issuer");
+    }
+  }
   const audience = process.env.LIFE_ISSUER_GOOGLE_CLIENT_ID?.trim();
   if (!audience || !/^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/u.test(audience)) throw new Error("Invalid Google audience");
   const port = Number(process.env.LIFE_ISSUER_PORT ?? (origin.port || "443"));
@@ -40,9 +50,19 @@ async function main() {
       where d.singleton and a.singleton and d.id=${config.authority} and a.recovery_digest is not null
     ) as ready`;
     if (!valid?.ready) throw new Error("Authority database identity does not match");
+    if (vaultPilot) {
+      const [target] = await sql`select current_database() as db, host(inet_server_addr()) as address,
+        inet_server_port() as port, current_setting('data_directory') as directory,
+        exists (select 1 from information_schema.columns where table_schema = 'life_auth'
+          and table_name = 'account' and column_name = 'vault' and data_type = 'jsonb') as migrated`;
+      if (target.db !== "life_pilot_auth" || target.address !== "127.0.0.1" || target.port !== 58790 ||
+          target.directory !== process.env.LIFE_SYNTHETIC_RUNTIME + "/postgres" || !target.migrated) {
+        throw new Error("Vault pilot database mismatch");
+      }
+    }
     stopRealtime = await startRealtimeRevocations(sql);
     const auth = new AuthAuthority(sql, setup, Buffer.from(stateKey, "hex"),
-      { audience, proof: new GoogleOwnerProof(audience) }, "production");
+      { audience, proof: new GoogleOwnerProof(audience) }, "production", vaultPilot);
     const service = createServer({ cert, key, minVersion: "TLSv1.2", requestTimeout: 10_000, headersTimeout: 10_000 },
       authorityHandler(auth, [origin.origin, hub.origin], assets, true));
     service.maxHeadersCount = 48;

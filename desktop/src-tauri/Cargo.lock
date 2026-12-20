@@ -2336,6 +2336,7 @@ dependencies = [
  "life-security-pake-probe",
  "pbkdf2",
  "reqwest",
+ "ring",
  "rustls",
  "semver",
  "serde",

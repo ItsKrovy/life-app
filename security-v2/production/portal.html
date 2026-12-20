@@ -71,9 +71,20 @@
         <p>Шинэчилсний дараа бүх төхөөрөмжөөс гарна.</p>
         <label id="current-password">Одоогийн нууц үг<input name="current" type="password" autocomplete="off" maxlength="1024"></label>
         <label id="recovery-field">Сэргээх код<input name="recovery" type="password" autocomplete="off" maxlength="43"></label>
+        <label id="vault-recovery-field" hidden>Түлхүүрийн сангийн сэргээх түлхүүр (сан үүсгэсэн бол)
+          <input name="vaultRecovery" type="password" autocomplete="off" maxlength="47" placeholder="LV1-…">
+        </label>
         <label>Шинэ нууц үг<input name="password" type="password" autocomplete="off" maxlength="1024" required></label>
         <label>Шинэ нууц үг давтах<input name="confirm" type="password" autocomplete="off" maxlength="1024" required></label>
         <label>Secret Key<input name="key" type="password" autocomplete="off" maxlength="51" required></label>
+        <label id="next-secret-field" hidden>Шинэ Secret Key (солих бол)
+          <input name="nextKey" type="password" autocomplete="off" maxlength="51">
+        </label>
+        <section id="replace-key" hidden>
+          <button type="button" id="make-secret">Шинэ Secret Key үүсгэх</button>
+          <output id="next-secret"></output>
+          <label class="check" id="saved-secret" hidden><input name="savedSecret" type="checkbox">Шинэ Secret Key-гээ хадгалсан.</label>
+        </section>
         <section id="next-recovery-field" hidden>
           <button type="button" id="make-recovery">Шинэ сэргээх код үүсгэх</button>
           <output id="next-recovery"></output>
@@ -102,6 +113,7 @@
       <button aria-pressed="false" aria-controls="owner-panel"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#person"/></svg>Google хаяг</button>
       <button aria-pressed="false" aria-controls="machine-panel"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#message"/></svg>SMS дамжуулагч</button>
       <button aria-pressed="false" aria-controls="password-panel"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#key"/></svg>Нууц үг</button>
+      <button id="vault-tab" aria-pressed="false" aria-controls="vault-panel" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#lock"/></svg>Түлхүүрийн сан</button>
     </nav>
     <div id="account-notice"></div>
     <div id="restricted" hidden>
@@ -141,6 +153,31 @@
       <div class="heading"><div><h2>Нууц үг</h2><p>Нууц үгээ солиход бүх төхөөрөмжөөс гарч, итгэмжлэгдсэн төхөөрөмжүүдийн эрх цуцлагдана.</p></div>
         <button class="primary" id="show-change">Нууц үг солих</button>
       </div>
+    </section>
+    <section class="panel" id="vault-panel" hidden>
+      <div class="heading">
+        <div><h2>Түлхүүрийн сан</h2><p id="vault-state" role="status"></p></div>
+        <button id="vault-lock" hidden>Түгжих</button>
+      </div>
+      <form id="vault-create" hidden autocomplete="off">
+        <p>Сэргээх түлхүүрийг бүртгэл сэргээх кодоос тусад нь найдвартай газар хадгална уу. Нууц үг эсвэл Secret Key-гээ алдвал санг сэргээхэд энэ түлхүүр хэрэгтэй.</p>
+        <button type="button" id="vault-generate">Сэргээх түлхүүр үүсгэх</button>
+        <output id="vault-generated"></output>
+        <label>Хадгалсан сэргээх түлхүүрээ дахин оруулна уу<input name="confirmation" type="password" maxlength="47" required></label>
+        <label>Нууц үг<input name="password" type="password" maxlength="1024" required></label>
+        <label>Secret Key<input name="key" type="password" maxlength="51" required></label>
+        <button class="primary">Сан үүсгэх</button>
+      </form>
+      <form id="vault-unlock" hidden autocomplete="off">
+        <label>Нууц үг<input name="password" type="password" maxlength="1024" required></label>
+        <label>Secret Key<input name="key" type="password" maxlength="51" required></label>
+        <button class="primary">Санг нээх</button>
+      </form>
+      <form id="vault-restore" hidden autocomplete="off">
+        <label>Сангийн сэргээх түлхүүр<input name="recovery" type="password" maxlength="47" placeholder="LV1-…" required></label>
+        <button>Сэргээх түлхүүрээр нээх</button>
+      </form>
+      <p class="hint">Туршилтын орчинд зөвхөн түлхүүрийн хандалтыг шалгана. Санхүүгийн өгөгдөл өөрчлөгдөхгүй. Энэ хуудсаас гарах, өөр таб руу шилжих эсвэл баталгаажуулалтын хугацаа дуусахад сан түгжигдэнэ.</p>
     </section>
   </section>
 </main>

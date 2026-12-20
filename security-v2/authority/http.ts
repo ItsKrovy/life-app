@@ -90,6 +90,7 @@ export function authorityHandler(auth: AuthAuthority, origins: readonly string[]
       }
       if (request.method === "GET") {
         if (action === "status") return json(response, 200, await auth.status());
+        if (action === "vault") return json(response, 200, await auth.readVault(platform, access));
         if (action === "me") {
           const active = await auth.access(platform, access);
           return json(response, 200, {
@@ -141,6 +142,13 @@ export function authorityHandler(auth: AuthAuthority, origins: readonly string[]
         return json(response, 200, await auth.renewGoogle(field("refresh", 43), field("grant", 43)));
       }
       if (isWeb) {
+        if (action === "vault/create") {
+          await auth.createVault(access, field("challenge", 43), field("proof"), {
+            accountId: field("accountId", 36), revision: 1, wrappedKey: field("wrappedKey", 83),
+            recoveryWrappedKey: field("recoveryWrappedKey", 83), verifier: field("verifier", 43),
+          });
+          return json(response, 200, { ok: true });
+        }
         if (action === "register/start") return json(response, 200, await auth.registerStart(field("bootstrap", 43), field("request")));
         if (action === "register/finish") await auth.registerFinish(field("challenge", 43), field("record"));
         else if (action === "device/revoke") await auth.revokeDevice(access, field("device", 36));
@@ -156,7 +164,9 @@ export function authorityHandler(auth: AuthAuthority, origins: readonly string[]
             : { access, challenge: field("challenge", 43), proof: field("proof") }));
         }
         else if (action === "credential/finish") {
-          await auth.replacementFinish(field("challenge", 43), field("record"), field("nextRecovery", 43, true));
+          const wrappedKey = field("wrappedKey", 83, true);
+          await auth.replacementFinish(field("challenge", 43), field("record"), field("nextRecovery", 43, true),
+            wrappedKey ? { wrappedKey, approval: field("approval", 43), verifier: field("verifier", 43) } : undefined);
           cookies(response);
         }
         else if (action === "owner/revoke") await auth.revokeOwner(access, field("subject", 255));

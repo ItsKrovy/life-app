@@ -167,6 +167,12 @@ public partial class MainWindow : Window
             Secret.Clear();
     }
 
+    private void OpenVault(object sender, RoutedEventArgs e)
+    {
+        if (viewModel.VaultSession is { } active)
+            new VaultWindow(active) { Owner = this }.ShowDialog();
+    }
+
     private void ManageDevices(object sender, RoutedEventArgs e)
     {
         if (viewModel.OpenDeviceManagement() is { } client)

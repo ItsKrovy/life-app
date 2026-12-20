@@ -169,7 +169,7 @@ dl div { display: flex; flex-direction: column-reverse; }
 dl div + div { padding-left: 2rem; margin-left: 2rem; border-left: 1px solid #d6fbe833; }
 dt { font-size: .92rem; color: #d9eee5; }
 dd { font-size: 2rem; line-height: 1.25; font-weight: 600; font-variant-numeric: tabular-nums; }
-nav { margin-block: 1.15rem 1.45rem; border-bottom: 1px solid var(--line); gap: 1.55rem; }
+nav { margin-block: 1.15rem 1.45rem; border-bottom: 1px solid var(--line); gap: .3rem 1.55rem; flex-wrap: wrap; }
 nav button { border: 0; border-radius: 0; background: transparent; color: var(--muted); padding: .95rem .25rem; border-bottom: 3px solid transparent; }
 nav button[aria-pressed=true] { color: var(--green); border-bottom-color: currentColor; }
 nav button:hover { background: transparent; color: var(--ink); }
@@ -211,6 +211,9 @@ summary { font-weight: 600; font-size: .94rem; }
 .panel form label { margin: 0; }
 .panel form :is(output, .code-tools) { grid-column: 1 / -1; margin: 0; }
 .panel form .primary { min-height: 49px; }
+#vault-create :is(p, #vault-generate, label:first-of-type) { grid-column: 1 / -1; }
+#vault-generate { justify-self: start; }
+#vault-create output { min-width: 0; }
 dialog {
   width: min(450px, 92vw);
   max-width: none;

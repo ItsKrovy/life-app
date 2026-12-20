@@ -7,3 +7,6 @@ pub mod schedule;
 
 #[cfg(windows)]
 pub mod native;
+
+#[cfg(any(windows, test))]
+mod vault;

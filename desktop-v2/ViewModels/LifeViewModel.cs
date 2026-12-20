@@ -455,6 +455,8 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
         finally { Connecting = false; }
     }
 
+    public bool VaultPilot => security is not null && SecuritySession.IsolatedPilot;
+    internal SecuritySession? VaultSession => VaultPilot && IsConnected ? security : null;
     internal Guid? LocalDevice => connection?.Scope;
     public string DeviceIdentity => LocalDevice is { } id
         ? $"Энэ компьютер  ·  Windows  ·  {IssuerDevice.ShortId(id)}"
@@ -676,6 +678,7 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
 
     public void PrepareForResume()
     {
+        security?.Vault.Lock();
         session?.PrepareForResume();
         remote?.Suspend();
     }
@@ -737,7 +740,10 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
     private void UpdateSnapshot()
     {
         if (security is not null && session is { State: SyncState.Unauthorized or SyncState.Failed })
+        {
+            security.Vault.Lock();
             remote?.Suspend();
+        }
         RefreshClock(DateTimeOffset.UtcNow);
         UpdateTransactions();
         UpdateSteamGames(DateTimeOffset.UtcNow);

@@ -51,12 +51,23 @@ internal sealed class SecuritySession : IDisposable
         return uri;
     }
 
+    internal VaultAccess Vault { get; } = new();
+
+    internal async Task<bool> UnlockVault(string password, string secret, string? recovery, CancellationToken cancellation)
+    {
+        if (!IsolatedPilot) throw new InvalidOperationException();
+        var bearer = await Access(cancellation);
+        return await Vault.Unlock(token => Request("vault", null, bearer, token), password, secret, recovery,
+            () => bearer == access ? validity - Stopwatch.GetElapsedTime(checkedAt) : TimeSpan.Zero, cancellation);
+    }
+
     internal Uri Portal => new(hub, "/api/security-v2/portal#add-windows");
     internal bool HasRefresh => CngKey.Exists(keyName) || ReadRefresh() is not null;
     internal bool AccessExpired => access is not null && Stopwatch.GetElapsedTime(checkedAt) >= validity;
 
     internal async Task<LifeConnection> SignIn(string password, string secretKey, string deviceCode, CancellationToken cancellation)
     {
+        Vault.Lock();
         await gate.WaitAsync(cancellation);
         try
         {
@@ -89,6 +100,7 @@ internal sealed class SecuritySession : IDisposable
 
     internal async Task SignOut(CancellationToken cancellation)
     {
+        Vault.Lock();
         await gate.WaitAsync(cancellation);
         try
         {
@@ -108,6 +120,7 @@ internal sealed class SecuritySession : IDisposable
 
     private async Task<LifeConnection> Rotate(CancellationToken cancellation)
     {
+        Vault.Lock();
         try
         {
             if (await RestoreTrust(cancellation) is { } trusted) return trusted;
@@ -224,5 +237,9 @@ internal sealed class SecuritySession : IDisposable
 
     internal IssuerClient OpenManagement() => new(issuer, management: true);
 
-    public void Dispose() => client.Dispose();
+    public void Dispose()
+    {
+        Vault.Dispose();
+        client.Dispose();
+    }
 }

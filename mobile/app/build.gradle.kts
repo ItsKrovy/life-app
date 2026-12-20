@@ -62,6 +62,7 @@ android {
         vectorDrawables.useSupportLibrary = true
         buildConfigField("boolean", "SECURITY_V2", securityV2.toString())
         buildConfigField("boolean", "SECURITY_V2_ISOLATED", (isolatedPilot || acceptanceBuild).toString())
+        buildConfigField("boolean", "SECURITY_V2_VAULT_PILOT", isolatedPilot.toString())
         buildConfigField("String", "SECURITY_V2_ISSUER", "\"$issuer\"")
         buildConfigField("String", "SECURITY_V2_HUB", "\"$securityHub\"")
         buildConfigField("String", "SECURITY_V2_GOOGLE_ID", "\"$securityGoogleId\"")
@@ -122,6 +123,7 @@ android {
     }
     sourceSets["main"].kotlin.directories.add("../../security-v2/kotlin/src/main/kotlin")
     sourceSets["main"].kotlin.directories.add("../../security-v2/android-common/src/main/kotlin")
+    sourceSets["test"].resources.srcDir("../../security-v2/interop/fixtures")
     if (securityV2) sourceSets["main"].jniLibs.directories.add(layout.buildDirectory.dir("security-v2-jni").get().asFile.absolutePath)
     testOptions {
         unitTests.isIncludeAndroidResources = false

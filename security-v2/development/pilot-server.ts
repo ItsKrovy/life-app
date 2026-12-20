@@ -165,6 +165,7 @@ try {
           grant execute on function life_auth.check_sms_machine(uuid,bytea) to life_pilot_verifier`);
       });
     }
+    await sql.unsafe(await readFile(join(lab, "authority/vault.sql"), "utf8"));
   } finally { await sql.end(); }
 
   const appDatabase = connect("life_pilot_data");
@@ -187,6 +188,10 @@ try {
     });
   }
   child(lab, ["production/serve.ts"], {
+    LIFE_ISSUER_VAULT_PILOT: "1", LIFE_SYNTHETIC_RUNTIME: directory,
+    LIFE_SYNTHETIC_PARENT_NETWORK: process.env.LIFE_SYNTHETIC_PARENT_NETWORK,
+    LIFE_SYNTHETIC_PARENT_MOUNT: process.env.LIFE_SYNTHETIC_PARENT_MOUNT,
+    LIFE_SYNTHETIC_PARENT_PID: process.env.LIFE_SYNTHETIC_PARENT_PID,
     LIFE_ISSUER_DATABASE_URL: owner("life_pilot_auth"), LIFE_ISSUER_AUTHORITY: state.authority, LIFE_ISSUER_DATABASE_CA_FILE: cert,
     LIFE_ISSUER_ORIGIN: issuerOrigin, LIFE_ISSUER_WEB_ORIGIN: appOrigin, LIFE_ISSUER_GOOGLE_CLIENT_ID: audience,
     LIFE_ISSUER_TLS_CERT_FILE: serverCert, LIFE_ISSUER_TLS_KEY_FILE: serverKey, LIFE_ISSUER_STATE_FILE: issuerState,

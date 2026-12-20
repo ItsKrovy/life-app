@@ -34,6 +34,11 @@ test("settings connection, secrets, unsaved preferences, and update controls", a
       window.__TAURI__ = { core: { invoke: async (command, arguments_) => {
         window.calls.push({ command, arguments_ });
         if (command === "get_state") return structuredClone(window.fixture);
+        if (command === "unlock_vault") {
+          if (arguments_.password === "incorrect") throw "Vault unlock failed";
+          window.fixture.vaultUnlocked = true;
+        }
+        if (command === "lock_vault") window.fixture.vaultUnlocked = false;
         if (command === "save_remote_settings") window.fixture.remote = { enabled: arguments_.enabled, name: arguments_.name, status: arguments_.enabled ? "Ready" : "Disabled", secondsRemaining: null };
         if (command === "cancel_remote_shutdown") window.fixture.remote.secondsRemaining = null;
         if (command === "save_shortcut") {
@@ -155,6 +160,35 @@ test("settings connection, secrets, unsaved preferences, and update controls", a
     for (const id of ["security-password", "security-key", "security-device"]) {
       assert.equal(await page.locator("#" + id).inputValue(), "");
     }
+    assert.equal(await page.locator("#vault").isVisible(), false);
+    await page.evaluate(() => { window.fixture.preferences.connected = true; });
+    await page.locator("#connection-badge").filter({ hasText: /^Холбогдсон$/ }).waitFor();
+    assert.equal(await page.locator("#vault").isVisible(), false, "Ordinary sign-in must not enable pilot vault controls");
+    await page.evaluate(() => { window.fixture.vaultUnlocked = false; });
+    await page.locator("#vault-password").fill("incorrect");
+    await page.locator("#vault-secret").fill("synthetic key");
+    await page.locator("#vault-unlock").click();
+    await page.locator("#vault-error").filter({ hasText: "Vault unlock failed" }).waitFor();
+    for (const id of ["vault-password", "vault-secret"]) assert.equal(await page.locator("#" + id).inputValue(), "");
+    await page.locator("#vault-password").fill("  synthetic password  ");
+    await page.locator("#vault-secret").fill("synthetic key");
+    await page.locator("#vault-unlock").click();
+    await page.locator("#vault-lock").waitFor();
+    const unlocked = await page.evaluate(() => window.calls.filter(call => call.command === "unlock_vault").at(-1).arguments_);
+    assert.deepEqual(unlocked, { password: "  synthetic password  ", secretKey: "synthetic key", recovery: "" });
+    await page.locator("#vault-lock").click();
+    await page.locator("#vault-password").fill("discard on mode change");
+    await page.locator("#vault-recover").check();
+    await page.locator("#vault-recovery").fill("LV1-synthetic");
+    await page.locator("#vault-unlock").click();
+    await page.locator("#vault-lock").waitFor();
+    const recovered = await page.evaluate(() => window.calls.filter(call => call.command === "unlock_vault").at(-1).arguments_);
+    assert.deepEqual(recovered, { password: "", secretKey: "", recovery: "LV1-synthetic" });
+    assert.equal(await page.locator("#vault-recovery").inputValue(), "");
+    await page.evaluate(() => { window.fixture.vaultUnlocked = false; });
+    await page.locator("#vault-recovery").fill("discard on blur");
+    await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+    assert.equal(await page.locator("#vault-recovery").inputValue(), "");
     assert.deepEqual(errors, []);
   } finally { await browser?.close(); await new Promise((resolve) => server.close(resolve)); }
 });

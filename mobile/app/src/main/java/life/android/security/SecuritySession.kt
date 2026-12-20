@@ -15,6 +15,7 @@ import androidx.credentials.exceptions.NoCredentialException
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -115,6 +116,7 @@ internal class SecuritySession(
     private val context: Context,
     private val changed: (VerifiedDevice?) -> Unit,
     private val endEnrollment: () -> Unit,
+    scope: CoroutineScope,
 ) {
     private val namespace by lazy {
         val scope = BuildConfig.SECURITY_V2_ISSUER.toHttpUrl().host + "-" + BuildConfig.SECURITY_V2_ISSUER.toHttpUrl().port
@@ -138,8 +140,41 @@ internal class SecuritySession(
     private var ownerProof: String? = null
     private var accountSalt: String? = null
     private var renewGoogle = false
+    private val vault = VaultAccess(scope, SystemClock::elapsedRealtime)
+    val vaultUnlocked = vault.isUnlocked
+
+    fun lockVault() = vault.lock()
+
+    suspend fun unlockVault(input: VaultInput): String? {
+        check(BuildConfig.SECURITY_V2_VAULT_PILOT)
+        val attempt = vault.begin()
+        var access: String? = null
+        return try {
+            operations.withLock {
+                val active = checkNotNull(current)
+                check(mutable.value is SecurityState.Active && active.expiresAt > SystemClock.elapsedRealtime())
+                access = active.access
+                val response = api.request("vault", access = active.access)
+                val data = LifeJson.decodeFromString(VaultResponse.serializer(), response.toString())
+                val wrapped = data.vault ?: return@withLock "Эхлээд Life Issuer порталд түлхүүрийн сан үүсгэнэ үү."
+                withContext(Dispatchers.Default) {
+                    vault.finish(attempt, active.expiresAt, wrapped.unwrap(input, data.salt))
+                }
+                null
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: AuthorityFailure) {
+            if (error.status == 401) access?.let { resume(rejectedAccess = it) }
+            if (error.status == 404) "Энэ сервер түлхүүрийн сан дэмжихгүй байна." else message(error)
+        } catch (error: Exception) {
+            if (error.isIssuerOutage() || error is SSLException) message(error)
+            else "Сан нээгдсэнгүй. Нэвтрэх мэдээлэл эсвэл сэргээх түлхүүрээ шалгана уу."
+        }
+    }
 
     private fun clearActiveSession() {
+        lockVault()
         current = null
         ownerProof = null
         accountSalt = null
@@ -152,6 +187,7 @@ internal class SecuritySession(
     }
 
     private fun publish(device: VerifiedDevice) {
+        if (current?.access != device.access || current?.id != device.id) lockVault()
         renewGoogle = false
         current = device
         changed(device)
@@ -342,6 +378,7 @@ internal class SecuritySession(
     }
 
     suspend fun signOut() = operations.withLock {
+        lockVault()
         withContext(NonCancellable) {
             val access = current?.access
             val refresh = withContext(Dispatchers.IO) { runCatching { storage.read() }.getOrNull() }

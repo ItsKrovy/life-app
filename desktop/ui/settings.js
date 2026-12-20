@@ -37,6 +37,12 @@ function render(state) {
   $("legacy-credential").hidden = !!state.securityV2;
   $("security-credential").hidden = !state.securityV2;
   $("server").readOnly = !!state.securityV2;
+  const vaultAvailable = state.securityV2 && state.preferences.connected && typeof state.vaultUnlocked === "boolean";
+  $("vault").hidden = !vaultAvailable;
+  $("vault-status").textContent = state.vaultUnlocked ? "Нээлттэй" : "Түгжээтэй";
+  $("vault-form").hidden = !!state.vaultUnlocked;
+  $("vault-lock").hidden = !state.vaultUnlocked;
+  if (!vaultAvailable || state.vaultUnlocked) clearVaultFields();
   $("secret-label").textContent = state.preferences.connected ? "Гар утасны нууц (захиалсан нууцыг хадгалахын тулд хоосон байлгана)" : "Гар утасны нууц түлхүүр";
   $("secret").placeholder = state.preferences.connected ? "Аюулгүй хадгалагдсан · хоосон нь одоогийн нууцыг хадгалдаг" : "MOBILE_SECRET-ээ хавсаргана уу";
   $("version").textContent = `v${state.version}`;
@@ -52,6 +58,30 @@ function render(state) {
     $("enable-remote").disabled = !state.preferences.connected;
   }
 }
+
+function clearVaultFields() {
+  for (const id of ["vault-password", "vault-secret", "vault-recovery"]) $(id).value = "";
+}
+
+$("vault-recover").addEventListener("change", () => {
+  clearVaultFields();
+  $("vault-error").textContent = "";
+  const recovering = $("vault-recover").checked;
+  $("vault-account").hidden = $("vault-password").disabled = $("vault-secret").disabled = recovering;
+  $("vault-recovery-field").hidden = $("vault-recovery").disabled = !recovering;
+});
+window.addEventListener("blur", clearVaultFields);
+$("vault-form").addEventListener("submit", event => {
+  event.preventDefault();
+  action(async () => {
+    const payload = { password: $("vault-password").value, secretKey: $("vault-secret").value, recovery: $("vault-recovery").value };
+    clearVaultFields();
+    $("vault-error").textContent = "";
+    try { await invoke("unlock_vault", payload); }
+    catch (error) { $("vault-error").textContent = String(error); throw error; }
+  }, "");
+});
+$("vault-lock").addEventListener("click", () => action(() => invoke("lock_vault"), ""));
 
 async function refreshState() { if (invoke) render(await invoke("get_state")); }
 

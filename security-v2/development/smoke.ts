@@ -44,6 +44,16 @@ try {
   await page.locator("#submit").click();
   await page.locator("#devices .current").waitFor({ state: "visible", timeout: 12_000 });
   assert.ok(await page.locator("#devices .active").count() >= 1);
+  // Existing named pilots may already have a vault. Never initialize or
+  // replace one as a side effect of a smoke test.
+  await page.locator("#vault-tab").click();
+  await page.locator("#vault-create:visible, #vault-unlock:visible").waitFor({ timeout: 12_000 });
+  const vault = await context.request.get(app + "/api/security-v2/vault");
+  assert.equal(vault.status(), 200);
+  assert.equal(vault.headers()["cache-control"], "no-store");
+  const record = (await vault.json()).vault;
+  assert.ok(record === null || (record.revision > 0 && !("verifier" in record)));
+  await page.locator('[aria-controls="device-panel"]').click();
   const cookies = (await context.cookies()).filter(cookie => cookie.name.startsWith("__Host-life-v2-"));
   assert.equal(cookies.length, 2);
   assert.ok(cookies.every(cookie => cookie.secure && cookie.httpOnly && cookie.sameSite === "Strict"));
@@ -79,7 +89,7 @@ try {
   assert.equal((await restarted.request.get(session, {
     headers: { Cookie: rotated.map(cookie => cookie.name + "=" + cookie.value).join("; ") },
   })).status(), 401);
-  console.log("Shipping Web passed credential rejection, sign-in, protected navigation, session restart and rotation, offline retry and logout");
+  console.log("Shipping Web passed credential rejection, sign-in, vault access checks, protected navigation, session restart and rotation, offline retry and logout");
 } finally {
   await browser.close();
 }

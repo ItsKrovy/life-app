@@ -40,7 +40,10 @@ pub async fn fetch_snapshot(config: &WorkerConfig) -> Result<Snapshot, String> {
         })?;
     match response.status().as_u16() {
         200 => (),
-        401 | 403 => return Err("Холбох эрхгүй байна. Тохиргооноос дахин холбогдоно уу.".into()),
+        401 | 403 => {
+            security::lock_vault();
+            return Err("Холбох эрхгүй байна. Тохиргооноос дахин холбогдоно уу.".into());
+        }
         503 => return Err("Гар утас, компьютерын синкийг сервер дээр тохируулаагүй байна.".into()),
         300..=399 => {
             return Err(
@@ -203,6 +206,9 @@ async fn authorize_socket(
     let request = security::authorize(config, pending).await.ok()?;
     let response = request.send().await.ok()?;
     if !response.status().is_success() {
+        if matches!(response.status().as_u16(), 401 | 403) {
+            security::lock_vault();
+        }
         return None;
     }
     let data = response.json::<Value>().await.ok()?;

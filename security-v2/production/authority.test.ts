@@ -18,10 +18,11 @@ import { productionIdentity } from "../authority/profile.ts";
 import { GoogleOwnerProof } from "../owner.ts";
 import { startLogin, startRegistration } from "../pake-client.ts";
 import { decodeBase64Url, deriveAccountKeys, generateSecretKey } from "../vault.ts";
+import { exerciseVault } from "./portal-vault.fixture.ts";
 import { portalAssets } from "./runtime.ts";
 import { deliverRealtimeRevocation } from "./realtime-revocation.ts";
 
-test("HTTPS issuer protects enrollment, device grants, refresh families, recovery and realm separation", { timeout: 45_000 }, async () => {
+test("HTTPS issuer protects enrollment, device grants, refresh families, recovery and realm separation", { timeout: 90_000 }, async () => {
   await ready;
   const scratch = await mkdtemp(join(tmpdir(), "life-security-issuer-"));
   const pgReservation = netServer();
@@ -40,7 +41,7 @@ test("HTTPS issuer protects enrollment, device grants, refresh families, recover
     await pg.initialise();
     await pg.start();
     pgStarted = true;
-    const scripts = await Promise.all(["../staging/schema.sql", "./lifecycle.sql", "./authority.sql", "./machine.sql"]
+    const scripts = await Promise.all(["../staging/schema.sql", "./lifecycle.sql", "./authority.sql", "./machine.sql", "../authority/vault.sql"]
       .map(path => readFile(new URL(path, import.meta.url), "utf8")));
     const code = () => randomBytes(32).toString("base64url");
     const recovery = code(), bootstrap = code(), authority = randomUUID();
@@ -53,7 +54,10 @@ test("HTTPS issuer protects enrollment, device grants, refresh families, recover
     const google = new GoogleOwnerProof(audience, async (claim, aud) => ({
       ...JSON.parse(claim), aud, exp: Math.floor(Date.now() / 1000) + 180, iss: "https://accounts.google.com",
     }));
-    const auth = new AuthAuthority(sql, server.createSetup(), randomBytes(32), { audience, proof: google }, "production");
+    const disabled = new AuthAuthority(sql, server.createSetup(), randomBytes(32), undefined, "production");
+    assert.equal((await disabled.status()).vaultEnabled, undefined);
+    await assert.rejects(disabled.readVault("web", code()), { status: 404 });
+    const auth = new AuthAuthority(sql, server.createSetup(), randomBytes(32), { audience, proof: google }, "production", true);
     const assets = await portalAssets();
     const key = join(scratch, "key.pem"), cert = join(scratch, "cert.pem");
     execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
@@ -100,6 +104,8 @@ test("HTTPS issuer protects enrollment, device grants, refresh families, recover
       return { challenge: data.challenge, proof: attempt.finish(data.response) };
     }
     await expect(web("devices"), 401);
+    await expect(web("vault"), 401);
+    await expect(native("windows", "vault"), 401);
     await expect(native("windows", "devices"), 404);
     await page.clock.install();
     await page.goto(origin + "/portal");
@@ -377,12 +383,62 @@ test("HTTPS issuer protects enrollment, device grants, refresh families, recover
     const recoveredKey = generateSecretKey();
     const recovered = await input("Separate recovery password", recoveredKey);
     const recoveryAttempt = await startRegistration(recovered.authentication, productionIdentity);
+    const recoveryCode = code();
     const reset = await expect(web("credential/start", { recovery, request: recoveryAttempt.registrationRequest }), 200);
     await expect(web("credential/finish", {
-      challenge: reset.challenge, record: recoveryAttempt.finish(reset.response), nextRecovery: code(),
+      challenge: reset.challenge, record: recoveryAttempt.finish(reset.response), nextRecovery: recoveryCode,
     }), 200);
     await expect(web("credential/start", { recovery, request: recoveryAttempt.registrationRequest }), 401);
     await expect(web("login/finish", await begin("web", recovered.authentication)), 200);
+    await sql`delete from life_auth.rate_limit`;
+    const startReset = async () => {
+      const attempt = await startRegistration(recovered.authentication, productionIdentity);
+      const pending = await expect(web("credential/start", { recovery: recoveryCode, request: attempt.registrationRequest }), 200);
+      return { challenge: pending.challenge, record: attempt.finish(pending.response), nextRecovery: code() };
+    };
+    const beforeSetup = await startReset();
+    const restored = await exerciseVault(page, "Separate recovery password", recoveredKey, recoveryCode, async vault => {
+      // Account recovery started before setup must not discard the newly created vault.
+      await expect(web("credential/finish", beforeSetup), 401);
+      // The account recovery code alone cannot replace a vault-bound credential.
+      await expect(web("credential/finish", {
+        ...await startReset(), wrappedKey: vault.wrappedKey, verifier: code(), approval: code(),
+      }), 401);
+    });
+    const finalKeys = await input(restored.password, restored.secret);
+    const saved = await expect(web("vault"), 200);
+    assert.equal(saved.vault.revision, 3);
+    assert.deepEqual(Object.keys(saved.vault).sort(), ["accountId", "recoveryWrappedKey", "revision", "wrappedKey"]);
+    for (const platform of ["windows", "android", "tauri"] as const) {
+      const { access } = await expect(native(platform, "login/finish", {
+        ...await begin(platform, finalKeys.authentication), deviceGrant: await approve(platform),
+        ...(platform === "android" && { grant: (await googleProof("owner-b")).grant }),
+      }), 200);
+      const received = await expect(native(platform, "vault", undefined, access), 200);
+      assert.ok(JSON.stringify(received) === JSON.stringify(saved));
+      await expect(native(platform === "windows" ? "tauri" : "windows", "vault", undefined, access), 401);
+      const { device } = await expect(native(platform, "me", undefined, access), 200);
+      await expect(web("device/revoke", { device }), 200);
+      await expect(native(platform, "vault", undefined, access), 401);
+    }
+    // A session alone cannot create/replace a vault, even with valid envelopes.
+    const create = { ...saved.vault, verifier: code() };
+    await expect(web("vault/create", { ...create, challenge: code(), proof: code() }), 401);
+    await expect(web("vault/create", { ...create, ...await begin("web", finalKeys.authentication) }), 409);
+    for (const forged of [false, true]) {
+      const attempt = await startRegistration(finalKeys.authentication, productionIdentity);
+      const pending = await expect(web("credential/start", {
+        ...await begin("web", finalKeys.authentication), request: attempt.registrationRequest,
+      }), 200);
+      assert.ok(!("verifier" in pending.vault));
+      await expect(web("credential/finish", {
+        challenge: pending.challenge, record: attempt.finish(pending.response),
+        ...(forged && { wrappedKey: saved.vault.wrappedKey, verifier: code(), approval: code() }),
+      }), forged ? 401 : 409);
+      assert.ok(JSON.stringify(await expect(web("vault"), 200)) === JSON.stringify(saved));
+    }
+    finalKeys.authentication.fill(0);
+    finalKeys.unlock.fill(0);
     await expect(web("session/logout", {}), 200);
     await expect(web("me"), 401);
   } finally {

@@ -14,6 +14,7 @@
     <Compile Include="../ViewModels/HeaterEditor.cs" Link="HeaterEditor.cs" />
     <Compile Include="../ViewModels/TransactionRow.cs" Link="TransactionRow.cs" />
     <Compile Include="../Windows/DesktopUpdates.cs" Link="DesktopUpdates.cs" />
+    <Compile Include="../Windows/VaultAccess.cs" Link="VaultAccess.cs" />
     <Compile Include="../Windows/IssuerClient.cs" Link="IssuerClient.cs" />
     <Compile Include="../../security-v2/dotnet/Vault.cs" Link="Vault.cs" />
     <Compile Include="../../security-v2/windows/NativePake.cs" Link="NativePake.cs" />
@@ -21,6 +22,7 @@
     <Compile Include="../Windows/SignedReleaseSource.cs" Link="SignedReleaseSource.cs" />
     <PackageReference Include="Velopack" Version="1.2.161" />
     <ProjectReference Include="../Core/Life.Core.csproj" />
+    <None Include="../../security-v2/interop/fixtures/vault-access.json" Link="vault-access.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../web/src/modules/fasting/data/fixtures.json" Link="fasting-fixtures.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

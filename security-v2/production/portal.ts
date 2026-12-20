@@ -1,8 +1,9 @@
 import { startLogin, startRegistration } from "../pake-client.ts";
-import { decodeBase64Url, deriveAccountKeys, encodeBase64Url, generateSecretKey } from "../vault.ts";
+import { decodeBase64Url, deriveAccountKeys, encodeBase64Url, generateSecretKey, newVaultKey } from "../vault.ts";
+import { createVault, openVault, replaceVaultCredential, type VaultRecord } from "./portal-vault.ts";
 import { kdfProfile, productionIdentity, productionMarker } from "../authority/profile.ts";
 
-type Status = { environment: string; profile: string; salt: string; registered: boolean };
+type Status = { environment: string; profile: string; salt: string; registered: boolean; vaultEnabled?: boolean };
 type Exchange = { challenge: string; response: string };
 const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const login = element<HTMLFormElement>("login");
@@ -42,24 +43,28 @@ const messages: Record<string, string> = {
   authority_unavailable: "Баталгаажуулах үйлчилгээнд түр холбогдох боломжгүй байна.",
   password_confirmation: "Шинэ нууц үгүүд таарахгүй байна.",
   recovery_confirmation: "Шинэ сэргээх кодыг үүсгэж, хадгалснаа батална уу.",
+  vault_confirmation: "Сангийн сэргээх түлхүүр үүсгээд хадгалсан түлхүүрээ яг хэвээр нь оруулна уу.",
+  vault_failed: "Санг нээж чадсангүй. Нууц үг болон Secret Key-гээ шалгана уу.",
+  vault_recovery_failed: "Сангийн сэргээх түлхүүрээ шалгана уу. LV1- гэж эхэлсэн түлхүүр хэрэгтэй.",
+  vault_changed: "Сангийн төлөв өөрчлөгдсөн байна. Хуудсыг шинэчлээд дахин оролдоно уу.",
+  vault_locked: "Түлхүүрийн сан түгжигдлээ.",
 };
 
-async function withAuthentication<T>(password: string, key: string, callback: (authentication: Uint8Array) => Promise<T>) {
+type Key = Uint8Array<ArrayBuffer>;
+async function withKeys<T>(password: string, key: string, callback: (authentication: Key, unlock: Key) => Promise<T>) {
   const keys = await deriveAccountKeys(password, key, decodeBase64Url(profile.salt));
-  keys.unlock.fill(0);
   try {
-    return await callback(keys.authentication);
+    return await callback(keys.authentication, keys.unlock);
   } finally {
     keys.authentication.fill(0);
+    keys.unlock.fill(0);
   }
 }
 
-async function loginProof(password: string, key: string) {
-  return withAuthentication(password, key, async authentication => {
-    const attempt = await startLogin(authentication, productionIdentity);
-    const pending = await api<Exchange>("login/start", { request: attempt.startLoginRequest });
-    return { challenge: pending.challenge, proof: attempt.finish(pending.response) };
-  });
+async function loginProof(authentication: Key) {
+  const attempt = await startLogin(authentication, productionIdentity);
+  const pending = await api<Exchange>("login/start", { request: attempt.startLoginRequest });
+  return { challenge: pending.challenge, proof: attempt.finish(pending.response) };
 }
 
 const approval = element<HTMLDialogElement>("approval");
@@ -184,10 +189,13 @@ function resetCredentials() {
   for (const button of Array.from(document.querySelectorAll<HTMLButtonElement>(".reveal[aria-pressed=true]"))) button.click();
   newRecovery = "";
   clearCode("generated");
+  clearCode("next-secret");
+  element("saved-secret").hidden = true;
   clearCode("next-recovery");
 }
 
 function showEntry() {
+  lockVault();
   clearTimeout(manageTimer);
   clearTimeout(freshnessTimer);
   element("entry").hidden = false;
@@ -231,6 +239,7 @@ const states = { active: "Идэвхтэй", idle: "Сэргээх боломж�
 
 function restrict() {
   element("restricted").hidden = false;
+  lockVault();
   for (const id of ["owners", "machines"]) element(id).replaceChildren();
   for (const id of ["device-code", "pair-code", "machine-code"]) clearCode(id);
   if (approval.open) approval.close();
@@ -349,7 +358,9 @@ function setPanel() {
 async function loadPanel() {
   setPanel();
   if (!element("restricted").hidden) return;
-  if (panel === "owner-panel") {
+  if (panel === "vault-panel") {
+    await loadVault();
+  } else if (panel === "owner-panel") {
     const owners = await api<{ subject: string; label: string; enrolled_at: string }[]>("owners");
     if (!element("restricted").hidden) return;
     const rows = owners.map(owner => {
@@ -419,6 +430,7 @@ async function showAccount() {
 
 for (const button of buttons) {
   button.onclick = () => void run(button, async () => {
+    if (panel === "vault-panel") lockVault();
     panel = button.getAttribute("aria-controls")!;
     await loadPanel();
   });
@@ -438,9 +450,11 @@ element("add").onclick = () => { if (!busy) addDevice(); };
 const refreshButton = element<HTMLButtonElement>("refresh");
 refreshButton.onclick = () => void run(refreshButton, refresh);
 document.addEventListener("visibilitychange", () => {
+  if (document.hidden) lockVault(true);
   if (!document.hidden && !account.hidden && panel === "device-panel" && !approval.open && !confirm.open)
     void run(refreshButton, refresh);
 });
+window.addEventListener("pagehide", () => lockVault());
 element("back").onclick = event => {
   requestWindows = false;
   void run(event.currentTarget as HTMLButtonElement, showAccount);
@@ -458,6 +472,7 @@ element("generate").addEventListener("click", () => {
 });
 element("reauth").onclick = () => { if (!busy) showLogin(true); };
 element("logout").onclick = event => void run(event.currentTarget as HTMLButtonElement, async () => {
+  lockVault();
   await api("session/logout", {});
   panel = "device-panel";
   showLogin();
@@ -468,7 +483,7 @@ submit(login, async data => {
   const password = String(data.get("password"));
   const key = String(data.get("key"));
   if (!profile.registered) {
-    await withAuthentication(password, key, async authentication => {
+    await withKeys(password, key, async authentication => {
       const attempt = await startRegistration(authentication, productionIdentity);
       const pending = await api<Exchange>("register/start", {
         bootstrap: data.get("bootstrap"), request: attempt.registrationRequest,
@@ -478,7 +493,7 @@ submit(login, async data => {
     profile.registered = true;
     showLogin();
   }
-  const proof = await loginProof(password, key);
+  const proof = await withKeys(password, key, loginProof);
   if (navigator.locks) await navigator.locks.request("life-v2-session", () => api("login/finish", proof));
   else await api("login/finish", proof);
   await showAccount();
@@ -504,6 +519,121 @@ submit(element<HTMLFormElement>("machine"), async data => {
   await loadPanel();
 });
 
+const createForm = element<HTMLFormElement>("vault-create");
+const unlockForm = element<HTMLFormElement>("vault-unlock");
+const restoreForm = element<HTMLFormElement>("vault-restore");
+let hasVault: boolean | undefined;
+let activeVaultKey: Key | undefined;
+let recoveryCheck: string | undefined;
+let vaultGeneration = 0;
+
+function renderVault() {
+  const disabled = !element("restricted").hidden || !profile?.vaultEnabled;
+  element("vault-state").textContent = disabled ? "Дахин баталгаажуулна уу." : hasVault === undefined ? "Сангийн төлөвийг шалгана уу."
+    : !hasVault ? "Сан үүсгээгүй байна." : activeVaultKey ? "Нээлттэй" : "Түгжээтэй";
+  element("vault-lock").hidden = !activeVaultKey;
+  createForm.hidden = disabled || hasVault !== false;
+  unlockForm.hidden = restoreForm.hidden = disabled || !hasVault || !!activeVaultKey;
+}
+
+function clearDraft(keepCheck = false) {
+  if (!keepCheck) recoveryCheck = undefined;
+  clearCode("vault-generated");
+  createForm.reset();
+}
+
+function lockVault(keepCheck = false) {
+  vaultGeneration++;
+  activeVaultKey?.fill(0);
+  activeVaultKey = undefined;
+  clearDraft(keepCheck);
+  unlockForm.reset();
+  restoreForm.reset();
+  renderVault();
+}
+
+function checkAccess(generation: number) {
+  if (generation !== vaultGeneration || panel !== "vault-panel" || account.hidden || document.hidden
+      || !profile.vaultEnabled || !element("restricted").hidden) throw new Error("vault_locked");
+}
+
+async function loadVault() {
+  const generation = vaultGeneration;
+  checkAccess(generation);
+  const result = await api<{ vault: VaultRecord | null; salt: string }>("vault");
+  checkAccess(generation);
+  if (result.salt !== profile.salt || result.vault === undefined) throw new Error("vault_changed");
+  hasVault = result.vault !== null;
+  renderVault();
+  return result.vault;
+}
+
+element("vault-lock").onclick = () => lockVault();
+async function confirmationHash(code: string) {
+  const bytes = new TextEncoder().encode(code);
+  try { return encodeBase64Url(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))); }
+  finally { bytes.fill(0); }
+}
+
+const generateRecovery = element<HTMLButtonElement>("vault-generate");
+generateRecovery.onclick = () => void run(generateRecovery, async () => {
+  const generation = vaultGeneration;
+  checkAccess(generation);
+  if (createForm.hidden) return;
+  clearDraft();
+  const bytes = newVaultKey();
+  const code = "LV1-" + encodeBase64Url(bytes);
+  bytes.fill(0);
+  // The owner may switch to a password manager. Only the confirmation
+  // hash survives that tab change. Re-entry supplies the actual AES key.
+  const check = await confirmationHash(code);
+  checkAccess(generation);
+  recoveryCheck = check;
+  displayCode("vault-generated", code, "Зөвхөн одоо харуулна.");
+});
+
+submit(createForm, async data => {
+  const generation = vaultGeneration;
+  checkAccess(generation);
+  const confirmation = String(data.get("confirmation"));
+  const check = await confirmationHash(confirmation);
+  checkAccess(generation);
+  if (check !== recoveryCheck) throw new Error("vault_confirmation");
+  const recovery = decodeBase64Url(confirmation.slice(4));
+  clearDraft(true);
+  try {
+    const body = await withKeys(String(data.get("password")), String(data.get("key")), async (auth, unlock) => {
+      const proof = await loginProof(auth);
+      checkAccess(generation);
+      return { ...proof, ...await createVault(unlock, recovery) };
+    });
+    checkAccess(generation);
+    await api("vault/create", body);
+    clearDraft();
+    checkAccess(generation);
+    await loadVault();
+    announce("Сан үүслээ. Хадгалсан сэргээх түлхүүрээрээ нээж шалгана уу.");
+  } finally { recovery.fill(0); }
+});
+
+async function unlockVault(data: FormData) {
+  const generation = vaultGeneration;
+  unlockForm.reset();
+  restoreForm.reset();
+  const record = await loadVault();
+  if (!record) throw new Error("vault_changed");
+  const key = data.has("recovery") ? await openVault(record, String(data.get("recovery")))
+    : await withKeys(String(data.get("password")), String(data.get("key")), (_, unlock) => openVault(record, unlock));
+  try {
+    checkAccess(generation);
+    activeVaultKey = key;
+    renderVault();
+    element("vault-lock").focus();
+  } finally { if (activeVaultKey !== key) key.fill(0); }
+}
+submit(unlockForm, unlockVault);
+submit(restoreForm, unlockVault);
+
 function showReplacement(recover: boolean) {
   if (busy) return;
   showEntry();
@@ -514,6 +644,9 @@ function showReplacement(recover: boolean) {
   element("replace-title").textContent = recover ? "Бүртгэлийн эрх сэргээх" : "Нууц үг солих";
   element("current-password").hidden = recover;
   element("recovery-field").hidden = !recover;
+  element("vault-recovery-field").hidden = !recover || !profile.vaultEnabled;
+  element("next-secret-field").hidden = recover || !profile.vaultEnabled;
+  element("replace-key").hidden = !profile.vaultEnabled;
   element("next-recovery-field").hidden = !recover;
   (replacement.elements.namedItem("recovery") as HTMLInputElement).required = recover;
   (replacement.elements.namedItem("current") as HTMLInputElement).required = !recover;
@@ -521,6 +654,21 @@ function showReplacement(recover: boolean) {
 
 element("show-change").addEventListener("click", () => showReplacement(false));
 element("show-recovery").addEventListener("click", () => showReplacement(true));
+element("make-secret").onclick = () => {
+  if (busy) return;
+  const key = generateSecretKey();
+  const input = replacement.elements.namedItem(recoveryMode ? "key" : "nextKey") as HTMLInputElement;
+  input.value = key;
+  displayCode("next-secret", key, "Шинэ Secret Key");
+  element("saved-secret").hidden = false;
+  (replacement.elements.namedItem("savedSecret") as HTMLInputElement).checked = false;
+};
+replacement.oninput = event => {
+  if (event.target === replacement.elements.namedItem(recoveryMode ? "key" : "nextKey")) {
+    clearCode("next-secret");
+    element("saved-secret").hidden = true;
+  }
+};
 element("cancel").onclick = event => {
   if (busy) return;
   if (recoveryMode) showLogin();
@@ -534,19 +682,32 @@ element("make-recovery").addEventListener("click", () => {
 });
 
 submit(replacement, async data => {
+  if (!element("saved-secret").hidden && !data.has("savedSecret")) {
+    announce("Шинэ Secret Key-гээ хадгалснаа батална уу.", true);
+    return;
+  }
   const key = String(data.get("key"));
   const password = String(data.get("password"));
   if (password !== data.get("confirm")) throw new Error("password_confirmation");
   if (recoveryMode && (!newRecovery || !data.has("saved"))) throw new Error("recovery_confirmation");
-  const authorization = recoveryMode ? { recovery: data.get("recovery") } : await loginProof(String(data.get("current")), key);
-  await withAuthentication(password, key, async authentication => {
-    const attempt = await startRegistration(authentication, productionIdentity);
-    const pending = await api<Exchange>("credential/start", { ...authorization, request: attempt.registrationRequest });
-    await api("credential/finish", {
-      challenge: pending.challenge, record: attempt.finish(pending.response),
-      ...(recoveryMode && { nextRecovery: newRecovery }),
+  const nextKey = !recoveryMode && profile.vaultEnabled && data.get("nextKey") ? String(data.get("nextKey")) : key;
+  const replace = async (authorization: object, source: Key | string) => {
+    const body = await withKeys(password, nextKey, async (authentication, unlock) => {
+      const attempt = await startRegistration(authentication, productionIdentity);
+      const pending = await api<Exchange & { vault?: VaultRecord | null }>("credential/start", {
+        ...authorization, request: attempt.registrationRequest,
+      });
+      if (profile.vaultEnabled && pending.vault === undefined) throw new Error("vault_changed");
+      return {
+        challenge: pending.challenge, record: attempt.finish(pending.response),
+        ...(pending.vault && await replaceVaultCredential(pending.vault, source, unlock)),
+        ...(recoveryMode && { nextRecovery: newRecovery }),
+      };
     });
-  });
+    await api("credential/finish", body);
+  };
+  if (recoveryMode) await replace({ recovery: data.get("recovery") }, String(data.get("vaultRecovery")));
+  else await withKeys(String(data.get("current")), key, async (auth, unlock) => replace(await loginProof(auth), unlock));
   showLogin();
   status.textContent = "Бүртгэлийн мэдээлэл шинэчлэгдлээ. Дахин нэвтэрнэ үү.";
 });
@@ -554,6 +715,7 @@ submit(replacement, async data => {
 void (async () => {
   profile = await api<Status>("status");
   if (profile.environment !== productionMarker || profile.profile !== kdfProfile) throw new Error("authority_unavailable");
+  element("vault-tab").hidden = profile.vaultEnabled !== true;
   if (!profile.registered) { showLogin(); return; }
   const session = async () => {
     try {

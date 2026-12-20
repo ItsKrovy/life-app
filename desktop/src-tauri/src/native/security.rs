@@ -1,9 +1,8 @@
 use super::{storage, WorkerConfig};
+use crate::vault::{self, Purpose, PROFILE_MISMATCH};
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD as BASE64, Engine};
-use hkdf::Hkdf;
 use life_security_pake::{finish_production, start};
 use serde_json::{json, Value};
-use sha2::Sha256;
 use std::{
     error::Error,
     sync::OnceLock,
@@ -15,15 +14,11 @@ use zeroize::Zeroizing;
 
 const REALM: &str = "life-security-v2-production";
 const CONFIGURATION: &str = "Life бүртгэл болон аппын серверийн HTTPS хаягийг шалгана уу.";
-const PASSWORD_FORMAT: &str = "Life нууц үгээ шалгана уу.";
-const KEY_FORMAT: &str = "Life нууц түлхүүрийг LA1-ээр эхэлсэн бүтэн хэлбэрээр оруулна уу.";
 const APPROVAL_FORMAT: &str = "Tauri-д зориулсан төхөөрөмжийн зөвшөөрөх кодоо шалгана уу.";
 const PROOF_REJECTED: &str =
     "Life нууц үг эсвэл нууц түлхүүр тохирохгүй байна. Хоёуланг нь шалгана уу.";
 const ENROLL_REQUIRED: &str =
     "Энэ төхөөрөмжийн эрх байхгүй эсвэл хүчингүй болсон. Tauri-д зориулсан шинэ код үүсгэж холбоно уу.";
-const PROFILE_MISMATCH: &str =
-    "Life бүртгэлийн серверийн хэлбэр эсвэл бүртгэлийн төлөв тохирохгүй байна.";
 const INVALID_SESSION: &str = "Life серверийн төхөөрөмжийн эрхийн хариу буруу байна.";
 
 enum RequestFailure {
@@ -40,6 +35,7 @@ impl RequestFailure {
                 "Tauri-ийн зөвшөөрөх кодыг сервер хүлээж авсангүй. Шинэ код үүсгэж ашиглана уу."
             }
             Self::Http(401) if step == "session/refresh" => ENROLL_REQUIRED,
+            Self::Http(404) if step == "vault" => "Энэ сервер түлхүүрийн санг дэмжихгүй байна.",
             Self::Http(429) => "Олон удаа оролдсон байна. Түр хүлээгээд дахин оролдоно уу.",
             Self::Http(status) => {
                 return format!("Life бүртгэлийн хүсэлт амжилтгүй. [{step}, HTTP {status}]")
@@ -144,43 +140,6 @@ fn token(value: &str) -> bool {
     value.len() == 43 && BASE64.decode(value).is_ok_and(|value| value.len() == 32)
 }
 
-fn derive(password: &str, key: &str, salt: &str) -> Result<Zeroizing<[u8; 32]>, String> {
-    let salt = BASE64.decode(salt).map_err(|_| PROFILE_MISMATCH)?;
-    if salt.len() != 16 {
-        return Err(PROFILE_MISMATCH.into());
-    }
-    if password.is_empty() || password.len() > 1024 {
-        return Err(PASSWORD_FORMAT.into());
-    }
-    if key.len() != 51 || !key.starts_with("LA1-") {
-        return Err(KEY_FORMAT.into());
-    }
-    let groups: Vec<_> = key[4..].split('-').collect();
-    if groups.len() != 8
-        || groups.iter().any(|group| {
-            group.len() != 5
-                || !group
-                    .bytes()
-                    .all(|byte| byte.is_ascii_digit() || (b'A'..=b'F').contains(&byte))
-        })
-    {
-        return Err(KEY_FORMAT.into());
-    }
-    let encoded = Zeroizing::new(groups.concat());
-    let mut secret = Zeroizing::new([0_u8; 20]);
-    for (index, byte) in secret.iter_mut().enumerate() {
-        *byte =
-            u8::from_str_radix(&encoded[2 * index..2 * index + 2], 16).map_err(|_| KEY_FORMAT)?;
-    }
-    let mut stretched = Zeroizing::new([0_u8; 32]);
-    pbkdf2::pbkdf2_hmac::<Sha256>(password.as_bytes(), &salt, 600_000, stretched.as_mut());
-    let mut output = Zeroizing::new([0_u8; 32]);
-    Hkdf::<Sha256>::new(Some(secret.as_ref()), stretched.as_ref())
-        .expand(b"life-security-v2/auth/v1", output.as_mut())
-        .map_err(|_| PROFILE_MISMATCH)?;
-    Ok(output)
-}
-
 async fn request(
     path: &str,
     body: Option<Value>,
@@ -259,6 +218,7 @@ async fn accept(grant: Value) -> Result<ActiveSession, String> {
 }
 
 pub async fn sign_in(password: String, key: String, code: String) -> Result<(), String> {
+    lock_vault();
     let password = Zeroizing::new(password);
     let key = Zeroizing::new(key);
     if !token(&code) {
@@ -276,7 +236,7 @@ pub async fn sign_in(password: String, key: String, code: String) -> Result<(), 
     }
     let salt = status["salt"].as_str().ok_or(PROFILE_MISMATCH)?.to_owned();
     let (authentication, message) = tokio::task::spawn_blocking(move || {
-        let authentication = derive(&password, &key, &salt)?;
+        let authentication = vault::derive(&password, &key, &salt, Purpose::Authentication)?;
         let message = start(authentication.as_ref())
             .map_err(|_| "Life баталгаажуулалтыг эхлүүлж чадсангүй.")?;
         Ok::<_, String>((authentication, message))
@@ -332,10 +292,19 @@ pub async fn authorize(
         return Err(CONFIGURATION.into());
     }
     let mut current = session().lock().await;
-    if let Some(active) = current.as_ref() {
-        if active.until > Instant::now() + Duration::from_secs(10) {
-            return Ok(request.bearer_auth(active.access.as_str()));
-        }
+    let active = active_session(&mut current).await?;
+    Ok(request.bearer_auth(active.access.as_str()))
+}
+
+async fn active_session(current: &mut Option<ActiveSession>) -> Result<&ActiveSession, String> {
+    if current
+        .as_ref()
+        .is_some_and(|active| active.until > Instant::now() + Duration::from_secs(10))
+    {
+        return current.as_ref().ok_or_else(|| INVALID_SESSION.into());
+    }
+    if vault_unlocked() {
+        lock_vault();
     }
     let name = credential()?;
     let refresh = Zeroizing::new(
@@ -360,12 +329,11 @@ pub async fn authorize(
         }
     };
     let next = accept(grant).await?;
-    let authorized = request.bearer_auth(next.access.as_str());
-    *current = Some(next);
-    Ok(authorized)
+    Ok(current.insert(next))
 }
 
 pub async fn sign_out() -> Result<(), String> {
+    lock_vault();
     let mut current = session().lock().await;
     let name = credential()?;
     let body =
@@ -386,4 +354,52 @@ pub async fn access_expired() -> bool {
             .await
             .as_ref()
             .is_some_and(|entry| entry.until <= Instant::now())
+}
+
+fn vault_slot() -> std::sync::MutexGuard<'static, vault::Slot> {
+    static SLOT: OnceLock<std::sync::Mutex<vault::Slot>> = OnceLock::new();
+    SLOT.get_or_init(Default::default).lock().unwrap()
+}
+
+pub fn lock_vault() {
+    vault_slot().lock();
+}
+
+pub fn vault_unlocked() -> bool {
+    vault_slot().unlocked(Instant::now())
+}
+
+pub async fn unlock_vault(
+    window: &tauri::WebviewWindow,
+    password: String,
+    secret_key: String,
+    recovery: String,
+) -> Result<(), String> {
+    let password = Zeroizing::new(password);
+    let secret = Zeroizing::new(secret_key);
+    let recovery = Zeroizing::new(recovery);
+    if !isolated() || !enabled() {
+        return Err(CONFIGURATION.into());
+    }
+    let ticket = vault_slot().lock();
+    let mut current = session().lock().await;
+    let active = active_session(&mut current).await?;
+    if !window.is_focused().unwrap_or(false) {
+        return Err(vault::LOCKED.into());
+    }
+    let response = request("vault", None, Some(&active.access))
+        .await
+        .map_err(|error| error.message("vault"))?;
+    let key =
+        tokio::task::spawn_blocking(move || vault::open(&response, &password, &secret, &recovery))
+            .await
+            .map_err(|_| vault::LOCKED)??;
+    let until = active.until.min(Instant::now() + Duration::from_secs(300));
+    vault_slot().install(ticket, until, key)?;
+    tokio::spawn(async move {
+        tokio::time::sleep_until(until.into()).await;
+        // A newer unlock may have a later deadline.
+        vault_unlocked();
+    });
+    Ok(())
 }

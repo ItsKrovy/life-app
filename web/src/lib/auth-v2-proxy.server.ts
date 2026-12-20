@@ -1,11 +1,11 @@
 import { authPilotEnabled, readAuthCookie, V2_ACCESS_COOKIE, V2_REFRESH_COOKIE } from "./auth-v2.server";
 import { SESSION_COOKIE } from "./auth";
 
-const getActions = new Set(["status", "me", "owners", "devices", "machines"]);
+const getActions = new Set(["status", "me", "owners", "devices", "machines", "vault"]);
 const postActions = new Set([
   "register/start", "register/finish", "login/start", "login/finish", "session/refresh", "session/logout",
   "credential/start", "credential/finish", "owner/pair", "owner/revoke", "device/approve", "device/revoke",
-  "machine/issue", "machine/revoke",
+  "machine/issue", "machine/revoke", "vault/create",
 ]);
 const assetTypes = new Map([
   ["portal", "text/html; charset=utf-8"],

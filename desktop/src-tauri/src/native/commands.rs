@@ -42,7 +42,37 @@ pub fn get_state(
         shortcut: state.shortcuts.lock().unwrap().view(),
         remote: state.remote.lock().unwrap().view(),
         security_v2: security::enabled(),
+        vault_unlocked: (security::isolated()
+            && security::enabled()
+            && inner.preferences.connected)
+            .then(security::vault_unlocked),
     })
+}
+
+#[tauri::command]
+pub async fn unlock_vault(
+    window: WebviewWindow,
+    state: State<'_, Arc<Shared>>,
+    password: String,
+    secret_key: String,
+    recovery: String,
+) -> Result<(), String> {
+    windows::require_settings(&window)?;
+    let _guard = state
+        .config_lock
+        .try_lock()
+        .map_err(|_| crate::vault::LOCKED)?;
+    if !state.inner.lock().unwrap().preferences.connected {
+        return Err("Эхлээд төхөөрөмжөө холбоно уу.".into());
+    }
+    security::unlock_vault(&window, password, secret_key, recovery).await
+}
+
+#[tauri::command]
+pub fn lock_vault(window: WebviewWindow) -> Result<(), String> {
+    windows::require_settings(&window)?;
+    security::lock_vault();
+    Ok(())
 }
 
 #[tauri::command]

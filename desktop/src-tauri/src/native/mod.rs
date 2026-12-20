@@ -89,6 +89,7 @@ pub struct View {
     pub shortcut: shortcuts::ShortcutView,
     pub remote: remote::RemoteView,
     pub security_v2: bool,
+    pub vault_unlocked: Option<bool>,
 }
 
 pub fn notify(app: &tauri::AppHandle, shared: &Shared, alert: Alert) {
@@ -130,6 +131,8 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             commands::get_state,
+            commands::unlock_vault,
+            commands::lock_vault,
             commands::save_settings,
             commands::disconnect,
             commands::open_life,
@@ -259,6 +262,16 @@ pub fn run() {
             _ => (),
         })
         .on_window_event(|window, event| {
+            if window.label() == "settings"
+                && matches!(
+                    event,
+                    tauri::WindowEvent::Focused(false)
+                        | tauri::WindowEvent::CloseRequested { .. }
+                        | tauri::WindowEvent::Destroyed
+                )
+            {
+                security::lock_vault();
+            }
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
                 let _ = window.hide();

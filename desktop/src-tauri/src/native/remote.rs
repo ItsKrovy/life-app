@@ -95,6 +95,9 @@ async fn request(config: &WorkerConfig, token: &str, body: Value) -> Result<Valu
         .await
         .map_err(|_| "Алсын хяналт ашиглагдахгүй байна. Дахин туршихын тулд сэргээх.")?;
     let status = response.status();
+    if matches!(status.as_u16(), 401 | 403) {
+        super::security::lock_vault();
+    }
     let value: Value = response
         .json()
         .await

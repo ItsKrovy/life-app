@@ -1,0 +1,40 @@
+<Window x:Class="desktop_v2.VaultWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Түлхүүрийн сан" Width="510" Height="500" MinWidth="370" MinHeight="320"
+        Background="{DynamicResource CanvasBrush}" Foreground="{DynamicResource TextBrush}"
+        FontFamily="{StaticResource WorkspaceFont}" WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="24">
+            <TextBlock Text="Түлхүүрийн сан" Style="{StaticResource WorkspaceTitle}"/>
+            <TextBlock Text="Туршилтын орчин · Санг анх үүсгэх, нууц үгээ солих эсвэл бүртгэлээ сэргээхдээ Life Issuer порталыг ашиглана уу."
+                       Style="{StaticResource WorkspaceMetadata}" TextWrapping="Wrap" Margin="0,6,0,15"/>
+            <Border Style="{StaticResource WorkspaceCard}">
+                <StackPanel>
+                    <TextBlock x:Name="Status" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+                    <StackPanel x:Name="Inputs" Margin="0,12,0,0">
+                        <CheckBox x:Name="Recover" Content="Сангийн сэргээх түлхүүр ашиглах" Click="ChangeMode"/>
+                        <StackPanel x:Name="Credentials">
+                            <Label Content="_Нууц үг" Target="{Binding ElementName=Password}"/>
+                            <PasswordBox x:Name="Password" MaxLength="1024" Padding="8"/>
+                            <Label Content="_Secret Key" Target="{Binding ElementName=Secret}"/>
+                            <PasswordBox x:Name="Secret" MaxLength="51" Padding="8"/>
+                        </StackPanel>
+                        <StackPanel x:Name="RecoveryFields" Visibility="Collapsed">
+                            <Label Content="_Сангийн сэргээх түлхүүр (LV1-…)" Target="{Binding ElementName=Recovery}"/>
+                            <PasswordBox x:Name="Recovery" MaxLength="47" Padding="8"/>
+                        </StackPanel>
+                        <Button Style="{StaticResource WorkspacePrimary}" Click="Unlock" IsDefault="True" Content="Нээх"
+                                HorizontalAlignment="Left" Margin="0,16,0,0"/>
+                    </StackPanel>
+                    <Button x:Name="LockButton" Style="{StaticResource WorkspacePrimary}" Click="LockClick" Content="Түгжих"
+                            Visibility="Collapsed" HorizontalAlignment="Left" Margin="0,16,0,0"/>
+                </StackPanel>
+            </Border>
+            <WrapPanel Margin="0,14,0,0">
+                <Button Style="{StaticResource WorkspaceButton}" Click="Portal" Content="Life Issuer нээх" Margin="0,0,8,0"/>
+                <Button Style="{StaticResource WorkspaceButton}" IsCancel="True" Content="Хаах"/>
+            </WrapPanel>
+        </StackPanel>
+    </ScrollViewer>
+</Window>

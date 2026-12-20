@@ -1,3 +1,4 @@
+import { publicVault, rewrap, validInitialVault, type VaultRecord, type VaultChange } from "./vault.ts";
 import { createCipheriv, createDecipheriv, createHash, createPublicKey, randomBytes, randomUUID, timingSafeEqual, verify } from "node:crypto";
 import { ready, server } from "@serenity-kit/opaque";
 import type { Sql, TransactionSql } from "postgres";
@@ -19,6 +20,7 @@ export class AuthError extends Error {
 }
 
 type Account = {
+  vault?: VaultRecord | null;
   salt: string;
   opaque_record: string | null;
   bootstrap_digest: Buffer | null;
@@ -77,9 +79,10 @@ export class AuthAuthority {
   private readonly production: boolean;
   private readonly identity: typeof productionIdentity;
   readonly environment: string;
+  readonly vaultEnabled: boolean;
 
   constructor(sql: Sql, setup: string, stateKey: Buffer, google?: { audience: string; proof: GoogleOwnerProof },
-    profile: "staging" | "production" = "staging") {
+    profile: "staging" | "production" = "staging", vaultPilot = false) {
     if (stateKey.length !== 32) throw new Error("Invalid authentication state key");
     this.sql = sql;
     this.setup = setup;
@@ -87,6 +90,7 @@ export class AuthAuthority {
     this.google = google?.proof;
     this.audience = google?.audience;
     this.production = profile === "production";
+    this.vaultEnabled = this.production && vaultPilot;
     this.identity = this.production ? productionIdentity : stagingIdentity;
     this.environment = this.production ? productionMarker : stagingMarker;
   }
@@ -94,7 +98,7 @@ export class AuthAuthority {
   async status() {
     const account = await this.account();
     return { environment: this.environment, profile: kdfProfile, salt: account.salt, registered: Boolean(account.opaque_record),
-      googleClientId: this.audience ?? null };
+      ...(this.vaultEnabled && { vaultEnabled: true }), googleClientId: this.audience ?? null };
   }
 
   private async account() {
@@ -171,6 +175,27 @@ export class AuthAuthority {
     if (!result) throw denied();
   }
 
+  async readVault(platform: Platform, access: string) {
+    if (!this.vaultEnabled) throw new AuthError(404, "not_found");
+    // Check access after the read so a revoked session cannot see a newer wrapper.
+    const account = await this.account();
+    await this.access(platform, access);
+    return { salt: account.salt, vault: publicVault(account.vault) };
+  }
+
+  async createVault(access: string, challenge: string, proof: string, vault: VaultRecord) {
+    if (!this.vaultEnabled) throw new AuthError(404, "not_found");
+    if (!validInitialVault(vault)) throw new AuthError(400, "invalid_vault");
+    const epoch = await this.verifyLogin("web", challenge, proof);
+    await this.sql.begin(async tx => {
+      const [current] = await tx<Account[]>`select * from life_auth.account where singleton for update`;
+      if (current?.credential_epoch !== epoch) throw denied();
+      await this.recent(access, tx);
+      if (current.vault) throw new AuthError(409, "vault_exists");
+      await tx`update life_auth.account set vault = ${tx.json(vault)} where singleton`;
+    });
+  }
+
   async replacementStart(request: string, authorization: { recovery: string } |
     { access: string; challenge: string; proof: string }) {
     if (!this.production) throw new AuthError(404, "not_found");
@@ -200,12 +225,12 @@ export class AuthAuthority {
       throw denied();
     }
     const challenge = await this.challenge("replace:web", JSON.stringify({
-      epoch: account.credential_epoch, approval, recoveryDigest,
+      epoch: account.credential_epoch, approval, recoveryDigest, vaultRevision: account.vault?.revision ?? 0,
     }), 180);
-    return { challenge, response };
+    return { challenge, response, ...(this.vaultEnabled && { vault: publicVault(account.vault) }) };
   }
 
-  async replacementFinish(id: string, record: string, nextRecovery?: string) {
+  async replacementFinish(id: string, record: string, nextRecovery?: string, change?: VaultChange) {
     if (!this.production) throw new AuthError(404, "not_found");
     fixedSize(record, 192);
     const pending = JSON.parse(await this.consume(id, "replace:web"));
@@ -222,6 +247,13 @@ export class AuthAuthority {
       if (current?.credential_epoch !== pending.epoch) throw denied();
       if (pending.approval) await this.approvingSession(tx, pending.approval);
       if (pending.recoveryDigest && !matchingDigest(current.recovery_digest, Buffer.from(pending.recoveryDigest, "hex"))) throw denied();
+      if ((current.vault?.revision ?? 0) !== (pending.vaultRevision ?? 0)) throw denied();
+      if (current.vault) {
+        if (!this.vaultEnabled || !change) throw new AuthError(409, "vault_rewrap_required");
+        const next = rewrap(current.vault, change);
+        if (!next) throw denied();
+        await tx`update life_auth.account set vault = ${tx.json(next)} where singleton`;
+      } else if (change) throw new AuthError(400, "invalid_vault");
       await tx`update life_auth.account set opaque_record = ${record}, credential_epoch = credential_epoch + 1,
         recovery_digest = coalesce(${newDigest ?? null}, recovery_digest) where singleton`;
       await tx`delete from life_auth.device`;

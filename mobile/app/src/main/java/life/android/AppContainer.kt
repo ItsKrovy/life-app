@@ -40,7 +40,7 @@ class AppContainer(context: Context) {
     private val securityScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var expires: Job? = null
     private var sessionCheck: Job? = null
-    internal val security by lazy { SecuritySession(app, ::applySecuritySession, ::endEnrollment) }
+    internal val security by lazy { SecuritySession(app, ::applySecuritySession, ::endEnrollment, securityScope) }
     internal val smsOutbox = SmsOutbox(app)
     val prefs = PrefsStore(app)
     val cache = SnapshotCache(app)

@@ -25,6 +25,7 @@ TestLoans();
 TestFasting();
 TestRealtimePayload();
 TestIssuerDevices();
+await VaultFixtures.Run();
 foreach (var path in new[] { "me", "device/resume/start", "device/resume/finish" })
     Check(!new desktop_v2.Windows.AuthorityRejected(path, "authentication_failed").RejectsRenewal,
         $"A rejected {path} must preserve the saved Windows renewal credential.");

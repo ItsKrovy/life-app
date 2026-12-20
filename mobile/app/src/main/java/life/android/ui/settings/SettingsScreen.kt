@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import life.android.BuildConfig
+import life.android.security.VaultSettings
 import life.android.data.LifeState
 import life.android.data.DEFAULT_BASE_URL
 import life.android.data.LOCAL_EMULATOR_URL
@@ -72,6 +73,7 @@ fun SettingsScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Text("Тохиргоо", color = colors.text, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        if (BuildConfig.SECURITY_V2_VAULT_PILOT) VaultSettings(vm.security)
         LifeCard {
             Eyebrow("Шуурхай команд ба мэдэгдэл")
             OutlinedButton(onClick = { vm.openTab("quick-commands") }) { Text("Шуурхай команд") }

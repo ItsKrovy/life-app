@@ -26,6 +26,25 @@
       <div class="actions"><button id="refresh" type="button">Одоо сэргээх</button><button id="test-notification" type="button">Туршилтын мэдэгдэл</button></div>
     </section>
 
+    <section class="card" aria-labelledby="vault-heading" id="vault" hidden>
+      <div class="section-heading">
+        <h2 id="vault-heading">Түлхүүрийн сан</h2>
+        <span id="vault-status" class="badge" role="status"></span>
+      </div>
+      <p class="muted small">Туршилтын сангаа Life Issuer порталд үүсгэнэ. Өөр цонх руу шилжихэд эсвэл 5 минутын дараа сан түгжигдэнэ.</p>
+      <form id="vault-form" autocomplete="off">
+        <label><input id="vault-recover" type="checkbox"> Сангийн сэргээх түлхүүр ашиглах</label>
+        <div id="vault-account">
+          <label class="field">Нууц үг<input id="vault-password" type="password" maxlength="1024" required></label>
+          <label class="field">Secret Key<input id="vault-secret" type="password" maxlength="51" required></label>
+        </div>
+        <label class="field" id="vault-recovery-field" hidden>Сэргээх түлхүүр (LV1-)<input id="vault-recovery" type="password" maxlength="47" disabled required></label>
+        <button type="submit" class="primary" id="vault-unlock">Нээх</button>
+      </form>
+      <button type="button" id="vault-lock" hidden>Түгжих</button>
+      <p id="vault-error" role="alert" class="error"></p>
+    </section>
+
     <section class="card" aria-labelledby="shortcut-heading">
       <h2 id="shortcut-heading">Life товч замыг нээх</h2>
       <p class="small muted">Тэй дээр ажиллаж байх үед ямар ч аппликейшнээс Life-г нээх эсвэл төвлөрүүлэх. Энэ товч замыг энэ PC дээр хадгалдаг.</p>

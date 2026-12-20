@@ -58,6 +58,7 @@ class LifeViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
     val state = container.repository.state
+    internal val security get() = container.security
     val toast = container.repository.toast
     val refreshing = container.repository.refreshing
     val notifier = container.notifier
