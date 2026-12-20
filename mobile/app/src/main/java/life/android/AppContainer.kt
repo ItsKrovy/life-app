@@ -87,7 +87,7 @@ class AppContainer(context: Context) {
         },
     )
 
-    private suspend fun refreshShadow() {
+    internal suspend fun refreshShadow() {
         if (!BuildConfig.SECURITY_V2_VAULT_ENABLED || !security.vaultUnlocked.value) return
         try { security.verifyShadow(refreshOnly = true) }
         catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }

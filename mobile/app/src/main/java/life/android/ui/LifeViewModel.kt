@@ -176,6 +176,10 @@ class LifeViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun refresh() {
+        if (BuildConfig.SECURITY_V2_ENCRYPTED_ONLY) {
+            if (!security.loadingDashboard.value) viewModelScope.launch { container.refreshShadow() }
+            return
+        }
         container.repository.refresh()
         verifySms()
     }

@@ -90,6 +90,29 @@ class VaultAccessTest {
     }
 
     @Test
+    fun encryptedDashboardIsAvailableOnlyForTheOpeningSession() = runTest {
+        if (!BuildConfig.SECURITY_V2_ENCRYPTED_ONLY) return@runTest
+        val payload = checkNotNull(javaClass.getResourceAsStream("/dashboard.json")).bufferedReader().use { it.readText() }
+        val snapshot = life.android.security.decodeDashboard(payload)
+        assertTrue(snapshot.spend.todayTotal == 12.25 && snapshot.spend.transactions.single().note.contains("тест"))
+        assertTrue(snapshot.savings != null && snapshot.bills != null)
+        val vault = VaultAccess(this) { testScheduler.currentTime }
+        val ticket = vault.begin()
+        vault.finish(ticket, 10_000, bytes(), UUID.randomUUID().toString())
+        vault.present(ticket, snapshot)
+        assertTrue(vault.dashboard.value is life.android.data.LifeState.Ready)
+        vault.loadFailed(ticket, "offline")
+        assertTrue((vault.dashboard.value as life.android.data.LifeState.Ready).snapshot === snapshot)
+        advanceTimeBy(10_000)
+        runCurrent()
+        assertTrue(vault.dashboard.value == life.android.data.LifeState.Booting)
+        vault.finish(vault.begin(), 20_000, bytes(), UUID.randomUUID().toString())
+        assertTrue(runCatching { vault.present(ticket, snapshot) }.isFailure)
+        assertTrue(vault.dashboard.value == life.android.data.LifeState.Booting)
+        vault.lock()
+    }
+
+    @Test
     fun lockInvalidatesInFlightDerivationAndRejectsExpiredSessions() = runTest {
         val vault = VaultAccess(this) { testScheduler.currentTime }
         val stale = vault.begin()

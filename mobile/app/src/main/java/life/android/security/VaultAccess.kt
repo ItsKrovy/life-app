@@ -1,5 +1,8 @@
 package life.android.security
 
+import life.android.data.LifeState
+import life.android.data.LiveStatus
+import life.android.data.MobileSnapshot
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
@@ -59,6 +62,22 @@ internal fun WrappedVault.unwrap(input: VaultInput, salt: String): ByteArray {
 internal class VaultAccess(private val scope: CoroutineScope, private val now: () -> Long) {
     private val unlocked = MutableStateFlow(false)
     val isUnlocked = unlocked.asStateFlow()
+    private val display = MutableStateFlow<LifeState>(LifeState.Booting)
+    val dashboard = display.asStateFlow()
+
+    @Synchronized
+    fun present(ticket: Long, snapshot: MobileSnapshot) {
+        checkTicket(ticket)
+        display.value = LifeState.Ready(snapshot, fromCache = false, live = LiveStatus.Manual)
+    }
+
+    @Synchronized
+    fun loadFailed(ticket: Long, message: String) {
+        if (generation != ticket || key == null) return
+        display.value = (display.value as? LifeState.Ready)?.copy(lastError = message, live = LiveStatus.Offline)
+            ?: LifeState.Failed(message, cached = null, unauthorized = false, serverDown = false)
+    }
+
     private var key: ByteArray? = null
     private var account: String? = null
     private var deadline = 0L
@@ -73,6 +92,7 @@ internal class VaultAccess(private val scope: CoroutineScope, private val now: (
         key?.fill(0)
         key = null
         account = null
+        display.value = LifeState.Booting
         unlocked.value = false
     }
 

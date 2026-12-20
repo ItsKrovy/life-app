@@ -142,6 +142,10 @@ internal class SecuritySession(
     private var renewGoogle = false
     private val vault = VaultAccess(scope, SystemClock::elapsedRealtime)
     val vaultUnlocked = vault.isUnlocked
+    val dashboard = vault.dashboard
+    private val projection by lazy { PrivateSnapshot(context) }
+    private val loading = MutableStateFlow(false)
+    val loadingDashboard = loading.asStateFlow()
 
     fun lockVault() = vault.lock()
 
@@ -153,11 +157,21 @@ internal class SecuritySession(
     }
 
     suspend fun verifyShadow(refreshOnly: Boolean = false): String = operations.withLock {
-        val active = checkNotNull(current)
-        check(BuildConfig.SECURITY_V2_VAULT_ENABLED && mutable.value is SecurityState.Active &&
-            active.expiresAt > SystemClock.elapsedRealtime())
-        val revision = withContext(Dispatchers.IO) { ShadowSync(context, vault, active.access).run(refreshOnly) }
-        "Шифрлэсэн хуулбарыг тайлж шалгалаа. Хувилбар $revision."
+        val ticket = vault.capture().second
+        val encrypted = BuildConfig.SECURITY_V2_ENCRYPTED_ONLY
+        if (encrypted) loading.value = true
+        try {
+            val active = checkNotNull(current)
+            check(BuildConfig.SECURITY_V2_VAULT_ENABLED && mutable.value is SecurityState.Active &&
+                active.expiresAt > SystemClock.elapsedRealtime())
+            val revision = withContext(Dispatchers.IO) {
+                ShadowSync(context, vault, active.access).run(refreshOnly, if (encrypted) projection else null)
+            }
+            "Шифрлэсэн хуулбарыг тайлж шалгалаа. Хувилбар $revision."
+        } catch (error: Exception) {
+            if (encrypted) vault.loadFailed(ticket, "Бүртгэлийг ачаалж чадсангүй. Холболтоо шалгаад дахин оролдоно уу.")
+            throw error
+        } finally { loading.value = false }
     }
 
     suspend fun unlockVault(input: VaultInput): String? {

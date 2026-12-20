@@ -19,6 +19,7 @@ internal sealed class SecuritySession : IDisposable
     private readonly string credential;
     private readonly string keyName;
     private readonly SemaphoreSlim gate = new(1);
+    private readonly SemaphoreSlim shadowGate = new(1);
     private string? access;
     private long checkedAt;
     private TimeSpan validity;
@@ -91,8 +92,20 @@ internal sealed class SecuritySession : IDisposable
     }
 
     internal sealed record ShadowResult(int Revision, bool IsPrivate, bool HasPending, ShadowSpend.View? Spend,
-        int Count, long? Latest, bool Importing);
-    internal async Task<ShadowResult> VerifyShadow(CancellationToken token, bool refreshOnly, ShadowSpend.Edit? edit = null)
+        int Count, long? Latest, bool Importing, Snapshot? Dashboard);
+    internal async Task<ShadowResult> VerifyShadow(CancellationToken token, bool refreshOnly, ShadowSpend.Edit? edit = null, bool dashboardOnly = false)
+    {
+        var ticket = Vault.Capture().Ticket;
+        await shadowGate.WaitAsync(token);
+        try
+        {
+            Vault.Check(ticket);
+            return await ReadShadow(token, refreshOnly, edit, dashboardOnly);
+        }
+        finally { shadowGate.Release(); }
+    }
+
+    private async Task<ShadowResult> ReadShadow(CancellationToken token, bool refreshOnly, ShadowSpend.Edit? edit, bool dashboardOnly)
     {
         if (!SupportsVault || (IsolatedPilot && hub.AbsoluteUri != "https://localhost:8791/") || !Vault.Unlocked ||
             access is not { } bearer || AccessExpired) throw new InvalidOperationException();
@@ -106,8 +119,8 @@ internal sealed class SecuritySession : IDisposable
         var sync = new ShadowSync(Vault, http, bearer, directory, EncryptedOnly);
         var revision = await sync.Run(token, refreshOnly, edit);
         // A separate inbox outage must not make a verified purchase look unsaved.
-        var (count, latest) = edit is null ? await sync.ReadReceipts(token) : (0, (long?)null);
-        return new(revision, sync.IsPrivate, sync.HasPending, sync.Spend, count, latest, sync.Importing);
+        var (count, latest) = edit is null && !dashboardOnly ? await sync.ReadReceipts(token) : (0, (long?)null);
+        return new(revision, sync.IsPrivate, sync.HasPending, sync.Spend, count, latest, sync.Importing, sync.Dashboard);
     }
 
     internal Uri Portal => new(hub, "/api/security-v2/portal#add-windows");

@@ -91,8 +91,10 @@ public partial class App : Application
             window.ShowShutdownCountdown();
         };
         viewModel.StatusChanged += UpdateTray;
+        Deactivated += (_, _) => viewModel?.LockDashboard();
         activationWait = ThreadPool.RegisterWaitForSingleObject(activation,
             (_, _) => Dispatcher.InvokeAsync(() => Open()), null, Timeout.Infinite, executeOnlyOnce: false);
+        SystemEvents.SessionSwitch += SessionChanged;
         SystemEvents.PowerModeChanged += PowerModeChanged;
         NetworkChange.NetworkAvailabilityChanged += NetworkAvailabilityChanged;
         SystemEvents.UserPreferenceChanged += UserPreferenceChanged;
@@ -172,6 +174,9 @@ public partial class App : Application
             RequestExit(restartToUpdate: true);
     }
 
+    private void SessionChanged(object sender, SessionSwitchEventArgs e) =>
+        Dispatcher.InvokeAsync(() => viewModel?.LockDashboard());
+
     private void PowerModeChanged(object sender, PowerModeChangedEventArgs e) => Dispatcher.InvokeAsync(() =>
     {
         if (e.Mode == PowerModes.Suspend)
@@ -222,6 +227,7 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         quitting = true;
+        SystemEvents.SessionSwitch -= SessionChanged;
         SystemEvents.PowerModeChanged -= PowerModeChanged;
         NetworkChange.NetworkAvailabilityChanged -= NetworkAvailabilityChanged;
         SystemEvents.UserPreferenceChanged -= UserPreferenceChanged;

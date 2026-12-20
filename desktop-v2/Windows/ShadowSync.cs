@@ -122,6 +122,7 @@ internal sealed class ShadowSync(VaultAccess vault, HttpClient http, string bear
         return (seen.Count, latest?.BalanceMinor);
     }
 
+    internal Life.Core.Snapshot? Dashboard { get; private set; }
     internal ShadowSpend.View? Spend { get; private set; }
     internal bool IsPrivate { get; private set; }
     internal bool HasPending { get; private set; }
@@ -164,11 +165,17 @@ internal sealed class ShadowSync(VaultAccess vault, HttpClient http, string bear
             vault.Check(ticket);
             HasPending = File.Exists(pending);
             IsPrivate = head?.IsPrivate() == true;
+            Dashboard = null;
             Spend = null;
             if (head is null) return 0;
             if (encryptedOnly && !head.IsPrivate()) throw new InvalidDataException();
             var bytes = vault.Open(ticket, head);
-            try { Spend = ShadowSpend.Describe(bytes); }
+            try
+            {
+                Spend = ShadowSpend.Describe(bytes);
+                if (encryptedOnly && IsPrivate && !Importing && Spend is not null)
+                    Dashboard = PrivateSnapshot.Project(bytes, DateTimeOffset.UtcNow);
+            }
             finally { CryptographicOperations.ZeroMemory(bytes); }
             vault.Check(ticket);
             return head.Revision;

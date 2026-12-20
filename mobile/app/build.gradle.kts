@@ -130,6 +130,12 @@ android {
     sourceSets["main"].kotlin.directories.add("../../security-v2/kotlin/src/main/kotlin")
     sourceSets["main"].kotlin.directories.add("../../security-v2/android-common/src/main/kotlin")
     sourceSets["test"].resources.srcDir("../../security-v2/interop/fixtures")
+    if (encryptedOnly) {
+        val projection = rootProject.file("../shared/generated/private-snapshot.js")
+        require(projection.isFile) { "Run npm ci --prefix shared and npm run build --prefix shared first." }
+        sourceSets["main"].assets.directories.add(projection.parentFile.absolutePath)
+        sourceSets["test"].resources.directories.add(rootProject.file("../shared/generated-fixtures").absolutePath)
+    }
     if (securityV2) sourceSets["main"].jniLibs.directories.add(layout.buildDirectory.dir("security-v2-jni").get().asFile.absolutePath)
     testOptions {
         unitTests.isIncludeAndroidResources = false

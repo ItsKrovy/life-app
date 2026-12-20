@@ -1,6 +1,9 @@
 package life.android.ui
 
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import life.android.security.VaultSettings
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -83,9 +86,7 @@ fun LifeRoot(vm: LifeViewModel) {
     LifeTheme(darkTheme = dark) {
         val state by vm.state.collectAsStateWithLifecycle()
         if (life.android.BuildConfig.SECURITY_V2_ENCRYPTED_ONLY) {
-            androidx.compose.material3.Surface(Modifier.fillMaxSize().safeDrawingPadding()) {
-                SettingsScreen(vm, state, dark)
-            }
+            PrivateWorkspace(vm, dark)
             return@LifeTheme
         }
         val toast by vm.toast.collectAsStateWithLifecycle()
@@ -176,6 +177,46 @@ fun LifeRoot(vm: LifeViewModel) {
 }
 
 @Composable
+private fun PrivateWorkspace(vm: LifeViewModel, dark: Boolean) {
+    val unlocked by vm.security.vaultUnlocked.collectAsStateWithLifecycle()
+    val dashboard by vm.security.dashboard.collectAsStateWithLifecycle()
+    val refreshing by vm.security.loadingDashboard.collectAsStateWithLifecycle()
+    val tab by vm.tab.collectAsStateWithLifecycle()
+    androidx.lifecycle.compose.LifecycleResumeEffect(vm.security) {
+        onPauseOrDispose { vm.security.lockVault() }
+    }
+    LaunchedEffect(unlocked) { if (!unlocked) vm.openTab("home") }
+    val ready = dashboard as? LifeState.Ready
+    if (unlocked && ready != null) {
+        MainShell(vm, ready, ready.snapshot, ready.live, ready.lastError, false,
+            tab.takeIf { it in setOf("spend", "activity", "savings", "loans", "settings") } ?: "home",
+            refreshing, emptySet())
+    } else {
+        androidx.compose.material3.Surface(Modifier.fillMaxSize().safeDrawingPadding()) {
+            if (unlocked && dashboard !is LifeState.Failed) {
+                Splash("Тоймыг ачаалж байна…")
+            } else {
+                Column(
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+                ) {
+                    Image(painterResource(R.drawable.brand_photo), null, Modifier.size(76.dp).clip(RoundedCornerShape(18.dp)))
+                    Text("Миний хувийн орон зай", color = lifeColors.text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                    val failure = dashboard as? LifeState.Failed
+                    if (failure != null) {
+                        Muted(failure.message)
+                        Button(onClick = vm::refresh, enabled = !refreshing) { Text("Дахин оролдох") }
+                    }
+                    VaultSettings(vm.security, vm.prefs)
+                    androidx.compose.material3.TextButton(onClick = vm::clearSecret) { Text("Бүртгэлээс гарах") }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun MainShell(
     vm: LifeViewModel,
     state: LifeState,
@@ -223,7 +264,7 @@ private fun MainShell(
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            if (tab == "home") {
+            if (tab == "home" && !life.android.BuildConfig.SECURITY_V2_ENCRYPTED_ONLY) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) { PermissionWarnings(vm) }
             }
             Box(Modifier.fillMaxWidth().weight(1f)) {

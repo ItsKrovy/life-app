@@ -23,7 +23,7 @@ internal class ShadowSync(context: Context, private val vault: VaultAccess, priv
         .retryOnConnectionFailure(false).callTimeout(15, TimeUnit.SECONDS).build()
     private val paths = Json.decodeFromString<List<String>>(BuildConfig.SHADOW_PATHS)
 
-    suspend fun run(refreshOnly: Boolean = false): Int {
+    suspend fun run(refreshOnly: Boolean = false, dashboard: PrivateSnapshot? = null): Int {
         check(BuildConfig.SECURITY_V2_VAULT_ENABLED)
         val (account, ticket) = vault.capture()
         val cache = File(root, "shadow-v1-$account.snapshot")
@@ -97,6 +97,19 @@ internal class ShadowSync(context: Context, private val vault: VaultAccess, priv
             check(cursor.digest() == local.digest())
         }
         if (head != null && (!refreshOnly || !pending.exists())) files.write(cache, Json.encodeToString(head))
+        if (BuildConfig.SECURITY_V2_ENCRYPTED_ONLY && dashboard != null) {
+            if (head == null) {
+                vault.loadFailed(ticket, "Шифрлэсэн бүртгэл олдсонгүй. Web дээр шилжүүлгийн төлөвийг шалгана уу.")
+                return 0
+            }
+            check(head.isPrivate())
+            val bytes = vault.open(ticket, head)
+            try {
+                val snapshot = dashboard.project(bytes)
+                currentCoroutineContext().ensureActive()
+                vault.present(ticket, snapshot)
+            } finally { bytes.fill(0) }
+        }
         if (refreshOnly || head?.isPrivate() == true) return head?.revision ?: 0
         check(!BuildConfig.SECURITY_V2_ENCRYPTED_ONLY)
         val source = request("shadow-source")

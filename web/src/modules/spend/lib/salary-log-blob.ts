@@ -1,11 +1,10 @@
 import { coordinatorEnabled, readCoordinatedHead, RevisionConflict, type SaveContext } from "@/lib/coordinator-client";
 import { loadDocumentState, modifyDocument, type StoredDocument } from "@/lib/db/storage";
 import { canonical, matches, type Version } from "@/lib/storage-protocol";
-import { estimateSalary } from "@/modules/finance/lib/salary";
 import {
   emptySalaryLogs,
   SALARY_LOGS_PATH,
-  salaryLogTotals,
+  projectSalaryLogs,
   validateSalaryLogs,
   validateSalaryTransition,
   type SalaryLogs,
@@ -39,16 +38,7 @@ export async function salaryLogsSnapshot() {
   try {
     const { envelope } = await loadSalaryLogs();
     const entries = envelope?.data.entries ?? [];
-    return {
-      entries: entries.map((entry) => {
-        const { netUsd, netMnt } = estimateSalary(entry.grossUsd, entry.incomeRate);
-        return {
-          id: entry.id, month: entry.month, grossUsd: entry.grossUsd,
-          estimatedUsd: netUsd, estimatedMnt: netMnt, receivedMnt: entry.receipt?.amountMnt ?? null,
-        };
-      }),
-      totals: salaryLogTotals(entries),
-    };
+    return projectSalaryLogs(entries);
   } catch {
     // The finance snapshot is still usable during a salary log read outage.
     return null;

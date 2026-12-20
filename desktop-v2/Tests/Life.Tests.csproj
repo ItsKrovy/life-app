@@ -6,6 +6,10 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../Windows/PrivateSnapshot.cs" Link="PrivateSnapshot.cs" />
+    <PackageReference Include="Microsoft.ClearScript.V8" Version="7.5.1.1" />
+    <PackageReference Include="Microsoft.ClearScript.V8.Native.win-x64" Version="7.5.1.1" />
+    <EmbeddedResource Include="../../shared/generated/private-snapshot.js" LogicalName="private-snapshot.js" />
     <EmbeddedResource Include="../../security-v2/shadow-paths.json" LogicalName="shadow-paths.json" />
     <EmbeddedResource Include="../../security-v2/empty-spend.json" LogicalName="empty-spend.json" />
     <Compile Include="../ViewModels/IssuerDevice.cs" Link="IssuerDevice.cs" />

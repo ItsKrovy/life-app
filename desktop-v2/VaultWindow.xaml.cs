@@ -19,13 +19,23 @@ public partial class VaultWindow : Window
     private readonly DispatcherTimer refresh = new() { Interval = TimeSpan.FromMilliseconds(350) };
     private bool refreshQueued;
     private int revision;
+    internal Snapshot? Dashboard { get; private set; }
+    private bool openingHome;
+    private bool handedOff;
     private CancellationTokenSource? pending;
 
     internal VaultWindow(SecuritySession session)
     {
         this.session = session;
         InitializeComponent();
-        Lock();
+        if (SecuritySession.EncryptedOnly && session.Vault.Unlocked)
+        {
+            Inputs.Visibility = Visibility.Collapsed;
+            ShadowButton.Visibility = LockButton.Visibility = Visibility.Visible;
+            timer.Start();
+            QueueRefresh();
+        }
+        else Lock();
         timer.Tick += (_, _) => { if (!session.Vault.Unlocked) Lock(); };
         session.ShadowChanged += QueueRefresh;
         refresh.Tick += async (_, _) =>
@@ -34,7 +44,7 @@ public partial class VaultWindow : Window
             if (pending is not null) { refreshQueued = true; return; }
             if (session.Vault.Unlocked) await CheckShadow(true);
         };
-        Deactivated += (_, _) => Lock();
+        Deactivated += (_, _) => { if (!handedOff) Lock(); };
         SystemEvents.SessionSwitch += SessionChanged;
         SystemEvents.PowerModeChanged += PowerChanged;
         Closed += (_, _) =>
@@ -42,7 +52,9 @@ public partial class VaultWindow : Window
             session.ShadowChanged -= QueueRefresh;
             SystemEvents.SessionSwitch -= SessionChanged;
             SystemEvents.PowerModeChanged -= PowerChanged;
-            Lock();
+            timer.Stop();
+            refresh.Stop();
+            if (!handedOff) Lock();
         };
     }
 
@@ -88,6 +100,9 @@ public partial class VaultWindow : Window
         Status.Text = "Сан түгжээтэй байна.";
         Inputs.Visibility = Visibility.Visible;
         revision = 0;
+        Dashboard = null;
+        openingHome = false;
+        ShowHome.Visibility = Visibility.Collapsed;
         Amount.Clear();
         Note.Clear();
         Purchase.Visibility = ShadowButton.Visibility = LockButton.Visibility = Visibility.Collapsed;
@@ -97,6 +112,13 @@ public partial class VaultWindow : Window
     {
         refresh.Stop();
         refresh.Start();
+    }
+
+    private void ShowDashboard(object sender, RoutedEventArgs e)
+    {
+        if (pending is not null || !session.Vault.Unlocked || Dashboard is null) return;
+        handedOff = true;
+        DialogResult = true;
     }
 
     private async void VerifyShadow(object sender, RoutedEventArgs e) => await CheckShadow(false);
@@ -122,10 +144,12 @@ public partial class VaultWindow : Window
         Status.Text = "Шифрлэсэн бүртгэлийг шалгаж байна…";
         try
         {
-            var result = await session.VerifyShadow(attempt.Token, refreshOnly, edit);
+            var result = await session.VerifyShadow(attempt.Token, refreshOnly, edit, dashboardOnly: openingHome);
             if (!attempt.IsCancellationRequested && session.Vault.Unlocked)
             {
                 revision = result.Revision;
+                Dashboard = result.Dashboard;
+                ShowHome.Visibility = Dashboard is not null ? Visibility.Visible : Visibility.Collapsed;
                 Purchase.Visibility = result.Spend?.CanAdd == true && !result.HasPending && !result.Importing ? Visibility.Visible : Visibility.Collapsed;
                 if (edit is not null || result.HasPending) { Amount.Clear(); Note.Clear(); }
                 Status.Text = result.Importing
@@ -170,7 +194,12 @@ public partial class VaultWindow : Window
         {
             pending = null;
             Purchase.IsEnabled = ShadowButton.IsEnabled = true;
-            if (refreshQueued && session.Vault.Unlocked) QueueRefresh();
+            if (openingHome && Dashboard is not null && !attempt.IsCancellationRequested && session.Vault.Unlocked)
+            {
+                openingHome = false;
+                ShowDashboard(this, new RoutedEventArgs());
+            }
+            else if (refreshQueued && session.Vault.Unlocked) QueueRefresh();
             refreshQueued = false;
         }
     }
@@ -202,7 +231,8 @@ public partial class VaultWindow : Window
                 Status.Text = "Life Issuer порталын «Түлхүүрийн сан» хэсэгт эхлээд сангаа үүсгэнэ үү.";
                 return;
             }
-            Status.Text = "Сан нээлттэй. Өөр цонх руу шилжихэд эсвэл таван минутын дотор автоматаар түгжинэ.";
+            openingHome = SecuritySession.EncryptedOnly;
+            Status.Text = openingHome ? "Тоймыг ачаалж байна…" : "Сан нээлттэй. Өөр цонх руу шилжихэд эсвэл таван минутын дотор автоматаар түгжинэ.";
             Inputs.Visibility = Visibility.Collapsed;
             ShadowButton.Visibility = LockButton.Visibility = Visibility.Visible;
             timer.Start();

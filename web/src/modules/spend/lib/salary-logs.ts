@@ -104,3 +104,16 @@ export function salaryLogTotals(entries: SalaryLog[]) {
     estimatedMnt: priced > 0 && priced === entries.length ? estimatedMnt : null,
   };
 }
+
+export function projectSalaryLogs(entries: SalaryLog[]) {
+  return {
+    entries: entries.map((entry) => {
+      const { netUsd, netMnt } = estimateSalary(entry.grossUsd, entry.incomeRate);
+      return {
+        id: entry.id, month: entry.month, grossUsd: entry.grossUsd,
+        estimatedUsd: netUsd, estimatedMnt: netMnt, receivedMnt: entry.receipt?.amountMnt ?? null,
+      };
+    }),
+    totals: salaryLogTotals(entries),
+  };
+}

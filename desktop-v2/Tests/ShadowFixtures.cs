@@ -117,6 +117,8 @@ internal static class ShadowFixtures
                     blank.Spend is not { Count: 0, CanAdd: true } ||
                     await blank.Run(default, edit: new(1, 1.25m, "test")) != 2 || blank.Spend.Count != 1)
                     throw new Exception("A private ledger must start without a source import.");
+                if (blank.Dashboard?.Spend is not { TodayTotal: 1.25m, Transactions: [{ Amount: 1.25m, Note: "test" }] })
+                    throw new Exception("Private dashboard lost the verified expense.");
             }
             handler.Head = null;
             try { await sync.Run(default); throw new Exception("Rollback was accepted."); }

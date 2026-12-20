@@ -4,6 +4,8 @@ on:
   push:
     branches: [master]
     paths:
+      - 'shared/**'
+      - 'web/src/lib/private-snapshot.ts'
       - desktop-v2/**
       - web/src/modules/fasting/data/**
       - .github/workflows/desktop-v2-release.yml
@@ -83,6 +85,11 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: desktop-v2/release/package-lock.json
+      - name: Build and test the local workspace calculations
+        run: |
+          npm ci --prefix shared --ignore-scripts
+          npm run build --prefix shared
+          npm test --prefix shared
       - run: npm ci --prefix desktop-v2/release
       - run: npm test --prefix desktop-v2/release
       - name: Plan the next release

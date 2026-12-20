@@ -18,22 +18,22 @@ internal sealed record LoanRow(Loan Loan, DateOnly Today, string Currency)
 
 internal sealed partial class LifeViewModel
 {
-    public bool CanManageLoans => connection is not null && session?.Current?.Capabilities?.FinanceAllocation == 1;
+    public bool CanManageLoans => connection is not null && DisplaySnapshot?.Capabilities?.FinanceAllocation == 1;
     internal static DateOnly FinanceToday => DateOnly.FromDateTime(
         TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTimeOffset.UtcNow, LifeConnection.TimeZone).Date);
-    public LoanRow[] Loans => (session?.Current?.Spend?.Loans?.All ?? [])
+    public LoanRow[] Loans => (DisplaySnapshot?.Spend?.Loans?.All ?? [])
         .Where(loan => loan is not null)
-        .Select(loan => new LoanRow(loan, FinanceToday, session?.Current?.Currency ?? "MNT"))
+        .Select(loan => new LoanRow(loan, FinanceToday, DisplaySnapshot?.Currency ?? "MNT"))
         .OrderByDescending(row => row.IsOpen).ThenBy(row => row.Loan.DueDate).ToArray();
     public bool HasOpenLoans => Loans.Any(row => row.IsOpen);
     public string LoanHeadline => (Loans.FirstOrDefault(row => row.Loan.ReminderDue(row.Today))
         ?? Loans.FirstOrDefault(row => row.IsOpen)) is { } next
         ? $"{next.Title} · {next.Balance} · {next.Status}" : "Төлөх үлдэгдэлтэй зээл алга.";
-    public string TotalLoanBalance => session?.Current?.Spend?.Loans?.Overview is { } overview
+    public string TotalLoanBalance => DisplaySnapshot?.Spend?.Loans?.Overview is { } overview
         ? $"Зээлийн нийт үлдэгдэл {Money(overview.Outstanding)}" : "";
-    public string LoanBudget => session?.Current?.Spend?.Loans?.Overview?.RemainingAfterLoans is { } remaining
+    public string LoanBudget => DisplaySnapshot?.Spend?.Loans?.Overview?.RemainingAfterLoans is { } remaining
         ? $"Энэ мөчлөгийн зээлд нөөцөлсний дараа: {Money(remaining)}" : "";
-    public SpendingCard[] LoanMetrics => session?.Current?.Spend?.Loans?.Overview is { } overview
+    public SpendingCard[] LoanMetrics => DisplaySnapshot?.Spend?.Loans?.Overview is { } overview
         ? [new("Зээлийн үлдэгдэл", Money(overview.Outstanding)), new("Ойрын төлөлт", Money(overview.DueSoonAmount)),
            new("Нийт төлсөн", Money(overview.Paid))]
         : [];

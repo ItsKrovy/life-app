@@ -36,7 +36,7 @@ The shared contract, encrypted snapshots and pending copies, idempotent writes, 
 
 ## Phase 3 · Remove server dependencies on plaintext
 
-The encrypted application profile includes mandatory protected Android intake for enabled senders, an unlocked WPF balance view and expense entry, Web confirmation of local commands and encrypted summaries, and durable private invalidations. Web and WPF check the previously saved SMS prefix. Indexed nonce reservations cover workspace and SMS writes in the dedicated store.
+The encrypted application profile includes mandatory protected Android intake for enabled senders, local dashboard views on WPF and Android, WPF balance review and expense entry, Web confirmation of local commands and encrypted summaries, and durable private invalidations. Web and WPF check the previously saved SMS prefix. Indexed nonce reservations cover workspace and SMS writes in the dedicated store.
 
 - [x] Start a ledger on an unlocked client with no readable financial seed. Verify encrypted writes, clean browser recovery and refusal of ordinary writes in the sealed pilot.
 - [x] Rehearse encrypted expense entry and lost replies on Web and in WPF fixtures. Compute and save reconciled transactions, a daily balance, lifetime totals and the last completed week in Web.
