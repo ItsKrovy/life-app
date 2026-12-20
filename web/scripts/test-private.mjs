@@ -3,6 +3,7 @@ import { chromium } from "@playwright/test";
 import { server as opaque, ready } from "@serenity-kit/opaque";
 import { startRegistration } from "../../security-v2/pake-client.ts";
 import { productionIdentity, productionMarker, kdfProfile } from "../../security-v2/authority/profile.ts";
+import { createPublicKey, randomBytes, verify } from "node:crypto";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
@@ -38,6 +39,14 @@ const registered = opaque.createRegistrationResponse({ serverSetup: setup, userI
   registrationRequest: registration.registrationRequest });
 const registrationRecord = registration.finish(registered.registrationResponse);
 let challenge;
+let challengeId, trustedKey, pending;
+let browserDevice = true;
+const nonce = () => randomBytes(32).toString("base64url");
+const checkProof = (body, action, expected) => {
+  assert.equal(body.challenge, expected);
+  assert.ok(verify("sha256", Buffer.from(`device-key:web:${action}:${expected}`),
+    { key: trustedKey, dsaEncoding: "ieee-p1363" }, Buffer.from(body.signature, "base64url")));
+};
 let authenticated = false;
 let renewable = false;
 let device = crypto.randomUUID();
@@ -65,15 +74,42 @@ const server = createServer(async (req, res) => {
     if (path.endsWith("/login/start")) {
       challenge = opaque.startLogin({ serverSetup: setup, registrationRecord,
         startLoginRequest: next.request, userIdentifier: productionIdentity.client, identifiers: productionIdentity });
-      return res.end(JSON.stringify({ challenge: "fixture", response: challenge.loginResponse }));
+      challengeId = nonce();
+      return res.end(JSON.stringify({ challenge: challengeId, response: challenge.loginResponse }));
     }
     if (path.endsWith("/login/finish")) {
-      assert.equal(next.challenge, "fixture");
+      if (browserDevice) {
+        trustedKey = createPublicKey({ key: Buffer.from(next.publicKey, "base64url"), type: "spki", format: "der" });
+        checkProof(next, "login", challengeId);
+      } else {
+        assert.equal(next.publicKey, undefined);
+        assert.equal(next.challenge, challengeId);
+      }
       opaque.finishLogin({ serverLoginState: challenge.serverLoginState, finishLoginRequest: next.proof,
         identifiers: productionIdentity });
-      authenticated = renewable = true;
+      authenticated = true;
+      renewable = !browserDevice;
       device = crypto.randomUUID();
       loginCount++;
+      return res.end("{}");
+    }
+    const proof = path.match(/\/device\/(resume|forget)\/(start|finish)$/u);
+    if (proof) {
+      const [, action, phase] = proof;
+      if (!trustedKey) {
+        res.statusCode = 404;
+        return res.end(JSON.stringify({ error: "device_not_trusted" }));
+      }
+      if (phase === "start") {
+        assert.equal(next.publicKey, trustedKey.export({ type: "spki", format: "der" }).toString("base64url"));
+        pending = nonce();
+        return res.end(JSON.stringify({ challenge: pending }));
+      }
+      checkProof(next, action, pending);
+      pending = undefined;
+      authenticated = action === "resume";
+      if (authenticated) renewalCount++;
+      else trustedKey = undefined;
       return res.end("{}");
     }
     if (path.endsWith("/session/refresh")) {
@@ -98,7 +134,7 @@ const server = createServer(async (req, res) => {
   }
   const data = {
     "/api/security-v2/status": { environment: productionMarker, profile: kdfProfile, registered: true,
-      encryptedOnly: true, vaultEnabled: true, salt: encodeBase64Url(salt) },
+      browserDevice, encryptedOnly: true, vaultEnabled: true, salt: encodeBase64Url(salt) },
     "/api/security-v2/me": { environment: productionMarker, platform: "web", device, serverTime: new Date().toISOString(),
       expiresAt: new Date(Date.now() + 600000).toISOString() },
     "/api/security-v2/vault": { vault, salt: encodeBase64Url(salt) },
@@ -110,16 +146,24 @@ const server = createServer(async (req, res) => {
   res.end(JSON.stringify(data ?? {}));
 });
 await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
-const browser = await chromium.launch();
+const startBrowser = () => chromium.launchPersistentContext("/tmp/life-reopen", {
+  viewport: { width: 1360, height: 950 }, headless: true,
+});
+let browser = await startBrowser();
 try {
-  const page = await browser.newPage({ viewport: { width: 1360, height: 950 } });
-  page.setDefaultTimeout(10_000);
-  await page.clock.install();
   const errors = [];
-  page.on("pageerror", e => { errors.push(e.message); console.log("Error", e.stack?.slice(0, 450)); });
-  page.on("console", msg => { if (msg.type() === "error" && !msg.text().includes("401")) errors.push(msg.text().slice(0, 140)); });
-  await page.goto("http://127.0.0.1:" + server.address().port + "/workspace");
-  const frame = page.frameLocator("iframe");
+  async function visit() {
+    const page = await browser.newPage();
+    page.setDefaultTimeout(10_000);
+    await page.clock.install();
+    page.on("pageerror", e => { errors.push(e.message); console.log("Error", e.stack?.slice(0, 450)); });
+    page.on("console", msg => {
+      if (msg.type() === "error" && !/401|404/u.test(msg.text())) errors.push(msg.text().slice(0, 140));
+    });
+    await page.goto("http://127.0.0.1:" + server.address().port + "/workspace");
+    return { page, frame: page.frameLocator("iframe") };
+  }
+  let { page, frame } = await visit();
   const unlock = async () => {
     await page.locator("#enter:enabled").waitFor();
     await page.locator("#password").fill(password);
@@ -134,12 +178,19 @@ try {
   assert.equal(await page.evaluate(async () => new Promise(resolve => {
     const db = indexedDB.open("life-protected-workspace");
     db.onsuccess = () => {
-      const read = db.result.transaction("device").objectStore("device").get("current");
-      read.onsuccess = () => resolve(!read.result.protector.extractable && read.result.sealed.byteLength === 48);
+      const store = db.result.transaction("device").objectStore("device");
+      const read = store.get("current");
+      const signer = store.get("signer");
+      signer.onsuccess = () => resolve(!read.result.protector.extractable && read.result.sealed.byteLength === 48
+        && !signer.result.privateKey.extractable && signer.result.privateKey.algorithm.name === "ECDSA");
     };
   })), true);
+  // Close the browser process and its access session. Only the encrypted
+  // profile and non-exportable signing key survive this cold start.
+  await browser.close();
   authenticated = false;
-  await page.reload();
+  browser = await startBrowser();
+  ({ page, frame } = await visit());
   await frame.getByText("Synthetic purchase", { exact: true }).first().waitFor();
   assert.equal(renewalCount, 1);
   assert.equal(loginCount, 1);
@@ -231,14 +282,39 @@ try {
   await unlock();
   await page.locator("#logout").click();
   await page.locator("#enter:enabled").waitFor();
-  assert.ok(!authenticated && !renewable);
+  assert.ok(!authenticated && !renewable && !trustedKey);
+  assert.ok(!requests.some(request => request.endsWith("/session/refresh")));
   await page.reload();
   await page.locator("#password").waitFor();
   assert.equal(loginCount, 1);
   assert.equal(requests.filter(request => request === "POST /api/security-v2/shadow").length, 2);
+  await unlock();
+  authenticated = false;
+  trustedKey = undefined; // Revoked by the owner on another device.
+  await page.reload();
+  await page.locator("#password").waitFor();
+  assert.equal(await page.locator("iframe").count(), 0);
+  assert.equal(loginCount, 2);
+  // A hub update may precede the issuer. Preserve bearer renewal, then
+  // enroll only when the owner supplies credentials on a capable issuer.
+  browserDevice = false;
+  await unlock();
+  authenticated = false;
+  await page.reload();
+  await frame.locator("#main-content").waitFor();
+  assert.ok(renewable && !trustedKey);
+  assert.equal(loginCount, 3);
+  browserDevice = true;
+  await page.locator("#lock").click();
+  await unlock();
+  assert.ok(!renewable && trustedKey);
+  assert.equal(loginCount, 4);
+  await page.locator("#logout").click();
+  await page.locator("#enter:enabled").waitFor();
+  assert.ok(!authenticated && !trustedKey);
   assert.ok(requests.every(request => !/kotlin|_serverFn|shadow-source/u.test(request)));
   assert.deepEqual(errors, []);
-  console.log("Encrypted workspace unlock, save, lock, reopen and navigation passed.");
+  console.log("Encrypted workspace sign-in, browser restart, renewal, save, lock, sign-out, revocation and navigation passed.");
 } finally {
   await browser.close();
   server.close();

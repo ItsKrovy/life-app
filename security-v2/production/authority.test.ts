@@ -241,7 +241,7 @@ test("HTTPS issuer protects enrollment, device grants, refresh families, recover
     }), 200);
     const androidPrincipal = await realtimePrincipal(android.access);
     assert.ok(androidPrincipal);
-    function deviceKey(platform: "android" | "windows") {
+    function deviceKey(platform: "android" | "windows" | "tauri") {
       const { publicKey, privateKey } = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
       const wire = publicKey.export({ type: "spki", format: "der" }).toString("base64url");
       const signed = (challenge: string, action = "resume") => ({ challenge,
@@ -308,6 +308,10 @@ test("HTTPS issuer protects enrollment, device grants, refresh families, recover
     const checkDeployment = () => promisify(execFile)(process.execPath,
       ["production/check-device-trust.mjs", origin], { env: { NODE_EXTRA_CA_CERTS: cert } });
     await assert.rejects(checkDeployment(), /device renewal unavailable/);
+    // Match the previous production definition, including PostgreSQL's
+    // generated constraint name, before applying the forward migration.
+    await sql`alter table life_auth.device add column if not exists trusted_key text unique
+      check (trusted_key is null or platform in ('android', 'windows'))`;
     const migration = await readFile(new URL("./trusted-device.sql", import.meta.url), "utf8");
     await sql.unsafe(migration);
     await checkDeployment();
@@ -485,6 +489,72 @@ test("HTTPS issuer protects enrollment, device grants, refresh families, recover
       }), forged ? 401 : 409);
       assert.ok(JSON.stringify(await expect(web("vault"), 200)) === JSON.stringify(saved));
     }
+    // A Tauri grant can migrate in place, even if the trust response was
+    // lost. Neither a former bearer grant nor a pending proof survives revocation.
+    await sql`delete from life_auth.rate_limit`;
+    const tauriDevice = deviceKey("tauri");
+    const desktop = await expect(native("tauri", "login/finish", {
+      ...await begin("tauri", finalKeys.authentication), deviceGrant: await approve("tauri"),
+    }), 200);
+    const desktopId = (await expect(native("tauri", "me", undefined, desktop.access), 200)).device;
+    await tauriDevice.trust(desktop.refresh);
+    await expect(native("tauri", "session/refresh", { refresh: desktop.refresh }), 401);
+    const age = async (id: string) => {
+      await sql`update life_auth.session set authenticated_at = clock_timestamp() - interval '9 weeks',
+        access_expires_at = clock_timestamp() - interval '9 weeks', refresh_expires_at = clock_timestamp() - interval '8 weeks'
+        where device = ${id}`;
+    };
+    await age(desktopId);
+    const desktopRenewal = await tauriDevice.finish(tauriDevice.signed((await tauriDevice.start()).challenge));
+    assert.equal((await expect(native("tauri", "me", undefined, desktopRenewal.access), 200)).device, desktopId);
+    const pendingDesktop = tauriDevice.signed((await tauriDevice.start()).challenge);
+    await expect(web("device/revoke", { device: desktopId }), 200);
+    await tauriDevice.finish(pendingDesktop, "resume", 404);
+    await tauriDevice.start("resume", 404);
+
+    // Exercise WebCrypto's fixed-width signatures and the real HTTPS cookie jar.
+    const browserKey = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, false, ["sign", "verify"]);
+    const publicKey = Buffer.from(await crypto.subtle.exportKey("spki", browserKey.publicKey)).toString("base64url");
+    const webProof = async (action: string, challenge: string) => ({ challenge, signature: Buffer.from(
+      await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, browserKey.privateKey,
+        Buffer.from(`device-key:web:${action}:${challenge}`))).toString("base64url") });
+    const loginBrowser = async () => {
+      const login = await begin("web", finalKeys.authentication);
+      await expect(web("login/finish", { ...login, publicKey, ...await webProof("resume", login.challenge) }), 401);
+      const signedLogin = { ...login, publicKey, ...await webProof("login", login.challenge) };
+      assert.deepEqual(await expect(web("login/finish", signedLogin), 200), { ok: true });
+      await expect(web("login/finish", signedLogin), 401);
+      const cookies = await context.cookies();
+      assert.ok(cookies.length === 1 && cookies[0].name === "__Host-life-v2-access" && cookies[0].httpOnly
+        && cookies[0].secure && cookies[0].sameSite === "Strict");
+      return (await expect(web("me"), 200)).device;
+    };
+    assert.equal((await expect(web("status"), 200)).browserDevice, true);
+    await expect(web("device/trust", { publicKey }), 404);
+    const webId = await loginBrowser();
+    assert.ok((await roster()).find(row => row.id === webId)?.trusted);
+    await age(webId);
+    await context.clearCookies();
+    await expect(web("session/refresh", {}), 401);
+    const browserStart = async (action = "resume") => (await expect(web(`device/${action}/start`, { publicKey }), 200)).challenge;
+    const failedWeb = await browserStart();
+    await expect(web("device/resume/finish", await webProof("forget", failedWeb)), 401);
+    await expect(web("device/resume/finish", await webProof("resume", failedWeb)), 401);
+    const resume = await webProof("resume", await browserStart());
+    assert.deepEqual(await expect(web("device/resume/finish", resume), 200), { ok: true });
+    await expect(web("device/resume/finish", resume), 401);
+    assert.equal((await expect(web("me"), 200)).device, webId);
+    assert.equal((await context.cookies()).length, 1);
+    await expect(web("device/approve", { platform: "tauri" }), 403);
+    assert.equal(await loginBrowser(), webId);
+    await approve("tauri");
+    const inFlight = await webProof("resume", await browserStart());
+    await context.clearCookies();
+    await expect(web("device/forget/finish", await webProof("forget", await browserStart("forget"))), 200);
+    await expect(web("device/resume/finish", inFlight), 404);
+    await expect(web("device/resume/start", { publicKey }), 404);
+    await expect(web("me"), 401);
+    await loginBrowser();
     await pg.createDatabase("clean_restore");
     const clean = postgres({ host: "127.0.0.1", port: address.port, database: "clean_restore", user: "postgres", password: passwordDb });
     try {

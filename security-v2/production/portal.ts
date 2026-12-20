@@ -1,3 +1,4 @@
+import { browserLogin, clearBrowser, logoutBrowser, renewBrowser, serialized } from "./browser-device.ts";
 import type { Shadow } from "../shadow.ts";
 import { importWorkspace, verifyShadow, type Review } from "./shadow-client.ts";
 // The issuer bundles financial calculations only for vault-enabled environments.
@@ -491,7 +492,8 @@ element("generate").addEventListener("click", () => {
 element("reauth").onclick = () => { if (!busy) showLogin(true); };
 element("logout").onclick = event => void run(event.currentTarget as HTMLButtonElement, async () => {
   lockVault();
-  await api("session/logout", {});
+  if (proxied && profile.encryptedOnly) await logoutBrowser(api);
+  else await api("session/logout", {});
   panel = "device-panel";
   showLogin();
   announce("Бүртгэлээс гарлаа.");
@@ -512,8 +514,7 @@ submit(login, async data => {
     showLogin();
   }
   const proof = await withKeys(password, key, loginProof);
-  if (navigator.locks) await navigator.locks.request("life-v2-session", () => api("login/finish", proof));
-  else await api("login/finish", proof);
+  await serialized(() => proxied && profile.encryptedOnly ? browserLogin(api, proof, false) : api<void>("login/finish", proof));
   await showAccount();
 });
 
@@ -869,7 +870,12 @@ submit(replacement, async data => {
         ...(recoveryMode && { nextRecovery: newRecovery }),
       };
     });
-    await api("credential/finish", body);
+    await serialized(async () => {
+      await api("credential/finish", body);
+      // The issuer already revoked all devices. Clear any locally retained
+      // workspace too, even when changing credentials from a different tab.
+      if (proxied && profile.encryptedOnly) await clearBrowser().catch(() => {});
+    });
   };
   if (recoveryMode) await replace({ recovery: data.get("recovery") }, String(data.get("vaultRecovery")));
   else await withKeys(String(data.get("current")), key, async (auth, unlock) => replace(await loginProof(auth), unlock));
@@ -891,7 +897,8 @@ void (async () => {
       await api("me");
     } catch (error) {
       if (!(error instanceof Error) || error.message !== "authentication_failed") throw error;
-      await api("session/refresh", {});
+      if (proxied && profile.encryptedOnly) await renewBrowser(api);
+      else await api("session/refresh", {});
     }
   };
   try {

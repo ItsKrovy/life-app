@@ -1,3 +1,4 @@
+import { browserLogin, browserRecord, browserSigner, logoutBrowser, renewBrowser, serialized } from "../../../security-v2/production/browser-device.ts";
 import { startLogin } from "../../../security-v2/pake-client.ts";
 import { productionIdentity, productionMarker, kdfProfile } from "../../../security-v2/authority/profile.ts";
 import { decodeBase64Url, deriveAccountKeys } from "../../../security-v2/vault.ts";
@@ -5,33 +6,11 @@ import { openVault, type VaultRecord } from "../../../security-v2/production/por
 
 type Key = Uint8Array<ArrayBuffer>;
 type Session = { device: string; platform: string; environment: string; serverTime: string; expiresAt: string };
-type Stored = { protector: CryptoKey; iv: Key; sealed: ArrayBuffer };
 type Credentials = { password: string; secret: string };
 type Profile = { environment: string; profile: string; encryptedOnly: boolean; vaultEnabled: boolean;
-  importing?: boolean; registered: boolean; salt: string };
+  browserDevice?: boolean; importing?: boolean; registered: boolean; salt: string };
 
-// IndexedDB can clone a non-exportable CryptoKey. Only the encrypted vault
-// key and its local protector are stored. The AAD needs a fresh issuer read.
-function record(action: "get" | "delete" | Stored): Promise<Stored | undefined> {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open("life-protected-workspace", 1);
-    request.onupgradeneeded = () => request.result.createObjectStore("device");
-    request.onerror = request.onblocked = () => reject(new Error("device_store"));
-    request.onsuccess = () => {
-      const db = request.result;
-      const tx = db.transaction("device", action === "get" ? "readonly" : "readwrite");
-      const store = tx.objectStore("device");
-      const read = action === "get" ? store.get("current") : undefined;
-      if (action === "delete") store.delete("current");
-      if (typeof action === "object") store.put(action, "current");
-      tx.oncomplete = () => resolve(read?.result);
-      tx.onabort = () => reject(new Error("device_store"));
-      db.close();
-    };
-  });
-}
-
-export const forgetBrowser = () => record("delete");
+export const forgetBrowser = () => serialized(() => browserRecord("current", "delete"));
 
 async function request<T>(path: string, data?: object): Promise<T> {
   const response = await fetch("/api/security-v2/" + path, {
@@ -39,17 +18,12 @@ async function request<T>(path: string, data?: object): Promise<T> {
     ...(data && { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) }),
   });
   if (response.status === 401 || response.status === 403) throw new Error("authentication_failed");
+  if (response.status === 404 && (await response.json()).error === "device_not_trusted") throw new Error("device_not_trusted");
   if (!response.ok) throw new Error("authority_unavailable");
   return response.json();
 }
 
-function serialized<T>(task: () => Promise<T>): Promise<T> {
-  return navigator.locks ? navigator.locks.request("life-v2-session", task) : task();
-}
-
-export async function signOutBrowser() {
-  await serialized(() => request("session/logout", {}));
-}
+export const signOutBrowser = () => logoutBrowser(request);
 
 function validated(session: Session, start: number) {
   const remaining = Date.parse(session.expiresAt) - Date.parse(session.serverTime);
@@ -59,28 +33,37 @@ function validated(session: Session, start: number) {
   return { id: session.device, deadline: start + remaining };
 }
 
-async function session(check: () => void, authentication?: Key) {
+async function session(check: () => void, authentication?: Key, enroll = false) {
   return serialized(async () => {
     check();
-    try {
-      const start = performance.now();
-      const active = validated(await request<Session>("me"), start);
-      if (!navigator.locks || active.deadline - performance.now() > 30_000) return active;
-    } catch (error) {
-      if (!(error instanceof Error) || error.message !== "authentication_failed") throw error;
+    // On an older installation, upgrade at the next explicit credential
+    // unlock. The existing bearer session stays usable until then.
+    const register = !!authentication && enroll && !(await browserSigner());
+    if (!register) {
+      try {
+        const start = performance.now();
+        const active = validated(await request<Session>("me"), start);
+        if (!navigator.locks || active.deadline - performance.now() > 30_000) return active;
+      } catch (error) {
+        if (!(error instanceof Error) || error.message !== "authentication_failed") throw error;
+      }
     }
     check();
-    try {
-      // As in the portal, never race a rotating refresh cookie in other tabs.
-      if (!navigator.locks) throw new Error("authentication_failed");
-      await request("session/refresh", {});
-    } catch (error) {
-      if (!authentication || !(error instanceof Error) || error.message !== "authentication_failed") throw error;
+    let login = register || !navigator.locks;
+    if (!login) {
+      try { await renewBrowser(request); }
+      catch (error) {
+        if (!(error instanceof Error) || error.message !== "authentication_failed") throw error;
+        login = true;
+      }
+    }
+    if (login) {
+      if (!authentication) throw new Error("authentication_failed");
       check();
       const attempt = await startLogin(authentication, productionIdentity);
       const pending = await request<{ challenge: string; response: string }>("login/start", { request: attempt.startLoginRequest });
       check();
-      await request("login/finish", { challenge: pending.challenge, proof: attempt.finish(pending.response) });
+      await browserLogin(request, { challenge: pending.challenge, proof: attempt.finish(pending.response) }, enroll);
     }
     const start = performance.now();
     return validated(await request<Session>("me"), start);
@@ -88,7 +71,7 @@ async function session(check: () => void, authentication?: Key) {
 }
 
 export async function openBrowser(check: () => void, credentials?: Credentials) {
-  const saved = credentials ? undefined : await record("get").catch(() => undefined);
+  const saved = credentials ? undefined : await browserRecord("current", "get").catch(() => undefined);
   if (!credentials && !saved) return;
   check();
   const profile = await request<Profile>("status");
@@ -97,7 +80,7 @@ export async function openBrowser(check: () => void, credentials?: Credentials) 
   const keys = credentials && await deriveAccountKeys(credentials.password, credentials.secret, decodeBase64Url(profile.salt));
   let key: Key | undefined;
   try {
-    const active = await session(check, keys?.authentication);
+    const active = await session(check, keys?.authentication, profile.browserDevice === true && !!navigator.locks);
     check();
     const [response, state] = await Promise.all([
       request<{ vault: VaultRecord | null; salt: string }>("vault"),
@@ -116,7 +99,7 @@ export async function openBrowser(check: () => void, credentials?: Credentials) 
         const iv = crypto.getRandomValues(new Uint8Array(12));
         const sealed = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: aad }, protector, key);
         check();
-        await record({ protector, iv, sealed });
+        await serialized(() => { check(); return browserRecord("current", { protector, iv, sealed }); });
         remembered = true;
       } catch { check(); } // Private browsing can disable persistent storage.
     } else if (saved) {

@@ -40,6 +40,12 @@ test("vault proxy allows only authenticated issuer paths and same-origin creatio
     assert.equal(await request("vault", hub), 404);
     assert.equal(await request("vault/reset", hub), 404);
     assert.deepEqual(routes, ["GET " + issuer + "/api/web/vault", "POST " + issuer + "/api/web/vault/create"]);
+    for (const action of ["device/resume/start", "device/resume/finish", "device/forget/start", "device/forget/finish"]) {
+      assert.equal(await request(action, hub), 200);
+      assert.equal(await request(action, "https://other.invalid"), 403);
+      assert.equal(await request(action), 404);
+    }
+    assert.equal(await request("device/trust", hub), 404);
   } finally {
     for (const [key, value] of previous) {
       if (value === undefined) delete process.env[key];

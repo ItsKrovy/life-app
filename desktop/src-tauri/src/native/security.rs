@@ -1,4 +1,5 @@
 use super::{storage, WorkerConfig};
+use crate::device::Device;
 use crate::vault::{self, Purpose, PROFILE_MISMATCH};
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD as BASE64, Engine};
 use life_security_pake::{finish_production, start};
@@ -24,6 +25,7 @@ const INVALID_SESSION: &str = "Life серверийн төхөөрөмжийн 
 enum RequestFailure {
     Transport(&'static str),
     Http(u16),
+    UnknownDevice,
     Response,
 }
 
@@ -34,6 +36,7 @@ impl RequestFailure {
             Self::Http(401) if step == "login/finish" => {
                 "Tauri-ийн зөвшөөрөх кодыг сервер хүлээж авсангүй. Шинэ код үүсгэж ашиглана уу."
             }
+            Self::UnknownDevice => ENROLL_REQUIRED,
             Self::Http(401) if step == "session/refresh" => ENROLL_REQUIRED,
             Self::Http(404) if step == "vault" => "Энэ сервер түлхүүрийн санг дэмжихгүй байна.",
             Self::Http(429) => "Олон удаа оролдсон байна. Түр хүлээгээд дахин оролдоно уу.",
@@ -140,11 +143,24 @@ fn credential() -> Result<String, String> {
     ))
 }
 
+fn device_name(name: &str) -> String {
+    format!("{name}:signer:v1")
+}
+
+fn read_device(name: &str) -> Result<Option<Device>, String> {
+    storage::get_secret(&device_name(name))
+        .map(Zeroizing::new)
+        .map(|key| Device::load(&key))
+        .transpose()
+}
+
 pub fn has_refresh() -> bool {
-    credential()
-        .ok()
-        .and_then(|name| storage::get_secret(&name))
-        .is_some_and(|value| token(&value))
+    credential().is_ok_and(|name| {
+        read_device(&name).is_ok_and(|device| device.is_some())
+            || storage::get_secret(&name)
+                .map(Zeroizing::new)
+                .is_some_and(|value| token(&value))
+    })
 }
 
 fn token(value: &str) -> bool {
@@ -175,7 +191,8 @@ async fn request(
         .send()
         .await
         .map_err(|error| RequestFailure::Transport(transport_detail(&error)))?;
-    if !response.status().is_success() {
+    let status = response.status();
+    if !status.is_success() && status.as_u16() != 404 {
         return Err(RequestFailure::Http(response.status().as_u16()));
     }
     let mut bytes = Zeroizing::new(Vec::new());
@@ -189,6 +206,12 @@ async fn request(
         }
         bytes.extend_from_slice(&chunk);
     }
+    if status.as_u16() == 404 {
+        return Err(match serde_json::from_slice::<Value>(&bytes) {
+            Ok(value) if value["error"] == "device_not_trusted" => RequestFailure::UnknownDevice,
+            _ => RequestFailure::Http(404),
+        });
+    }
     serde_json::from_slice(&bytes).map_err(|_| RequestFailure::Response)
 }
 
@@ -197,11 +220,6 @@ async fn accept(grant: Value) -> Result<ActiveSession, String> {
         .as_str()
         .filter(|value| token(value))
         .ok_or(INVALID_SESSION)?;
-    let refresh = grant["refresh"]
-        .as_str()
-        .filter(|value| token(value))
-        .ok_or(INVALID_SESSION)?;
-    storage::set_secret(&credential()?, refresh)?;
     let checked = Instant::now();
     let active = request("me", None, Some(access))
         .await
@@ -228,6 +246,91 @@ async fn accept(grant: Value) -> Result<ActiveSession, String> {
         device: active["device"].as_str().ok_or(INVALID_SESSION)?.to_owned(),
         until: checked + Duration::from_secs(seconds as u64),
     })
+}
+
+async fn device_proof(device: &Device, action: &str) -> Result<Value, RequestFailure> {
+    let start = request(
+        &format!("device/{action}/start"),
+        Some(json!({ "publicKey": device.public_key() })),
+        None,
+    )
+    .await?;
+    let challenge = start["challenge"]
+        .as_str()
+        .filter(|value| token(value))
+        .ok_or(RequestFailure::Response)?;
+    let signature = device
+        .sign(action, challenge)
+        .map_err(|_| RequestFailure::Response)?;
+    request(
+        &format!("device/{action}/finish"),
+        Some(json!({ "challenge": challenge, "signature": signature })),
+        None,
+    )
+    .await
+}
+
+fn save_refresh(name: &str, grant: &Value) -> Result<(), String> {
+    let refresh = grant["refresh"]
+        .as_str()
+        .filter(|value| token(value))
+        .ok_or(INVALID_SESSION)?;
+    storage::set_secret(name, refresh)
+}
+
+async fn restore_trust(name: &str) -> Result<Option<ActiveSession>, String> {
+    let refresh = storage::get_secret(name)
+        .map(Zeroizing::new)
+        .filter(|value| token(value));
+    let existing = read_device(name)?;
+    if let Some(device) = &existing {
+        match device_proof(device, "resume").await {
+            Ok(grant) => {
+                let active = accept(grant).await?;
+                storage::forget_secret(name)?;
+                return Ok(Some(active));
+            }
+            Err(RequestFailure::UnknownDevice) if refresh.is_some() => {}
+            Err(RequestFailure::UnknownDevice) => {
+                forget_vault()?;
+                storage::forget_secret(&device_name(name))?;
+                return Err(ENROLL_REQUIRED.into());
+            }
+            Err(RequestFailure::Http(404)) if refresh.is_some() => return Ok(None),
+            Err(error) => return Err(error.message("device/resume")),
+        }
+    }
+    let Some(refresh) = refresh else {
+        return Ok(None);
+    };
+    let device = match existing {
+        Some(device) => device,
+        None => {
+            // Persist before enrollment. A lost HTTP reply must never orphan
+            // the device once the issuer retires the old refresh family.
+            storage::set_secret(&device_name(name), &Device::generate()?)?;
+            read_device(name)?.ok_or(INVALID_SESSION)?
+        }
+    };
+    let trust = json!({ "refresh": refresh.as_str(), "publicKey": device.public_key(),
+        "signature": device.sign("trust", &refresh)? });
+    match request("device/trust", Some(trust), None).await {
+        Ok(_) => {}
+        Err(RequestFailure::Http(404)) => return Ok(None),
+        Err(RequestFailure::Http(401)) => {
+            forget_vault()?;
+            storage::forget_secret(&device_name(name))?;
+            storage::forget_secret(name)?;
+            return Err(ENROLL_REQUIRED.into());
+        }
+        Err(error) => return Err(error.message("device/trust")),
+    }
+    let grant = device_proof(&device, "resume")
+        .await
+        .map_err(|error| error.message("device/resume"))?;
+    let active = accept(grant).await?;
+    storage::forget_secret(name)?;
+    Ok(Some(active))
 }
 
 pub async fn sign_in(password: String, key: String, code: String) -> Result<(), String> {
@@ -286,7 +389,14 @@ pub async fn sign_in(password: String, key: String, code: String) -> Result<(), 
     )
     .await
     .map_err(|error| error.message("login/finish"))?;
-    let active = current.insert(accept(grant).await?);
+    let name = credential()?;
+    storage::forget_secret(&device_name(&name))?;
+    save_refresh(&name, &grant)?;
+    *current = None;
+    let active = current.insert(match restore_trust(&name).await? {
+        Some(active) => active,
+        None => accept(grant).await?,
+    });
     if encrypted_only() {
         forget_vault()?;
         let ticket = vault_slot().lock();
@@ -339,6 +449,9 @@ async fn active_session(current: &mut Option<ActiveSession>) -> Result<&ActiveSe
         lock_vault();
     }
     let name = credential()?;
+    if let Some(active) = restore_trust(&name).await? {
+        return Ok(current.insert(active));
+    }
     let refresh = Zeroizing::new(
         storage::get_secret(&name)
             .filter(|value| token(value))
@@ -357,10 +470,12 @@ async fn active_session(current: &mut Option<ActiveSession>) -> Result<&ActiveSe
             if matches!(error, RequestFailure::Http(401)) {
                 forget_vault()?;
                 storage::forget_secret(&name)?;
+                storage::forget_secret(&device_name(&name))?;
             }
             return Err(error.message("session/refresh"));
         }
     };
+    save_refresh(&name, &grant)?;
     let next = accept(grant).await?;
     Ok(current.insert(next))
 }
@@ -369,12 +484,25 @@ pub async fn sign_out() -> Result<(), String> {
     forget_vault()?;
     let mut current = session().lock().await;
     let name = credential()?;
-    let body =
-        storage::get_secret(&name).map_or_else(|| json!({}), |refresh| json!({"refresh": refresh}));
-    let access = current.as_ref().map(|entry| entry.access.as_str());
-    request("session/logout", Some(body), access)
+    let refresh = storage::get_secret(&name).map(Zeroizing::new);
+    if let Some(device) = read_device(&name)? {
+        match device_proof(&device, "forget").await {
+            Ok(_) | Err(RequestFailure::UnknownDevice) => {}
+            Err(RequestFailure::Http(404)) if refresh.is_some() => {}
+            Err(error) => return Err(error.message("device/forget")),
+        }
+    }
+    if let Some(refresh) = refresh {
+        let access = current.as_ref().map(|entry| entry.access.as_str());
+        request(
+            "session/logout",
+            Some(json!({"refresh": refresh.as_str()})),
+            access,
+        )
         .await
         .map_err(|error| error.message("session/logout"))?;
+    }
+    storage::forget_secret(&device_name(&name))?;
     storage::forget_secret(&name)?;
     *current = None;
     Ok(())

@@ -5,6 +5,7 @@ const getActions = new Set(["status", "me", "owners", "devices", "machines", "va
 const postActions = new Set([
   "register/start", "register/finish", "login/start", "login/finish", "session/refresh", "session/logout",
   "credential/start", "credential/finish", "owner/pair", "owner/revoke", "device/approve", "device/revoke",
+  "device/resume/start", "device/resume/finish", "device/forget/start", "device/forget/finish",
   "machine/issue", "machine/revoke", "vault/create",
 ]);
 const assetTypes = new Map([

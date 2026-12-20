@@ -12,4 +12,7 @@ pub mod native;
 mod vault;
 
 #[cfg(any(windows, test))]
+mod device;
+
+#[cfg(any(windows, test))]
 mod shadow;

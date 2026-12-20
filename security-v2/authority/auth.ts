@@ -47,7 +47,8 @@ function devicePublicKey(value: string) {
 
 function verifyDeviceSignature(publicKey: string, message: string, signature: string) {
   if (!/^[A-Za-z0-9_-]+$/u.test(signature) || !verify("sha256", Buffer.from(message, "ascii"),
-    devicePublicKey(publicKey), Buffer.from(signature, "base64url"))) throw denied();
+    { key: devicePublicKey(publicKey), dsaEncoding: message.startsWith("device-key:web:") ? "ieee-p1363" : "der" },
+    Buffer.from(signature, "base64url"))) throw denied();
 }
 const fixedSize = (value: string, bytes: number) => {
   try {
@@ -301,7 +302,14 @@ export class AuthAuthority {
     return Number(epoch);
   }
 
-  async loginFinish(platform: Platform, id: string, proof: string, googleGrant?: string, deviceGrant?: string) {
+  async loginFinish(platform: Platform, id: string, proof: string, googleGrant?: string, deviceGrant?: string,
+    browser?: { publicKey: string; signature: string }) {
+    // Browser enrollment always requires a fresh OPAQUE login. Neither an
+    // access cookie nor a rotating refresh cookie can register another key.
+    if (browser) {
+      if (!this.production || platform !== "web") throw denied();
+      verifyDeviceSignature(browser.publicKey, `device-key:web:login:${id}`, browser.signature);
+    }
     const epoch = await this.verifyLogin(platform, id, proof);
     const googleProof = platform === "android" && googleGrant ? await this.consume(googleGrant, "google-grant") : null;
     const google = googleProof && this.production ? JSON.parse(googleProof) : null;
@@ -318,13 +326,30 @@ export class AuthAuthority {
         if (approval) await this.approvingSession(tx, approval);
       }
       const device = randomUUID();
+      if (browser) {
+        // Reauthentication in the management portal must keep the existing
+        // workspace binding. A new key gets a new, separately revocable ID.
+        const [trusted] = await tx`select id from life_auth.device where platform = 'web'
+          and trusted_key = ${browser.publicKey} for update`;
+        if (trusted) {
+          const [updated] = await tx`update life_auth.session set access_digest = ${digest(credentials.access)},
+            refresh_digest = ${digest(credentials.refresh)}, authenticated_at = clock_timestamp(),
+            access_expires_at = clock_timestamp() + interval '15 minutes',
+            refresh_expires_at = clock_timestamp() + interval '7 days'
+            where device = ${trusted.id} returning device`;
+          if (!updated) throw denied();
+          return;
+        } else {
+          await tx`insert into life_auth.device(id, platform, trusted_key) values (${device}, 'web', ${browser.publicKey})`;
+        }
+      }
       if (subject) {
         const [owner] = this.production
           ? await tx`select subject from life_auth.owner where subject = ${subject} and generation = ${google.generation} for key share`
           : await tx`select subject from life_auth.owner where subject = ${subject} for key share`;
         if (!owner) throw denied();
       }
-      await tx`insert into life_auth.device(id, platform, subject, owner_expires_at)
+      if (!browser) await tx`insert into life_auth.device(id, platform, subject, owner_expires_at)
         values (${device}, ${platform}, ${subject},
           case when ${platform} = 'android' then clock_timestamp() + interval '1 day' end)`;
       await tx`insert into life_auth.session(device, access_digest, refresh_digest, access_expires_at, refresh_expires_at)
@@ -380,11 +405,12 @@ export class AuthAuthority {
   }
 
   private checkTrustedPlatform(platform: Platform) {
-    if (!this.production || (platform !== "android" && platform !== "windows")) throw new AuthError(404, "not_found");
+    if (!this.production || !["android", "windows", "tauri", "web"].includes(platform)) throw new AuthError(404, "not_found");
   }
 
   async trustDevice(platform: Platform, refresh: string, publicKey: string, signature: string) {
     this.checkTrustedPlatform(platform);
+    if (platform === "web") throw denied();
     fixedSize(refresh, 32);
     verifyDeviceSignature(publicKey, `device-key:${platform}:trust:${refresh}`, signature);
     const previous = digest(refresh);
