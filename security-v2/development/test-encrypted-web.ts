@@ -66,10 +66,10 @@ async function verify() {
         catch { await wait(100); }
       }
       assert.ok(root);
-      assert.equal(root.status, code === 404 ? 303 : 503);
-      if (code === 404) assert.equal(root.headers.get("location"), "/api/security-v2/portal");
+      assert.equal(root.status, code === 404 ? 200 : 503);
+      if (code === 404) assert.match(await root.text(), /Нүүр рүү орох/u);
       const entry = await fetch(origin + "/workspace", { redirect: "manual" });
-      assert.equal(entry.status, mode === "encrypted-v1" ? 303 : 503);
+      assert.equal(entry.status, mode === "encrypted-v1" ? 200 : 503);
       const workspace = await fetch(origin + "/workspace", {
         headers: { cookie: "__Host-life-v2-access=" + "x".repeat(43) }, redirect: "manual",
       });

@@ -1,5 +1,8 @@
 // Run only in the loopback-only synthetic test sandbox, after build-private.
 import { chromium } from "@playwright/test";
+import { server as opaque, ready } from "@serenity-kit/opaque";
+import { startRegistration } from "../../security-v2/pake-client.ts";
+import { productionIdentity, productionMarker, kdfProfile } from "../../security-v2/authority/profile.ts";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
@@ -28,6 +31,17 @@ raw.data.futureField = "preserved";
 spend[1] = JSON.stringify(raw);
 let head = await sealShadow(key, vault.accountId, { ...epoch, revision: 1, previous: null, operationId: crypto.randomUUID() },
   new TextEncoder().encode(JSON.stringify(rows)));
+await ready;
+const setup = opaque.createSetup();
+const registration = await startRegistration(keys.authentication, productionIdentity);
+const registered = opaque.createRegistrationResponse({ serverSetup: setup, userIdentifier: productionIdentity.client,
+  registrationRequest: registration.registrationRequest });
+const registrationRecord = registration.finish(registered.registrationResponse);
+let challenge;
+let authenticated = false;
+let renewable = false;
+let device = crypto.randomUUID();
+let loginCount = 0, renewalCount = 0;
 const requests = [];
 const server = createServer(async (req, res) => {
   const path = req.url.split("?")[0];
@@ -35,7 +49,7 @@ const server = createServer(async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
   if (path === "/workspace") {
     res.setHeader("Content-Type", "text/html; charset=utf-8");
-    res.setHeader("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+    res.setHeader("Content-Security-Policy", "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self'; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
     return res.end(workspacePage);
   }
   if (["/life-private/frame.html", "/life-private/workspace.js", "/life-private/workspace.css"].includes(path)) {
@@ -44,21 +58,50 @@ const server = createServer(async (req, res) => {
   }
   res.setHeader("Content-Type", "application/json");
   if (req.method === "POST") {
-    assert.equal(path, "/api/security-v2/shadow");
     let text = "";
     for await (const part of req) text += part;
     assert.ok(!text.includes("Synthetic purchase") && !text.includes(password) && !text.includes(secret));
     const next = JSON.parse(text);
+    if (path.endsWith("/login/start")) {
+      challenge = opaque.startLogin({ serverSetup: setup, registrationRecord,
+        startLoginRequest: next.request, userIdentifier: productionIdentity.client, identifiers: productionIdentity });
+      return res.end(JSON.stringify({ challenge: "fixture", response: challenge.loginResponse }));
+    }
+    if (path.endsWith("/login/finish")) {
+      assert.equal(next.challenge, "fixture");
+      opaque.finishLogin({ serverLoginState: challenge.serverLoginState, finishLoginRequest: next.proof,
+        identifiers: productionIdentity });
+      authenticated = renewable = true;
+      device = crypto.randomUUID();
+      loginCount++;
+      return res.end("{}");
+    }
+    if (path.endsWith("/session/refresh")) {
+      if (!renewable) res.statusCode = 401;
+      else { authenticated = true; renewalCount++; }
+      return res.end("{}");
+    }
+    if (path.endsWith("/session/logout")) {
+      authenticated = renewable = false;
+      return res.end("{}");
+    }
+    assert.equal(path, "/api/security-v2/shadow");
+    assert.ok(authenticated);
     assert.equal(next.previous, await shadowDigest(head));
     assert.equal(next.revision, head.revision + 1);
     head = next;
     return res.end(JSON.stringify({ digest: await shadowDigest(head), revision: head.revision }));
   }
+  if (!authenticated && !path.endsWith("/status")) {
+    res.statusCode = 401;
+    return res.end("{}");
+  }
   const data = {
-    "/api/security-v2/status": { encryptedOnly: true, vaultEnabled: true, salt: encodeBase64Url(salt) },
+    "/api/security-v2/status": { environment: productionMarker, profile: kdfProfile, registered: true,
+      encryptedOnly: true, vaultEnabled: true, salt: encodeBase64Url(salt) },
+    "/api/security-v2/me": { environment: productionMarker, platform: "web", device, serverTime: new Date().toISOString(),
+      expiresAt: new Date(Date.now() + 600000).toISOString() },
     "/api/security-v2/vault": { vault, salt: encodeBase64Url(salt) },
-    "/api/security-v2/devices": [{ current: true, server_time: new Date().toISOString(),
-      manage_until: new Date(Date.now() + 290000).toISOString(), access_until: new Date(Date.now() + 600000).toISOString() }],
     "/api/security-v2/vault-state": { privateOnly: true, realtime: null },
     "/api/security-v2/shadow": { privateOnly: true, head },
     "/api/security-v2/shadow-sms": { records: [], next: null },
@@ -70,13 +113,15 @@ await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ viewport: { width: 1360, height: 950 } });
-  page.setDefaultTimeout(6500);
+  page.setDefaultTimeout(10_000);
+  await page.clock.install();
   const errors = [];
   page.on("pageerror", e => { errors.push(e.message); console.log("Error", e.stack?.slice(0, 450)); });
-  page.on("console", msg => { if (msg.type() === "error") errors.push(msg.text().slice(0, 140)); });
+  page.on("console", msg => { if (msg.type() === "error" && !msg.text().includes("401")) errors.push(msg.text().slice(0, 140)); });
   await page.goto("http://127.0.0.1:" + server.address().port + "/workspace");
   const frame = page.frameLocator("iframe");
   const unlock = async () => {
+    await page.locator("#enter:enabled").waitFor();
     await page.locator("#password").fill(password);
     await page.locator("#secret").fill(secret);
     await page.locator("#enter").click();
@@ -84,6 +129,43 @@ try {
   };
   await unlock();
   await frame.getByText("Synthetic purchase", { exact: true }).first().waitFor();
+  assert.equal(loginCount, 1);
+  assert.equal(await page.locator("#temporary").isHidden(), true);
+  assert.equal(await page.evaluate(async () => new Promise(resolve => {
+    const db = indexedDB.open("life-protected-workspace");
+    db.onsuccess = () => {
+      const read = db.result.transaction("device").objectStore("device").get("current");
+      read.onsuccess = () => resolve(!read.result.protector.extractable && read.result.sealed.byteLength === 48);
+    };
+  })), true);
+  authenticated = false;
+  await page.reload();
+  await frame.getByText("Synthetic purchase", { exact: true }).first().waitFor();
+  assert.equal(renewalCount, 1);
+  assert.equal(loginCount, 1);
+  // A foreground workspace outlives the management window, then rotates
+  // its grant without replacing the frame or reusing the login inputs.
+  const stillOpen = await page.locator("iframe").elementHandle();
+  await page.clock.fastForward(301_000);
+  assert.ok(await stillOpen.evaluate(frame => frame.isConnected));
+  authenticated = false;
+  const renewed = page.waitForResponse(response => response.url().endsWith("/me") && response.ok(), { timeout: 5000 });
+  await page.clock.fastForward(275_000);
+  await renewed;
+  assert.equal(renewalCount, 2);
+  assert.equal(loginCount, 1);
+  assert.ok(await stillOpen.evaluate(frame => frame.isConnected));
+  await page.evaluate(() => {
+    Object.defineProperty(document, "hidden", { configurable: true, value: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  assert.equal(await page.locator("iframe").count(), 0);
+  await page.evaluate(() => {
+    delete document.hidden;
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await frame.getByText("Synthetic purchase", { exact: true }).first().waitFor();
+  assert.equal(loginCount, 1);
   assert.equal(await page.locator("#save").isDisabled(), true);
   await frame.getByRole("button", { name: "Зарлага нэмэх", exact: true }).first().click();
   await frame.locator("#amount").fill("12");
@@ -137,7 +219,23 @@ try {
   assert.ok(await frame.locator(".v2-mobile-nav").isVisible());
   await page.locator("#lock").click();
   assert.equal(await page.locator("iframe").count(), 0);
-  assert.equal(requests.filter(request => request.startsWith("POST")).length, 2);
+  await page.locator("#enter:enabled").waitFor();
+  await page.reload();
+  await page.locator("#password").waitFor();
+  assert.equal(await page.locator("iframe").count(), 0);
+  await unlock();
+  device = crypto.randomUUID();
+  await page.reload();
+  await page.locator("#password").waitFor();
+  assert.equal(await page.locator("iframe").count(), 0);
+  await unlock();
+  await page.locator("#logout").click();
+  await page.locator("#enter:enabled").waitFor();
+  assert.ok(!authenticated && !renewable);
+  await page.reload();
+  await page.locator("#password").waitFor();
+  assert.equal(loginCount, 1);
+  assert.equal(requests.filter(request => request === "POST /api/security-v2/shadow").length, 2);
   assert.ok(requests.every(request => !/kotlin|_serverFn|shadow-source/u.test(request)));
   assert.deepEqual(errors, []);
   console.log("Encrypted workspace unlock, save, lock, reopen and navigation passed.");

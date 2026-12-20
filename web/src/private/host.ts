@@ -1,5 +1,4 @@
-import { decodeBase64Url, deriveAccountKeys } from "../../../security-v2/vault.ts";
-import { openVault, type VaultRecord } from "../../../security-v2/production/portal-vault.ts";
+import { forgetBrowser, openBrowser, signOutBrowser } from "./device";
 import { verifyShadow, type Review } from "../../../security-v2/production/shadow-client.ts";
 import { reviewPilotWorkspace } from "../lib/shadow-review";
 import { listenVault } from "../lib/vault-realtime";
@@ -18,15 +17,22 @@ const confirm = byId<HTMLButtonElement>("confirm");
 const report = byId("report");
 const notice = byId("state");
 const error = byId("error");
-const expired = "Сесс дууссан байна. Life Issuer рүү орж дахин нэвтэрнэ үү.";
+const expired = "Сесс дууссан байна. Дахин нэвтэрнэ үү.";
 const unavailable = "Бүртгэлийг шалгаж чадсангүй. Холболтоо шалгана уу. Хүлээгдэж буй хадгалалтыг портал дээр шалгаж болно.";
 const unsaved = "Өөрчлөлт хадгалагдаагүй. Түгжихээс өмнө хадгална уу.";
 let generation = 0;
 let dispose: (() => void) | undefined;
 let dirty = false;
+let path = location.pathname === "/workspace" || location.pathname === "/login" ? "/" : location.pathname;
+let manual = false;
+let renewing = 0;
+const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel("life-workspace-lock") : undefined;
+const waiting = byId("waiting");
 
 function lock(message = "") {
   generation++;
+  clearTimeout(renewing);
+  waiting.hidden = true;
   dispose?.();
   dispose = undefined;
   form.reset();
@@ -41,24 +47,48 @@ function lock(message = "") {
   error.textContent = message;
 }
 
-byId("lock").onclick = () => lock();
+async function forget(signOut: boolean) {
+  manual = true;
+  path = "/";
+  lock();
+  enter.disabled = true;
+  channel?.postMessage("lock");
+  const cleared = await forgetBrowser().then(() => true, () => false);
+  if (!cleared) error.textContent = "Хөтөч дэх түлхүүрийг устгаж чадсангүй. Сайтын өгөгдлийг цэвэрлэнэ үү.";
+  try { if (signOut) await signOutBrowser(); }
+  catch { error.textContent = "Сессийг хааж чадсангүй. Life Issuer дээрээс гарна уу."; }
+  finally { enter.disabled = false; }
+}
+
+if (channel) channel.onmessage = event => {
+  if (event.data === "lock") { manual = true; path = "/"; lock(); }
+};
+byId("lock").onclick = () => void forget(false);
+byId("logout").onclick = () => void forget(true);
 window.addEventListener("pagehide", () => lock());
-document.addEventListener("visibilitychange", () => { if (document.hidden) lock(); });
+window.addEventListener("pageshow", event => { if (event.persisted) void resume(); });
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) lock();
+  else void resume();
+});
+window.addEventListener("online", () => void resume());
 window.addEventListener("beforeunload", event => {
   if (dirty) { event.preventDefault(); event.returnValue = true; }
 });
 
-form.onsubmit = async event => {
+form.onsubmit = event => {
   event.preventDefault();
-  if (enter.disabled || document.hidden) return;
+  void resume({ password: byId<HTMLInputElement>("password").value, secret: byId<HTMLInputElement>("secret").value });
+};
+
+async function resume(credentials?: { password: string; secret: string }) {
+  if (enter.disabled || document.hidden || dispose || (manual && !credentials)) return;
   const ticket = ++generation;
-  const started = performance.now();
-  let deadline = started + 300_000;
+  let deadline = performance.now() + 90_000;
   enter.disabled = true;
-  const password = byId<HTMLInputElement>("password").value;
-  const secret = byId<HTMLInputElement>("secret").value;
   form.reset();
-  error.textContent = "Бүртгэлийг нээж байна…";
+  byId("gate").hidden = true;
+  waiting.hidden = false;
   const check = () => {
     if (ticket === generation && performance.now() >= deadline) lock(expired);
     if (ticket !== generation || document.hidden) throw new Error("vault_locked");
@@ -76,37 +106,43 @@ form.onsubmit = async event => {
     return response.json();
   }
   try {
-    const [profile, wrapped, state, devices] = await Promise.all([
-      api<{ encryptedOnly: boolean; vaultEnabled: boolean; importing?: boolean; salt: string }>("status"),
-      api<{ vault: VaultRecord | null; salt: string }>("vault"),
-      api<{ privateOnly: boolean; realtime: unknown }>("vault-state"),
-      api<{ current: boolean; server_time: string; manage_until: string; access_until: string }[]>("devices"),
-    ]);
-    check();
-    const current = devices.find(device => device.current);
-    if (!current) { lock(expired); return; }
-    deadline = Math.min(deadline, started + Math.min(Date.parse(current.manage_until), Date.parse(current.access_until)) - Date.parse(current.server_time));
-    if (!Number.isFinite(deadline) || deadline <= performance.now()) {
-      lock("Life Issuer дээр «Дахин баталгаажуулах» товчийг дараад Life-ийг нээнэ үү.");
-      return;
-    }
-    if (!profile.encryptedOnly || !profile.vaultEnabled || profile.importing || !state.privateOnly ||
-        profile.salt !== wrapped.salt || !wrapped.vault) throw new Error("vault_unavailable");
-    const keys = await deriveAccountKeys(password, secret, decodeBase64Url(wrapped.salt));
-    let key: Uint8Array<ArrayBuffer>;
-    try { key = await openVault(wrapped.vault, keys.unlock); }
-    finally { keys.unlock.fill(0); keys.authentication.fill(0); }
-    if (generation !== ticket || document.hidden) { key.fill(0); return; }
-    openWorkspace(wrapped.vault.accountId, key, state.realtime, ticket, check, api, deadline);
+    const opened = await openBrowser(check, credentials);
+    if (generation !== ticket || document.hidden) { opened?.key.fill(0); return; }
+    if (!opened) { lock(); return; }
+    manual = false;
+    deadline = opened.deadline;
+    const renew = opened.renew;
+    const plan = () => {
+      const remaining = deadline - performance.now();
+      const rotate = remaining > 32_000 && !!navigator.locks;
+      renewing = window.setTimeout(async () => {
+        if (ticket !== generation) return;
+        if (!rotate) { lock(expired); return; }
+        const guard = window.setTimeout(() => { if (ticket === generation) lock(expired); },
+          Math.max(0, deadline - performance.now()));
+        try {
+          deadline = await renew();
+          check();
+          plan();
+        } catch { if (ticket === generation) lock(expired); }
+        finally { clearTimeout(guard); }
+      }, Math.max(0, remaining - (rotate ? 25_000 : 0)));
+    };
+    plan();
+    byId("temporary").hidden = opened.remembered;
+    openWorkspace(opened.account, opened.key, opened.realtime, ticket, check, api);
   } catch (cause) {
     if (ticket !== generation) return;
-    lock(cause instanceof Error && /vault_failed|Invalid account/u.test(cause.message)
-      ? "Нууц үг болон Secret Key-гээ шалгана уу." : unavailable);
+    const invalid = cause instanceof Error && /vault_failed|Invalid account|Authentication failed|authentication_failed/u.test(cause.message);
+    lock(!credentials && (invalid || cause instanceof DOMException) ? "" :
+      invalid ? "Нууц үг болон Secret Key-гээ шалгана уу." : unavailable);
   }
-};
+}
+
+void resume();
 
 function openWorkspace(account: string, key: Uint8Array<ArrayBuffer>, realtime: unknown, ticket: number,
-  check: () => void, api: <T>(path: string, body?: object) => Promise<T>, deadline: number) {
+  check: () => void, api: <T>(path: string, body?: object) => Promise<T>) {
   const draft = browserDraft(account, key);
   const frame = document.createElement("iframe");
   frame.title = "Миний хувийн орон зай";
@@ -122,10 +158,8 @@ function openWorkspace(account: string, key: Uint8Array<ArrayBuffer>, realtime: 
   let ready = false;
   let stop: (() => void) | undefined;
   const timeout = window.setTimeout(() => lock(unavailable), 35_000);
-  const expiry = window.setTimeout(() => lock("Сан түгжигдлээ."), Math.max(0, deadline - performance.now()));
   dispose = () => {
     clearTimeout(timeout);
-    clearTimeout(expiry);
     key.fill(0);
     stop?.();
     port.close();
@@ -140,7 +174,6 @@ function openWorkspace(account: string, key: Uint8Array<ArrayBuffer>, realtime: 
     review.disabled = dirty || reading || saving;
     frame.inert = saving;
   };
-  const path = location.pathname === "/workspace" ? "/" : location.pathname;
   const synced = () => "Шифрлэсэн · " + revision;
   async function read() {
     if (generation !== ticket) return;
@@ -228,12 +261,13 @@ function openWorkspace(account: string, key: Uint8Array<ArrayBuffer>, realtime: 
   }
   port.onmessage = ({ data }) => {
     if (generation !== ticket) return;
+    if (typeof data.path === "string" && /^\/[a-z0-9/-]*$/u.test(data.path)) path = data.path;
     if (data.connected) { void read(); return; }
     if (data.failed) { lock(unavailable); return; }
     if (data.ready && !ready) {
       clearTimeout(timeout);
       ready = true;
-      byId("gate").hidden = true;
+      waiting.hidden = byId("gate").hidden = true;
       byId("tools").hidden = frame.hidden = false;
       error.textContent = "";
       stop = listenVault(realtime, read, () => { if (ticket === generation) lock(expired); });

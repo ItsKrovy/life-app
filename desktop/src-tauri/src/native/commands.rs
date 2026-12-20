@@ -100,7 +100,22 @@ pub async fn verify_shadow(
 #[tauri::command]
 pub fn lock_vault(window: WebviewWindow) -> Result<(), String> {
     windows::require_settings(&window)?;
-    security::lock_vault();
+    security::forget_vault()
+}
+
+#[tauri::command]
+pub async fn resume_vault(
+    window: WebviewWindow,
+    state: State<'_, Arc<Shared>>,
+) -> Result<(), String> {
+    windows::require_settings(&window)?;
+    let _guard = state.config_lock.lock().await;
+    if !state.inner.lock().unwrap().preferences.connected {
+        return Ok(());
+    }
+    if security::resume_vault(&window).await? {
+        security::verify_shadow(&state.directory, true).await?;
+    }
     Ok(())
 }
 

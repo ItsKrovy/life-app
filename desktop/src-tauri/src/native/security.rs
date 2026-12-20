@@ -76,6 +76,7 @@ pub(super) fn hub_connection_error(error: &reqwest::Error) -> String {
 }
 
 struct ActiveSession {
+    device: String,
     access: Zeroizing<String>,
     until: Instant,
 }
@@ -201,6 +202,7 @@ async fn accept(grant: Value) -> Result<ActiveSession, String> {
         .filter(|value| token(value))
         .ok_or(INVALID_SESSION)?;
     storage::set_secret(&credential()?, refresh)?;
+    let checked = Instant::now();
     let active = request("me", None, Some(access))
         .await
         .map_err(|error| error.message("me"))?;
@@ -223,7 +225,8 @@ async fn accept(grant: Value) -> Result<ActiveSession, String> {
     }
     Ok(ActiveSession {
         access: Zeroizing::new(access.to_owned()),
-        until: Instant::now() + Duration::from_secs(seconds as u64),
+        device: active["device"].as_str().ok_or(INVALID_SESSION)?.to_owned(),
+        until: checked + Duration::from_secs(seconds as u64),
     })
 }
 
@@ -245,11 +248,11 @@ pub async fn sign_in(password: String, key: String, code: String) -> Result<(), 
         return Err(PROFILE_MISMATCH.into());
     }
     let salt = status["salt"].as_str().ok_or(PROFILE_MISMATCH)?.to_owned();
-    let (authentication, message) = tokio::task::spawn_blocking(move || {
+    let (authentication, message, password, key) = tokio::task::spawn_blocking(move || {
         let authentication = vault::derive(&password, &key, &salt, Purpose::Authentication)?;
         let message = start(authentication.as_ref())
             .map_err(|_| "Life баталгаажуулалтыг эхлүүлж чадсангүй.")?;
-        Ok::<_, String>((authentication, message))
+        Ok::<_, String>((authentication, message, password, key))
     })
     .await
     .map_err(|_| "Life баталгаажуулалтыг эхлүүлж чадсангүй.")??;
@@ -283,7 +286,26 @@ pub async fn sign_in(password: String, key: String, code: String) -> Result<(), 
     )
     .await
     .map_err(|error| error.message("login/finish"))?;
-    *current = Some(accept(grant).await?);
+    let active = current.insert(accept(grant).await?);
+    if encrypted_only() {
+        forget_vault()?;
+        let ticket = vault_slot().lock();
+        let response = request("vault", None, Some(&active.access))
+            .await
+            .map_err(|error| error.message("vault"))?;
+        if !response["vault"].is_null() {
+            let name = vault_name()?;
+            let binding = vault::device_binding(&name, &active.device, &response);
+            let opened =
+                tokio::task::spawn_blocking(move || vault::open(&response, &password, &key, ""))
+                    .await
+                    .map_err(|_| vault::LOCKED)??;
+            let slot = vault_slot();
+            if slot.current(ticket) && active.until > Instant::now() {
+                storage::set_secret(&name, &vault::device_record(&binding, &opened))?;
+            }
+        }
+    }
     Ok(())
 }
 
@@ -333,6 +355,7 @@ async fn active_session(current: &mut Option<ActiveSession>) -> Result<&ActiveSe
         Err(error) => {
             *current = None;
             if matches!(error, RequestFailure::Http(401)) {
+                forget_vault()?;
                 storage::forget_secret(&name)?;
             }
             return Err(error.message("session/refresh"));
@@ -343,7 +366,7 @@ async fn active_session(current: &mut Option<ActiveSession>) -> Result<&ActiveSe
 }
 
 pub async fn sign_out() -> Result<(), String> {
-    lock_vault();
+    forget_vault()?;
     let mut current = session().lock().await;
     let name = credential()?;
     let body =
@@ -375,6 +398,69 @@ pub fn lock_vault() {
     vault_slot().lock();
 }
 
+fn vault_name() -> Result<String, String> {
+    Ok(format!("{}:vault:v1", credential()?))
+}
+
+pub fn forget_vault() -> Result<(), String> {
+    let mut slot = vault_slot();
+    slot.lock();
+    if encrypted_only() {
+        storage::forget_secret(&vault_name()?)?;
+    }
+    Ok(())
+}
+
+pub async fn resume_vault(window: &tauri::WebviewWindow) -> Result<bool, String> {
+    if !encrypted_only() || !window.is_focused().unwrap_or(false) {
+        return Ok(false);
+    }
+    let name = vault_name()?;
+    let Some(value) = storage::get_secret(&name).map(Zeroizing::new) else {
+        return Ok(false);
+    };
+    let mut current = session().lock().await;
+    let active = active_session(&mut current).await?;
+    if vault_unlocked() {
+        return Ok(false);
+    }
+    let ticket = vault_slot().lock();
+    let response = request("vault", None, Some(&active.access))
+        .await
+        .map_err(|error| error.message("vault"))?;
+    let binding = vault::device_binding(&name, &active.device, &response);
+    let key = vault::device_open(&binding, &value)?;
+    let account = response["vault"]["accountId"]
+        .as_str()
+        .ok_or(vault::LOCKED)?
+        .to_owned();
+    if !window.is_focused().unwrap_or(false) {
+        return Ok(false);
+    }
+    let mut slot = vault_slot();
+    if storage::get_secret(&name).map(Zeroizing::new).as_ref() != Some(&value) {
+        return Ok(false);
+    }
+    install(&mut slot, ticket, active.until, key, account)?;
+    Ok(true)
+}
+
+fn install(
+    slot: &mut vault::Slot,
+    ticket: u64,
+    until: Instant,
+    key: vault::Key,
+    account: String,
+) -> Result<(), String> {
+    let until = until.min(Instant::now() + Duration::from_secs(300));
+    slot.install(ticket, until, key, account)?;
+    tokio::spawn(async move {
+        tokio::time::sleep_until(until.into()).await;
+        vault_unlocked();
+    });
+    Ok(())
+}
+
 pub fn vault_unlocked() -> bool {
     vault_slot().unlocked(Instant::now())
 }
@@ -395,6 +481,9 @@ pub async fn unlock_vault(
     if !vault_enabled() {
         return Err(CONFIGURATION.into());
     }
+    if !recovery.is_empty() {
+        forget_vault()?;
+    }
     let ticket = vault_slot().lock();
     let mut current = session().lock().await;
     let active = active_session(&mut current).await?;
@@ -408,17 +497,23 @@ pub async fn unlock_vault(
         .as_str()
         .unwrap_or_default()
         .to_owned();
+    let remember = encrypted_only() && recovery.is_empty();
+    let name = vault_name()?;
+    let binding = vault::device_binding(&name, &active.device, &response);
     let key =
         tokio::task::spawn_blocking(move || vault::open(&response, &password, &secret, &recovery))
             .await
             .map_err(|_| vault::LOCKED)??;
-    let until = active.until.min(Instant::now() + Duration::from_secs(300));
-    vault_slot().install(ticket, until, key, account)?;
-    tokio::spawn(async move {
-        tokio::time::sleep_until(until.into()).await;
-        // A newer unlock may have a later deadline.
-        vault_unlocked();
-    });
+    if !window.is_focused().unwrap_or(false) {
+        return Err(vault::LOCKED.into());
+    }
+    let mut slot = vault_slot();
+    install(&mut slot, ticket, active.until, key, account)?;
+    if remember {
+        slot.with_key(ticket, |key| {
+            storage::set_secret(&name, &vault::device_record(&binding, key))
+        })?;
+    }
     Ok(())
 }
 

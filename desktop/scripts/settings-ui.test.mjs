@@ -38,7 +38,8 @@ test("settings connection, secrets, unsaved preferences, and update controls", a
           if (arguments_.password === "incorrect") throw "Vault unlock failed";
           window.fixture.vaultUnlocked = true;
         }
-        if (command === "lock_vault") window.fixture.vaultUnlocked = false;
+        if (command === "resume_vault" && window.fixture.remembered) window.fixture.vaultUnlocked = true;
+        if (command === "lock_vault") window.fixture.vaultUnlocked = window.fixture.remembered = false;
         if (command === "save_remote_settings") window.fixture.remote = { enabled: arguments_.enabled, name: arguments_.name, status: arguments_.enabled ? "Ready" : "Disabled", secondsRemaining: null };
         if (command === "cancel_remote_shutdown") window.fixture.remote.secondsRemaining = null;
         if (command === "save_shortcut") {
@@ -199,6 +200,17 @@ test("settings connection, secrets, unsaved preferences, and update controls", a
     await page.locator("#vault-recovery").fill("discard on blur");
     await page.evaluate(() => window.dispatchEvent(new Event("blur")));
     assert.equal(await page.locator("#vault-recovery").inputValue(), "");
+    await page.evaluate(() => {
+      window.fixture.remembered = true;
+      window.dispatchEvent(new Event("focus"));
+    });
+    await page.locator("#private-summary").filter({ hasText: "1.25 ₮" }).waitFor();
+    await page.locator("#vault-lock").click();
+    await page.locator("#vault-form").waitFor();
+    const previous = await page.evaluate(() => window.calls.filter(c => c.command === "resume_vault").length);
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await page.waitForFunction(count => window.calls.filter(c => c.command === "resume_vault").length > count, previous);
+    assert.equal(await page.locator("#private-summary").textContent(), "");
     assert.deepEqual(errors, []);
   } finally { await browser?.close(); await new Promise((resolve) => server.close(resolve)); }
 });

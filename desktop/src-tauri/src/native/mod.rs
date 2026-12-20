@@ -134,6 +134,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::get_state,
             commands::unlock_vault,
+            commands::resume_vault,
             commands::lock_vault,
             commands::verify_shadow,
             commands::save_settings,

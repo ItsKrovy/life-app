@@ -54,6 +54,9 @@ if (!css || frame.output.some(f => f.type === "chunk" && !f.isEntry)) throw new 
 const digest = createHash("sha256").update(script).digest("base64");
 const policy = `default-src 'none'; script-src 'sha256-${digest}'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'`;
 await writeFile(resolve(out, "frame.html"), `<!doctype html><html lang="mn"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${policy}"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Life</title><style>${css}</style></head><body><div id="root"></div><script>${script}</script></body></html>`);
-const [host] = await build({ ...base, build: bundle("host.ts") });
+const [host] = await build({ ...base,
+  resolve: { ...base.resolve, alias: { "@serenity-kit/opaque": resolve("node_modules/@serenity-kit/opaque/esm/index.js") } },
+  build: bundle("host.ts"),
+});
 await writeFile(resolve(out, "workspace.js"), host.output.find(f => f.type === "chunk").code);
 await writeFile(resolve(out, "workspace.css"), await readFile("src/private/workspace.css"));

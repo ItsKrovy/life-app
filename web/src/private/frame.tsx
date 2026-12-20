@@ -15,7 +15,7 @@ function ModulePage() {
   return Page ? <Page segments={segments.filter(Boolean)} /> : <HomeHub />;
 }
 
-function mount(initial: string) {
+function mount(initial: string, port: MessagePort) {
   const root = createRootRoute({
     component: () => <AppFrame privateWorkspace><Outlet /><Toaster /></AppFrame>,
     errorComponent: () => <p role="alert">Энэ хэсгийг нээж чадсангүй. Өөр хэсэг сонгоно уу.</p>,
@@ -26,6 +26,7 @@ function mount(initial: string) {
     createRoute({ getParentRoute: () => root, path: "/$module/$", component: ModulePage }),
   ]);
   const router = createRouter({ routeTree, history: createMemoryHistory({ initialEntries: [initial] }) });
+  router.subscribe("onResolved", ({ toLocation }) => port.postMessage({ path: toLocation.pathname }));
   createRoot(document.getElementById("root")!).render(<RouterProvider router={router} />);
 }
 
@@ -42,7 +43,7 @@ if (window.parent !== window) {
       if (!Array.isArray(data.rows) || data.version !== version) return;
       try {
         showDocuments(data.rows, () => port.postMessage({ changes: edits(), version: ++version }), data.draft);
-        if (!mounted) mount(data.path);
+        if (!mounted) mount(data.path, port);
         mounted = true;
         port.postMessage({ ready: true, version });
       } catch { port.postMessage({ failed: true }); }

@@ -40,6 +40,9 @@ function render(state) {
   $("server").readOnly = !!state.securityV2;
   const vaultAvailable = state.securityV2 && state.preferences.connected && typeof state.vaultUnlocked === "boolean";
   $("vault").hidden = !vaultAvailable;
+  $("vault-hint").textContent = state.encryptedOnly
+    ? "Нууц үг болон Secret Key-гээ оруулсны дараа энэ компьютерт Life автоматаар нээгдэнэ. «Түгжих» товчоор зогсооно."
+    : "Сангаа Life Issuer порталд үүсгэнэ. Өөр цонх руу шилжихэд эсвэл 5 минутын дараа сан түгжигдэнэ.";
   $("vault-heading").textContent = state.encryptedOnly ? "Миний хувийн орон зай" : "Түлхүүрийн сан";
   $("shadow-check").textContent = state.encryptedOnly ? "Шинэчлэх" : "Шифрлэсэн хуулбар шалгах";
   if (state.encryptedOnly) {
@@ -116,13 +119,29 @@ $("vault-lock").addEventListener("click", async () => {
   try {
     clearOverview();
     await invoke("lock_vault");
-    await refreshState();
+    render(await invoke("get_state"));
   } catch {
     $("vault-error").textContent = "Сангийн төлөвийг шалгаж чадсангүй.";
   }
 });
 
-async function refreshState() { if (invoke) render(await invoke("get_state")); }
+let resuming = false;
+async function refreshState(focused = false) {
+  if (!invoke || resuming) return;
+  const state = await invoke("get_state");
+  const changed = !current?.preferences.connected || current?.vaultUnlocked;
+  if (!busy && !resuming && state.encryptedOnly && state.preferences.connected &&
+      !state.vaultUnlocked && document.hasFocus() && (focused || changed)) {
+    resuming = true;
+    try {
+      await invoke("resume_vault");
+    } catch {
+      $("vault-error").textContent = "Автоматаар нээж чадсангүй. Холболтоо шалгаад дахин нээнэ үү.";
+    } finally { resuming = false; }
+    render(await invoke("get_state"));
+  } else render(state);
+}
+window.addEventListener("focus", () => { refreshState(true).catch(() => {}); });
 
 async function action(callback, success) {
   if (busy || !invoke) return;
@@ -192,6 +211,7 @@ $("settings-form").addEventListener("submit", (event) => {
       secretKey: $("security-key").value, deviceCode: $("security-device").value.trim() } };
     for (const id of ["security-password", "security-key", "security-device"]) $(id).value = "";
     await invoke("save_settings", input);
+    if (current?.encryptedOnly && input.enrollment.password) await invoke("resume_vault");
     $("secret").value = "";
     initialized = false;
   }, "Мэдээлэл холбогдсон. Life нь хавтан дээр сонсож байх болно.");

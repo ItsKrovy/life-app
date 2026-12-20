@@ -3,7 +3,7 @@ use base64::{engine::general_purpose::URL_SAFE_NO_PAD as BASE64, Engine};
 use hkdf::Hkdf;
 use ring::aead::{Aad, LessSafeKey, Nonce, UnboundKey, AES_256_GCM};
 use serde_json::Value;
-use sha2::Sha256;
+use sha2::{Digest, Sha256};
 use std::time::Instant;
 use zeroize::Zeroizing;
 
@@ -15,6 +15,44 @@ pub(crate) const PROFILE_MISMATCH: &str =
 const INVALID: &str = "Түлхүүр эсвэл сангийн мэдээлэл тохирохгүй байна.";
 pub(crate) const LOCKED: &str = "Түлхүүрийн сан түгжээтэй байна. Дахин нээнэ үү.";
 pub(crate) type Key = Zeroizing<[u8; 32]>;
+
+// Only this opaque credential goes into Windows Credential Manager.
+// A new login, device, hub or credential wrapper must not reuse it.
+pub(crate) fn device_binding(scope: &str, device: &str, response: &Value) -> String {
+    let record = &response["vault"];
+    let context = serde_json::json!([
+        scope,
+        device,
+        response["salt"],
+        record["accountId"],
+        record["revision"],
+        record["wrappedKey"]
+    ]);
+    BASE64.encode(Sha256::digest(context.to_string().as_bytes()))
+}
+
+pub(crate) fn device_record(binding: &str, key: &Key) -> Zeroizing<String> {
+    let mut value = Zeroizing::new(String::with_capacity(binding.len() + 44));
+    value.push_str(binding);
+    value.push('.');
+    BASE64.encode_string(key.as_ref(), &mut value);
+    value
+}
+
+pub(crate) fn device_open(binding: &str, value: &str) -> Result<Key, String> {
+    let (scope, encoded) = value.split_once('.').ok_or(LOCKED)?;
+    let mut key = Zeroizing::new([0u8; 32]);
+    if scope != binding
+        || encoded.len() != 43
+        || BASE64
+            .decode_slice(encoded, key.as_mut())
+            .map_err(|_| LOCKED)?
+            != 32
+    {
+        return Err(LOCKED.into());
+    }
+    Ok(key)
+}
 
 pub(crate) enum Purpose {
     Authentication,
@@ -169,6 +207,10 @@ pub(crate) struct Slot {
 }
 
 impl Slot {
+    pub(crate) fn current(&self, ticket: u64) -> bool {
+        self.generation == ticket
+    }
+
     pub(crate) fn lock(&mut self) -> u64 {
         self.generation = self.generation.wrapping_add(1);
         self.active = None;
@@ -184,7 +226,7 @@ impl Slot {
         key: Key,
         account: String,
     ) -> Result<(), String> {
-        if self.generation != ticket || until <= Instant::now() {
+        if !self.current(ticket) || until <= Instant::now() {
             return Err(LOCKED.into());
         }
         self.account = account;
@@ -277,6 +319,24 @@ mod tests {
             "../../../security-v2/interop/fixtures/vault-access.json"
         ))
         .unwrap()
+    }
+
+    #[test]
+    fn remembered_key_needs_the_same_session_and_envelope() {
+        let mut response = fixture();
+        let key = Zeroizing::new([7u8; 32]);
+        let binding = device_binding("issuer+hub", "device", &response);
+        let record = device_record(&binding, &key);
+        assert!(device_open(&binding, &record).unwrap() == key);
+        for other in [
+            device_binding("issuer+hub", "new", &response),
+            device_binding("other", "device", &response),
+        ] {
+            assert!(device_open(&other, &record).is_err());
+        }
+        response["vault"]["revision"] = json!(4);
+        assert!(device_open(&device_binding("issuer+hub", "device", &response), &record).is_err());
+        assert!(device_open(&binding, "invalid").is_err());
     }
 
     #[test]

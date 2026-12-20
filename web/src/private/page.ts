@@ -7,11 +7,13 @@ export const workspacePage = `<!doctype html>
 <script defer src="/life-private/workspace.js"></script></head>
 <body>
 <header hidden id="tools">
+  <span hidden id="temporary">Хөтөч түлхүүр хадгалахыг зөвшөөрсөнгүй.</span>
   <span id="state" role="status"></span>
   <button type="button" id="review">SMS ба тайлан</button>
   <button type="button" id="refresh">Шинэчлэх</button>
   <button type="button" class="primary" id="save" disabled>Хадгалах</button>
   <button type="button" id="lock">Түгжих</button>
+  <button type="button" id="logout">Гарах</button>
 </header>
 <dialog id="preview" aria-labelledby="preview-title">
   <h2 id="preview-title">SMS ба тайлан</h2>
@@ -19,16 +21,17 @@ export const workspacePage = `<!doctype html>
   <button type="button" id="cancel">Болих</button>
   <button type="button" class="primary" id="confirm">Шифрлэж хадгалах</button>
 </dialog>
-<main id="gate">
+<main id="waiting" role="status">Бүртгэлийг нээж байна…</main>
+<main hidden id="gate">
   <form id="unlock" autocomplete="off">
     <strong>Life</strong>
     <h1>Миний хувийн орон зай</h1>
-    <p>Мэдээллээ энэ төхөөрөмж дээр тайлж нээнэ.</p>
+    <p>Энэ хөтөч дээр Life автоматаар нээгдэнэ. Дахин нууц үг шаардах бол «Түгжих» товчийг дарна уу.</p>
     <label>Нууц үг<input id="password" type="password" autocomplete="off" maxlength="1024" required></label>
     <label>Secret Key<input id="secret" type="password" autocomplete="off" minlength="51" maxlength="51" required></label>
     <button class="primary" id="enter" type="submit">Нүүр рүү орох</button>
     <p id="error" role="alert"></p>
-    <a href="/api/security-v2/portal#vault">Нэвтрэх, сан сэргээх, SMS шалгах</a>
+    <a href="/api/security-v2/portal#vault">Төхөөрөмж удирдах, бүртгэл сэргээх</a>
   </form>
 </main>
 </body></html>`;
