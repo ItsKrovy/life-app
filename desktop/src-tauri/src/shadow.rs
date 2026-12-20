@@ -60,13 +60,18 @@ pub(crate) fn validate(bytes: &[u8]) -> Result<(), String> {
 }
 
 impl Shadow {
+    pub fn is_private(&self) -> bool {
+        self.record_id == "life-private"
+    }
+
     pub fn digest(&self) -> String {
         hash(&self.parts.join("\n"))
     }
 
     fn aad(&self, account: &str, index: usize) -> Aad<String> {
         let id = hash(&format!(
-            "life-shadow\n1\nworkspace\nlife\n{}\n{}\n{}\n{}\n{}",
+            "life-shadow\n1\nworkspace\n{}\n{}\n{}\n{}\n{}\n{}",
+            self.record_id,
             self.operation_id,
             self.previous.as_deref().unwrap_or("-"),
             self.batch_id,
@@ -85,7 +90,7 @@ impl Shadow {
         bytes: &[u8],
         parent: Option<&Self>,
     ) -> Result<Self, String> {
-        if bytes.is_empty() || bytes.len() > CHUNK * 64 {
+        if parent.is_some_and(Self::is_private) || bytes.is_empty() || bytes.len() > CHUNK * 64 {
             return Err(INVALID.into());
         }
         let cipher =
@@ -128,7 +133,7 @@ impl Shadow {
         };
         if self.version != 1
             || self.kind != "workspace"
-            || self.record_id != "life"
+            || (self.record_id != "life" && !self.is_private())
             || self.key_epoch != 1
             || self.revision < 1
             || !(1..=64).contains(&self.parts.len())
@@ -202,6 +207,19 @@ mod tests {
             &*fixture.open(&key, account).unwrap(),
             "Life · туршилт".as_bytes()
         );
+        let private: Shadow = serde_json::from_str(include_str!(
+            "../../../security-v2/interop/fixtures/shadow-private.json"
+        ))
+        .unwrap();
+        assert!(private.is_private());
+        assert_eq!(
+            &*private.open(&key, account).unwrap(),
+            "Life · private".as_bytes()
+        );
+        assert!(Shadow::seal(&key, account, b"mirror", Some(&private)).is_err());
+        let mut stale = private.clone();
+        stale.record_id = "life".into();
+        assert!(stale.open(&key, account).is_err());
         let paths: Vec<String> =
             serde_json::from_str(include_str!("../../../security-v2/shadow-paths.json")).unwrap();
         let rows: Vec<_> = paths

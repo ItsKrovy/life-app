@@ -17,12 +17,14 @@ internal data class ShadowDocument(
 ) {
     init {
         require(version == 1 && keyEpoch == 1 && revision > 0)
-        require((kind == "workspace" && recordId == "life") ||
+        require((kind == "workspace" && (recordId == "life" || isPrivate())) ||
             (kind == "sms" && recordId == "inbox" && revision == 1 && parts.size == 1))
         require(operationId.matches(Regex("[A-Za-z0-9_-]{16,100}")) && batchId.matches(Regex("[a-f0-9]{32}")))
         require(if (revision == 1) previous == null else previous?.matches(Regex("[a-f0-9]{64}")) == true)
         require(parts.size in 1..64)
     }
+
+    fun isPrivate() = recordId == "life-private"
 
     fun digest() = hash(parts.joinToString("\n"))
 
@@ -59,6 +61,7 @@ internal data class ShadowDocument(
         }
 
         fun seal(key: ByteArray, account: String, input: ByteArray, parent: ShadowDocument?): ShadowDocument {
+            require(parent?.isPrivate() != true)
             require(input.size in 1..64 * CHUNK)
             val count = (input.size + CHUNK - 1) / CHUNK
             val header = ShadowDocument(1, "workspace", "life", 1, Math.addExact(parent?.revision ?: 0, 1),

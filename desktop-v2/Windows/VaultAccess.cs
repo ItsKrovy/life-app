@@ -42,12 +42,12 @@ internal sealed class VaultAccess : IDisposable
             if (!Active() || ticket != generation) throw new OperationCanceledException();
     }
 
-    internal ShadowDocument Seal(long ticket, byte[] payload, ShadowDocument? parent)
+    internal ShadowDocument Seal(long ticket, byte[] payload, ShadowDocument? parent, bool privateEdit = false)
     {
         lock (sync)
         {
             Check(ticket);
-            var sealedCopy = ShadowDocument.Seal(key!, account!, payload, parent);
+            var sealedCopy = ShadowDocument.Seal(key!, account!, payload, parent, privateEdit);
             Check(ticket);
             return sealedCopy;
         }

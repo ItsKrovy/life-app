@@ -48,13 +48,14 @@ internal fun VaultSettings(session: SecuritySession, prefs: life.android.data.Pr
         }
     }
     LifeCard {
-        Eyebrow("Түлхүүрийн сан · Тусгаарласан туршилт")
+        val encrypted = life.android.BuildConfig.SECURITY_V2_ENCRYPTED_ONLY
+        Eyebrow(if (encrypted) "Түлхүүрийн сан" else "Түлхүүрийн сан · Тусгаарласан туршилт")
         if (opened) {
             Muted("Сан нээлттэй. Энэ дэлгэцээс гарах эсвэл 5 минут өнгөрөхөд сан автоматаар түгжигдэнэ.")
             var bankProtected by remember { mutableStateOf(prefs.protectBankSms) }
-            Muted("Шифрлэсэн горимд банкны SMS-г тусдаа дараалалд хадгална. Сан түгжээтэй үед илгээхгүй. Үндсэн үлдэгдэл шинэчлэгдэхгүй.")
-            if (bankProtected) Muted("Энгийн горимд шилжвэл сервер банкны SMS-г унших боломжтой. Үлдэгдэл шинэчлэхэд өмнөх SMS-г дахин уншиж болно.")
-            OutlinedButton(onClick = {
+            if (bankProtected) Muted("Сан түгжээтэй үед банкны SMS утсан дээр хүлээнэ. Web дээр сангаа нээж, гүйлгээг шалгаад хадгалахад үлдэгдэл шинэчлэгдэнэ.")
+            if (!encrypted && bankProtected) Muted("Энгийн горимд шилжвэл сервер банкны SMS-г унших боломжтой. Үлдэгдэл шинэчлэхэд өмнөх SMS-г дахин уншиж болно.")
+            if (!encrypted) OutlinedButton(onClick = {
                 prefs.protectBankSms = !bankProtected
                 bankProtected = prefs.protectBankSms
             }) { Text(if (bankProtected) "Банкны SMS-г энгийн горимоор илгээх" else "Банкны SMS-г шифрлэж илгээх") }
@@ -100,7 +101,7 @@ internal fun VaultSettings(session: SecuritySession, prefs: life.android.data.Pr
                 OutlinedButton(onClick = { work?.cancel(); session.lockVault() }) { Text("Цуцлах") }
             }
         }
-        Muted("Туршилтын хуулбарыг шалгахад эх өгөгдөл өөрчлөгдөхгүй.")
+        if (!encrypted) Muted("Туршилтын хуулбарыг шалгахад эх өгөгдөл өөрчлөгдөхгүй.")
     }
 }
 

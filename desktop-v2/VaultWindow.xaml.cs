@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using System.Globalization;
 using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -17,6 +18,7 @@ public partial class VaultWindow : Window
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(1) };
     private readonly DispatcherTimer refresh = new() { Interval = TimeSpan.FromMilliseconds(350) };
     private bool refreshQueued;
+    private int revision;
     private CancellationTokenSource? pending;
 
     internal VaultWindow(SecuritySession session)
@@ -85,7 +87,10 @@ public partial class VaultWindow : Window
         ClearInputs();
         Status.Text = "Сан түгжээтэй байна.";
         Inputs.Visibility = Visibility.Visible;
-        ShadowButton.Visibility = LockButton.Visibility = Visibility.Collapsed;
+        revision = 0;
+        Amount.Clear();
+        Note.Clear();
+        Purchase.Visibility = ShadowButton.Visibility = LockButton.Visibility = Visibility.Collapsed;
     }
 
     private void QueueRefresh()
@@ -96,21 +101,57 @@ public partial class VaultWindow : Window
 
     private async void VerifyShadow(object sender, RoutedEventArgs e) => await CheckShadow(false);
 
-    private async Task CheckShadow(bool refreshOnly)
+    private async void SaveExpense(object sender, RoutedEventArgs e)
+    {
+        if (pending is not null || !session.Vault.Unlocked || revision == 0) return;
+        const NumberStyles style = NumberStyles.AllowDecimalPoint;
+        if (!decimal.TryParse(Amount.Text.Trim().Replace(',', '.'), style, CultureInfo.InvariantCulture, out var value) ||
+            value is <= 0 or > 90_071_992_547_409.91m || decimal.Round(value, 2) != value)
+        {
+            Status.Text = "Тэгээс их дүн оруулна уу. Бутархай хэсэг хоёр хүртэл оронтой байна.";
+            return;
+        }
+        await CheckShadow(false, new(revision, value, Note.Text));
+    }
+
+    private async Task CheckShadow(bool refreshOnly, ShadowSpend.Edit? edit = null)
     {
         if (pending is not null) return;
         using var attempt = pending = new CancellationTokenSource();
-        ShadowButton.IsEnabled = false;
-        Status.Text = "Туршилтын өгөгдлийн хуулбарыг шалгаж байна…";
+        Purchase.IsEnabled = ShadowButton.IsEnabled = false;
+        Status.Text = "Шифрлэсэн бүртгэлийг шалгаж байна…";
         try
         {
-            var (revision, count, balance) = await session.VerifyShadow(attempt.Token, refreshOnly);
+            var result = await session.VerifyShadow(attempt.Token, refreshOnly, edit);
             if (!attempt.IsCancellationRequested && session.Vault.Unlocked)
             {
-                Status.Text = revision == 0 ? "Сан нээлттэй. Шифрлэсэн хуулбар хараахан үүсээгүй байна."
+                revision = result.Revision;
+                Purchase.Visibility = result.Spend?.CanAdd == true && !result.HasPending && !result.Importing ? Visibility.Visible : Visibility.Collapsed;
+                if (edit is not null || result.HasPending) { Amount.Clear(); Note.Clear(); }
+                Status.Text = result.Importing
+                    ? (revision == 0 ? "«Life Issuer нээх» товчоор орж, өмнөх баримтуудаа шифрлэж хуулна уу. Хоосон бүртгэл үүсгэхгүй."
+                        : $"Шифрлэсэн хувилбар {revision}-ийг нээлээ. Өгөгдөл шилжүүлж дуустал зөвхөн унших боломжтой.")
+                    : result.HasPending ? "Хүлээгдэж буй өөрчлөлт байна. Хуулбараа дахин шалгана уу."
+                    : revision == 0 ? "Сан нээлттэй. Шифрлэсэн хуулбар хараахан үүсээгүй байна."
+                    : edit is not null ? $"Зарлагыг шифрлэж хадгаллаа. Хувилбар {revision}."
+                    : result.IsPrivate ? $"Шифрлэсэн хувилбар {revision}. Эхээс дахин хуулахгүй."
                     : $"Шифрлэсэн хуулбарыг тайлж шалгалаа. Хувилбар {revision}. Эх өгөгдөл өөрчлөгдөөгүй.";
-                if (balance is { } minor)
-                    Status.Text += $" Шифрлэсэн SMS ({count}) дэх сүүлийн үлдэгдэл {minor / 100m:N2} ₮.";
+                if (result.Spend is { } spend)
+                {
+                    Status.Text += $" Одоогийн мөчлөгт {spend.Count} зарлага байна.";
+                    if (spend.Last is { } last)
+                        Status.Text += $" Сүүлд бүртгэсэн зарлага ({last.Date:yyyy-MM-dd}) · {last.Amount:N2} ₮.";
+                    if (spend.Report is { } week)
+                    {
+                        Status.Text += $" Хадгалсан тайлан ({week.Start:yyyy-MM-dd}-ээс эхэлсэн долоо хоног) · {week.SpendingMinor / 100m:N2} ₮.";
+                        if (week.Inflow is { } incoming && week.Outflow is { } outgoing)
+                            Status.Text += $" Банкны SMS-ээр бүртгэсэн орлого {incoming / 100m:N2} ₮, зарлага {outgoing / 100m:N2} ₮.";
+                    }
+                    if (spend.Manual is { } manual)
+                        Status.Text += $" Сүүлд хадгалсан явцын тайлан ({manual.Start:yyyy-MM-dd}-ээс) · {manual.SpendingMinor / 100m:N2} ₮.";
+                }
+                if (result.Latest is { } minor)
+                    Status.Text += $" Шифрлэсэн SMS ({result.Count}) дэх банкны сүүлийн үлдэгдэл {minor / 100m:N2} ₮.";
             }
         }
         catch (Exception error) when (error is HttpRequestException or OperationCanceledException or IOException
@@ -118,12 +159,17 @@ public partial class VaultWindow : Window
             or KeyNotFoundException or InvalidOperationException or UnauthorizedAccessException or OverflowException)
         {
             if (!attempt.IsCancellationRequested && session.Vault.Unlocked)
-                Status.Text = "Хуулбарыг шалгаж чадсангүй. Холболт болон хувилбарын зөрүүг шалгана уу.";
+            {
+                Purchase.Visibility = Visibility.Collapsed;
+                if (edit is not null) { Amount.Clear(); Note.Clear(); }
+                Status.Text = edit is null ? "Хуулбарыг шалгаж чадсангүй. Холболт болон хувилбарын зөрүүг шалгана уу."
+                    : "Хадгалалтыг баталгаажуулж чадсангүй. Зарлагыг дахин оруулахаас өмнө хуулбараа шалгана уу.";
+            }
         }
         finally
         {
             pending = null;
-            ShadowButton.IsEnabled = true;
+            Purchase.IsEnabled = ShadowButton.IsEnabled = true;
             if (refreshQueued && session.Vault.Unlocked) QueueRefresh();
             refreshQueued = false;
         }
@@ -134,7 +180,7 @@ public partial class VaultWindow : Window
     private void Portal(object sender, RoutedEventArgs e)
     {
         Lock();
-        var uri = new UriBuilder(session.Portal) { Fragment = "" }.Uri;
+        var uri = new UriBuilder(session.Portal) { Fragment = "vault" }.Uri;
         Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
     }
 

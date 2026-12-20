@@ -74,6 +74,10 @@ class AppContainer(context: Context) {
         onRelease = updates::onRelease,
         onDocumentRefresh = { paths ->
             coroutineScope {
+                if (BuildConfig.SECURITY_V2_ENCRYPTED_ONLY) {
+                    if (paths == null || "vault/shadow.json" in paths) refreshShadow()
+                    return@coroutineScope
+                }
                 if (paths == null || QuickCommandRepository.COMMAND_DOCUMENT in paths || QuickCommandRepository.INBOX_DOCUMENT in paths) {
                     launch { quickCommands.refresh(paths) }
                 }
@@ -84,14 +88,14 @@ class AppContainer(context: Context) {
     )
 
     private suspend fun refreshShadow() {
-        if (!BuildConfig.SECURITY_V2_VAULT_PILOT || !security.vaultUnlocked.value) return
+        if (!BuildConfig.SECURITY_V2_VAULT_ENABLED || !security.vaultUnlocked.value) return
         try { security.verifyShadow(refreshOnly = true) }
         catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
         catch (_: Exception) { /* Keep the verified snapshot and allow manual retry. */ }
     }
 
     fun onCreate() {
-        if (BuildConfig.SECURITY_V2_VAULT_PILOT) securityScope.launch {
+        if (BuildConfig.SECURITY_V2_VAULT_ENABLED) securityScope.launch {
             security.vaultUnlocked.collect { opened ->
                 if (opened) {
                     recoverSms()
@@ -166,7 +170,7 @@ class AppContainer(context: Context) {
             prefs.initializeOnboarding(existingCredentials = true, life.android.sms.SmsInbox(app).hasReadPermission())
             repository.start()
             repository.onResume()
-            quickCommands.credentialsSaved()
+            if (!BuildConfig.SECURITY_V2_ENCRYPTED_ONLY) quickCommands.credentialsSaved()
             recoverSms()
         }
         SecurityMaintenanceWorker.enqueue(app, device.expiresAt)

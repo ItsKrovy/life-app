@@ -18,6 +18,7 @@ internal data class PendingSms(
     val payload: SmsPayload,
     val protectedBank: Boolean = false,
     val sealed: life.android.security.ShadowDocument? = null,
+    val viaBalanceRefresh: Boolean = false,
 )
 
 internal class SmsOutbox(context: Context) {

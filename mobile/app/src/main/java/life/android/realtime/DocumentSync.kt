@@ -56,6 +56,6 @@ class DocumentSync(private val scope: CoroutineScope, private val refresh: suspe
             "state/planner.json", "subscriptions/data.json", "status/data.json",
             "finance/data.json", "desktop/data.json",
             "quick-command/data.json", "life-inbox/data.json", "electricity/data.json") +
-            if (life.android.BuildConfig.SECURITY_V2_VAULT_PILOT) setOf("vault/shadow.json") else emptySet()
+            if (life.android.BuildConfig.SECURITY_V2_VAULT_ENABLED) setOf("vault/shadow.json") else emptySet()
     }
 }

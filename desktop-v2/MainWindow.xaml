@@ -992,8 +992,8 @@
                                     </StackPanel>
                                 </DockPanel>
                             </Border>
-                            <Button Content="Түлхүүрийн сан" Click="OpenVault" IsEnabled="{Binding IsConnected}"
-                                    Visibility="{Binding VaultPilot, Converter={StaticResource VisibleWhenTrue}}"
+                            <Button Content="Түлхүүрийн сан" Click="OpenVault" IsEnabled="{Binding CanOpenVault}"
+                                    Visibility="{Binding VaultAvailable, Converter={StaticResource VisibleWhenTrue}}"
                                     HorizontalAlignment="Left" Margin="0,0,0,10"/>
                             <Label Content="_Нууц үг" Target="{Binding ElementName=AccountPassword}"/>
                             <PasswordBox x:Name="AccountPassword" MaxLength="1024" IsEnabled="{Binding CanConnect}"/>

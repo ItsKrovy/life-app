@@ -42,9 +42,8 @@ pub fn get_state(
         shortcut: state.shortcuts.lock().unwrap().view(),
         remote: state.remote.lock().unwrap().view(),
         security_v2: security::enabled(),
-        vault_unlocked: (security::isolated()
-            && security::enabled()
-            && inner.preferences.connected)
+        encrypted_only: security::encrypted_only(),
+        vault_unlocked: (security::vault_enabled() && inner.preferences.connected)
             .then(security::vault_unlocked),
     })
 }

@@ -1,4 +1,5 @@
 import { open, parseEnvelope, seal, type RecordContext } from "./vault.ts";
+import emptySpend from "./empty-spend.json" with { type: "json" };
 import paths from "./shadow-paths.json" with { type: "json" };
 
 type Bytes = Uint8Array<ArrayBuffer>;
@@ -9,6 +10,20 @@ export type Header = {
 };
 export type Shadow = Header & { parts: string[] };
 export const workspace = { kind: "workspace", recordId: "life" } as const;
+// This authenticated record ID makes older mirror-only clients fail closed.
+// A private revision can never be replaced by a fresh import from documents.
+export const privateWorkspace = { ...workspace, recordId: "life-private" } as const;
+export function workspaceScope(recordId: string) {
+  if (recordId === workspace.recordId) return workspace;
+  if (recordId === privateWorkspace.recordId) return privateWorkspace;
+  throw new Error("invalid_shadow");
+}
+export function emptyWorkspace(instant: Date) {
+  const updatedAt = instant.toISOString();
+  const data = { ...emptySpend, updatedAt, budget: { ...emptySpend.budget, updatedAt } };
+  const spend = JSON.stringify({ updatedAt, data });
+  return new TextEncoder().encode(JSON.stringify(paths.map(path => [path, path === "spend/data.json" ? spend : null])));
+}
 export const shadowPaths: readonly string[] = Object.freeze(paths);
 const utf8 = new TextEncoder();
 const chunk = 65_536;

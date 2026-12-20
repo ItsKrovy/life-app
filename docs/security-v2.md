@@ -2,6 +2,8 @@
 
 The [staging and owner enrollment guide](security-v2-staging.md) covers the subsequent staging authentication implementation. The [acceptance and cutover record](security-v2-cutover.md) tracks backup verification, the production-side pilot and the remaining gates. The audit and lab results below record the initial architecture phase. See the [current isolated vault and recovery protocol](security-v2-review.md#phase-1-vault-pilot), the [encrypted document rehearsal](security-v2-shadow.md) and the [encryption roadmap](../plan.md) for subsequent work.
 
+The [encrypted workspace implementation and acceptance guide](security-v2-shadow.md) describes the optional application profile and local fixtures. The design and historical inventory below predate this work. The deployed financial path remains readable to the backend.
+
 ## Scope and current authority
 
 The first candidate for protection is the **bank-observed spending account balance**. The compound savings planner balance and the spending-cycle budget balance are distinct values. The proof of concept uses one fictional balance in a separate vault. It has no production storage adapter. Treat the repository audit as an inventory of code paths, including optional ones. The runtime storage mode, data and backup generations, provider retention, and deployed environment variables require a separate pre-cutover inventory.

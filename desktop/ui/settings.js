@@ -14,6 +14,7 @@ function fillPreferences(preferences) {
 
 function render(state) {
   current = state;
+  $("remote-card").hidden = !!state.encryptedOnly;
   const remote = state.remote ?? { enabled: false, name: "", status: "Алсын хаалтыг зогсоосон.", secondsRemaining: null };
   if (!remoteInitialized) { $("remote-name").value = remote.name || "Миний PC"; remoteInitialized = true; }
   $("remote-status").textContent = remote.secondsRemaining != null ? `${remote.secondsRemaining} секундын дотор зогсоох. Энэ PC-г унтраахаар цуцал.` : remote.status;

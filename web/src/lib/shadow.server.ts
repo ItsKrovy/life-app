@@ -1,10 +1,12 @@
 /// <reference lib="es2024.string" />
-import { appendShadow, appendSms, deliverShadows, parseSmsShadow, parseWorkspaceShadow } from "../../../security-v2/shadow-store.ts";
-import { shadowPaths, maxShadowBytes } from "../../../security-v2/shadow.ts";
+import { appendShadow, appendSms, authorizeSmsDevice, deliverShadows, parseSmsShadow, parseWorkspaceShadow } from "../../../security-v2/shadow-store.ts";
+import { privateWorkspace, shadowPaths, maxShadowBytes } from "../../../security-v2/shadow.ts";
 import { authorizeDevice, readAuthCookie, sameV2WebOrigin, V2_ACCESS_COOKIE, verifyV2Access } from "./auth-v2.server";
 import { readLimitedBody } from "./auth-v2-proxy.server";
 import { ensureSchema, getSql } from "./db/client";
-import { publishShadowChange } from "./pusher";
+import { documentChannel, PRIVATE_DOCUMENT_CHANNEL, publishShadowChange } from "./pusher";
+import { realtimePublicConfig } from "../modules/spend/lib/realtime";
+import { encryptedOnly, vaultDatabase } from "./encrypted-mode.server";
 import { DOCUMENT_PATHS } from "./storage-protocol";
 import { syntheticEnvironment } from "./synthetic-environment.server";
 
@@ -12,10 +14,11 @@ const reply = (body: unknown, status = 200) => Response.json(body, {
   status, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" },
 });
 
-export async function handleShadow(request: Request, action: "shadow" | "shadow-source" | "shadow-sms") {
+export async function handleShadow(request: Request, action: "shadow" | "shadow-source" | "shadow-sms" | "vault-state") {
   try {
     const sandbox = syntheticEnvironment();
-    if (!sandbox) return reply({ error: "not_found" }, 404);
+    const privateOnly = encryptedOnly();
+    if ((!sandbox && !privateOnly) || (sandbox && !!sandbox.privateOnly !== privateOnly)) return reply({ error: "not_found" }, 404);
     const url = new URL(request.url);
     const write = request.method === "POST";
     const native = request.headers.has("authorization");
@@ -23,19 +26,20 @@ export async function handleShadow(request: Request, action: "shadow" | "shadow-
     const access = readAuthCookie(request, V2_ACCESS_COOKIE);
     const auth = native ? await authorizeDevice(request) : access ? await verifyV2Access(access, "web") : "denied";
     if (auth !== "allowed") return reply({ error: "authentication_failed" }, auth === "denied" ? 401 : 503);
+    if (action === "shadow-source" && privateOnly) return reply({ error: "not_found" }, 404);
+    if (action === "vault-state" && (!privateOnly || write)) return reply({ error: "not_found" }, 404);
+    const realtime = !!sandbox?.realtime || (!sandbox && privateOnly && documentChannel() === PRIVATE_DOCUMENT_CHANNEL);
     const sms = action === "shadow-sms";
     if (sms && write) {
+      if (sandbox?.realtime) return reply({ error: "environment_mismatch" }, 403);
       if (!native) return reply({ error: "android_required" }, 403);
-      // Native access is shared by three clients. Check the actual Android
-      // session at the isolated issuer before accepting a device receipt.
-      const me = await fetch("https://localhost:8790/api/android/me", {
-        headers: { Authorization: request.headers.get("authorization")! },
-        redirect: "error", cache: "no-store", signal: AbortSignal.timeout(5000),
-      });
-      if (!me.ok || (await me.json()).platform !== "android") return reply({ error: "android_required" }, 403);
+      if (!await authorizeSmsDevice(process.env.LIFE_AUTH_V2_ISSUER_ORIGIN!, request.headers.get("authorization")))
+        return reply({ error: "android_required" }, 403);
     }
-    await ensureSchema();
-    const sql = getSql();
+    if (!privateOnly) await ensureSchema();
+    const sql = privateOnly ? await vaultDatabase(sandbox ? getSql() : undefined) : getSql();
+    if (action === "vault-state")
+      return reply({ privateOnly: true, realtime: realtime ? realtimePublicConfig() : null });
     if (action === "shadow-source") {
       if (write) return reply({ error: "read_only" }, 405);
       if (DOCUMENT_PATHS.size !== shadowPaths.length || shadowPaths.some(path => !DOCUMENT_PATHS.has(path)))
@@ -64,18 +68,22 @@ export async function handleShadow(request: Request, action: "shadow" | "shadow-
       const [row] = revision === null
         ? await sql`select envelope from life_shadow_v1 order by revision desc limit 1`
         : await sql`select envelope from life_shadow_v1 where revision = ${Number(revision)}`;
-      response = reply({ head: row?.envelope ?? null });
+      response = reply({ head: row?.envelope ?? null, ...(privateOnly ? { privateOnly: true } : {}) });
     } else {
       const input = await readLimitedBody(request, sms ? 90_000 : 6 * 1024 * 1024);
       if (input.status) return reply({ error: "invalid_request" }, input.status);
       let shadow;
       try { shadow = (sms ? parseSmsShadow : parseWorkspaceShadow)(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(input.body))); }
       catch { return reply({ error: "invalid_shadow" }, 400); }
-      const receipt = await (sms ? appendSms : appendShadow)(sql, shadow, !!sandbox.realtime);
+      if (!sms && privateOnly && shadow.recordId !== privateWorkspace.recordId)
+        return reply({ error: "shadow_conflict" }, 409);
+      const receipt = await (sms ? appendSms : appendShadow)(sql, shadow, realtime || (!sandbox && privateOnly));
       if (!receipt) return reply({ error: "shadow_conflict" }, 409);
       response = reply(receipt);
     }
-    if (sandbox.realtime) void deliverShadows(sql, publishShadowChange).catch(() => {});
+    // Wait for the bounded attempt to survive a serverless response. Failed
+    // delivery stays pending and never changes the result of a durable save.
+    if (realtime) await deliverShadows(sql, publishShadowChange, 1).catch(() => {});
     return response;
   } catch {
     return reply({ error: "shadow_unavailable" }, 503);

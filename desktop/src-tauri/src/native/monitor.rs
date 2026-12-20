@@ -24,8 +24,13 @@ pub async fn fetch_snapshot(config: &WorkerConfig) -> Result<Snapshot, String> {
         .timeout(Duration::from_secs(20))
         .build()
         .map_err(|_| "Холбоог эхлүүлж чадаагүй.")?;
+    let path = if security::encrypted_only() {
+        "/api/security-v2/vault-state"
+    } else {
+        "/api/kotlin"
+    };
     let pending = client
-        .get(format!("{}/api/kotlin", config.preferences.server))
+        .get(format!("{}{path}", config.preferences.server))
         .header("x-timezone", "Asia/Ulaanbaatar");
     let response = security::authorize(config, pending)
         .await?
@@ -53,6 +58,17 @@ pub async fn fetch_snapshot(config: &WorkerConfig) -> Result<Snapshot, String> {
         }
         _ => return Err("Life-ийн өгөгдлийг ачаалж чадсангүй. Дараа дахин оролдоно уу.".into()),
     }
+    if security::encrypted_only() {
+        let mut response = response;
+        let mut bytes = Vec::new();
+        while let Some(chunk) = response.chunk().await.map_err(|_| crate::shadow::INVALID)? {
+            if bytes.len() + chunk.len() > 4096 {
+                return Err(crate::shadow::INVALID.into());
+            }
+            bytes.extend_from_slice(&chunk);
+        }
+        return crate::model::vault_snapshot(&bytes, Utc::now().to_rfc3339());
+    }
     // Keep secrets out of error strings and limit unexpected responses.
     if response
         .content_length()
@@ -71,6 +87,12 @@ pub async fn fetch_snapshot(config: &WorkerConfig) -> Result<Snapshot, String> {
 }
 
 pub fn apply_snapshot(inner: &mut Inner, snapshot: Snapshot, directory: &Path) -> Option<Alert> {
+    if security::encrypted_only() {
+        inner.realtime = snapshot.realtime;
+        inner.last_sync = Some(Utc::now().timestamp_millis());
+        inner.sync_status = "Холбогдсон".into();
+        return None;
+    }
     let generated = DateTime::parse_from_rfc3339(&snapshot.generated_at)
         .ok()?
         .timestamp_millis();
@@ -171,7 +193,7 @@ async fn synchronize(app: &tauri::AppHandle, shared: &Shared, config: &WorkerCon
             }
         }
     }
-    if shared.inner.lock().unwrap().generation == config.generation {
+    if !security::encrypted_only() && shared.inner.lock().unwrap().generation == config.generation {
         super::remote::synchronize(app, shared, config).await;
     }
 }
@@ -433,6 +455,8 @@ async fn session(app: &tauri::AppHandle, shared: &Shared, config: &WorkerConfig)
                     let Some((_, channel)) = &socket_target else { continue; };
                     if payload["channel"] != *channel { continue; }
                     let Some(data) = event_data(&payload) else { continue; };
+                    if security::encrypted_only() &&
+                        (payload["event"] != "document-changed" || data["pathname"] != "vault/shadow.json") { continue; }
                     match payload["event"].as_str().unwrap_or_default() {
                         "expense-added" => {
                             let Ok(expenses) = serde_json::from_value::<Vec<Expense>>(data["addedExpenses"].clone()) else { continue; };

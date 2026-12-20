@@ -40,7 +40,7 @@ try {
   await Promise.all([
     mirrorSource(repo, mirror, ["security-v2/development", "security-v2/package.json", "web/src/modules/spend/types.ts",
       ...(mode === "shadow" ? ["security-v2/authority/profile.ts", "security-v2/pake-client.ts", "security-v2/vault.ts",
-        "security-v2/shadow.ts", "security-v2/shadow-paths.json", "security-v2/vault-approval.ts", "security-v2/production/portal-vault.ts"] : [])]),
+        "security-v2/shadow.ts", "security-v2/shadow-paths.json", "security-v2/empty-spend.json", "security-v2/vault-approval.ts", "security-v2/production/portal-vault.ts"] : [])]),
     ...["localhost.pem", "test-login.json"].map(file => copyFile(join(directory, file), join(identity, file))),
     ...(mode !== "sms" ? [mirrorDependencies(lab, join(mirror, "security-v2"))] : []),
   ]);

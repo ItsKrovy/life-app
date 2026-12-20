@@ -48,7 +48,8 @@ class SmsReceiver : BroadcastReceiver() {
                 ) ?: return@launch
                 if (!SmsMatch.isRelayMessage(payload.message)) return@launch
                 val id = container.smsOutbox.add(PendingSms(server, device, captureId, payload,
-                    protectedBank = container.prefs.protectBankSms && SmsMatch.looksLikeBank(payload.message)))
+                    protectedBank = BuildConfig.SECURITY_V2_ENCRYPTED_ONLY ||
+                        (container.prefs.protectBankSms && SmsMatch.looksLikeBank(payload.message))))
                 SmsRelayWorker.schedule(container.app, id, immediate = true).result.get(5, TimeUnit.SECONDS)
             } catch (_: Exception) {
                 Log.e("SmsReceiver", "Could not queue SMS relay")

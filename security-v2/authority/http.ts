@@ -91,6 +91,7 @@ export function authorityHandler(auth: AuthAuthority, origins: readonly string[]
       if (request.method === "GET") {
         if (action === "status") return json(response, 200, await auth.status());
         if (action === "vault") return json(response, 200, await auth.readVault(platform, access));
+        if (isWeb && action === "vault/import") return json(response, 200, await auth.importAccount(access));
         if (action === "me") {
           const active = await auth.access(platform, access);
           return json(response, 200, {

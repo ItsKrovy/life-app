@@ -53,6 +53,7 @@ class SmsSubmitter(
     enum class CredentialStatus { Unchecked, Checking, Valid, Rejected, Unavailable, Unsupported }
 
     fun checkCredential(baseUrl: String, secret: String): CredentialStatus {
+        if (life.android.BuildConfig.SECURITY_V2_ENCRYPTED_ONLY) return CredentialStatus.Unsupported
         return try {
             val request = Request.Builder().url("$baseUrl/api")
                 .header("x-sms-secret", secret).head().build()
@@ -87,10 +88,11 @@ class SmsSubmitter(
         post(baseUrl, "/api/kotlin?module=sms-relay", access, payload, mobile = true)
 
     internal fun relayProtected(access: String, record: life.android.security.ShadowDocument): Result {
-        check(life.android.BuildConfig.SECURITY_V2_VAULT_PILOT &&
-            life.android.BuildConfig.SECURITY_V2_HUB == "https://localhost:8791" && record.kind == "sms")
-        val request = Request.Builder().url("https://localhost:8791/api/security-v2/shadow-sms")
-            .header("Authorization", "Bearer $access")
+        check(life.android.BuildConfig.SECURITY_V2_VAULT_ENABLED &&
+            record.kind == "sms" && record.recordId == "inbox")
+        val request = Request.Builder()
+            .url(life.android.BuildConfig.SECURITY_V2_HUB + "/api/security-v2/shadow-sms")
+            .withDeviceAuthorization(access)
             .post(kotlinx.serialization.json.Json.encodeToString(record).toRequestBody(JSON)).build()
         return try {
             client.newCall(request).execute().use { response ->
@@ -113,6 +115,9 @@ class SmsSubmitter(
         payload: SmsPayload,
         mobile: Boolean,
     ): Result {
+        // A legacy job or a balance refresh must never serialize a raw payload.
+        if (life.android.BuildConfig.SECURITY_V2_ENCRYPTED_ONLY)
+            return Result.Rejected(403, "Зөвхөн шифрлэсэн SMS илгээнэ.")
         val url = baseUrl.trim().trimEnd('/') + path
         val body = try {
             LifeJson.encodeToString(SmsPayload.serializer(), payload)

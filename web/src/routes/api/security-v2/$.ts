@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { proxySecurityV2 } from "@/lib/auth-v2-proxy.server";
 
 function dispatch(request: Request, action = "") {
-  return action === "shadow" || action === "shadow-source" || action === "shadow-sms"
+  return action === "shadow" || action === "shadow-source" || action === "shadow-sms" || action === "vault-state"
     ? handleShadow(request, action)
     : proxySecurityV2(request, action);
 }

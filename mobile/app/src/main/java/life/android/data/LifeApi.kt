@@ -33,6 +33,24 @@ class LifeApi(
         .callTimeout(35, TimeUnit.SECONDS)
         .build(),
 ) {
+    @kotlinx.serialization.Serializable
+    private data class VaultState(val privateOnly: Boolean, val realtime: RealtimeConfig?)
+
+    internal fun encryptedRealtime(access: String): RealtimeConfig? {
+        check(life.android.BuildConfig.SECURITY_V2_ENCRYPTED_ONLY)
+        val request = Request.Builder()
+            .url(life.android.BuildConfig.SECURITY_V2_HUB + "/api/security-v2/vault-state")
+            .withDeviceAuthorization(access).build()
+        return client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw RealtimeAuthorizationFailure(response.code)
+            val body = response.body.source()
+            check(!body.request(4097))
+            val result = LifeJson.decodeFromString(VaultState.serializer(), body.readUtf8())
+            check(result.privateOnly)
+            result.realtime?.also { check(it.channel == "presence-life-documents") }
+        }
+    }
+
     fun authorizeRealtime(baseUrl: String, secret: String, channel: String?, socketId: String): String {
         val url = (baseUrl.trim().trimEnd('/') + "/api/realtime/authorize").toHttpUrl()
         require(url.isHttps && url.username.isEmpty() && url.password.isEmpty())

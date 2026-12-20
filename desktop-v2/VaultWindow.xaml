@@ -7,7 +7,7 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="24">
             <TextBlock Text="Түлхүүрийн сан" Style="{StaticResource WorkspaceTitle}"/>
-            <TextBlock Text="Туршилтын орчин · Санг анх үүсгэх, нууц үгээ солих эсвэл бүртгэлээ сэргээхдээ Life Issuer порталыг ашиглана уу."
+            <TextBlock Text="Санг анх үүсгэх, нууц үгээ солих эсвэл бүртгэлээ сэргээхдээ Life Issuer порталыг ашиглана уу."
                        Style="{StaticResource WorkspaceMetadata}" TextWrapping="Wrap" Margin="0,6,0,15"/>
             <Border Style="{StaticResource WorkspaceCard}">
                 <StackPanel>
@@ -29,6 +29,17 @@
                     </StackPanel>
                     <Button x:Name="ShadowButton" Style="{StaticResource WorkspaceButton}" Click="VerifyShadow"
                             Content="Шифрлэсэн хуулбар шалгах" Visibility="Collapsed" HorizontalAlignment="Left" Margin="0,16,0,0"/>
+                    <StackPanel x:Name="Purchase" Visibility="Collapsed" Margin="0,12,0,0">
+                        <TextBlock Text="Өнөөдрийн зарлага · Бусад" FontWeight="SemiBold"/>
+                        <TextBlock Text="Анхны зарлагыг хадгалснаас хойш эх өгөгдлөөс дахин хуулахгүй. Зөвхөн шифрлэсэн хувилбар өөрчлөгдөнө."
+                                   Style="{StaticResource WorkspaceMetadata}" TextWrapping="Wrap"/>
+                        <Label Content="_Дүн (₮)" Target="{Binding ElementName=Amount}"/>
+                        <TextBox x:Name="Amount" Padding="8" MaxLength="20" IsUndoEnabled="False"/>
+                        <Label Content="_Тэмдэглэл" Target="{Binding ElementName=Note}"/>
+                        <TextBox x:Name="Note" Padding="8" MaxLength="1000" IsUndoEnabled="False"/>
+                        <Button Content="Зарлагыг шифрлэж хадгалах" Click="SaveExpense" HorizontalAlignment="Left"
+                                Style="{StaticResource WorkspaceButton}" Margin="0,10,0,0"/>
+                    </StackPanel>
                     <Button x:Name="LockButton" Style="{StaticResource WorkspacePrimary}" Click="LockClick" Content="Түгжих"
                             Visibility="Collapsed" HorizontalAlignment="Left" Margin="0,16,0,0"/>
                 </StackPanel>

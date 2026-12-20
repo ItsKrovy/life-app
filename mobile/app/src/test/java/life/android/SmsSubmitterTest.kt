@@ -22,7 +22,8 @@ class SmsSubmitterTest {
             smsSecret = "s",
             payload = SmsPayload("a", "a", "m", "t"),
         )
-        assertTrue(result is SmsSubmitter.Result.Network)
+        if (BuildConfig.SECURITY_V2_ENCRYPTED_ONLY) assertEquals(403, (result as SmsSubmitter.Result.Rejected).code)
+        else assertTrue(result is SmsSubmitter.Result.Network)
     }
 
     @Test
@@ -39,6 +40,11 @@ class SmsSubmitterTest {
                 smsSecret = "s",
                 payload = SmsPayload("a", "a", "m", "t"),
             )
+            if (BuildConfig.SECURITY_V2_ENCRYPTED_ONLY) {
+                assertEquals(403, (result as SmsSubmitter.Result.Rejected).code)
+                assertEquals(0, server.requestCount)
+                return
+            }
             assertTrue(result is SmsSubmitter.Result.Network)
             assertEquals("/api", server.takeRequest(1, TimeUnit.SECONDS)?.path)
         } finally {
@@ -79,6 +85,11 @@ class SmsSubmitterTest {
                 smsSecret = "s3cret",
                 payload = SmsPayload("4336", "4336", "Debit 1000", "2026-09-08T00:00:00Z"),
             )
+            if (BuildConfig.SECURITY_V2_ENCRYPTED_ONLY) {
+                assertEquals(403, (result as SmsSubmitter.Result.Rejected).code)
+                assertEquals(0, server.requestCount)
+                return
+            }
             assertTrue(result is SmsSubmitter.Result.Accepted)
             result as SmsSubmitter.Result.Accepted
             assertEquals(false, result.duplicate)
@@ -113,6 +124,11 @@ class SmsSubmitterTest {
                 mobileSecret = fixtureDeviceCredential,
                 payload = SmsPayload("GOLOMT", "GOLOMT", "credited", "2026-09-08T00:00:00Z"),
             )
+            if (BuildConfig.SECURITY_V2_ENCRYPTED_ONLY) {
+                assertEquals(403, (result as SmsSubmitter.Result.Rejected).code)
+                assertEquals(0, server.requestCount)
+                return
+            }
             assertTrue(result is SmsSubmitter.Result.Accepted)
             result as SmsSubmitter.Result.Accepted
             assertEquals("credit", result.skipped)
@@ -142,6 +158,11 @@ class SmsSubmitterTest {
                 smsSecret = "s",
                 payload = SmsPayload("a", "a", "m", "t"),
             )
+            if (BuildConfig.SECURITY_V2_ENCRYPTED_ONLY) {
+                assertEquals(403, (result as SmsSubmitter.Result.Rejected).code)
+                assertEquals(0, server.requestCount)
+                return
+            }
             result as SmsSubmitter.Result.Accepted
             assertEquals(true, result.duplicate)
             assertEquals("not_debit", result.skipped)
@@ -160,6 +181,11 @@ class SmsSubmitterTest {
             val baseUrl = server.deviceOrigin()
             val payload = SmsPayload("4336", "4336", "fictional debit", "2026-09-08T00:00:00Z")
 
+            if (BuildConfig.SECURITY_V2_ENCRYPTED_ONLY) {
+                assertEquals(403, (relay.relayAsDevice(baseUrl, fixtureDeviceCredential, payload) as SmsSubmitter.Result.Rejected).code)
+                assertEquals(0, server.requestCount)
+                return
+            }
             assertTrue(relay.relayAsDevice(baseUrl, fixtureDeviceCredential, payload) is SmsSubmitter.Result.Network)
             assertEquals(503, (relay.relayAsDevice(baseUrl, fixtureDeviceCredential, payload) as SmsSubmitter.Result.Rejected).code)
             assertEquals(SmsSubmitter.Result.Accepted(true, null), relay.relayAsDevice(baseUrl, fixtureDeviceCredential, payload))
@@ -188,6 +214,11 @@ class SmsSubmitterTest {
                 smsSecret = "wrong",
                 payload = SmsPayload("a", "a", "m", "t"),
             )
+            if (BuildConfig.SECURITY_V2_ENCRYPTED_ONLY) {
+                assertEquals(403, (result as SmsSubmitter.Result.Rejected).code)
+                assertEquals(0, server.requestCount)
+                return
+            }
             result as SmsSubmitter.Result.Rejected
             assertEquals(401, result.code)
             assertEquals("unauthorized", result.message)

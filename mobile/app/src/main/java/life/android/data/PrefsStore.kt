@@ -133,7 +133,7 @@ class PrefsStore(context: Context) {
     }
 
     internal var protectBankSms: Boolean
-        get() = BuildConfig.SECURITY_V2_VAULT_PILOT && prefs.getBoolean("vault_bank_sms", false)
+        get() = BuildConfig.SECURITY_V2_ENCRYPTED_ONLY || (BuildConfig.SECURITY_V2_VAULT_PILOT && prefs.getBoolean("vault_bank_sms", false))
         set(value) { check(prefs.edit().putBoolean("vault_bank_sms", value).commit()) }
 
     var smsSubmitEnabled: Boolean

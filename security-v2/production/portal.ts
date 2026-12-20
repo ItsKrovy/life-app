@@ -1,12 +1,14 @@
-import { verifyShadow, type Review } from "./shadow-client.ts";
-// The isolated launcher alone injects the Web financial calculation module.
+import type { Shadow } from "../shadow.ts";
+import { importWorkspace, verifyShadow, type Review } from "./shadow-client.ts";
+// The issuer bundles financial calculations only for vault-enabled environments.
 declare const reviewPilotWorkspace: Review;
+declare const listenVault: (config: unknown, refresh: () => Promise<void>, lock: () => void) => (() => void) | undefined;
 import { startLogin, startRegistration } from "../pake-client.ts";
 import { decodeBase64Url, deriveAccountKeys, encodeBase64Url, generateSecretKey, newVaultKey } from "../vault.ts";
 import { createVault, openVault, replaceVaultCredential, type VaultRecord } from "./portal-vault.ts";
 import { kdfProfile, productionIdentity, productionMarker } from "../authority/profile.ts";
 
-type Status = { environment: string; profile: string; salt: string; registered: boolean; vaultEnabled?: boolean };
+type Status = { environment: string; profile: string; salt: string; registered: boolean; vaultEnabled?: boolean; encryptedOnly?: boolean; importing?: boolean };
 type Exchange = { challenge: string; response: string };
 const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const login = element<HTMLFormElement>("login");
@@ -28,7 +30,7 @@ async function api<T>(path: string, body?: object): Promise<T> {
   const response = await fetch(apiRoot + path, {
     cache: "no-store",
     redirect: "error",
-    signal: AbortSignal.timeout(15_000),
+    signal: AbortSignal.timeout(path.startsWith("vault-import") ? 60_000 : 15_000),
     ...(body && { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
   });
   const data = await response.json();
@@ -49,12 +51,19 @@ const messages: Record<string, string> = {
   vault_confirmation: "Сангийн сэргээх түлхүүр үүсгээд хадгалсан түлхүүрээ яг хэвээр нь оруулна уу.",
   vault_failed: "Санг нээж чадсангүй. Нууц үг болон Secret Key-гээ шалгана уу.",
   vault_recovery_failed: "Сангийн сэргээх түлхүүрээ шалгана уу. LV1- гэж эхэлсэн түлхүүр хэрэгтэй.",
+  shadow_stale: "Хуулбар өөрчлөгдсөн байна. Үр дүнг дахин харна уу.",
+  shadow_pending: "Өмнөх хадгалалт баталгаажаагүй байна. «Шифрлэсэн хуулбар шалгах» товчийг дарна уу.",
   shadow_conflict: "Хуулбар өөр төхөөрөмж дээр өөрчлөгдсөн байна. Илгээгүй хувилбар энэ хөтөч дээр хадгалагдсан.",
   shadow_required: "Эхлээд зарлагын өгөгдөлтэй шифрлэсэн хуулбараа шалгана уу.",
   invalid_command: "Команд болон өгөгдлөө шалгана уу. Лавлахыг 99 командаар харна.",
   invalid_shadow: "Хуулбарын бүрэн бүтэн байдлыг баталгаажуулж чадсангүй.",
   vault_changed: "Сангийн төлөв өөрчлөгдсөн байна. Хуудсыг шинэчлээд дахин оролдоно уу.",
   vault_locked: "Түлхүүрийн сан түгжигдлээ.",
+  import_busy: "Хуулж байна. Өмнөх оролдлого тасарсан бол гурван минутын дараа хуудсаа шинэчилнэ үү.",
+  import_stale: "Эх өгөгдөл эсвэл сан өөрчлөгдсөн байна. Хуудсаа шинэчлээд сангаа шалгана уу.",
+  import_unavailable: "Хуулалтыг баталгаажуулж чадсангүй. Хуудсаа шинэчлээд сангийн төлөвийг шалгана уу.",
+  import_confirmation: "Шилжүүлэхийн өмнө сэргээх түлхүүрээ хадгалж, зөвшөөрлөө тэмдэглэнэ үү.",
+  shadow_too_large: "Баримтын хэмжээ нэг удаагийн шилжүүлгийн хязгаараас их байна. Эх өгөгдөл хэвээр байна.",
 };
 
 type Key = Uint8Array<ArrayBuffer>;
@@ -359,7 +368,8 @@ function setPanel() {
     button.setAttribute("aria-pressed", String(id === panel));
     element(id).hidden = id !== panel;
   }
-  for (const id of ["pair", "machine", "show-change"]) element(id).hidden = !element("restricted").hidden;
+  for (const id of ["pair", "machine", "show-change"])
+    element(id).hidden = !element("restricted").hidden || (id === "machine" && !!profile.encryptedOnly);
 }
 
 async function loadPanel() {
@@ -420,11 +430,12 @@ function addDevice() {
 
 async function showAccount() {
   resetCredentials();
+  if (location.hash === "#vault" && proxied && profile.vaultEnabled) panel = "vault-panel";
   login.hidden = replacement.hidden = element("entry").hidden = true;
   account.hidden = false;
   element("hero").prepend(landscape);
   element("account-notice").append(notice);
-  element("open-app").hidden = !proxied;
+  element("open-app").hidden = !proxied || (!!profile.encryptedOnly && !profile.importing);
   announce();
   setPanel();
   await refresh();
@@ -533,12 +544,31 @@ let hasVault: boolean | undefined;
 let activeVaultKey: Key | undefined;
 let vaultAccount: string | undefined;
 let shadowChannel: BroadcastChannel | undefined;
+let stopVaultSignals: (() => void) | undefined;
 let refreshRequested = false;
 let refreshing = false;
 const shadowSummary = element("shadow-summary");
+function showReport(value?: string) {
+  const details = element<HTMLDetailsElement>("shadow-report");
+  if (!value) details.open = false;
+  details.hidden = !value;
+  element("shadow-report-text").textContent = value ?? "";
+}
 const shadowCommand = element<HTMLInputElement>("shadow-command");
 const previewButton = element<HTMLButtonElement>("shadow-preview");
+const saveButton = element<HTMLButtonElement>("shadow-save");
+let shadowDraft: Shadow | undefined;
+function clearShadowDraft() {
+  shadowDraft = undefined;
+  element("shadow-confirm").hidden = true;
+  shadowSummary.textContent = "";
+  showReport();
+}
+shadowCommand.oninput = clearShadowDraft;
+element("shadow-cancel").onclick = clearShadowDraft;
 const shadowButton = element<HTMLButtonElement>("shadow-check");
+const importButton = element<HTMLButtonElement>("import-start");
+const importReady = element<HTMLInputElement>("import-ready");
 let recoveryCheck: string | undefined;
 let vaultGeneration = 0;
 
@@ -547,7 +577,9 @@ function renderVault() {
   element("vault-state").textContent = disabled ? "Дахин баталгаажуулна уу." : hasVault === undefined ? "Сангийн төлөвийг шалгана уу."
     : !hasVault ? "Сан үүсгээгүй байна." : activeVaultKey ? "Нээлттэй" : "Түгжээтэй";
   element("vault-lock").hidden = !activeVaultKey;
-  shadowButton.hidden = !activeVaultKey || !proxied || location.origin !== "https://localhost:8791";
+  element("vault-import").hidden = !activeVaultKey || !proxied || !profile.encryptedOnly || !profile.importing;
+  if (!activeVaultKey) importReady.checked = false;
+  shadowButton.hidden = !activeVaultKey || !proxied || !!profile.importing || (!profile.encryptedOnly && location.origin !== "https://localhost:8791");
   element("shadow-tools").hidden = shadowButton.hidden || typeof reviewPilotWorkspace !== "function";
   createForm.hidden = disabled || hasVault !== false;
   unlockForm.hidden = restoreForm.hidden = disabled || !hasVault || !!activeVaultKey;
@@ -560,10 +592,13 @@ function clearDraft(keepCheck = false) {
 }
 
 function lockVault(keepCheck = false) {
+  stopVaultSignals?.();
+  stopVaultSignals = undefined;
   shadowChannel?.close();
   shadowChannel = undefined;
   refreshRequested = false;
-  shadowCommand.value = shadowSummary.textContent = "";
+  clearShadowDraft();
+  shadowCommand.value = "";
   vaultGeneration++;
   activeVaultKey?.fill(0);
   activeVaultKey = undefined;
@@ -601,12 +636,16 @@ async function refreshShadow() {
       const generation = vaultGeneration;
       const check = () => checkAccess(generation);
       try {
-        const result = await verifyShadow(vaultAccount, activeVaultKey, check, api, reviewPilotWorkspace, { refreshOnly: true });
+        const result = await verifyShadow(vaultAccount, activeVaultKey, check, api, reviewPilotWorkspace, { refreshOnly: true, requirePrivate: profile.encryptedOnly });
         check();
-        if (!busy) shadowSummary.textContent = result.summary;
+        if (shadowDraft && shadowDraft.revision !== result.revision + 1) clearShadowDraft();
+        if (!busy && !shadowDraft) {
+          shadowSummary.textContent = result.summary;
+          showReport(result.reportSummary);
+        }
       } catch (error) {
         if (generation === vaultGeneration) {
-          shadowSummary.textContent = "";
+          clearShadowDraft();
           if (error instanceof Error && error.message === "authentication_failed") showError(error);
           else if (!busy) announce("Хуулбар шинэчлэгдсэнгүй. Дахин шалгана уу.", true);
         }
@@ -616,17 +655,36 @@ async function refreshShadow() {
 }
 
 element("vault-lock").onclick = () => lockVault();
+importButton.onclick = () => void run(importButton, async () => {
+  const generation = vaultGeneration;
+  const check = () => checkAccess(generation);
+  check();
+  if (!profile.importing || !proxied || !profile.encryptedOnly || !vaultAccount || !activeVaultKey ||
+      typeof reviewPilotWorkspace !== "function") throw new Error("import_unavailable");
+  if (!importReady.checked) throw new Error("import_confirmation");
+  importReady.checked = false;
+  announce("Баримтуудыг шифрлэж байна. Энэ цонхыг нээлттэй байлгана уу.");
+  const count = await importWorkspace(vaultAccount, activeVaultKey, check, api, reviewPilotWorkspace);
+  check();
+  profile.importing = false;
+  element("open-app").hidden = true;
+  renderVault();
+  announce(`${count} баримтыг шифрлэж, хадгалсан хувилбарыг эхтэй нь тулгаж шалгалаа. Өмнөх хуулбарууд хэвээр байна.`);
+  void refreshShadow();
+});
 shadowButton.onclick = () => void run(shadowButton, async () => {
   const generation = vaultGeneration;
   const check = () => checkAccess(generation);
   check();
   if (!activeVaultKey || !vaultAccount || shadowButton.hidden) throw new Error("vault_locked");
-  shadowSummary.textContent = "";
-  const { revision, summary } = await verifyShadow(vaultAccount, activeVaultKey, check, api,
-    typeof reviewPilotWorkspace === "function" ? reviewPilotWorkspace : undefined);
+  clearShadowDraft();
+  const { revision, summary, independent, reportSummary } = await verifyShadow(vaultAccount, activeVaultKey, check, api,
+    typeof reviewPilotWorkspace === "function" ? reviewPilotWorkspace : undefined, { requirePrivate: profile.encryptedOnly });
   check();
   shadowSummary.textContent = summary;
-  announce(`Шифрлэсэн хуулбарыг тайлж шалгалаа. Хувилбар ${revision}. Эх өгөгдөл өөрчлөгдөөгүй.`);
+  showReport(reportSummary);
+  announce(independent ? `Шифрлэсэн хувилбарыг шалгалаа. Хувилбар ${revision}. Эхээс дахин хуулахгүй.`
+    : `Шифрлэсэн хуулбарыг тайлж шалгалаа. Хувилбар ${revision}. Эх өгөгдөл өөрчлөгдөөгүй.`);
 });
 previewButton.onclick = () => void run(previewButton, async () => {
   const generation = vaultGeneration;
@@ -634,11 +692,29 @@ previewButton.onclick = () => void run(previewButton, async () => {
   check();
   if (!activeVaultKey || !vaultAccount || shadowButton.hidden) throw new Error("vault_locked");
   const command = shadowCommand.value.trim();
-  shadowCommand.value = shadowSummary.textContent = "";
-  if (!command) throw new Error("invalid_command");
-  const result = await verifyShadow(vaultAccount, activeVaultKey, check, api, reviewPilotWorkspace, { command });
+  clearShadowDraft();
+  shadowCommand.value = "";
+  shadowCommand.disabled = true;
+  try {
+    const result = await verifyShadow(vaultAccount, activeVaultKey, check, api, reviewPilotWorkspace, { command, requirePrivate: profile.encryptedOnly });
+    check();
+    shadowDraft = result.draft;
+    element("shadow-confirm").hidden = !shadowDraft;
+    shadowSummary.textContent = "Урьдчилсан дүн · " + result.summary;
+    showReport(result.reportSummary);
+  } finally { shadowCommand.disabled = false; }
+});
+saveButton.onclick = () => void run(saveButton, async () => {
+  const generation = vaultGeneration;
+  const check = () => checkAccess(generation);
   check();
-  shadowSummary.textContent = "Туршилт · " + result.summary;
+  if (!activeVaultKey || !vaultAccount || shadowButton.hidden || !shadowDraft) throw new Error("vault_locked");
+  const draft = shadowDraft;
+  clearShadowDraft();
+  const result = await verifyShadow(vaultAccount, activeVaultKey, check, api, reviewPilotWorkspace, { draft, requirePrivate: profile.encryptedOnly });
+  check();
+  announce(`Өөрчлөлтийг шифрлэж хадгаллаа. Хувилбар ${result.revision}.`);
+  void refreshShadow();
 });
 async function confirmationHash(code: string) {
   const bytes = new TextEncoder().encode(code);
@@ -702,7 +778,17 @@ async function unlockVault(data: FormData) {
     renderVault();
     element("vault-lock").focus();
     if (!shadowButton.hidden && typeof reviewPilotWorkspace === "function") {
-      if (typeof BroadcastChannel !== "undefined") {
+      if (profile.encryptedOnly && typeof listenVault === "function") {
+        void api<{ privateOnly: boolean; realtime: unknown }>("vault-state").then(state => {
+          checkAccess(generation);
+          if (state.privateOnly !== true) { lockVault(); return; }
+          stopVaultSignals = listenVault(state.realtime, refreshShadow, () => {
+            if (generation === vaultGeneration) lockVault();
+          });
+        }).catch(error => {
+          if (generation === vaultGeneration && error instanceof Error && error.message === "authentication_failed") lockVault();
+        });
+      } else if (typeof BroadcastChannel !== "undefined") {
         shadowChannel = new BroadcastChannel("life-shadow-v1");
         shadowChannel.onmessage = event => { if (event.data === "refresh") void refreshShadow(); };
       }
@@ -795,6 +881,10 @@ void (async () => {
   profile = await api<Status>("status");
   if (profile.environment !== productionMarker || profile.profile !== kdfProfile) throw new Error("authority_unavailable");
   element("vault-tab").hidden = profile.vaultEnabled !== true;
+  if (profile.encryptedOnly) {
+    element("machine").hidden = true;
+    element("machine-description").textContent = "Бүртгэлтэй Android төхөөрөмж л шифрлэсэн SMS илгээнэ. Хуучин дамжуулагчийн эрхийг эндээс цуцалж болно.";
+  }
   if (!profile.registered) { showLogin(); return; }
   const session = async () => {
     try {

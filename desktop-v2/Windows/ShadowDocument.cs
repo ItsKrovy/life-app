@@ -13,6 +13,9 @@ namespace desktop_v2.Windows;
 internal sealed record ShadowDocument(int Version, string Kind, string RecordId, int KeyEpoch, int Revision,
     string OperationId, string? Previous, string BatchId, string[] Parts)
 {
+    internal const string PrivateId = "life-private";
+    internal bool IsPrivate() => RecordId == PrivateId;
+
     private const int Chunk = 65_536;
     internal const int MaxBytes = 64 * Chunk;
     internal static readonly JsonSerializerOptions Json = new()
@@ -34,17 +37,17 @@ internal sealed record ShadowDocument(int Version, string Kind, string RecordId,
     {
         if (Version != 1 || KeyEpoch != 1 || Revision < 1 ||
             (sms ? Kind != "sms" || RecordId != "inbox" || Revision != 1 || Parts.Length != 1
-                 : Kind != "workspace" || RecordId != "life") ||
+                 : Kind != "workspace" || (RecordId != "life" && !IsPrivate())) ||
             !Regex.IsMatch(OperationId, @"\A[A-Za-z0-9_-]{16,100}\z") ||
             !Regex.IsMatch(BatchId, @"\A[a-f0-9]{32}\z") ||
             (Revision == 1 ? Previous is not null : !Regex.IsMatch(Previous ?? "", @"\A[a-f0-9]{64}\z")) ||
             Parts.Length is < 1 or > 64) throw new InvalidDataException();
     }
 
-    internal static ShadowDocument Seal(byte[] key, string account, byte[] payload, ShadowDocument? parent)
+    internal static ShadowDocument Seal(byte[] key, string account, byte[] payload, ShadowDocument? parent, bool privateEdit = false)
     {
         if (payload.Length is < 1 or > MaxBytes) throw new InvalidDataException();
-        var document = new ShadowDocument(1, "workspace", "life", 1, checked((parent?.Revision ?? 0) + 1),
+        var document = new ShadowDocument(1, "workspace", privateEdit || parent?.IsPrivate() == true ? PrivateId : "life", 1, checked((parent?.Revision ?? 0) + 1),
             Guid.NewGuid().ToString("D"), parent?.Digest(), Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16)),
             new string[(payload.Length + Chunk - 1) / Chunk]);
         for (var i = 0; i < document.Parts.Length; i++)

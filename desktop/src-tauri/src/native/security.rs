@@ -90,6 +90,14 @@ pub fn enabled() -> bool {
         || option_env!("LIFE_TAURI_SECURITY_HUB").is_some()
 }
 
+pub fn encrypted_only() -> bool {
+    option_env!("LIFE_TAURI_SECURITY_ENCRYPTED_ONLY") == Some("1")
+}
+
+pub fn vault_enabled() -> bool {
+    enabled() && (isolated() || encrypted_only())
+}
+
 pub fn isolated() -> bool {
     option_env!("LIFE_TAURI_SECURITY_ISOLATED") == Some("1")
 }
@@ -112,9 +120,11 @@ fn origin(value: Option<&str>) -> Result<Url, String> {
 }
 
 pub fn hub() -> Result<String, String> {
-    Ok(origin(option_env!("LIFE_TAURI_SECURITY_HUB"))?
-        .origin()
-        .ascii_serialization())
+    let hub = origin(option_env!("LIFE_TAURI_SECURITY_HUB"))?.origin();
+    if encrypted_only() && hub == issuer()?.origin() {
+        return Err(CONFIGURATION.into());
+    }
+    Ok(hub.ascii_serialization())
 }
 
 fn issuer() -> Result<Url, String> {
@@ -378,7 +388,7 @@ pub async fn unlock_vault(
     let password = Zeroizing::new(password);
     let secret = Zeroizing::new(secret_key);
     let recovery = Zeroizing::new(recovery);
-    if !isolated() || !enabled() {
+    if !vault_enabled() {
         return Err(CONFIGURATION.into());
     }
     let ticket = vault_slot().lock();
@@ -410,21 +420,24 @@ pub async fn unlock_vault(
 
 use crate::shadow::{validate, Shadow, INVALID as SHADOW_ERROR};
 
-struct PilotShadow<'a> {
+struct VaultHistory<'a> {
     http: reqwest::Client,
     bearer: &'a str,
     account: String,
     ticket: u64,
 }
 
-impl PilotShadow<'_> {
+impl VaultHistory<'_> {
     async fn request(
         &self,
         path: &str,
         body: Option<&Shadow>,
     ) -> Result<Zeroizing<Vec<u8>>, String> {
         vault_slot().with_key(self.ticket, |_| Ok(()))?;
-        let url = format!("https://localhost:8791/api/security-v2/{path}");
+        if encrypted_only() && path == "shadow-source" {
+            return Err(SHADOW_ERROR.into());
+        }
+        let url = format!("{}/api/security-v2/{path}", hub()?);
         let request = match body {
             Some(entry) => self.http.post(url).json(entry),
             None => self.http.get(url),
@@ -452,6 +465,9 @@ impl PilotShadow<'_> {
     }
 
     fn verify(&self, entry: &Shadow) -> Result<Zeroizing<Vec<u8>>, String> {
+        if encrypted_only() && !entry.is_private() {
+            return Err(SHADOW_ERROR.into());
+        }
         let bytes = vault_slot().with_key(self.ticket, |key| entry.open(key, &self.account))?;
         validate(&bytes)?;
         Ok(bytes)
@@ -465,8 +481,15 @@ impl PilotShadow<'_> {
         struct Reply {
             #[serde(deserialize_with = "serde::Deserialize::deserialize")]
             head: Option<Shadow>,
+            #[serde(default, rename = "privateOnly")]
+            private_only: bool,
         }
         let reply: Reply = serde_json::from_slice(&result).map_err(|_| SHADOW_ERROR)?;
+        if (encrypted_only() && !reply.private_only)
+            || (reply.private_only && !reply.head.as_ref().is_some_and(Shadow::is_private))
+        {
+            return Err(SHADOW_ERROR.into());
+        }
         if let Some(head) = &reply.head {
             self.verify(head)?;
         }
@@ -502,7 +525,7 @@ impl PilotShadow<'_> {
 }
 
 pub async fn verify_shadow(directory: &std::path::Path, refresh_only: bool) -> Result<i32, String> {
-    if !isolated() || hub()? != "https://localhost:8791" {
+    if !vault_enabled() || (isolated() && hub()? != "https://localhost:8791") {
         return Err(CONFIGURATION.into());
     }
     let current = session().lock().await;
@@ -510,7 +533,7 @@ pub async fn verify_shadow(directory: &std::path::Path, refresh_only: bool) -> R
     let (ticket, account) = vault_slot().ticket()?;
     let cache = directory.join(format!("shadow-{account}.snapshot"));
     let pending = directory.join(format!("shadow-{account}.pending"));
-    let client = PilotShadow {
+    let client = VaultHistory {
         ticket,
         account,
         bearer: &active.access,
@@ -533,6 +556,9 @@ pub async fn verify_shadow(directory: &std::path::Path, refresh_only: bool) -> R
     };
     let mut pinned = read(&cache)?;
     if let Some(retry) = if refresh_only { None } else { read(&pending)? } {
+        if pinned.as_ref().is_some_and(Shadow::is_private) && !retry.is_private() {
+            return Err(SHADOW_ERROR.into());
+        }
         let digest = pinned.as_ref().map(Shadow::digest);
         if digest.as_deref() != Some(&retry.digest())
             && (retry.previous != digest
@@ -555,7 +581,9 @@ pub async fn verify_shadow(directory: &std::path::Path, refresh_only: bool) -> R
                     .await?
                     .ok_or(SHADOW_ERROR)?
             };
-            if cursor.previous != Some(prior.digest()) {
+            if cursor.previous != Some(prior.digest())
+                || (prior.is_private() && !cursor.is_private())
+            {
                 return Err(SHADOW_ERROR.into());
             }
             cursor = prior;
@@ -569,7 +597,7 @@ pub async fn verify_shadow(directory: &std::path::Path, refresh_only: bool) -> R
             storage::write(&cache, head)?;
         }
     }
-    if refresh_only {
+    if refresh_only || remote.as_ref().is_some_and(Shadow::is_private) {
         return Ok(remote.as_ref().map_or(0, |head| head.revision));
     }
     let source = client.request("shadow-source", None).await?;

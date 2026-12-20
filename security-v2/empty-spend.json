@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "missingAmounts": 0,
+  "expenses": [],
+  "budget": { "dailyLimit": 0, "updatedAt": "" },
+  "settings": { "currency": "MNT", "trackingEnabled": true },
+  "revenue": { "payday": 22, "entries": [], "saveThisMonth": false, "savePercent": 10 },
+  "selfTax": { "accrued": 0, "rate": 0 },
+  "loans": [],
+  "wishes": [],
+  "archives": [],
+  "updatedAt": ""
+}

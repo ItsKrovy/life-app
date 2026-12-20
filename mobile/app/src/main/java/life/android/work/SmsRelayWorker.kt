@@ -84,22 +84,30 @@ class SmsRelayWorker(context: Context, params: WorkerParameters) : CoroutineWork
         if (!prefs.smsSubmitEnabled || prefs.baseUrl != entry.baseUrl ||
             container.secrets.mobileCredential()?.sessionId != account.sessionId
         ) return Result.retry()
-        val bankProtected = entry.protectedBank || entry.sealed != null ||
+        // Include queued legacy entries. Unsupported or unbound messages are
+        // held for review without ever passing through the cleartext sender.
+        fun refreshPermitted() = !entry.viaBalanceRefresh || (BuildConfig.SECURITY_V2_ENCRYPTED_ONLY &&
+            prefs.smsBalanceEnabled && ContextCompat.checkSelfPermission(applicationContext,
+                Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED)
+        if (!refreshPermitted()) return Result.success()
+        val bankProtected = BuildConfig.SECURITY_V2_ENCRYPTED_ONLY || entry.protectedBank || entry.sealed != null ||
             (prefs.protectBankSms && life.android.sms.SmsMatch.looksLikeBank(entry.payload.message))
         val result = if (bankProtected) {
-            if (!BuildConfig.SECURITY_V2_VAULT_PILOT || entry.baseUrl != BuildConfig.SECURITY_V2_HUB ||
+            if (!BuildConfig.SECURITY_V2_VAULT_ENABLED || entry.baseUrl != BuildConfig.SECURITY_V2_HUB ||
                 entry.device == null || entry.device != account.sessionId) {
                 container.smsOutbox.hold(id)
                 return Result.success()
             }
             if (!container.security.vaultUnlocked.value) return Result.success()
-            val observation = life.android.sms.BankObservation.parse(entry.payload) ?: run {
+            val observation = life.android.sms.protectedObservation(entry.payload, BuildConfig.SECURITY_V2_ENCRYPTED_ONLY, entry.viaBalanceRefresh) ?: run {
                 container.smsOutbox.hold(id)
                 return Result.success()
             }
             val encrypted = container.security.protectSms(id, observation, entry.sealed)
             if (entry.sealed == null) container.smsOutbox.stageProtected(id, entry, encrypted)
-            if (!prefs.smsSubmitEnabled || entry.captureId != prefs.smsCaptureId ||
+            if (!container.security.vaultUnlocked.value || !refreshPermitted() || prefs.baseUrl != entry.baseUrl ||
+                ContextCompat.checkSelfPermission(applicationContext, Manifest.permission.RECEIVE_SMS) != PackageManager.PERMISSION_GRANTED ||
+                !prefs.smsSubmitEnabled || entry.captureId != prefs.smsCaptureId ||
                 container.secrets.mobileCredential()?.sessionId != entry.device ||
                 !SmsSenderFilter.isAllowed(entry.payload.sender, prefs.smsAllowedSenders)) return Result.retry()
             container.smsSubmitter.relayProtected(account.secret, encrypted)

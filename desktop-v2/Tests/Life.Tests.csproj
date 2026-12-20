@@ -7,6 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="../../security-v2/shadow-paths.json" LogicalName="shadow-paths.json" />
+    <EmbeddedResource Include="../../security-v2/empty-spend.json" LogicalName="empty-spend.json" />
     <Compile Include="../ViewModels/IssuerDevice.cs" Link="IssuerDevice.cs" />
     <Compile Include="../ViewModels/ActionCommand.cs" Link="ActionCommand.cs" />
     <Compile Include="../ViewModels/LoanTiming.cs" Link="LoanTiming.cs" />
@@ -16,7 +17,9 @@
     <Compile Include="../ViewModels/TransactionRow.cs" Link="TransactionRow.cs" />
     <Compile Include="../Windows/DesktopUpdates.cs" Link="DesktopUpdates.cs" />
     <Compile Include="../Windows/ShadowDocument.cs" Link="ShadowDocument.cs" />
+    <Compile Include="../Windows/ShadowSpend.cs" Link="ShadowSpend.cs" />
     <Compile Include="../Windows/ShadowSync.cs" Link="ShadowSync.cs" />
+    <None Include="../../security-v2/interop/fixtures/shadow-private.json" Link="shadow-private.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../security-v2/interop/fixtures/shadow.json" Link="shadow.json" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="../Windows/VaultAccess.cs" Link="VaultAccess.cs" />
     <Compile Include="../Windows/IssuerClient.cs" Link="IssuerClient.cs" />

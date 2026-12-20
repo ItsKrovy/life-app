@@ -89,6 +89,7 @@ pub struct View {
     pub shortcut: shortcuts::ShortcutView,
     pub remote: remote::RemoteView,
     pub security_v2: bool,
+    pub encrypted_only: bool,
     pub vault_unlocked: Option<bool>,
 }
 
@@ -148,7 +149,10 @@ pub fn run() {
             remote::cancel_remote_shutdown
         ])
         .setup(|app| {
-            let directory = app.path().app_local_data_dir()?;
+            let mut directory = app.path().app_local_data_dir()?;
+            if security::encrypted_only() {
+                directory.push("encrypted-v1");
+            }
             std::fs::create_dir_all(&directory)?;
             let mut preferences: Preferences = storage::read(&directory.join("preferences.json"));
             preferences.server = crate::model::normalize_server(&preferences.server)
@@ -165,10 +169,11 @@ pub fn run() {
             if !security::enabled() && secret.is_none() {
                 preferences.connected = false;
             }
-            let mut cache: Cache = storage::read(&directory.join("cache.json"));
-            if security::enabled() || !preferences.connected {
-                cache = Cache::default();
-            }
+            let cache: Cache = if security::enabled() || !preferences.connected {
+                Cache::default()
+            } else {
+                storage::read(&directory.join("cache.json"))
+            };
             let mut heater_tracker = HeaterTracker::default();
             heater_tracker.reset(cache.heater.as_ref(), Utc::now().timestamp_millis());
             let (config_tx, config_rx) = watch::channel(WorkerConfig {
@@ -244,7 +249,9 @@ pub fn run() {
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(monitor::run(handle.clone(), shared.clone(), config_rx));
             tauri::async_runtime::spawn(updates::periodic(handle.clone(), shared.clone()));
-            tauri::async_runtime::spawn(remote::run(shared.clone()));
+            if !security::encrypted_only() {
+                tauri::async_runtime::spawn(remote::run(shared.clone()));
+            }
             if !std::env::args().any(|arg| arg == "--background") {
                 if shared.inner.lock().unwrap().preferences.connected {
                     windows::open_life_async(handle);

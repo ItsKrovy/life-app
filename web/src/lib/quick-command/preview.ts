@@ -1,9 +1,10 @@
-// Run one hypothetical change against a disposable, unlocked workspace.
+// Compute one change for an unlocked preview. Only the vault transport can commit it.
 // The preview has no inbox, coordinator, logging, network or persistence code.
 import { normalizeElectricityData } from "../../modules/electricity/lib/types";
 import { parseRegister, saveReading, seriesForDate } from "../../modules/electricity/lib/readings";
 import { addExpense } from "../../modules/spend/lib/apply-expense";
-import { linkExpenseToBill } from "../../modules/spend/lib/link-expense-bill";
+import { lifetimeExpenses } from "../../modules/spend/lib/archive";
+import { billExpenseFields } from "../../modules/spend/lib/link-expense-bill";
 import { isTrackingEnabled, type AppData } from "../../modules/spend/types";
 import { isBillLinkableExpense } from "../../modules/subscriptions/lib/expense-eligibility";
 import { recordPayment, unpaidSchedules } from "../../modules/subscriptions/lib/calc";
@@ -32,21 +33,29 @@ export function previewCommand(text: string, spend: AppData, bills: Subscription
     const meter = seriesForDate(data.series, date);
     if (!meter) throw new Error("invalid_command");
     const kwh = parseRegister(args);
-    saveReading(data, { date, kwh, seriesId: meter.id }, date);
-    return { spend, bills, message: `Заалт · ${kwh} кВт·ц` };
+    const reading = saveReading(data, { date, kwh, seriesId: meter.id }, date);
+    return { spend, bills, reading, message: `Заалт · ${kwh} кВт·ц` };
   }
   if (code === "08") {
     if (!bills || spend.settings.currency !== "MNT") throw new Error("invalid_command");
     const incomes = new Set(spend.bankTransactions?.filter(t => t.direction === "income").map(t => t.id));
-    const eligible = spend.expenses.filter(e => isBillLinkableExpense(e) && (!e.smsKey || !incomes.has(e.smsKey)));
+    const history = lifetimeExpenses(spend);
+    const eligible = history.filter(e => isBillLinkableExpense(e) && (!e.smsKey || !incomes.has(e.smsKey)));
     const { bill, expense } = selectCommandBill(parseBillName(args), date, unpaidSchedules(bills), eligible);
     if (bills.bills.filter(b => b.id === bill.id).length !== 1) throw new Error("invalid_command");
     const current = { ...bills, bills: bills.bills.map(b => b.id === bill.id ? bill : b) };
     const paid = recordPayment(current, bill.id, expense.amount, expense.date, bill.nextDue, bill.conversion);
-    return { spend: linkExpenseToBill(spend, expense, bill), bills: paid, message: `Төлбөр · ${expense.amount} ₮` };
+    const fields = billExpenseFields(bill);
+    const containers = [spend, ...spend.archives];
+    if (paid === current || history.some(row => row.billOccurrenceId === fields.billOccurrenceId) ||
+        containers.flatMap(row => row.expenses).filter(row => row.id === expense.id).length !== 1)
+      throw new Error("invalid_command");
+    const link = <T extends Pick<AppData, "expenses">>(row: T) => row.expenses.includes(expense)
+      ? { ...row, expenses: row.expenses.map(item => item === expense ? { ...item, ...fields } : item) } : row;
+    return { spend: { ...link(spend), archives: spend.archives.map(link) }, bills: paid, message: `Төлбөр · ${expense.amount} ₮` };
   }
   if (args) throw new Error("invalid_command");
-  if (code === "99") return { spend, bills, message: localCommands.map(c => c.code + " " + c.aliases[0]).join(" · ") };
+  if (code === "99") return { spend, bills, help: true, message: localCommands.map(c => c.code + " " + c.aliases[0]).join(" · ") };
   if (code !== "11" && code !== "12") throw new Error("invalid_command");
   const trackingEnabled = code === "11";
   return { spend: { ...spend, settings: { ...spend.settings, trackingEnabled } }, bills,

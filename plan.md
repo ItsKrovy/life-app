@@ -4,11 +4,11 @@ Security V2 authentication shipped in Life v3.0.0. The vault work below has a se
 
 ## Current implementation boundary
 
-The [isolated rehearsal and remaining acceptance](docs/security-v2-shadow.md) covers all four phases. WPF, Web, Android and Tauri can create and verify an encrypted copy of the 18 registered documents. The ordinary Android relay and Vercel backend still process readable bank SMS. No production records, backups or deployed credentials have been migrated.
+The [encrypted-only application profile and acceptance guide](docs/security-v2-shadow.md#encrypted-only-application-profile) describes the inactive application code and isolated tests. WPF, Web, Android and Tauri can create and verify an encrypted copy of the 18 registered documents. WPF and Web can also start an empty encrypted ledger without importing an ordinary document. After the first independent edit, all four clients verify the private history and stop importing source revisions. The ordinary Android relay and Vercel backend still process readable bank SMS. No production records, backups or deployed credentials have been migrated.
 
 ## Phase 1 · Vault access and recovery
 
-Implemented for the isolated HTTPS pilot. See the [test guide](docs/security-v2-review.md#phase-1-vault-pilot) and [Security V2 README](security-v2/README.md).
+Implemented for the isolated HTTPS pilot and the separately selected encrypted application profile. See the [test guide](docs/security-v2-review.md#phase-1-vault-pilot) and [Security V2 README](security-v2/README.md).
 
 - The Life Issuer portal creates one random vault key. AES-256-GCM protects two copies, one under the locally derived unlock key and one under a separately saved recovery key.
 - WPF, Web, Android and Tauri support explicit unlock and lock. Device enrollment and session renewal never unlock the vault. The vault key stays in client memory for at most five minutes.
@@ -36,12 +36,22 @@ The shared contract, encrypted snapshots and pending copies, idempotent writes, 
 
 ## Phase 3 · Remove server dependencies on plaintext
 
-The pilot includes opt-in protected Android intake, an unlocked WPF balance view, browser-side report and command previews, and durable private invalidations. Production jobs and clients still require the work below. Device delivery, revocation and background behavior require live acceptance.
+The encrypted application profile includes mandatory protected Android intake for enabled senders, an unlocked WPF balance view and expense entry, Web confirmation of local commands and encrypted summaries, and durable private invalidations. Web and WPF check the previously saved SMS prefix. Indexed nonce reservations cover workspace and SMS writes in the dedicated store.
 
-- Parse bank SMS on authorized Android devices. Design an encrypted queue for locked or offline devices and a compatible transition for existing relays.
-- Move financial calculations, summaries, Quick Commands and scheduled reports to authorized clients. Decide how jobs behave when every device is locked or offline.
+- [x] Start a ledger on an unlocked client with no readable financial seed. Verify encrypted writes, clean browser recovery and refusal of ordinary writes in the sealed pilot.
+- [x] Rehearse encrypted expense entry and lost replies on Web and in WPF fixtures. Compute and save reconciled transactions, a daily balance, lifetime totals and the last completed week in Web.
+- [x] Verify live private delivery, no echo, reconnect and revocation with two Chromium sessions against a separate Pusher app using a fictional schedule.
+- [ ] Repeat on signed native clients, including actual SMS intake, OS key storage, locking and background behavior. Verify cross-device recovery from an independently pinned head and detect an omitted inbox tail.
+
+- [x] Add default-off encrypted-only handling to the issuer, Web entry point and four client surfaces. Reject readable financial API requests in that profile and require separate store provisioning.
+- [x] Protect queued Android bank and utility receipts and manual balance refresh. Reuse the client ledger and billing rules. Reconcile daily gaps and both scheduled and manual report periods on explicit Web confirmation.
+
+Remaining product and acceptance work includes the following.
+
+- Verify actual Android receipt, locked queue, offline retry and provider delivery. Plan an approved transition for existing relay users and deployed old clients.
+- Complete ordinary financial module editing and native report generation. Locked clients defer calculations. Unattended delivery and historical catch-up beyond the supported periods remain open.
 - Minimize email and notification content. Require informed opt-in for any disclosure to AI or external services. Check logs, diagnostics and delivery retries for sensitive fields.
-- Persist encrypted changes before sending Pusher invalidations. Retain failed deliveries, deduplicate operation IDs and refresh on reconnection. Preserve supported compact events only where authorized. Keep financial contents off public channels.
+- Verify direct encrypted portal and native Pusher delivery, retry, deduplication, reconnect and revocation on signed candidates. Preserve supported compact events only where authorized. Keep financial contents off public channels.
 
 ## Phase 4 · Extend protection to personal information
 

@@ -9,6 +9,12 @@ const initializeOnFirstRead = new Set([
   LIFE_INBOX_DATA_PATH, QUICK_COMMAND_DATA_PATH,
 ]);
 
+// Transfer reads must never create a missing document or turn a missing
+// previously migrated head into an empty replacement.
+export function canBeUninitialized(pathname: string) {
+  return initializeOnFirstRead.has(pathname);
+}
+
 export type SaveContext = { operationId: string; expected: Version | null; updatedAt: string };
 export class RevisionConflict extends Error {
   constructor() { super("Another device changed this document. Refresh and retry your edit."); }
@@ -52,7 +58,7 @@ export async function readCoordinated(pathname: string): Promise<Snapshot> {
   const snapshot = await readCoordinatedHead(pathname);
   // New module namespaces have no legacy documents to migrate. Initialize only
   // an absent head; a concurrent creator wins via the normal revision check.
-  if (!snapshot && initializeOnFirstRead.has(pathname)) {
+  if (!snapshot && canBeUninitialized(pathname)) {
     try {
       return await commitCoordinated({ pathname, operationId: crypto.randomUUID(), expected: null,
         payload: null, deleted: true, updatedAt: new Date().toISOString(), source: "system" });

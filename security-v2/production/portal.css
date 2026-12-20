@@ -305,3 +305,7 @@ dialog h2 { margin-bottom: 1rem; }
   button, a { transition: none; }
   button[aria-busy=true]::after { animation: none; }
 }
+
+#shadow-report { margin: 1rem 0; }
+#shadow-report summary { cursor: pointer; font-weight: 600; }
+#shadow-report-text { white-space: pre-line; line-height: 1.65; }

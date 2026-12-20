@@ -10,10 +10,12 @@
     "issuer": "node production/serve.ts",
     "issuer:provision": "node production/provision.ts",
     "test:issuer": "tsc --noEmit && node development/run-synthetic-tests.ts production",
+    "test:encrypted-web": "node development/test-encrypted-web.ts",
     "test:isolation": "node --test development/isolation.test.ts",
     "pilot": "node development/pilot.ts",
     "pilot:sms": "node development/run-pilot-client.ts sms",
     "pilot:shadow": "node development/run-pilot-client.ts shadow",
+    "pilot:realtime": "node development/realtime-smoke.ts",
     "pilot:smoke": "node development/run-pilot-client.ts smoke"
   },
   "engines": {
