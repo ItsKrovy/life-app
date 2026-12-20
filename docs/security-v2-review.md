@@ -20,7 +20,8 @@ The issuer uses challenge IDs and token digests, encrypted short-lived OPAQUE st
 
 ## Web, native and service entry points
 
-- Web sign-in starts at `/login`. The opt-in route proxies the issuer portal and its Web API same-origin. The application verifier can only execute the dedicated verification and revocation functions. An explicit V2 credential cannot fall through to a legacy credential. The old Web form at `/login?legacy=1` is available only during the explicitly configured compatibility period. Production pilot mode with a missing or expired `LIFE_AUTH_V2_LEGACY_UNTIL` requires V2.
+- Web and the Tauri Life window enter the same-origin issuer portal from `/login` with a validated `from` path, including `/` for the dashboard. The Web proxy loads `/portal-return.js` alongside the issuer assets. After login or restoration, the script replaces the sign-in page only when the hub returns `204` from `GET /api/security-v2/app-session`. This read-only check verifies the Web access cookie. A denial or unavailable verifier leaves the portal open for retry. Direct management visits and `#add-windows` stay in the portal.
+- The application verifier can only execute the dedicated verification and revocation functions. An explicit V2 credential cannot fall through to a legacy credential. The old Web form at `/login?legacy=1` is available only during the explicitly configured compatibility period. Production pilot mode with a missing or expired `LIFE_AUTH_V2_LEGACY_UNTIL` requires V2.
 - Android Direct and Play share one implementation. Build inputs are `securityV2Issuer`, `securityV2Hub`, and `securityV2GoogleClientId`. Assemble the locked ARM64 and x86-64 OPAQUE adapter first. The optional `securityV2IsolatedPackage=true` selects `life.android.security.pilot`, uses an independent signer, and disables production update checks. The real app uses `life.android`.
 - The issuer serves the same portal at `/portal` and through the hub proxy. Include `production/portal.html`, `portal.css`, `landscape.svg` and `portal.ts` with the issuer runtime. The new device status fields require no migration. The roster reflects grant validity at the issuer's timestamp, with no online presence tracking. Confirm that a trusted installation past its refresh deadline can still resume, and that a revoked installation cannot finish an outstanding signed renewal. The existing durable Pusher disconnection path applies.
 - WPF settings accepts native Life credentials and an approval code. **Төхөөрөмжийн эрх** authenticates separately against the issuer's Web endpoints using an in-memory cookie jar. This temporary Web session is omitted from its own native list and may appear as a Web session in other portals. The management window closes after five minutes and requests logout on close. If the request fails, the local cookies are discarded and the server session remains subject to the usual expiry rules. The Windows grant alone cannot administer devices. Build with `SecurityV2Issuer`, `SecurityV2Hub`, and `SecurityV2NativeLibrary`. Use `desktop-v2/installer/package.ps1 -IsolatedPilot` for a separate application ID, install directory, mutex, cache, startup registration, and update channel.
@@ -32,13 +33,13 @@ The issuer uses challenge IDs and token digests, encrypted short-lived OPAQUE st
 Use Node.js 24 and Bubblewrap on Linux or WSL with user namespaces enabled. Install the locked dependencies in `security-v2` and `web` and install Chromium for Playwright. Run these commands from the repository root.
 
 ```bash
+npm --prefix security-v2 run test:isolation
 npm --prefix security-v2 run pilot -- review
 npm --prefix security-v2 run pilot:smoke -- review
 npm --prefix security-v2 run pilot:sms -- expense review
 npm --prefix security-v2 run pilot:sms -- income review
 npm --prefix security-v2 run pilot:sms -- late review
 npm --prefix security-v2 run pilot:sms -- duplicate review
-npm --prefix security-v2 run test:isolation
 npm --prefix security-v2 test
 npm --prefix security-v2 run test:issuer
 npm --prefix security-v2 run test:staging

@@ -11,14 +11,14 @@ export const Route = createFileRoute("/login")({
   beforeLoad: async ({ search }) => {
     try {
       const status = await readAuthStatus();
+      const target = safeInternalPath(search.from) ?? "/";
       if (!status.enabled || status.authenticated) {
-        const target = safeInternalPath(search.from) ?? "/";
         throw redirect({ href: target });
       }
       if (status.securityV2 && (!search.legacy || status.requiresV2)) {
-        const target = safeInternalPath(search.from);
-        const suffix = target ? "?" + new URLSearchParams({ from: target }) : "";
-        throw redirect({ href: "/api/security-v2/portal" + suffix, reloadDocument: true });
+        // A direct portal visit is for account management. Mark even the home-page return.
+        const query = new URLSearchParams({ from: target });
+        throw redirect({ href: "/api/security-v2/portal?" + query, reloadDocument: true });
       }
     } catch (err) {
       if (isRedirect(err)) throw err;

@@ -1,5 +1,6 @@
-import { authPilotEnabled, readAuthCookie, V2_ACCESS_COOKIE, V2_REFRESH_COOKIE } from "./auth-v2.server";
+import { authPilotEnabled, readAuthCookie, verifyV2Access, V2_ACCESS_COOKIE, V2_REFRESH_COOKIE } from "./auth-v2.server";
 import { SESSION_COOKIE } from "./auth";
+import { safeInternalPath } from "./safe-path";
 
 const getActions = new Set(["status", "me", "owners", "devices", "machines"]);
 const postActions = new Set([
@@ -47,6 +48,13 @@ export async function readLimitedBody(request: Request, maxBytes = 8192) {
 
 export async function proxySecurityV2(request: Request, action: string, forward: typeof fetch = fetch) {
   if (!authPilotEnabled()) return denied(404, "not_found");
+  if (request.method === "GET" && action === "app-session") {
+    // The issuer may accept a session the hub cannot verify. Never redirect in a loop.
+    const access = readAuthCookie(request, V2_ACCESS_COOKIE);
+    const result = access ? await verifyV2Access(access, "web") : "denied";
+    if (result === "unavailable") return unavailable();
+    return result === "allowed" ? new Response(null, { status: 204, headers: noStore }) : denied(401, "authentication_failed");
+  }
   const post = request.method === "POST";
   const asset = !post && assetTypes.get(action);
   if (!asset && !(post ? postActions : getActions).has(action)) return denied(404, "not_found");
@@ -82,6 +90,15 @@ export async function proxySecurityV2(request: Request, action: string, forward:
     responseHeaders.set("Content-Security-Policy",
       "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
     if (upstream.status === 429) responseHeaders.set("Retry-After", "60");
+    if (upstream.ok && action === "portal") {
+      // The issuer and hub ship independently. The hub owns its return path,
+      // even when the issuer's account screen hides the app link.
+      const from = new URL(request.url).searchParams.get("from");
+      const target = from === null ? "" : encodeURIComponent(safeInternalPath(from) ?? "/");
+      const script = '<script defer src="/portal-return.js" data-return="' + target + '"></script>';
+      const html = (await upstream.text()).replace("</head>", script + "</head>");
+      return new Response(html, { headers: responseHeaders });
+    }
     if (upstream.ok && post) {
       for (const sent of upstream.headers.getSetCookie()) {
         const pair = sent.split(";")[0];
