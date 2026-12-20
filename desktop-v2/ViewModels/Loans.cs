@@ -7,13 +7,7 @@ internal sealed record LoanRow(Loan Loan, DateOnly Today, string Currency)
     public string Title => string.IsNullOrWhiteSpace(Loan.Note) ? "Зээл" : Loan.Note;
     public string Balance => LifeViewModel.FormatMoney(Loan.Remaining, Currency);
     public string Detail => $"Нийт {LifeViewModel.FormatMoney(Loan.Amount, Currency)} · Хугацаа {Loan.DueDate:yyyy.MM.dd}";
-    public string Status => Loan.Remaining == 0 ? "Төлж дууссан" : Loan.DaysUntil(Today) switch
-    {
-        < 0 and var days => $"Хугацаа {Math.Abs(days)} хоног хэтэрсэн",
-        0 => "Өнөөдөр төлөх",
-        var days when Loan.ReminderDue(Today) => $"Сануулах · {days} хоног үлдсэн",
-        var days => $"{days} хоног үлдсэн",
-    };
+    public string Status => LoanTiming.Status(Loan, Today);
     public bool IsOpen => Loan.Remaining > 0;
     public bool CanDelete => Loan.CanDelete;
     public string PaymentHistory => string.Join("\n", (Loan.Payments ?? []).OrderByDescending(payment => payment.Date)

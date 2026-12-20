@@ -193,6 +193,11 @@ static void TestLoans()
     Check(WorkspaceRoute.Resolve("/loans") == WorkspacePage.Loans
         && loans[0].Remaining == 75.12m && loans[0].ReminderDue(today) && !loans[0].CanDelete,
         "The loan workspace preserves cents, inclusive reminder days, and payments linked to receipts.");
+    Check(LoanTiming.PaymentDetail(loans[0], today) == "Төлөх огноо 2026.12.17 · Сануулах · 2 хоног үлдсэн"
+        && LoanTiming.PaymentDetail(loans[2], today) == "Төлөх огноо 2026.12.16 · 1 хоног үлдсэн"
+        && LoanTiming.PaymentDetail(loans[2], today.AddDays(1)).EndsWith("Өнөөдөр төлөх")
+        && LoanTiming.PaymentDetail(loans[2], today.AddDays(2)).EndsWith("Хугацаа 1 хоног хэтэрсэн"),
+        "Payment choices show the due date and countdown even with reminders disabled.");
     Check(loans[1].Remaining == 0 && !loans[1].ReminderDue(today)
         && !loans[2].ReminderDue(today) && loans[2].ReminderDue(today.AddDays(1))
         && spend.Loans.Overview?.RemainingAfterLoans == -15.01m,

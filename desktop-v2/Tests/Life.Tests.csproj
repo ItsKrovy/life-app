@@ -8,6 +8,7 @@
   <ItemGroup>
     <Compile Include="../ViewModels/IssuerDevice.cs" Link="IssuerDevice.cs" />
     <Compile Include="../ViewModels/ActionCommand.cs" Link="ActionCommand.cs" />
+    <Compile Include="../ViewModels/LoanTiming.cs" Link="LoanTiming.cs" />
     <Compile Include="../ViewModels/BillRow.cs" Link="BillRow.cs" />
     <Compile Include="../ViewModels/CycleProgressRow.cs" Link="CycleProgressRow.cs" />
     <Compile Include="../ViewModels/HeaterEditor.cs" Link="HeaterEditor.cs" />
