@@ -76,6 +76,7 @@ fun SettingsScreen(
         if (BuildConfig.SECURITY_V2_VAULT_ENABLED) VaultSettings(vm.security, prefs)
         if (BuildConfig.SECURITY_V2_ENCRYPTED_ONLY) {
             SmsSettings(vm, state)
+            AboutCard(vm)
             OutlinedButton(onClick = vm::clearSecret) { Text("Бүртгэлээс гарах") }
             return@Column
         }
@@ -168,23 +169,28 @@ fun SettingsScreen(
             ) { Text("Нууц түлхүүр арилгах") }
         }
 
-        LifeCard {
-            Eyebrow("Тухай")
-            Spacer(Modifier.height(8.dp))
-            Image(
-                painterResource(R.drawable.brand_photo),
-                contentDescription = "Миний хувийн орон зайн лого",
-                modifier = Modifier.size(56.dp).clip(RoundedCornerShape(14.dp)),
-            )
-            Text("Миний хувийн орон зай ${BuildConfig.VERSION_NAME}", color = colors.text, fontWeight = FontWeight.SemiBold)
-            Muted("Life-ийн Android апп. Үндсэн валют ₮.")
-            AppUpdateControls(vm.updates)
-            snapshot?.spend?.archives?.size?.let { Muted("Сервер дээр ${it} архивчилсан цикл${if (it == 1) "" else "s"}") }
-        }
+        AboutCard(vm, snapshot?.spend?.archives?.size)
         TextButton(onClick = { pauseOpen = true }) {
             Text("Бооцоо тавимаар байна", color = colors.muted)
         }
         Spacer(Modifier.height(28.dp))
+    }
+}
+
+@Composable
+private fun AboutCard(vm: LifeViewModel, archiveCount: Int? = null) {
+    LifeCard {
+        Eyebrow("Тухай")
+        Spacer(Modifier.height(8.dp))
+        Image(
+            painterResource(R.drawable.brand_photo),
+            contentDescription = "Миний хувийн орон зайн лого",
+            modifier = Modifier.size(56.dp).clip(RoundedCornerShape(14.dp)),
+        )
+        Text("Миний хувийн орон зай ${BuildConfig.VERSION_NAME}", color = lifeColors.text, fontWeight = FontWeight.SemiBold)
+        Muted("Life-ийн Android апп. Үндсэн валют ₮.")
+        AppUpdateControls(vm.updates)
+        archiveCount?.let { Muted("Сервер дээр ${it} архивчилсан цикл${if (it == 1) "" else "s"}") }
     }
 }
 

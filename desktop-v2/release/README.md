@@ -2,6 +2,8 @@
 
 **Release Life for Windows (WPF)** workflow нь `master` салбарын `desktop-v2/`, `web/src/modules/fasting/data/` эсвэл workflow-ийн файлд өөрчлөлт ороход ажиллана. Гараар эхлүүлэхдээ `patch`, `minor`, `major` өсөлтөөс сонгох эсвэл `version_name` талбарт хувилбарын дугаараа зааж болно. Автомат өсөлтийг R2 дээрх гарын үсэгтэй манифестын хувилбараас тооцно.
 
+Нийтлэх хувилбарыг бэлтгэхдээ workflow нь `desktop-v2/installer/package.ps1` скриптэд `-SecurityV2EncryptedOnly` сонголтыг дамжуулна. Скрипт нь `dotnet publish` командыг `-p:SecurityV2EncryptedOnly=true` тохиргоотой ажиллуулна. Үүнд `-SecurityV2Issuer`, `-SecurityV2Hub` болон `-SecurityV2NativeLibrary` шаардлагатай. Тусгаарласан туршилтын багцад энэ горимыг автоматаар идэвхжүүлэхгүй.
+
 Шинэ хувилбар бэлтгэхийн өмнө workflow нь `LIFE_SECURITY_ISSUER` дээр Windows төхөөрөмжийн түлхүүрээр сесс сэргээх боломжтой эсэхийг шалгана. Шалгалт амжилтгүй бол GitHub Actions анхааруулга харуулж, түгээлтийг үргэлжлүүлнэ. Энэ тохиолдолд [issuer-ийн байршуулалтыг шалгана](../../docs/security-v2-cutover.md#native-device-continuity).
 
 Workflow нь Windows дээр .NET 10 ашиглан аппыг хөрвүүлж, тест ажиллуулна. Татаж авах файл бүрийн хэмжээ, SHA-256 хяналтын нийлбэрийг шалгаад R2 дээрх `desktop-v2/latest.json`-ийг нөхцөлт бичилтээр шинэчилнэ. Нийтлэх оролдлого бүрд тусдаа хавтас үүсгэж, өмнөх багцыг хэвээр хадгална. Шинэчлэлтэд бүтэн x64 багц ашиглана.

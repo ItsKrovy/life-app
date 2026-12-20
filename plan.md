@@ -4,7 +4,7 @@ Security V2 authentication shipped in Life v3.0.0. The vault work below has a se
 
 ## Current implementation boundary
 
-The [encrypted-only application profile and acceptance guide](docs/security-v2-shadow.md#encrypted-only-application-profile) describes the inactive application code and isolated tests. WPF, Web, Android and Tauri can create and verify an encrypted copy of the 18 registered documents. WPF and Web can also start an empty encrypted ledger without importing an ordinary document. After the first independent edit, all four clients verify the private history and stop importing source revisions. The ordinary Android relay and Vercel backend still process readable bank SMS. No production records, backups or deployed credentials have been migrated.
+The [encrypted-only application profile and acceptance guide](docs/security-v2-shadow.md#encrypted-only-application-profile) describes the application and isolated tests. The WPF, Android and Tauri release workflows select the encrypted profile. WPF, Web, Android and Tauri can create and verify an encrypted copy of the 18 registered documents. WPF and Web can also start an empty encrypted ledger without importing an ordinary document. After the first independent edit, all four clients verify the private history and stop importing source revisions. Encrypted Android releases use the protected SMS outbox. Publishing a client does not migrate records, remove readable backups or retire credentials.
 
 ## Phase 1 · Vault access and recovery
 
@@ -43,7 +43,7 @@ The encrypted application profile includes mandatory protected Android intake fo
 - [x] Verify live private delivery, no echo, reconnect and revocation with two Chromium sessions against a separate Pusher app using a fictional schedule.
 - [ ] Repeat on signed native clients, including actual SMS intake, OS key storage, locking and background behavior. Verify cross-device recovery from an independently pinned head and detect an omitted inbox tail.
 
-- [x] Add default-off encrypted-only handling to the issuer, Web entry point and four client surfaces. Reject readable financial API requests in that profile and require separate store provisioning.
+- [x] Support explicit selection of the encrypted profile in the issuer, Web entry point and native clients. Reject readable financial API requests in that profile and require separate store provisioning.
 - [x] Protect queued Android bank and utility receipts and manual balance refresh. Reuse the client ledger and billing rules. Reconcile daily gaps and both scheduled and manual report periods on explicit Web confirmation.
 
 Remaining product and acceptance work includes the following.

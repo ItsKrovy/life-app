@@ -25,6 +25,8 @@ There are two loopback financial rehearsals. A `shadow-` account imports readabl
 
 The [Web entry point](../web/src/server.ts), [issuer](../security-v2/production/serve.ts) and native clients now support a dedicated single-owner workspace outside the comparison launcher. The dedicated profile starts without a source. Use the owner-initiated transfer above for existing records. Setting `encrypted-v1` on an empty hub instead skips that transfer.
 
+The `master` release workflows select this profile for WPF, Android Direct and Play, and Tauri. WPF passes `-SecurityV2EncryptedOnly` to the packaging script. Android applies the same Gradle property to the tests and the distributed artifact, with the separate Direct acceptance job keeping its ordinary profile. Local builds still opt in explicitly. If an older Android app gets `encrypted_only` from `GET /api/kotlin` after sign-in, update it in place through the original channel. The encrypted app opens vault and SMS settings without loading the ordinary dashboard.
+
 | Component | Behavior when selected explicitly |
 | --- | --- |
 | WPF | `SecurityV2EncryptedOnly=true` requires the existing HTTPS issuer, hub and native PAKE library. No ordinary sync session, snapshot, editor, PC worker or ordinary cache is started. During transfer the `X-Life-Vault-Import` header prevents blank initialization and pending uploads. On a fresh dedicated store the vault can initialize the ledger, show the latest SMS balance and saved report totals, and append an MNT expense. |

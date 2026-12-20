@@ -73,6 +73,9 @@ class ProtectedSmsTest {
         }.build())
         fun read() = api.encryptedRealtime("a".repeat(43))
         if (BuildConfig.SECURITY_V2_ENCRYPTED_ONLY) {
+            assertTrue(BuildConfig.SECURITY_V2_VAULT_ENABLED)
+            assertTrue(api.fetch(BuildConfig.SECURITY_V2_HUB, "a".repeat(43)) is life.android.data.ApiResult.Network)
+            assertEquals(0, requests)
             assertEquals("presence-life-documents", read()?.channel)
             body = """{"privateOnly":false,"realtime":null}"""
             assertThrows(IllegalStateException::class.java) { read() }

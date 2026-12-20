@@ -98,6 +98,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           LIFE_TAURI_SECURITY_ISSUER: ${{ vars.LIFE_SECURITY_ISSUER }}
           LIFE_TAURI_SECURITY_HUB: ${{ vars.LIFE_SECURITY_HUB }}
+          LIFE_TAURI_SECURITY_ENCRYPTED_ONLY: "1"
         run: |
           if (!$env:LIFE_TAURI_SECURITY_ISSUER -or !$env:LIFE_TAURI_SECURITY_HUB) {
             throw 'Configure LIFE_SECURITY_ISSUER and LIFE_SECURITY_HUB for the release.'

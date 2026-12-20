@@ -124,7 +124,7 @@ jobs:
           cargo build --locked --manifest-path security-v2/rust/Cargo.toml --release --lib --target x86_64-pc-windows-msvc
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./desktop-v2/installer/package.ps1 -Version $env:RELEASE_VERSION `
-            -SecurityV2Issuer $env:SECURITY_ISSUER -SecurityV2Hub $env:SECURITY_HUB `
+            -SecurityV2EncryptedOnly -SecurityV2Issuer $env:SECURITY_ISSUER -SecurityV2Hub $env:SECURITY_HUB `
             -SecurityV2NativeLibrary (Resolve-Path 'security-v2/rust/target/x86_64-pc-windows-msvc/release/life_security_pake.dll').Path
           ./desktop-v2/installer/test-package.ps1 -Installer "desktop-v2/dist/Life-WPF-$env:RELEASE_VERSION-x64-setup.exe"
       - name: Test a signed update on Windows

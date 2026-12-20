@@ -235,6 +235,7 @@ jobs:
           read -r -a tasks <<< "$BUILD_TASKS"
           ./gradlew "${tasks[@]}" -PversionCode="$VERSION_CODE" -PversionName="$VERSION_NAME" \
             -PsecurityV2Issuer="$SECURITY_ISSUER" -PsecurityV2Hub="$SECURITY_HUB" \
+            -PsecurityV2EncryptedOnly=${{ needs.plan.result == 'success' }} \
             -PsecurityV2GoogleClientId="$SECURITY_GOOGLE_CLIENT_ID" -PsecurityV2Acceptance="$SECURITY_ACCEPTANCE"
           mkdir -p release-artifact
           if [[ "$FLAVOR" == direct ]]; then
