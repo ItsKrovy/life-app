@@ -8,10 +8,10 @@ namespace desktop_v2.ViewModels;
 internal sealed record ReceiptDetail(string Amount, string Balance, string Date, string Note);
 
 internal sealed class TransactionRow
-    (Expense expense, SyncSession? session, Func<ExpenseCategoryChange, CancellationToken, Task>? save, bool bankOnly = false)
+    (Expense expense, SyncSession session, Func<ExpenseCategoryChange, CancellationToken, Task> save, bool bankOnly = false)
     : INotifyPropertyChanged
 {
-    private readonly CancellationToken cancellation = session?.Cancellation ?? new CancellationToken(canceled: true);
+    private readonly CancellationToken cancellation = session.Cancellation;
     private Expense current = expense;
     private string? confirmedCategory = expense.Category;
     private Category[] options = [];
@@ -54,8 +54,8 @@ internal sealed class TransactionRow
     public string Context => bankDetail.Length > 0 ? $"{Date}  ·  {bankDetail}" : Date;
     public string CategoryLabel => IsCredit ? "Орлого" : Label(SelectedCategory);
     public Category[] Options => options;
-    public bool HasPicker => session is not null && current.CategoryEditable && confirmedCategory is not null && options.Length > 0;
-    public bool CanPick => HasPicker && pending is null && (status.Length == 0 || (session?.ReadsApplied ?? 0) >= refreshAfter);
+    public bool HasPicker => current.CategoryEditable && confirmedCategory is not null && options.Length > 0;
+    public bool CanPick => HasPicker && pending is null && (status.Length == 0 || session.ReadsApplied >= refreshAfter);
     public bool HasPending => pending is not null;
     public bool CanLinkBill => LinkableExpense is not null && !HasPending;
     public bool ShowLinkBill => CanLinkBill && SelectedCategory == "bills";
@@ -99,7 +99,7 @@ internal sealed class TransactionRow
             Changed(nameof(IsBank));
             Changed(nameof(DirectionIcon));
         }
-        if (pending is null && (session?.ReadsApplied ?? 0) >= refreshAfter)
+        if (pending is null && session.ReadsApplied >= refreshAfter)
             confirmedCategory = data.Category;
         if (Date != date)
         {
@@ -121,7 +121,7 @@ internal sealed class TransactionRow
 
     public async Task SaveAsync()
     {
-        if (session is null || save is null || pending is not { } change || saving || cancellation.IsCancellationRequested)
+        if (pending is not { } change || saving || cancellation.IsCancellationRequested)
             return;
 
         saving = true;

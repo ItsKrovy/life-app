@@ -1,8 +1,7 @@
 import { DOCUMENT_PATHS } from "./storage-protocol";
 
 /** Batch invalidations, including events that arrive during an existing read. */
-export function createLiveSync(refresh: (paths?: Iterable<string>) => Promise<unknown>,
-  accepted: ReadonlySet<string> = DOCUMENT_PATHS) {
+export function createLiveSync(refresh: (paths?: Iterable<string>) => Promise<unknown>) {
   const paths = new Set<string>();
   const seen = new Set<string>();
   let all = false;
@@ -29,7 +28,7 @@ export function createLiveSync(refresh: (paths?: Iterable<string>) => Promise<un
     changed(value: unknown) {
       if (!value || typeof value !== "object") return;
       const event = value as { pathname?: unknown; operationId?: unknown };
-      if (typeof event.pathname !== "string" || !accepted.has(event.pathname) ||
+      if (typeof event.pathname !== "string" || !DOCUMENT_PATHS.has(event.pathname) ||
         typeof event.operationId !== "string" || !event.operationId || event.operationId.length > 256) return;
       const key = `${event.pathname}\n${event.operationId}`;
       if (seen.has(key)) return;

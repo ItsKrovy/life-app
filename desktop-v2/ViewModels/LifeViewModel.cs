@@ -18,7 +18,7 @@ internal sealed record SpendingCard(string Label, string Value);
 internal sealed record SavingsAccountRow(SavingsAccount Account)
 {
     public string Balance => LifeViewModel.SavingsMoney(Account.Balance);
-    public bool CanTransfer => !SecuritySession.EncryptedOnly && !Account.Archived;
+    public bool CanTransfer => !Account.Archived;
     public bool IsBuiltIn => Account.Id is SavingsAccount.RetirementId or SavingsAccount.EmergencyFundId;
     public string Detail => Account.Archived ? "Архивласан"
         : Account.Id == SavingsAccount.RetirementId ? "Нийлмэл хүүтэй хадгаламж"
@@ -67,8 +67,7 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
     {
         this.settings = settings;
         this.shortcut = shortcut;
-        if (PrivateWorkspace && security is not null) security.ShadowChanged += RefreshDashboard;
-        RefreshCommand = new ActionCommand(Refresh, () => IsConnected || CanOpenVault);
+        RefreshCommand = new ActionCommand(Refresh, () => IsConnected);
         DisconnectCommand = new ActionCommand(Disconnect, () => (IsConnected || SecurityV2) && !Connecting);
         SavePreferencesCommand = new ActionCommand(SavePreferences);
         SaveShortcutCommand = new ActionCommand(SaveShortcut);
@@ -139,9 +138,7 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
     public bool DocumentAlerts { get; set; } = true;
     public bool StartWithWindows { get; set; }
 
-    public string SyncStatus => PrivateWorkspace && encryptedDevice.HasValue
-        ? !PrivateOpen ? "Сан түгжээтэй байна" : refreshingPrivate ? "Шинэчилж байна…" : "Шифрлэсэн бүртгэл"
-        : session switch
+    public string SyncStatus => session switch
     {
         null => "Холболтгүй",
         { IsRefreshing: true, Current: null } => "Тоймыг ачаалж байна…",
@@ -154,10 +151,10 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
         _ => "Тоймыг ачаалж байна…",
     };
 
-    public string SyncError => PrivateWorkspace ? privateError : session?.Error ?? "";
+    public string SyncError => session?.Error ?? "";
     public string CacheError => session?.CacheError ?? workspaceCacheError;
-    public string CalendarDate => DisplaySnapshot?.CalendarDate?.ToString("yyyy.MM.dd, dddd", Mongolian) ?? "";
-    public string LastSync => (privateDashboard?.GeneratedAt ?? session?.LastSync) is { } time ? $"Сүүлд синк хийсэн {time.ToLocalTime():g}" : "Эхний синкийг хүлээж байна";
+    public string CalendarDate => session?.Current?.CalendarDate?.ToString("yyyy.MM.dd, dddd", Mongolian) ?? "";
+    public string LastSync => session?.LastSync is { } time ? $"Сүүлд синк хийсэн {time.ToLocalTime():g}" : "Эхний синкийг хүлээж байна";
     public string LiveStatus => session?.Live switch
     {
         RealtimeState.Subscribed => "Шууд шинэчлэлт идэвхтэй",
@@ -169,15 +166,15 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
     public SpendingCard[] Spending =>
     [
         new(BalanceTitle, Balance),
-        new("Өнөөдөр", Money(DisplaySnapshot?.Spend?.TodayTotal)),
-        new("Энэ долоо хоног", Money(DisplaySnapshot?.Spend?.WeekTotal)),
+        new("Өнөөдөр", Money(session?.Current?.Spend?.TodayTotal)),
+        new("Энэ долоо хоног", Money(session?.Current?.Spend?.WeekTotal)),
     ];
 
-    public string BalanceTitle => DisplaySnapshot?.Spend?.HasBankBalance == true ? "Банкны мэдээлсэн үлдэгдэл" : "Тооцоолсон үлдэгдэл";
-    public string Balance => Money(DisplaySnapshot?.Spend?.DisplayBalance);
-    public string BalanceObserved => DisplaySnapshot?.Spend?.BalanceComparison?.CurrentObservedOn is { Length: > 0 } date
+    public string BalanceTitle => session?.Current?.Spend?.HasBankBalance == true ? "Банкны мэдээлсэн үлдэгдэл" : "Тооцоолсон үлдэгдэл";
+    public string Balance => Money(session?.Current?.Spend?.DisplayBalance);
+    public string BalanceObserved => session?.Current?.Spend?.BalanceComparison?.CurrentObservedOn is { Length: > 0 } date
         ? $"Бүртгэсэн огноо · {date}" : "";
-    private Savings? CurrentSavings => DisplaySnapshot?.Savings;
+    private Savings? CurrentSavings => session?.Current?.Savings;
     public bool HasSavings => CurrentSavings?.Balance is not null;
     public SavingsPlan? CurrentSavingsPlan => CurrentSavings?.Goals?.CurrentPlan;
     public string SavingsBalance => SavingsMoney(CurrentSavings is { Balance: { } balance } ? balance +
@@ -191,10 +188,10 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
             new(new(SavingsAccount.RetirementId, savings.Goals?.RetirementName ?? "Тэтгэврийн хадгаламж", balance, null, null)),
             ..AllGoalAccounts.Select(account => new SavingsAccountRow(account)),
         ] : [];
-    public string BillsNotice => DisplaySnapshot?.Bills?.UnavailableBillIds is { Length: > 0 } items
+    public string BillsNotice => session?.Current?.Bills?.UnavailableBillIds is { Length: > 0 } items
         ? $"{items.Length} төлбөрийн валютын ханш алга." : "";
 
-    public TableRow[] Recent => (privateDashboard?.Spend?.Expenses ?? session?.Expenses ?? []).OrderByDescending(expense => expense.CreatedAt).Take(10)
+    public TableRow[] Recent => (session?.Expenses ?? []).OrderByDescending(expense => expense.CreatedAt).Take(10)
         .Select(expense =>
         {
             var category = CategoryName(expense.Category);
@@ -203,17 +200,17 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
                 category, Money(expense.Amount), expense.CreatedAt is { } date ? TimeZoneDate(date) : "");
         }).ToArray();
     public TransactionRow[] Transactions { get; private set; } = [];
-    public BillEditing? BillEditor => DisplaySnapshot?.Bills?.Editing;
+    public BillEditing? BillEditor => session?.Current?.Bills?.Editing;
     public bool CanAddBill => BillEditor is not null;
     private DateOnly billDate = GetBillDate(DateTimeOffset.UtcNow);
-    private DateOnly? BillCycleEnd => DisplaySnapshot?.Spend?.Survival?.BillCycleEnd;
+    private DateOnly? BillCycleEnd => session?.Current?.Spend?.Survival?.BillCycleEnd;
     public string BillCycleSummary => BillCycleEnd is { } end ? $"Мөчлөгийн сүүлийн өдөр · {end:yyyy-MM-dd}" : "";
 
     public BillRow[] Bills
     {
         get
         {
-            var snapshot = DisplaySnapshot?.Bills;
+            var snapshot = session?.Current?.Bills;
             var upcoming = (snapshot?.Items ?? []).Where(row => row is not null);
             var cycleEnd = BillCycleEnd;
             var hourly = (snapshot?.HourlyForecasts ?? []).Where(row => row is not null).Select(row =>
@@ -249,7 +246,7 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
             var sections = new List<BillSection>();
             if (BillCycleEnd is not null)
             {
-                var title = DisplaySnapshot?.Spend?.Survival?.Status == "awaiting_balance" ? "Өмнөх мөчлөг" : "Энэ мөчлөг";
+                var title = session?.Current?.Spend?.Survival?.Status == "awaiting_balance" ? "Өмнөх мөчлөг" : "Энэ мөчлөг";
                 sections.Add(new(title, "\uE787", current, Empty: "Энэ хэсэгт төлөх төлбөр алга."));
             }
             else if (current.Length > 0)
@@ -296,21 +293,21 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
         }
     }
 
-    public TableRow[] Activity => (DisplaySnapshot?.ActionLog?.Entries ?? []).Where(row => row is not null)
+    public TableRow[] Activity => (session?.Current?.ActionLog?.Entries ?? []).Where(row => row is not null)
         .Select(row => new TableRow(row.Title, row.Detail ?? row.Source ?? "", "", row.At is { } at ? TimeZoneDate(at) : "")).ToArray();
-    public TableRow[] Salary => (DisplaySnapshot?.SalaryLogs?.Entries ?? []).Where(row => row is not null)
+    public TableRow[] Salary => (session?.Current?.SalaryLogs?.Entries ?? []).Where(row => row is not null)
         .OrderByDescending(row => row.Month)
         .Select(row => new TableRow($"Нийт {row.GrossUsd:#,##0.00} USD",
             row.ReceivedMnt is null ? "Тооцоолол" : "Хүлээн авсан",
             Money(row.ReceivedMnt ?? row.EstimatedMnt), row.Month)).ToArray();
 
     public SteamRow[] SteamGames { get; private set; } = [];
-    public bool CanEditSteam => DisplaySnapshot?.SteamWishlist?.CanEdit == true;
+    public bool CanEditSteam => session?.Current?.SteamWishlist?.CanEdit == true;
     public bool CanManageSteamOnWeb => !CanEditSteam && connection is not null && SteamGames.Length > 0;
 
     private void UpdateSteamGames(DateTimeOffset now)
     {
-        var wishlist = DisplaySnapshot?.SteamWishlist;
+        var wishlist = session?.Current?.SteamWishlist;
         var games = (wishlist?.Items ?? []).Where(game => game is not null)
             .Select(game => SteamRow.From(game, wishlist?.UsdToMntRate, now)).ToArray();
         nextSteamPriceChange = games.Min(row => row.Sale?.EndsAt);
@@ -364,21 +361,20 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
         catch (Win32Exception) { BrowserError = "Хөтөч нээж чадсангүй."; }
     }
 
-    public string ExpenseEmpty => DisplaySnapshot?.Spend is not null ? "Сүүлийн зарлага алга." : EmptyMessage;
-    public string TransactionEmpty => DisplaySnapshot?.Spend is not null ? "Гүйлгээ алга." : EmptyMessage;
+    public string ExpenseEmpty => session?.Current?.Spend is not null ? "Сүүлийн зарлага алга." : EmptyMessage;
+    public string TransactionEmpty => session?.Current?.Spend is not null ? "Гүйлгээ алга." : EmptyMessage;
     public string SavingsEmpty => HasWorkspaceSnapshot ? "Хадгаламжаа вэбээр тохируулна уу." : EmptyMessage;
     public string ActivityEmpty => HasWorkspaceSnapshot ? "Үйлдэл бүртгэгдээгүй байна." : EmptyMessage;
     public string SalaryEmpty => HasWorkspaceSnapshot ? "Цалингийн бүртгэл алга." : EmptyMessage;
-    public string SteamEmpty => DisplaySnapshot switch
+    public string SteamEmpty => session?.Current switch
     {
         { SteamWishlist: not null } => "Хүсэлтийн жагсаалт хоосон байна.",
         not null => "Хүсэлтийн жагсаалтыг ачаалж чадсангүй.",
         _ => EmptyMessage,
     };
     public string BillsEmpty => HasWorkspaceSnapshot ? "Бүртгэсэн төлбөр алга." : EmptyMessage;
-    private bool HasWorkspaceSnapshot => PrivateOpen || session is { Current: not null, IsFromDisk: false };
-    private string EmptyMessage => PrivateWorkspace && encryptedDevice.HasValue ? "«Сангаа нээх» товчийг дарж мэдээллээ харна уу."
-        : session?.IsFromDisk == true ? "Энэ хэсгийг харахын тулд мэдээллээ шинэчилнэ үү."
+    private bool HasWorkspaceSnapshot => session is { Current: not null, IsFromDisk: false };
+    private string EmptyMessage => session?.IsFromDisk == true ? "Энэ хэсгийг харахын тулд мэдээллээ шинэчилнэ үү."
         : IsConnected ? "Мэдээлэл хүлээж байна." : "Тохиргооноос Life серверт холбогдоно уу.";
 
     public void Initialize()
@@ -459,12 +455,7 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
         finally { Connecting = false; }
     }
 
-    private Guid? encryptedDevice;
-    private CancellationTokenSource? encryptedSocket;
-    public bool VaultAvailable => security is not null && SecuritySession.SupportsVault;
-    public bool CanOpenVault => VaultAvailable && (IsConnected || encryptedDevice.HasValue);
-    internal SecuritySession? VaultSession => CanOpenVault ? security : null;
-    internal Guid? LocalDevice => encryptedDevice ?? connection?.Scope;
+    internal Guid? LocalDevice => connection?.Scope;
     public string DeviceIdentity => LocalDevice is { } id
         ? $"Энэ компьютер  ·  Windows  ·  {IssuerDevice.ShortId(id)}"
         : "Бүртгэлтэй төхөөрөмжүүдээ харах, хандах эрхийг нь цуцлах";
@@ -502,27 +493,7 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
         ConnectionMessage = restoring ? "Хадгалсан сессийг сэргээж байна…" : "Бүртгэлийг баталгаажуулж байна…";
         try
         {
-            if (SecuritySession.EncryptedOnly) CloseEncrypted();
             var next = await connect(lifetime.Token);
-            if (SecuritySession.EncryptedOnly)
-            {
-                var config = await security.EncryptedState(lifetime.Token);
-                if (disposed) return false;
-                retrySecurity = false;
-                encryptedDevice = next.Scope;
-                RefreshCommand.Update();
-                OnChanged(nameof(SyncStatus));
-                OnChanged(nameof(CanOpenVault));
-                OnChanged(nameof(DeviceIdentity));
-                ConnectionMessage = "Холбогдлоо. Санхүүгийн бүртгэлээ харахын тулд «Сангаа нээх» товчийг дарна уу.";
-                if (config?.Channel == "presence-life-documents" && config.SocketUri() is { } socket)
-                {
-                    encryptedSocket = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
-                    _ = WatchEncrypted(next, socket, config.Channel, encryptedSocket.Token);
-                }
-                await RestoreDashboard();
-                return true;
-            }
             retrySecurity = true;
             var snapshot = await api.SnapshotAsync(next, lifetime.Token);
             if (disposed) return false;
@@ -534,7 +505,7 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
         catch (OperationCanceledException) when (disposed) { return false; }
         catch (Exception error) when (IsStorageError(error) || error is LifeApiException or HttpRequestException
             or OperationCanceledException or CryptographicException or FormatException or InvalidDataException
-            or DllNotFoundException or EntryPointNotFoundException or System.Text.Json.JsonException)
+            or DllNotFoundException or EntryPointNotFoundException)
         {
             // Sign-in can persist the grant before device enrollment or snapshot confirmation fails.
             if (session is null)
@@ -586,7 +557,6 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
         OnChanged(nameof(Editor));
         session.DocumentChanged += pathname =>
         {
-            if (pathname == "vault/shadow.json") security?.RefreshShadow();
             if (editorRequested && pathname == "status/data.json")
                 Editor?.Refresh();
             if (pathname == "desktop/data.json")
@@ -594,7 +564,6 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
         };
         session.Subscribed += () =>
         {
-            security?.RefreshShadow();
             if (editorRequested)
                 Editor?.Refresh();
             remote?.Refresh();
@@ -658,41 +627,8 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
         finally { Connecting = false; }
     }
 
-    // No legacy SyncSession, snapshot, cache, editor or remote-control worker
-    // is started for an encrypted connection.
-    private async Task WatchEncrypted(LifeConnection owner, Uri socket, string channel, CancellationToken token)
-    {
-        var operations = new IdHistory(1000);
-        try
-        {
-            await pusher.RunAsync(socket, channel,
-                (requested, id, deadline) => api.AuthorizeRealtimeAsync(owner, requested, id, deadline),
-                message =>
-                {
-                    if (token.IsCancellationRequested) return;
-                    message.ForwardRelease(ReleaseAvailable);
-                    if (message.State == RealtimeState.Subscribed ||
-                        message.Document is { Pathname: "vault/shadow.json" } change && operations.Add(change.OperationId))
-                        security?.RefreshShadow();
-                }, token);
-        }
-        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
-    }
-
-    private void CloseEncrypted()
-    {
-        LockDashboard();
-        encryptedSocket?.Cancel();
-        encryptedSocket?.Dispose();
-        encryptedSocket = null;
-        encryptedDevice = null;
-        OnChanged(nameof(CanOpenVault));
-        OnChanged(nameof(DeviceIdentity));
-    }
-
     private void CloseConnection()
     {
-        CloseEncrypted();
         session?.Dispose();
         session = null;
         Transactions = [];
@@ -732,7 +668,6 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
 
     private void Refresh()
     {
-        if (PrivateWorkspace) { if (PrivateOpen) RefreshDashboard(); else _ = RestoreDashboard(); return; }
         session?.Refresh();
         remote?.Refresh();
         if (editorRequested)
@@ -741,8 +676,6 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
 
     public void PrepareForResume()
     {
-        LockDashboard();
-        security?.Vault.Lock();
         session?.PrepareForResume();
         remote?.Suspend();
     }
@@ -751,7 +684,6 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
     {
         if (security is not null && session is null && retrySecurity) _ = ResumeSecurityAsync();
         Tick(resumed: true);
-        if (PrivateOpen) RefreshDashboard(); else _ = RestoreDashboard();
         remote?.Resume();
         session?.Refresh();
         if (editorRequested)
@@ -774,13 +706,6 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
             lastExpiredRefresh = Stopwatch.GetTimestamp();
             session.Refresh();
         }
-        if (PrivateOpen && security?.Vault.Unlocked != true)
-        {
-            LockDashboard();
-            if (security?.AccessExpired == false && !Connecting) _ = RestoreDashboard();
-        }
-        if (encryptedDevice.HasValue && security?.AccessExpired == true && !Connecting)
-            _ = ResumeSecurityAsync();
         var now = DateTimeOffset.UtcNow;
         remote?.Tick(resumed);
         session?.Tick(now, resumed, preferences.FastingAlerts);
@@ -798,28 +723,25 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
             billDate = today;
             OnChanged(nameof(BillSections));
         }
-        var label = (privateDashboard?.Heater ?? session?.Heater)?.At(now).Label ?? "Хуваарь байхгүй";
+        var label = session?.Heater?.At(now).Label ?? "Хуваарь байхгүй";
         if (Heater != label)
         {
             Heater = label;
             StatusChanged?.Invoke();
         }
-        var active = DisplaySnapshot?.Fasting?.Active;
-        var elapsed = active is null ? (TimeSpan?)null : TimeSpan.FromSeconds(active.ElapsedSeconds(session?.FastingNow ?? now));
+        var active = session?.Current?.Fasting?.Active;
+        var elapsed = active is null || session is null ? (TimeSpan?)null : TimeSpan.FromSeconds(active.ElapsedSeconds(session.FastingNow));
         Fasting = elapsed is { } duration ? $"Мацаг барьсан хугацаа · {duration.Days} өдөр {duration.Hours} цаг {duration.Minutes} минут" : "";
     }
 
     private void UpdateSnapshot()
     {
         if (security is not null && session is { State: SyncState.Unauthorized or SyncState.Failed })
-        {
-            security.Vault.Lock();
             remote?.Suspend();
-        }
         RefreshClock(DateTimeOffset.UtcNow);
         UpdateTransactions();
         UpdateSteamGames(DateTimeOffset.UtcNow);
-        foreach (var name in new[] { nameof(PrivateAction), nameof(PrivateOpen), nameof(IsConnected), nameof(CanOpenVault), nameof(DeviceIdentity), nameof(SyncStatus), nameof(SyncError), nameof(CacheError), nameof(CalendarDate),
+        foreach (var name in new[] { nameof(IsConnected), nameof(DeviceIdentity), nameof(SyncStatus), nameof(SyncError), nameof(CacheError), nameof(CalendarDate),
                      nameof(LastSync), nameof(LiveStatus), nameof(Spending), nameof(Recent), nameof(SavingsAccounts), nameof(HasSavings),
                      nameof(Loans), nameof(LoanMetrics), nameof(LoanHeadline), nameof(CanManageLoans), nameof(HasOpenLoans),
                      nameof(LoanBudget), nameof(TotalLoanBalance),
@@ -839,7 +761,7 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
     private void UpdateTransactions()
     {
         var next = new List<TransactionRow>();
-        if (DisplaySnapshot?.Spend is { } spend)
+        if (session is { } active && connection is { } saved && active.Current?.Spend is { } spend)
         {
             var previous = Transactions.ToLookup(row => (row.Id, row.BankOnly));
             var editable = (spend.Expenses ?? []).Where(expense => expense is not null && expense.CategoryEditable)
@@ -854,9 +776,7 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
                 var canEdit = !isCredit && (transaction.CategoryEditable ?? (!bankOnly && editable.Contains(transaction.Id)));
                 var expense = new Expense(transaction.Id, transaction.Amount, transaction.Note, transaction.Category, transaction.CreatedAt, canEdit);
                 var row = previous[(expense.Id, bankOnly)].FirstOrDefault() ??
-                    (session is { } active && connection is { } saved
-                        ? new TransactionRow(expense, active, (change, token) => api.SaveExpenseCategoryAsync(saved, change, token), bankOnly)
-                        : new TransactionRow(expense, null, null, bankOnly));
+                    new TransactionRow(expense, active, (change, token) => api.SaveExpenseCategoryAsync(saved, change, token), bankOnly);
                 var bankDetail = transaction.Bank is null ? "Гараар бүртгэсэн" : isCredit ? "Банкны орлого" : "Банкны зарлага";
                 var date = DateOnly.TryParseExact(transaction.Date, "yyyy-MM-dd", null, System.Globalization.DateTimeStyles.None, out var day)
                     ? day.ToString("yyyy.MM.dd") : transaction.Date ?? "";
@@ -1065,7 +985,7 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
         catch (Exception error) when (IsStorageError(error)) { PreferencesMessage = error.Message; }
     }
 
-    private string Money(decimal? value) => FormatMoney(value, DisplaySnapshot?.Currency ?? "MNT");
+    private string Money(decimal? value) => FormatMoney(value, session?.Current?.Currency ?? "MNT");
 
     internal static string SavingsMoney(decimal? value) => FormatMoney(value, "MNT");
 
@@ -1073,7 +993,7 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
         ? $"{amount:#,##0.##} {(currency == "MNT" ? "₮" : currency)}" : "—";
 
     private string CategoryName(string? category) =>
-        DisplaySnapshot?.Spend?.Categories?.FirstOrDefault(item => item is not null && item.Id == category)?.Label ?? category ?? "";
+        session?.Current?.Spend?.Categories?.FirstOrDefault(item => item is not null && item.Id == category)?.Label ?? category ?? "";
 
     private static string TimeZoneDate(DateTimeOffset date) =>
         TimeZoneInfo.ConvertTimeBySystemTimeZoneId(date, LifeConnection.TimeZone).ToString("yyyy.MM.dd HH:mm");
@@ -1099,7 +1019,6 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
     {
         disposed = true;
         lifetime.Cancel();
-        CloseEncrypted();
         session?.Dispose();
         Editor?.Dispose();
         remote?.Dispose();

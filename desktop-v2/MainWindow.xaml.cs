@@ -20,15 +20,6 @@ public partial class MainWindow : Window
         DataContext = viewModel;
         viewModel.ConnectionChanged += Secret.Clear;
         InitializeWorkspace();
-        if (viewModel.PrivateWorkspace)
-        {
-            viewModel.PrivateLocked += () =>
-            {
-                foreach (var owned in OwnedWindows.Cast<Window>().Where(w => w is not VaultWindow).ToArray()) owned.Close();
-                ClearLedgerFilters(this, new RoutedEventArgs());
-            };
-            IsVisibleChanged += (_, _) => { if (!IsVisible) viewModel.SetPrivateActive(false); };
-        }
     }
 
     internal void OpenSettings() => NavigateTo(WorkspacePage.Settings);
@@ -176,29 +167,6 @@ public partial class MainWindow : Window
             Secret.Clear();
     }
 
-    private void PrivateActionClick(object sender, RoutedEventArgs e)
-    {
-        if (viewModel.PrivateOpen) viewModel.ForgetDashboard();
-        else if (viewModel.CanOpenVault) OpenVault(sender, e);
-        else OpenSettings();
-    }
-
-    private void OpenVault(object sender, RoutedEventArgs e)
-    {
-        if (viewModel.VaultSession is not { } active) return;
-        var window = new VaultWindow(active) { Owner = this };
-        if (window.ShowDialog() == true && window.Dashboard is { } dashboard && active.Vault.Unlocked)
-        {
-            viewModel.ShowDashboard(dashboard);
-            OpenToday();
-        }
-        else if (viewModel.PrivateWorkspace)
-        {
-            viewModel.LockDashboard();
-            viewModel.SetPrivateActive(IsActive);
-        }
-    }
-
     private void ManageDevices(object sender, RoutedEventArgs e)
     {
         if (viewModel.OpenDeviceManagement() is { } client)
@@ -215,6 +183,6 @@ public partial class MainWindow : Window
         AccountPassword.Clear();
         AccountKey.Clear();
         DeviceGrant.Clear();
-        if (await viewModel.ConnectSecurityAsync(password, secret, grant) && viewModel.PrivateOpen) OpenToday();
+        await viewModel.ConnectSecurityAsync(password, secret, grant);
     }
 }

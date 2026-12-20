@@ -1,7 +1,5 @@
 package life.android.ui.settings
 
-import kotlinx.coroutines.launch
-
 import android.Manifest
 import android.content.Intent
 import android.net.Uri
@@ -86,39 +84,16 @@ internal fun SmsSettings(vm: LifeViewModel, state: LifeState) {
     val heldSms by vm.heldSms.collectAsStateWithLifecycle()
     LifeCard {
         Eyebrow("Банкны SMS")
-        val encrypted = life.android.BuildConfig.SECURITY_V2_ENCRYPTED_ONLY
-        if (encrypted) Muted("Зөвшөөрсөн илгээгчийн банкны SMS болон 137004 дугаараас ирсэн цахилгааны төлбөрийн мэдээллийг сан нээлттэй үед шифрлэн илгээнэ. Танигдаагүй SMS утсан дээр үлдэнэ.")
-        else Muted("Зөвшөөрсөн илгээгчдийн дэмжигдсэн гүйлгээ болон цахилгааны SMS-ийг таны сервер рүү дамжуулна. Зөвшөөрсөн банкны SMS-ээр вебээс үлдэгдэл шинэчилж болно.")
+        Muted("Зөвшөөрсөн илгээгчдийн дэмжигдсэн гүйлгээ болон цахилгааны SMS-ийг таны сервер рүү дамжуулна. Зөвшөөрсөн банкны SMS-ээр вебээс үлдэгдэл шинэчилж болно.")
         ToggleRow("Шинэ SMS дамжуулах", status.label, enabled, vm::setSmsSubmit)
         if (heldSms > 0) Muted("Дамжуулаагүй SMS · $heldSms. Эдгээр SMS төхөөрөмж дээр шифрлэгдсэн хэвээр байна.")
-        if (!encrypted) ToggleRow("Вебээс үлдэгдэл шинэчлэх",
+        ToggleRow("Вебээс үлдэгдэл шинэчлэх",
             if (!balance) "Унтраалттай" else if (!access.readSms) "SMS унших зөвшөөрөл дутуу"
             else "Веб хүсэлт ирэхэд дэмжигдсэн банкны SMS-ийг уншина.",
             balance, vm::setSmsBalance)
         if (enabled && !access.receiveSms) {
             Muted("Шинэ гүйлгээ бүртгэхийн тулд SMS хүлээн авахыг зөвшөөрнө үү.")
             PermissionAction(vm, Manifest.permission.RECEIVE_SMS, "SMS хүлээн авахыг зөвшөөрөх")
-        }
-        if (encrypted) {
-            val opened by vm.security.vaultUnlocked.collectAsStateWithLifecycle()
-            ToggleRow("Банкны сүүлийн SMS-г унших", "Сан нээлттэй үед зөвхөн таны хүсэлтээр шинэчилнэ.", balance, vm::setSmsBalance)
-            if (opened && enabled && balance && access.readSms && access.receiveSms) {
-                val scope = androidx.compose.runtime.rememberCoroutineScope()
-                var result by remember { mutableStateOf<String?>(null) }
-                var inProgress by remember { mutableStateOf(false) }
-                OutlinedButton(enabled = !inProgress, onClick = {
-                    inProgress = true
-                    scope.launch {
-                        try {
-                            result = if (vm.queueEncryptedBalance()) "SMS-г шифрлэж илгээхээр хадгаллаа."
-                                else "Зөвшөөрсөн илгээгчийн тохирох SMS олдсонгүй."
-                        } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-                        catch (_: Exception) { result = "SMS-г хадгалж чадсангүй." }
-                        finally { inProgress = false }
-                    }
-                }) { Text("Үлдэгдэл шинэчлэх") }
-                result?.let { Muted(it) }
-            }
         }
         if (balance && !access.readSms) {
             Muted("Үлдэгдэл шинэчлэхэд зөвшөөрсөн банкны SMS-ийг унших эрх шаардлагатай.")
@@ -249,8 +224,7 @@ internal fun relayStatus(vm: LifeViewModel, state: LifeState): SmsRelayStatus {
     val credential by vm.smsCredential.collectAsStateWithLifecycle()
     return remember(revision, access, credential, state) {
         smsStatus(vm.prefs.smsSubmitEnabled, vm.smsSecretSet, SmsSenderFilter.hasSenders(vm.prefs.smsAllowedSenders),
-            life.android.BuildConfig.SECURITY_V2_ENCRYPTED_ONLY || (state is LifeState.Ready && !state.fromCache),
-            access, credential, !life.android.BuildConfig.SECURITY_V2_ENCRYPTED_ONLY && vm.prefs.smsBalanceEnabled)
+            state is LifeState.Ready && !state.fromCache, access, credential, vm.prefs.smsBalanceEnabled)
     }
 }
 

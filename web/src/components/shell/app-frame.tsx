@@ -37,7 +37,7 @@ import { SpaceSearch } from "./space-search";
 import { useLocalDay } from "./use-local-day";
 import "./space-shell.css";
 
-function WorkspaceDate({ privateWorkspace }: { privateWorkspace: boolean }) {
+function WorkspaceDate() {
   const today = useLocalDay();
   return (
     <div className="workspace-date">
@@ -47,18 +47,18 @@ function WorkspaceDate({ privateWorkspace }: { privateWorkspace: boolean }) {
         </time>
       )}
       <div className="v2-statusbar" aria-label="Идэвхтэй хэсгүүд">
-        {!privateWorkspace && <WeatherIndicator />}
+        <WeatherIndicator />
         <HeaterIndicator />
         <FastingIndicator />
       </div>
       <div className="space-sync">
-        {!privateWorkspace && <DocumentSyncIndicator />}
+        <DocumentSyncIndicator />
       </div>
     </div>
   );
 }
 
-export function AppFrame({ children, privateWorkspace = false }: { children: React.ReactNode; privateWorkspace?: boolean }) {
+export function AppFrame({ children }: { children: React.ReactNode }) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const [, currentModule, currentSegment] = pathname.split("/");
   const inFinance = financeIds.includes(currentModule);
@@ -84,14 +84,14 @@ export function AppFrame({ children, privateWorkspace = false }: { children: Rea
     setInteractive(true);
   }, []);
   useEffect(() => {
-    if (privateWorkspace) return;
     void hydrateAllModules();
     for (const mod of listModules()) void router.preloadRoute({ to: "/$module", params: { module: mod.id } });
-  }, [privateWorkspace, router]);
+  }, [router]);
 
   return (
     <div className={cn("v2-app life-three", collapsed && "sidebar-collapsed")}>
-      {!privateWorkspace && <><BackgroundSync /><WeatherSync /></>}
+      <BackgroundSync />
+      <WeatherSync />
       {navigating && (
         <div className="navigation-progress" role="status" aria-label="Хуудас ачаалж байна">
           <span />
@@ -129,7 +129,7 @@ export function AppFrame({ children, privateWorkspace = false }: { children: Rea
                 <img src={lifeMark} width={25} height={25} alt="" /> Life
               </Link>
             )}
-            <WorkspaceDate privateWorkspace={privateWorkspace} />
+            <WorkspaceDate />
           </div>
           <div className="v2-tools">
             <SpaceSearch />
@@ -177,28 +177,26 @@ export function AppFrame({ children, privateWorkspace = false }: { children: Rea
           </ModuleDataBoundary>
           <footer className="space-footer">
             <span>Life {version}</span>
-            {!privateWorkspace && <>
-              <StorageIndicator />
-              <Button
-                variant="ghost"
-                aria-label="Гарах"
-                disabled={!interactive || logoutPending}
-                onClick={() =>
-                  startLogout(async () => {
-                    try {
-                      await logout();
-                    } catch {
-                      /* Existing offline logout behavior. */
-                    }
-                    clearCachedAuthStatus();
-                    await navigate({ to: "/login", search: { from: undefined }, replace: true });
-                  })
-                }
-              >
-                <LogOut size={17} />
-                Гарах
-              </Button>
-            </>}
+            <StorageIndicator />
+            <Button
+              variant="ghost"
+              aria-label="Гарах"
+              disabled={!interactive || logoutPending}
+              onClick={() =>
+                startLogout(async () => {
+                  try {
+                    await logout();
+                  } catch {
+                    /* Existing offline logout behavior. */
+                  }
+                  clearCachedAuthStatus();
+                  await navigate({ to: "/login", search: { from: undefined }, replace: true });
+                })
+              }
+            >
+              <LogOut size={17} />
+              Гарах
+            </Button>
           </footer>
         </main>
       </div>
@@ -242,7 +240,7 @@ export function AppFrame({ children, privateWorkspace = false }: { children: Rea
           <AddExpenseDialog open onOpenChange={setExpenseOpen} />
         </ModuleDataBoundary>
       )}
-      {!privateWorkspace && <SyncConflictDialog />}
+      <SyncConflictDialog />
     </div>
   );
 }

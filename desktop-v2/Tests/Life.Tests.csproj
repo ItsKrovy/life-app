@@ -6,26 +6,13 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../Windows/PrivateSnapshot.cs" Link="PrivateSnapshot.cs" />
-    <PackageReference Include="Microsoft.ClearScript.V8" Version="7.5.1.1" />
-    <PackageReference Include="Microsoft.ClearScript.V8.Native.win-x64" Version="7.5.1.1" />
-    <EmbeddedResource Include="../../shared/generated/private-snapshot.js" LogicalName="private-snapshot.js" />
-    <EmbeddedResource Include="../../security-v2/shadow-paths.json" LogicalName="shadow-paths.json" />
-    <EmbeddedResource Include="../../security-v2/empty-spend.json" LogicalName="empty-spend.json" />
     <Compile Include="../ViewModels/IssuerDevice.cs" Link="IssuerDevice.cs" />
     <Compile Include="../ViewModels/ActionCommand.cs" Link="ActionCommand.cs" />
-    <Compile Include="../ViewModels/LoanTiming.cs" Link="LoanTiming.cs" />
     <Compile Include="../ViewModels/BillRow.cs" Link="BillRow.cs" />
     <Compile Include="../ViewModels/CycleProgressRow.cs" Link="CycleProgressRow.cs" />
     <Compile Include="../ViewModels/HeaterEditor.cs" Link="HeaterEditor.cs" />
     <Compile Include="../ViewModels/TransactionRow.cs" Link="TransactionRow.cs" />
     <Compile Include="../Windows/DesktopUpdates.cs" Link="DesktopUpdates.cs" />
-    <Compile Include="../Windows/ShadowDocument.cs" Link="ShadowDocument.cs" />
-    <Compile Include="../Windows/ShadowSpend.cs" Link="ShadowSpend.cs" />
-    <Compile Include="../Windows/ShadowSync.cs" Link="ShadowSync.cs" />
-    <None Include="../../security-v2/interop/fixtures/shadow-private.json" Link="shadow-private.json" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="../../security-v2/interop/fixtures/shadow.json" Link="shadow.json" CopyToOutputDirectory="PreserveNewest" />
-    <Compile Include="../Windows/VaultAccess.cs" Link="VaultAccess.cs" />
     <Compile Include="../Windows/IssuerClient.cs" Link="IssuerClient.cs" />
     <Compile Include="../../security-v2/dotnet/Vault.cs" Link="Vault.cs" />
     <Compile Include="../../security-v2/windows/NativePake.cs" Link="NativePake.cs" />
@@ -33,7 +20,6 @@
     <Compile Include="../Windows/SignedReleaseSource.cs" Link="SignedReleaseSource.cs" />
     <PackageReference Include="Velopack" Version="1.2.161" />
     <ProjectReference Include="../Core/Life.Core.csproj" />
-    <None Include="../../security-v2/interop/fixtures/vault-access.json" Link="vault-access.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../web/src/modules/fasting/data/fixtures.json" Link="fasting-fixtures.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

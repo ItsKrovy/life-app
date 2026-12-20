@@ -60,7 +60,7 @@ public partial class LoanActionWindow : Window
                     .Select(item => new Destination(item.Account.Id, $"Хадгаламж · {item.Account.Name}", "deposit-expense")));
             if (expense.LoanLinkable)
                 destinations.AddRange(viewModel.Loans.Where(item => item.Loan.Remaining >= expenseAmount)
-                    .Select(item => new Destination(item.Loan.Id, $"Зээл · {item.Title} · {item.Balance}\n{LoanTiming.PaymentDetail(item.Loan, item.Today)}", "pay-loan")));
+                    .Select(item => new Destination(item.Loan.Id, $"Зээл · {item.Title} · {item.Balance}", "pay-loan")));
             Target.ItemsSource = destinations;
             if (destinations.Count == 0)
             {

@@ -49,24 +49,3 @@ test("an event arriving during a read gets one trailing pass; re-subscribe catch
   t.mock.timers.tick(300); await tick();
   assert.equal(reads.length, 3);
 });
-
-test("pilot invalidations are scoped to their own subscriber and coalesced on reconnect", async t => {
-  t.mock.timers.enable({ apis: ["setTimeout"] });
-  let count = 0;
-  const pilot = createLiveSync(async () => { count++; }, new Set(["vault/shadow.json"]));
-  const regular = createLiveSync(async () => assert.fail("shadow reached an ordinary document store"));
-  const signal = { pathname: "vault/shadow.json", operationId: "fixture-operation-001" };
-  regular.changed(signal);
-  pilot.changed({ ...signal, pathname: "spend/data.json" });
-  t.mock.timers.tick(300); await tick();
-  assert.equal(count, 0);
-  pilot.changed(signal); pilot.changed(signal);
-  t.mock.timers.tick(300); await tick();
-  pilot.changed(signal);
-  t.mock.timers.tick(300); await tick();
-  assert.equal(count, 1);
-  pilot.reconnect(); pilot.reconnect();
-  t.mock.timers.tick(300); await tick();
-  assert.equal(count, 2);
-  pilot.stop(); regular.stop();
-});

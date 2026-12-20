@@ -1,4 +1,3 @@
-import { publicVault, rewrap, validInitialVault, type VaultRecord, type VaultChange } from "./vault.ts";
 import { createCipheriv, createDecipheriv, createHash, createPublicKey, randomBytes, randomUUID, timingSafeEqual, verify } from "node:crypto";
 import { ready, server } from "@serenity-kit/opaque";
 import type { Sql, TransactionSql } from "postgres";
@@ -20,7 +19,6 @@ export class AuthError extends Error {
 }
 
 type Account = {
-  vault?: VaultRecord | null;
   salt: string;
   opaque_record: string | null;
   bootstrap_digest: Buffer | null;
@@ -47,8 +45,7 @@ function devicePublicKey(value: string) {
 
 function verifyDeviceSignature(publicKey: string, message: string, signature: string) {
   if (!/^[A-Za-z0-9_-]+$/u.test(signature) || !verify("sha256", Buffer.from(message, "ascii"),
-    { key: devicePublicKey(publicKey), dsaEncoding: message.startsWith("device-key:web:") ? "ieee-p1363" : "der" },
-    Buffer.from(signature, "base64url"))) throw denied();
+    devicePublicKey(publicKey), Buffer.from(signature, "base64url"))) throw denied();
 }
 const fixedSize = (value: string, bytes: number) => {
   try {
@@ -80,11 +77,9 @@ export class AuthAuthority {
   private readonly production: boolean;
   private readonly identity: typeof productionIdentity;
   readonly environment: string;
-  readonly vaultEnabled: boolean;
-  readonly encryptedOnly: boolean;
 
   constructor(sql: Sql, setup: string, stateKey: Buffer, google?: { audience: string; proof: GoogleOwnerProof },
-    profile: "staging" | "production" = "staging", vaultPilot = false, encryptedOnly = false) {
+    profile: "staging" | "production" = "staging") {
     if (stateKey.length !== 32) throw new Error("Invalid authentication state key");
     this.sql = sql;
     this.setup = setup;
@@ -92,8 +87,6 @@ export class AuthAuthority {
     this.google = google?.proof;
     this.audience = google?.audience;
     this.production = profile === "production";
-    this.encryptedOnly = this.production && encryptedOnly;
-    this.vaultEnabled = this.production && (vaultPilot || encryptedOnly);
     this.identity = this.production ? productionIdentity : stagingIdentity;
     this.environment = this.production ? productionMarker : stagingMarker;
   }
@@ -101,7 +94,7 @@ export class AuthAuthority {
   async status() {
     const account = await this.account();
     return { environment: this.environment, profile: kdfProfile, salt: account.salt, registered: Boolean(account.opaque_record),
-      ...(this.vaultEnabled && { vaultEnabled: true }), ...(this.encryptedOnly && { encryptedOnly: true }), googleClientId: this.audience ?? null };
+      googleClientId: this.audience ?? null };
   }
 
   private async account() {
@@ -178,35 +171,6 @@ export class AuthAuthority {
     if (!result) throw denied();
   }
 
-  async readVault(platform: Platform, access: string) {
-    if (!this.vaultEnabled) throw new AuthError(404, "not_found");
-    // Check access after the read so a revoked session cannot see a newer wrapper.
-    const account = await this.account();
-    await this.access(platform, access);
-    return { salt: account.salt, vault: publicVault(account.vault) };
-  }
-
-  async importAccount(access: string) {
-    if (!this.encryptedOnly) throw new AuthError(404, "not_found");
-    const account = await this.account();
-    await this.recent(access);
-    if (!account.vault) throw new AuthError(409, "vault_required");
-    return { accountId: account.vault.accountId };
-  }
-
-  async createVault(access: string, challenge: string, proof: string, vault: VaultRecord) {
-    if (!this.vaultEnabled) throw new AuthError(404, "not_found");
-    if (!validInitialVault(vault)) throw new AuthError(400, "invalid_vault");
-    const epoch = await this.verifyLogin("web", challenge, proof);
-    await this.sql.begin(async tx => {
-      const [current] = await tx<Account[]>`select * from life_auth.account where singleton for update`;
-      if (current?.credential_epoch !== epoch) throw denied();
-      await this.recent(access, tx);
-      if (current.vault) throw new AuthError(409, "vault_exists");
-      await tx`update life_auth.account set vault = ${tx.json(vault)} where singleton`;
-    });
-  }
-
   async replacementStart(request: string, authorization: { recovery: string } |
     { access: string; challenge: string; proof: string }) {
     if (!this.production) throw new AuthError(404, "not_found");
@@ -236,12 +200,12 @@ export class AuthAuthority {
       throw denied();
     }
     const challenge = await this.challenge("replace:web", JSON.stringify({
-      epoch: account.credential_epoch, approval, recoveryDigest, vaultRevision: account.vault?.revision ?? 0,
+      epoch: account.credential_epoch, approval, recoveryDigest,
     }), 180);
-    return { challenge, response, ...(this.vaultEnabled && { vault: publicVault(account.vault) }) };
+    return { challenge, response };
   }
 
-  async replacementFinish(id: string, record: string, nextRecovery?: string, change?: VaultChange) {
+  async replacementFinish(id: string, record: string, nextRecovery?: string) {
     if (!this.production) throw new AuthError(404, "not_found");
     fixedSize(record, 192);
     const pending = JSON.parse(await this.consume(id, "replace:web"));
@@ -258,13 +222,6 @@ export class AuthAuthority {
       if (current?.credential_epoch !== pending.epoch) throw denied();
       if (pending.approval) await this.approvingSession(tx, pending.approval);
       if (pending.recoveryDigest && !matchingDigest(current.recovery_digest, Buffer.from(pending.recoveryDigest, "hex"))) throw denied();
-      if ((current.vault?.revision ?? 0) !== (pending.vaultRevision ?? 0)) throw denied();
-      if (current.vault) {
-        if (!this.vaultEnabled || !change) throw new AuthError(409, "vault_rewrap_required");
-        const next = rewrap(current.vault, change);
-        if (!next) throw denied();
-        await tx`update life_auth.account set vault = ${tx.json(next)} where singleton`;
-      } else if (change) throw new AuthError(400, "invalid_vault");
       await tx`update life_auth.account set opaque_record = ${record}, credential_epoch = credential_epoch + 1,
         recovery_digest = coalesce(${newDigest ?? null}, recovery_digest) where singleton`;
       await tx`delete from life_auth.device`;
@@ -302,14 +259,7 @@ export class AuthAuthority {
     return Number(epoch);
   }
 
-  async loginFinish(platform: Platform, id: string, proof: string, googleGrant?: string, deviceGrant?: string,
-    browser?: { publicKey: string; signature: string }) {
-    // Browser enrollment always requires a fresh OPAQUE login. Neither an
-    // access cookie nor a rotating refresh cookie can register another key.
-    if (browser) {
-      if (!this.production || platform !== "web") throw denied();
-      verifyDeviceSignature(browser.publicKey, `device-key:web:login:${id}`, browser.signature);
-    }
+  async loginFinish(platform: Platform, id: string, proof: string, googleGrant?: string, deviceGrant?: string) {
     const epoch = await this.verifyLogin(platform, id, proof);
     const googleProof = platform === "android" && googleGrant ? await this.consume(googleGrant, "google-grant") : null;
     const google = googleProof && this.production ? JSON.parse(googleProof) : null;
@@ -326,30 +276,13 @@ export class AuthAuthority {
         if (approval) await this.approvingSession(tx, approval);
       }
       const device = randomUUID();
-      if (browser) {
-        // Reauthentication in the management portal must keep the existing
-        // workspace binding. A new key gets a new, separately revocable ID.
-        const [trusted] = await tx`select id from life_auth.device where platform = 'web'
-          and trusted_key = ${browser.publicKey} for update`;
-        if (trusted) {
-          const [updated] = await tx`update life_auth.session set access_digest = ${digest(credentials.access)},
-            refresh_digest = ${digest(credentials.refresh)}, authenticated_at = clock_timestamp(),
-            access_expires_at = clock_timestamp() + interval '15 minutes',
-            refresh_expires_at = clock_timestamp() + interval '7 days'
-            where device = ${trusted.id} returning device`;
-          if (!updated) throw denied();
-          return;
-        } else {
-          await tx`insert into life_auth.device(id, platform, trusted_key) values (${device}, 'web', ${browser.publicKey})`;
-        }
-      }
       if (subject) {
         const [owner] = this.production
           ? await tx`select subject from life_auth.owner where subject = ${subject} and generation = ${google.generation} for key share`
           : await tx`select subject from life_auth.owner where subject = ${subject} for key share`;
         if (!owner) throw denied();
       }
-      if (!browser) await tx`insert into life_auth.device(id, platform, subject, owner_expires_at)
+      await tx`insert into life_auth.device(id, platform, subject, owner_expires_at)
         values (${device}, ${platform}, ${subject},
           case when ${platform} = 'android' then clock_timestamp() + interval '1 day' end)`;
       await tx`insert into life_auth.session(device, access_digest, refresh_digest, access_expires_at, refresh_expires_at)
@@ -405,12 +338,11 @@ export class AuthAuthority {
   }
 
   private checkTrustedPlatform(platform: Platform) {
-    if (!this.production || !["android", "windows", "tauri", "web"].includes(platform)) throw new AuthError(404, "not_found");
+    if (!this.production || (platform !== "android" && platform !== "windows")) throw new AuthError(404, "not_found");
   }
 
   async trustDevice(platform: Platform, refresh: string, publicKey: string, signature: string) {
     this.checkTrustedPlatform(platform);
-    if (platform === "web") throw denied();
     fixedSize(refresh, 32);
     verifyDeviceSignature(publicKey, `device-key:${platform}:trust:${refresh}`, signature);
     const previous = digest(refresh);
@@ -524,7 +456,6 @@ export class AuthAuthority {
   }
 
   async issueSmsMachine(access: string, label: string) {
-    if (this.encryptedOnly) throw new AuthError(404, "not_found");
     if (!this.production) throw new AuthError(404, "not_found");
     if (!label || label.length > 48 || label.trim() !== label) throw new AuthError(400, "invalid_request");
     await this.limit("machine-issue", 8);

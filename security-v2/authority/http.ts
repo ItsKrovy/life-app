@@ -58,11 +58,11 @@ export function authorityHandler(auth: AuthAuthority, origins: readonly string[]
   const hosts = new Map(origins.map(origin => [new URL(origin).host, origin]));
   const accessCookie = production ? "__Host-life-v2-access" : "__Host-life-staging-access";
   const refreshCookie = production ? "__Host-life-v2-refresh" : "__Host-life-staging-refresh";
-  function cookies(response: ServerResponse, session?: Partial<SessionTokens>) {
+  function cookies(response: ServerResponse, session?: SessionTokens) {
     const suffix = "; Path=/; HttpOnly; Secure; SameSite=Strict";
     response.setHeader("Set-Cookie", [
       `${accessCookie}=${session?.access ?? ""}; Max-Age=${session ? 900 : 0}${suffix}`,
-      `${refreshCookie}=${session?.refresh ?? ""}; Max-Age=${session?.refresh ? 604800 : 0}${suffix}`,
+      `${refreshCookie}=${session?.refresh ?? ""}; Max-Age=${session ? 604800 : 0}${suffix}`,
     ]);
   }
   return async (request: IncomingMessage, response: ServerResponse) => {
@@ -89,10 +89,7 @@ export function authorityHandler(auth: AuthAuthority, origins: readonly string[]
         throw new AuthError(403, "native_client_required");
       }
       if (request.method === "GET") {
-        if (action === "status") return json(response, 200, { ...await auth.status(),
-          ...(production && isWeb && { browserDevice: true }) });
-        if (action === "vault") return json(response, 200, await auth.readVault(platform, access));
-        if (isWeb && action === "vault/import") return json(response, 200, await auth.importAccount(access));
+        if (action === "status") return json(response, 200, await auth.status());
         if (action === "me") {
           const active = await auth.access(platform, access);
           return json(response, 200, {
@@ -110,7 +107,7 @@ export function authorityHandler(auth: AuthAuthority, origins: readonly string[]
         throw new AuthError(403, "same_origin_required");
       }
       const field = await fields(request);
-      if (!isWeb && action === "device/trust") {
+      if (action === "device/trust") {
         await auth.trustDevice(platform, field("refresh", 43), field("publicKey", 122), field("signature", 100));
         return json(response, 200, { ok: true });
       }
@@ -118,21 +115,17 @@ export function authorityHandler(auth: AuthAuthority, origins: readonly string[]
         return json(response, 200, await auth.trustedChallenge(platform, field("publicKey", 122), action === "device/forget/start"));
       }
       if (action === "device/resume/finish" || action === "device/forget/finish") {
-        const result = await auth.trustedFinish(platform, field("challenge", 43), field("signature", 100), action === "device/forget/finish");
-        if (isWeb) cookies(response, result.access ? { access: result.access } : undefined);
-        return json(response, 200, isWeb ? { ok: true } : result);
+        return json(response, 200, await auth.trustedFinish(platform, field("challenge", 43), field("signature", 100), action === "device/forget/finish"));
       }
       if (action === "login/start") return json(response, 200, await auth.loginStart(platform, field("request")));
       if (action === "login/finish" || action === "session/refresh") {
-        const publicKey = production && isWeb && action === "login/finish" && field("publicKey", 122, true);
-        const browser = publicKey ? { publicKey, signature: field("signature", 100) } : undefined;
         const session = action === "login/finish"
-          ? await auth.loginFinish(platform, field("challenge", 43), field("proof"), field("grant", 43, true), field("deviceGrant", 43, true), browser)
+          ? await auth.loginFinish(platform, field("challenge", 43), field("proof"), field("grant", 43, true), field("deviceGrant", 43, true))
           : await auth.refresh(platform, isWeb ? cookie(request, refreshCookie) : field("refresh", 43));
         if (production && isWeb && action === "login/finish") {
           await auth.logout(platform, access, cookie(request, refreshCookie));
         }
-        if (isWeb) cookies(response, browser ? { access: session.access } : session);
+        if (isWeb) cookies(response, session);
         return json(response, 200, isWeb ? { ok: true } : session);
       }
       if (action === "session/logout") {
@@ -148,13 +141,6 @@ export function authorityHandler(auth: AuthAuthority, origins: readonly string[]
         return json(response, 200, await auth.renewGoogle(field("refresh", 43), field("grant", 43)));
       }
       if (isWeb) {
-        if (action === "vault/create") {
-          await auth.createVault(access, field("challenge", 43), field("proof"), {
-            accountId: field("accountId", 36), revision: 1, wrappedKey: field("wrappedKey", 83),
-            recoveryWrappedKey: field("recoveryWrappedKey", 83), verifier: field("verifier", 43),
-          });
-          return json(response, 200, { ok: true });
-        }
         if (action === "register/start") return json(response, 200, await auth.registerStart(field("bootstrap", 43), field("request")));
         if (action === "register/finish") await auth.registerFinish(field("challenge", 43), field("record"));
         else if (action === "device/revoke") await auth.revokeDevice(access, field("device", 36));
@@ -170,9 +156,7 @@ export function authorityHandler(auth: AuthAuthority, origins: readonly string[]
             : { access, challenge: field("challenge", 43), proof: field("proof") }));
         }
         else if (action === "credential/finish") {
-          const wrappedKey = field("wrappedKey", 83, true);
-          await auth.replacementFinish(field("challenge", 43), field("record"), field("nextRecovery", 43, true),
-            wrappedKey ? { wrappedKey, approval: field("approval", 43), verifier: field("verifier", 43) } : undefined);
+          await auth.replacementFinish(field("challenge", 43), field("record"), field("nextRecovery", 43, true));
           cookies(response);
         }
         else if (action === "owner/revoke") await auth.revokeOwner(access, field("subject", 255));

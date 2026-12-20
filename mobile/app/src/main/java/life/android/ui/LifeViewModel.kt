@@ -58,7 +58,6 @@ class LifeViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
     val state = container.repository.state
-    internal val security get() = container.security
     val toast = container.repository.toast
     val refreshing = container.repository.refreshing
     val notifier = container.notifier
@@ -176,10 +175,6 @@ class LifeViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun refresh() {
-        if (BuildConfig.SECURITY_V2_ENCRYPTED_ONLY) {
-            if (!security.loadingDashboard.value) viewModelScope.launch { container.refreshShadow() }
-            return
-        }
         container.repository.refresh()
         verifySms()
     }
@@ -188,12 +183,6 @@ class LifeViewModel(private val container: AppContainer) : ViewModel() {
 
     fun onResume() {
         if (!BuildConfig.SECURITY_V2_ISOLATED) updates.check()
-        if (BuildConfig.SECURITY_V2_ENCRYPTED_ONLY) {
-            _access.value = FeatureAccess.read(container.app)
-            verifySms()
-            container.repository.onResume()
-            return
-        }
         // Delay foreground work until the stored session has a usable snapshot.
         if (state.value is LifeState.Ready) {
             refreshPermissions()
@@ -289,25 +278,6 @@ class LifeViewModel(private val container: AppContainer) : ViewModel() {
     fun setSmsAllowedSenders(senders: String) {
         container.prefs.smsAllowedSenders = senders
         configurationChanged()
-    }
-
-    internal suspend fun queueEncryptedBalance(): Boolean = withContext(Dispatchers.IO) {
-        val inbox = life.android.sms.SmsInbox(container.app)
-        val device = prefs.smsEnrollment ?: return@withContext false
-        val capture = prefs.smsCaptureId
-        fun allowed() = BuildConfig.SECURITY_V2_ENCRYPTED_ONLY && prefs.smsSubmitEnabled && prefs.smsBalanceEnabled &&
-            security.vaultUnlocked.value && prefs.smsEnrollment == device && prefs.smsCaptureId == capture &&
-            container.secrets.mobileCredential()?.sessionId == device && inbox.hasReadPermission() &&
-            androidx.core.content.ContextCompat.checkSelfPermission(container.app, android.Manifest.permission.RECEIVE_SMS) ==
-                android.content.pm.PackageManager.PERMISSION_GRANTED
-        if (!allowed()) return@withContext false
-        val payload = inbox.latestMatching(null, prefs.smsAllowedSenders) ?: return@withContext false
-        if (!allowed() || !life.android.sms.SmsSenderFilter.isAllowed(payload.sender, prefs.smsAllowedSenders) ||
-            life.android.sms.BankObservation.parse(payload) == null) return@withContext false
-        val id = container.smsOutbox.add(life.android.work.PendingSms(BuildConfig.SECURITY_V2_HUB, device, capture,
-            payload, protectedBank = true, viaBalanceRefresh = true))
-        life.android.work.SmsRelayWorker.schedule(container.app, id, immediate = true)
-        true
     }
 
     internal fun setSmsBalance(enabled: Boolean) {

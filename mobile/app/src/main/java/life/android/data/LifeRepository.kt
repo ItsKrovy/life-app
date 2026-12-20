@@ -69,7 +69,7 @@ class LifeRepository(
     private val documentSync = DocumentSync(scope) { paths ->
         bootJob?.join()
         if (secrets.hasSecret()) {
-            if (!BuildConfig.SECURITY_V2_ENCRYPTED_ONLY && (paths == null || paths.any { it in DocumentSync.SNAPSHOT_DOCUMENTS })) {
+            if (paths == null || paths.any { it in DocumentSync.SNAPSHOT_DOCUMENTS }) {
                 refreshInternal(fromUser = false)
             }
             onDocumentRefresh(paths)
@@ -90,7 +90,7 @@ class LifeRepository(
                 throw error
             }
         },
-        onEvent = { raw -> if (!BuildConfig.SECURITY_V2_ENCRYPTED_ONLY) scope.launch { handlePusher(raw) } },
+        onEvent = { raw -> scope.launch { handlePusher(raw) } },
         onRefreshBalance = { raw -> scope.launch { handleRefreshBalance(raw) } },
         onDocumentChanged = { raw ->
             runCatching {
@@ -145,10 +145,6 @@ class LifeRepository(
         try {
             if (!secrets.hasSecret()) {
                 _state.value = LifeState.NeedsSecret
-                return
-            }
-            if (BuildConfig.SECURITY_V2_ENCRYPTED_ONLY) {
-                connectEncrypted()
                 return
             }
             val cached = cache.load()
@@ -234,19 +230,6 @@ class LifeRepository(
 
     suspend fun refreshNow(): Boolean = refreshInternal(fromUser = false)
 
-    private suspend fun connectEncrypted() {
-        val credential = secrets.mobileCredential() ?: return
-        try {
-            val config = withContext(io) { api.encryptedRealtime(credential.secret) }
-            if (secrets.mobileCredential()?.sessionId == credential.sessionId) {
-                if (config != null) connectPusher(config) else pusher.disconnect()
-            }
-        } catch (error: RealtimeAuthorizationFailure) {
-            if (error.status == 401) onAuthorizationExpired(credential.secret)
-        } catch (cancelled: CancellationException) { throw cancelled }
-        catch (_: Exception) { /* A manual vault read remains available. */ }
-    }
-
     fun onResume() {
         scope.launch {
             // Boot seeds known expense IDs from disk before a foreground GET,
@@ -254,11 +237,6 @@ class LifeRepository(
             val startupInProgress = bootJob?.isCompleted == false
             bootJob?.join()
             if (!secrets.hasSecret()) return@launch
-            if (BuildConfig.SECURITY_V2_ENCRYPTED_ONLY) {
-                if (!startupInProgress) connectEncrypted()
-                documentSync.reconnect()
-                return@launch
-            }
             // A first launch without a cache already fetched during boot.
             if (startupInProgress && (_state.value as? LifeState.Ready)?.fromCache == false) return@launch
             val snapshot = _state.value.snapshotOrNull() ?: cache.load()
@@ -321,10 +299,6 @@ class LifeRepository(
     }
 
     private suspend fun refreshInternal(fromUser: Boolean): Boolean = refreshLock.withLock {
-        if (BuildConfig.SECURITY_V2_ENCRYPTED_ONLY) {
-            documentSync.reconnect()
-            return@withLock false
-        }
         fetchSnapshot(fromUser)
     }
 
@@ -473,7 +447,7 @@ class LifeRepository(
     }
 
     private suspend fun handleRefreshBalance(raw: String) {
-        if (!prefs.smsBalanceEnabled || prefs.protectBankSms) return
+        if (!prefs.smsBalanceEnabled) return
         val credential = secrets.mobileCredential() ?: return
         val baseUrl = prefs.baseUrl
         val requested = runCatching {
@@ -495,7 +469,7 @@ class LifeRepository(
         }
         val result = withContext(io) {
             // The list may have changed while the inbox or credentials were read.
-            if (prefs.smsBalanceEnabled && !prefs.protectBankSms && baseUrl == prefs.baseUrl && smsInbox.hasReadPermission() &&
+            if (prefs.smsBalanceEnabled && baseUrl == prefs.baseUrl && smsInbox.hasReadPermission() &&
                 credential.sessionId == secrets.mobileCredential()?.sessionId &&
                 SmsSenderFilter.isAllowed(payload.sender, prefs.smsAllowedSenders)) {
                 smsSubmitter.submitAsMobile(baseUrl, credential.secret, payload)

@@ -32,13 +32,7 @@
                 </StackPanel>
                 <StackPanel x:Name="TargetFields">
                     <Label Content="Хаана _бүртгэх" Target="{Binding ElementName=Target}"/>
-                    <ComboBox x:Name="Target" TextSearch.TextPath="Label" SelectedValuePath="Id" Padding="6,4">
-                        <ComboBox.ItemTemplate>
-                            <DataTemplate>
-                                <TextBlock Text="{Binding Label}" TextWrapping="Wrap" MaxWidth="410"/>
-                            </DataTemplate>
-                        </ComboBox.ItemTemplate>
-                    </ComboBox>
+                    <ComboBox x:Name="Target" DisplayMemberPath="Label" SelectedValuePath="Id" Padding="6,4"/>
                 </StackPanel>
                 <TextBox x:Name="Recommendation" Visibility="Collapsed" IsReadOnly="True" TextWrapping="Wrap"
                          AcceptsReturn="True" MaxHeight="340" VerticalScrollBarVisibility="Auto" Padding="8"

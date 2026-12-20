@@ -27,8 +27,6 @@ on:
   push:
     branches: [master]
     paths:
-      - 'shared/**'
-      - 'web/src/lib/private-snapshot.ts'
       - "mobile/**"
       - ".github/workflows/android-firebase-distribution.yml"
       - "desktop-v2/release/storage*.mjs"
@@ -179,14 +177,6 @@ jobs:
         if: steps.restore.outcome != 'success'
         with:
           targets: aarch64-linux-android,x86_64-linux-android
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "24"
-      - name: Build and test the local workspace calculations
-        run: |
-          npm ci --prefix shared --ignore-scripts
-          npm run build --prefix shared
-          npm test --prefix shared
       - name: Run release tests
         run: python3 -m unittest discover -s mobile/scripts
       - name: Build the locked Security V2 libraries
@@ -245,7 +235,6 @@ jobs:
           read -r -a tasks <<< "$BUILD_TASKS"
           ./gradlew "${tasks[@]}" -PversionCode="$VERSION_CODE" -PversionName="$VERSION_NAME" \
             -PsecurityV2Issuer="$SECURITY_ISSUER" -PsecurityV2Hub="$SECURITY_HUB" \
-            -PsecurityV2EncryptedOnly=${{ needs.plan.result == 'success' }} \
             -PsecurityV2GoogleClientId="$SECURITY_GOOGLE_CLIENT_ID" -PsecurityV2Acceptance="$SECURITY_ACCEPTANCE"
           mkdir -p release-artifact
           if [[ "$FLAVOR" == direct ]]; then

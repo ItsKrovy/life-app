@@ -3,6 +3,7 @@ import java.net.URI
 
 plugins {
     id("com.android.application")
+    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
 }
@@ -13,7 +14,6 @@ fun readSigningProperties(path: String): Properties? =
     }
 
 val isolatedPilot = providers.gradleProperty("securityV2IsolatedPackage").orNull == "true"
-val encryptedOnly = providers.gradleProperty("securityV2EncryptedOnly").orNull?.toBooleanStrict() ?: false
 val acceptanceBuild = providers.gradleProperty("securityV2Acceptance").orNull == "true"
 val directSigning = if (isolatedPilot) null else readSigningProperties("keystore.properties")
 val playSigning = if (isolatedPilot) null else readSigningProperties(
@@ -26,7 +26,6 @@ val issuer = providers.gradleProperty("securityV2Issuer").orElse("").get()
 val securityHub = providers.gradleProperty("securityV2Hub").orElse("").get()
 val securityGoogleId = providers.gradleProperty("securityV2GoogleClientId").orElse("").get()
 val securityV2 = listOf(issuer, securityHub, securityGoogleId).any { it.isNotEmpty() }
-require(!encryptedOnly || securityV2) { "Encrypted mode requires Security V2." }
 require(!acceptanceBuild || securityV2) { "Android acceptance requires a Security V2 issuer and hub." }
 if (isolatedPilot) {
     require(issuer == "https://localhost:8790" && securityHub == "https://localhost:8791" &&
@@ -52,7 +51,7 @@ if (securityV2) {
 
 android {
     namespace = "life.android"
-    compileSdk { version = release(37) { minorApiLevel = 2 } }
+    compileSdk = 36
 
     defaultConfig {
         applicationId = if (isolatedPilot) "life.android.security.pilot" else "life.android"
@@ -64,11 +63,6 @@ android {
         vectorDrawables.useSupportLibrary = true
         buildConfigField("boolean", "SECURITY_V2", securityV2.toString())
         buildConfigField("boolean", "SECURITY_V2_ISOLATED", (isolatedPilot || acceptanceBuild).toString())
-        val shadowPaths = rootProject.file("../security-v2/shadow-paths.json").readLines().joinToString("")
-        buildConfigField("String", "SHADOW_PATHS", "\"${shadowPaths.replace("\"", "\\\"")}\"")
-        buildConfigField("boolean", "SECURITY_V2_VAULT_PILOT", isolatedPilot.toString())
-        buildConfigField("boolean", "SECURITY_V2_ENCRYPTED_ONLY", encryptedOnly.toString())
-        buildConfigField("boolean", "SECURITY_V2_VAULT_ENABLED", (isolatedPilot || encryptedOnly).toString())
         buildConfigField("String", "SECURITY_V2_ISSUER", "\"$issuer\"")
         buildConfigField("String", "SECURITY_V2_HUB", "\"$securityHub\"")
         buildConfigField("String", "SECURITY_V2_GOOGLE_ID", "\"$securityGoogleId\"")
@@ -127,27 +121,19 @@ android {
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1,versions/9/OSGI-INF/MANIFEST.MF}"
     }
-    sourceSets["main"].kotlin.directories.add("../../security-v2/kotlin/src/main/kotlin")
-    sourceSets["main"].kotlin.directories.add("../../security-v2/android-common/src/main/kotlin")
-    sourceSets["test"].resources.srcDir("../../security-v2/interop/fixtures")
-    if (encryptedOnly) {
-        val projection = rootProject.file("../shared/generated/private-snapshot.js")
-        require(projection.isFile) { "Run npm ci --prefix shared and npm run build --prefix shared first." }
-        sourceSets["main"].assets.directories.add(projection.parentFile.absolutePath)
-        sourceSets["test"].resources.directories.add(rootProject.file("../shared/generated-fixtures").absolutePath)
-    }
-    if (securityV2) sourceSets["main"].jniLibs.directories.add(layout.buildDirectory.dir("security-v2-jni").get().asFile.absolutePath)
+    sourceSets["main"].java.srcDir("../../security-v2/kotlin/src/main/kotlin")
+    sourceSets["main"].java.srcDir("../../security-v2/android-common/src/main/kotlin")
+    sourceSets["main"].java.exclude("**/Vectors.kt")
+    if (securityV2) sourceSets["main"].jniLibs.srcDir(layout.buildDirectory.dir("security-v2-jni"))
     testOptions {
         unitTests.isIncludeAndroidResources = false
     }
 }
 
-kotlin {
-    compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
-}
+kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
 
 dependencies {
-    val composeBom = platform("androidx.compose:compose-bom:2026.12.00")
+    val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
     implementation(composeBom)
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-tooling-preview")
@@ -156,28 +142,28 @@ dependencies {
     implementation("androidx.compose.foundation:foundation")
     debugImplementation("androidx.compose.ui:ui-tooling")
 
-    implementation("androidx.core:core-ktx:1.20.0")
-    implementation("androidx.activity:activity-compose:1.13.1")
-    implementation("androidx.activity:activity-ktx:1.13.1")
-    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.11.1")
-    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.1")
-    implementation("androidx.lifecycle:lifecycle-service:2.11.1")
-    implementation("androidx.navigation:navigation-compose:2.10.2")
-    implementation("androidx.security:security-crypto:1.1.0")
+    implementation("androidx.core:core-ktx:1.15.0")
+    implementation("androidx.activity:activity-compose:1.9.3")
+    implementation("androidx.activity:activity-ktx:1.9.3")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
+    implementation("androidx.lifecycle:lifecycle-service:2.8.7")
+    implementation("androidx.navigation:navigation-compose:2.8.5")
+    implementation("androidx.security:security-crypto:1.1.0-alpha06")
     implementation("androidx.credentials:credentials:1.6.0")
     implementation("androidx.credentials:credentials-play-services-auth:1.6.0")
     implementation("com.google.android.libraries.identity.googleid:googleid:1.2.1")
-    implementation("org.bouncycastle:bcprov-jdk18on:1.87")
-    implementation("androidx.work:work-runtime-ktx:2.12.0")
+    implementation("org.bouncycastle:bcprov-jdk18on:1.85")
+    implementation("androidx.work:work-runtime-ktx:2.10.0")
 
-    implementation("com.squareup.okhttp3:okhttp:5.5.1")
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
-    implementation("com.pusher:pusher-java-client:2.4.5")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    implementation("com.pusher:pusher-java-client:2.4.4")
     "playImplementation"("com.google.android.play:app-update:2.1.0")
 
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
-    testImplementation("com.squareup.okhttp3:mockwebserver:5.5.1")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
+    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
 }

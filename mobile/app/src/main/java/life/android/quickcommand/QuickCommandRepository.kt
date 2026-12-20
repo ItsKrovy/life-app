@@ -528,7 +528,7 @@ class QuickCommandRepository(
     )
 
     private fun accountLocked(): CommandAccount? {
-        if (life.android.BuildConfig.SECURITY_V2_ENCRYPTED_ONLY || suspended) return null
+        if (suspended) return null
         val credential = secrets.mobileCredential() ?: return null
         val current = CommandAccount(credential.sessionId, prefs.baseUrl, credential.secret)
         if (current.matches(account)) {

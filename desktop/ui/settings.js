@@ -14,7 +14,6 @@ function fillPreferences(preferences) {
 
 function render(state) {
   current = state;
-  $("remote-card").hidden = !!state.encryptedOnly;
   const remote = state.remote ?? { enabled: false, name: "", status: "Алсын хаалтыг зогсоосон.", secondsRemaining: null };
   if (!remoteInitialized) { $("remote-name").value = remote.name || "Миний PC"; remoteInitialized = true; }
   $("remote-status").textContent = remote.secondsRemaining != null ? `${remote.secondsRemaining} секундын дотор зогсоох. Энэ PC-г унтраахаар цуцал.` : remote.status;
@@ -38,29 +37,6 @@ function render(state) {
   $("legacy-credential").hidden = !!state.securityV2;
   $("security-credential").hidden = !state.securityV2;
   $("server").readOnly = !!state.securityV2;
-  const vaultAvailable = state.securityV2 && state.preferences.connected && typeof state.vaultUnlocked === "boolean";
-  $("vault").hidden = !vaultAvailable;
-  $("vault-hint").textContent = state.encryptedOnly
-    ? "Нууц үг болон Secret Key-гээ оруулсны дараа энэ компьютерт Life автоматаар нээгдэнэ. «Түгжих» товчоор зогсооно."
-    : "Сангаа Life Issuer порталд үүсгэнэ. Өөр цонх руу шилжихэд эсвэл 5 минутын дараа сан түгжигдэнэ.";
-  $("vault-heading").textContent = state.encryptedOnly ? "Миний хувийн орон зай" : "Түлхүүрийн сан";
-  $("shadow-check").textContent = state.encryptedOnly ? "Шинэчлэх" : "Шифрлэсэн хуулбар шалгах";
-  if (state.encryptedOnly) {
-    const view = vaultAvailable && state.vaultUnlocked && document.hasFocus() && state.overview;
-    if (view) {
-      const parts = [`Хувилбар ${view.revision}`];
-      if (view.count != null) parts.push(`Энэ мөчлөгийн зарлага · ${view.count}`);
-      if (view.lastMnt != null) parts.push(`Сүүлийн зарлага · ${view.lastMnt.toLocaleString("mn-MN")} ₮`);
-      $("private-summary").textContent = parts.join("  ·  ");
-      $("private-summary").hidden = false;
-      if (!state.heater) $("heater-status").textContent = "Халаагуурын хуваарь байхгүй";
-    } else clearOverview();
-  } else clearSummary();
-  $("vault-status").textContent = state.vaultUnlocked ? "Нээлттэй" : "Түгжээтэй";
-  $("vault-form").hidden = !!state.vaultUnlocked;
-  $("shadow-check").hidden = !state.vaultUnlocked;
-  $("vault-lock").hidden = !state.vaultUnlocked;
-  if (!vaultAvailable || state.vaultUnlocked) clearVaultFields();
   $("secret-label").textContent = state.preferences.connected ? "Гар утасны нууц (захиалсан нууцыг хадгалахын тулд хоосон байлгана)" : "Гар утасны нууц түлхүүр";
   $("secret").placeholder = state.preferences.connected ? "Аюулгүй хадгалагдсан · хоосон нь одоогийн нууцыг хадгалдаг" : "MOBILE_SECRET-ээ хавсаргана уу";
   $("version").textContent = `v${state.version}`;
@@ -77,76 +53,12 @@ function render(state) {
   }
 }
 
-function clearSummary() {
-  $("private-summary").textContent = "";
-  $("private-summary").hidden = true;
-}
-
-function clearOverview() {
-  clearSummary();
-  if (!current?.encryptedOnly) return;
-  $("heater-status").textContent = "Хуваариа харахын тулд сангаа нээнэ үү.";
-  $("heater-next").textContent = "";
-  current.overview = current.heater = null;
-}
-
-function clearVaultFields() {
-  for (const id of ["vault-password", "vault-secret", "vault-recovery"]) $(id).value = "";
-}
-
-$("vault-recover").addEventListener("change", () => {
-  clearVaultFields();
-  $("vault-error").textContent = "";
-  const recovering = $("vault-recover").checked;
-  $("vault-account").hidden = $("vault-password").disabled = $("vault-secret").disabled = recovering;
-  $("vault-recovery-field").hidden = $("vault-recovery").disabled = !recovering;
-});
-window.addEventListener("blur", () => { clearVaultFields(); clearOverview(); });
-$("vault-form").addEventListener("submit", event => {
-  event.preventDefault();
-  action(async () => {
-    const payload = { password: $("vault-password").value, secretKey: $("vault-secret").value, recovery: $("vault-recovery").value };
-    clearVaultFields();
-    $("vault-error").textContent = "";
-    try { await invoke("unlock_vault", payload); }
-    catch (error) { $("vault-error").textContent = String(error); throw error; }
-  }, "");
-});
-$("shadow-check").addEventListener("click", () => action(() => invoke("verify_shadow"),
-  "Шифрлэсэн хуулбарыг тайлж шалгалаа. Эх өгөгдөл өөрчлөгдөөгүй."));
-$("vault-lock").addEventListener("click", async () => {
-  if (!invoke) return;
-  try {
-    clearOverview();
-    await invoke("lock_vault");
-    render(await invoke("get_state"));
-  } catch {
-    $("vault-error").textContent = "Сангийн төлөвийг шалгаж чадсангүй.";
-  }
-});
-
-let resuming = false;
-async function refreshState(focused = false) {
-  if (!invoke || resuming) return;
-  const state = await invoke("get_state");
-  const changed = !current?.preferences.connected || current?.vaultUnlocked;
-  if (!busy && !resuming && state.encryptedOnly && state.preferences.connected &&
-      !state.vaultUnlocked && document.hasFocus() && (focused || changed)) {
-    resuming = true;
-    try {
-      await invoke("resume_vault");
-    } catch {
-      $("vault-error").textContent = "Автоматаар нээж чадсангүй. Холболтоо шалгаад дахин нээнэ үү.";
-    } finally { resuming = false; }
-    render(await invoke("get_state"));
-  } else render(state);
-}
-window.addEventListener("focus", () => { refreshState(true).catch(() => {}); });
+async function refreshState() { if (invoke) render(await invoke("get_state")); }
 
 async function action(callback, success) {
   if (busy || !invoke) return;
   busy = true;
-  document.querySelectorAll("button").forEach((button) => { button.disabled = button.id !== "vault-lock"; });
+  document.querySelectorAll("button").forEach((button) => { button.disabled = true; });
   $("message").classList.remove("error");
   $("message").textContent = "Ажиллах…";
   try { await callback(); $("message").textContent = success; }
@@ -211,15 +123,13 @@ $("settings-form").addEventListener("submit", (event) => {
       secretKey: $("security-key").value, deviceCode: $("security-device").value.trim() } };
     for (const id of ["security-password", "security-key", "security-device"]) $(id).value = "";
     await invoke("save_settings", input);
-    if (current?.encryptedOnly && input.enrollment.password) await invoke("resume_vault");
     $("secret").value = "";
     initialized = false;
   }, "Мэдээлэл холбогдсон. Life нь хавтан дээр сонсож байх болно.");
 });
 $("disconnect").addEventListener("click", () => action(async () => { await invoke("disconnect"); $("secret").value = ""; }, "Мэдээлэлүүдийг тасалдуулж, хадгалагдсан халаалтны хуваарийг устгасан."));
 $("open-life").addEventListener("click", () => action(() => invoke("open_life"), "Life нээлттэй байна."));
-$("refresh").addEventListener("click", () => action(() =>
-  invoke(current?.encryptedOnly && current?.vaultUnlocked ? "verify_shadow" : "refresh"), "Шинэчлэх хүсэлт."));
+$("refresh").addEventListener("click", () => action(() => invoke("refresh"), "Шинэчлэх хүсэлт."));
 $("test-notification").addEventListener("click", () => action(() => invoke("test_notification"), "Туршилтыг илгээв. Хэрэв баннер гарч ирэхгүй бол Windows мэдэгдлийн тохиргоог шалгана уу."));
 $("token-form").addEventListener("submit", (event) => {
   event.preventDefault();

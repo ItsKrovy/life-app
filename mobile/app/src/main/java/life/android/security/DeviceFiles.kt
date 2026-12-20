@@ -34,32 +34,20 @@ internal class DeviceFiles(context: Context, domain: String) {
         }
     }
 
-    fun read(file: File): String? = readBytes(file)?.let {
-        try { it.decodeToString() } finally { it.fill(0) }
-    }
-
     @Synchronized
-    fun readBytes(file: File, binding: ByteArray? = null): ByteArray? {
+    fun read(file: File): String? {
         val bytes = try { AtomicFile(file).readFully() } catch (error: FileNotFoundException) {
             if (file.exists()) throw error
             return null
         }
         check(bytes.size >= 28) { "Invalid device storage record" }
-        return cipher(file, bytes.copyOfRange(0, 12)).apply {
-            if (binding != null) updateAAD(binding)
-        }.doFinal(bytes, 12, bytes.size - 12)
-    }
-
-    fun write(file: File, value: String) {
-        val bytes = value.toByteArray()
-        try { writeBytes(file, bytes) } finally { bytes.fill(0) }
+        return cipher(file, bytes.copyOfRange(0, 12)).doFinal(bytes, 12, bytes.size - 12).decodeToString()
     }
 
     @Synchronized
-    fun writeBytes(file: File, value: ByteArray, binding: ByteArray? = null) {
+    fun write(file: File, value: String) {
         val cipher = cipher(file)
-        if (binding != null) cipher.updateAAD(binding)
-        val bytes = cipher.iv + cipher.doFinal(value)
+        val bytes = cipher.iv + cipher.doFinal(value.toByteArray())
         val atomic = AtomicFile(file)
         val stream = atomic.startWrite()
         try {

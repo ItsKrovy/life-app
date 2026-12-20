@@ -43,6 +43,11 @@ CREATE TABLE IF NOT EXISTS files (
   size integer NOT NULL,
   uploaded_at timestamptz NOT NULL DEFAULT now()
 );
+CREATE TABLE IF NOT EXISTS desktop_release_notifications (
+  channel text PRIMARY KEY,
+  run_number bigint NOT NULL,
+  version text NOT NULL
+);
 ${FINANCE_REPORT_SCHEMA_SQL}
 `;
 
@@ -90,26 +95,21 @@ export function getDb() {
   return db!;
 }
 
-export async function getVerifiedSql() {
-  const sandbox = syntheticEnvironment();
-  const sql = getSql();
-  if (sandbox) {
-    const [row] = await sql`select marker, current_database() as database, host(inet_server_addr()) as address
-      from life_synthetic_fixture`;
-    if (row?.marker !== sandbox.id || row.database !== "life_pilot_data" || row.address !== "127.0.0.1") {
-      throw new Error("Synthetic database identity verification failed");
-    }
-  }
-  return sql;
-}
-
 export async function ensureSchema(): Promise<void> {
   if (!isDatabaseConfigured()) {
     throw new Error("DATABASE_URL not set");
   }
   if (!schemaReady) {
     schemaReady = (async () => {
-      const sql = await getVerifiedSql();
+      const sandbox = syntheticEnvironment();
+      const sql = getSql();
+      if (sandbox) {
+        const [row] = await sql`select marker, current_database() as database, host(inet_server_addr()) as address
+          from life_synthetic_fixture`;
+        if (row?.marker !== sandbox.id || row.database !== "life_pilot_data" || row.address !== "127.0.0.1") {
+          throw new Error("Synthetic database identity verification failed");
+        }
+      }
       await sql.unsafe(SCHEMA_SQL);
     })()
       .catch((error) => {

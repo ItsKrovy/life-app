@@ -79,7 +79,7 @@ export function NotesPage({ segments }: ModulePageProps) {
         )}
       </header>
       <DataBoundary source={notesStore} label="Санах тэмдэглэл…" layout={noteId ? "editor" : "list"}>
-        {!storage.privateWorkspace && <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs text-muted-foreground">
           <div className="flex items-center gap-3">
             <Switch
               id="notes-cloud-sync"
@@ -116,7 +116,7 @@ export function NotesPage({ segments }: ModulePageProps) {
           <p id="notes-cloud-sync-help" className={cloudSyncEnabled ? "sr-only" : "basis-full"}>
             Үүлэн тэмдэглэлдээ хандах болон төхөөрөмжүүд хоорондын синхронизацийг эхлүүлэх.
           </p>
-        </div>}
+        </div>
         {settingsError && <p role="alert" className="text-sm text-destructive">{settingsError}</p>}
         {storage.localSaveError && (
           <p role="alert" className="text-sm text-destructive">

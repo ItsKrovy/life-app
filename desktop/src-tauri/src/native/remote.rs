@@ -95,9 +95,6 @@ async fn request(config: &WorkerConfig, token: &str, body: Value) -> Result<Valu
         .await
         .map_err(|_| "Алсын хяналт ашиглагдахгүй байна. Дахин туршихын тулд сэргээх.")?;
     let status = response.status();
-    if matches!(status.as_u16(), 401 | 403) {
-        super::security::lock_vault();
-    }
     let value: Value = response
         .json()
         .await
@@ -118,9 +115,6 @@ pub async fn save_remote_settings(
     name: String,
 ) -> Result<(), String> {
     windows::require_settings(&window)?;
-    if super::security::encrypted_only() {
-        return Err("Шифрлэсэн горимд алсаас унтраах боломжгүй.".into());
-    }
     // Stop local work before waiting for any network/configuration lock.
     if !enabled {
         let mut remote = state.remote.lock().unwrap();

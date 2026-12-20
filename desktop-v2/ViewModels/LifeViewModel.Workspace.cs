@@ -14,17 +14,17 @@ internal sealed partial class LifeViewModel
     private string expenseJournalError = "";
     private string workspaceCacheError = "";
 
-    public string TodayTotal => Money(DisplaySnapshot?.Spend?.TodayTotal);
-    public string DailySurvival => Money(DisplaySnapshot?.Spend?.DailyAllowance);
-    public CycleProgressRow? CycleProgress => CycleProgressRow.Create(DisplaySnapshot?.Spend?.Survival, Money);
-    public string CycleDaysLeft => DisplaySnapshot?.Spend?.Survival is { Status: "active", DaysLeft: > 0 } plan
+    public string TodayTotal => Money(session?.Current?.Spend?.TodayTotal);
+    public string DailySurvival => Money(session?.Current?.Spend?.DailyAllowance);
+    public CycleProgressRow? CycleProgress => CycleProgressRow.Create(session?.Current?.Spend?.Survival, Money);
+    public string CycleDaysLeft => session?.Current?.Spend?.Survival is { Status: "active", DaysLeft: > 0 } plan
         ? plan.Remaining is >= 0 ? $"{Money(plan.Remaining)} ÷ {plan.DaysLeft} хоног" : $"{plan.DaysLeft} хоног үлдсэн"
         : "";
     public BillRow[] NextBills => Bills.Where(bill => !bill.IsPaused).Take(3).ToArray();
     public TableRow[] RecentActivity => Activity.Take(4).ToArray();
     public TransactionRow[] RecentTransactions => Transactions.Take(4).ToArray();
     public bool HasLedgerRows => Transactions.Length != 0;
-    internal DateOnly? LedgerCalendarDate => DisplaySnapshot?.CalendarDate;
+    internal DateOnly? LedgerCalendarDate => session?.Current?.CalendarDate;
     public string LedgerCacheNotice => session?.IsFromDisk == true ? "Түр хадгалсан сүүлийн 100 хүртэлх гүйлгээ." : "";
 
     public string Appearance
@@ -60,9 +60,7 @@ internal sealed partial class LifeViewModel
     }
 
     public string ExpenseCaptureLabel => pendingExpense is null ? "Зарлага нэмэх" : "Хүлээгдэж буй зарлагыг шалгах";
-    public string ExpenseCaptureStatus => PrivateWorkspace
-        ? !PrivateOpen ? "Эхлээд сангаа нээнэ үү." : CanOpenExpenseCapture ? "" : "Бүртгэлд зарлага нэмэх боломжгүй байна."
-        : connection is null ? "Life серверт холбогдсоны дараа зарлага нэмнэ."
+    public string ExpenseCaptureStatus => connection is null ? "Life серверт холбогдсоны дараа зарлага нэмнэ."
         : expenseJournalError.Length != 0 ? expenseJournalError
         : pendingExpense is not null ? "Хадгалалтын үр дүнг шалгах нэг зарлага байна."
         : session?.Current is null ? SyncStatus
@@ -70,9 +68,7 @@ internal sealed partial class LifeViewModel
         : session.Current.Capabilities?.ExpenseCreate != 1 ? "Энэ сервер Windows-оос зарлага нэмэх боломжийг хараахан дэмжихгүй."
         : session.Current.Spend?.TrackingEnabled == false ? "Зарлагын бүртгэл унтраалттай байна." : "";
 
-    public bool CanOpenExpenseCapture => PrivateWorkspace
-        ? privateDashboard is { Currency: "MNT", Spend.TrackingEnabled: true }
-        : connection is not null && expenseJournalError.Length == 0
+    public bool CanOpenExpenseCapture => connection is not null && expenseJournalError.Length == 0
         && (pendingExpense is not null || session?.Current is
             { Capabilities.ExpenseCreate: 1, CalendarDate: not null, Currency.Length: > 0, Spend.TrackingEnabled: true });
 

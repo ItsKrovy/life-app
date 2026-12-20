@@ -43,25 +43,17 @@ export async function connect(config: ReturnType<typeof configuration>) {
   });
 }
 
-export async function portalAssets(withWorkspace = false): Promise<Assets> {
+export async function portalAssets(): Promise<Assets> {
   const [html, landscape, css, bundle] = await Promise.all([
     readFile(new URL("./portal.html", import.meta.url), "utf8"),
     readFile(new URL("./landscape.svg", import.meta.url), "utf8"),
     readFile(new URL("./portal.css", import.meta.url), "utf8"),
-    withWorkspace && process.env.LIFE_ISSUER_PORTAL_BUNDLE === "1"
-      ? readFile(new URL("./portal.bundle.js", import.meta.url), "utf8")
-      : build({ entryPoints: [fileURLToPath(new URL("./portal.ts", import.meta.url))],
-      ...(withWorkspace ? {
-        inject: ["shadow-review", "vault-realtime"].map(file =>
-          fileURLToPath(new URL(`../../web/src/lib/${file}.ts`, import.meta.url))),
-        tsconfig: fileURLToPath(new URL("../../web/tsconfig.json", import.meta.url)),
-      } : {}),
-      bundle: true, write: false, format: "iife", platform: "browser", target: ["chrome120", "safari17", "firefox121"] })
-        .then(result => result.outputFiles[0].text),
+    build({ entryPoints: [fileURLToPath(new URL("./portal.ts", import.meta.url))],
+      bundle: true, write: false, format: "iife", platform: "browser", target: ["chrome120", "safari17", "firefox121"] }),
   ]);
   return {
     "/portal": { contentType: "text/html; charset=utf-8", content: html.replace("<!-- landscape -->", () => landscape) },
     "/portal.css": { contentType: "text/css; charset=utf-8", content: css },
-    "/portal.js": { contentType: "application/javascript; charset=utf-8", content: bundle },
+    "/portal.js": { contentType: "application/javascript; charset=utf-8", content: bundle.outputFiles[0].text },
   };
 }

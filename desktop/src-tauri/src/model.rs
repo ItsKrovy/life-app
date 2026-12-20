@@ -122,49 +122,8 @@ pub struct Snapshot {
     pub spend: Spend,
 }
 
-#[cfg(any(test, target_os = "windows"))]
-pub fn vault_snapshot(bytes: &[u8], now: String) -> Result<Snapshot, String> {
-    #[derive(Deserialize)]
-    #[serde(rename_all = "camelCase", deny_unknown_fields)]
-    struct State {
-        private_only: bool,
-        realtime: Option<Realtime>,
-    }
-    let state: State = serde_json::from_slice(bytes).map_err(|_| crate::shadow::INVALID)?;
-    if !state.private_only
-        || state
-            .realtime
-            .as_ref()
-            .is_some_and(|r| r.channel != "presence-life-documents")
-    {
-        return Err(crate::shadow::INVALID.into());
-    }
-    Ok(Snapshot {
-        version: 1,
-        generated_at: now,
-        heater: None,
-        fasting: None,
-        realtime: state.realtime.unwrap_or_default(),
-        currency: String::new(),
-        spend: Spend::default(),
-    })
-}
-
 #[cfg(test)]
 mod tests {
-    #[test]
-    fn encrypted_workspace_accepts_only_private_metadata() {
-        let read = |s: &str| super::vault_snapshot(s.as_bytes(), String::new());
-        assert!(read(r#"{"privateOnly":true,"realtime":null}"#).is_ok());
-        assert!(
-            read(r#"{"privateOnly":true,"realtime":{"channel":"presence-life-documents"}}"#)
-                .is_ok()
-        );
-        assert!(read(r#"{"privateOnly":false,"realtime":null}"#).is_err());
-        assert!(read(r#"{"privateOnly":true,"spend":{}}"#).is_err());
-        assert!(read(r#"{"privateOnly":true,"realtime":{"channel":"spend"}}"#).is_err());
-    }
-
     use super::*;
     #[test]
     fn restrict_server_credentials_and_origins() {

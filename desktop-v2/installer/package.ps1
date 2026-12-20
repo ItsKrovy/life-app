@@ -7,7 +7,6 @@ param(
     [string]$SecurityV2Issuer,
     [string]$SecurityV2Hub,
     [string]$SecurityV2NativeLibrary,
-    [switch]$SecurityV2EncryptedOnly,
     [switch]$IsolatedPilot,
     [switch]$UpdateTest,
     [string]$SignParameters
@@ -43,13 +42,12 @@ Push-Location $desktop
 try {
     $security = @()
     if ($IsolatedPilot -and !$SecurityV2Issuer) { throw "A security pilot requires an issuer." }
-    if ($SecurityV2EncryptedOnly -or $SecurityV2Issuer -or $SecurityV2Hub -or $SecurityV2NativeLibrary) {
+    if ($SecurityV2Issuer -or $SecurityV2Hub -or $SecurityV2NativeLibrary) {
         if (!$SecurityV2Issuer -or !$SecurityV2Hub -or !$SecurityV2NativeLibrary) {
             throw "Specify both Security V2 HTTPS origins and the native library."
         }
         $security = @("-p:SecurityV2Issuer=$SecurityV2Issuer", "-p:SecurityV2Hub=$SecurityV2Hub",
             "-p:SecurityV2NativeLibrary=$SecurityV2NativeLibrary")
-        if ($SecurityV2EncryptedOnly) { $security += "-p:SecurityV2EncryptedOnly=true" }
         if ($IsolatedPilot) { $security += "-p:SecurityV2Isolated=true" }
         if ($UpdateTest) { $security += "-p:SecurityV2UpdateTest=true" }
     }

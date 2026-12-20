@@ -26,23 +26,13 @@ pub fn get_state(
     let inner = state.inner.lock().unwrap();
     let mut preferences = inner.preferences.clone();
     preferences.start_with_windows = app.autolaunch().is_enabled().unwrap_or(false);
-    let overview = if security::encrypted_only()
-        && preferences.connected
-        && window.is_focused().unwrap_or(false)
-    {
-        security::overview()
-    } else {
-        None
-    };
-    let schedule = if security::encrypted_only() {
-        overview.as_ref().and_then(|v| v.heater.as_ref())
-    } else {
-        inner.cache.heater.as_ref()
-    };
     Ok(View {
         preferences,
-        heater: schedule.map(|s| s.status(Utc::now().timestamp_millis())),
-        overview,
+        heater: inner
+            .cache
+            .heater
+            .as_ref()
+            .map(|s| s.status(Utc::now().timestamp_millis())),
         sync_status: inner.sync_status.clone(),
         realtime_status: inner.realtime_status.clone(),
         last_sync: inner.last_sync,
@@ -52,71 +42,7 @@ pub fn get_state(
         shortcut: state.shortcuts.lock().unwrap().view(),
         remote: state.remote.lock().unwrap().view(),
         security_v2: security::enabled(),
-        encrypted_only: security::encrypted_only(),
-        vault_unlocked: (security::vault_enabled() && inner.preferences.connected)
-            .then(security::vault_unlocked),
     })
-}
-
-#[tauri::command]
-pub async fn unlock_vault(
-    window: WebviewWindow,
-    state: State<'_, Arc<Shared>>,
-    password: String,
-    secret_key: String,
-    recovery: String,
-) -> Result<(), String> {
-    windows::require_settings(&window)?;
-    let _guard = state
-        .config_lock
-        .try_lock()
-        .map_err(|_| crate::vault::LOCKED)?;
-    if !state.inner.lock().unwrap().preferences.connected {
-        return Err("Эхлээд төхөөрөмжөө холбоно уу.".into());
-    }
-    security::unlock_vault(&window, password, secret_key, recovery).await?;
-    if security::encrypted_only() {
-        security::verify_shadow(&state.directory, true).await?;
-    }
-    Ok(())
-}
-
-#[tauri::command]
-pub async fn verify_shadow(
-    window: WebviewWindow,
-    state: State<'_, Arc<Shared>>,
-) -> Result<i32, String> {
-    windows::require_settings(&window)?;
-    let _guard = state
-        .config_lock
-        .try_lock()
-        .map_err(|_| crate::vault::LOCKED)?;
-    if !window.is_focused().unwrap_or(false) || !state.inner.lock().unwrap().preferences.connected {
-        return Err(crate::vault::LOCKED.into());
-    }
-    security::verify_shadow(&state.directory, security::encrypted_only()).await
-}
-
-#[tauri::command]
-pub fn lock_vault(window: WebviewWindow) -> Result<(), String> {
-    windows::require_settings(&window)?;
-    security::forget_vault()
-}
-
-#[tauri::command]
-pub async fn resume_vault(
-    window: WebviewWindow,
-    state: State<'_, Arc<Shared>>,
-) -> Result<(), String> {
-    windows::require_settings(&window)?;
-    let _guard = state.config_lock.lock().await;
-    if !state.inner.lock().unwrap().preferences.connected {
-        return Ok(());
-    }
-    if security::resume_vault(&window).await? {
-        security::verify_shadow(&state.directory, true).await?;
-    }
-    Ok(())
 }
 
 #[tauri::command]

@@ -25,7 +25,7 @@ object Vault {
         val purpose: String, val accountId: String, val recordId: String, val keyEpoch: Int, val revision: Int,
     ) {
         fun aad(): ByteArray {
-            require(purpose == "vault-key" || purpose == "balance" || purpose == "document")
+            require(purpose == "vault-key" || purpose == "balance")
             require(validId.matches(accountId) && validId.matches(recordId) && keyEpoch > 0 && revision > 0)
             return listOf("life-security-v2", "1", purpose, accountId, recordId, keyEpoch, revision)
                 .joinToString("\n").toByteArray(Charsets.US_ASCII)

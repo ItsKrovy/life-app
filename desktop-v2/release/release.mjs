@@ -152,8 +152,6 @@ async function notify() {
     throw new Error("The current published release does not belong to this run.");
   const { version, runId, directory, installer } = current.release;
   await verifyPublic(manifestKey, current.bytes.length, sha256(current.bytes));
-  const urlForInstaller = new URL(directory + installer.fileName, origin);
-  await appendFile(required("GITHUB_STEP_SUMMARY"), `Published [Life for Windows ${version}](${urlForInstaller}).\n`);
   const url = new URL(required("RELEASE_WEBHOOK_URL"));
   if (url.protocol !== "https:" || url.username || url.password || url.pathname !== "/api/releases/notify" ||
       url.search || url.hash) throw new Error("Expected an HTTPS /api/releases/notify URL.");
@@ -171,16 +169,14 @@ async function notify() {
     });
     await response.body?.cancel();
     if (!response.ok) {
-      const hint = response.status === 404
-        ? " Check that the deployed Web profile accepts POST /api/releases/notify, then re-run this workflow run."
-        : "";
-      const error = new Error(`Release notification returned HTTP ${response.status}.${hint}`);
+      const error = new Error(`Release notification returned HTTP ${response.status}.`);
       error.permanent = response.status < 500 && response.status !== 429;
       throw error;
     }
   });
+  const urlForInstaller = new URL(directory + installer.fileName, origin);
   console.log(`Published and announced desktop version ${version}.`);
-  await appendFile(required("GITHUB_STEP_SUMMARY"), "Desktop release notification confirmed.\n");
+  await appendFile(required("GITHUB_STEP_SUMMARY"), `[Life for Windows ${version}](${urlForInstaller})\n`);
 }
 
 const [command, output] = process.argv.slice(2);

@@ -40,7 +40,7 @@ class AppContainer(context: Context) {
     private val securityScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var expires: Job? = null
     private var sessionCheck: Job? = null
-    internal val security by lazy { SecuritySession(app, ::applySecuritySession, ::endEnrollment, securityScope) }
+    internal val security by lazy { SecuritySession(app, ::applySecuritySession, ::endEnrollment) }
     internal val smsOutbox = SmsOutbox(app)
     val prefs = PrefsStore(app)
     val cache = SnapshotCache(app)
@@ -74,35 +74,15 @@ class AppContainer(context: Context) {
         onRelease = updates::onRelease,
         onDocumentRefresh = { paths ->
             coroutineScope {
-                if (BuildConfig.SECURITY_V2_ENCRYPTED_ONLY) {
-                    if (paths == null || "vault/shadow.json" in paths) refreshShadow()
-                    return@coroutineScope
-                }
                 if (paths == null || QuickCommandRepository.COMMAND_DOCUMENT in paths || QuickCommandRepository.INBOX_DOCUMENT in paths) {
                     launch { quickCommands.refresh(paths) }
                 }
-                if (paths == null || "vault/shadow.json" in paths) launch { refreshShadow() }
                 if (desktop.state.value.loaded && (paths == null || "desktop/data.json" in paths)) desktop.refresh()
             }
         },
     )
 
-    internal suspend fun refreshShadow() {
-        if (!BuildConfig.SECURITY_V2_VAULT_ENABLED || !security.vaultUnlocked.value) return
-        try { security.verifyShadow(refreshOnly = true) }
-        catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-        catch (_: Exception) { /* Keep the verified snapshot and allow manual retry. */ }
-    }
-
     fun onCreate() {
-        if (BuildConfig.SECURITY_V2_VAULT_ENABLED) securityScope.launch {
-            security.vaultUnlocked.collect { opened ->
-                if (opened) {
-                    recoverSms()
-                    refreshShadow()
-                }
-            }
-        }
         if (!BuildConfig.SECURITY_V2) prefs.initializeOnboarding(secrets.hasSecret(), life.android.sms.SmsInbox(app).hasReadPermission())
         retireFastingReminders()
         if (prefs.smsSubmitEnabled) recoverSms()
@@ -170,7 +150,7 @@ class AppContainer(context: Context) {
             prefs.initializeOnboarding(existingCredentials = true, life.android.sms.SmsInbox(app).hasReadPermission())
             repository.start()
             repository.onResume()
-            if (!BuildConfig.SECURITY_V2_ENCRYPTED_ONLY) quickCommands.credentialsSaved()
+            quickCommands.credentialsSaved()
             recoverSms()
         }
         SecurityMaintenanceWorker.enqueue(app, device.expiresAt)

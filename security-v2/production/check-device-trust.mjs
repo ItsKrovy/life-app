@@ -7,7 +7,7 @@ async function check(origin, platform) {
   const wire = publicKey.export({ type: "spki", format: "der" }).toString("base64url");
   const response = await fetch(`${origin}/api/${platform}/device/resume/start`, {
     method: "POST", redirect: "error", signal: AbortSignal.timeout(10_000),
-    headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...(platform === "web" && { Origin: origin }) },
+    headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
     body: JSON.stringify({ publicKey: wire }),
   });
   const result = await response.json();
@@ -17,10 +17,10 @@ async function check(origin, platform) {
 }
 
 const [, , origin, selected] = process.argv;
-const platforms = ["windows", "android", "web", "tauri"];
+const platforms = ["windows", "android"];
 if (!URL.canParse(origin) || new URL(origin).origin !== origin || !origin.startsWith("https://") ||
     (selected && !platforms.includes(selected)) || process.argv.length > 4) {
-  console.error("Usage: node check-device-trust.mjs <HTTPS issuer origin> [windows|android|web|tauri]");
+  console.error("Usage: node check-device-trust.mjs <HTTPS issuer origin> [windows|android]");
   process.exitCode = 1;
 } else {
   for (const platform of selected ? [selected] : platforms) {

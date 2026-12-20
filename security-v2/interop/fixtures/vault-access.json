@@ -1,9 +1,0 @@
-{
-  "salt": "AAAAAAAAAAAAAAAAAAAAAA",
-  "vault": {
-    "accountId": "11111111-2222-4333-8444-555555555555",
-    "revision": 3,
-    "wrappedKey": "1.0k_qzGM93nO1o0UN.lyRmrxkQ1EoChJ4ldgYTY5g-A2mvMS9aQUJGl_6DRc09RJWaCCA6SHh1voP1lE6M",
-    "recoveryWrappedKey": "1.e5oJ4DGvt_TYdf-T.7KDcFDwPmQGG0y5NkD3u3r30K_HiK4C_cHrMX2mVmItmSlcmlP4GaAi3wBuTM1KE"
-  }
-}

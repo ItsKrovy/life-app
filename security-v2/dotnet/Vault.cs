@@ -17,7 +17,7 @@ internal static class Vault
     {
         internal byte[] Aad()
         {
-            if (Purpose is not ("vault-key" or "balance" or "document") || !ValidId.IsMatch(AccountId) || !ValidId.IsMatch(RecordId)
+            if (Purpose is not ("vault-key" or "balance") || !ValidId.IsMatch(AccountId) || !ValidId.IsMatch(RecordId)
                 || KeyEpoch <= 0 || Revision <= 0)
             {
                 throw new ArgumentException("Invalid encrypted record context");

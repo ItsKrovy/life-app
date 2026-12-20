@@ -1,6 +1,6 @@
 import { request as httpsRequest } from "node:https";
 import { fileURLToPath } from "node:url";
-import type { Sql } from "postgres";
+import type { Sql, JSONValue } from "postgres";
 import { createDefaultAppData } from "../../web/src/modules/spend/types.ts";
 import { appOrigin, verifiedPilot } from "./pilot-target.ts";
 
@@ -54,7 +54,7 @@ export async function seedSyntheticDocuments(sql: Sql, marker: string, seedFinan
       ["state/planner.json", { updatedAt: now, settings: savings }],
       ["subscriptions/data.json", { updatedAt: now, data: bills }],
     ] as const) {
-      const serialized = JSON.parse(JSON.stringify(payload)) as Parameters<Sql["json"]>[0];
+      const serialized = JSON.parse(JSON.stringify(payload)) as JSONValue;
       await tx`insert into documents(pathname,payload) values (${path}, ${tx.json(serialized)}) on conflict do nothing`;
     }
   });

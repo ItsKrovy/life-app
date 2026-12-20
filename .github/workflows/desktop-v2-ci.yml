@@ -3,16 +3,12 @@ name: Build Life for Windows (WPF)
 on:
   pull_request:
     paths:
-      - 'shared/**'
-      - 'web/src/lib/private-snapshot.ts'
       - desktop-v2/**
       - web/src/modules/fasting/data/**
       - .github/workflows/desktop-v2-ci.yml
   push:
     branches: [master]
     paths:
-      - 'shared/**'
-      - 'web/src/lib/private-snapshot.ts'
       - desktop-v2/**
       - web/src/modules/fasting/data/**
       - .github/workflows/desktop-v2-ci.yml
@@ -26,14 +22,6 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "24"
-      - name: Build and test the local workspace calculations
-        run: |
-          npm ci --prefix shared --ignore-scripts
-          npm run build --prefix shared
-          npm test --prefix shared
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x

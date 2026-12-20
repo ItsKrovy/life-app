@@ -179,12 +179,11 @@ export function SavingsReminders() {
   useEffect(() => {
     if (
       ready &&
-      !storageInfo.privateWorkspace &&
       storageInfo.status !== "syncing" &&
       !settings.reminderStartMonth
     )
       initializeSavingsReminders(today.slice(0, 7));
-  }, [ready, settings.reminderStartMonth, today, storageInfo.status, storageInfo.privateWorkspace]);
+  }, [ready, settings.reminderStartMonth, today, storageInfo.status]);
   const reminders = ready
     ? pendingSavingsReminders(settings, new Date(`${today}T12:00:00`))
     : [];

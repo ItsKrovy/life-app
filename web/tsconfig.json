@@ -15,8 +15,7 @@
     "jsx": "react-jsx",
     "forceConsistentCasingInFileNames": true,
     "paths": {
-      "@/*": ["./src/*"],
-      "@serenity-kit/opaque": ["./node_modules/@serenity-kit/opaque/index.d.ts"]
+      "@/*": ["./src/*"]
     }
   },
   "include": ["src", "vite.config.ts", "scripts/migrate-coordinator.ts"],

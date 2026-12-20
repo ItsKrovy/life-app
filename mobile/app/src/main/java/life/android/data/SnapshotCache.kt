@@ -11,7 +11,7 @@ class SnapshotCache(context: Context) {
 
     @Synchronized
     fun load(): MobileSnapshot? {
-        if (life.android.BuildConfig.SECURITY_V2_ENCRYPTED_ONLY || !file.exists()) return null
+        if (!file.exists()) return null
         return runCatching {
             val text = atomic.openRead().bufferedReader().use { it.readText() }
             val snapshot = LifeJson.decodeFromString(MobileSnapshot.serializer(), text)
@@ -22,7 +22,6 @@ class SnapshotCache(context: Context) {
 
     @Synchronized
     fun save(snapshot: MobileSnapshot) {
-        if (life.android.BuildConfig.SECURITY_V2_ENCRYPTED_ONLY) return
         runCatching {
             val bytes = LifeJson.encodeToString(MobileSnapshot.serializer(), snapshot).toByteArray(Charsets.UTF_8)
             val stream = atomic.startWrite()

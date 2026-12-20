@@ -126,7 +126,7 @@ fun SpendScreen(
                 }
             }
 
-            if (!life.android.BuildConfig.SECURITY_V2_ENCRYPTED_ONLY) LifeCard {
+            LifeCard {
                 TextButton(onClick = onEmailOverview, enabled = !emailPending) {
                     Text(if (emailPending) "Имэйлийг бэлтгэж байна…" else if (emailHasRequest) "Имэйлийн хүсэлтээ дахин туршаарай" else "Тоймыг имэйлээр илгээх", color = colors.accent)
                 }

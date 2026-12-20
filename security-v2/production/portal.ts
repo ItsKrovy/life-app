@@ -1,15 +1,8 @@
-import { browserLogin, clearBrowser, logoutBrowser, renewBrowser, serialized } from "./browser-device.ts";
-import type { Shadow } from "../shadow.ts";
-import { importWorkspace, verifyShadow, type Review } from "./shadow-client.ts";
-// The issuer bundles financial calculations only for vault-enabled environments.
-declare const reviewPilotWorkspace: Review;
-declare const listenVault: (config: unknown, refresh: () => Promise<void>, lock: () => void) => (() => void) | undefined;
 import { startLogin, startRegistration } from "../pake-client.ts";
-import { decodeBase64Url, deriveAccountKeys, encodeBase64Url, generateSecretKey, newVaultKey } from "../vault.ts";
-import { createVault, openVault, replaceVaultCredential, type VaultRecord } from "./portal-vault.ts";
+import { decodeBase64Url, deriveAccountKeys, encodeBase64Url, generateSecretKey } from "../vault.ts";
 import { kdfProfile, productionIdentity, productionMarker } from "../authority/profile.ts";
 
-type Status = { environment: string; profile: string; salt: string; registered: boolean; vaultEnabled?: boolean; encryptedOnly?: boolean; importing?: boolean };
+type Status = { environment: string; profile: string; salt: string; registered: boolean };
 type Exchange = { challenge: string; response: string };
 const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const login = element<HTMLFormElement>("login");
@@ -31,7 +24,7 @@ async function api<T>(path: string, body?: object): Promise<T> {
   const response = await fetch(apiRoot + path, {
     cache: "no-store",
     redirect: "error",
-    signal: AbortSignal.timeout(path.startsWith("vault-import") ? 60_000 : 15_000),
+    signal: AbortSignal.timeout(15_000),
     ...(body && { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
   });
   const data = await response.json();
@@ -49,39 +42,24 @@ const messages: Record<string, string> = {
   authority_unavailable: "Баталгаажуулах үйлчилгээнд түр холбогдох боломжгүй байна.",
   password_confirmation: "Шинэ нууц үгүүд таарахгүй байна.",
   recovery_confirmation: "Шинэ сэргээх кодыг үүсгэж, хадгалснаа батална уу.",
-  vault_confirmation: "Сангийн сэргээх түлхүүр үүсгээд хадгалсан түлхүүрээ яг хэвээр нь оруулна уу.",
-  vault_failed: "Санг нээж чадсангүй. Нууц үг болон Secret Key-гээ шалгана уу.",
-  vault_recovery_failed: "Сангийн сэргээх түлхүүрээ шалгана уу. LV1- гэж эхэлсэн түлхүүр хэрэгтэй.",
-  shadow_stale: "Хуулбар өөрчлөгдсөн байна. Үр дүнг дахин харна уу.",
-  shadow_pending: "Өмнөх хадгалалт баталгаажаагүй байна. «Шифрлэсэн хуулбар шалгах» товчийг дарна уу.",
-  shadow_conflict: "Хуулбар өөр төхөөрөмж дээр өөрчлөгдсөн байна. Илгээгүй хувилбар энэ хөтөч дээр хадгалагдсан.",
-  shadow_required: "Эхлээд зарлагын өгөгдөлтэй шифрлэсэн хуулбараа шалгана уу.",
-  invalid_command: "Команд болон өгөгдлөө шалгана уу. Лавлахыг 99 командаар харна.",
-  invalid_shadow: "Хуулбарын бүрэн бүтэн байдлыг баталгаажуулж чадсангүй.",
-  vault_changed: "Сангийн төлөв өөрчлөгдсөн байна. Хуудсыг шинэчлээд дахин оролдоно уу.",
-  vault_locked: "Түлхүүрийн сан түгжигдлээ.",
-  import_busy: "Хуулж байна. Өмнөх оролдлого тасарсан бол гурван минутын дараа хуудсаа шинэчилнэ үү.",
-  import_stale: "Эх өгөгдөл эсвэл сан өөрчлөгдсөн байна. Хуудсаа шинэчлээд сангаа шалгана уу.",
-  import_unavailable: "Хуулалтыг баталгаажуулж чадсангүй. Хуудсаа шинэчлээд сангийн төлөвийг шалгана уу.",
-  import_confirmation: "Шилжүүлэхийн өмнө сэргээх түлхүүрээ хадгалж, зөвшөөрлөө тэмдэглэнэ үү.",
-  shadow_too_large: "Баримтын хэмжээ нэг удаагийн шилжүүлгийн хязгаараас их байна. Эх өгөгдөл хэвээр байна.",
 };
 
-type Key = Uint8Array<ArrayBuffer>;
-async function withKeys<T>(password: string, key: string, callback: (authentication: Key, unlock: Key) => Promise<T>) {
+async function withAuthentication<T>(password: string, key: string, callback: (authentication: Uint8Array) => Promise<T>) {
   const keys = await deriveAccountKeys(password, key, decodeBase64Url(profile.salt));
+  keys.unlock.fill(0);
   try {
-    return await callback(keys.authentication, keys.unlock);
+    return await callback(keys.authentication);
   } finally {
     keys.authentication.fill(0);
-    keys.unlock.fill(0);
   }
 }
 
-async function loginProof(authentication: Key) {
-  const attempt = await startLogin(authentication, productionIdentity);
-  const pending = await api<Exchange>("login/start", { request: attempt.startLoginRequest });
-  return { challenge: pending.challenge, proof: attempt.finish(pending.response) };
+async function loginProof(password: string, key: string) {
+  return withAuthentication(password, key, async authentication => {
+    const attempt = await startLogin(authentication, productionIdentity);
+    const pending = await api<Exchange>("login/start", { request: attempt.startLoginRequest });
+    return { challenge: pending.challenge, proof: attempt.finish(pending.response) };
+  });
 }
 
 const approval = element<HTMLDialogElement>("approval");
@@ -206,13 +184,10 @@ function resetCredentials() {
   for (const button of Array.from(document.querySelectorAll<HTMLButtonElement>(".reveal[aria-pressed=true]"))) button.click();
   newRecovery = "";
   clearCode("generated");
-  clearCode("next-secret");
-  element("saved-secret").hidden = true;
   clearCode("next-recovery");
 }
 
 function showEntry() {
-  lockVault();
   clearTimeout(manageTimer);
   clearTimeout(freshnessTimer);
   element("entry").hidden = false;
@@ -256,7 +231,6 @@ const states = { active: "Идэвхтэй", idle: "Сэргээх боломж�
 
 function restrict() {
   element("restricted").hidden = false;
-  lockVault();
   for (const id of ["owners", "machines"]) element(id).replaceChildren();
   for (const id of ["device-code", "pair-code", "machine-code"]) clearCode(id);
   if (approval.open) approval.close();
@@ -369,16 +343,13 @@ function setPanel() {
     button.setAttribute("aria-pressed", String(id === panel));
     element(id).hidden = id !== panel;
   }
-  for (const id of ["pair", "machine", "show-change"])
-    element(id).hidden = !element("restricted").hidden || (id === "machine" && !!profile.encryptedOnly);
+  for (const id of ["pair", "machine", "show-change"]) element(id).hidden = !element("restricted").hidden;
 }
 
 async function loadPanel() {
   setPanel();
   if (!element("restricted").hidden) return;
-  if (panel === "vault-panel") {
-    await loadVault();
-  } else if (panel === "owner-panel") {
+  if (panel === "owner-panel") {
     const owners = await api<{ subject: string; label: string; enrolled_at: string }[]>("owners");
     if (!element("restricted").hidden) return;
     const rows = owners.map(owner => {
@@ -431,12 +402,11 @@ function addDevice() {
 
 async function showAccount() {
   resetCredentials();
-  if (location.hash === "#vault" && proxied && profile.vaultEnabled) panel = "vault-panel";
   login.hidden = replacement.hidden = element("entry").hidden = true;
   account.hidden = false;
   element("hero").prepend(landscape);
   element("account-notice").append(notice);
-  element("open-app").hidden = !proxied || (!!profile.encryptedOnly && !profile.importing);
+  element("open-app").hidden = !proxied;
   announce();
   setPanel();
   await refresh();
@@ -449,7 +419,6 @@ async function showAccount() {
 
 for (const button of buttons) {
   button.onclick = () => void run(button, async () => {
-    if (panel === "vault-panel") lockVault();
     panel = button.getAttribute("aria-controls")!;
     await loadPanel();
   });
@@ -469,11 +438,9 @@ element("add").onclick = () => { if (!busy) addDevice(); };
 const refreshButton = element<HTMLButtonElement>("refresh");
 refreshButton.onclick = () => void run(refreshButton, refresh);
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) lockVault(true);
   if (!document.hidden && !account.hidden && panel === "device-panel" && !approval.open && !confirm.open)
     void run(refreshButton, refresh);
 });
-window.addEventListener("pagehide", () => lockVault());
 element("back").onclick = event => {
   requestWindows = false;
   void run(event.currentTarget as HTMLButtonElement, showAccount);
@@ -491,9 +458,7 @@ element("generate").addEventListener("click", () => {
 });
 element("reauth").onclick = () => { if (!busy) showLogin(true); };
 element("logout").onclick = event => void run(event.currentTarget as HTMLButtonElement, async () => {
-  lockVault();
-  if (proxied && profile.encryptedOnly) await logoutBrowser(api);
-  else await api("session/logout", {});
+  await api("session/logout", {});
   panel = "device-panel";
   showLogin();
   announce("Бүртгэлээс гарлаа.");
@@ -503,7 +468,7 @@ submit(login, async data => {
   const password = String(data.get("password"));
   const key = String(data.get("key"));
   if (!profile.registered) {
-    await withKeys(password, key, async authentication => {
+    await withAuthentication(password, key, async authentication => {
       const attempt = await startRegistration(authentication, productionIdentity);
       const pending = await api<Exchange>("register/start", {
         bootstrap: data.get("bootstrap"), request: attempt.registrationRequest,
@@ -513,8 +478,9 @@ submit(login, async data => {
     profile.registered = true;
     showLogin();
   }
-  const proof = await withKeys(password, key, loginProof);
-  await serialized(() => proxied && profile.encryptedOnly ? browserLogin(api, proof, false) : api<void>("login/finish", proof));
+  const proof = await loginProof(password, key);
+  if (navigator.locks) await navigator.locks.request("life-v2-session", () => api("login/finish", proof));
+  else await api("login/finish", proof);
   await showAccount();
 });
 
@@ -538,268 +504,6 @@ submit(element<HTMLFormElement>("machine"), async data => {
   await loadPanel();
 });
 
-const createForm = element<HTMLFormElement>("vault-create");
-const unlockForm = element<HTMLFormElement>("vault-unlock");
-const restoreForm = element<HTMLFormElement>("vault-restore");
-let hasVault: boolean | undefined;
-let activeVaultKey: Key | undefined;
-let vaultAccount: string | undefined;
-let shadowChannel: BroadcastChannel | undefined;
-let stopVaultSignals: (() => void) | undefined;
-let refreshRequested = false;
-let refreshing = false;
-const shadowSummary = element("shadow-summary");
-function showReport(value?: string) {
-  const details = element<HTMLDetailsElement>("shadow-report");
-  if (!value) details.open = false;
-  details.hidden = !value;
-  element("shadow-report-text").textContent = value ?? "";
-}
-const shadowCommand = element<HTMLInputElement>("shadow-command");
-const previewButton = element<HTMLButtonElement>("shadow-preview");
-const saveButton = element<HTMLButtonElement>("shadow-save");
-let shadowDraft: Shadow | undefined;
-function clearShadowDraft() {
-  shadowDraft = undefined;
-  element("shadow-confirm").hidden = true;
-  shadowSummary.textContent = "";
-  showReport();
-}
-shadowCommand.oninput = clearShadowDraft;
-element("shadow-cancel").onclick = clearShadowDraft;
-const shadowButton = element<HTMLButtonElement>("shadow-check");
-const importButton = element<HTMLButtonElement>("import-start");
-const importReady = element<HTMLInputElement>("import-ready");
-let recoveryCheck: string | undefined;
-let vaultGeneration = 0;
-
-function renderVault() {
-  const disabled = !element("restricted").hidden || !profile?.vaultEnabled;
-  element("vault-state").textContent = disabled ? "Дахин баталгаажуулна уу." : hasVault === undefined ? "Сангийн төлөвийг шалгана уу."
-    : !hasVault ? "Сан үүсгээгүй байна." : activeVaultKey ? "Нээлттэй" : "Түгжээтэй";
-  element("vault-lock").hidden = !activeVaultKey;
-  element("vault-import").hidden = !activeVaultKey || !proxied || !profile.encryptedOnly || !profile.importing;
-  if (!activeVaultKey) importReady.checked = false;
-  shadowButton.hidden = !activeVaultKey || !proxied || !!profile.importing || (!profile.encryptedOnly && location.origin !== "https://localhost:8791");
-  element("shadow-tools").hidden = shadowButton.hidden || typeof reviewPilotWorkspace !== "function";
-  createForm.hidden = disabled || hasVault !== false;
-  unlockForm.hidden = restoreForm.hidden = disabled || !hasVault || !!activeVaultKey;
-}
-
-function clearDraft(keepCheck = false) {
-  if (!keepCheck) recoveryCheck = undefined;
-  clearCode("vault-generated");
-  createForm.reset();
-}
-
-function lockVault(keepCheck = false) {
-  stopVaultSignals?.();
-  stopVaultSignals = undefined;
-  shadowChannel?.close();
-  shadowChannel = undefined;
-  refreshRequested = false;
-  clearShadowDraft();
-  shadowCommand.value = "";
-  vaultGeneration++;
-  activeVaultKey?.fill(0);
-  activeVaultKey = undefined;
-  vaultAccount = undefined;
-  clearDraft(keepCheck);
-  unlockForm.reset();
-  restoreForm.reset();
-  renderVault();
-}
-
-function checkAccess(generation: number) {
-  if (generation !== vaultGeneration || panel !== "vault-panel" || account.hidden || document.hidden
-      || !profile.vaultEnabled || !element("restricted").hidden) throw new Error("vault_locked");
-}
-
-async function loadVault() {
-  const generation = vaultGeneration;
-  checkAccess(generation);
-  const result = await api<{ vault: VaultRecord | null; salt: string }>("vault");
-  checkAccess(generation);
-  if (result.salt !== profile.salt || result.vault === undefined) throw new Error("vault_changed");
-  hasVault = result.vault !== null;
-  renderVault();
-  return result.vault;
-}
-
-async function refreshShadow() {
-  if (shadowButton.hidden || !activeVaultKey || !vaultAccount || typeof reviewPilotWorkspace !== "function") return;
-  refreshRequested = true;
-  if (refreshing) return;
-  refreshing = true;
-  try {
-    while (refreshRequested && activeVaultKey && vaultAccount) {
-      refreshRequested = false;
-      const generation = vaultGeneration;
-      const check = () => checkAccess(generation);
-      try {
-        const result = await verifyShadow(vaultAccount, activeVaultKey, check, api, reviewPilotWorkspace, { refreshOnly: true, requirePrivate: profile.encryptedOnly });
-        check();
-        if (shadowDraft && shadowDraft.revision !== result.revision + 1) clearShadowDraft();
-        if (!busy && !shadowDraft) {
-          shadowSummary.textContent = result.summary;
-          showReport(result.reportSummary);
-        }
-      } catch (error) {
-        if (generation === vaultGeneration) {
-          clearShadowDraft();
-          if (error instanceof Error && error.message === "authentication_failed") showError(error);
-          else if (!busy) announce("Хуулбар шинэчлэгдсэнгүй. Дахин шалгана уу.", true);
-        }
-      }
-    }
-  } finally { refreshing = false; }
-}
-
-element("vault-lock").onclick = () => lockVault();
-importButton.onclick = () => void run(importButton, async () => {
-  const generation = vaultGeneration;
-  const check = () => checkAccess(generation);
-  check();
-  if (!profile.importing || !proxied || !profile.encryptedOnly || !vaultAccount || !activeVaultKey ||
-      typeof reviewPilotWorkspace !== "function") throw new Error("import_unavailable");
-  if (!importReady.checked) throw new Error("import_confirmation");
-  importReady.checked = false;
-  announce("Баримтуудыг шифрлэж байна. Энэ цонхыг нээлттэй байлгана уу.");
-  const count = await importWorkspace(vaultAccount, activeVaultKey, check, api, reviewPilotWorkspace);
-  check();
-  profile.importing = false;
-  element("open-app").hidden = true;
-  renderVault();
-  announce(`${count} баримтыг шифрлэж, хадгалсан хувилбарыг эхтэй нь тулгаж шалгалаа. Өмнөх хуулбарууд хэвээр байна.`);
-  void refreshShadow();
-});
-shadowButton.onclick = () => void run(shadowButton, async () => {
-  const generation = vaultGeneration;
-  const check = () => checkAccess(generation);
-  check();
-  if (!activeVaultKey || !vaultAccount || shadowButton.hidden) throw new Error("vault_locked");
-  clearShadowDraft();
-  const { revision, summary, independent, reportSummary } = await verifyShadow(vaultAccount, activeVaultKey, check, api,
-    typeof reviewPilotWorkspace === "function" ? reviewPilotWorkspace : undefined, { requirePrivate: profile.encryptedOnly });
-  check();
-  shadowSummary.textContent = summary;
-  showReport(reportSummary);
-  announce(independent ? `Шифрлэсэн хувилбарыг шалгалаа. Хувилбар ${revision}. Эхээс дахин хуулахгүй.`
-    : `Шифрлэсэн хуулбарыг тайлж шалгалаа. Хувилбар ${revision}. Эх өгөгдөл өөрчлөгдөөгүй.`);
-});
-previewButton.onclick = () => void run(previewButton, async () => {
-  const generation = vaultGeneration;
-  const check = () => checkAccess(generation);
-  check();
-  if (!activeVaultKey || !vaultAccount || shadowButton.hidden) throw new Error("vault_locked");
-  const command = shadowCommand.value.trim();
-  clearShadowDraft();
-  shadowCommand.value = "";
-  shadowCommand.disabled = true;
-  try {
-    const result = await verifyShadow(vaultAccount, activeVaultKey, check, api, reviewPilotWorkspace, { command, requirePrivate: profile.encryptedOnly });
-    check();
-    shadowDraft = result.draft;
-    element("shadow-confirm").hidden = !shadowDraft;
-    shadowSummary.textContent = "Урьдчилсан дүн · " + result.summary;
-    showReport(result.reportSummary);
-  } finally { shadowCommand.disabled = false; }
-});
-saveButton.onclick = () => void run(saveButton, async () => {
-  const generation = vaultGeneration;
-  const check = () => checkAccess(generation);
-  check();
-  if (!activeVaultKey || !vaultAccount || shadowButton.hidden || !shadowDraft) throw new Error("vault_locked");
-  const draft = shadowDraft;
-  clearShadowDraft();
-  const result = await verifyShadow(vaultAccount, activeVaultKey, check, api, reviewPilotWorkspace, { draft, requirePrivate: profile.encryptedOnly });
-  check();
-  announce(`Өөрчлөлтийг шифрлэж хадгаллаа. Хувилбар ${result.revision}.`);
-  void refreshShadow();
-});
-async function confirmationHash(code: string) {
-  const bytes = new TextEncoder().encode(code);
-  try { return encodeBase64Url(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))); }
-  finally { bytes.fill(0); }
-}
-
-const generateRecovery = element<HTMLButtonElement>("vault-generate");
-generateRecovery.onclick = () => void run(generateRecovery, async () => {
-  const generation = vaultGeneration;
-  checkAccess(generation);
-  if (createForm.hidden) return;
-  clearDraft();
-  const bytes = newVaultKey();
-  const code = "LV1-" + encodeBase64Url(bytes);
-  bytes.fill(0);
-  // The owner may switch to a password manager. Only the confirmation
-  // hash survives that tab change. Re-entry supplies the actual AES key.
-  const check = await confirmationHash(code);
-  checkAccess(generation);
-  recoveryCheck = check;
-  displayCode("vault-generated", code, "Зөвхөн одоо харуулна.");
-});
-
-submit(createForm, async data => {
-  const generation = vaultGeneration;
-  checkAccess(generation);
-  const confirmation = String(data.get("confirmation"));
-  const check = await confirmationHash(confirmation);
-  checkAccess(generation);
-  if (check !== recoveryCheck) throw new Error("vault_confirmation");
-  const recovery = decodeBase64Url(confirmation.slice(4));
-  clearDraft(true);
-  try {
-    const body = await withKeys(String(data.get("password")), String(data.get("key")), async (auth, unlock) => {
-      const proof = await loginProof(auth);
-      checkAccess(generation);
-      return { ...proof, ...await createVault(unlock, recovery) };
-    });
-    checkAccess(generation);
-    await api("vault/create", body);
-    clearDraft();
-    checkAccess(generation);
-    await loadVault();
-    announce("Сан үүслээ. Хадгалсан сэргээх түлхүүрээрээ нээж шалгана уу.");
-  } finally { recovery.fill(0); }
-});
-
-async function unlockVault(data: FormData) {
-  const generation = vaultGeneration;
-  unlockForm.reset();
-  restoreForm.reset();
-  const record = await loadVault();
-  if (!record) throw new Error("vault_changed");
-  const key = data.has("recovery") ? await openVault(record, String(data.get("recovery")))
-    : await withKeys(String(data.get("password")), String(data.get("key")), (_, unlock) => openVault(record, unlock));
-  try {
-    checkAccess(generation);
-    activeVaultKey = key;
-    vaultAccount = record.accountId;
-    renderVault();
-    element("vault-lock").focus();
-    if (!shadowButton.hidden && typeof reviewPilotWorkspace === "function") {
-      if (profile.encryptedOnly && typeof listenVault === "function") {
-        void api<{ privateOnly: boolean; realtime: unknown }>("vault-state").then(state => {
-          checkAccess(generation);
-          if (state.privateOnly !== true) { lockVault(); return; }
-          stopVaultSignals = listenVault(state.realtime, refreshShadow, () => {
-            if (generation === vaultGeneration) lockVault();
-          });
-        }).catch(error => {
-          if (generation === vaultGeneration && error instanceof Error && error.message === "authentication_failed") lockVault();
-        });
-      } else if (typeof BroadcastChannel !== "undefined") {
-        shadowChannel = new BroadcastChannel("life-shadow-v1");
-        shadowChannel.onmessage = event => { if (event.data === "refresh") void refreshShadow(); };
-      }
-      void refreshShadow();
-    }
-  } finally { if (activeVaultKey !== key) key.fill(0); }
-}
-submit(unlockForm, unlockVault);
-submit(restoreForm, unlockVault);
-
 function showReplacement(recover: boolean) {
   if (busy) return;
   showEntry();
@@ -810,9 +514,6 @@ function showReplacement(recover: boolean) {
   element("replace-title").textContent = recover ? "Бүртгэлийн эрх сэргээх" : "Нууц үг солих";
   element("current-password").hidden = recover;
   element("recovery-field").hidden = !recover;
-  element("vault-recovery-field").hidden = !recover || !profile.vaultEnabled;
-  element("next-secret-field").hidden = recover || !profile.vaultEnabled;
-  element("replace-key").hidden = !profile.vaultEnabled;
   element("next-recovery-field").hidden = !recover;
   (replacement.elements.namedItem("recovery") as HTMLInputElement).required = recover;
   (replacement.elements.namedItem("current") as HTMLInputElement).required = !recover;
@@ -820,21 +521,6 @@ function showReplacement(recover: boolean) {
 
 element("show-change").addEventListener("click", () => showReplacement(false));
 element("show-recovery").addEventListener("click", () => showReplacement(true));
-element("make-secret").onclick = () => {
-  if (busy) return;
-  const key = generateSecretKey();
-  const input = replacement.elements.namedItem(recoveryMode ? "key" : "nextKey") as HTMLInputElement;
-  input.value = key;
-  displayCode("next-secret", key, "Шинэ Secret Key");
-  element("saved-secret").hidden = false;
-  (replacement.elements.namedItem("savedSecret") as HTMLInputElement).checked = false;
-};
-replacement.oninput = event => {
-  if (event.target === replacement.elements.namedItem(recoveryMode ? "key" : "nextKey")) {
-    clearCode("next-secret");
-    element("saved-secret").hidden = true;
-  }
-};
 element("cancel").onclick = event => {
   if (busy) return;
   if (recoveryMode) showLogin();
@@ -848,37 +534,19 @@ element("make-recovery").addEventListener("click", () => {
 });
 
 submit(replacement, async data => {
-  if (!element("saved-secret").hidden && !data.has("savedSecret")) {
-    announce("Шинэ Secret Key-гээ хадгалснаа батална уу.", true);
-    return;
-  }
   const key = String(data.get("key"));
   const password = String(data.get("password"));
   if (password !== data.get("confirm")) throw new Error("password_confirmation");
   if (recoveryMode && (!newRecovery || !data.has("saved"))) throw new Error("recovery_confirmation");
-  const nextKey = !recoveryMode && profile.vaultEnabled && data.get("nextKey") ? String(data.get("nextKey")) : key;
-  const replace = async (authorization: object, source: Key | string) => {
-    const body = await withKeys(password, nextKey, async (authentication, unlock) => {
-      const attempt = await startRegistration(authentication, productionIdentity);
-      const pending = await api<Exchange & { vault?: VaultRecord | null }>("credential/start", {
-        ...authorization, request: attempt.registrationRequest,
-      });
-      if (profile.vaultEnabled && pending.vault === undefined) throw new Error("vault_changed");
-      return {
-        challenge: pending.challenge, record: attempt.finish(pending.response),
-        ...(pending.vault && await replaceVaultCredential(pending.vault, source, unlock)),
-        ...(recoveryMode && { nextRecovery: newRecovery }),
-      };
+  const authorization = recoveryMode ? { recovery: data.get("recovery") } : await loginProof(String(data.get("current")), key);
+  await withAuthentication(password, key, async authentication => {
+    const attempt = await startRegistration(authentication, productionIdentity);
+    const pending = await api<Exchange>("credential/start", { ...authorization, request: attempt.registrationRequest });
+    await api("credential/finish", {
+      challenge: pending.challenge, record: attempt.finish(pending.response),
+      ...(recoveryMode && { nextRecovery: newRecovery }),
     });
-    await serialized(async () => {
-      await api("credential/finish", body);
-      // The issuer already revoked all devices. Clear any locally retained
-      // workspace too, even when changing credentials from a different tab.
-      if (proxied && profile.encryptedOnly) await clearBrowser().catch(() => {});
-    });
-  };
-  if (recoveryMode) await replace({ recovery: data.get("recovery") }, String(data.get("vaultRecovery")));
-  else await withKeys(String(data.get("current")), key, async (auth, unlock) => replace(await loginProof(auth), unlock));
+  });
   showLogin();
   status.textContent = "Бүртгэлийн мэдээлэл шинэчлэгдлээ. Дахин нэвтэрнэ үү.";
 });
@@ -886,19 +554,13 @@ submit(replacement, async data => {
 void (async () => {
   profile = await api<Status>("status");
   if (profile.environment !== productionMarker || profile.profile !== kdfProfile) throw new Error("authority_unavailable");
-  element("vault-tab").hidden = profile.vaultEnabled !== true;
-  if (profile.encryptedOnly) {
-    element("machine").hidden = true;
-    element("machine-description").textContent = "Бүртгэлтэй Android төхөөрөмж л шифрлэсэн SMS илгээнэ. Хуучин дамжуулагчийн эрхийг эндээс цуцалж болно.";
-  }
   if (!profile.registered) { showLogin(); return; }
   const session = async () => {
     try {
       await api("me");
     } catch (error) {
       if (!(error instanceof Error) || error.message !== "authentication_failed") throw error;
-      if (proxied && profile.encryptedOnly) await renewBrowser(api);
-      else await api("session/refresh", {});
+      await api("session/refresh", {});
     }
   };
   try {

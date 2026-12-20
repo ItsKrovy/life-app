@@ -1,4 +1,3 @@
-import { checkVaultStore, shadowSchema, vaultSchema } from "../shadow-store.ts";
 import { spawn, execFileSync, type ChildProcess } from "node:child_process";
 import { randomBytes, randomUUID, X509Certificate } from "node:crypto";
 import { chmod, lstat, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -83,8 +82,6 @@ const socketServers: Server[] = [];
 const syntheticIdentity = join(directory, "web-identity-" + randomUUID() + ".json");
 const realtimeFile = join(mirror, "realtime-pusher.json");
 const realtime = await exists(realtimeFile) ? await readTestPusherApp(realtimeFile) : undefined;
-const privateOnly = /^sealed-[a-z0-9-]{8,23}$/u.test(pilotName);
-if (privateOnly && realtime) throw new Error("A sealed pilot cannot use external services");
 const activeProfile = realtime ? realtimeProfile : syntheticProfile;
 if (Boolean(realtime) !== (basename(join(directory, "..")) === "realtime-https-pilots")) {
   throw new Error("Use separate state for Pusher acceptance");
@@ -168,22 +165,10 @@ try {
           grant execute on function life_auth.check_sms_machine(uuid,bytea) to life_pilot_verifier`);
       });
     }
-    await sql.unsafe(await readFile(join(lab, "authority/vault.sql"), "utf8"));
   } finally { await sql.end(); }
 
   const appDatabase = connect("life_pilot_data");
-  try {
-    await seedSyntheticDocuments(appDatabase, state.nonce, !realtime && !privateOnly);
-    if (!privateOnly) await appDatabase.unsafe(shadowSchema);
-    if (privateOnly) {
-      const [marker] = await appDatabase`select to_regclass('life_vault_identity_v1') is not null as ready`;
-      if (!marker.ready) await appDatabase.unsafe(vaultSchema(state.authority));
-      await checkVaultStore(appDatabase, state.authority, true);
-      const [result] = await appDatabase`select exists(select 1 from documents) or
-        exists(select 1 from life_shadow_v1 where envelope->>'recordId' is distinct from 'life-private') as incompatible`;
-      if (result.incompatible) throw new Error("Refusing a nonempty legacy workspace in a sealed pilot");
-    }
-  }
+  try { await seedSyntheticDocuments(appDatabase, state.nonce, !realtime); }
   finally { await appDatabase.end(); }
 
   if (realtime) {
@@ -202,11 +187,6 @@ try {
     });
   }
   child(lab, ["production/serve.ts"], {
-    ...(privateOnly ? { LIFE_FINANCIAL_MODE: "encrypted-v1" } : {}),
-    LIFE_ISSUER_VAULT_PILOT: "1", LIFE_SYNTHETIC_RUNTIME: directory,
-    LIFE_SYNTHETIC_PARENT_NETWORK: process.env.LIFE_SYNTHETIC_PARENT_NETWORK,
-    LIFE_SYNTHETIC_PARENT_MOUNT: process.env.LIFE_SYNTHETIC_PARENT_MOUNT,
-    LIFE_SYNTHETIC_PARENT_PID: process.env.LIFE_SYNTHETIC_PARENT_PID,
     LIFE_ISSUER_DATABASE_URL: owner("life_pilot_auth"), LIFE_ISSUER_AUTHORITY: state.authority, LIFE_ISSUER_DATABASE_CA_FILE: cert,
     LIFE_ISSUER_ORIGIN: issuerOrigin, LIFE_ISSUER_WEB_ORIGIN: appOrigin, LIFE_ISSUER_GOOGLE_CLIENT_ID: audience,
     LIFE_ISSUER_TLS_CERT_FILE: serverCert, LIFE_ISSUER_TLS_KEY_FILE: serverKey, LIFE_ISSUER_STATE_FILE: issuerState,
@@ -224,10 +204,9 @@ try {
     profile: activeProfile, id: state.nonce, runtime: directory, network: namespaceId(),
     databaseUrl, verifierUrl, authority: state.authority, legacyWeb: state.legacyWeb,
     legacyMobile: state.legacyMobile, legacySms: state.legacySms, caCertificate: cert,
-    certificate: serverCert, certificateKey: serverKey, realtime, privateOnly,
+    certificate: serverCert, certificateKey: serverKey, realtime,
   }), { flag: "wx", mode: 0o600 });
   const webEnv = {
-    ...(privateOnly ? { LIFE_FINANCIAL_MODE: "encrypted-v1", LIFE_AUTH_V2_POLICY: "required" } : {}),
     NODE_EXTRA_CA_CERTS: cert, DOCUMENT_STORAGE: "legacy",
     LIFE_SYNTHETIC_PROFILE: activeProfile, LIFE_SYNTHETIC_IDENTITY_FILE: syntheticIdentity,
     LIFE_SYNTHETIC_PARENT_NETWORK: process.env.LIFE_SYNTHETIC_PARENT_NETWORK,

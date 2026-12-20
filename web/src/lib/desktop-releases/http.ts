@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { notifyAndroidRelease, notifyPlayRelease } from "@/lib/android-releases";
-import { getVerifiedSql } from "@/lib/db/client";
+import { ensureSchema, getSql } from "@/lib/db/client";
 import { triggerPusher } from "@/lib/pusher";
 import {
   fetchDesktopRelease, installerUrl, isDesktopReleaseAvailable, readBounded, versionPattern,
@@ -56,13 +56,9 @@ async function notifyDesktopRelease(input: { version: string; runId: string }) {
     if (input.runId !== release.runId || input.version !== release.version)
       return reply(409, "The notification does not match the current published release.");
 
-    const sql = await getVerifiedSql();
-    const result = await sql.begin(async tx => {
+    await ensureSchema();
+    const result = await getSql().begin(async tx => {
       await tx`select pg_advisory_xact_lock(714293, 1)`;
-      // Release delivery must never initialize the document or report schemas.
-      await tx`create table if not exists desktop_release_notifications (
-        channel text primary key, run_number bigint not null, version text not null
-      )`;
       const [previous] = await tx<{ run_number: string; version: string }[]>`
         select run_number, version from desktop_release_notifications where channel = ${channel}
       `;

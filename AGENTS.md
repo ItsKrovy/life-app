@@ -175,12 +175,9 @@ Run relevant tests for each affected platform. Agents may build locally in Debug
 
 ### Desktop-v2 builds
 
-When a local WPF build is useful for verification, use the Windows .NET 10 SDK from the repository root. Use Node.js 24 to bundle the shared workspace calculations first. These commands build the solution and run the Release fixtures.
+When a local WPF build is useful for verification, use the Windows .NET 10 SDK from the repository root. These commands build the solution and run the Release fixtures.
 
 ```powershell
-npm ci --prefix shared --ignore-scripts
-npm run build --prefix shared
-npm test --prefix shared
 dotnet build desktop-v2/desktop-v2.slnx -c Release
 dotnet run --project desktop-v2/Tests/Life.Tests.csproj -c Release --no-build
 ```

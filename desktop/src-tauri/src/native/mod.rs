@@ -89,9 +89,6 @@ pub struct View {
     pub shortcut: shortcuts::ShortcutView,
     pub remote: remote::RemoteView,
     pub security_v2: bool,
-    pub encrypted_only: bool,
-    pub vault_unlocked: Option<bool>,
-    pub overview: Option<crate::vault::Overview>,
 }
 
 pub fn notify(app: &tauri::AppHandle, shared: &Shared, alert: Alert) {
@@ -133,10 +130,6 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             commands::get_state,
-            commands::unlock_vault,
-            commands::resume_vault,
-            commands::lock_vault,
-            commands::verify_shadow,
             commands::save_settings,
             commands::disconnect,
             commands::open_life,
@@ -151,10 +144,7 @@ pub fn run() {
             remote::cancel_remote_shutdown
         ])
         .setup(|app| {
-            let mut directory = app.path().app_local_data_dir()?;
-            if security::encrypted_only() {
-                directory.push("encrypted-v1");
-            }
+            let directory = app.path().app_local_data_dir()?;
             std::fs::create_dir_all(&directory)?;
             let mut preferences: Preferences = storage::read(&directory.join("preferences.json"));
             preferences.server = crate::model::normalize_server(&preferences.server)
@@ -171,11 +161,10 @@ pub fn run() {
             if !security::enabled() && secret.is_none() {
                 preferences.connected = false;
             }
-            let cache: Cache = if security::enabled() || !preferences.connected {
-                Cache::default()
-            } else {
-                storage::read(&directory.join("cache.json"))
-            };
+            let mut cache: Cache = storage::read(&directory.join("cache.json"));
+            if security::enabled() || !preferences.connected {
+                cache = Cache::default();
+            }
             let mut heater_tracker = HeaterTracker::default();
             heater_tracker.reset(cache.heater.as_ref(), Utc::now().timestamp_millis());
             let (config_tx, config_rx) = watch::channel(WorkerConfig {
@@ -251,9 +240,7 @@ pub fn run() {
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(monitor::run(handle.clone(), shared.clone(), config_rx));
             tauri::async_runtime::spawn(updates::periodic(handle.clone(), shared.clone()));
-            if !security::encrypted_only() {
-                tauri::async_runtime::spawn(remote::run(shared.clone()));
-            }
+            tauri::async_runtime::spawn(remote::run(shared.clone()));
             if !std::env::args().any(|arg| arg == "--background") {
                 if shared.inner.lock().unwrap().preferences.connected {
                     windows::open_life_async(handle);
@@ -272,16 +259,6 @@ pub fn run() {
             _ => (),
         })
         .on_window_event(|window, event| {
-            if window.label() == "settings"
-                && matches!(
-                    event,
-                    tauri::WindowEvent::Focused(false)
-                        | tauri::WindowEvent::CloseRequested { .. }
-                        | tauri::WindowEvent::Destroyed
-                )
-            {
-                security::lock_vault();
-            }
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
                 let _ = window.hide();

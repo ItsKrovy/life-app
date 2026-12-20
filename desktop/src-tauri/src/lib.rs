@@ -7,12 +7,3 @@ pub mod schedule;
 
 #[cfg(windows)]
 pub mod native;
-
-#[cfg(any(windows, test))]
-mod vault;
-
-#[cfg(any(windows, test))]
-mod device;
-
-#[cfg(any(windows, test))]
-mod shadow;

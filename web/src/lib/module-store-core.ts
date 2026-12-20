@@ -37,7 +37,6 @@ export type StorageSyncStatus =
   | "conflict";
 
 export type StorageInfo = {
-  privateWorkspace?: boolean;
   status: StorageSyncStatus;
   blob: BlobStatus | null;
   lastSyncedAt: string | null;

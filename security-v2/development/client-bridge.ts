@@ -4,7 +4,7 @@ import { assertSyntheticSandbox } from "./isolation.ts";
 
 assertSyntheticSandbox(process.env);
 const [, , mode, ...args] = process.argv;
-if (mode !== "smoke" && mode !== "sms" && mode !== "shadow") throw new Error("Unknown pilot client mode");
+if (mode !== "smoke" && mode !== "sms") throw new Error("Unknown pilot client mode");
 const gateways: Server[] = [];
 try {
   for (const [name, port] of [["issuer", 8790], ["web", 8791]] as const) {
@@ -22,7 +22,7 @@ try {
       server.listen(port, "127.0.0.1", resolve);
     });
   }
-  const program = mode === "sms" ? "development/fixtures.ts" : mode === "shadow" ? "development/shadow-smoke.ts" : "development/smoke.ts";
+  const program = mode === "sms" ? "development/fixtures.ts" : "development/smoke.ts";
   const client = spawn(process.execPath, [program, ...args], { stdio: ["ignore", "inherit", "inherit"] });
   await new Promise<void>((resolve, reject) => {
     client.once("error", reject);

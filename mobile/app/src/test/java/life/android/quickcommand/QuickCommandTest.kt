@@ -63,12 +63,6 @@ class QuickCommandTest {
                 "operationId":"${"a".repeat(32)}","executedAt":"2026-12-03T16:05:00Z"}"""))
             val api = QuickCommandApi(server.deviceClient())
             val account = account(server)
-            if (life.android.BuildConfig.SECURITY_V2_ENCRYPTED_ONLY) {
-                assertTrue(api.submit(account, entry()) is Delivery.Rejected)
-                assertTrue(api.inbox(account, null, null) is ApiRead.Error)
-                assertEquals(0, server.requestCount)
-                return@use
-            }
             val queued = entry()
             assertTrue(api.submit(account, queued) is Delivery.Transient)
             assertEquals(Delivery.Accepted("Expense recorded", "00", "2026-12-03T16:05:00Z"), api.submit(account, queued))
@@ -94,12 +88,6 @@ class QuickCommandTest {
             server.enqueue(reply(200, """{"version":1,"ok":true,"operationId":"different"}"""))
             val api = QuickCommandApi(server.deviceClient())
             val account = account(server)
-            if (life.android.BuildConfig.SECURITY_V2_ENCRYPTED_ONLY) {
-                assertTrue(api.submit(account, entry()) is Delivery.Rejected)
-                assertTrue(api.inbox(account, null, null) is ApiRead.Error)
-                assertEquals(0, server.requestCount)
-                return@use
-            }
             assertEquals(Delivery.Rejected("Reading already exists", "01", null), api.submit(account, entry()))
             assertTrue(api.submit(account, entry()) is Delivery.Transient)
         }
@@ -109,12 +97,6 @@ class QuickCommandTest {
         MockWebServer().use { server ->
             val api = QuickCommandApi(server.deviceClient())
             val account = account(server)
-            if (life.android.BuildConfig.SECURITY_V2_ENCRYPTED_ONLY) {
-                assertTrue(api.submit(account, entry()) is Delivery.Rejected)
-                assertTrue(api.inbox(account, null, null) is ApiRead.Error)
-                assertEquals(0, server.requestCount)
-                return@use
-            }
             val queued = entry()
             for (command in listOf("  10 85", "GRADE-17/20", "fast  start 16", "06 end", "09 Inception", "movie Inception")) {
                 val retired = queued.copy(history = queued.history.copy(command = command))
@@ -165,12 +147,6 @@ class QuickCommandTest {
             server.enqueue(reply(200, """{"version":1,"ok":true}"""))
             val api = QuickCommandApi(server.deviceClient())
             val account = account(server)
-            if (life.android.BuildConfig.SECURITY_V2_ENCRYPTED_ONLY) {
-                assertTrue(api.submit(account, entry()) is Delivery.Rejected)
-                assertTrue(api.inbox(account, null, null) is ApiRead.Error)
-                assertEquals(0, server.requestCount)
-                return@use
-            }
             val inbox = api.inbox(account, "spend", "warning", "prior")
             assertTrue(inbox is ApiRead.Ok<InboxPage>)
             assertEquals(2, (inbox as ApiRead.Ok).value.unreadCount)

@@ -62,11 +62,6 @@ class OnboardingTest {
             server.enqueue(MockResponse().setResponseCode(200))
             val submitter = SmsSubmitter()
             val url = server.url("/").toString().trimEnd('/')
-            if (BuildConfig.SECURITY_V2_ENCRYPTED_ONLY) {
-                assertEquals(CredentialStatus.Unsupported, submitter.checkCredential(url, "test-secret"))
-                assertEquals(0, server.requestCount)
-                return
-            }
             assertEquals(CredentialStatus.Valid, submitter.checkCredential(url, "test-secret"))
             assertEquals(CredentialStatus.Rejected, submitter.checkCredential(url, "rejected"))
             assertEquals(CredentialStatus.Unsupported, submitter.checkCredential(url, "old-server"))

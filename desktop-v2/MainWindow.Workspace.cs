@@ -210,11 +210,6 @@ public partial class MainWindow
 
     private void OpenExpense()
     {
-        if (viewModel.PrivateOpen)
-        {
-            OpenVault(this, new RoutedEventArgs());
-            return;
-        }
         if (viewModel.GetExpenseCapture() is not { } capture) return;
         var editor = new ExpenseCaptureWindow(viewModel, capture) { Owner = this };
         if (editor.ShowDialog() != true || editor.ExpenseId is not { } id) return;

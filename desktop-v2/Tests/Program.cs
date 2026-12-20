@@ -25,7 +25,6 @@ TestLoans();
 TestFasting();
 TestRealtimePayload();
 TestIssuerDevices();
-await VaultFixtures.Run();
 foreach (var path in new[] { "me", "device/resume/start", "device/resume/finish" })
     Check(!new desktop_v2.Windows.AuthorityRejected(path, "authentication_failed").RejectsRenewal,
         $"A rejected {path} must preserve the saved Windows renewal credential.");
@@ -194,11 +193,6 @@ static void TestLoans()
     Check(WorkspaceRoute.Resolve("/loans") == WorkspacePage.Loans
         && loans[0].Remaining == 75.12m && loans[0].ReminderDue(today) && !loans[0].CanDelete,
         "The loan workspace preserves cents, inclusive reminder days, and payments linked to receipts.");
-    Check(LoanTiming.PaymentDetail(loans[0], today) == "Төлөх огноо 2026.12.17 · Сануулах · 2 хоног үлдсэн"
-        && LoanTiming.PaymentDetail(loans[2], today) == "Төлөх огноо 2026.12.16 · 1 хоног үлдсэн"
-        && LoanTiming.PaymentDetail(loans[2], today.AddDays(1)).EndsWith("Өнөөдөр төлөх")
-        && LoanTiming.PaymentDetail(loans[2], today.AddDays(2)).EndsWith("Хугацаа 1 хоног хэтэрсэн"),
-        "Payment choices show the due date and countdown even with reminders disabled.");
     Check(loans[1].Remaining == 0 && !loans[1].ReminderDue(today)
         && !loans[2].ReminderDue(today) && loans[2].ReminderDue(today.AddDays(1))
         && spend.Loans.Overview?.RemainingAfterLoans == -15.01m,
@@ -237,15 +231,8 @@ static void TestRealtimePayload()
     Check(Pusher.DecodeEvent("document-changed", frame.RootElement)?.Document == new DocumentChange("status/data.json", "operation1"),
         "Decode the string payload Pusher uses on the wire.");
     using var release = JsonDocument.Parse("""{"version":"0.1.7","url":"https://example.invalid/update.exe"}""");
-    var announced = Pusher.DecodeEvent("desktop-update-available", release.RootElement);
-    Check(announced == new RealtimeMessage(ReleaseVersion: "0.1.7"),
+    Check(Pusher.DecodeEvent("desktop-update-available", release.RootElement) == new RealtimeMessage(ReleaseVersion: "0.1.7"),
         "A release signal conveys only the version.");
-    var checks = new List<string?>();
-    new RealtimeMessage(UpdatesSubscribed: true).ForwardRelease(checks.Add);
-    announced!.ForwardRelease(checks.Add);
-    new RealtimeMessage(Document: new("vault/shadow.json", "operation2")).ForwardRelease(checks.Add);
-    new RealtimeMessage(State: RealtimeState.Subscribed).ForwardRelease(checks.Add);
-    Check(checks.SequenceEqual([null, "0.1.7"]), "Only the update subscription and release signals check the signed feed.");
 }
 
 static async Task TestIssuerRequests(HttpListener server, string origin, CancellationToken token)
