@@ -11,6 +11,7 @@ export type FinanceChange = Base & (
   | { action: "save-loan"; targetId?: string; expected?: string; loan: LoanFields }
   | { action: "delete-loan"; targetId: string; expected: string }
   | { action: "pay-loan"; targetId: string; expense?: ExpenseReference; payment?: MoneyEntry }
+  | { action: "settle-loan"; targetId: string; expected: string; expectedRemaining: number; expense: ExpenseReference; payment?: never }
   | { action: "deposit-expense"; targetId: string; expense: ExpenseReference }
   | { action: "suggest-loans" }
 );
@@ -22,7 +23,7 @@ const validMoney = (amount: unknown): amount is number => isSavingsAmount(amount
 
 export function parseFinanceChange(raw: unknown): FinanceChange {
   const input = raw as {
-    action?: string; operationId?: string; targetId?: string; expected?: string;
+    action?: string; operationId?: string; targetId?: string; expected?: string; expectedRemaining?: number;
     loan?: LoanFields; expense?: ExpenseReference; payment?: MoneyEntry;
   } | null;
   const invalid = () => new ProtocolError(400, "Дүн, огноо болон сонгосон бүртгэлээ шалгана уу.");
@@ -38,9 +39,13 @@ export function parseFinanceChange(raw: unknown): FinanceChange {
   }
   if (!validId(targetId)) throw invalid();
   if (action === "delete-loan" && validId(expected)) return { action, operationId, targetId, expected };
-  if ((action === "deposit-expense" || action === "pay-loan") && expense && !payment
+  if ((action === "deposit-expense" || action === "pay-loan" || action === "settle-loan") && expense && !payment
     && validId(expense.id) && validMoney(expense.amount) && isSavingsDate(expense.date)) {
     const ref = { id: expense.id, amount: expense.amount, date: expense.date };
+    if (action === "settle-loan") {
+      if (!validId(expected) || !validMoney(input.expectedRemaining)) throw invalid();
+      return { action, operationId, targetId, expected, expectedRemaining: input.expectedRemaining, expense: ref };
+    }
     return { action, operationId, targetId, expense: ref };
   }
   if (action === "pay-loan" && !expense && payment && validMoney(payment.amount) && isSavingsDate(payment.date))
@@ -117,6 +122,7 @@ export function applyLoanChange(data: AppData, change: LoanChange, at: string, t
   const recorded = data.loans.flatMap(loan => (loan.payments ?? []).map(payment => ({ loan, payment })))
     .find(({ payment }) => payment.id === change.operationId || Boolean(change.expense && payment.expenseId === change.expense.id));
   if (recorded) {
+    if (change.action === "settle-loan" && recorded.payment.id !== change.operationId) throw changedExpense();
     const source = change.expense ?? change.payment;
     if (recorded.loan.id === id && recorded.payment.amount === source?.amount && recorded.payment.date === source.date
       && recorded.payment.expenseId === change.expense?.id) return data;
@@ -125,10 +131,17 @@ export function applyLoanChange(data: AppData, change: LoanChange, at: string, t
   if (!existing) throw stale();
   const expense = change.expense ? findAllocationExpense(data, change.expense, "loan") : undefined;
   const payment = change.expense ?? change.payment;
-  if (!payment || payment.date > today || payment.amount > loanRemaining(existing))
+  const settle = change.action === "settle-loan";
+  const remaining = loanRemaining(existing);
+  if (settle && (remaining === 0 || remaining !== change.expectedRemaining ||
+      (existing.updatedAt ?? existing.createdAt) !== change.expected)) throw stale();
+  if (!payment || payment.date > today || (!settle && payment.amount > remaining))
     throw new ProtocolError(409, "Төлөлтийн дүн зээлийн үлдэгдлээс ихгүй, огноо нь өнөөдрөөс хойшгүй байна.");
-  const next = update({ ...existing, payments: [...existing.payments ?? [], {
+  // Preserve historical payments and adjust only the outstanding portion in the same write as the link.
+  const amount = settle ? savingsMoney(loanPaidAmount(existing) + payment.amount) : existing.amount;
+  if (settle && !validMoney(amount)) throw new ProtocolError(400, "Зээлийн нийт дүн зөвшөөрөгдөх хэмжээнээс хэтэрсэн байна.");
+  const next = update({ ...existing, ...(settle && { amount, updatedAt: at }), payments: [...existing.payments ?? [], {
     id: change.operationId, amount: payment.amount, date: payment.date, ...(expense ? { expenseId: expense.id } : {}),
-  }], ...(payment.amount === loanRemaining(existing) ? { paidAt: at } : {}) });
+  }], ...(settle || payment.amount === remaining ? { paidAt: at } : {}) });
   return expense ? replaceAllocationExpense(next, expense, allocateExpense(expense, "loan", change, payment.amount)) : next;
 }

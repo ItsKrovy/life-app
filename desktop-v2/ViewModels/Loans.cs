@@ -6,6 +6,15 @@ internal sealed record LoanRow(Loan Loan, DateOnly Today, string Currency)
 {
     public string Title => string.IsNullOrWhiteSpace(Loan.Note) ? "Зээл" : Loan.Note;
     public string Balance => LifeViewModel.FormatMoney(Loan.Remaining, Currency);
+    public string LinkLabel
+    {
+        get
+        {
+            var created = DateTimeOffset.TryParse(Loan.CreatedAt, out var at)
+                ? $" · Бүртгэсэн {TimeZoneInfo.ConvertTimeBySystemTimeZoneId(at, LifeConnection.TimeZone):yyyy.MM.dd}" : "";
+            return $"Зээл · {Title} · {Balance}\nТөлөх хугацаа {Loan.DueDate:yyyy.MM.dd}{created}";
+        }
+    }
     public string Detail => $"Нийт {LifeViewModel.FormatMoney(Loan.Amount, Currency)} · Хугацаа {Loan.DueDate:yyyy.MM.dd}";
     public string Status => Loan.Remaining == 0 ? "Төлж дууссан" : Loan.DaysUntil(Today) switch
     {
@@ -24,6 +33,7 @@ internal sealed record LoanRow(Loan Loan, DateOnly Today, string Currency)
 
 internal sealed partial class LifeViewModel
 {
+    public bool CanSettleLoan => session?.Current?.Capabilities?.LoanSettlement == 1;
     public bool CanManageLoans => connection is not null && session?.Current?.Capabilities?.FinanceAllocation == 1;
     internal static DateOnly FinanceToday => DateOnly.FromDateTime(
         TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTimeOffset.UtcNow, LifeConnection.TimeZone).Date);

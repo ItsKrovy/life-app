@@ -36,6 +36,7 @@ public partial class SavingsSuggestionsWindow : Window
         }
         catch (LifeApiException error) { future.Status = error.Message; }
         CurrentMode.IsChecked = true;
+        viewModel.PropertyChanged += SnapshotChanged;
     }
 
     protected override void OnClosing(CancelEventArgs e)
@@ -46,10 +47,34 @@ public partial class SavingsSuggestionsWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        viewModel.PropertyChanged -= SnapshotChanged;
         closed = true;
         lifetime.Cancel();
         lifetime.Dispose();
         base.OnClosed(e);
+    }
+
+    private void SnapshotChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(LifeViewModel.SavingsAccounts))
+        {
+            current.Saved = viewModel.CurrentSavingsPlan;
+            UpdateView();
+        }
+    }
+
+    private void CopyNumber(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: AllocationRow { Number: { } number } }) return;
+        try
+        {
+            Clipboard.SetText(number);
+            CopyStatus.Text = "Дансны дугаарыг хууллаа.";
+        }
+        catch (System.Runtime.InteropServices.ExternalException)
+        {
+            CopyStatus.Text = "Хуулж чадсангүй. Дугаарыг сонгоод Ctrl+C дарна уу.";
+        }
     }
 
     private void SwitchMode(object sender, RoutedEventArgs e) => UpdateView();
@@ -155,6 +180,7 @@ public partial class SavingsSuggestionsWindow : Window
 
     private void ShowPlan(SavingsPlan? plan, string heading)
     {
+        CopyStatus.Text = "";
         PlanPanel.Visibility = plan is null ? Visibility.Collapsed : Visibility.Visible;
         if (plan is null) return;
         PlanHeading.Text = heading;
@@ -178,7 +204,7 @@ public partial class SavingsSuggestionsWindow : Window
             if (row.AccountId == SavingsAccount.RetirementId && plan.RetirementImpact is { } impact)
                 reason += $"\nТэтгэврийн хадгаламжийн тооцоолсон үлдэгдэл {LifeViewModel.SavingsMoney(impact.BalanceWithTransfer)} " +
                     $"({LifeViewModel.SavingsMoney(impact.BalanceWithTransfer - impact.BalanceWithoutTransfer)}-өөр нэмэгдэнэ).";
-            return new AllocationRow(name, LifeViewModel.SavingsMoney(row.Amount), reason);
+            return new AllocationRow(name, viewModel.SavingsNumber(row.AccountId), LifeViewModel.SavingsMoney(row.Amount), reason);
         }).ToArray();
     }
 
@@ -194,5 +220,5 @@ public partial class SavingsSuggestionsWindow : Window
     }
 
     private sealed record PlanPreview(SavingsDraft Draft, SavingsPlan Plan, string OperationId);
-    private sealed record AllocationRow(string Name, string Amount, string Reason);
+    private sealed record AllocationRow(string Name, string? Number, string Amount, string Reason);
 }

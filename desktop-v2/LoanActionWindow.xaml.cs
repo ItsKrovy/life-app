@@ -10,11 +10,12 @@ namespace desktop_v2;
 
 public partial class LoanActionWindow : Window
 {
-    private sealed record Destination(string Id, string Label, string Action);
+    private sealed record Destination(string Id, string Label, LoanRow? Loan = null);
 
     private readonly LifeViewModel viewModel;
     private readonly string action;
     private readonly LoanRow? row;
+    private readonly bool canSettle;
     private readonly Transaction? expense;
     private FinanceChange? pending;
     private bool saving;
@@ -25,6 +26,7 @@ public partial class LoanActionWindow : Window
         this.action = action;
         this.row = row;
         this.expense = expense;
+        canSettle = viewModel.CanSettleLoan;
         InitializeComponent();
         var edit = action == "save-loan";
         var pay = action == "pay-loan" && expense is null;
@@ -55,18 +57,16 @@ public partial class LoanActionWindow : Window
             var expenseAmount = expense.Bank?.Amount ?? expense.Amount;
             Summary.Text = $"{expense.Note} · {expenseAmount:N2} · {expense.Date}";
             var destinations = new List<Destination>();
+            if (expense.LoanLinkable)
+                destinations.AddRange(viewModel.Loans.Where(item => item.IsOpen)
+                    .Select(item => new Destination(item.Loan.Id, item.LinkLabel, item)));
             if (expense.SavingsLinkable)
                 destinations.AddRange(viewModel.SavingsAccounts.Where(item => item.CanTransfer)
-                    .Select(item => new Destination(item.Account.Id, $"Хадгаламж · {item.Account.Name}", "deposit-expense")));
-            if (expense.LoanLinkable)
-                destinations.AddRange(viewModel.Loans.Where(item => item.Loan.Remaining >= expenseAmount)
-                    .Select(item => new Destination(item.Loan.Id, $"Зээл · {item.Title} · {item.Balance}", "pay-loan")));
+                    .Select(item => new Destination(item.Account.Id, $"Хадгаламж · {item.Account.Name}")));
             Target.ItemsSource = destinations;
+            Save.IsEnabled = false;
             if (destinations.Count == 0)
-            {
-                Status.Text = "Энэ дүнд тохирох зээл эсвэл хадгаламжийн данс алга.";
-                Save.IsEnabled = false;
-            }
+                Status.Text = "Төлөгдөөгүй зээл эсвэл идэвхтэй хадгаламжийн данс алга.";
         }
         if (edit)
         {
@@ -80,12 +80,56 @@ public partial class LoanActionWindow : Window
         Loaded += (_, _) => { if (edit) LoanName.Focus(); else if (pay) Amount.Focus(); else if (expense is not null) Target.Focus(); };
     }
 
+    private void DestinationChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        Partial.IsChecked = false;
+        UpdateSettlement();
+    }
+
+    private void PaymentModeChanged(object sender, RoutedEventArgs e) => UpdateSettlement();
+
+    private void UpdateSettlement()
+    {
+        if (expense is null) return;
+        Save.IsEnabled = Target.SelectedItem is Destination;
+        Save.Content = "_Холбох";
+        Partial.Visibility = Visibility.Collapsed;
+        Status.Text = Settlement.Text = "";
+        if (Target.SelectedItem is not Destination { Loan: { } selected }) return;
+        var amount = expense.Bank?.Amount ?? expense.Amount;
+        var loan = selected.Loan;
+        if (amount < loan.Remaining && canSettle) Partial.Visibility = Visibility.Visible;
+        if (amount > loan.Remaining && !canSettle)
+        {
+            Save.IsEnabled = false;
+            Settlement.Text = "Зээлийн дүнг гүйлгээнд тааруулахын тулд серверийг шинэчилнэ үү.";
+            return;
+        }
+        if (amount < loan.Remaining && (Partial.IsChecked == true || !canSettle))
+        {
+            Settlement.Text = $"Төлөлтийн дараах үлдэгдэл {LifeViewModel.FormatMoney(loan.Remaining - amount, selected.Currency)}";
+            return;
+        }
+        Save.Content = "Холбож _хаах";
+        var total = loan.Amount - loan.Remaining + amount;
+        Settlement.Text = (total == loan.Amount ? "" :
+            $"Зээлийн нийт дүн {LifeViewModel.FormatMoney(loan.Amount, selected.Currency)} → {LifeViewModel.FormatMoney(total, selected.Currency)}. ")
+            + "Өмнөх төлөлтүүд хэвээр үлдэнэ. Энэ гүйлгээгээр зээлийг бүрэн төлж хаана.";
+    }
+
     private FinanceChange? ReadChange()
     {
         var id = Guid.NewGuid().ToString("N");
         if (expense is { Date: { } date })
-            return Target.SelectedItem is Destination target
-                ? new(target.Action, id, target.Id, Expense: new(expense.Id, expense.Bank?.Amount ?? expense.Amount, date)) : null;
+        {
+            if (Target.SelectedItem is not Destination target) return null;
+            var reference = new ExpenseReference(expense.Id, expense.Bank?.Amount ?? expense.Amount, date);
+            if (target.Loan is not { } selectedLoan)
+                return new("deposit-expense", id, target.Id, Expense: reference);
+            return canSettle && Partial.IsChecked != true
+                ? new("settle-loan", id, target.Id, selectedLoan.Loan.Revision, Expense: reference, ExpectedRemaining: selectedLoan.Loan.Remaining)
+                : new("pay-loan", id, target.Id, Expense: reference);
+        }
         if (action is "suggest-loans" or "delete-loan") return new(action, id, row?.Loan.Id, row?.Loan.Revision);
         if (!decimal.TryParse(Amount.Text, NumberStyles.Number, CultureInfo.CurrentCulture, out var amount)
             || amount is <= 0 or > 1_000_000_000_000m || Math.Round(amount, 2) != amount || ValueDate.SelectedDate is not { } selected)
@@ -118,7 +162,7 @@ public partial class LoanActionWindow : Window
             return;
         }
         saving = true;
-        Save.IsEnabled = Cancel.IsEnabled = Fields.IsEnabled = false;
+        Save.IsEnabled = Cancel.IsEnabled = Fields.IsEnabled = Partial.IsEnabled = false;
         Status.Text = action == "suggest-loans" ? "Зөвлөмж боловсруулж байна…" : "Хадгалж байна…";
         var completed = false;
         try
@@ -146,7 +190,7 @@ public partial class LoanActionWindow : Window
         {
             saving = false;
             Save.IsEnabled = Cancel.IsEnabled = true;
-            Fields.IsEnabled = pending is null || completed;
+            Fields.IsEnabled = Partial.IsEnabled = pending is null || completed;
         }
         if (completed && action != "suggest-loans") DialogResult = true;
     }

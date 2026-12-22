@@ -135,6 +135,11 @@ test("desktop savings writes and reviewed AI plans share the synced planner", as
   assert.equal(planner().balance, 479_999.75);
 
   const snapshot = buildMobileSnapshot({ spend, savings: planner(), now });
+  const workspace = buildMobileSnapshot({ spend, savings: planner(), now, includeAccountNumbers: true });
+  assert.equal(workspace.savings?.goals?.accounts.find(row => row.id === goal.id)?.accountNumber, goal.accountNumber);
+  assert.equal(workspace.savings?.goals?.archivedAccounts[0]?.accountNumber, goal.accountNumber);
+  assert.doesNotMatch(JSON.stringify(snapshot), /private-account-number/);
+  assert.doesNotMatch(JSON.stringify(buildRealtimePayload(workspace)), /private-account-number/);
   assert.equal(snapshot.savings?.goals?.currentPlan?.summary, fresh.draft.recommendation.summary);
   assert.equal(snapshot.savings?.goals?.accounts.find(({ id }) => id === goal.id)?.balance, 112_845.67);
   assert.equal(snapshot.savings?.goals?.archivedAccounts[0]?.id, "older");

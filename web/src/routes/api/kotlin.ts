@@ -20,6 +20,8 @@ import { loadPlannerSettings } from "@/modules/savings/lib/planner-blob";
 import { handleSavingsMobile } from "@/modules/savings/lib/mobile.server";
 import { loadActionLogs } from "@/modules/spend/lib/action-log-blob";
 import { buildMobileSnapshot } from "@/modules/spend/lib/mobile-snapshot";
+import { salaryIncomeRate } from "@/modules/finance/lib/salary";
+import { handleSalaryMobile } from "@/modules/spend/lib/salary-mobile.server";
 import { salaryLogsSnapshot } from "@/modules/spend/lib/salary-log-blob";
 import { realtimePublicConfig } from "@/modules/spend/lib/realtime";
 import { ingestIncomingSms } from "@/modules/spend/lib/incoming-sms";
@@ -69,6 +71,7 @@ async function snapshotResponse(request: Request) {
     return json({ error: "Database not configured" }, 503);
   }
   try {
+    const workspace = new URL(request.url).searchParams.get("workspace") === "1";
     const timeZone = requestTimeZone(request);
     const instant = new Date();
     const now = nowInTimeZone(timeZone, instant);
@@ -80,7 +83,7 @@ async function snapshotResponse(request: Request) {
         loadSubscriptionsData(),
         loadHeaterSchedule(),
         fastingSnapshot(),
-        salaryLogsSnapshot(),
+        salaryLogsSnapshot(workspace),
         loadSteamWishlist().catch((error: unknown) => {
           console.error("Unable to load the Steam wishlist for mobile", error);
           return null;
@@ -99,6 +102,7 @@ async function snapshotResponse(request: Request) {
       savings,
       now,
       generatedAt: instant,
+      includeAccountNumbers: workspace,
       actionLog,
       subscriptions,
     });
@@ -109,7 +113,7 @@ async function snapshotResponse(request: Request) {
     const usedReceipts = usedSavingsReceipts(spend);
     return json({
       ...snapshot,
-      capabilities: { expenseCreate: coordinatedEditing ? 1 : 0, financeAllocation: 1 },
+      capabilities: { expenseCreate: coordinatedEditing ? 1 : 0, financeAllocation: 1, loanSettlement: 1 },
       bills: snapshot.bills && { ...snapshot.bills,
         editing: coordinatedEditing ? billEditing(subscriptions, enableBillPayments) : undefined },
       spend: {
@@ -131,7 +135,9 @@ async function snapshotResponse(request: Request) {
       },
       heater,
       fasting,
-      salaryLogs,
+      salaryLogs: workspace && salaryLogs
+        ? { ...salaryLogs, incomeRate: salaryIncomeRate(subscriptions.fxStatus?.incomeRate) }
+        : salaryLogs,
       electricity: electricity === null ? { startedOn: null, latestReading: null } : electricity,
       steamWishlist: steamWishlist ? {
         items: steamWishlist.items,
@@ -182,6 +188,8 @@ export const Route = createFileRoute("/api/kotlin")({
           return handleBillsMobile(request);
         if (new URL(request.url).searchParams.get("module") === "expense-bill-payment")
           return handleExpenseBillPayment(request);
+        if (new URL(request.url).searchParams.get("module") === "salary-logs")
+          return handleSalaryMobile(request);
         if (new URL(request.url).searchParams.get("module") === "steam-wishlist")
           return handleSteamWishlistMobile(request);
         if (new URL(request.url).searchParams.get("module") === "savings")

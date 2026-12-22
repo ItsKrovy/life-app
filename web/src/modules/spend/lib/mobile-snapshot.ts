@@ -375,6 +375,7 @@ export function buildSavingsSnapshot(
 export type MobileSnapshot = ReturnType<typeof buildMobileSnapshot>;
 
 export function buildMobileSnapshot(input: {
+  includeAccountNumbers?: boolean;
   spend: AppData;
   savings?: PlannerSettings | null;
   now?: Date;
@@ -394,6 +395,7 @@ export function buildMobileSnapshot(input: {
   const savingsAccounts = (goals?.accounts ?? []).map(account => ({
     id: account.id,
     name: account.name,
+    ...(input.includeAccountNumbers && { accountNumber: account.accountNumber }),
     balance: savingsAccountBalance(account, goals?.transactions ?? []),
     targetAmount: account.targetAmount,
     targetDate: account.targetDate,

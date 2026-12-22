@@ -197,10 +197,10 @@ public partial class MainWindow
             .Select(row => new PaletteItem(row.Title, $"{row.Date}  ·  {row.Amount}", [], () =>
             {
                 if (viewModel.Transactions.Contains(row))
-                    new TransactionDetailsWindow(row) { Owner = this }.ShowDialog();
+                    ShowEditor(new TransactionDetailsWindow(row));
             }));
-        var palette = new CommandPaletteWindow(items, FindTransactions) { Owner = this };
-        if (palette.ShowDialog() == true) palette.Chosen?.Invoke();
+        var palette = new CommandPaletteWindow(items, FindTransactions);
+        if (ShowEditor(palette) == true) palette.Chosen?.Invoke();
     }
 
     private void GoToSettingsSection(object sender, RoutedEventArgs e)
@@ -219,8 +219,8 @@ public partial class MainWindow
     private void OpenExpense()
     {
         if (viewModel.GetExpenseCapture() is not { } capture) return;
-        var editor = new ExpenseCaptureWindow(viewModel, capture) { Owner = this };
-        if (editor.ShowDialog() != true || editor.ExpenseId is not { } id) return;
+        var editor = new ExpenseCaptureWindow(viewModel, capture);
+        if (ShowEditor(editor) != true || editor.ExpenseId is not { } id) return;
         ExpenseSavedText.Text = "Зарлага хадгалагдлаа.";
         ExpenseSaved.Visibility = Visibility.Visible;
         OpenSavedExpenseButton.Tag = id;
@@ -249,7 +249,7 @@ public partial class MainWindow
     private void ShowTransactionDetails(object sender, RoutedEventArgs e)
     {
         if (BankRows.SelectedItem is TransactionRow row)
-            new TransactionDetailsWindow(row) { Owner = this }.ShowDialog();
+            ShowEditor(new TransactionDetailsWindow(row));
     }
 
     private void FilterLedger(object sender, RoutedEventArgs e) => RefreshLedgerFilter();

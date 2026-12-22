@@ -1,0 +1,40 @@
+<Window x:Class="desktop_v2.SalaryEditorWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Width="740" Height="590" MinWidth="460" MinHeight="330" FontSize="16"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{DynamicResource CanvasBrush}" Foreground="{DynamicResource TextBrush}"
+        FontFamily="{StaticResource WorkspaceFont}">
+    <DockPanel Margin="24">
+        <StackPanel DockPanel.Dock="Bottom" Margin="0,14,0,0">
+            <TextBlock x:Name="Status" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" Margin="0,0,0,10"/>
+            <WrapPanel HorizontalAlignment="Right">
+                <Button x:Name="Cancel" Content="Болих" IsCancel="True" Style="{StaticResource WorkspaceButton}" Margin="0,0,8,0"/>
+                <Button x:Name="Save" IsEnabled="False" Click="Submit" Style="{StaticResource WorkspacePrimary}"/>
+            </WrapPanel>
+        </StackPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel x:Name="Fields">
+                <TextBlock Text="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}" Style="{StaticResource WorkspaceTitle}"/>
+                <TextBlock x:Name="Help" TextWrapping="Wrap" Margin="0,8,0,12"/>
+                <StackPanel x:Name="Period">
+                    <Label Target="{Binding ElementName=Month}" Content="Цалингийн _сар (yyyy-MM)"/>
+                    <StackPanel Orientation="Horizontal">
+                        <Button Content="‹" Click="ChangeMonth" Tag="-1" AutomationProperties.Name="Өмнөх сар" Style="{StaticResource WorkspaceButton}"/>
+                        <TextBox x:Name="Month" MaxLength="7" Padding="10,6" Width="145" Margin="8,0" TextAlignment="Center"/>
+                        <Button Content="›" Click="ChangeMonth" Tag="1" AutomationProperties.Name="Дараагийн сар" Style="{StaticResource WorkspaceButton}"/>
+                    </StackPanel>
+                </StackPanel>
+                <Label x:Name="AmountLabel" Target="{Binding ElementName=Amount}" Margin="0,10,0,0"/>
+                <TextBox x:Name="Amount" MaxLength="20" FontSize="20" Padding="10,6"/>
+                <Border Style="{StaticResource WorkspaceCard}" Margin="0,18,0,0">
+                    <StackPanel>
+                        <TextBlock Text="Цэвэр цалингийн тооцоо"/>
+                        <TextBlock x:Name="Estimate" Style="{StaticResource WorkspaceSection}" Margin="0,5" AutomationProperties.LiveSetting="Polite"/>
+                        <TextBlock x:Name="Rate" Style="{StaticResource WorkspaceMetadata}"/>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

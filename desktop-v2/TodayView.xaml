@@ -104,7 +104,7 @@
                                         </Style>
                                     </TextBlock.Style>
                                 </TextBlock>
-                                <TextBlock Text="{Binding BalanceObserved}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                                <TextBlock Text="{Binding BalanceObserved}" FontSize="14" TextWrapping="Wrap" Margin="0,6,0,0"/>
                             </StackPanel>
                         </Border>
                     </Border>

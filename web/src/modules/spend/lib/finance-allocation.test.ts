@@ -6,6 +6,7 @@ import { PLANNER_BLOB_PATH, plannerSettingsFromDocument } from "@/modules/saving
 import { createDefaultSubscriptionsData } from "@/modules/subscriptions/lib/types";
 import { createDefaultAppData, type Expense } from "../types";
 import { applyNewBalance } from "./archive";
+import { applyLoanChange, parseFinanceChange, type LoanChange } from "./finance-allocation";
 import { finishFinanceDeposit, handleFinanceAllocation } from "./finance-allocation.server";
 import { loanRemaining, summarizeLoans } from "./loans";
 import { thisMonthTotal } from "./stats";
@@ -151,4 +152,32 @@ test("finance allocation preserves bank amounts and cash across retries, repayme
   assert.equal(plan.usage?.loanPayments, 50.73);
   assert.equal(plan.usage?.used, 161.48);
   assert.equal(remaining(), balance);
+});
+
+test("an expense can settle a different outstanding amount without rewriting earlier payments", () => {
+  const date = "2026-12-12";
+  const at = "2026-12-12T09:00:00Z";
+  for (const amount of [40.17, 95.25, 120.14]) {
+    const data = createDefaultAppData();
+    const first = { id: "first", amount: 4.75, date };
+    data.loans = [{ id: "loan", note: "fixture", amount: 100, createdAt: at, dueDate: date, payments: [first] }];
+    const expense = { id: "debit", amount, date };
+    data.expenses = [{ ...expense, category: "food", note: "", createdAt: at }];
+    const request = { action: "settle-loan", operationId: crypto.randomUUID(), targetId: "loan",
+      expected: at, expectedRemaining: 95.25, expense };
+    const apply = (overrides: object) => applyLoanChange(data, parseFinanceChange({ ...request, ...overrides }) as LoanChange, at, date);
+    assert.throws(() => apply({ expected: "stale" }));
+    assert.throws(() => apply({ expectedRemaining: 100 }));
+    assert.throws(() => apply({ expense: { ...expense, amount: amount + 1 } }));
+    assert.throws(() => apply({ expense: null, payment: { amount, date } }));
+    const next = apply({});
+    assert.equal(next.loans[0].amount, Math.round((amount + first.amount) * 100) / 100);
+    assert.equal(loanRemaining(next.loans[0]), 0);
+    assert.deepEqual(next.loans[0].payments?.[0], first);
+    assert.equal(next.loans[0].payments?.[1].expenseId, expense.id);
+    assert.equal(next.expenses[0].financeAllocation?.targetId, "loan");
+    assert.equal(next.expenses[0].amount, amount);
+    assert.equal(applyLoanChange(next, parseFinanceChange(request) as LoanChange, at, date), next);
+    assert.throws(() => applyLoanChange(next, parseFinanceChange({ ...request, operationId: crypto.randomUUID() }) as LoanChange, at, date));
+  }
 });

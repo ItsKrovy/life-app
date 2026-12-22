@@ -1,10 +1,9 @@
 <Window x:Class="desktop_v2.BillPaymentWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Width="540" Height="510" MinWidth="380" MinHeight="360"
-        MaxHeight="{Binding Source={x:Static SystemParameters.WorkArea}, Path=Height}"
+        Width="820" Height="740" MinWidth="380" MinHeight="360"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
-        FocusManager.FocusedElement="{Binding ElementName=Search}">
+        FocusManager.FocusedElement="{Binding ElementName=Search}" FontSize="16">
     <DockPanel Margin="20">
         <StackPanel DockPanel.Dock="Top">
             <TextBlock x:Name="Subject" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap"/>

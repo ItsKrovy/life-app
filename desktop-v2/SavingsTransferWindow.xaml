@@ -1,24 +1,30 @@
 <Window x:Class="desktop_v2.SavingsTransferWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Width="420" SizeToContent="Height" ResizeMode="NoResize" WindowStartupLocation="CenterOwner"
-        ShowInTaskbar="False" FocusManager.FocusedElement="{Binding ElementName=Amount}">
-    <StackPanel Margin="20">
-        <TextBlock x:Name="Heading" FontSize="21" FontWeight="SemiBold" TextWrapping="Wrap"/>
-        <TextBlock x:Name="BalanceText" Margin="0,5,0,0"/>
-        <TextBlock Text="Банкаар хийсэн гүйлгээгээ бүртгэнэ үү." Margin="0,6,0,14" TextWrapping="Wrap"/>
-        <StackPanel x:Name="Fields">
-            <Label Content="_Дүн (₮)" Target="{Binding ElementName=Amount}" Padding="0,0,0,4"/>
-            <TextBox x:Name="Amount" Padding="6,4" MaxLength="25"/>
-            <Label Content="_Огноо" Target="{Binding ElementName=ValueDate}" Padding="0,10,0,4"/>
-            <DatePicker x:Name="ValueDate"/>
-            <Label Content="_Тэмдэглэл (заавал биш)" Target="{Binding ElementName=Note}" Padding="0,10,0,4"/>
-            <TextBox x:Name="Note" Padding="6,4" MaxLength="240"/>
+        Width="690" Height="570" MinWidth="460" MinHeight="330" WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False" FocusManager.FocusedElement="{Binding ElementName=Amount}" FontSize="16">
+    <DockPanel Margin="20">
+        <StackPanel DockPanel.Dock="Bottom">
+            <TextBlock x:Name="Status" TextWrapping="Wrap" Margin="0,10,0,0" AutomationProperties.LiveSetting="Polite"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+                <Button x:Name="Cancel" Content="Болих" IsCancel="True" Padding="12,5" Margin="0,0,8,0"/>
+                <Button x:Name="Save" Content="_Хадгалах" IsDefault="True" Click="SaveTransfer" Padding="12,5"/>
+            </StackPanel>
         </StackPanel>
-        <TextBlock x:Name="Status" TextWrapping="Wrap" Margin="0,10,0,0" AutomationProperties.LiveSetting="Polite"/>
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
-            <Button x:Name="Cancel" Content="Болих" IsCancel="True" Padding="12,5" Margin="0,0,8,0"/>
-            <Button x:Name="Save" Content="_Хадгалах" IsDefault="True" Click="SaveTransfer" Padding="12,5"/>
-        </StackPanel>
-    </StackPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <TextBlock x:Name="Heading" FontSize="21" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                <TextBlock x:Name="BalanceText" Margin="0,5,0,0"/>
+                <TextBlock Text="Банкаар хийсэн гүйлгээгээ бүртгэнэ үү." Margin="0,6,0,14" TextWrapping="Wrap"/>
+                <StackPanel x:Name="Fields">
+                    <Label Content="_Дүн (₮)" Target="{Binding ElementName=Amount}" Padding="0,0,0,4"/>
+                    <TextBox x:Name="Amount" Padding="6,4" MaxLength="25"/>
+                    <Label Content="_Огноо" Target="{Binding ElementName=ValueDate}" Padding="0,10,0,4"/>
+                    <DatePicker x:Name="ValueDate"/>
+                    <Label Content="_Тэмдэглэл (заавал биш)" Target="{Binding ElementName=Note}" Padding="0,10,0,4"/>
+                    <TextBox x:Name="Note" Padding="6,4" MaxLength="240"/>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
 </Window>

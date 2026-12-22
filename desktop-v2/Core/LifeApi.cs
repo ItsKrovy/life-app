@@ -22,7 +22,7 @@ public sealed class LifeApi : ILifeApi, IDisposable
 
     public async Task<Snapshot> SnapshotAsync(LifeConnection connection, CancellationToken cancellationToken)
     {
-        using var response = await SendAsync(connection, "/api/kotlin", null, cancellationToken);
+        using var response = await SendAsync(connection, "/api/kotlin?workspace=1", null, cancellationToken);
         if (!response.IsSuccessStatusCode)
             throw new LifeApiException($"Life серверээс HTTP {(int)response.StatusCode} алдаа ирлээ.");
         try
@@ -140,6 +140,33 @@ public sealed class LifeApi : ILifeApi, IDisposable
     }
 
     private sealed record FinanceReply(bool Ok, string? OperationId, string? Error, string? Recommendation);
+
+    public async Task<SalaryEstimate> PreviewSalaryAsync(LifeConnection connection, SalaryDraft entry, CancellationToken token)
+    {
+        var reply = await SalaryRequestAsync(connection, new { action = "preview", entry }, token);
+        return reply.Estimate ?? throw new LifeApiException("Цалингийн тооцоо ирсэнгүй.");
+    }
+
+    public async Task SaveSalaryAsync(LifeConnection connection, SalaryChange change, CancellationToken token)
+    {
+        var reply = await SalaryRequestAsync(connection, change, token);
+        if (reply.OperationId != change.OperationId || reply.Id != change.Entry.Id)
+            throw new LifeApiException("Цалин хадгалагдсан эсэхийг баталгаажуулж чадсангүй.");
+    }
+
+    private sealed record SalaryReply(bool Ok, string? OperationId, string? Id, SalaryEstimate? Estimate, string? Error);
+
+    private async Task<SalaryReply> SalaryRequestAsync(LifeConnection connection, object command, CancellationToken token)
+    {
+        using var response = await SendAsync(connection, "/api/kotlin?module=salary-logs", command, token);
+        SalaryReply? reply;
+        try { reply = await response.Content.ReadFromJsonAsync<SalaryReply>(LifeJson.Options, token); }
+        catch (JsonException) { reply = null; }
+        if (!response.IsSuccessStatusCode || reply is not { Ok: true })
+            throw new LifeApiException(reply?.Error ?? "Цалингийн хүсэлтийг баталгаажуулж чадсангүй.",
+                conflict: response.StatusCode == HttpStatusCode.Conflict, rejected: (int)response.StatusCode is >= 400 and < 500);
+        return reply;
+    }
 
     public async Task SaveSteamWishAsync(LifeConnection connection, SteamWishChange change, CancellationToken token)
     {

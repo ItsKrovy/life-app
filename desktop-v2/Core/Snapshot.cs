@@ -30,7 +30,7 @@ public sealed record Expense(string Id, decimal Amount, string? Note, string? Ca
     bool CategoryEditable = false);
 public sealed record ExpenseCategoryChange(string OperationId, string ExpenseId, string ExpectedCategory, string Category, bool BankOnly = false);
 public sealed record ExpenseCreate(string OperationId, decimal Amount, string Note, string Category, DateOnly Date, string Currency);
-public sealed record Capabilities(int ExpenseCreate = 0, int FinanceAllocation = 0);
+public sealed record Capabilities(int ExpenseCreate = 0, int FinanceAllocation = 0, int LoanSettlement = 0);
 public sealed record Category(string Id, string Label);
 public sealed record Spend(
     decimal? TodayTotal, decimal? WeekTotal, decimal? MonthTotal,
@@ -89,8 +89,6 @@ public sealed record ElectricityMeter(DateOnly? StartedOn, DateOnly? LatestReadi
 
 public sealed record ActionLog(ActionLogEntry[]? Entries);
 public sealed record ActionLogEntry(string Id, DateTimeOffset? At, string Title, string? Detail, string? Source);
-public sealed record SalaryLog(SalaryEntry[]? Entries);
-public sealed record SalaryEntry(string Id, string Month, decimal GrossUsd, decimal EstimatedMnt, decimal? ReceivedMnt);
 public sealed record SteamWishlist(SteamWish[]? Items, decimal? UsdToMntRate, bool CanEdit = false);
 public sealed record SteamWish(string Id, string Name, uint? AppId, decimal? RegularPriceUsdCents,
     SteamSale? ManualSale, SteamSale? SteamSale)

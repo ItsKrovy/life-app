@@ -2,11 +2,22 @@ using System.Text.Json;
 
 namespace Life.Core;
 
-public sealed record Savings(decimal? Balance, decimal? DailyInterest, decimal? MonthlyNetInterest, SavingsGoals? Goals);
+public sealed record Savings(decimal? Balance, decimal? DailyInterest, decimal? MonthlyNetInterest, SavingsGoals? Goals,
+    string? AccountNumber = null)
+{
+    public string? NumberFor(string accountId)
+    {
+        var raw = accountId == SavingsAccount.RetirementId ? AccountNumber
+            : Goals?.Accounts?.FirstOrDefault(account => account?.Id == accountId)?.AccountNumber
+              ?? Goals?.ArchivedAccounts?.FirstOrDefault(account => account?.Id == accountId)?.AccountNumber;
+        return string.IsNullOrWhiteSpace(raw) ? null
+            : string.Join(" ", raw.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+    }
+}
 public sealed record SavingsGoals(string? RetirementName, SavingsAccount[]? Accounts, SavingsAccount[]? ArchivedAccounts,
     SavingsPlan? CurrentPlan);
 public sealed record SavingsAccount(string Id, string Name, decimal Balance, decimal? TargetAmount, string? TargetDate,
-    bool Archived = false)
+    bool Archived = false, string? AccountNumber = null)
 {
     public const string RetirementId = "retirement";
     public const string EmergencyFundId = "emergency-fund";

@@ -16,11 +16,28 @@ public partial class MainWindow : Window
         this.viewModel = viewModel;
         InitializeComponent();
         var workArea = SystemParameters.WorkArea;
-        Width = Math.Clamp(workArea.Width, MinWidth, Width);
-        Height = Math.Clamp(workArea.Height, MinHeight, Height);
+        FitToScreen(this, workArea.Width, workArea.Height);
         DataContext = viewModel;
         viewModel.ConnectionChanged += Secret.Clear;
         InitializeWorkspace();
+    }
+
+    private static void FitToScreen(Window window, double width, double height)
+    {
+        window.MinWidth = Math.Min(window.MinWidth, width);
+        window.MinHeight = Math.Min(window.MinHeight, height);
+        window.Width = Math.Min(window.Width, width);
+        window.Height = Math.Min(window.Height, height);
+    }
+
+    private bool? ShowEditor(Window dialog)
+    {
+        dialog.Owner = this;
+        var handle = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+        var area = System.Windows.Forms.Screen.FromHandle(handle).WorkingArea;
+        var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(this);
+        FitToScreen(dialog, area.Width / dpi.DpiScaleX, area.Height / dpi.DpiScaleY);
+        return dialog.ShowDialog();
     }
 
     internal void OpenSettings(bool forSignIn = false)
@@ -97,22 +114,22 @@ public partial class MainWindow : Window
     private void OpenSavingsTransfer(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement { DataContext: SavingsAccountRow { CanTransfer: true } row } button)
-            new SavingsTransferWindow(viewModel, row.Account, Equals(button.Tag, "withdraw")) { Owner = this }.ShowDialog();
+            ShowEditor(new SavingsTransferWindow(viewModel, row.Account, Equals(button.Tag, "withdraw")));
     }
 
     private void OpenSavingsSuggestions(object sender, RoutedEventArgs e) =>
-        new SavingsSuggestionsWindow(viewModel) { Owner = this }.ShowDialog();
+        ShowEditor(new SavingsSuggestionsWindow(viewModel));
 
     private void OpenLoanAction(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement { Tag: string action } element)
-            new LoanActionWindow(viewModel, action, element.DataContext as LoanRow) { Owner = this }.ShowDialog();
+            ShowEditor(new LoanActionWindow(viewModel, action, element.DataContext as LoanRow));
     }
 
     private void AllocateExpense(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement { DataContext: TransactionRow { ShowAllocation: true, AllocatableExpense: { } expense } })
-            new LoanActionWindow(viewModel, "allocate", expense: expense) { Owner = this }.ShowDialog();
+            ShowEditor(new LoanActionWindow(viewModel, "allocate", expense: expense));
     }
 
     private void AddBill(object sender, RoutedEventArgs e) => OpenBill(null);
@@ -126,7 +143,7 @@ public partial class MainWindow : Window
     private void OpenBill(EditableBill? bill)
     {
         if (viewModel.BillEditor is { } editor)
-            new BillEditorWindow(editor, bill, viewModel.SaveBillAsync) { Owner = this }.ShowDialog();
+            ShowEditor(new BillEditorWindow(editor, bill, viewModel.SaveBillAsync));
     }
 
     private void OpenBillActions(object sender, RoutedEventArgs e)
@@ -140,13 +157,22 @@ public partial class MainWindow : Window
     {
         if (sender is FrameworkElement { DataContext: BillRow { CanRecordPayment: true, Editable: { } editable } bill }
             && viewModel.CanStartBillPayment(editable))
-            new BillPaymentWindow(viewModel, bill) { Owner = this }.ShowDialog();
+            ShowEditor(new BillPaymentWindow(viewModel, bill));
     }
 
     private void LinkExpenseToBill(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement { DataContext: TransactionRow { ShowLinkBill: true } expense })
-            new BillPaymentWindow(viewModel, expense) { Owner = this }.ShowDialog();
+            ShowEditor(new BillPaymentWindow(viewModel, expense));
+    }
+
+    private void OpenSalary(object sender, RoutedEventArgs e)
+    {
+        if (!viewModel.CanEditSalary || viewModel.SalaryData is not { } log || sender is not Button button) return;
+        var entry = (button.DataContext as SalaryRow)?.Entry;
+        if (!Equals(button.Tag, "add") && (entry is null || entry.ReceivedMnt is not null ||
+            log.Entries?.Contains(entry) != true)) return;
+        ShowEditor(new SalaryEditorWindow(viewModel, log, entry, Equals(button.Tag, "receive")));
     }
 
     private void OpenSteam(object sender, RoutedEventArgs e)
@@ -164,7 +190,7 @@ public partial class MainWindow : Window
     private void OpenSteamWish(object sender, bool deleting)
     {
         if (sender is FrameworkElement { DataContext: SteamRow row } && viewModel.CanEditSteam)
-            new SteamWishWindow(row.Game, deleting, viewModel.SaveSteamWishAsync) { Owner = this }.ShowDialog();
+            ShowEditor(new SteamWishWindow(row.Game, deleting, viewModel.SaveSteamWishAsync));
     }
 
     private async void Connect(object sender, RoutedEventArgs e)
@@ -176,7 +202,7 @@ public partial class MainWindow : Window
     private void ManageDevices(object sender, RoutedEventArgs e)
     {
         if (viewModel.OpenDeviceManagement() is { } client)
-            new DeviceAccessWindow(client, viewModel.LocalDevice) { Owner = this }.ShowDialog();
+            ShowEditor(new DeviceAccessWindow(client, viewModel.LocalDevice));
     }
 
     private void OpenSecurityPortal(object sender, RoutedEventArgs e) => viewModel.OpenSecurityPortal();

@@ -22,6 +22,7 @@ TestSchedule();
 TestSpendBalance();
 TestBillCycle();
 TestLoans();
+TestSalaryAndSavings();
 TestFasting();
 TestRealtimePayload();
 TestIssuerDevices();
@@ -177,6 +178,28 @@ static void TestBillCycle()
         "Older bill snapshots with an end date alone can still show the expiry.");
 }
 
+static void TestSalaryAndSavings()
+{
+    Check(SalaryDraft.ValidMonth("2026-12") && !SalaryDraft.ValidMonth("2026-13") &&
+        !SalaryDraft.ValidMonth("2026-2") && !SalaryDraft.ValidMonth("0999-05"), "Require a valid salary month.");
+    Check(SalaryDraft.TryAmount("0", out _) && !SalaryDraft.TryAmount("-1", out _) &&
+        SalaryDraft.TryAmount(44.25m.ToString(), out var amount) && amount == 44.25m &&
+        !SalaryDraft.TryAmount(44.251m.ToString(), out _), "Accept salary and receipt amounts with cent precision.");
+    var logs = JsonSerializer.Deserialize<SalaryLog>("""
+        {"entries":[{"id":"fixture","month":"2026-11","grossUsd":50,"estimatedUsd":32.5,"estimatedMnt":null,
+        "receivedMnt":0}],"version":{"generation":"test","revision":2},"canEdit":true}
+        """, LifeJson.Options)!;
+    Check(logs is { CanEdit: true, Version.Revision: 2 } && logs.Entries!.Single() is { EstimatedMnt: null, ReceivedMnt: 0 },
+        "Missing exchange rates must not discard the snapshot or unlock zero receipts.");
+    var savings = JsonSerializer.Deserialize<Savings>("""
+        {"accountNumber":" 001  23 ","goals":{"accounts":[{"id":"emergency-fund","name":"Same","accountNumber":" 004 "},
+         {"id":"other","name":"Same","accountNumber":"  "}],"archivedAccounts":[{"id":"old","accountNumber":"005"}]}}
+        """, LifeJson.Options)!;
+    Check(savings.NumberFor("retirement") == "001 23" && savings.NumberFor("emergency-fund") == "004" &&
+        savings.NumberFor("old") == "005" && savings.NumberFor("other") is null && savings.NumberFor("gone") is null,
+        "Resolve current savings numbers by account ID, retaining leading zeroes and omitting absent values.");
+}
+
 static void TestLoans()
 {
     var spend = JsonSerializer.Deserialize<Spend>("""
@@ -291,7 +314,7 @@ static async Task TestAuthenticatedHttp()
     var connection = LifeConnection.Create(origin, "test");
     var fetch = api.SnapshotAsync(connection, timeout.Token);
     var request = await server.GetContextAsync().WaitAsync(timeout.Token);
-    Check(request.Request.Url?.AbsolutePath == "/api/kotlin" && request.Request.Headers["x-mobile-secret"] == "test"
+    Check(request.Request.Url?.PathAndQuery == "/api/kotlin?workspace=1" && request.Request.Headers["x-mobile-secret"] == "test"
         && request.Request.Headers["x-timezone"] == "Asia/Ulaanbaatar", "Send the native mobile headers to the expected endpoint.");
     request.Response.Redirect(origin + "/never");
     request.Response.Close();
@@ -312,6 +335,28 @@ static async Task TestAuthenticatedHttp()
     var snapshot = await fetch;
     Check(snapshot.CalendarDate == new DateOnly(2026, 10, 12) && snapshot.Spend?.TodayTotal == 12.34m && snapshot.Heater is null,
         "Retain the authoritative date and cents when optional fields are absent.");
+
+    var salary = new SalaryDraft("fixture-entry-123", "2026-10", 100, null, null);
+    var preview = api.PreviewSalaryAsync(connection, salary, timeout.Token);
+    request = await server.GetContextAsync().WaitAsync(timeout.Token);
+    Check(request.Request.Url?.Query == "?module=salary-logs" && request.Request.Headers["x-mobile-secret"] == "test",
+        "Use the authenticated salary endpoint.");
+    await Reply("""{"ok":true,"estimate":{"netUsd":75,"netMnt":null}}""");
+    Check(await preview == new SalaryEstimate(75, null), "Preview without a rate keeps the USD estimate.");
+    var receipt = new SalaryChange("receive", "fixture-salary-op", new("test", 2),
+        salary with { Receipt = new(250.25m, "2026-10-12T00:00:00Z") });
+    var record = api.SaveSalaryAsync(connection, receipt, timeout.Token);
+    request = await server.GetContextAsync().WaitAsync(timeout.Token);
+    Check(await JsonSerializer.DeserializeAsync<SalaryChange>(request.Request.InputStream, LifeJson.Options, timeout.Token) == receipt,
+        "Preserve the salary version, operation ID and locked amount.");
+    await Reply("""{"ok":true,"operationId":"fixture-salary-op","id":"fixture-entry-123"}""");
+    await record;
+    var stale = api.SaveSalaryAsync(connection, receipt, timeout.Token);
+    request = await server.GetContextAsync().WaitAsync(timeout.Token);
+    request.Response.StatusCode = 409;
+    await Reply("""{"error":"changed"}""");
+    try { await stale; throw new InvalidOperationException("A stale salary save was accepted."); }
+    catch (LifeApiException error) { Check(error.Conflict && error.Rejected, "Refresh after a rejected salary save."); }
 
     var suggestion = api.SuggestSavingsAsync(connection, timeout.Token);
     request = await server.GetContextAsync().WaitAsync(timeout.Token);

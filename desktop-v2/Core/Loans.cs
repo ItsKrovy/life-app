@@ -19,4 +19,5 @@ public sealed record LoansSnapshot(Loan[]? All, LoanOverview? Overview = null);
 public sealed record ExpenseReference(string Id, decimal Amount, string Date);
 public sealed record PaymentAmount(decimal Amount, DateOnly Date);
 public sealed record FinanceChange(string Action, string OperationId, string? TargetId = null,
-    string? Expected = null, LoanFields? Loan = null, PaymentAmount? Payment = null, ExpenseReference? Expense = null);
+    string? Expected = null, LoanFields? Loan = null, PaymentAmount? Payment = null, ExpenseReference? Expense = null,
+    decimal? ExpectedRemaining = null);

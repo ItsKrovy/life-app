@@ -21,6 +21,7 @@ import type { IncomingSms } from './sms'
 import { saveCategory } from './categories'
 import { loadSalaryLogs, salaryLogsSnapshot, saveLegacySalaryLogs } from './salary-log-blob'
 import type { SalaryLog } from './salary-logs'
+import { handleSalaryMobile } from './salary-mobile.server'
 
 test('SMS ingestion and the morning snapshot persist atomically through real Postgres, without Pusher', async t => {
   const socket = createServer()
@@ -263,6 +264,16 @@ test('SMS ingestion and the morning snapshot persist atomically through real Pos
       assert.equal(snapshot?.totals.receivedMnt, 2_500_000.25)
       assert.equal(snapshot?.totals.averageMnt, 2_500_000.25)
       assert.equal(snapshot?.totals.pending, 1)
+      const workspace = await salaryLogsSnapshot(true)
+      const change = { action: 'edit', operationId: crypto.randomUUID(), expected: workspace?.version,
+        entry: { ...next, grossUsd: 1080.55 } }
+      const submit = () => handleSalaryMobile(new Request('https://fixture.test/api/kotlin?module=salary-logs',
+        { method: 'POST', body: JSON.stringify(change) }))
+      assert.equal((await submit()).status, 200)
+      assert.equal((await submit()).status, 200)
+      const saved = await loadSalaryLogs()
+      assert.deepEqual(saved.envelope?.data.entries, [locked, change.entry])
+      assert.equal(saved.version?.revision, workspace!.version!.revision + 1)
     })
 
     const nextDebit = (time: string, balance: string) => ({ sender: 'TDB', timestamp: time,

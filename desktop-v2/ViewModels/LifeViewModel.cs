@@ -176,6 +176,7 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
         ? $"Бүртгэсэн огноо · {date}" : "";
     private Savings? CurrentSavings => session?.Current?.Savings;
     public bool HasSavings => CurrentSavings?.Balance is not null;
+    public string? SavingsNumber(string id) => CurrentSavings?.NumberFor(id);
     public SavingsPlan? CurrentSavingsPlan => CurrentSavings?.Goals?.CurrentPlan;
     public string SavingsBalance => SavingsMoney(CurrentSavings is { Balance: { } balance } ? balance +
         AllGoalAccounts.Sum(account => account.Balance) : null);
@@ -295,11 +296,6 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
 
     public TableRow[] Activity => (session?.Current?.ActionLog?.Entries ?? []).Where(row => row is not null)
         .Select(row => new TableRow(row.Title, row.Detail ?? row.Source ?? "", "", row.At is { } at ? TimeZoneDate(at) : "")).ToArray();
-    public TableRow[] Salary => (session?.Current?.SalaryLogs?.Entries ?? []).Where(row => row is not null)
-        .OrderByDescending(row => row.Month)
-        .Select(row => new TableRow($"Нийт {row.GrossUsd:#,##0.00} USD",
-            row.ReceivedMnt is null ? "Тооцоолол" : "Хүлээн авсан",
-            Money(row.ReceivedMnt ?? row.EstimatedMnt), row.Month)).ToArray();
 
     public SteamRow[] SteamGames { get; private set; } = [];
     public bool CanEditSteam => session?.Current?.SteamWishlist?.CanEdit == true;
@@ -365,7 +361,6 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
     public string TransactionEmpty => session?.Current?.Spend is not null ? "Гүйлгээ алга." : EmptyMessage;
     public string SavingsEmpty => HasWorkspaceSnapshot ? "Хадгаламжаа вэбээр тохируулна уу." : EmptyMessage;
     public string ActivityEmpty => HasWorkspaceSnapshot ? "Үйлдэл бүртгэгдээгүй байна." : EmptyMessage;
-    public string SalaryEmpty => HasWorkspaceSnapshot ? "Цалингийн бүртгэл алга." : EmptyMessage;
     public string SteamEmpty => session?.Current switch
     {
         { SteamWishlist: not null } => "Хүсэлтийн жагсаалт хоосон байна.",
@@ -750,7 +745,7 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
                      nameof(ExpenseCaptureStatus), nameof(ExpenseCaptureLabel), nameof(CanOpenExpenseCapture), nameof(LedgerCacheNotice),
                      nameof(BillSections), nameof(BillCycleSummary), nameof(CanAddBill), nameof(Balance), nameof(BalanceTitle), nameof(SavingsBalance), nameof(SavingsDailyInterest),
                      nameof(SavingsMonthlyInterest), nameof(BillsNotice), nameof(ExpenseEmpty), nameof(TransactionEmpty),
-                     nameof(SavingsEmpty), nameof(BillsEmpty), nameof(Activity), nameof(Salary), nameof(CanEditSteam),
+                     nameof(SavingsEmpty), nameof(BillsEmpty), nameof(Activity), nameof(Salary), nameof(SalaryMetrics), nameof(CanEditSalary), nameof(SalaryNotice), nameof(CanEditSteam),
                      nameof(ActivityEmpty), nameof(SalaryEmpty), nameof(SteamEmpty), nameof(CanManageSteamOnWeb) })
             OnChanged(name);
         RefreshCommand.Update();

@@ -3,11 +3,11 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:desktop_v2"
         xmlns:core="clr-namespace:Life.Core;assembly=Life.Core"
-        Title="Life" Icon="Life.ico" Width="1360" Height="860" MinWidth="740" MinHeight="550"
+        Title="Life" Icon="Life.ico" Width="1680" Height="1040" MinWidth="740" MinHeight="550"
         Background="{DynamicResource CanvasBrush}" Foreground="{DynamicResource TextBrush}"
-        FontFamily="{StaticResource WorkspaceFont}" FontSize="14"
+        FontFamily="{StaticResource WorkspaceFont}"
         PreviewKeyDown="WorkspaceKeyDown" SizeChanged="WorkspaceSizeChanged"
-        WindowStartupLocation="CenterScreen">
+        WindowStartupLocation="CenterScreen" FontSize="16">
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="VisibleWhenTrue"/>
         <Style x:Key="PageTitle" TargetType="TextBlock">
@@ -150,7 +150,7 @@
                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,18,0">
-                        <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold"
+                        <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold"
                                    TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}"/>
                         <TextBlock Text="{Binding Context}" Opacity="0.76" Margin="0,4,0,0" TextWrapping="Wrap"/>
                         <TextBlock Text="{Binding LinkedBill}" Opacity="0.76" Margin="0,4,0,0" TextWrapping="Wrap"
@@ -193,11 +193,13 @@
                                 Visibility="{Binding CanRetry, Converter={StaticResource VisibleWhenTrue}}"/>
                         <Button Content="Төлбөртэй холбох" Click="LinkExpenseToBill" Margin="0,4,0,0" Padding="10,4"
                                 Visibility="{Binding ShowLinkBill, Converter={StaticResource VisibleWhenTrue}}"/>
-                        <Button Content="Хадгаламж эсвэл зээлд бүртгэх" Click="AllocateExpense" Margin="0,4,0,0" Padding="10,4"
-                                Visibility="{Binding ShowAllocation, Converter={StaticResource VisibleWhenTrue}}"/>
+                        <Button Click="AllocateExpense" Margin="0,4,0,0" Padding="10,4"
+                                Visibility="{Binding ShowAllocation, Converter={StaticResource VisibleWhenTrue}}">
+                            <TextBlock Text="Хадгаламж эсвэл зээлд бүртгэх" TextWrapping="Wrap" TextAlignment="Center"/>
+                        </Button>
                     </StackPanel>
                     <TextBlock Grid.Column="3" Text="{Binding Amount}" TextAlignment="Right" Margin="8,0,0,0"
-                               TextWrapping="Wrap" VerticalAlignment="Center" FontSize="15" FontWeight="SemiBold"/>
+                               TextWrapping="Wrap" VerticalAlignment="Center" FontSize="16" FontWeight="SemiBold"/>
                 </Grid>
             </Border>
         </DataTemplate>
@@ -237,8 +239,18 @@
                             x:Name="ForwardButton" AutomationProperties.Name="Дараагийн хуудас" ToolTip="Дараагийн хуудас (Alt+→)" Margin="0,0,12,0"/>
                     <Button Content="Шинэчлэх" Command="{Binding RefreshCommand}" Style="{StaticResource WorkspaceButton}"/>
                 </StackPanel>
-                <Button Content="Хайх эсвэл үйлдэл сонгох   ·   Ctrl+K" Click="OpenCommandPalette" Style="{StaticResource WorkspaceButton}"
-                        HorizontalAlignment="Center" VerticalAlignment="Center" Margin="8,0"/>
+                <Button Click="OpenCommandPalette" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="8,0">
+                    <Button.Style>
+                        <Style TargetType="Button" BasedOn="{StaticResource WorkspaceButton}">
+                            <Setter Property="Content" Value="Хайх эсвэл үйлдэл сонгох   ·   Ctrl+K"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Visibility, ElementName=NavMenu}" Value="Visible">
+                                    <Setter Property="Content" Value="Хайх · Ctrl+K"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Button.Style>
+                </Button>
             </DockPanel>
         </Border>
         <Border x:Name="Rail" Grid.Row="1" Grid.ColumnSpan="2" Panel.ZIndex="2" Width="216" HorizontalAlignment="Left"
@@ -610,7 +622,7 @@
                                     <TextBlock Text="{Binding DisplayDate}" HorizontalAlignment="Center" FontWeight="Medium"/>
                                 </Border>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
-                                    <TextBlock Text="{Binding Description}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding Description}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
                                     <TextBlock Text="{Binding Detail}" Opacity="0.76" Margin="0,3,0,0"
                                                TextWrapping="Wrap"/>
                                     <TextBlock Text="{Binding Deadline}" Style="{StaticResource BillOptionalText}"
@@ -620,7 +632,7 @@
                                     <TextBlock Text="{Binding ServicePeriod}" Style="{StaticResource BillOptionalText}"
                                                Opacity="0.76" Margin="0,3,0,0"/>
                                 </StackPanel>
-                                <TextBlock Grid.Column="2" Text="{Binding Amount}" FontSize="15" FontWeight="SemiBold"
+                                <TextBlock Grid.Column="2" Text="{Binding Amount}" FontSize="16" FontWeight="SemiBold"
                                            TextAlignment="Right" VerticalAlignment="Center" MaxWidth="160"
                                            TextTrimming="CharacterEllipsis" ToolTip="{Binding Amount}"/>
                                 <StackPanel Grid.Column="3" Orientation="Horizontal" HorizontalAlignment="Right">
@@ -682,7 +694,7 @@
                                                 </Border>
                                                 <Border DockPanel.Dock="Left" Width="32" Height="32" CornerRadius="9" Margin="0,0,10,0"
                                                         Background="{StaticResource FinanceAccentSurface}" VerticalAlignment="Center">
-                                                    <TextBlock Text="{Binding Icon}" Style="{StaticResource BillIcon}" FontSize="15"/>
+                                                    <TextBlock Text="{Binding Icon}" Style="{StaticResource BillIcon}" FontSize="16"/>
                                                 </Border>
                                                 <StackPanel VerticalAlignment="Center">
                                                     <TextBlock Text="{Binding Title}" FontSize="17" FontWeight="SemiBold"/>
@@ -726,8 +738,63 @@
             <ContentControl x:Name="SalaryPage">
                 <ScrollViewer>
                     <StackPanel Margin="20,14">
-                        <TextBlock Text="Цалин" Style="{StaticResource PageTitle}"/>
-                        <ItemsControl x:Name="SalaryRows" ItemsSource="{Binding Salary}" ItemTemplate="{StaticResource LineItem}"/>
+                        <DockPanel Margin="0,0,0,12">
+                            <Button Content="_Цалин нэмэх" DockPanel.Dock="Right" Click="OpenSalary" Tag="add"
+                                    IsEnabled="{Binding CanEditSalary}" Style="{StaticResource WorkspacePrimary}"/>
+                            <TextBlock Text="Цалин" Style="{StaticResource WorkspaceTitle}"/>
+                        </DockPanel>
+                        <TextBlock Text="{Binding SalaryNotice}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+                        <ItemsControl ItemsSource="{Binding SalaryMetrics}">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource WorkspaceCard}" Margin="0,0,8,8">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Label}" Style="{StaticResource WorkspaceMetadata}"/>
+                                            <TextBlock Text="{Binding Value}" Style="{StaticResource WorkspaceSection}" Margin="0,5,0,0"/>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <ItemsControl x:Name="SalaryRows" ItemsSource="{Binding Salary}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource WorkspaceCard}" Margin="0,8,8,0">
+                                        <StackPanel>
+                                            <DockPanel>
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding Status}" VerticalAlignment="Center"/>
+                                                <TextBlock Text="{Binding Entry.Month}" Style="{StaticResource WorkspaceSection}"/>
+                                            </DockPanel>
+                                            <Grid Margin="0,14,0,0">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="1.5*"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Margin="0,0,12,0">
+                                                    <TextBlock Text="Нийт цалин" Style="{StaticResource WorkspaceMetadata}"/>
+                                                    <TextBlock Text="{Binding Gross}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="1" Margin="0,0,12,0">
+                                                    <TextBlock Text="Цэвэр цалингийн тооцоо" Style="{StaticResource WorkspaceMetadata}"/>
+                                                    <TextBlock Text="{Binding Estimate}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="2">
+                                                    <TextBlock Text="Хүлээн авсан" Style="{StaticResource WorkspaceMetadata}"/>
+                                                    <TextBlock Text="{Binding Received}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                                                    <TextBlock Text="{Binding Difference}" Style="{StaticResource WorkspaceMetadata}"/>
+                                                </StackPanel>
+                                            </Grid>
+                                            <WrapPanel Margin="0,10,0,0" Visibility="{Binding CanChange, Converter={StaticResource VisibleWhenTrue}}">
+                                                <Button Content="Тооцоог засах" Click="OpenSalary" Tag="edit" Style="{StaticResource WorkspaceButton}" Margin="0,0,8,0"/>
+                                                <Button Content="Хүлээн авсан дүнг бүртгэх" Click="OpenSalary" Tag="receive" Style="{StaticResource WorkspacePrimary}"/>
+                                            </WrapPanel>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
                         <TextBlock Text="{Binding SalaryEmpty}">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock" BasedOn="{StaticResource EmptyTable}">
@@ -840,7 +907,7 @@
                                                                 </Style>
                                                             </TextBlock.Style>
                                                         </TextBlock>
-                                                        <TextBlock Text="{Binding RegularPrice.Detail}" Foreground="#B8CCDF" FontSize="12"/>
+                                                        <TextBlock Text="{Binding RegularPrice.Detail}" Foreground="#B8CCDF" FontSize="14"/>
                                                     </StackPanel>
                                                 </Border>
                                                 <Border>
@@ -890,7 +957,7 @@
                                                                 </Style>
                                                             </TextBlock.Style>
                                                         </TextBlock>
-                                                        <TextBlock Text="{Binding CurrentPrice.Detail}" Foreground="#C6DFE9" FontSize="12"/>
+                                                        <TextBlock Text="{Binding CurrentPrice.Detail}" Foreground="#C6DFE9" FontSize="14"/>
                                                     </StackPanel>
                                                 </Border>
                                             </Grid>

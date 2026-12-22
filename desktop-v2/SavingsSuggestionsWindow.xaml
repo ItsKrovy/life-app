@@ -1,9 +1,9 @@
 <Window x:Class="desktop_v2.SavingsSuggestionsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="AI зөвлөмж" Width="660" Height="650" MinWidth="450" MinHeight="405"
+        Title="AI зөвлөмж" Width="1040" Height="910" MinWidth="450" MinHeight="405"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
-        FocusManager.FocusedElement="{Binding ElementName=CurrentMode}">
+        FocusManager.FocusedElement="{Binding ElementName=CurrentMode}" FontSize="16">
     <Window.Resources>
         <SolidColorBrush x:Key="PanelFill" Color="{DynamicResource {x:Static SystemColors.WindowTextColorKey}}" Opacity="0.045"/>
         <SolidColorBrush x:Key="PanelOutline" Color="{DynamicResource {x:Static SystemColors.WindowTextColorKey}}" Opacity="0.16"/>
@@ -40,22 +40,8 @@
         </Style>
     </Window.Resources>
     <DockPanel Margin="22">
-        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,14">
-            <TextBlock Text="AI зөвлөмж" FontSize="27" FontWeight="SemiBold" Margin="0,0,0,14"/>
-            <UniformGrid x:Name="ModeSelector" Columns="2">
-                <RadioButton x:Name="CurrentMode" GroupName="PlanMode" Content="_Одоогийн мөчлөг" Style="{StaticResource PlanMode}"
-                             Checked="SwitchMode" Margin="0,0,5,0"/>
-                <RadioButton x:Name="FutureMode" GroupName="PlanMode" Content="_Ирэх цалин" Style="{StaticResource PlanMode}"
-                             Checked="SwitchMode" Margin="5,0,0,0"/>
-            </UniformGrid>
-            <TextBlock x:Name="ModeHelp" Margin="0,10,0,0" TextWrapping="Wrap"/>
-            <StackPanel x:Name="SalaryField" Visibility="Collapsed" Margin="0,10,0,0">
-                <Label Content="Хүлээгдэж буй цэвэр _цалин (₮)" Target="{Binding ElementName=Salary}" Padding="0,0,0,5"/>
-                <TextBox x:Name="Salary" MaxLength="22" MinHeight="34" Padding="8,5"
-                         HorizontalAlignment="Left" Width="235" TextChanged="SalaryEdited"/>
-            </StackPanel>
-        </StackPanel>
         <StackPanel DockPanel.Dock="Bottom">
+            <TextBlock x:Name="CopyStatus" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
             <TextBlock x:Name="Status" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite"/>
             <WrapPanel HorizontalAlignment="Right" Margin="0,12,0,0">
                 <Button x:Name="Cancel" Content="Хаах" IsCancel="True" Padding="14,7" Margin="0,0,8,0"/>
@@ -64,6 +50,22 @@
             </WrapPanel>
         </StackPanel>
         <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <StackPanel>
+            <StackPanel Margin="0,0,0,14">
+                <TextBlock Text="AI зөвлөмж" FontSize="27" FontWeight="SemiBold" Margin="0,0,0,14"/>
+                <UniformGrid x:Name="ModeSelector" Columns="2">
+                    <RadioButton x:Name="CurrentMode" GroupName="PlanMode" Content="_Одоогийн мөчлөг" Style="{StaticResource PlanMode}"
+                                 Checked="SwitchMode" Margin="0,0,5,0"/>
+                    <RadioButton x:Name="FutureMode" GroupName="PlanMode" Content="_Ирэх цалин" Style="{StaticResource PlanMode}"
+                                 Checked="SwitchMode" Margin="5,0,0,0"/>
+                </UniformGrid>
+                <TextBlock x:Name="ModeHelp" Margin="0,10,0,0" TextWrapping="Wrap"/>
+                <StackPanel x:Name="SalaryField" Visibility="Collapsed" Margin="0,10,0,0">
+                    <Label Content="Хүлээгдэж буй цэвэр _цалин (₮)" Target="{Binding ElementName=Salary}" Padding="0,0,0,5"/>
+                    <TextBox x:Name="Salary" MaxLength="22" MinHeight="34" Padding="8,5"
+                             HorizontalAlignment="Left" Width="235" TextChanged="SalaryEdited"/>
+                </StackPanel>
+            </StackPanel>
             <Border x:Name="PlanPanel" Background="{StaticResource PanelFill}" BorderBrush="{StaticResource PanelOutline}"
                     BorderThickness="1" CornerRadius="12" Padding="16">
               <StackPanel>
@@ -80,6 +82,21 @@
                                         <TextBlock DockPanel.Dock="Right" Text="{Binding Amount}" FontWeight="SemiBold" Margin="12,0,0,0"/>
                                         <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap"/>
                                     </DockPanel>
+                                    <DockPanel Margin="0,6,0,2">
+                                        <DockPanel.Style>
+                                            <Style TargetType="DockPanel">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Number}" Value="{x:Null}">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </DockPanel.Style>
+                                        <Button DockPanel.Dock="Right" Content="Хуулах" Click="CopyNumber" Margin="8,0,0,0"
+                                                Padding="12,4" AutomationProperties.HelpText="{Binding Name}"/>
+                                        <TextBox Text="{Binding Number, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap"
+                                                 Padding="8,4" AutomationProperties.Name="Дансны дугаар"/>
+                                    </DockPanel>
                                     <TextBlock Text="{Binding Reason}" Margin="0,4,0,0" TextWrapping="Wrap"/>
                                 </StackPanel>
                             </Border>
@@ -88,6 +105,7 @@
                 </ItemsControl>
               </StackPanel>
             </Border>
+          </StackPanel>
         </ScrollViewer>
     </DockPanel>
 </Window>

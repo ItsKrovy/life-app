@@ -35,14 +35,16 @@ export async function loadSalaryLogs() {
   };
 }
 
-export async function salaryLogsSnapshot() {
+export async function salaryLogsSnapshot(workspace = false) {
   try {
-    const { envelope } = await loadSalaryLogs();
+    const { envelope, version } = await loadSalaryLogs();
     const entries = envelope?.data.entries ?? [];
     return {
+      ...(workspace && { version, canEdit: true }),
       entries: entries.map((entry) => {
         const { netUsd, netMnt } = estimateSalary(entry.grossUsd, entry.incomeRate);
         return {
+          ...(workspace && { incomeRate: entry.incomeRate }),
           id: entry.id, month: entry.month, grossUsd: entry.grossUsd,
           estimatedUsd: netUsd, estimatedMnt: netMnt, receivedMnt: entry.receipt?.amountMnt ?? null,
         };
