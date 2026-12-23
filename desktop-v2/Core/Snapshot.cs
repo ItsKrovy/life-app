@@ -71,10 +71,12 @@ public sealed record BillDiscount(decimal? Percent = null, DateOnly? StartsOn = 
 public sealed record HourlyBillForecast(string Id, string Name, decimal Amount, string Currency, string NextDue, DateTimeOffset EstimatedAt);
 public sealed record Bills(Bill[]? Items, string[]? UnavailableBillIds, BillEditing? Editing = null,
     HourlyBillForecast[]? HourlyForecasts = null);
-public sealed record BillEditing(string[] Categories, string[] Currencies, EditableBill[] Items);
+public sealed record BillEditing(string[] Categories, string[] Currencies, EditableBill[] Items, EditableBill[]? HourlyItems = null);
 public sealed record EditableBill(string Id, bool Paused, BillFields Fields, string? PaymentDue = null);
+public sealed record HourlyCredit(string Balance, string Threshold, string Rate, string ObservedAt);
 public sealed record BillFields(string Name, decimal Amount, string Currency, string Category, string Frequency,
-    DateOnly NextDue, bool Autopay, bool Essential, string Remarks, string Notes);
+    DateOnly NextDue, bool Autopay, bool Essential, string Remarks, string Notes,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] HourlyCredit? HourlyCredit = null);
 public sealed record BillChange(string OperationId, string? Id, BillFields? Expected, BillFields Bill);
 public sealed record ExpenseBillPayment(string OperationId, string BillId, string DueDate, string ExpenseId, decimal Amount, string Date);
 

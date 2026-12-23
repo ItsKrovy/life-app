@@ -21,6 +21,7 @@ if (args is ["--update-smoke", var feedPath, var markerPath])
 TestSchedule();
 TestSpendBalance();
 TestBillCycle();
+TestHourlyBills();
 TestLoans();
 TestSalaryAndSavings();
 TestFasting();
@@ -168,14 +169,53 @@ static void TestBillCycle()
         "Bill rows label a restored price and allow older snapshots without service dates or discount metadata.");
 
     var deadline = Row("2026-12-20", survival) with { Today = new(2026, 12, 15) };
-    Check(deadline.DisplayDate == "12 сарын 20 -нд" &&
+    Check(deadline.DisplayDate == "2026/12/20" &&
           deadline.Deadline == "Эцсийн хугацаа 5 хоногийн дараа",
-        "Upcoming bills show the local month, day and number of days left.");
+        "Upcoming bills show a compact date and the number of days left.");
+    Check(Row("2027-01-05", survival).DisplayDate == "2027/1/5" &&
+          Row("2026-11-09", survival, paused: true).DisplayDate == "2026/11/9" &&
+          Row("unknown", survival).DisplayDate == "unknown",
+        "Due dates omit leading zeros, including paused bills, and preserve unrecognized text.");
     var legacyDiscount = JsonSerializer.Deserialize<BillDiscount>("""{"endsOn":"2026-12-20"}""", LifeJson.Options);
     Check((deadline with { Schedule = schedule with { Discount = legacyDiscount } }).DiscountNote ==
           "Хямдрал 12 сарын 20 нд дууссан · үндсэн үнэ сэргээгдсэн" &&
           (deadline with { Schedule = schedule with { Discount = new(EndsOn: new(2026, 12, 21)) } }).DiscountNote == "",
         "Older bill snapshots with an end date alone can still show the expiry.");
+}
+
+static void TestHourlyBills()
+{
+    var bills = JsonSerializer.Deserialize<Bills>("""
+        { "hourlyForecasts": [{ "id": "compute", "name": "Compute", "amount": 12.5, "currency": "USD",
+            "nextDue": "2027-01-05", "estimatedAt": "2027-01-04T17:30:00.000Z" }],
+          "editing": { "items": [], "categories": ["Other"], "currencies": ["USD"], "hourlyItems": [
+            { "id": "compute", "paused": false, "fields": {
+              "name": "Compute", "frequency": "hourly", "amount": 12.5, "currency": "USD", "category": "Other",
+              "nextDue": "2027-01-05", "essential": true, "notes": "", "remarks": "", "autopay": false,
+              "hourlyCredit": { "rate": "0.123456789012", "balance": "1.20", "threshold": "1",
+                "observedAt": "2027-01-04T15:30:00.000Z" } } }
+          ] } }
+        """, LifeJson.Options)!;
+    static BillRow[] Rows(Bills snapshot) =>
+        BillRow.HourlyRows(snapshot, new(2027, 1, 4), (_, currency) => currency).ToArray();
+    var row = Rows(bills).Single();
+    Check(row.CanEdit && !row.CanRecordPayment && row.IsNextCycle && row.Amount == "USD" &&
+          row.Date == "2027-01-05" && row.DisplayDate == "2027/1/5" && row.Detail.Contains("01:30"),
+        "A single editable forecast shows Ulaanbaatar time and stays out of recurring payments.");
+    var item = row.Editable!;
+    var fields = item.Fields;
+    var change = new BillChange("fixture-operation", item.Id, fields, fields with { Essential = false });
+    var payload = JsonSerializer.SerializeToElement(change, LifeJson.Options);
+    Check(payload.GetProperty("expected").GetProperty("hourlyCredit").GetProperty("rate").GetString() == "0.123456789012" &&
+          payload.GetProperty("bill").GetProperty("hourlyCredit").GetProperty("observedAt").GetString() == "2027-01-04T15:30:00.000Z",
+        "Editing metadata preserves decimal strings and the exact UTC observation timestamp.");
+    Check(!Rows(bills with { Editing = bills.Editing! with { HourlyItems = null } }).Single().CanEdit &&
+          !Rows(bills with { Editing = null }).Single().CanEdit,
+        "Older and read-only snapshots retain the hourly forecast without editing.");
+    var paused = Rows(bills with { HourlyForecasts = [], Editing = bills.Editing! with {
+        HourlyItems = [item with { Paused = true }] } }).Single();
+    Check(paused.IsPaused && paused.CanEdit && !paused.CanRecordPayment,
+        "Paused hourly bills can be edited without an active forecast.");
 }
 
 static void TestSalaryAndSavings()

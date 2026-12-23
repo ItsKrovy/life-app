@@ -115,7 +115,7 @@ async function snapshotResponse(request: Request) {
       ...snapshot,
       capabilities: { expenseCreate: coordinatedEditing ? 1 : 0, financeAllocation: 1, loanSettlement: 1 },
       bills: snapshot.bills && { ...snapshot.bills,
-        editing: coordinatedEditing ? billEditing(subscriptions, enableBillPayments) : undefined },
+        editing: coordinatedEditing ? billEditing(subscriptions, enableBillPayments, workspace) : undefined },
       spend: {
         ...snapshot.spend,
         expenses: snapshot.spend.expenses.map(expense => ({

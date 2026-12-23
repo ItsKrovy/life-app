@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Globalization;
 using System.IO;
 using System.Net.Http;
+using System.Text.RegularExpressions;
 using System.Windows;
 using Life.Core;
 
@@ -23,6 +24,7 @@ public partial class BillEditorWindow : Window
     private readonly Func<BillChange, Task> save;
     private BillChange? pending;
     private bool saving;
+    private string observedAt = "";
 
     internal BillEditorWindow(BillEditing editor, EditableBill? bill, Func<BillChange, Task> save)
     {
@@ -46,6 +48,37 @@ public partial class BillEditorWindow : Window
         Essential.IsChecked = fields?.Essential ?? false;
         Remarks.Text = fields?.Remarks ?? "";
         Notes.Text = fields?.Notes ?? "";
+        if (fields is { Frequency: "hourly", HourlyCredit: { } credit })
+        {
+            Title = "Hourly төлбөр засах";
+            AmountLabel.Content = "Нөхөх _дүн";
+            ScheduleFields.Visibility = Autopay.Visibility = RemarksLabel.Visibility = Remarks.Visibility = Visibility.Collapsed;
+            HourlyFields.Visibility = Visibility.Visible;
+            Rate.Text = credit.Rate;
+            Threshold.Text = credit.Threshold;
+            Balance.Text = credit.Balance;
+            ShowObservation(credit.ObservedAt);
+            Balance.TextChanged += RefreshObservation;
+        }
+    }
+
+    private void RefreshObservation(object sender, RoutedEventArgs e) =>
+        ShowObservation(DateTime.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture));
+
+    private void ShowObservation(string instant)
+    {
+        observedAt = instant;
+        if (DateTimeOffset.TryParse(instant, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
+        {
+            var time = TimeZoneInfo.ConvertTimeBySystemTimeZoneId(date, LifeConnection.TimeZone);
+            Observed.Text = FormattableString.Invariant($"Үлдэгдэл харсан цаг · {time:yyyy'/'M'/'d HH:mm} (Улаанбаатар)");
+        }
+    }
+
+    private static bool ValidNumber(string text, out decimal value)
+    {
+        return decimal.TryParse(text, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint,
+            CultureInfo.InvariantCulture, out value) && Regex.IsMatch(text, @"^-?(?:[0-9]{1,12}(?:\.[0-9]{1,12})?|\.[0-9]{1,12})$");
     }
 
     protected override void OnClosing(CancelEventArgs e)
@@ -57,6 +90,7 @@ public partial class BillEditorWindow : Window
     private BillChange? ReadChange()
     {
         var expected = original?.Fields;
+        var hourly = expected?.Frequency == "hourly";
         if (!decimal.TryParse(Amount.Text, NumberStyles.Number, CultureInfo.CurrentCulture, out var amount) ||
             amount < 0 || (Math.Round(amount, 2) != amount && amount != expected?.Amount))
         {
@@ -64,17 +98,31 @@ public partial class BillEditorWindow : Window
             Amount.Focus();
             return null;
         }
+        var frequency = hourly ? "hourly" : Frequency.SelectedValue as string;
         if (string.IsNullOrWhiteSpace(BillName.Text) || DueDate.SelectedDate is not { } date ||
             Currency.SelectedItem is not string currency || Category.SelectedValue is not string category ||
-            Frequency.SelectedValue is not string frequency)
+            frequency is null)
         {
-            Status.Text = "Нэр оруулаад төлөх огноо, валют, ангилал, давтамжийг сонгоно уу.";
+            Status.Text = hourly ? "Нэр оруулаад валют, ангиллыг сонгоно уу."
+                : "Нэр оруулаад төлөх огноо, валют, ангилал, давтамжийг сонгоно уу.";
             return null;
         }
 
+        HourlyCredit? credit = null;
+        if (hourly)
+        {
+            static string Number(string text) => text.Trim().Replace(',', '.');
+            credit = new(Number(Balance.Text), Number(Threshold.Text), Number(Rate.Text), observedAt);
+            if (amount <= 0 || !ValidNumber(credit.Rate, out var rate) || rate <= 0 ||
+                !ValidNumber(credit.Threshold, out var threshold) || threshold < 0 || !ValidNumber(credit.Balance, out _))
+            {
+                Status.Text = "Нөхөх дүн, цагийн үнэ тэгээс их, босго тэгээс багагүй байна. Үлдэгдэл, босго, цагийн үнийг бутархайн 12 хүртэл оронтой оруулна уу.";
+                return null;
+            }
+        }
         var fields = new BillFields(BillName.Text.Trim(), amount, currency, category, frequency,
             DateOnly.FromDateTime(date), Autopay.IsChecked == true, Essential.IsChecked == true,
-            Remarks.Text.Trim(), Notes.Text.Trim());
+            Remarks.Text.Trim(), Notes.Text.Trim(), credit);
         return new(Guid.NewGuid().ToString("N"), original?.Id, expected, fields);
     }
 

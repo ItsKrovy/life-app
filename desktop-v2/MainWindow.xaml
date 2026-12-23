@@ -612,7 +612,7 @@
                         <Border Padding="16,10" BorderThickness="0,1,0,0" BorderBrush="{StaticResource FinanceOutline}">
                             <Grid MinHeight="40">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="126"/>
+                                    <ColumnDefinition Width="Auto" MinWidth="126" SharedSizeGroup="BillDate"/>
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto" SharedSizeGroup="BillAmount"/>
                                     <ColumnDefinition Width="Auto" SharedSizeGroup="BillActions"/>

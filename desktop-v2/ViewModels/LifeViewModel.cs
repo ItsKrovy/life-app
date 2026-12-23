@@ -214,9 +214,7 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
             var snapshot = session?.Current?.Bills;
             var upcoming = (snapshot?.Items ?? []).Where(row => row is not null);
             var cycleEnd = BillCycleEnd;
-            var hourly = (snapshot?.HourlyForecasts ?? []).Where(row => row is not null).Select(row =>
-                new BillRow(row.Name, $"Hourly · Дараагийн төлбөрийн хугацаа · {TimeZoneDate(row.EstimatedAt)}",
-                    FormatMoney(row.Amount, row.Currency), row.NextDue, cycleEnd));
+            var hourly = BillRow.HourlyRows(snapshot, cycleEnd, FormatMoney);
             if (BillEditor is not { } editor)
                 return upcoming.Select(row => new BillRow(row.Name, BillFrequency(row.Frequency), Money(row.Amount), row.NextDue, cycleEnd, Schedule: row, Today: billDate))
                     .Concat(hourly).OrderBy(row => row.Date, StringComparer.Ordinal)

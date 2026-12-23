@@ -9,8 +9,9 @@ internal sealed record BillRow(string Description, string Detail, string Amount,
     public bool IsPaused => Editable?.Paused == true;
     public bool IsNextCycle => !IsPaused && DueDate > CycleEnd;
     public bool CanEdit => Editable is not null;
-    public bool CanRecordPayment => !IsNextCycle && DueDate is not null && Editable is { Paused: false, PaymentDue: not null };
-    public string DisplayDate => DaysUntilDue > 0 && DueDate is { } date ? $"{date.Month} сарын {date.Day} -нд" : Date;
+    public bool CanRecordPayment => !IsNextCycle && DueDate is not null &&
+        Editable is { Paused: false, PaymentDue: not null, Fields.Frequency: not "hourly" };
+    public string DisplayDate => DueDate?.ToString("yyyy'/'M'/'d", CultureInfo.InvariantCulture) ?? Date;
     public string Deadline => DaysUntilDue > 0 ? $"Эцсийн хугацаа {DaysUntilDue} хоногийн дараа" : "";
 
     public string ServicePeriod => Schedule is { PeriodStart: { } start, PeriodEnd: { } end }
@@ -39,4 +40,25 @@ internal sealed record BillRow(string Description, string Detail, string Amount,
 
     internal static DateOnly? ParseDueDate(string? date) => DateOnly.TryParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture,
         DateTimeStyles.None, out var due) ? due : null;
+
+    internal static IEnumerable<BillRow> HourlyRows(Bills? bills, DateOnly? cycleEnd, Func<decimal?, string, string> money)
+    {
+        var editable = (bills?.Editing?.HourlyItems ?? [])
+            .Where(item => item?.Fields is { Frequency: "hourly", HourlyCredit: not null });
+        var active = editable.Where(item => !item.Paused).ToLookup(item => item.Id);
+        foreach (var forecast in bills?.HourlyForecasts ?? [])
+        {
+            if (forecast is null) continue;
+            var time = TimeZoneInfo.ConvertTimeBySystemTimeZoneId(forecast.EstimatedAt, LifeConnection.TimeZone);
+            yield return new(forecast.Name, FormattableString.Invariant($"Hourly · Дараагийн төлбөрийн хугацаа · {time:HH:mm}"),
+                money(forecast.Amount, forecast.Currency), forecast.NextDue, cycleEnd, active[forecast.Id].FirstOrDefault());
+        }
+        // Paused bills have no active forecast.
+        foreach (var item in editable.Where(item => item.Paused))
+        {
+            var fields = item.Fields;
+            yield return new(fields.Name, "Hourly", money(fields.Amount, fields.Currency),
+                fields.NextDue.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), cycleEnd, item);
+        }
+    }
 }

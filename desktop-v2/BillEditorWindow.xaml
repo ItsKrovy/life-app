@@ -23,7 +23,7 @@
                         <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
                     <StackPanel>
-                        <Label Content="_Дүн" Target="{Binding ElementName=Amount}"/>
+                        <Label x:Name="AmountLabel" Content="_Дүн" Target="{Binding ElementName=Amount}"/>
                         <TextBox x:Name="Amount" MaxLength="29" Padding="6,4"/>
                     </StackPanel>
                     <StackPanel Grid.Column="2">
@@ -31,7 +31,7 @@
                         <ComboBox x:Name="Currency" Padding="5,4"/>
                     </StackPanel>
                 </Grid>
-                <Grid Margin="0,8,0,0">
+                <Grid x:Name="ScheduleFields" Margin="0,8,0,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="12"/>
@@ -49,13 +49,38 @@
                         </ComboBox>
                     </StackPanel>
                 </Grid>
+                <StackPanel x:Name="HourlyFields" Visibility="Collapsed" Margin="0,8,0,0">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="12"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <Label Content="_Цагийн үнэ" Target="{Binding ElementName=Rate}"/>
+                            <TextBox x:Name="Rate" Padding="6,4" MaxLength="26"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <Label Content="Үлдэгдлийн _босго" Target="{Binding ElementName=Threshold}"/>
+                            <TextBox x:Name="Threshold" Padding="6,4" MaxLength="26"/>
+                        </StackPanel>
+                    </Grid>
+                    <Label Content="Үйлчилгээний одоогийн _үлдэгдэл" Target="{Binding ElementName=Balance}" Margin="0,8,0,0"/>
+                    <TextBox x:Name="Balance" Padding="6,4" MaxLength="26"/>
+                    <WrapPanel Margin="0,8,0,0">
+                        <TextBlock x:Name="Observed" VerticalAlignment="Center" Margin="0,4,12,4"/>
+                        <Button Content="Одоогийн цагаар шинэчлэх" Click="RefreshObservation" Padding="10,4"/>
+                    </WrapPanel>
+                    <TextBlock Text="Хадгалахад дараагийн төлбөрийн хугацааг дахин тооцно." Margin="0,8,0,0"
+                               TextWrapping="Wrap" Opacity="0.76"/>
+                </StackPanel>
                 <Label Content="_Ангилал" Target="{Binding ElementName=Category}" Margin="0,8,0,0"/>
                 <ComboBox x:Name="Category" DisplayMemberPath="Value" SelectedValuePath="Key"/>
                 <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
                     <CheckBox x:Name="Autopay" Content="Автомат төлөлт" Margin="0,0,16,0"/>
                     <CheckBox x:Name="Essential" Content="Зайлшгүй төлбөр"/>
                 </StackPanel>
-                <Label Content="Банкны SMS-ийн _гүйлгээний утга (заавал биш)" Target="{Binding ElementName=Remarks}" Margin="0,8,0,0"/>
+                <Label x:Name="RemarksLabel" Content="Банкны SMS-ийн _гүйлгээний утга (заавал биш)" Target="{Binding ElementName=Remarks}" Margin="0,8,0,0"/>
                 <TextBox x:Name="Remarks" MaxLength="1000" Padding="6,4"/>
                 <Label Content="_Санамж бичиг (заавал биш)" Target="{Binding ElementName=Notes}" Margin="0,8,0,0"/>
                 <TextBox x:Name="Notes" MaxLength="1000" MinHeight="60" MaxHeight="100" Padding="6,4"
