@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { matches, type Commit, type Snapshot } from "@/lib/storage-protocol";
-import { salaryIncomeRate } from "@/modules/finance/lib/salary";
+import { salaryIncomeRate } from "@/modules/finance/lib/salary-income-rate";
 import { salaryLogsSnapshot } from "./salary-log-blob";
 import { handleSalaryMobile } from "./salary-mobile.server";
 import { SALARY_LOGS_PATH } from "./salary-logs";
@@ -30,6 +30,8 @@ test("salary previews, conditional edits, immutable receipts and replay share th
     { method: "POST", body: JSON.stringify(data) }));
   const exchange = { baseCurrency: "USD", quoteCurrency: "MNT", provider: "tdb", rateDate: "2026-11-15",
     rate: "3500", rateType: "non_cash_buy", fetchedAt: "2026-11-15T00:00:00Z" } as const;
+  assert.deepEqual(salaryIncomeRate(exchange), { rate: 3500, date: "2026-11-15" });
+  assert.equal(salaryIncomeRate(undefined), null);
   assert.equal(salaryIncomeRate({ ...exchange, rateType: "non_cash_sell" }), null);
   const entry = { id: crypto.randomUUID(), month: "2026-11", grossUsd: 100, incomeRate: salaryIncomeRate(exchange), receipt: null };
   const add = { action: "add", operationId: crypto.randomUUID(), expected: null, entry };

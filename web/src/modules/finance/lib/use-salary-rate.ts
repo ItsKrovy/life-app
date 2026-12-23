@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import { fxStatus } from "@/lib/fx/calculations";
 import { subscriptionsStore } from "@/modules/subscriptions/lib/store";
 import { useEstimates } from "@/modules/subscriptions/lib/use-estimates";
-import { salaryIncomeRate } from "./salary";
+import { salaryIncomeRate } from "./salary-income-rate";
 
 export function useSalaryRate() {
   const subscriptions = useSyncExternalStore(

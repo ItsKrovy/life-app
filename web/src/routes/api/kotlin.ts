@@ -20,7 +20,7 @@ import { loadPlannerSettings } from "@/modules/savings/lib/planner-blob";
 import { handleSavingsMobile } from "@/modules/savings/lib/mobile.server";
 import { loadActionLogs } from "@/modules/spend/lib/action-log-blob";
 import { buildMobileSnapshot } from "@/modules/spend/lib/mobile-snapshot";
-import { salaryIncomeRate } from "@/modules/finance/lib/salary";
+import { salaryIncomeRate } from "@/modules/finance/lib/salary-income-rate";
 import { handleSalaryMobile } from "@/modules/spend/lib/salary-mobile.server";
 import { salaryLogsSnapshot } from "@/modules/spend/lib/salary-log-blob";
 import { realtimePublicConfig } from "@/modules/spend/lib/realtime";

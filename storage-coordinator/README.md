@@ -30,16 +30,17 @@ npm run build
 
 Тестийн орчны binding, URL болон namespace нь production орчноос тусгаарлагдсан байна. Durable Object-ийн ажиллагааг шалгах тестүүдэд хадгалалтын үйлчилгээ үзүүлэгчдийг mock-оор орлуулна.
 
-## Автомат deployment
+## Автомат байршуулалт
 
 `Deploy storage coordinator` GitHub Actions workflow нь `master` салбар руу дараах файл, хавтасны өөрчлөлтийг push хийхэд автоматаар ажиллана.
 
 - `storage-coordinator/**`
 - Хадгалалтын нэгдсэн протокол: `web/src/lib/storage-protocol.ts`
 - Мацаг барих бүртгэлийн нэгдсэн validator: `web/src/modules/fasting/lib/types.ts`
-- Deployment workflow-ийн файл.
+- Цалингийн бүртгэлийн шалгалт (`web/src/modules/spend/lib/salary-logs.ts`) болон цалингийн тооцоо (`web/src/modules/finance/lib/salary.ts`).
+- `.github/workflows/storage-coordinator-deploy.yml`
 
-Workflow нь Node.js 24 ашиглан lockfile-д заасан dependency-үүдийг суулгаж, TypeScript-ийн төрлийн шалгалт, тест болон deployment-ийн dry run-ийг ажиллуулна.
+Workflow нь Node.js 24 орчинд зөвхөн `storage-coordinator/package-lock.json`-д заасан багцуудыг суулгаж, TypeScript-ийн төрлийн шалгалт, тест болон байршуулалтын туршилтыг (dry run) ажиллуулна. Иймээс вебтэй хамт ашигладаг файлуудын `import` замыг тухайн файлтай харьцуулж заана. Энэ нь `import type`-д ч хамаарна. Цалингийн тооцоонд вебийн `@/` товчлол болон FX модулийг ашигладаггүй.
 
 Шалгалтууд амжилттай дууссаны дараа репозиторид хадгалсан Wrangler тохиргоог ашиглан `life-storage-coordinator` Worker-ийг байршуулна. Deployment бүр дарааллаар, нэг нэгээрээ гүйцэтгэгдэнэ.
 

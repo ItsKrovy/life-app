@@ -1,14 +1,3 @@
-import type { ExchangeRate } from "@/lib/fx/types";
-
-export function salaryIncomeRate(exchangeRate?: ExchangeRate | null): SalaryRate | null {
-  const rate = Number(exchangeRate?.rate);
-  return exchangeRate?.rateType === "non_cash_buy" &&
-    exchangeRate.baseCurrency === "USD" && exchangeRate.quoteCurrency === "MNT" &&
-    Number.isFinite(rate) && rate > 0
-    ? { rate, date: exchangeRate.rateDate }
-    : null;
-}
-
 export type SalaryRate = { rate: number; date: string };
 
 export function estimateSalary(grossUsd: number, incomeRate: SalaryRate | null) {
