@@ -28,7 +28,8 @@ export const Route = createRootRoute({
         content: "One place for daily spending, compound savings.",
       },
       { name: "application-name", content: APP_NAME },
-      { name: "theme-color", content: "#101521" },
+      { name: "theme-color", content: "#0e100e", media: "(prefers-color-scheme: dark)" },
+      { name: "theme-color", content: "#f2f1ec", media: "(prefers-color-scheme: light)" },
       { name: "mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       {

@@ -1,7 +1,8 @@
 import { useState, useTransition } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import lifeMark from "@/assets/life.svg";
-import { Loader2, LockKeyhole } from "lucide-react";
+import steppe from "@/assets/steppe.jpg";
+import { Loader2 } from "lucide-react";
 import { APP_NAME } from "@/lib/brand";
 import { login } from "@/lib/auth.functions";
 import { rememberAuthStatus } from "@/lib/offline";
@@ -9,7 +10,7 @@ import { safeInternalPath } from "@/lib/safe-path";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import "./login.css";
 
 export function LoginForm({ from }: { from?: string }) {
   const navigate = useNavigate();
@@ -45,21 +46,30 @@ export function LoginForm({ from }: { from?: string }) {
   };
 
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center gap-6 bg-background px-5 py-12">
-      <div className="flex items-center gap-2 text-3xl font-extrabold tracking-tight"><img src={lifeMark} alt="" width={38} height={38} />Life</div>
-      <Card className="relative w-full max-w-sm [--card-spacing:--spacing(6)]">
-        <CardHeader className="justify-items-center gap-3 text-center">
-          <div className="mb-1 flex size-10 items-center justify-center rounded-lg border bg-muted">
-            <LockKeyhole className="size-4" />
-          </div>
-          <CardTitle className="text-lg text-foreground">{APP_NAME}</CardTitle>
-          <p className="text-xs text-muted-foreground">
-            Үргэлжлүүлэхийн тулд нууц үгээ оруулна уу
-          </p>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={onSubmit} className="space-y-4">
-            <div className="space-y-2">
+    <div className="login-page">
+      <aside className="login-visual">
+        <div className="login-visual-brand">
+          <span className="login-mark">
+            <img src={lifeMark} alt="" width={38} height={38} />
+          </span>
+          Life
+        </div>
+        <div className="login-visual-copy">
+          <p className="login-visual-eyebrow">Өдөр · Санхүү · Зорилго</p>
+          <p className="login-visual-line">Өдөр тутмын амьдралаа нэг дороос төлөвлө.</p>
+        </div>
+        <div className="login-visual-meta">
+          <span>Life 3.0</span>
+          <span>Хувийн орон зай</span>
+        </div>
+      </aside>
+      <main className="login-panel">
+        <div className="login-panel-inner">
+          <p className="login-eyebrow">{APP_NAME}</p>
+          <h1>Тавтай морил</h1>
+          <p className="login-lede">Үргэлжлүүлэхийн тулд нууц үгээ оруулна уу.</p>
+          <form onSubmit={onSubmit} className="login-form">
+            <div className="login-field">
               <Label htmlFor="password">Нууц үг</Label>
               <Input
                 id="password"
@@ -75,11 +85,11 @@ export function LoginForm({ from }: { from?: string }) {
               />
             </div>
             {error && (
-              <p id="login-error" role="alert" className="rounded-lg border border-[var(--danger)] bg-[var(--card-elevated)] px-3 py-2 text-xs text-[var(--danger)]">
+              <p id="login-error" role="alert" className="login-error">
                 {error}
               </p>
             )}
-            <Button type="submit" size="lg" className="w-full" disabled={pending || !password}>
+            <Button type="submit" size="lg" className="login-submit w-full" disabled={pending || !password}>
               {pending ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -90,9 +100,9 @@ export function LoginForm({ from }: { from?: string }) {
               )}
             </Button>
           </form>
-        </CardContent>
-      </Card>
-      <p className="text-xs text-muted-foreground">Өдөр тутмын амьдралаа төлөвлө.</p>
+          <p className="login-note">Зөвхөн танд зориулсан хувийн орчин</p>
+        </div>
+      </main>
     </div>
   );
 }

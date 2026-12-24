@@ -3378,9 +3378,11 @@ html.light .spend-module {
   gap: 19px;
 }
 .v2-balance-hero {
-  --balance-hero-foreground: var(--primary-foreground);
+  --balance-hero-foreground: #f7f8f4;
   color: var(--balance-hero-foreground);
-  background: linear-gradient(90deg, #0e2297c4, #10268e55), url(../../assets/steppe.jpg) 72% center/cover #102ba5;
+  background:
+    linear-gradient(96deg, #0c0f0bf2 0%, #0c0f0bd9 34%, #0c0f0b5c 68%, #0c0f0b99 100%),
+    url(../../assets/steppe.jpg) 72% center/cover #121611;
   border-radius: var(--radius-xl);
   padding: 27px 29px 20px;
   position: relative;

@@ -2,7 +2,7 @@ import { Link, useNavigate, useRouter, useRouterState } from "@tanstack/react-ro
 import { useEffect, useState, useSyncExternalStore, useTransition } from "react";
 import { format } from "date-fns";
 import { mn } from "date-fns/locale";
-import { Home, LogOut, Moon, Sun, LayoutGrid, Wallet, NotebookPen, Plus } from "lucide-react";
+import { ArrowLeft, Home, LogOut, Moon, Sun, LayoutGrid, Wallet, NotebookPen, Plus } from "lucide-react";
 import { BellIcon, SidebarSimpleIcon } from "@phosphor-icons/react";
 import { version } from "../../../package.json";
 import lifeMark from "@/assets/life.svg";
@@ -103,7 +103,9 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
       <aside className="v2-sidebar">
         <div className="space-brand-row">
           <Link to="/" className="v2-brand" aria-label="Life-ийн нүүр">
-            <img src={lifeMark} width={38} height={38} alt="" />
+            <span className="brand-mark">
+              <img src={lifeMark} width={36} height={36} alt="" />
+            </span>
             <span className="space-brand-name">Life</span>
           </Link>
           <Button
@@ -125,8 +127,8 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
             {home ? (
               <h1>Өдрийн тойм</h1>
             ) : (
-              <Link className="workspace-return" to="/">
-                <img src={lifeMark} width={25} height={25} alt="" /> Life
+              <Link className="workspace-return" to="/" aria-label="Life — Нүүр хуудас руу буцах">
+                <ArrowLeft size={16} /> Life
               </Link>
             )}
             <WorkspaceDate />

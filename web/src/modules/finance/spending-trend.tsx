@@ -27,8 +27,8 @@ export default function Trend({
         <AreaChart data={series} margin={{ top: 12, right: 20, left: 0, bottom: 0 }}>
           <defs>
             <linearGradient id="daily-spend-area" x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0%" stopColor="#527BFF" stopOpacity={0.27} />
-              <stop offset="100%" stopColor="#527BFF" stopOpacity={0.012} />
+              <stop offset="0%" stopColor="var(--blue)" stopOpacity={0.26} />
+              <stop offset="100%" stopColor="var(--blue)" stopOpacity={0.015} />
             </linearGradient>
           </defs>
           <CartesianGrid stroke="var(--grid)" strokeDasharray="4 4" vertical={false} />
