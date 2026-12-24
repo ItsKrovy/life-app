@@ -50,7 +50,7 @@ async function register() {
   for (const value of [password, secretKey, encodeBase64Url(keys.authentication), encodeBase64Url(keys.unlock), encodeBase64Url(vaultKey)]) {
     assert.ok(!protocol.includes(value));
   }
-  return { account, secretKey, salt, keys, vaultKey, advance: (ms: number) => { instant += ms; } };
+  return { account, secretKey, salt, keys, vaultKey, now: () => instant, advance: (ms: number) => { instant += ms; } };
 }
 
 async function establish(account: FictionalAccount, authentication: Uint8Array, platform: "web" | "android" | "windows" = "web", googleGrant?: string) {
@@ -117,7 +117,7 @@ test("ciphertext-only fictional document with scoped access, renewal, revocation
 });
 
 test("Google verification checks signed claims and each of three independently enrolled subjects", async () => {
-  const { account, keys, advance } = await register();
+  const { account, keys, now, advance } = await register();
   const web = await establish(account, keys.authentication);
   await assert.rejects(establish(account, keys.authentication, "android"), /Authentication failed/u);
   assert.throws(() => account.beginOwnerEnrollment("anonymous"), /Invalid session/u);
@@ -145,7 +145,7 @@ test("Google verification checks signed claims and each of three independently e
   })), /Unauthorized Google identity/u);
   for (const overrides of [
     { aud: "other-client" }, { iss: "https://other.invalid" }, { nonce: "wrong" },
-    { exp: Math.floor(Date.now() / 1000) - 1 }, { sub: "" },
+    { exp: Math.floor(now() / 1000) - 1 }, { sub: "" },
   ]) {
     const nonce = account.beginGoogleVerification();
     await assert.rejects(account.verifyOwner(nonce, googleJwt(ownerIds[0], nonce, overrides)));

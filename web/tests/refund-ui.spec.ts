@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { expect, test } from '@playwright/test'
-import { fromJSON, toCrossJSON } from 'seroval'
+import { fromJSON } from 'seroval'
+import { serverResult } from './fixtures/server-result'
 import { createDefaultAppData, type AppData } from '../src/modules/spend/types'
 import { addExpense } from '../src/modules/spend/lib/apply-expense'
 import { recordExpenseRefund } from '../src/modules/spend/lib/refund-expense'
@@ -42,7 +43,7 @@ test('refund asks for actual cash, supports edit and undo, and refreshes remotel
     } else { await route.continue(); return }
     await route.fulfill({
       status: 200, headers: { 'content-type': 'application/json', 'x-tss-serialized': 'true' },
-      body: JSON.stringify(toCrossJSON({ result, error: undefined, context: {} })),
+      body: serverResult(result),
     })
   })
   const errors: string[] = []

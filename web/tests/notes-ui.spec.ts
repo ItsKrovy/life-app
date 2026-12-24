@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { test, expect } from "@playwright/test";
-import { fromJSON, toCrossJSON } from "seroval";
+import { fromJSON } from "seroval";
+import { serverResult } from "./fixtures/server-result";
 import type { NotesData } from "../src/modules/notes/lib/types";
 
 test("notes support text, priced checklists, edits, reloads, remote refresh and deletion on mobile", async ({
@@ -74,9 +75,7 @@ test("notes support text, priced checklists, edits, reloads, remote refresh and 
         "content-type": "application/json",
         "x-tss-serialized": "true",
       },
-      body: JSON.stringify(
-        toCrossJSON({ result, error: undefined, context: {} }),
-      ),
+      body: serverResult(result),
     });
   });
   await page.goto("/notes");

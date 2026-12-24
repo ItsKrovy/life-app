@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { fromJSON, toCrossJSON } from "seroval";
+import { fromJSON } from "seroval";
+import { serverResult } from "./fixtures/server-result";
 import type { SavedFinanceOverview } from "../src/modules/ai/lib/types";
 
 test("email overview uses a stable request across interrupted submissions and resumes a saved job", async ({ page, context }) => {
@@ -23,7 +24,7 @@ test("email overview uses a stable request across interrupted submissions and re
     else return route.continue();
     await route.fulfill({
       headers: { "content-type": "application/json", "x-tss-serialized": "true" },
-      body: JSON.stringify(toCrossJSON({ result, error: undefined, context: {} })),
+      body: serverResult(result),
     });
   });
   const ids: string[] = [];

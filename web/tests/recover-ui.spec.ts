@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { fromJSON, toCrossJSON } from "seroval";
+import { fromJSON } from "seroval";
+import { serverResult } from "./fixtures/server-result";
 import { addExpense } from "../src/modules/spend/lib/apply-expense";
 import { setIncomeRecovered } from "../src/modules/spend/lib/recover-expense";
 import { survivalSnapshot } from "../src/modules/spend/lib/revenue";
@@ -126,9 +127,7 @@ test("Recover in the three-dot menu offsets all spending with the full income, p
         "content-type": "application/json",
         "x-tss-serialized": "true",
       },
-      body: JSON.stringify(
-        toCrossJSON({ result, error: undefined, context: {} }),
-      ),
+      body: serverResult(result),
     });
   });
   const errors: string[] = [];

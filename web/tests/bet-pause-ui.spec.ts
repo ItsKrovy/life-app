@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { fromJSON, toCrossJSON } from "seroval";
+import { fromJSON } from "seroval";
+import { serverResult } from "./fixtures/server-result";
 import type { PauseSavingsAction, PauseSavingsState } from "../src/modules/spend/lib/pause-savings";
 
 test("the quiet pause can finish and save an optional check-in offline", async ({ page, context }) => {
@@ -77,7 +78,7 @@ test("the savings link uses the preset capped to the available money", async ({ 
     }
     await route.fulfill({
       status: 200, headers: { "content-type": "application/json", "x-tss-serialized": "true" },
-      body: JSON.stringify(toCrossJSON({ result, error: undefined, context: {} })),
+      body: serverResult(result),
     });
   });
 

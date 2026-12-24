@@ -60,6 +60,18 @@ test("parses supported non-cash rates from the TDB table and excludes metals", (
   assert.equal(convert(7.99, rates[0]).convertedAmount, 28740.03);
   assert.equal(convert(0.29, { ...rates[0], rate: "1" }).convertedAmount, 0.29);
 });
+test("reads nested text and entities only from the rate table's direct cells", () => {
+  const html = `<table>${row("USD", 1, 2)}</table>` + page(day, "3,597", "3,561")
+    .replaceAll("<td>Авах</td>", "<th><span>Авах</span></th>")
+    .replace(">USD<", "><b>USD</b><")
+    .replace("3,597", "3&#44;597")
+    .replace("<tbody>", "<tbody><!---->");
+  const usd = parseRates(html, day, at).filter(rate => rate.baseCurrency === "USD");
+  assert.deepEqual(usd.map(rate => [rate.rateType, rate.rate]), [
+    ["non_cash_sell", "3597"],
+    ["non_cash_buy", "3561"],
+  ]);
+});
 test("malformed tables, changed columns and missing USD fail safely", () => {
   for (const body of [
     "",

@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { expect, test, type BrowserContext } from "@playwright/test";
-import { fromJSON, toCrossJSON } from "seroval";
+import { fromJSON } from "seroval";
+import { serverResult } from "./fixtures/server-result";
 import { createDefaultSettings, type PlannerSettings } from "../src/modules/savings/lib/defaults";
 import { EMERGENCY_FUND_ACCOUNT_ID } from "../src/modules/savings/lib/goals";
 import { applyNewBalance } from "../src/modules/spend/lib/archive";
@@ -73,7 +74,7 @@ async function savingsFixture(
     await route.fulfill({
       status: 200,
       headers: { "content-type": "application/json", "x-tss-serialized": "true" },
-      body: JSON.stringify(toCrossJSON({ result, error: undefined, context: {} })),
+      body: serverResult(result),
     });
   });
   return () => cloud.settings;

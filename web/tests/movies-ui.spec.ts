@@ -39,7 +39,14 @@ test("Android movie endpoint requires mobile credentials and rejects browser-ori
   const url = "/api/kotlin?module=movies";
   expect((await request.post(url, { data: { action: "read" } })).status()).toBe(401);
   expect((await request.post(url, { headers: { "x-mobile-secret": "wrong" }, data: { action: "read" } })).status()).toBe(401);
-  expect((await request.post(url, { headers: { "x-mobile-secret": "fixture-mobile", origin: "https://example.com" }, data: { action: "read" } })).status()).toBe(401);
+  // Nitro blocks cross-site requests before the app can check the Origin header.
+  const browserRead = (origin: string) => request.post(url, {
+    headers: { "x-mobile-secret": "fixture-mobile", origin }, data: { action: "read" },
+  });
+  const crossSite = await browserRead("https://example.com");
+  expect(crossSite.status()).toBe(403);
+  expect(crossSite.headers()["x-dev-access"]).toBe("cross-site");
+  expect((await browserRead("http://127.0.0.1:3102")).status()).toBe(401);
   const search = await request.post(url, { headers: { "x-mobile-secret": "fixture-mobile" }, data: { action: "search", query: "A movie" } });
   expect(search.status()).toBe(400);
   expect((await search.json()).error).toContain("тохируулаагүй");

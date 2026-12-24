@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { expect, test } from '@playwright/test'
-import { fromJSON, toCrossJSON } from 'seroval'
+import { fromJSON } from 'seroval'
+import { serverResult } from './fixtures/server-result'
 import { normalizeAppData } from '../src/modules/spend/lib/appData'
 import { applySms } from '../src/modules/spend/lib/sms'
 import { createDefaultAppData, type AppData } from '../src/modules/spend/types'
@@ -49,7 +50,7 @@ test('bank balance syncs without a write and deleting spending preserves the rec
     } else { await route.continue(); return }
     await route.fulfill({ status: 200,
       headers: { 'content-type': 'application/json', 'x-tss-serialized': 'true' },
-      body: JSON.stringify(toCrossJSON({ result, error: undefined, context: {} })),
+      body: serverResult(result),
     })
   })
   const errors: string[] = []

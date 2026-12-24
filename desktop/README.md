@@ -278,11 +278,13 @@ Manifest-д заасан татах URL нь тухайн репозиторий
 
 ## Хөгжүүлэлт болон тест
 
+Tauri CLI 2.13.1 болон Playwright 1.66.1-ийн хувилбарыг `package-lock.json` файлд, Rust 1.90-тэй нийцэх Tauri 2.12.7 болон бусад crate-ийн хувилбарыг `src-tauri/Cargo.lock` файлд тогтоосон. Rust багцуудыг шинэчлэхдээ `CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS=fallback` тохиргоог ашиглана. Нэвтрэлтийн сангийн хамаарлыг [Security V2-ийн зааврын](../security-v2/README.md#туршилтын-орчин) дагуу хоёр `Cargo.lock` файлд шалгана.
+
 Мацгийн сануулгын Rust тестүүд `web/src/modules/fasting/data/` хавтас дахь каталог болон тестийн өгөгдлийг ашиглана.
 
 Windows орчинд дараах хэрэгслүүдийг суулгана.
 
-- Rust stable, MSVC toolchain.
+- Rust stable (хамгийн багадаа 1.90), MSVC toolchain.
 - Microsoft C++ Build Tools — Desktop development with C++.
 - Node.js 24.
 - WebView2.

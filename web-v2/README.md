@@ -32,7 +32,7 @@ npm --prefix web-v2 run dev
 
 ## Шалгах
 
-Chromium суулгаагүй бол `web-v2` хавтсаас `npx playwright install chromium` командыг нэг удаа ажиллуулна. Дараа нь репозиторийн үндсэн хавтсаас шалгана.
+Туршилтын хувилбарыг Vite 8.4.6-аар бэлтгэнэ. Chromium суулгаагүй эсвэл Playwright-ийн хувилбар өөрчлөгдсөн бол `web-v2` хавтсаас `npx playwright install chromium` командыг ажиллуулж Playwright 1.66.1-д тохирох хөтчийг суулгана. Дараа нь репозиторийн үндсэн хавтсаас шалгана.
 
 ```bash
 npm --prefix web-v2 run typecheck

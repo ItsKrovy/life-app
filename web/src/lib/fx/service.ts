@@ -1,4 +1,4 @@
-import { load } from "cheerio/slim";
+import { DomUtils, parseDocument } from "htmlparser2";
 import { calendarDateInTimeZone, DEFAULT_TIME_ZONE } from "../timezone";
 import { currencies, FX_PROVIDER, type ExchangeRate } from "./types";
 
@@ -40,21 +40,25 @@ export function parseRates(
   fetchedAt: string,
   rateType: ExchangeRate["rateType"] = "non_cash_sell",
 ): ExchangeRate[] {
-  const $ = load(html);
-  const rows = $("#currency-table tr").toArray();
-  const [groups, headings, ...dataRows] = rows;
-  const groupCells = $(groups).children("th, td");
-  const headingCells = $(headings).children("th, td");
+  const document = parseDocument(html);
+  const table = DomUtils.getElementById("currency-table", document);
+  const [groups, headings, ...dataRows] = table
+    ? DomUtils.getElementsByTagName("tr", table.children)
+    : [];
+  if (!groups || !headings) throw new Error("Unrecognized TDB currency table");
+  const isHeaderCell = (name: string) => name === "th" || name === "td";
+  const groupCells = DomUtils.getElementsByTagName(isHeaderCell, groups.children, false);
+  const headingCells = DomUtils.getElementsByTagName(isHeaderCell, headings.children, false);
   if (
     groupCells.length !== 4 ||
-    groupCells.eq(2).text().trim() !== "Бэлэн бус" ||
+    DomUtils.textContent(groupCells[2]).trim() !== "Бэлэн бус" ||
     headingCells.length !== 4 ||
-    headingCells.eq(0).text().trim() !== "Авах" ||
-    headingCells.eq(1).text().trim() !== "Зарах"
+    DomUtils.textContent(headingCells[0]).trim() !== "Авах" ||
+    DomUtils.textContent(headingCells[1]).trim() !== "Зарах"
   ) {
     throw new Error("Unrecognized TDB currency table");
   }
-  const pageDate = $("#edit-date").attr("value");
+  const pageDate = DomUtils.getElementById("edit-date", document)?.attribs.value;
   if (pageDate !== rateDate) {
     throw new Error(`TDB rate table date ${pageDate ?? "unavailable"}; expected ${rateDate}`);
   }
@@ -64,12 +68,13 @@ export function parseRates(
     non_cash_sell: [],
   };
   for (const row of dataRows) {
-    const cells = $(row).children("td");
-    const currency = cells.eq(1).text().trim();
-    if (cells.length !== 8 || !foreignCurrencies.has(currency)) continue;
+    const cells = DomUtils.getElementsByTagName("td", row.children, false);
+    if (cells.length !== 8) continue;
+    const currency = DomUtils.textContent(cells[1]).trim();
+    if (!foreignCurrencies.has(currency)) continue;
 
     for (const type of rateTypes) {
-      const value = cells.eq(nonCashColumns[type]).text().trim();
+      const value = DomUtils.textContent(cells[nonCashColumns[type]]).trim();
       if (!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/.test(value)) continue;
       const rate = value.replaceAll(",", "");
       if (!Number.isFinite(Number(rate)) || Number(rate) <= 0) continue;

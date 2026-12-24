@@ -269,7 +269,7 @@ html.light :is(.text-emerald-200, .text-emerald-300, .text-emerald-400) { color:
   font-size: 11px;
   color: var(--muted-foreground);
 }
-.v2-money-input input[type="number"] {
+.v2-reminder-entry .v2-money-input input[type="number"] {
   background: transparent;
   min-width: 0;
   width: 100%;

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
-import { toCrossJSON } from "seroval";
+import { serverResult } from "./fixtures/server-result";
 
 async function openHub(page: Page, context: BrowserContext) {
   await context.addCookies([{
@@ -22,7 +22,7 @@ async function openHub(page: Page, context: BrowserContext) {
     await route.fulfill({
       contentType: "application/json",
       headers: { "x-tss-serialized": "true" },
-      body: JSON.stringify(toCrossJSON({ result, error: undefined, context: {} })),
+      body: serverResult(result),
     });
   });
   await page.goto("/");

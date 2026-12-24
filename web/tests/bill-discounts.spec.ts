@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { fromJSON, toCrossJSON } from "seroval";
+import { fromJSON } from "seroval";
+import { serverResult } from "./fixtures/server-result";
 import { normalizeSubscriptionsData, type SubscriptionsData } from "../src/modules/subscriptions/lib/types";
 
 test.use({ timezoneId: "Asia/Ulaanbaatar" });
@@ -41,7 +42,7 @@ test("a temporary bill discount saves, reloads, expires on the next cycle, and s
       result = { ok: true, updatedAt: request?.data.value?.updatedAt, value: request?.data.value };
     } else { await route.continue(); return; }
     await route.fulfill({ status: 200, headers: { "content-type": "application/json", "x-tss-serialized": "true" },
-      body: JSON.stringify(toCrossJSON({ result, error: undefined, context: {} })) });
+      body: serverResult(result) });
   });
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));

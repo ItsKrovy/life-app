@@ -7,3 +7,4 @@
 - [Windows — Tauri](desktop/README.md)
 - [Өгөгдөл хадгалалтын зохицуулагч](storage-coordinator/README.md)
 - [Security V2](security-v2/README.md)
+- [Багцын хамаарлын шалгалт · 2026-12-24](docs/dependency-audit-2026-12-24.md)

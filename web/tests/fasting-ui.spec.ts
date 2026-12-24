@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { test, expect, type Page, type BrowserContext } from "@playwright/test";
-import { fromJSON, toCrossJSON } from "seroval";
+import { fromJSON } from "seroval";
+import { serverResult } from "./fixtures/server-result";
 import { defaultSchedule, type HeaterSchedule } from "../src/modules/status/lib/schedule";
 import {
   applyFastingAction,
@@ -107,9 +108,7 @@ async function fixture(
         "content-type": "application/json",
         "x-tss-serialized": "true",
       },
-      body: JSON.stringify(
-        toCrossJSON({ result, error: undefined, context: {} }),
-      ),
+      body: serverResult(result),
     });
   });
 }

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { expect, test, type BrowserContext } from '@playwright/test'
-import { fromJSON, toCrossJSON } from 'seroval'
+import { fromJSON } from 'seroval'
+import { serverResult } from './fixtures/server-result'
 import { normalizeAppData } from '../src/modules/spend/lib/appData'
 import { emptySteamWishlist, needsSteamPriceCheck, type SteamWish, type SteamWishChange } from '../src/modules/spend/lib/steam-wishlist'
 import { createDefaultAppData, type AppData } from '../src/modules/spend/types'
@@ -84,7 +85,7 @@ async function wishlistFixture(context: BrowserContext) {
     await route.fulfill({
       status: 200,
       headers: { 'content-type': 'application/json', 'x-tss-serialized': 'true' },
-      body: JSON.stringify(toCrossJSON({ result, error: undefined, context: {} })),
+      body: serverResult(result),
     })
   })
   return {

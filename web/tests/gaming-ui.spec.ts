@@ -2,7 +2,8 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect as baseExpect, test, type BrowserContext, type Page } from "@playwright/test";
-import { fromJSON, toCrossJSON } from "seroval";
+import { fromJSON } from "seroval";
+import { serverResult } from "./fixtures/server-result";
 import type { GamingData } from "../src/modules/gaming/lib/types";
 
 const expect = baseExpect.configure({ timeout: 10_000 });
@@ -31,7 +32,7 @@ async function mockPlanner(page: Page, context: BrowserContext, initial?: Gaming
       result = { ok: true, updatedAt: state.cloud.updatedAt, value: state.cloud };
     } else return route.continue();
     await route.fulfill({ contentType: "application/json", headers: { "x-tss-serialized": "true" },
-      body: JSON.stringify(toCrossJSON({ result, error: undefined, context: {} })) });
+      body: serverResult(result) });
   });
   return state;
 }

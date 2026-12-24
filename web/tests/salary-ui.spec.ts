@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { test, expect } from "@playwright/test";
-import { fromJSON, toCrossJSON } from "seroval";
+import { fromJSON } from "seroval";
+import { serverResult } from "./fixtures/server-result";
 import type { FinanceData } from "../src/modules/finance/lib/store";
 import type { SalaryLogs } from "../src/modules/spend/lib/salary-logs";
 import type { Version } from "../src/lib/storage-protocol";
@@ -25,7 +26,7 @@ test("salary uses the daily cached buy rate on desktop and mobile", async ({ pag
     const name = Buffer.from(new URL(route.request().url()).pathname.split("/").pop()!, "base64url").toString();
     if (!name.includes("/subscriptions/lib/fx.functions")) { await route.continue(); return; }
     requests++;
-    await route.fulfill({ status: 200, headers: { "content-type": "application/json", "x-tss-serialized": "true" }, body: JSON.stringify(toCrossJSON({ result: { retrievedAt: `${today}T04:00:00Z`, rates: [tdbRate], dailyChanges: [], incomeRate }, error: undefined, context: {} })) });
+    await route.fulfill({ status: 200, headers: { "content-type": "application/json", "x-tss-serialized": "true" }, body: serverResult({ retrievedAt: `${today}T04:00:00Z`, rates: [tdbRate], dailyChanges: [], incomeRate }) });
   });
   await page.goto("/");
   const card = page.getByRole("region", { name: "Цалингийн тооцоо" });
@@ -91,7 +92,7 @@ test("salary saves across pages and reloads, syncs to cloud, and preserves faile
       } else result = { ok: false, error: "Storage unavailable" };
     } else { await route.continue(); return; }
     await route.fulfill({ status: 200, headers: { "content-type": "application/json", "x-tss-serialized": "true" },
-      body: JSON.stringify(toCrossJSON({ result, error: undefined, context: {} })) });
+      body: serverResult(result) });
   });
   await page.goto("/spend/what-if");
   const card = page.getByRole("region", { name: "Цалингийн тооцоо" });
@@ -196,7 +197,7 @@ test("Salary Logs manually save estimates and lock actual pay", async ({ page, c
     }
     if (!result) { await route.continue(); return; }
     await route.fulfill({ status: 200, headers: { "content-type": "application/json", "x-tss-serialized": "true" },
-      body: JSON.stringify(toCrossJSON({ result, error: undefined, context: {} })) });
+      body: serverResult(result) });
   });
 
   await page.goto("/spend/logs");

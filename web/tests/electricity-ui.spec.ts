@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
-import { fromJSON, toCrossJSON } from "seroval";
+import { fromJSON } from "seroval";
+import { serverResult } from "./fixtures/server-result";
 import { applyElectricityBalance } from "../src/modules/subscriptions/lib/electricity";
 import { normalizeSubscriptionsData, type SubscriptionsData } from "../src/modules/subscriptions/lib/types";
 
@@ -33,7 +34,7 @@ async function billsFixture(
       result = { ok: true, value: cloud, updatedAt: cloud.updatedAt };
     } else { await route.continue(); return; }
     await route.fulfill({ status: 200, headers: { "content-type": "application/json", "x-tss-serialized": "true" },
-      body: JSON.stringify(toCrossJSON({ result, error: undefined, context: {} })) });
+      body: serverResult(result) });
   });
   return { read: () => cloud, update: (value: SubscriptionsData) => { cloud = value; }, writes: () => writes };
 }

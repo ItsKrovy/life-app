@@ -12,22 +12,22 @@
     "types": "wrangler types --env-interface WorkerBindings"
   },
   "dependencies": {
-    "@vercel/blob": "2.8.1"
+    "@vercel/blob": "2.9.0"
   },
   "devDependencies": {
-    "@cloudflare/vitest-plugin": "1.10.3",
-    "@types/node": "^20.19.43",
-    "tsx": "^4.23.15",
+    "@cloudflare/vitest-plugin": "1.13.2",
+    "@types/node": "^24.19.5",
+    "tsx": "^4.23.16",
     "typescript": "^5.9.3",
     "vitest": "4.1.12",
-    "wrangler": "4.171.0"
+    "wrangler": "4.177.0"
   },
   "overrides": {
     "@vercel/cli-config": {
-      "zod": "4.6.6"
+      "zod": "4.6.7"
     },
     "@vercel/blob": {
-      "undici": "6.29.1"
+      "undici": "6.29.2"
     }
   }
 }

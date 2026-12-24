@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { fromJSON, toCrossJSON } from "seroval";
+import { fromJSON } from "seroval";
+import { serverResult } from "./fixtures/server-result";
 import type { LifeInboxMutation, LifeInboxQuery, SystemMessage } from "../src/modules/life-inbox/lib/types";
 
 test("mobile routes require authentication and help reports server capabilities", async ({ request }) => {
@@ -76,7 +77,7 @@ test("Inbox filters and pages history, updates read state, and refreshes on an i
       return route.continue();
     }
     await route.fulfill({ status: 200, headers: { "content-type": "application/json", "x-tss-serialized": "true" },
-      body: JSON.stringify(toCrossJSON({ result, error: undefined, context: {} })) });
+      body: serverResult(result) });
   });
 
   await page.addInitScript(() => {

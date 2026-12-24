@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
-import { fromJSON, toCrossJSON } from "seroval";
+import { fromJSON } from "seroval";
+import { serverResult } from "./fixtures/server-result";
 import { normalizeNotesData, type NotesData } from "../src/modules/notes/lib/types";
 
 async function notesFixture(context: BrowserContext, initialCloud?: NotesData, enableOnLoad = true) {
@@ -46,7 +47,7 @@ async function notesFixture(context: BrowserContext, initialCloud?: NotesData, e
     await route.fulfill({
       status: 200,
       headers: { "content-type": "application/json", "x-tss-serialized": "true" },
-      body: JSON.stringify(toCrossJSON({ result, error: undefined, context: {} })),
+      body: serverResult(result),
     });
   });
   return { writes, cloud: () => cloud, setCloud: (value: NotesData) => { cloud = value; } };

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { expect, test } from '@playwright/test'
-import { fromJSON, toCrossJSON } from 'seroval'
+import { fromJSON } from 'seroval'
+import { serverResult } from './fixtures/server-result'
 import { createDefaultAppData } from '../src/modules/spend/types'
 
 test.use({ timezoneId: 'Asia/Ulaanbaatar' })
@@ -38,7 +39,7 @@ test('cash-limited recovery and Foresee hold future daily allowances out of left
     else if (name.includes('saveJsonBlob')) { writes++; result = { ok: true } }
     else { await route.continue(); return }
     await route.fulfill({ status: 200, headers: { 'content-type': 'application/json', 'x-tss-serialized': 'true' },
-      body: JSON.stringify(toCrossJSON({ result, error: undefined, context: {} })) })
+      body: serverResult(result) })
   })
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))

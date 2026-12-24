@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { expect, test, type BrowserContext, type WebSocketRoute } from "@playwright/test";
-import { fromJSON, toCrossJSON } from "seroval";
+import { fromJSON } from "seroval";
+import { serverResult } from "./fixtures/server-result";
 import type { SaveContext } from "../src/lib/coordinator-client";
 import type { ElectricityData } from "../src/modules/electricity/lib/types";
 
@@ -127,6 +128,8 @@ test("conditional saves refresh a second web client via Pusher without echoing t
 
   async function mockServices(client: BrowserContext, device: keyof typeof reads) {
     await authenticate(client);
+    // Both Pusher sockets are simulated locally, including on loopback-only runners.
+    await client.addInitScript(() => Object.defineProperty(navigator, "onLine", { get: () => true }));
     await client.routeWebSocket("wss://ws-*.pusher.com/app/**", socket => {
       socket.onClose(() => sockets.delete(socket));
       socket.onMessage(raw => {
@@ -164,7 +167,7 @@ test("conditional saves refresh a second web client via Pusher without echoing t
         result = { ok: true, updatedAt: cloud.updatedAt, value: cloud, version: { ...version, revision: ++revision } };
       } else { await route.continue(); return; }
       await route.fulfill({ status: 200, headers: { "content-type": "application/json", "x-tss-serialized": "true" },
-        body: JSON.stringify(toCrossJSON({ result, error: undefined, context: {} })) });
+        body: serverResult(result) });
       if (operationId) {
         invalidate(operationId);
         invalidate(operationId);

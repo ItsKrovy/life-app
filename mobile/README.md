@@ -68,13 +68,15 @@ export ANDROID_HOME=/home/adiya/Android/Sdk
 2. Gradle sync хийнэ (JDK 21, Android SDK 36).
 3. `app` тохиргоог сонгож, Android төхөөрөмж эсвэл эмулятор дээр ажиллуулна.
 
-Эсвэл командын мөрөөс:
+Android SDK 36 болон Android Gradle Plugin 8.13.2-той нийцэх Compose BOM 2026.06.01, Core 1.18.0, Lifecycle 2.10.0, Navigation 2.9.8 ашиглана. Апп болон Security V2-ийн Android төсөлд Kotlin 2.3.21, Bouncy Castle 1.87 ашигладаг. `security-crypto` 1.1.0-д шилжихдээ төхөөрөмж дээрх `EncryptedSharedPreferences` сангийн нэр, түлхүүрийн тохиргоог хэвээр үлдээсэн.
+
+Командын мөрөөс дараах байдлаар ажиллуулна.
 
 ```bash
 export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
 export ANDROID_HOME=/home/adiya/Android/Sdk
 ./gradlew :app:assembleDirectRelease
-./gradlew :app:testDirectDebugUnitTest
+./gradlew :app:testDirectDebugUnitTest :app:testPlayDebugUnitTest
 ```
 
 `direct` хувилбар нь R2-оос APK татаж шинэчлэгдэнэ. Google Play-д зориулсан `play` хувилбар нь Play Store-оор дамжуулан шинэчлэгдэнэ.

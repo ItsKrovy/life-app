@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { expect, test } from '@playwright/test'
-import { fromJSON, toCrossJSON } from 'seroval'
+import { fromJSON } from 'seroval'
+import { serverResult } from './fixtures/server-result'
 import { normalizeAppData } from '../src/modules/spend/lib/appData'
 import { applyNewBalance } from '../src/modules/spend/lib/archive'
 import { applySms } from '../src/modules/spend/lib/sms'
@@ -42,7 +43,7 @@ test('transactions show both directions once, filter income, refresh from docume
       result = { ok: true, updatedAt: request?.data.value?.updatedAt, value: request?.data.value }
     } else { await route.continue(); return }
     await route.fulfill({ status: 200, headers: { 'content-type': 'application/json', 'x-tss-serialized': 'true' },
-      body: JSON.stringify(toCrossJSON({ result, error: undefined, context: {} })) })
+      body: serverResult(result) })
   })
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))

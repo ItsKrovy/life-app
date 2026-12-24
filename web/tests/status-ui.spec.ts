@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
-import { fromJSON, toCrossJSON } from "seroval";
+import { fromJSON } from "seroval";
+import { serverResult } from "./fixtures/server-result";
 import { applyFastingAction, emptyFasting } from "../src/modules/fasting/lib/types";
 import { createDefaultSettings } from "../src/modules/savings/lib/defaults";
 import { createDefaultAppData } from "../src/modules/spend/types";
@@ -58,7 +59,7 @@ async function fixtures(page: Page) {
     } else if (name.includes("fetchFasting")) result = { ok: true, data: fasting, version: { generation: "fixture", revision: 1 }, serverTime: at, catalogVersion: 2 };
     else if (/saveJsonBlob|savePlannerStateToBlob/.test(name)) { counts.writes++; result = { ok: true, updatedAt: at }; }
     else { await route.continue(); return; }
-    await route.fulfill({ status: 200, headers: { "content-type": "application/json", "x-tss-serialized": "true" }, body: JSON.stringify(toCrossJSON({ result, error: undefined, context: {} })) });
+    await route.fulfill({ status: 200, headers: { "content-type": "application/json", "x-tss-serialized": "true" }, body: serverResult(result) });
   });
   return counts;
 }

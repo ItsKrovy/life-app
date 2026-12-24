@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { toCrossJSON } from "seroval";
+import { serverResult } from "./fixtures/server-result";
 
 test.use({ timezoneId: "Asia/Ulaanbaatar" });
 
@@ -29,7 +29,7 @@ test("home hydrates with a different browser clock and updates at local midnight
     await route.fulfill({
       status: 200,
       headers: { "content-type": "application/json", "x-tss-serialized": "true" },
-      body: JSON.stringify(toCrossJSON({ result, error: undefined, context: {} })),
+      body: serverResult(result),
     });
   });
   const hydrationErrors: string[] = [];

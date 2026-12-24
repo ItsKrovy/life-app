@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { expect, test } from '@playwright/test'
-import { toCrossJSON } from 'seroval'
+import { serverResult } from './fixtures/server-result'
 import { createDefaultAppData } from '../src/modules/spend/types'
 import { createDefaultSettings } from '../src/modules/savings/lib/defaults'
 
@@ -32,7 +32,7 @@ test('old pots and transfer receipts cannot restore self-tax prompts or accrue t
     else if (name.includes('/subscriptions/lib/fx.functions')) result = { retrievedAt: new Date().toISOString(), rates: [], dailyChanges: [], incomeRate: null }
     else { await route.continue(); return }
     await route.fulfill({ status: 200, headers: { 'content-type': 'application/json', 'x-tss-serialized': 'true' },
-      body: JSON.stringify(toCrossJSON({ result, error: undefined, context: {} })) })
+      body: serverResult(result) })
   })
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))

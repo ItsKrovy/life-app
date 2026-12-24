@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { createHash } from "node:crypto";
-import { fromJSON, toCrossJSON } from "seroval";
+import { fromJSON } from "seroval";
+import { serverResult } from "./fixtures/server-result";
 import { defaultSchedule } from "../src/modules/status/lib/schedule";
 import { createDefaultAppData, type AppData } from "../src/modules/spend/types";
 import type { SaveContext } from "../src/lib/coordinator-client";
@@ -49,7 +50,7 @@ test("open, reload, resume, and manual retry refresh without polling or echoing 
       result = { ok: true, updatedAt: schedule.updatedAt, value: schedule };
     } else { await route.continue(); return; }
     await route.fulfill({ status: 200, headers: { "content-type": "application/json", "x-tss-serialized": "true" },
-      body: JSON.stringify(toCrossJSON({ result, error: undefined, context: {} })) });
+      body: serverResult(result) });
   });
 
   const badge = page.getByRole("button", { name: /Blob:.*Supabase:.*Coordinator:/ });
@@ -168,7 +169,7 @@ test("a cached 3600 expense survives failed saves and retries with Supabase onli
       }
     } else { await route.continue(); return; }
     await route.fulfill({ status: 200, headers: { "content-type": "application/json", "x-tss-serialized": "true" },
-      body: JSON.stringify(toCrossJSON({ result, error: undefined, context: {} })) });
+      body: serverResult(result) });
   });
   await page.goto("/spend/expenses");
   await expect(page.locator(".sync-badge")).toHaveText("Синк алдаатай");

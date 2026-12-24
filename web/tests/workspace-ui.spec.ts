@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
-import { fromJSON, toCrossJSON } from "seroval";
+import { fromJSON } from "seroval";
+import { serverResult } from "./fixtures/server-result";
 import { emptyFasting } from "../src/modules/fasting/lib/types";
 import { normalizeAppData } from "../src/modules/spend/lib/appData";
 import { createDefaultAppData } from "../src/modules/spend/types";
@@ -23,7 +24,7 @@ test.beforeEach(async ({ page, context }) => {
     else if (name.includes("loadJsonBlob") || name.includes("loadPlannerStateFromBlob")) result = { ok: true, envelope: null };
     else if (name.includes("/subscriptions/lib/fx.functions")) result = { retrievedAt: new Date().toISOString(), rates: [], dailyChanges: [], incomeRate: null };
     else { await route.continue(); return; }
-    await route.fulfill({ status: 200, headers: { "content-type": "application/json", "x-tss-serialized": "true" }, body: JSON.stringify(toCrossJSON({ result, error: undefined, context: {} })) });
+    await route.fulfill({ status: 200, headers: { "content-type": "application/json", "x-tss-serialized": "true" }, body: serverResult(result) });
   });
 });
 
@@ -191,7 +192,7 @@ test("savings copies the account number and exports files with cloud and local f
       await route.fallback();
       return;
     }
-    await route.fulfill({ status: 200, headers: { "content-type": "application/json", "x-tss-serialized": "true" }, body: JSON.stringify(toCrossJSON({ result, error: undefined, context: {} })) });
+    await route.fulfill({ status: 200, headers: { "content-type": "application/json", "x-tss-serialized": "true" }, body: serverResult(result) });
   });
 
   await page.goto("/savings/retirement");
@@ -274,7 +275,7 @@ test.describe("connected daily overview", () => {
         const settings = { ...createDefaultSettings(), balance: 1_250_000, reminderStartMonth: "2030-01" };
         const result = { ok: true, envelope: { updatedAt, settings } };
         return route.fulfill({ status: 200, headers: { "content-type": "application/json", "x-tss-serialized": "true" },
-          body: JSON.stringify(toCrossJSON({ result, error: undefined, context: {} })) });
+          body: serverResult(result) });
       }
       if (name.includes("saveJsonBlob") || name.includes("savePlannerStateToBlob")) {
         writes.push("save");
@@ -286,7 +287,7 @@ test.describe("connected daily overview", () => {
       const data = documents.get(request.data.pathname);
       const result = { ok: true, envelope: data ? { updatedAt, data } : null };
       await route.fulfill({ status: 200, headers: { "content-type": "application/json", "x-tss-serialized": "true" },
-        body: JSON.stringify(toCrossJSON({ result, error: undefined, context: {} })) });
+        body: serverResult(result) });
     });
     await page.emulateMedia({ colorScheme: "light" });
     await page.goto("/");
