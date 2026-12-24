@@ -1400,17 +1400,11 @@ export function FastingPage({ segments }: ModulePageProps) {
   const session = editing ?? active;
   return (
     <div className="fasting-module mx-auto max-w-7xl space-y-7 rounded-3xl bg-[var(--background)] p-4 pb-10 sm:p-7">
-      <header className="flex flex-wrap items-end justify-between gap-4">
+      <header className="life-page-header">
         <div>
-          <p className="mb-2 text-xs font-semibold uppercase tracking-[.24em] text-[var(--accent-foreground)]">
-            МАЦГИЙН БҮРТГЭЛ
-          </p>
-          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-            Мацаг
-          </h1>
-          <p className="mt-2 text-sm text-[var(--muted-foreground)]">
-            Мацгийн хугацаа, явц, түүх.
-          </p>
+          <p className="v2-eyebrow">Мацгийн бүртгэл</p>
+          <h1>Мацаг</h1>
+          <p className="v2-page-description">Мацгийн хугацаа, явц, түүх.</p>
         </div>
         <span className="flex items-center gap-2 text-xs text-[var(--muted-foreground)]">
           <span
@@ -1421,10 +1415,7 @@ export function FastingPage({ segments }: ModulePageProps) {
             : `${storage.status} · өөрчлөлтүүд хүлээгдэж байж магадгүй`}
         </span>
       </header>
-      <nav
-        aria-label="Мацаг"
-        className="flex flex-wrap gap-2 border-b border-[var(--border)] pb-4"
-      >
+      <nav aria-label="Мацаг" className="status-tabs">
         {(
           [
             ["timer", "Your fast", Timer],
@@ -1441,7 +1432,7 @@ export function FastingPage({ segments }: ModulePageProps) {
                 ? { module: "fasting" }
                 : { module: "fasting", _splat: id }
             }
-            className={`${button} ${tab === id ? "!border-border !bg-[var(--accent-soft)] text-[var(--accent-foreground)]" : ""}`}
+            className={`status-tab ${tab === id ? "active" : ""}`}
             aria-current={tab === id ? "page" : undefined}
           >
             <Icon size={16} />

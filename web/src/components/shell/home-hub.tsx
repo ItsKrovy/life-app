@@ -17,6 +17,7 @@ import { subscriptionsStore } from "@/modules/subscriptions/lib/store";
 import { useEstimates } from "@/modules/subscriptions/lib/use-estimates";
 import type { Category, SubscriptionsData } from "@/modules/subscriptions/lib/types";
 import { ModuleDataBoundary } from "./module-data-boundary";
+import { spaceDestinations } from "./space-navigation";
 import { useLocalDay } from "./use-local-day";
 import "@/assets/overview.css";
 import "./home-hub.css";
@@ -124,6 +125,26 @@ export function HomeHub() {
           </section>
         ))}
       </div>
+      <section className="home-spaces" aria-labelledby="home-spaces-title">
+        <div className="home-spaces-head">
+          <h2 id="home-spaces-title">Бүх орон зай</h2>
+          <p>Өдөр тутмын бүх хэсэг нэг дороос</p>
+        </div>
+        <div className="home-spaces-grid">
+          {spaceDestinations.map((item) => (
+            <Link key={item.id} to="/$module" params={{ module: item.id }} className="home-space">
+              <span className="home-space-icon">
+                <item.icon size={18} aria-hidden="true" />
+              </span>
+              <span className="home-space-copy">
+                <b>{item.title}</b>
+                <small>{item.description}</small>
+              </span>
+              <ArrowRight className="home-space-arrow" size={15} aria-hidden="true" />
+            </Link>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }

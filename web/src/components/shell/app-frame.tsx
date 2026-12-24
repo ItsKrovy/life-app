@@ -2,8 +2,8 @@ import { Link, useNavigate, useRouter, useRouterState } from "@tanstack/react-ro
 import { useEffect, useState, useSyncExternalStore, useTransition } from "react";
 import { format } from "date-fns";
 import { mn } from "date-fns/locale";
-import { ArrowLeft, Home, LogOut, Moon, Sun, LayoutGrid, Wallet, NotebookPen, Plus } from "lucide-react";
-import { BellIcon, SidebarSimpleIcon } from "@phosphor-icons/react";
+import { ArrowLeft, Home, LogOut, Moon, Sun, LayoutGrid, Wallet, NotebookPen, Plus, Settings } from "lucide-react";
+import { BellIcon } from "@phosphor-icons/react";
 import { version } from "../../../package.json";
 import lifeMark from "@/assets/life.svg";
 import { Button } from "@/components/ui/button";
@@ -28,6 +28,7 @@ import { ElectricityReadingReminder } from "@/modules/electricity/reading-remind
 import { AddExpenseDialog } from "@/modules/spend/components/AddExpenseDialog";
 import { hydrateAllModules, listModules } from "@/modules/registry";
 import { BackgroundSync } from "./background-sync";
+import { DockNav } from "./dock-nav";
 import { ModuleDataBoundary } from "./module-data-boundary";
 import { DocumentSyncIndicator } from "./document-sync-indicator";
 import { StorageIndicator } from "./storage-indicator";
@@ -37,23 +38,21 @@ import { SpaceSearch } from "./space-search";
 import { useLocalDay } from "./use-local-day";
 import "./space-shell.css";
 
-function WorkspaceDate() {
+function LocalDate() {
   const today = useLocalDay();
+  return today ? (
+    <time dateTime={format(today, "yyyy-MM-dd")}>
+      {format(today, "yyyy 'оны' M-'р' 'сарын' d, EEEE 'гараг'", { locale: mn })}
+    </time>
+  ) : null;
+}
+
+function DayStatus() {
   return (
-    <div className="workspace-date">
-      {today && (
-        <time dateTime={format(today, "yyyy-MM-dd")}>
-          {format(today, "yyyy 'оны' M-'р' 'сарын' d, EEEE 'гараг'", { locale: mn })}
-        </time>
-      )}
-      <div className="v2-statusbar" aria-label="Идэвхтэй хэсгүүд">
-        <WeatherIndicator />
-        <HeaterIndicator />
-        <FastingIndicator />
-      </div>
-      <div className="space-sync">
-        <DocumentSyncIndicator />
-      </div>
+    <div className="v2-statusbar" aria-label="Идэвхтэй хэсгүүд">
+      <WeatherIndicator />
+      <HeaterIndicator />
+      <FastingIndicator />
     </div>
   );
 }
@@ -67,7 +66,6 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const navigate = useNavigate();
   const [logoutPending, startLogout] = useTransition();
-  const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [expenseOpen, setExpenseOpen] = useState(false);
   const [interactive, setInteractive] = useState(false);
@@ -89,7 +87,7 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
   }, [router]);
 
   return (
-    <div className={cn("v2-app life-three", collapsed && "sidebar-collapsed")}>
+    <div className="v2-app life-three">
       <BackgroundSync />
       <WeatherSync />
       {navigating && (
@@ -100,52 +98,37 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
       <a href="#main-content" className="skip-link">
         Үндсэн агуулга руу очих
       </a>
-      <aside className="v2-sidebar">
-        <div className="space-brand-row">
+      <div className="v2-dock">
+        <div className="dock-inner">
           <Link to="/" className="v2-brand" aria-label="Life-ийн нүүр">
             <span className="brand-mark">
-              <img src={lifeMark} width={36} height={36} alt="" />
+              <img src={lifeMark} width={34} height={34} alt="" />
             </span>
             <span className="space-brand-name">Life</span>
           </Link>
-          <Button
-            variant="ghost"
-            size="icon"
-            disabled={!interactive}
-            onClick={() => setCollapsed((value) => !value)}
-            aria-label={collapsed ? "Хажуугийн цэсийг дэлгэх" : "Хажуугийн цэсийг хураах"}
-            aria-expanded={!collapsed}
-          >
-            <SidebarSimpleIcon size={20} />
-          </Button>
-        </div>
-        <SpaceNavigation collapsed={collapsed} />
-      </aside>
-      <div className="v2-workspace">
-        <header className="v2-topbar">
-          <div className="workspace-title">
-            {home ? (
-              <h1>Өдрийн тойм</h1>
-            ) : (
-              <Link className="workspace-return" to="/" aria-label="Life — Нүүр хуудас руу буцах">
-                <ArrowLeft size={16} /> Life
-              </Link>
-            )}
-            <WorkspaceDate />
-          </div>
-          <div className="v2-tools">
+          <DockNav />
+          <div className="dock-tools">
             <SpaceSearch />
             <Link
-              className="space-tool"
+              className="dock-tool dock-tool-extra"
               to="/$module"
               params={{ module: "life-inbox" }}
               aria-label="Мэдэгдэл"
               title="Life Inbox"
             >
-              <BellIcon size={21} />
+              <BellIcon size={20} />
+            </Link>
+            <Link
+              className="dock-tool dock-tool-extra"
+              to="/$module/$"
+              params={{ module: "spend", _splat: "settings" }}
+              aria-label="Тохиргоо"
+              title="Тохиргоо"
+            >
+              <Settings size={18} aria-hidden="true" />
             </Link>
             <Button
-              className="space-tool"
+              className="dock-tool dock-theme"
               variant="ghost"
               size="icon"
               disabled={!interactive}
@@ -166,7 +149,38 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
               </Button>
             )}
           </div>
-        </header>
+        </div>
+      </div>
+      <div className="v2-workspace">
+        {home ? (
+          <header className="v2-topbar masthead">
+            <div className="masthead-body">
+              <p className="masthead-kicker">
+                <LocalDate />
+              </p>
+              <h1>Өдрийн тойм</h1>
+              <DayStatus />
+            </div>
+            <div className="space-sync">
+              <DocumentSyncIndicator />
+            </div>
+          </header>
+        ) : (
+          <header className="v2-topbar page-topbar">
+            <div className="workspace-title">
+              <Link className="workspace-return" to="/" aria-label="Life — Нүүр хуудас руу буцах">
+                <ArrowLeft size={16} aria-hidden="true" /> Life
+              </Link>
+              <div className="workspace-date">
+                <LocalDate />
+                <DayStatus />
+                <div className="space-sync">
+                  <DocumentSyncIndicator />
+                </div>
+              </div>
+            </div>
+          </header>
+        )}
         <main id="main-content" className="v2-main">
           {inFinance && <FinanceNavigation current={currentModule} />}
           {inUtility && <UtilityNavigation module={currentModule} segment={currentSegment} />}

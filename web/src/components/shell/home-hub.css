@@ -1,5 +1,5 @@
 .v2-home {
-  --gap: 16px;
+  --gap: 18px;
   --pad: 24px;
   display: grid;
   gap: var(--gap);
@@ -7,8 +7,9 @@
 }
 .v2-home > .v2-reminders:has(> .sr-only:only-child) { position: absolute; }
 .v2-home .data-loading { min-height: 0; background: var(--card); }
-.v2-home .data-loading-compact { padding: 20px; border-radius: 24px; }
+.v2-home .data-loading-compact { padding: 20px; border-radius: var(--radius-xl); }
 
+/* One ledger sheet for the day's money: balance, budget, trend, notes, fasting, ledger, bills. */
 .life-overview.dashboard {
   --blue: var(--primary);
   --surface: var(--card);
@@ -20,79 +21,181 @@
   --red: var(--destructive);
   --track: var(--life-track);
   --grid: var(--life-grid);
-  --radius: 24px;
-  --pad: 24px;
-  --depth: 0 1px 2px #00000008, 0 16px 32px -26px #00000052;
   display: grid;
-  grid-template-columns: minmax(0, 1.62fr) minmax(300px, 1fr);
-  gap: var(--gap);
+  grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr);
+  grid-template-areas:
+    "balance budget"
+    "trend personal"
+    "recent bills";
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2xl);
+  background: var(--card);
+  color: var(--card-foreground);
   font-size: 14px;
   line-height: 1.46;
   font-weight: 550;
 }
+.life-overview.dashboard > * { min-width: 0; padding: var(--pad); }
+.life-overview.dashboard > .panel,
+.life-overview.dashboard > .balance {
+  border: 0; border-radius: 0; background: transparent; box-shadow: none;
+}
+.life-overview.dashboard > .balance { grid-area: balance; }
+.life-overview.dashboard > .budget { grid-area: budget; border-left: 1px solid var(--border); }
+.life-overview.dashboard > .trend { grid-area: trend; border-top: 1px solid var(--border); min-height: 372px; }
+.life-overview.dashboard > .personal-overview {
+  grid-area: personal;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  border-top: 1px solid var(--border);
+  border-left: 1px solid var(--border);
+}
+.life-overview.dashboard > .recent { grid-area: recent; border-top: 1px solid var(--border); }
+.life-overview.dashboard > .home-bills {
+  grid-area: bills;
+  padding: 0;
+  border-top: 1px solid var(--border);
+  border-left: 1px solid var(--border);
+}
 
-/* The day opens with the balance banner, then a two-column bento. */
-.life-overview.dashboard > .balance { grid-column: 1 / -1; grid-row: 1; }
-.life-overview.dashboard > .trend { grid-column: 1; grid-row: 2; }
-.life-overview.dashboard > .budget { grid-column: 2; grid-row: 2; }
-.life-overview.dashboard > .recent { grid-column: 1; grid-row: 3; }
-.life-overview.dashboard > .home-bills { grid-column: 2; grid-row: 3; }
-.life-overview.dashboard > .personal-overview { grid-column: 1 / -1; grid-row: 4; }
-.life-overview.dashboard:has(> .data-loading) > .data-loading { grid-column: 1; grid-row: 2 / span 2; }
-.life-overview.dashboard:has(> .data-loading) > .home-bills { grid-column: 2; grid-row: 2; }
-.life-overview.dashboard:has(> .data-loading) > .personal-overview { grid-column: 2; grid-row: 3; grid-template-columns: minmax(0, 1fr); }
+.personal-overview > * { min-width: 0; }
+.personal-overview > .panel {
+  border: 0; border-radius: 0; background: transparent; box-shadow: none;
+}
+.personal-overview > .tasks { padding: 20px var(--pad) 14px; }
+.personal-overview > .fasting-link {
+  padding: 18px var(--pad);
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  transition: background 140ms ease;
+}
+.personal-overview > .fasting-link:hover { background: color-mix(in oklab, var(--muted) 60%, transparent); }
+.personal-overview > .data-loading-compact { padding: 20px var(--pad); border-radius: 0; }
+
+.home-bills > .panel { height: 100%; padding: var(--pad); border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.home-bills > .data-loading-compact { padding: var(--pad); border-radius: 0; }
+
+/* Loading state: the money column yields to the skeleton while the side column keeps its shape. */
+.life-overview.dashboard:has(> .data-loading) {
+  grid-template-areas:
+    "loading personal"
+    "loading bills";
+}
+.life-overview.dashboard:has(> .data-loading) > .data-loading {
+  grid-area: loading;
+  padding: var(--pad);
+  border: 0;
+}
+.life-overview.dashboard:has(> .data-loading) > .personal-overview { border-top: 0; }
+.life-overview.dashboard:has(> .data-loading) > .home-bills { border-top: 1px solid var(--border); }
 
 .life-overview {
   & h2, & b, & strong { font-weight: 760; letter-spacing: -.028em; }
-  & h2 { font-size: 16px; line-height: 1.3; overflow-wrap: anywhere; }
+  & h2 {
+    font-family: var(--font-display);
+    font-size: 21px;
+    font-weight: 560;
+    line-height: 1.2;
+    letter-spacing: -.015em;
+    overflow-wrap: anywhere;
+  }
   & small { font-size: 12px; color: var(--muted-foreground); font-weight: 550; }
   & svg { flex-shrink: 0; }
-  & .icon { display: inline-grid; place-items: center; flex: none; border-radius: 50%; }
+  & .icon { display: inline-grid; place-items: center; flex: none; border-radius: 9px; }
   & .icon:hover, & .range:hover { color: var(--ink); }
   & .range:focus-within { outline: 2px solid var(--ring); outline-offset: 3px; }
-  & .balance-source { color: #f7f8f4a8; margin-top: 8px; font-size: 12.5px; }
-  & .flows { padding-top: 24px; }
-  & .flows a { font-size: 11px; }
-  & .flows b { letter-spacing: -.02em; }
   & .home-bills { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
-  & .home-bills > .panel { height: 100%; }
   & .task { display: flex; gap: 12px; align-items: center; padding-block: 12px; overflow-wrap: anywhere; }
   & .task:hover { color: var(--blue); }
-  & .home-notes { padding: 4px 0 14px; }
+  & .home-notes { padding: 4px 0 12px; }
   & .list-row > b { max-width: 46%; white-space: normal; overflow-wrap: anywhere; text-align: right; }
   & .budget-base { gap: 12px; }
   & .budget-base b { min-width: 0; text-align: right; overflow-wrap: anywhere; }
   & .donut small { color: var(--muted-foreground); }
 }
 
-.personal-overview { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: var(--gap); min-width: 0; align-items: stretch; }
-.personal-overview > * { min-width: 0; }
-
-.home-extras { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); }
-.home-extras > section {
-  display: flex; flex-direction: column; min-width: 0;
-  padding: 22px var(--pad) 24px;
-  border-radius: 24px;
-  background: var(--card); color: var(--card-foreground);
+/* Secondary shelves under the sheet */
+.home-extras {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  overflow: hidden;
   border: 1px solid var(--border);
-  box-shadow: 0 1px 2px #00000008, 0 16px 32px -26px #00000052;
-  font-size: 14px; overflow-wrap: anywhere;
-  transition: border-color 160ms ease;
+  border-radius: var(--radius-2xl);
+  background: var(--card);
 }
-.home-extras > section:hover { border-color: color-mix(in oklab, var(--foreground) 24%, var(--border)); }
+.home-extras > section {
+  display: flex; flex-direction: column; gap: 14px;
+  min-width: 0; padding: 20px var(--pad) 22px;
+  font-size: 14px; overflow-wrap: anywhere;
+}
+.home-extras > section + section { border-left: 1px solid var(--border); }
 .home-extras > section > a {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  margin-bottom: 18px;
-  color: var(--foreground); font-size: 15px; font-weight: 730; letter-spacing: -.025em;
+  color: var(--muted-foreground);
+  font-size: 11.5px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase;
 }
+.home-extras > section > a:hover { color: var(--foreground); }
 .home-extras > section > a svg {
-  width: 32px; height: 32px; padding: 8px; border-radius: 50%;
-  border: 1px solid var(--border); background: var(--muted); color: var(--foreground);
+  width: 28px; height: 28px; padding: 6px;
+  border: 1px solid var(--border); border-radius: 8px;
+  color: var(--foreground);
   transition: background 150ms ease, color 150ms ease, border-color 150ms ease;
 }
 .home-extras > section > a:hover svg { background: var(--primary); color: var(--primary-foreground); border-color: transparent; }
-.home-extras > section .text-2xl { font-size: 1.75rem; font-weight: 800; letter-spacing: -.05em; line-height: 1.15; }
+.home-extras > section .text-2xl {
+  font-family: var(--font-display);
+  font-size: 1.9rem; font-weight: 560; letter-spacing: -.015em; line-height: 1.1;
+}
 .home-extras > section .text-xs { font-size: 12px; line-height: 1.55; }
+
+/* Index of every space — the daybook's table of contents. */
+.home-spaces {
+  padding: 22px var(--pad) 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2xl);
+  background: var(--card);
+}
+.home-spaces-head {
+  display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap;
+  gap: 4px 14px; margin-bottom: 12px;
+}
+.home-spaces-head h2 {
+  font-family: var(--font-display);
+  font-size: 25px; font-weight: 560; line-height: 1.1; letter-spacing: -.015em;
+}
+.home-spaces-head p { margin: 0; color: var(--muted-foreground); font-size: 12.5px; font-weight: 550; }
+.home-spaces-grid {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px 14px;
+  padding-top: 10px; border-top: 1px solid var(--border);
+}
+.home-space {
+  display: flex; align-items: center; gap: 12px;
+  min-width: 0; padding: 9px 10px; margin-inline: -10px;
+  border-radius: 11px; color: var(--foreground);
+  transition: background 140ms ease;
+}
+.home-space:hover { background: var(--muted); }
+.home-space-icon {
+  display: grid; place-items: center; flex: none;
+  width: 38px; height: 38px;
+  border: 1px solid var(--border); border-radius: 10px;
+  background: var(--background); color: var(--foreground);
+  transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+.home-space:hover .home-space-icon { background: var(--primary); border-color: transparent; color: var(--primary-foreground); }
+.home-space-copy { min-width: 0; flex: 1; }
+.home-space-copy b { display: block; font-size: 14px; font-weight: 700; letter-spacing: -.01em; }
+.home-space-copy small {
+  display: block; margin-top: 1px;
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  color: var(--muted-foreground); font-size: 12px;
+}
+.home-space-arrow { flex: none; color: var(--muted-foreground); opacity: 0; transform: translateX(-2px); transition: opacity 140ms ease, transform 140ms ease; }
+.home-space:hover .home-space-arrow { opacity: 1; transform: none; color: var(--foreground); }
 
 @container (max-width: 430px) {
   .life-overview .category { display: none; }
@@ -105,40 +208,50 @@
 
 @media (max-width: 1240px) {
   .v2-home { --gap: 14px; --pad: 20px; }
-  .life-overview.dashboard { --pad: 20px; grid-template-columns: minmax(0, 1.54fr) minmax(288px, 1fr); }
-  .life-overview .balance { padding: 24px 26px; min-height: 232px; }
+  .life-overview.dashboard { grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr); }
 }
 @media (max-width: 860px) {
-  .life-overview.dashboard { grid-template-columns: minmax(0, 1fr); }
-  .life-overview.dashboard > * { grid-column: 1 !important; grid-row: auto !important; }
-  .life-overview.dashboard > .balance { order: 1; }
-  .life-overview.dashboard > .budget { order: 2; }
-  .life-overview.dashboard > .trend { order: 3; }
-  .life-overview.dashboard > .recent { order: 4; }
-  .life-overview.dashboard > .home-bills { order: 5; }
-  .life-overview.dashboard > .personal-overview { order: 6; }
-  .life-overview.dashboard > .data-loading { order: 2; }
-  .personal-overview { grid-template-columns: minmax(0, 1fr); }
+  .life-overview.dashboard {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "balance"
+      "budget"
+      "trend"
+      "personal"
+      "recent"
+      "bills";
+  }
+  .life-overview.dashboard > * { border-left: 0 !important; }
+  .life-overview.dashboard > .balance { border-top: 0 !important; }
+  .life-overview.dashboard > .budget,
+  .life-overview.dashboard > .personal-overview,
+  .life-overview.dashboard > .recent,
+  .life-overview.dashboard > .home-bills { border-top: 1px solid var(--border); }
+  .life-overview.dashboard:has(> .data-loading) {
+    grid-template-areas:
+      "loading"
+      "personal"
+      "bills";
+  }
+  .life-overview.dashboard:has(> .data-loading) > .data-loading { border-bottom: 1px solid var(--border); }
   .home-extras { grid-template-columns: minmax(0, 1fr); }
+  .home-extras > section + section { border-left: 0; border-top: 1px solid var(--border); }
+  .home-spaces-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 720px) {
   .v2-home { --gap: 12px; }
-  .life-overview.dashboard { --radius: 22px; }
-  .life-overview .balance { min-height: 218px; background-position: 70% center; }
-  .life-overview .balance strong { font-size: clamp(34px, 9cqw, 46px); }
-  .life-overview .trend { min-height: 320px; padding: 18px; }
-  .life-overview .chart-total strong { font-size: 25px; }
-  .life-overview .chart-total { margin: 10px 0; }
-  .home-extras > section { padding: 20px; }
+  .life-overview.dashboard > .trend { min-height: 320px; padding: 18px; }
+}
+@media (max-width: 560px) {
+  .home-spaces-grid { grid-template-columns: minmax(0, 1fr); }
+  .home-spaces { padding-inline: 16px; }
+  .home-space { margin-inline: -6px; padding-inline: 6px; }
 }
 @media (max-width: 420px) {
   .v2-home { --gap: 10px; --pad: 16px; }
-  .life-overview.dashboard { --pad: 16px; }
-  .life-overview .balance { padding: 18px 18px 20px; }
   .life-overview .flows { gap: 8px; }
   .life-overview .flows a { padding: 7px 11px 7px 8px; gap: 8px; }
   .life-overview .flows i { width: 26px; height: 26px; }
-  .life-overview .flows a { font-size: 10px; }
-  .life-overview h2 { font-size: 15px; }
+  .life-overview h2 { font-size: 19px; }
   .life-overview .panel-head { gap: 6px; }
 }

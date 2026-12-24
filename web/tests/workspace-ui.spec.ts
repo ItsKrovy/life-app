@@ -30,14 +30,15 @@ test.beforeEach(async ({ page, context }) => {
 test("workspace navigation, keyboard search, direct expense entry and mobile menu", async ({ page }) => {
   await page.setViewportSize({ width: 2240, height: 1177 });
   await page.goto("/");
-  await expect(page.getByRole("button", { name: "Хажуугийн цэсийг хураах" })).toBeVisible();
-  await page.getByRole("button", { name: "Хажуугийн цэсийг хураах" }).click();
-  await expect(page.locator(".v2-app")).toHaveClass(/sidebar-collapsed/);
-  await page.getByRole("button", { name: "Хажуугийн цэсийг дэлгэх" }).click();
-  await expect(page.locator("aside").getByText("Хувийн", { exact: true })).toBeVisible();
-  await expect(page.locator("aside").getByRole("link", { name: /^(Тэмдэглэл|Үзэх жагсаалт|Мацаг)$/ })).toHaveCount(3);
-  await expect(page.locator("aside").getByRole("link", { name: "Тоглоом" })).toBeVisible();
-  await page.locator("aside").getByRole("link", { name: "AI", exact: true }).click();
+  const dock = page.getByRole("navigation", { name: "Үндсэн цэс", exact: true });
+  await expect(dock.getByRole("link", { name: "Өнөөдөр", exact: true })).toHaveAttribute("aria-current", "page");
+  await dock.getByRole("button", { name: "Хувийн", exact: true }).click();
+  await expect(page.getByRole("dialog").getByRole("link", { name: /^(Тэмдэглэл|Үзэх жагсаалт|Мацаг)/ })).toHaveCount(3);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).not.toBeVisible();
+  await dock.getByRole("button", { name: "Хэрэгслүүд", exact: true }).click();
+  await expect(page.getByRole("dialog").getByRole("link", { name: /^Тоглоом/ })).toBeVisible();
+  await page.getByRole("dialog").getByRole("link", { name: /^AI/ }).click();
   await expect(page.getByRole("navigation", { name: "AI", exact: true }).getByRole("link", { name: "Хадгаламж", exact: true })).toHaveAttribute("aria-current", "page");
   await page.keyboard.press("Control+k");
   await expect(page.getByRole("dialog")).toBeVisible();
@@ -46,7 +47,7 @@ test("workspace navigation, keyboard search, direct expense entry and mobile men
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/notes$/);
   await expect(page.getByRole("dialog")).not.toBeVisible();
-  await page.getByRole("navigation", { name: "Таны хэсгүүд", exact: true }).getByRole("link", { name: "Тойм", exact: true }).click();
+  await dock.getByRole("link", { name: "Өнөөдөр", exact: true }).click();
   await page.getByRole("button", { name: "Зарлага нэмэх", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Зарлага нэмэх" })).toBeVisible();
   await page.keyboard.press("Escape");
@@ -65,7 +66,7 @@ test("workspace navigation, keyboard search, direct expense entry and mobile men
 
 test("page search ranks direct destinations and opens them from keyboard and touch", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("button", { name: "Хажуугийн цэсийг хураах" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Зарлага нэмэх", exact: true })).toBeEnabled();
   const search = page.getByRole("button", { name: "Хэсгүүдээс хайх" });
   const dialog = page.getByRole("dialog", { name: "Хуудас хайх" });
   const query = dialog.getByRole("combobox", { name: "Очих хуудас хайх" });
@@ -339,7 +340,8 @@ test.describe("connected daily overview", () => {
     await page.screenshot({ path: "test-results/overview-light.png", fullPage: true });
     await page.getByRole("button", { name: "Бараан горимд шилжих" }).click();
     await expect(html).toHaveClass(/dark/);
-    await page.locator("aside").getByRole("link", { name: "Тайлан", exact: true }).click();
+    await page.getByRole("button", { name: "Санхүү", exact: true }).click();
+    await page.getByRole("dialog").getByRole("link", { name: "Тайлан", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Дүн шинжилгээ", exact: true })).toBeVisible();
     await page.setViewportSize({ width: 320, height: 780 });
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);

@@ -285,7 +285,7 @@ test("top-bar timer follows an active fast across pages, local ticks and remote 
     await expect(timer).toBeVisible();
     const layout = await page.evaluate(() => {
       const status = document.querySelector(".fasting-indicator")!.getBoundingClientRect();
-      const tools = document.querySelector(".v2-tools")!.getBoundingClientRect();
+      const tools = document.querySelector(".dock-tools")!.getBoundingClientRect();
       return {
         width: document.documentElement.scrollWidth,
         overlapsTools: status.left < tools.right && status.right > tools.left && status.top < tools.bottom && status.bottom > tools.top,

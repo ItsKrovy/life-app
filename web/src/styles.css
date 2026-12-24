@@ -1,40 +1,40 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+@import "@fontsource-variable/fraunces";
 @import "@fontsource-variable/manrope";
-@import "@fontsource-variable/geist-mono";
 
 @custom-variant dark (&:is(.dark *));
 
-/* Life "Almanac" palette — limestone paper, ink typography, lime + apricot signals. */
+/* Life "Daybook" palette — morning-mist paper, ink serif headlines, steppe-sky navy, brand lime + apricot signals. */
 :root {
-  --background: #f2f1ec;
-  --foreground: #15171a;
+  --background: #f1f3f5;
+  --foreground: #10151b;
   --card: #ffffff;
-  --card-foreground: #15171a;
+  --card-foreground: #10151b;
   --popover: #ffffff;
-  --popover-foreground: #15171a;
-  --border: #e3e1d8;
-  --muted: #e9e7e0;
-  --muted-foreground: #686c68;
-  --accent: #edf6cf;
-  --accent-foreground: #3d4a10;
-  --primary: #16181b;
-  --primary-foreground: #fbfaf6;
-  --secondary: #eae8e1;
-  --secondary-foreground: #15171a;
-  --destructive: #bd3a2d;
-  --input: #d5d2c8;
-  --ring: #16181b;
-  --chart-1: #16181b;
-  --chart-2: #7fa31f;
+  --popover-foreground: #10151b;
+  --border: #dbe1e8;
+  --muted: #e7ebef;
+  --muted-foreground: #56606c;
+  --accent: #e6eff9;
+  --accent-foreground: #1b4a78;
+  --primary: #12395c;
+  --primary-foreground: #f7fbff;
+  --secondary: #e5eaf0;
+  --secondary-foreground: #10151b;
+  --destructive: #b93a2e;
+  --input: #c9d3dd;
+  --ring: #12395c;
+  --chart-1: #12395c;
+  --chart-2: #7c9c2a;
   --chart-3: #d98243;
-  --chart-4: #4e8a6d;
+  --chart-4: #3f8767;
   --chart-5: #b94a46;
   --highlight: #d6f25f;
   --highlight-foreground: #15170e;
   --sun: #ffb381;
-  --radius: 1rem;
+  --radius: 0.875rem;
   --sidebar: var(--background);
   --sidebar-foreground: var(--foreground);
   --sidebar-primary: var(--primary);
@@ -43,10 +43,10 @@
   --sidebar-accent-foreground: var(--accent-foreground);
   --sidebar-border: var(--border);
   --sidebar-ring: var(--ring);
-  --life-soft: #3f4441;
-  --life-grid: #e4e2da;
-  --life-track: #e7e6dd;
-  --success: #1f7a52;
+  --life-soft: #39424d;
+  --life-grid: #e0e6ec;
+  --life-track: #e0e6ec;
+  --success: #1d7a52;
   --danger: var(--destructive);
   --card-elevated: var(--muted);
   --accent-soft: var(--accent);
@@ -57,31 +57,31 @@
 }
 
 .dark {
-  --background: #0e100e;
-  --foreground: #f1f2ec;
-  --card: #171a17;
-  --card-foreground: #f1f2ec;
-  --popover: #1b1f1a;
-  --popover-foreground: #f1f2ec;
-  --border: #2a2e28;
-  --muted: #20241f;
-  --muted-foreground: #9ba296;
-  --accent: #232a17;
-  --accent-foreground: #d6f25f;
+  --background: #0b1117;
+  --foreground: #edf2f7;
+  --card: #121a22;
+  --card-foreground: #edf2f7;
+  --popover: #16202a;
+  --popover-foreground: #edf2f7;
+  --border: #23303d;
+  --muted: #17212b;
+  --muted-foreground: #92a1b1;
+  --accent: #152a3d;
+  --accent-foreground: #a5d3ff;
   --primary: #d6f25f;
-  --primary-foreground: #14170a;
-  --secondary: #23271f;
-  --secondary-foreground: #f1f2ec;
+  --primary-foreground: #13160a;
+  --secondary: #1a2530;
+  --secondary-foreground: #edf2f7;
   --destructive: #ff8a7a;
-  --input: #363b32;
+  --input: #2e3c4a;
   --ring: #d6f25f;
   --chart-1: #d6f25f;
-  --chart-2: #ffb381;
-  --chart-3: #8fd3b6;
-  --chart-4: #e8c98a;
+  --chart-2: #7cc4ff;
+  --chart-3: #ffb381;
+  --chart-4: #8fd3b0;
   --chart-5: #ff8a7a;
   --highlight: #d6f25f;
-  --highlight-foreground: #14170a;
+  --highlight-foreground: #13160a;
   --sun: #ffb381;
   --sidebar: var(--background);
   --sidebar-foreground: var(--foreground);
@@ -91,9 +91,9 @@
   --sidebar-accent-foreground: var(--accent-foreground);
   --sidebar-border: var(--border);
   --sidebar-ring: var(--ring);
-  --life-soft: #b9bfb4;
-  --life-grid: #2b302a;
-  --life-track: #2c3620;
+  --life-soft: #b4c0cd;
+  --life-grid: #1f2a35;
+  --life-track: #1c2733;
   --success: #8fd3a8;
   --danger: var(--destructive);
   --card-elevated: var(--muted);
@@ -119,8 +119,9 @@ html.light { color-scheme: light; }
   --color-sun: var(--sun);
   --color-success: var(--success);
   --font-sans: 'Manrope Variable', 'Segoe UI', sans-serif;
-  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
-  --font-heading: var(--font-sans);
+  --font-mono: 'Manrope Variable', ui-monospace, monospace;
+  --font-display: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
+  --font-heading: var(--font-display);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -145,13 +146,13 @@ html.light { color-scheme: light; }
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
-  --radius-sm: calc(var(--radius) * 0.55);
-  --radius-md: calc(var(--radius) * 0.75);
+  --radius-sm: calc(var(--radius) * 0.4);
+  --radius-md: calc(var(--radius) * 0.6);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.35);
-  --radius-2xl: calc(var(--radius) * 1.7);
-  --radius-3xl: calc(var(--radius) * 2.1);
-  --radius-4xl: calc(var(--radius) * 2.5);
+  --radius-xl: calc(var(--radius) * 1.3);
+  --radius-2xl: calc(var(--radius) * 1.6);
+  --radius-3xl: calc(var(--radius) * 1.95);
+  --radius-4xl: calc(var(--radius) * 2.3);
 }
 
 @layer base {
@@ -177,22 +178,28 @@ html.light { color-scheme: light; }
   color: var(--card-foreground);
 }
 .life-accent-surface { background: var(--accent); }
-.life-page-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
-.life-page-header h1 { font-weight: 800; letter-spacing: -.05em; }
+.life-page-header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem; }
+.life-page-header h1 {
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 2.6vw, 2.6rem);
+  font-weight: 560;
+  line-height: 1.04;
+  letter-spacing: -.02em;
+}
 .life-eyebrow, .v2-eyebrow {
   margin: 0 0 .5rem;
   color: var(--muted-foreground);
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: .6875rem;
-  font-weight: 500;
-  letter-spacing: .14em;
+  font-weight: 700;
+  letter-spacing: .16em;
   text-transform: uppercase;
 }
 .v2-page-description { margin-top: .5rem; color: var(--muted-foreground); font-size: .875rem; line-height: 1.6; }
 .v2-primary-button {
   display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
-  min-height: 42px; padding: .625rem 1.1rem;
-  border: 1px solid transparent; border-radius: 999px;
+  min-height: 42px; padding: .625rem 1.15rem;
+  border: 1px solid transparent; border-radius: .75rem;
   background: var(--primary); color: var(--primary-foreground);
   font-size: .875rem; font-weight: 700;
   transition: background 150ms ease, transform 150ms ease;
@@ -514,10 +521,10 @@ html.light :is(.text-emerald-200, .text-emerald-300, .text-emerald-400) { color:
 .weather-indicator svg { flex-shrink: 0; }
 .weather-indicator:hover { color: var(--foreground); }
 .weather-stale { color: var(--muted-foreground); }
-.status-tabs { display: flex; flex-wrap: wrap; gap: .5rem; border-bottom: 1px solid var(--border); padding-bottom: .75rem; margin-bottom: 1.5rem; }
-.status-tab { display: inline-flex; align-items: center; gap: .5rem; border-radius: 999px; padding: .65rem .9rem; font-size: .875rem; color: var(--muted-foreground); }
-.status-tab:hover, .status-tab.active { background: var(--accent-soft); color: var(--accent-foreground); }
-.status-tab.active { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 25%, transparent); font-weight: 650; }
+.status-tabs { display: flex; flex-wrap: wrap; gap: 22px; border-bottom: 1px solid var(--border); padding-bottom: 0; margin-bottom: 22px; }
+.status-tab { display: inline-flex; align-items: center; gap: .5rem; min-height: 40px; padding: .5rem 2px; margin-bottom: -1px; border-bottom: 2px solid transparent; color: var(--muted-foreground); font-size: .875rem; font-weight: 650; transition: color 140ms ease, border-color 140ms ease; }
+.status-tab:hover { color: var(--foreground); }
+.status-tab.active { color: var(--foreground); border-bottom-color: var(--primary); font-weight: 750; }
 .fasting-indicator { display: inline-flex; align-items: center; gap: .4rem; min-height: 36px; font-size: 11px; white-space: nowrap; }
 .fasting-indicator:hover { color: var(--accent-foreground); }
 .heater-indicator { display: inline-flex; align-items: center; justify-content: center; justify-self: center; gap: .4rem; font-size: 11px; max-width: 180px; text-align: center; }
