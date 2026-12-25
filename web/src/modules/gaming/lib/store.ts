@@ -1,3 +1,4 @@
+import { parseTotal } from "./gold-heads";
 import { createModuleStore } from "@/lib/module-store";
 import { EXPERTISED_SKILLS, isSkillLevel, STARTING_SKILLS, type SkillLevels } from "./commander-skills";
 import { isFortChestCount, type FortRally } from "./fort-rewards";
@@ -204,4 +205,20 @@ export function removeCommander(id: string) {
   const now = Date.now();
   update(list => list.some(c => c.id === id && c.maxedAt === null)
     ? list.filter(c => c.id !== id || c.maxedAt !== null) : list, notes => moveQueueNotes(notes, id, now));
+}
+
+export function recordGoldHeads(input: string) {
+  const total = parseTotal(input);
+  if (total === null) return "0 эсвэл түүнээс их бүхэл тоо оруулна уу.";
+  gamingStore.set(data => {
+    const entries = data.goldHeads ?? [];
+    const recordedAt = Math.max(Date.now(), (entries[0]?.recordedAt ?? 0) + 1);
+    return { ...data, updatedAt: new Date(recordedAt).toISOString(),
+      goldHeads: [{ id: crypto.randomUUID(), recordedAt, total }, ...entries] };
+  });
+}
+
+export function undoGoldHeads(id: string) {
+  gamingStore.set(data => data.goldHeads?.[0]?.id !== id ? data :
+    { ...data, updatedAt: new Date().toISOString(), goldHeads: data.goldHeads.slice(1) });
 }

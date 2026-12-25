@@ -1,6 +1,6 @@
 namespace Life.Core;
 
-public enum WorkspacePage { Today, Spend, Transactions, Savings, Bills, Activity, Salary, Steam, Heater, Settings, Loans }
+public enum WorkspacePage { Today, Spend, Transactions, Savings, Bills, Activity, Salary, Steam, Heater, Settings, Loans, GoldHeads }
 
 public sealed record WorkspaceRoute(WorkspacePage Page, string Title, string Group, string Icon, params string[] Aliases)
 {
@@ -15,6 +15,7 @@ public sealed record WorkspaceRoute(WorkspacePage Page, string Title, string Gro
         new(WorkspacePage.Activity, "Үйл ажиллагаа", "Санхүү", "\uE945", "/spend/logs", "Activity", "Logs"),
         new(WorkspacePage.Salary, "Цалин", "Санхүү", "\uE8D4", "/spend/salary-logs", "Salary"),
         new(WorkspacePage.Steam, "Steam жагсаалт", "Хувийн", "\uE734", "Steam", "Wishlist"),
+        new(WorkspacePage.GoldHeads, "Rise of Kingdoms", "Хувийн", "\uE7C1", "/gaming", "RoK", "Gold Heads", "Алтан баримал"),
         new(WorkspacePage.Heater, "Халаагуур", "Хэрэгслүүд", "\uE9CA", "/status", "/status/electric-heater-schedule", "Heater", "Schedule"),
         new(WorkspacePage.Settings, "Тохиргоо", "Тохиргоо", "\uE713", "Settings", "Connection", "Sync", "Updates", "Синк", "Холболт"),
     ];

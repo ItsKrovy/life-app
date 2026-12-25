@@ -11,6 +11,7 @@
     <Compile Include="../ViewModels/BillRow.cs" Link="BillRow.cs" />
     <Compile Include="../ViewModels/CycleProgressRow.cs" Link="CycleProgressRow.cs" />
     <Compile Include="../ViewModels/HeaterEditor.cs" Link="HeaterEditor.cs" />
+    <Compile Include="../ViewModels/GoldHeadEditor.cs" Link="GoldHeadEditor.cs" />
     <Compile Include="../ViewModels/TransactionRow.cs" Link="TransactionRow.cs" />
     <Compile Include="../Windows/DesktopUpdates.cs" Link="DesktopUpdates.cs" />
     <Compile Include="../Windows/IssuerClient.cs" Link="IssuerClient.cs" />

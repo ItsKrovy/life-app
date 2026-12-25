@@ -56,7 +56,8 @@ function wordsByRows(blocks: Block[] | null) {
   return rows.sort((a, b) => a.y - b.y).map(row => ({ ...row, words: row.words.sort((a, b) => a.bbox.x0 - b.bbox.x0) }));
 }
 
-export async function recognizeSpeedups(file: File, signal: AbortSignal, onProgress: (message: string) => void): Promise<Partial<SpeedupAmounts>> {
+async function readScreenshot<T>(file: File, signal: AbortSignal, onProgress: (message: string) => void,
+  read: (worker: Worker, image: HTMLCanvasElement, psm: typeof import("tesseract.js").PSM, stopped: () => boolean) => Promise<T>): Promise<T> {
   const invalid = validateSpeedupImage(file);
   if (invalid) throw new Error(invalid);
   let worker: Worker | undefined;
@@ -89,53 +90,7 @@ export async function recognizeSpeedups(file: File, signal: AbortSignal, onProgr
         await worker.terminate();
         throw new DOMException("Recognition cancelled.", "AbortError");
       }
-      await worker.setParameters({ tessedit_pageseg_mode: PSM.SPARSE_TEXT, preserve_interword_spaces: "1", user_defined_dpi: "150" });
-      const { data } = await worker.recognize(image, {}, { text: true, blocks: true });
-      const rows = wordsByRows(data.blocks);
-      const candidates = rows.flatMap(({ words }) => {
-        let labelEnd = -1;
-        words.forEach((word, index) => { if (/\b(?:speedups?|up)\b/i.test(word.text)) labelEnd = index; });
-        if (labelEnd < 0) return [];
-
-        // The game icon is separated from the label by more than a line height.
-        // Ignore text OCR finds there while retaining words within the label.
-        let labelStart = labelEnd;
-        while (labelStart > 0) {
-          const { bbox } = words[labelStart];
-          const gap = bbox.x0 - words[labelStart - 1].bbox.x1;
-          if (gap > bbox.y1 - bbox.y0) break;
-          labelStart--;
-        }
-        const label = words.slice(labelStart, labelEnd + 1).map(word => word.text).join(" ");
-        const category = Object.keys(parseSpeedupText(`${label}\n0m`))[0] as SpeedupType | undefined;
-        return category ? [{ label, category, number: words.slice(labelEnd + 1) }] : [];
-      });
-      const text = candidates.filter(({ number }) => number.length > 0)
-        .map(({ label, number }) => `${label} ${number.map(word => word.text).join(" ")}`).join("\n");
-      const amounts = parseSpeedupText(rows.length ? text : data.text);
-
-      // Re-read an unreadable total in isolation with a numeric alphabet.
-      for (const { label, category, number } of candidates) {
-        if (signal.aborted || stopped) throw new DOMException("Recognition cancelled.", "AbortError");
-        // Two conflicting rows must remain unresolved, including on retry.
-        if (amounts[category] !== undefined || candidates.filter(value => value.category === category).length !== 1) continue;
-        if (!number.length) continue;
-        const left = Math.max(0, Math.min(...number.map(word => word.bbox.x0)) - 10);
-        const top = Math.max(0, Math.min(...number.map(word => word.bbox.y0)) - 15);
-        const bottom = Math.min(image.height, Math.max(...number.map(word => word.bbox.y1)) + 15);
-        const crop = document.createElement("canvas");
-        crop.width = image.width - left + 40;
-        crop.height = bottom - top + 40;
-        const context = crop.getContext("2d");
-        if (!context) continue;
-        context.fillStyle = "#fff";
-        context.fillRect(0, 0, crop.width, crop.height);
-        context.drawImage(image, left, top, image.width - left, bottom - top, 20, 20, image.width - left, bottom - top);
-        await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_LINE, tessedit_char_whitelist: "0123456789,m" });
-        const result = await worker.recognize(crop);
-        Object.assign(amounts, parseSpeedupText(`${label}\n${result.data.text}`));
-      }
-      return amounts;
+      return read(worker, image, PSM, () => stopped);
     })()]);
   } finally {
     stopped = true;
@@ -143,4 +98,63 @@ export async function recognizeSpeedups(file: File, signal: AbortSignal, onProgr
     signal.removeEventListener("abort", abort);
     if (worker) await worker.terminate().catch(() => {});
   }
+}
+
+export function recognizeGoldHeadCount(file: File, signal: AbortSignal) {
+  return readScreenshot(file, signal, () => {}, async (worker, image, PSM) => {
+    await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_LINE, user_defined_dpi: "150" });
+    return (await worker.recognize(image)).data.text.trim();
+  });
+}
+
+export async function recognizeSpeedups(file: File, signal: AbortSignal, onProgress: (message: string) => void): Promise<Partial<SpeedupAmounts>> {
+  return readScreenshot(file, signal, onProgress, async (worker, image, PSM, stopped) => {
+    await worker.setParameters({ tessedit_pageseg_mode: PSM.SPARSE_TEXT, preserve_interword_spaces: "1", user_defined_dpi: "150" });
+    const { data } = await worker.recognize(image, {}, { text: true, blocks: true });
+    const rows = wordsByRows(data.blocks);
+    const candidates = rows.flatMap(({ words }) => {
+      let labelEnd = -1;
+      words.forEach((word, index) => { if (/\b(?:speedups?|up)\b/i.test(word.text)) labelEnd = index; });
+      if (labelEnd < 0) return [];
+
+      // The game icon is separated from the label by more than a line height.
+      // Ignore text OCR finds there while retaining words within the label.
+      let labelStart = labelEnd;
+      while (labelStart > 0) {
+        const { bbox } = words[labelStart];
+        const gap = bbox.x0 - words[labelStart - 1].bbox.x1;
+        if (gap > bbox.y1 - bbox.y0) break;
+        labelStart--;
+      }
+      const label = words.slice(labelStart, labelEnd + 1).map(word => word.text).join(" ");
+      const category = Object.keys(parseSpeedupText(`${label}\n0m`))[0] as SpeedupType | undefined;
+      return category ? [{ label, category, number: words.slice(labelEnd + 1) }] : [];
+    });
+    const text = candidates.filter(({ number }) => number.length > 0)
+      .map(({ label, number }) => `${label} ${number.map(word => word.text).join(" ")}`).join("\n");
+    const amounts = parseSpeedupText(rows.length ? text : data.text);
+
+    // Re-read an unreadable total in isolation with a numeric alphabet.
+    for (const { label, category, number } of candidates) {
+      if (signal.aborted || stopped()) throw new DOMException("Recognition cancelled.", "AbortError");
+      // Two conflicting rows must remain unresolved, including on retry.
+      if (amounts[category] !== undefined || candidates.filter(value => value.category === category).length !== 1) continue;
+      if (!number.length) continue;
+      const left = Math.max(0, Math.min(...number.map(word => word.bbox.x0)) - 10);
+      const top = Math.max(0, Math.min(...number.map(word => word.bbox.y0)) - 15);
+      const bottom = Math.min(image.height, Math.max(...number.map(word => word.bbox.y1)) + 15);
+      const crop = document.createElement("canvas");
+      crop.width = image.width - left + 40;
+      crop.height = bottom - top + 40;
+      const context = crop.getContext("2d");
+      if (!context) continue;
+      context.fillStyle = "#fff";
+      context.fillRect(0, 0, crop.width, crop.height);
+      context.drawImage(image, left, top, image.width - left, bottom - top, 20, 20, image.width - left, bottom - top);
+      await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_LINE, tessedit_char_whitelist: "0123456789,m" });
+      const result = await worker.recognize(crop);
+      Object.assign(amounts, parseSpeedupText(`${label}\n${result.data.text}`));
+    }
+    return amounts;
+  });
 }

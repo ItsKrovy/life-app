@@ -1,3 +1,4 @@
+import { normalizeGoldHeads, type GoldHeadEntry } from "./gold-heads";
 import { EXPERTISED_SKILLS, normalizeSkillLevels, STARTING_SKILLS, type SkillLevels } from "./commander-skills";
 import { normalizeFortRallies, type FortRally } from "./fort-rewards";
 import { normalizeSpeedupSnapshots, type SpeedupSnapshot } from "./speedups";
@@ -45,10 +46,11 @@ export type GamingData = {
   gearNotes?: GearNote[];
   speedups?: SpeedupSnapshot[];
   fortRallies?: FortRally[];
+  goldHeads?: GoldHeadEntry[];
 };
 
 export function emptyPlanner(): GamingData {
-  return { version: 1, updatedAt: "", commanders: [], queueNotes: [], gear: [], gearNotes: [], speedups: [], fortRallies: [] };
+  return { version: 1, updatedAt: "", commanders: [], queueNotes: [], gear: [], gearNotes: [], speedups: [], fortRallies: [], goldHeads: [] };
 }
 
 function validTime(value: unknown): value is number {
@@ -175,6 +177,7 @@ export function normalizePlanner(raw: unknown): GamingData {
   }
   return { version: 1, updatedAt: typeof data.updatedAt === "string" ? data.updatedAt : "", commanders, queueNotes,
     gear: normalizeGear(data.gear), gearNotes: normalizeGearNotes(data.gearNotes, data.gearQueueNotes),
+    goldHeads: normalizeGoldHeads(data.goldHeads),
     speedups: normalizeSpeedupSnapshots(data.speedups), fortRallies: normalizeFortRallies(data.fortRallies) };
 }
 

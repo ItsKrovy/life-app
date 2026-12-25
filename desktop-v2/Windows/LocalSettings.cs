@@ -76,7 +76,7 @@ internal sealed class LocalSettings
                     .Select(row => row with { CategoryEditable = false, BillLinkable = false }).ToArray(),
             },
             Heater = null, Realtime = null, Fasting = null, Savings = null, Bills = null, ActionLog = null,
-            SalaryLogs = null, SteamWishlist = null, Capabilities = null,
+            SalaryLogs = null, SteamWishlist = null, Capabilities = null, GoldHeads = null,
         };
         WriteProtected(WorkspaceCachePath, cache.Scope, cache with { Snapshot = projection }, maxBytes: 512 * 1024);
     }

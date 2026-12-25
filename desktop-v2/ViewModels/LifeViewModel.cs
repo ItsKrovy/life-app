@@ -46,6 +46,7 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
     private string pcName = Environment.MachineName;
     private string remoteError = "";
     public HeaterEditor? Editor { get; private set; }
+    public GoldHeadEditor? GoldHeads { get; private set; }
     private Preferences preferences = new();
     private bool disposed;
     private bool connecting;
@@ -544,6 +545,13 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
         try { cache = settings.ReadCache(); }
         catch (Exception error) when (IsStorageError(error)) { }
         session = new SyncSession(saved, api, pusher, cache, settings.WriteCache);
+        var active = session;
+        GoldHeads = new GoldHeadEditor(async change =>
+        {
+            try { await api.SaveGoldHeadsAsync(saved, change, active.Cancellation); }
+            finally { active.Refresh(); }
+        });
+        OnChanged(nameof(GoldHeads));
         session.Changed += UpdateSnapshot;
         session.SnapshotConfirmed += StoreWorkspaceCache;
         Editor = new HeaterEditor((write, token) => api.HeaterAsync(saved, write, token), () => session?.Refresh());
@@ -624,6 +632,8 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
     {
         session?.Dispose();
         session = null;
+        GoldHeads = null;
+        OnChanged(nameof(GoldHeads));
         Transactions = [];
         OnChanged(nameof(Transactions));
         OnChanged(nameof(RecentTransactions));
@@ -734,6 +744,7 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
         RefreshClock(DateTimeOffset.UtcNow);
         UpdateTransactions();
         UpdateSteamGames(DateTimeOffset.UtcNow);
+        GoldHeads?.Update(session?.Current?.GoldHeads, session is { State: SyncState.Ready, IsRefreshing: false });
         foreach (var name in new[] { nameof(IsConnected), nameof(DeviceIdentity), nameof(SyncStatus), nameof(SyncError), nameof(CacheError), nameof(CalendarDate),
                      nameof(LastSync), nameof(LiveStatus), nameof(Spending), nameof(Recent), nameof(SavingsAccounts), nameof(HasSavings),
                      nameof(Loans), nameof(LoanMetrics), nameof(LoanHeadline), nameof(CanManageLoans), nameof(HasOpenLoans),

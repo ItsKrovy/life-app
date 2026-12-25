@@ -85,7 +85,7 @@ public sealed record Snapshot(
     Spend? Spend, HeaterSchedule? Heater, RealtimeConfig? Realtime, FastingSnapshot? Fasting,
     Savings? Savings, Bills? Bills,
     ActionLog? ActionLog = null, SalaryLog? SalaryLogs = null, SteamWishlist? SteamWishlist = null,
-    Capabilities? Capabilities = null, ElectricityMeter? Electricity = null);
+    Capabilities? Capabilities = null, ElectricityMeter? Electricity = null, GoldHeadReport? GoldHeads = null);
 
 public sealed record ElectricityMeter(DateOnly? StartedOn, DateOnly? LatestReading);
 

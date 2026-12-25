@@ -6,8 +6,10 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, Di
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { TOTAL_GOLD_HEADS } from "./lib/commander-skills";
 import { FortRewardsPage } from "./fort-rewards";
 import { GearingPage } from "./gearing";
+import { GoldHeadsPage } from "./gold-heads";
 import { SpeedupsPage } from "./speedups";
 import { Textarea } from "@/components/ui/textarea";
 import { CommanderSkills } from "./commander-skills";
@@ -273,7 +275,7 @@ function QueuedCommander({ commander, index, count, canStart, estimatedFinish }:
   </details>;
 }
 
-function CommanderPlanner() {
+function CommanderPlanner({ openGoldHeads }: { openGoldHeads: () => void }) {
   const data = useSyncExternalStore(gamingStore.subscribe, gamingStore.get, gamingStore.getServer);
   const [editingCommander, setEditingCommander] = useState<Commander | null>(null);
   const [reminderDraft, setReminderDraft] = useState<{ commander: Commander; position?: "after" } | null>(null);
@@ -288,6 +290,7 @@ function CommanderPlanner() {
   const savedNotes = queueNotes.filter(note => note.movedAt !== null).sort((a, b) => a.movedAt! - b.movedAt!);
   const history = data.commanders.filter(c => c.maxedAt !== null).sort((a, b) => b.maxedAt! - a.maxedAt!);
   const next = queue[0];
+  const saved = data.goldHeads?.[0]?.total;
   const now = usePlannerClock(Boolean(active.length || next));
   const average = history.length ? history.reduce((sum, c) => sum + investedDuration(c, now), 0) / history.length : null;
   const queueStartsAt = Math.max(now, ...active.map(c => now + Math.max(0, (average ?? 0) - investedDuration(c, now))));
@@ -317,6 +320,9 @@ function CommanderPlanner() {
             <h3 className="break-words font-serif text-2xl">{next ? next.name : "Жанжин сонгоно уу"}</h3>
             <p className="mt-1 text-sm text-muted-foreground">{next ? "Хөгжүүлэх дарааллын эхний жанжин." : "Жанжин хөгжүүлж эхлэхэд хугацаа тоологдоно."}</p>
           </div>
+          {(paused.length > 0 || saved !== undefined) && <Button variant="outline" className="h-auto min-h-10 whitespace-normal" onClick={openGoldHeads}>
+            <Crown className="text-amber-600" />Gold Heads · {saved === undefined ? "Нөөцөө бүртгэх" : `${saved} / ${TOTAL_GOLD_HEADS}`}
+          </Button>}
           {next ? <Button className="h-10" onClick={() => startCommander(next.id)}><Flag />Хөгжүүлж эхлэх</Button> : <StartDialog />}
         </div>}
       </Card>
@@ -383,7 +389,7 @@ function CommanderPlanner() {
 
 export function GamingPage() {
   const [tab, setTab] = useState("commanders");
-  const tabClassName = "h-10 min-w-0 px-1 text-xs sm:px-4 sm:text-sm [&_svg]:hidden sm:[&_svg]:block";
+  const tabClassName = "col-span-2 h-10 min-w-0 px-1 text-xs md:px-3 md:text-sm [&_svg]:hidden md:[&_svg]:block";
   return <div className="space-y-5">
     <datalist id="rok-commander-names">{suggestedNames.map(name => <option key={name} value={name} />)}</datalist>
     <header className="relative isolate flex min-h-48 items-end overflow-hidden rounded-2xl bg-teal-950 px-6 py-7 text-white sm:min-h-56 sm:px-9 sm:py-8">
@@ -396,13 +402,15 @@ export function GamingPage() {
     </header>
     <Tabs value={tab} onValueChange={setTab} className="gap-5">
       <TabsList aria-label="Хаант улсуудын төлөвлөгчдийн өсөлт"
-        className="grid w-full grid-cols-[1.2fr_repeat(3,minmax(0,1fr))] gap-0.5 group-data-horizontal/tabs:h-auto sm:inline-flex sm:w-fit">
+        className="grid w-full grid-cols-6 gap-0.5 group-data-horizontal/tabs:h-auto md:inline-flex md:w-fit">
         <TabsTrigger value="commanders" className={tabClassName}><Swords />Жанжид</TabsTrigger>
+        <TabsTrigger value="gold-heads" className={tabClassName}><Crown />Gold Heads</TabsTrigger>
         <TabsTrigger value="gearing" className={tabClassName}><Shield />Хэрэгсэл</TabsTrigger>
-        <TabsTrigger value="speedups" className={tabClassName}><Clock3 />Хурдасгуур</TabsTrigger>
-        <TabsTrigger value="rewards" className={tabClassName}><Gift />Шагнал</TabsTrigger>
+        <TabsTrigger value="speedups" className={tabClassName + " col-span-3"}><Clock3 />Хурдасгуур</TabsTrigger>
+        <TabsTrigger value="rewards" className={tabClassName + " col-span-3"}><Gift />Шагнал</TabsTrigger>
       </TabsList>
-      <TabsContent value="commanders" forceMount className="data-[state=inactive]:hidden"><CommanderPlanner /></TabsContent>
+      <TabsContent value="commanders" forceMount className="data-[state=inactive]:hidden"><CommanderPlanner openGoldHeads={() => { setTab("gold-heads"); requestAnimationFrame(() => document.getElementById("gold-total")?.focus()); }} /></TabsContent>
+      <TabsContent value="gold-heads" forceMount className="data-[state=inactive]:hidden"><GoldHeadsPage /></TabsContent>
       <TabsContent value="gearing" forceMount className="data-[state=inactive]:hidden"><GearingPage /></TabsContent>
       <TabsContent value="speedups" forceMount className="data-[state=inactive]:hidden"><SpeedupsPage active={tab === "speedups"} /></TabsContent>
       <TabsContent value="rewards" forceMount className="data-[state=inactive]:hidden"><FortRewardsPage /></TabsContent>

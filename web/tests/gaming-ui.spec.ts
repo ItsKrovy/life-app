@@ -109,12 +109,12 @@ test("speedup screenshots are read locally through upload and Ctrl+V, reviewed a
   const screenshot = fileURLToPath(new URL("./fixtures/rok-speedups.png", import.meta.url));
   await page.getByLabel("Хурдасгах дэлгэцийн зураг", { exact: true }).setInputFiles(screenshot);
   await expect(page.getByLabel("Барилга минут", { exact: true })).toHaveValue("33107", { timeout: 60_000 });
-  for (const [label, value] of [["Research", "40815"], ["Training", "623188"], ["Healing", "55900"], ["Universal", "560173"]]) {
-    await expect(page.getByLabel(`${label} minutes`, { exact: true })).toHaveValue(value);
+  for (const [label, value] of [["Судалгаа", "40815"], ["Цэрэг сургах", "623188"], ["Эмчилгээ", "55900"], ["Бүх нийтийн", "560173"]]) {
+    await expect(page.getByLabel(`${label} минут`, { exact: true })).toHaveValue(value);
   }
   expect(state.saves).toBe(0);
   await page.getByLabel("Барилга минут", { exact: true }).fill("33,108");
-  await page.getByRole("switch", { name: "Flag as spending", exact: true }).check();
+  await page.getByRole("switch", { name: "Зардлын шинж тэмдэг", exact: true }).check();
   await page.getByRole("button", { name: "Зургийг хадгалах", exact: true }).click();
   await expect.poll(() => state.cloud?.speedups?.length).toBe(1);
   expect(state.cloud?.speedups?.[0].minutes).toEqual({ building: 33108, research: 40815, training: 623188, healing: 55900, universal: 560173 });
@@ -129,10 +129,10 @@ test("speedup screenshots are read locally through upload and Ctrl+V, reviewed a
   }, readFileSync(croppedScreenshot).toString("base64"));
   await page.keyboard.press("Control+V");
   await expect(page.getByText("Таван хэмжээгээ бүгдийг нь уншина уу. Санахын өмнө тэдгээрийг хянана уу.")).toBeVisible({ timeout: 60_000 });
-  for (const [label, value] of [["Building", "11553"], ["Research", "45401"], ["Training", "644616"], ["Healing", "71480"], ["Universal", "611822"]]) {
-    await expect(page.getByLabel(`${label} minutes`, { exact: true })).toHaveValue(value);
+  for (const [label, value] of [["Барилга", "11553"], ["Судалгаа", "45401"], ["Цэрэг сургах", "644616"], ["Эмчилгээ", "71480"], ["Бүх нийтийн", "611822"]]) {
+    await expect(page.getByLabel(`${label} минут`, { exact: true })).toHaveValue(value);
   }
-  await expect(page.getByRole("switch", { name: "Flag as spending", exact: true })).not.toBeChecked();
+  await expect(page.getByRole("switch", { name: "Зардлын шинж тэмдэг", exact: true })).not.toBeChecked();
   await page.getByRole("tab", { name: "Жанжид", exact: true }).click();
   await page.getByRole("tab", { name: "Хурдасгуур", exact: true }).click();
   await expect(page.getByLabel("Барилга минут", { exact: true })).toHaveValue("11553");
@@ -1110,4 +1110,68 @@ test("gearing migrates the previous planner and preserves pending and saved remi
   await page.getByRole("tab", { name: "Хэрэгсэл", exact: true }).click();
   await expect(reminders.getByRole("textbox").first()).toHaveValue("Updated old note");
   expect(state.saves).toBe(1);
+});
+
+test("gold heads track a fresh and paused commander, review a screenshot and sync absolute totals", async ({ page, context }) => {
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  const paused = { id: "paused", name: "Paused target", startedAt: 1, maxedAt: null, note: "Wait",
+    pauses: [{ pausedAt: 2, resumedAt: null }], skillLevels: [5, 5, 1, 1] as const };
+  const state = await mockPlanner(page, context, { version: 1, updatedAt: "2026-01-01T00:00:00Z", commanders: [paused] });
+  await page.goto("/gaming");
+  const tab = page.getByRole("tab", { name: "Gold Heads" });
+  await page.getByRole("tab", { name: "Жанжид", exact: true }).click();
+  await page.keyboard.press("ArrowRight");
+  await expect(tab).toHaveAttribute("aria-selected", "true");
+  const input = page.getByLabel("Одоогийн нийт тоо");
+  const progress = page.getByRole("progressbar", { name: "Шинэ жанжин" });
+  await input.fill("-5");
+  await input.press("Enter");
+  await expect(page.getByRole("alert")).toContainText("бүхэл тоо");
+  const png = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 200;
+    canvas.height = 90;
+    const draw = canvas.getContext("2d")!;
+    draw.fillStyle = "navy";
+    draw.fillRect(0, 0, 200, 90);
+    draw.fillStyle = "white";
+    draw.font = "bold 60px Arial";
+    draw.fillText("345", 42, 65);
+    return canvas.toDataURL().split(",")[1];
+  });
+  await page.getByLabel("Алтан баримлын зураг").setInputFiles({ name: "count.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
+  await expect(input).toHaveValue("345", { timeout: 25000 });
+  expect(state.saves).toBe(0);
+  await input.press("Enter");
+  await expect(progress).toHaveAttribute("aria-valuenow", "50");
+  await expect(page.getByRole("progressbar", { name: paused.name })).toHaveAttribute("aria-valuenow", "69");
+  await expect.poll(() => state.cloud?.goldHeads?.map(row => row.total)).toEqual([345]);
+  expect(state.cloud!.commanders).toEqual([paused]);
+  await page.reload();
+  await page.getByRole("button", { name: "Gold Heads · 345 / 690" }).click();
+  await expect(input).toBeFocused();
+  await expect(progress).toHaveAttribute("aria-valuenow", "50");
+  await input.fill("0");
+  const recordedAt = Date.now() + 100;
+  const saves = state.saves;
+  state.cloud = { ...state.cloud!, updatedAt: new Date(recordedAt).toISOString(),
+    goldHeads: [{ id: "other", recordedAt, total: 700 }, ...state.cloud!.goldHeads!] };
+  await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+  await expect(progress).toHaveAttribute("aria-valuenow", "100");
+  await expect(page.getByText("Бэлэн · 10 үлдэнэ")).toBeVisible();
+  await expect(input).toHaveValue("0");
+  expect(state.saves).toBe(saves);
+  await input.press("Enter");
+  await expect(progress).toHaveAttribute("aria-valuenow", "0");
+  await page.getByRole("button", { name: "Сүүлийн бүртгэлийг буцаах" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Буцаах", exact: true }).click();
+  await expect(progress).toHaveAttribute("aria-valuenow", "100");
+  for (const colorScheme of ["dark", "light"] as const) {
+    await page.emulateMedia({ colorScheme });
+    await page.setViewportSize({ width: 320, height: 760 });
+    await expect(input).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  }
+  expect(errors).toEqual([]);
 });

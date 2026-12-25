@@ -168,6 +168,20 @@ public sealed class LifeApi : ILifeApi, IDisposable
         return reply;
     }
 
+    public async Task SaveGoldHeadsAsync(LifeConnection connection, GoldHeadChange change, CancellationToken token)
+    {
+        using var response = await SendAsync(connection, "/api/kotlin?module=gold-heads", change, token);
+        GoldHeadReply? reply;
+        try { reply = await response.Content.ReadFromJsonAsync<GoldHeadReply>(LifeJson.Options, token); }
+        catch (JsonException) { reply = null; }
+        if (response.StatusCode == HttpStatusCode.Conflict)
+            throw new LifeApiException("Нөөц өөрчлөгдсөн байна. Шинэчилж шалгаад дахин оролдоно уу.", conflict: true);
+        if (!response.IsSuccessStatusCode || reply is not { Ok: true } || reply.OperationId != change.OperationId)
+            throw new LifeApiException("Нөөц хадгалагдсаныг баталгаажуулж чадсангүй. Шинэчилж шалгана уу.");
+    }
+
+    private sealed record GoldHeadReply(bool Ok, string? OperationId);
+
     public async Task SaveSteamWishAsync(LifeConnection connection, SteamWishChange change, CancellationToken token)
     {
         using var response = await SendAsync(connection, "/api/kotlin?module=steam-wishlist", change, token);

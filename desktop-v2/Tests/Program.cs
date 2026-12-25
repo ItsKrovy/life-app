@@ -38,6 +38,7 @@ Check(WorkspaceRoute.Resolve("/spend/expenses") == WorkspacePage.Transactions &&
       WorkspaceRoute.Resolve("/finance/") == WorkspacePage.Spend && WorkspaceRoute.Resolve("/savings/plan") == WorkspacePage.Savings &&
       WorkspaceRoute.Resolve("/status") == WorkspacePage.Heater && WorkspaceRoute.Resolve("/unsupported") is null,
     "Legacy Life routes resolve to the intended native workspace pages.");
+await TestGoldHeads();
 await TestAuthenticatedHttp();
 using (var context = new TestContext())
     context.Run(async () =>
@@ -331,6 +332,49 @@ static async Task TestIssuerRequests(HttpListener server, string origin, Cancell
     await status;
 }
 
+static async Task TestGoldHeads()
+{
+    Check(WorkspaceRoute.Resolve("/gaming") == WorkspacePage.GoldHeads, "Open the native RoK tracker.");
+    var report = JsonSerializer.Deserialize<GoldHeadReport>("""
+        {"total":190,"cost":690,"net":10,"days":2,"daily":5,
+         "fresh":{"skills":"1111","invested":0,"remaining":690,"missing":500,"surplus":0,
+         "percent":27.5,"affordable":8,"next":45,"etaDays":100,"eta":"2027-01-01"},
+         "milestones":[{"upgrades":8,"cost":190,"missing":0}],"commanders":[],
+         "history":[{"id":"previous","recordedAt":172800000,"total":190,"change":10}]}
+        """, LifeJson.Options)!;
+    Check(report.Fresh.Summary.Contains("500") && report.Fresh.Detail.Contains("2027-01-01") &&
+        report.Milestones.Single().Status == "Бэлэн" && report.History.Single().Delta == "+10",
+        "Show the shared expertise, pace and milestone calculations.");
+    var changes = new List<GoldHeadChange>();
+    var pending = new TaskCompletionSource();
+    var editor = new GoldHeadEditor(change => { changes.Add(change); return pending.Task; });
+    editor.Update(report, true);
+    foreach (var invalid in new[] { "", "-1", "1.2", "1,00", "2147483648" })
+    {
+        editor.Input = invalid;
+        await editor.SubmitAsync();
+        Check(changes.Count == 0 && editor.Message != "", "Reject invalid inventory totals.");
+    }
+    await editor.ReadImageAsync(() => Task.FromResult<string?>("345"));
+    Check(editor.Input == "345" && changes.Count == 0, "Review recognized inventory before saving.");
+    await editor.ReadImageAsync(() => Task.FromResult<string?>("34 55"));
+    Check(editor.Input == "345" && changes.Count == 0, "Never combine ambiguous counts.");
+    editor.Input = "1,234";
+    var save = editor.SubmitAsync();
+    Check(!editor.CanSave && changes.Single() is { Total: 1234, ExpectedId: "previous" }, "Save an absolute total once.");
+    editor.Input = "0";
+    editor.Update(report with { Total = 201 }, true);
+    pending.SetResult();
+    await save;
+    Check(editor.Input == "0", "Keep the draft typed during a save and refresh.");
+    await editor.SubmitAsync();
+    Check(changes.Last().Total == 0 && editor.Input == "", "Zero is a valid stock count.");
+    await editor.SubmitAsync(undo: true);
+    Check(changes.Last() is { Total: null, ExpectedId: "previous" }, "Undo only the confirmed latest entry.");
+    editor.Update(null, false);
+    Check(!editor.CanSave && !editor.CanUndo, "Older hubs cannot accept edits.");
+}
+
 static async Task TestAuthenticatedHttp()
 {
     try
@@ -375,6 +419,15 @@ static async Task TestAuthenticatedHttp()
     var snapshot = await fetch;
     Check(snapshot.CalendarDate == new DateOnly(2026, 10, 12) && snapshot.Spend?.TodayTotal == 12.34m && snapshot.Heater is null,
         "Retain the authoritative date and cents when optional fields are absent.");
+
+    var heads = new GoldHeadChange("fixture-heads-operation", null, 345);
+    var savingHeads = api.SaveGoldHeadsAsync(connection, heads, timeout.Token);
+    request = await server.GetContextAsync().WaitAsync(timeout.Token);
+    Check(request.Request.Url?.Query == "?module=gold-heads" && request.Request.Headers["x-mobile-secret"] == "test" &&
+        await JsonSerializer.DeserializeAsync<GoldHeadChange>(request.Request.InputStream, LifeJson.Options, timeout.Token) == heads,
+        "Send only the expected inventory ID, operation ID and total to the authenticated tracker.");
+    await Reply("""{"ok":true,"operationId":"fixture-heads-operation"}""");
+    await savingHeads;
 
     var salary = new SalaryDraft("fixture-entry-123", "2026-10", 100, null, null);
     var preview = api.PreviewSalaryAsync(connection, salary, timeout.Token);
@@ -530,6 +583,12 @@ static async Task TestSync()
     Check(alerts.Count(alert => alert.Kind == AlertKind.Document) == 1, "One operation ID produces one change alert.");
     Check(cache?.ExpenseIds?.Contains("bank") == true, "Persist the merged ID history.");
 
+    live.Emit(new(Document: new("gaming/data.json", "heads")));
+    var gaming = await api.Next();
+    live.Emit(new(Document: new("gaming/data.json", "heads")));
+    gaming.SetResult(SnapshotWith(expense));
+    await WaitFor(() => !session.IsRefreshing);
+
     live.Emit(new(State: RealtimeState.Reconnecting));
     live.Emit(new(State: RealtimeState.Subscribed));
     var catchUp = await api.Next();
@@ -543,7 +602,7 @@ static async Task TestSync()
     late.SetResult(SnapshotWith(new Expense("old-session", 1, null, null, start)));
     await WaitFor(() => !session.IsRefreshing);
     Check(session.Expenses.Single().Id == "bank", "A late response must not be applied after session disposal.");
-    Check(api.Reads == 4, "Exactly one trailing read follows the burst; reconnect and manual refresh each trigger one read.");
+    Check(api.Reads == 5, "A gaming invalidation, reconnect and manual refresh each trigger one read.");
 }
 
 static async Task TestElectricityReminder()

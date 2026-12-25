@@ -8,8 +8,8 @@ export const EXPERTISED_SKILLS: SkillLevels = [5, 5, 5, 5];
 
 // Standard legendary skill upgrade costs in order, excluding summoning.
 // The next upgrade costs the same regardless of which skill receives it.
-const GOLD_HEAD_COSTS = [10, 10, 15, 15, 30, 30, 40, 40, 45, 45, 50, 50, 75, 75, 80, 80];
-const TOTAL_GOLD_HEADS = GOLD_HEAD_COSTS.reduce((sum, cost) => sum + cost, 0);
+export const GOLD_HEAD_COSTS = [10, 10, 15, 15, 30, 30, 40, 40, 45, 45, 50, 50, 75, 75, 80, 80];
+export const TOTAL_GOLD_HEADS = GOLD_HEAD_COSTS.reduce((sum, cost) => sum + cost, 0);
 
 export function isSkillLevel(value: unknown): value is SkillLevel {
   return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 5;

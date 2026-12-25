@@ -27,6 +27,7 @@ public partial class MainWindow
             [WorkspacePage.Today] = TodayPage, [WorkspacePage.Spend] = SpendPage,
             [WorkspacePage.Transactions] = TransactionsPage, [WorkspacePage.Savings] = SavingsPage,
             [WorkspacePage.Loans] = LoansPage,
+            [WorkspacePage.GoldHeads] = GoldHeadsPage,
             [WorkspacePage.Bills] = BillsPage, [WorkspacePage.Activity] = ActivityPage,
             [WorkspacePage.Salary] = SalaryPage, [WorkspacePage.Steam] = SteamPage,
             [WorkspacePage.Heater] = HeaterPage, [WorkspacePage.Settings] = SettingsPage,

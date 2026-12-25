@@ -26,6 +26,7 @@ import { salaryLogsSnapshot } from "@/modules/spend/lib/salary-log-blob";
 import { realtimePublicConfig } from "@/modules/spend/lib/realtime";
 import { ingestIncomingSms } from "@/modules/spend/lib/incoming-sms";
 import type { IncomingSms } from "@/modules/spend/lib/sms";
+import { handleGoldHeads, loadGoldHeads } from "@/modules/gaming/lib/gold-heads.server";
 import { handleSteamWishlistMobile, loadSteamWishlist } from "@/modules/spend/lib/steam-wishlist.server";
 import { canEditExpenseCategory, canEditTransactionCategory, handleExpenseCategory } from "@/modules/spend/lib/expense-category.server";
 import { handleExpenseCreate } from "@/modules/spend/lib/expense-create.server";
@@ -75,7 +76,7 @@ async function snapshotResponse(request: Request) {
     const timeZone = requestTimeZone(request);
     const instant = new Date();
     const now = nowInTimeZone(timeZone, instant);
-    const [spend, savings, actionLog, subscriptions, heater, fasting, salaryLogs, steamWishlist, electricity] =
+    const [spend, savings, actionLog, subscriptions, heater, fasting, salaryLogs, steamWishlist, electricity, goldHeads] =
       await Promise.all([
         loadSpendData(),
         loadPlannerSettings(),
@@ -96,6 +97,7 @@ async function snapshotResponse(request: Request) {
           console.error("Unable to load the electricity meter for mobile", error);
           return undefined;
         }),
+        workspace ? loadGoldHeads().catch(() => undefined) : undefined,
       ]);
     const snapshot = buildMobileSnapshot({
       spend,
@@ -139,6 +141,7 @@ async function snapshotResponse(request: Request) {
         ? { ...salaryLogs, incomeRate: salaryIncomeRate(subscriptions.fxStatus?.incomeRate) }
         : salaryLogs,
       electricity: electricity === null ? { startedOn: null, latestReading: null } : electricity,
+      goldHeads,
       steamWishlist: steamWishlist ? {
         items: steamWishlist.items,
         usdToMntRate: subscriptions.fxStatus?.rates?.find((rate) => rate.baseCurrency === "USD")?.rate ?? null,
@@ -190,6 +193,8 @@ export const Route = createFileRoute("/api/kotlin")({
           return handleExpenseBillPayment(request);
         if (new URL(request.url).searchParams.get("module") === "salary-logs")
           return handleSalaryMobile(request);
+        if (new URL(request.url).searchParams.get("module") === "gold-heads")
+          return handleGoldHeads(request);
         if (new URL(request.url).searchParams.get("module") === "steam-wishlist")
           return handleSteamWishlistMobile(request);
         if (new URL(request.url).searchParams.get("module") === "savings")

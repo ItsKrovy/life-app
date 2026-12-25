@@ -1,0 +1,111 @@
+<UserControl x:Class="desktop_v2.GoldHeadsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="Visible"/>
+        <DataTemplate x:Key="Target">
+            <StackPanel Margin="0,10">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding Summary}" FontWeight="SemiBold" Margin="12,0,0,0"/>
+                    <TextBlock Text="{Binding Heading}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                </DockPanel>
+                <ProgressBar Value="{Binding Percent, Mode=OneWay}" Maximum="100" Height="7" Margin="0,8"
+                             AutomationProperties.Name="{Binding Heading}"/>
+                <TextBlock Text="{Binding Detail}" Style="{StaticResource WorkspaceMetadata}"/>
+            </StackPanel>
+        </DataTemplate>
+    </UserControl.Resources>
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="22,18" MaxWidth="980">
+            <TextBlock Text="Rise of Kingdoms" Style="{StaticResource WorkspaceTitle}"/>
+            <TextBlock Text="Gold Heads · Алтан баримал" Style="{StaticResource WorkspaceSection}" Margin="0,4,0,16"/>
+            <TextBlock Text="Нөөцийн мэдээлэл ирээгүй байна. Холболтоо шалгаад шинэчилнэ үү.">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock" BasedOn="{StaticResource WorkspaceMetadata}">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Report, FallbackValue={x:Null}}" Value="{x:Null}">
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+            <Border Style="{StaticResource WorkspaceCard}">
+                <StackPanel>
+                    <TextBlock Text="{Binding Report.Stock}" FontSize="26" FontWeight="SemiBold"/>
+                    <TextBlock Text="{Binding Report.Pace}" Style="{StaticResource WorkspaceMetadata}" Margin="0,3,0,12"/>
+                    <WrapPanel>
+                        <Label Content="Одоогийн нийт тоо" Target="{Binding ElementName=Amount}" VerticalAlignment="Center"/>
+                        <TextBox x:Name="Amount" Text="{Binding Input, UpdateSourceTrigger=PropertyChanged}" Width="146"
+                                 KeyDown="AmountKeyDown" VerticalContentAlignment="Center" Padding="8,5" Margin="8,0"/>
+                        <Button Content="Хадгалах" Style="{StaticResource WorkspacePrimary}" IsEnabled="{Binding CanSave, FallbackValue=False}" Click="Save"/>
+                        <Button x:Name="ImageButton" Content="Зургаас унших" Margin="8,0,0,0" Style="{StaticResource WorkspaceButton}"
+                                IsEnabled="{Binding CanSave, FallbackValue=False}" Click="ReadImage"/>
+                    </WrapPanel>
+                    <TextBlock x:Name="ImageHint" Text="Зөвхөн тоо харагдахаар тайрсан зураг сонгоно уу. Зураг төхөөрөмж дээр үлдэнэ."
+                               Style="{StaticResource WorkspaceMetadata}" Margin="0,8,0,0"/>
+                    <TextBlock Text="{Binding Message}" AutomationProperties.LiveSetting="Polite" Style="{StaticResource WorkspaceMetadata}"/>
+                </StackPanel>
+            </Border>
+            <StackPanel DataContext="{Binding Report}">
+                <StackPanel.Style>
+                    <Style TargetType="StackPanel">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding}" Value="{x:Null}">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </StackPanel.Style>
+                <Border Style="{StaticResource WorkspaceCard}" Margin="0,12,0,0">
+                    <StackPanel>
+                        <TextBlock Text="Expertise · 5/5/5/5" Style="{StaticResource WorkspaceSection}"/>
+                        <ContentControl Content="{Binding Fresh}" ContentTemplate="{StaticResource Target}" HorizontalContentAlignment="Stretch"/>
+                        <ItemsControl ItemsSource="{Binding Milestones}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="0,6">
+                                        <TextBlock Text="{Binding Label}" Style="{StaticResource WorkspaceMetadata}"/>
+                                        <TextBlock Text="{Binding Status}" FontWeight="SemiBold"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="Жанжин дуудсаны дараах ур чадварын өртөг. Тооцоолол нөөц болон жанжны төлөвийг өөрчлөхгүй."
+                                   Style="{StaticResource WorkspaceMetadata}" Margin="0,6,0,0"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource WorkspaceCard}" Margin="0,12,0,0" Visibility="{Binding HasCommanders, Converter={StaticResource Visible}}">
+                    <StackPanel>
+                        <TextBlock Text="Жанжин бүрийг тусад нь тооцвол" Style="{StaticResource WorkspaceSection}"/>
+                        <ItemsControl ItemsSource="{Binding Commanders}" ItemTemplate="{StaticResource Target}"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource WorkspaceCard}" Margin="0,12,0,0" Visibility="{Binding HasHistory, Converter={StaticResource Visible}}">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,8">
+                            <Button DockPanel.Dock="Right" Content="Сүүлийн бүртгэлийг буцаах" Style="{StaticResource WorkspaceButton}"
+                                    IsEnabled="{Binding DataContext.CanUndo, RelativeSource={RelativeSource AncestorType=UserControl}}" Click="Undo"/>
+                            <TextBlock Text="Түүх · Улаанбаатар" Style="{StaticResource WorkspaceSection}"/>
+                        </DockPanel>
+                        <ItemsControl ItemsSource="{Binding History}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <UniformGrid Rows="1" Margin="0,4">
+                                        <TextBlock Text="{Binding Timestamp}" Style="{StaticResource WorkspaceMetadata}"/>
+                                        <TextBlock Text="{Binding Total, StringFormat=N0}" TextAlignment="Right"/>
+                                        <TextBlock Text="{Binding Delta}" TextAlignment="Right"/>
+                                    </UniformGrid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

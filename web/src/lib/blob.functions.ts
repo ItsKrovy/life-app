@@ -9,6 +9,7 @@ import {
   listStoredFiles,
   loadDocument,
   loadDocumentState,
+  modifyDocument,
   pingDatabase,
   putStoredFile,
   randomSuffix,
@@ -397,6 +398,26 @@ export const saveJsonBlob = createServerFn({
         }
         if (data.pathname === "fasting/data.json" && !coordinatorEnabled()) throw new Error("Fasting requires the updated storage coordinator. Update the backend before starting.");
         if (!DOCUMENT_PATHS.has(data.pathname)) throw new Error("Unregistered document path");
+        // Older planner clients omit this collection on every unrelated edit.
+        // An explicit [] from the tracker is a real undo of the first entry.
+        if (data.pathname === "gaming/data.json" && data.value && typeof data.value === "object" && !("goldHeads" in data.value)) {
+          const incoming = data.value;
+          const preserve = (payload: unknown) => {
+            const current = parseEnvelope(payload)?.data;
+            return current && typeof current === "object" && "goldHeads" in current
+              ? { ...incoming, goldHeads: current.goldHeads } : incoming;
+          };
+          if (!coordinatorEnabled()) {
+            return await modifyDocument(data.pathname, row => {
+              const updatedAt = new Date();
+              const value = preserve(row?.payload);
+              const payload = { updatedAt: updatedAt.toISOString(), data: value };
+              return { save: { payload, updatedAt }, value: { ok: true as const, updatedAt: payload.updatedAt, value } };
+            }, "ui");
+          }
+          // The original expected revision still guards the commit below.
+          data.value = preserve((await loadDocument(data.pathname))?.payload);
+        }
         if (coordinatorEnabled()) {
           if (!data.context) throw new Error("Reload this client before saving");
           const accepted = await commitCoordinated({ pathname: data.pathname, ...data.context,

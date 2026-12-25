@@ -42,6 +42,7 @@ public sealed class SyncSession : IDisposable
     private static readonly HashSet<string> SnapshotPaths = new(StringComparer.Ordinal)
     {
         "spend/data.json", "spend/logs.json", "spend/salary-logs.json", "spend/steam-wishlist.json",
+        "gaming/data.json",
         "state/planner.json", "subscriptions/data.json", "status/data.json", "fasting/data.json", "electricity/data.json",
     };
 

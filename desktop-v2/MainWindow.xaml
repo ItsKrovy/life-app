@@ -820,6 +820,9 @@
                     </StackPanel>
                 </ScrollViewer>
             </ContentControl>
+            <ContentControl x:Name="GoldHeadsPage">
+                <local:GoldHeadsView DataContext="{Binding GoldHeads}"/>
+            </ContentControl>
             <ContentControl x:Name="SteamPage">
                 <ScrollViewer>
                     <StackPanel Margin="22,18" MaxWidth="1120">
