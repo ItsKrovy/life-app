@@ -280,7 +280,7 @@ test("Recover in the three-dot menu offsets all spending with the full income, p
   ).toBeVisible();
   await expect(hero.locator(".v2-balance-value")).toHaveText("₮1,045,000");
   const daily = page.locator(".overview-metric").filter({ hasText: "Өнөөдрийн хязгаар" });
-  await expect(daily.locator("strong")).toHaveText("₮58,056");
+  await expect(daily.locator("strong")).toHaveText("₮55,000");
   await daily.hover();
   await expect(daily.getByRole("tooltip")).toContainText("Банкны SMS · ₮1,045,000 ÷ 18 хоног");
   await expect(page.getByText("Үлдсэн тэнцвэр", { exact: true })).toHaveCount(0);
@@ -302,6 +302,9 @@ test("Recover in the three-dot menu offsets all spending with the full income, p
   await expect(hero).toContainText("Төсвийн 99%-ийг ашигласан");
   await expect(hero).toContainText("Ашигласан ₮1,192,500 / ₮1,200,000");
   await expect(hero).toContainText("Хуримтлал ₮1,037,500");
+  await expect(daily.locator("strong")).toHaveText("₮3,125");
+  await daily.focus();
+  await expect(daily.getByRole("tooltip")).toContainText("Өдөр тутмын төсөв ₮62,500 ÷ 20 хоног");
   await expect(hero).toContainText("Төсвийн үлдэгдэл ₮7,500");
   await expect(hero.locator(".v2-progress-track > div")).toHaveAttribute("style", /width: 99%/);
 
@@ -328,6 +331,7 @@ test("Recover in the three-dot menu offsets all spending with the full income, p
   await expect(hero).toContainText("Зарцуулсан ₮155,000");
   await expect(hero).toContainText("Зээлийн төлөлт ₮5,000");
   await expect(hero).toContainText("Хуримтлал ₮1,037,500");
+  await expect(daily.locator("strong")).toHaveText("₮2,875");
   await expect(hero).toContainText("Ашигласан ₮1,197,500 / ₮2,700,000");
   await expect(hero).toContainText("Төсвийн үлдэгдэл ₮1,502,500");
   for (const width of [320, 390, 1280]) {

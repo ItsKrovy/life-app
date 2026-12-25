@@ -42,12 +42,17 @@ export function spendingExpenses(expenses: Expense[]): Expense[] {
   ]
 }
 
+function allocatedDebit(e: Expense): number {
+  const amount = e.financeAllocation?.countedCashAmount
+  return typeof amount === 'number' && Number.isFinite(amount) && amount > 0 ? amount : 0
+}
+
 /** Original cash debits remain until the bank reports the returned money. */
 function cashExpenses(expenses: Expense[]): Expense[] {
   return expenses.flatMap((e) => {
     // A linked payment retains its original cash debit for reconciliation only.
-    const counted = e.financeAllocation?.countedCashAmount
-    if (typeof counted === 'number' && Number.isFinite(counted) && counted > 0) return [{ ...e, amount: counted }]
+    const counted = allocatedDebit(e)
+    if (counted) return [{ ...e, amount: counted }]
     return isSpendingDebit(e) ? [e] : []
   })
 }
@@ -102,14 +107,19 @@ export function limitExpenses(expenses: Expense[]): Expense[] {
   return spendingExpenses(expenses).filter((e) => !isReservedExpense(e))
 }
 
+function afterBudgetReset(e: Expense, receipt: BankTransaction | undefined, reset: BankTransaction): boolean {
+  if (receipt) return compareBankTransactions(receipt, reset) > 0
+  return e.date > reset.date || (e.date === reset.date && e.createdAt > reset.occurredAt)
+}
+
 /**
  * Cash usage runs from the cycle opening or explicit window reset. An incoming
  * credit may restart pace tracking, but cannot erase a payment already made.
  * The reconciled balance already includes inflows, so never add them again.
  */
-export function cycleUsage(
+export function cycleCashFlow(
   expenses: Expense[], start: Date, through: Date, countSpendAfter: string | undefined,
-  remaining: number, transactions?: BankTransaction[],
+  remaining: number, transactions?: BankTransaction[], budgetReset?: BankTransaction,
 ) {
   const from = format(start, 'yyyy-MM-dd')
   const end = format(through, 'yyyy-MM-dd')
@@ -128,19 +138,35 @@ export function cycleUsage(
   let savings = 0
   let loanPayments = 0
   let bills = 0
+  let planTransfers = 0
   for (const row of rows) {
     const receipt = row.smsKey ? receipts.get(row.smsKey) : undefined
     const amount = cents(receipt?.amount ?? row.amount)
-    if (isLoanPaymentExpense(row)) loanPayments += amount
-    else if (isReservedExpense(row)) bills += amount
-    // An automatic savings reservation has not moved cash until linked to a debit.
-    else if (isSavingsExpense(row) && (!row.revenueEntryId || row.smsKey)) savings += amount
+    if (isLoanPaymentExpense(row)) {
+      loanPayments += amount
+    } else if (isReservedExpense(row)) {
+      bills += amount
+      continue
+    } else if (isSavingsExpense(row) && (!row.revenueEntryId || row.smsKey)) {
+      // An automatic savings reservation has not moved cash until linked to a debit.
+      savings += amount
+    } else {
+      continue
+    }
+
+    // Reconciliation adds back only the original debit of a reclassified purchase.
+    // A reset instead starts at a bank receipt, before all later transfers.
+    if (!budgetReset) planTransfers += cents(allocatedDebit(row))
+    else if (afterBudgetReset(row, receipt, budgetReset)) planTransfers += amount
   }
   const used = spent + savings + loanPayments + bills
   const total = used + Math.max(0, cents(remaining))
   return {
-    spent: spent / 100, savings: savings / 100, loanPayments: loanPayments / 100, bills: bills / 100,
-    used: used / 100, total: total / 100, percent: total > 0 ? Math.round(100 * used / total) : null,
+    planTransfers: planTransfers / 100,
+    usage: {
+      spent: spent / 100, savings: savings / 100, loanPayments: loanPayments / 100, bills: bills / 100,
+      used: used / 100, total: total / 100, percent: total > 0 ? Math.round(100 * used / total) : null,
+    },
   }
 }
 
@@ -163,8 +189,7 @@ export function liveWindowExpenses(
     if (!budgetReset) return true
     if (e.date < budgetReset.date) return false
     const receipt = e.smsKey ? receipts?.get(e.smsKey) : undefined
-    if (receipt) return compareBankTransactions(receipt, budgetReset) > 0
-    return e.date > budgetReset.date || (e.date === budgetReset.date && e.createdAt > budgetReset.occurredAt)
+    return afterBudgetReset(e, receipt, budgetReset)
   })
 }
 

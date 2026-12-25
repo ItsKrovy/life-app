@@ -4,7 +4,7 @@ import { format } from "date-fns";
 import { CalendarClock, Coins, Hourglass, Wallet } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { formatMoney, pluralDays } from "../lib/format";
-import { type SurvivalSnapshot } from "../lib/revenue";
+import { currentDailyLimit, type SurvivalSnapshot } from "../lib/revenue";
 import { Collapsible } from "./Collapsible";
 import { DailyDefaultForm, RevenueForm } from "./RevenueForm";
 import { CycleProgress } from "./CycleProgress";
@@ -244,7 +244,7 @@ function ActiveSurvivalCard({
       chips={
         <>
           <StatChip
-            label="Өдөрт зарцуулж болох дүн"
+            label="Үлдэгдлийг өдөрт хуваавал"
             value={
               broke
                 ? "Depleted"
@@ -286,7 +286,7 @@ function ActiveSurvivalCard({
           <h3>
             {broke
               ? "Үнийн үлдэгдэл дууссан"
-              : `Ядаж ${formatMoney(Math.max(0, survival.dailySurvival), currency)}/өдөр амьд үлдэх`}
+              : `Үлдсэн хугацаанд өдөрт дунджаар ${formatMoney(survival.dailySurvival, currency)} ногдоно`}
           </h3>
           <p className="muted">
             Төсвийн үлдэгдэл {formatMoney(survival.remaining, currency)} · {pluralDays(survival.daysLeft)} үлдсэн
@@ -306,8 +306,8 @@ function ActiveSurvivalCard({
           <strong>{formatMoney(spent, currency)}</strong>
         </div>
         <div>
-          <span className="muted">Үндсэн түвшин (түвшинээр хуваагдсан)</span>
-          <strong>{formatMoney(survival.baselineDaily, currency)}/day</strong>
+          <span className="muted">Өдрийн хязгаар</span>
+          <strong>{formatMoney(currentDailyLimit(survival, 0, currency), currency)}</strong>
         </div>
         <div>
           <span className="muted">Үлдсэн хоног</span>

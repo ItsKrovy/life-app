@@ -115,7 +115,7 @@
                         <TextBlock Text="{Binding TodayTotal}" Style="{StaticResource Figure}"/>
                         <Separator Margin="0,10"/>
                         <TextBlock Text="Өнөөдрийн хязгаар" Style="{StaticResource WorkspaceMetadata}"/>
-                        <TextBlock Text="{Binding DailySurvival}" Style="{StaticResource Figure}"/>
+                        <TextBlock Text="{Binding DailyLimit}" Style="{StaticResource Figure}"/>
                         <TextBlock Text="{Binding CycleDaysLeft}" Style="{StaticResource WorkspaceMetadata}" Margin="0,3,0,0"/>
                     </StackPanel>
                 </Border>

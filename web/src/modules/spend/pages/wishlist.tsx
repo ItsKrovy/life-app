@@ -21,7 +21,7 @@ function useWishlistBudget(now = new Date()) {
   const { data: subscriptions } = useEstimates(raw);
   const currency = settings?.currency ?? DEFAULT_CURRENCY;
   const survival = survivalWithBillHold(data, now, subscriptions);
-  const daily = currentDailyLimit(survival, budget?.dailyLimit);
+  const daily = currentDailyLimit(survival, budget?.dailyLimit, currency);
   const buffer = survival.awaitingBalance ? null : confidentSpendBuffer(survival, expenses, spendingPlanDaily(survival, daily), now);
   return { buffer, currency, daily, subscriptions, survival, pauseSaving: pendingPauseSavings(data)?.amount ?? 0 };
 }

@@ -93,7 +93,7 @@ export function DashboardPage() {
   const pendingWishes = activeWishes(allWishes);
 
   const survival = survivalWithBillHold(appData, now, subscriptions);
-  const dailyLimit = currentDailyLimit(survival, budget?.dailyLimit);
+  const dailyLimit = currentDailyLimit(survival, budget?.dailyLimit, currency);
   const hasHardLimit = survival.status === "active" || dailyLimit > 0;
   const muteWarnings = survival.awaitingBalance;
   const needsSetup = !hasHardLimit && !muteWarnings;
@@ -200,6 +200,11 @@ export function DashboardPage() {
     ? dailyBasis
     : `${dailyBasis} · ${precise(displayRemaining)}`;
 
+  const plan = survival.planBasis;
+  const planCalculation = plan
+    ? `Өдөр тутмын төсөв ${precise(plan.amount)} ÷ ${pluralDays(plan.days)}`
+    : "";
+
   const metrics: OverviewMetric[] = [
     {
       label: "Бүртгэлгүй дүн",
@@ -213,7 +218,7 @@ export function DashboardPage() {
       detail: isForeseeMode
         ? `Дараагийн дундаж ${selectedForeseeDay - 1} no-spend day${selectedForeseeDay === 2 ? "" : "s"}.`
         : hasHardLimit
-          ? `${formatMoney(Math.max(0, dailyLimit - todayTotal), currency)} өнөөгийн оршин тогтнох төсвийн доор хэвээр байна.`
+          ? `Өдрийн төсвөөс ${formatMoney(Math.max(0, dailyLimit - todayTotal), currency)} үлдсэн.`
           : "Өнөөдрийн бүртгэгдсэн зардал.",
       icon: Wallet,
       tone:
@@ -251,12 +256,12 @@ export function DashboardPage() {
         : isForeseeMode ? "Өдрийн хязгаар" : "Өнөөдрийн хязгаар",
       value:
         survival.status === "active"
-          ? formatMoney(Math.max(0, displaySurvival), currency)
+          ? formatMoney(dailyLimit, currency)
           : formatMoney(displayAverage, currency),
       detail:
         survival.status === "active"
           ? displayRemaining > 0
-            ? `${dailyCalculation} ÷ ${pluralDays(displayDaysLeft)}`
+            ? `${planCalculation}. Үлдэгдлийг хуваавал ${dailyCalculation} ÷ ${pluralDays(displayDaysLeft)} ≈ ${formatMoney(displaySurvival, currency)}/өдөр.`
             : `${dailyCalculation} · Зарцуулах боломжтой дүн үлдээгүй.`
           : pace.days > 0
             ? `Дундаж түвшинд ${pluralDays(pace.days)}.`
@@ -402,7 +407,7 @@ export function DashboardPage() {
         usage={survival.usage}
         daysLeft={displayDaysLeft}
         today={isForeseeMode ? displayAverage : todayTotal}
-        dailyLimit={isForeseeMode ? dailyPlan : dailyLimit}
+        dailyLimit={dailyLimit}
         cashDeficit={foreseePoint?.cashDeficit}
         safe={afterBills}
         currency={currency}

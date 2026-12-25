@@ -21,7 +21,10 @@ import {
   Trash2,
   Zap,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
+import { subscriptionsStore } from "@/modules/subscriptions/lib/store";
+import { useEstimates } from "@/modules/subscriptions/lib/use-estimates";
+import { survivalWithBillHold } from "../lib/bill-hold";
 import { Collapsible } from "../components/Collapsible";
 import { useActionLog } from "../hooks/useActionLog";
 import { useAppData, useSettings } from "../hooks/useFinance";
@@ -182,12 +185,15 @@ function amountParts(
 export function LogsPage() {
   const { data: settings } = useSettings();
   const { data: appData } = useAppData();
+  const raw = useSyncExternalStore(subscriptionsStore.subscribe, subscriptionsStore.get, subscriptionsStore.getServer);
+  const { data: subscriptions } = useEstimates(raw);
   const { status, doc, error } = useActionLog();
   const currency = settings?.currency ?? "MNT";
   const currentCycleId = liveCycleId(appData);
   const groups = groupActionLogs(doc.entries, currentCycleId).map((group) => {
     if (group.live && appData) {
-      return { ...group, amounts: liveCycleLogAmounts(appData) };
+      const survival = survivalWithBillHold(appData, new Date(), subscriptions);
+      return { ...group, amounts: liveCycleLogAmounts(appData, survival) };
     }
     return group;
   });

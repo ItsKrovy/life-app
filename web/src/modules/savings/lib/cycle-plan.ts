@@ -212,7 +212,7 @@ export function savingsRecommendationInput(
           .map(([category, amount]) => ({ category, amount: savingsMoney(amount) })),
       },
       trackingEnabled: isTrackingEnabled(spend.settings),
-      currentDailySpendingLimit: currentDailyLimit(survivalWithBillHold(spend, now, subscriptions), spend.budget.dailyLimit),
+      currentDailySpendingLimit: currentDailyLimit(survivalWithBillHold(spend, now, subscriptions), spend.budget.dailyLimit, spend.settings.currency),
       monthlySpendingLimit: spend.budget.monthlyLimit ?? null,
       lastObservedBankBalance: bankBalance && {
         amount: bankBalance.balance,

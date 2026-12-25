@@ -6,6 +6,7 @@ import { useEstimates } from "@/modules/subscriptions/lib/use-estimates";
 import { subscriptionsStore } from "@/modules/subscriptions/lib/store";
 import { formatMoney, pluralDays } from "@/modules/spend/lib/format";
 import { survivalWithBillHold } from "@/modules/spend/lib/bill-hold";
+import { currentDailyLimit } from "./lib/revenue";
 import { totalOnDate } from "@/modules/spend/lib/stats";
 import { spendStore } from "@/modules/spend/lib/store";
 import { isTrackingEnabled } from "@/modules/spend/types";
@@ -39,7 +40,7 @@ export function SpendWidget() {
       {survival.status === "active" && (
         <p className="text-xs text-muted-foreground">
           {pluralDays(survival.daysLeft)} үлдсэн · Өдөрт{" "}
-          {formatMoney(survival.dailySurvival, currency)}
+          {formatMoney(currentDailyLimit(survival, 0, currency), currency)}
         </p>
       )}
     </div>

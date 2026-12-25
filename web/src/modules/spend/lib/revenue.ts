@@ -24,7 +24,7 @@ import {
   resolveSavePercent,
   savingsReserve,
 } from './savings'
-import { cashAfterBankSms, cashSpentInWindow, cycleUsage, liveWindowExpenses, totalInRange } from './stats'
+import { cashAfterBankSms, cashSpentInWindow, cycleCashFlow, liveWindowExpenses, totalInRange } from './stats'
 
 /** Inclusive calendar days from `from` through `to`. 0 if `to` is before `from`. */
 export function daysInclusive(from: Date, to: Date): number {
@@ -215,7 +215,7 @@ export interface SurvivalSnapshot {
   /** Spending for pace tracking after an income reset. */
   spentThisCycle: number
   /** Active cycle cash usage, independent of automatic pace resets. */
-  usage?: ReturnType<typeof cycleUsage>
+  usage?: ReturnType<typeof cycleCashFlow>['usage']
   /** Signed spending after recovery credits, used to plan later spending. */
   netSpentThisCycle: number
   /** Present only when an SMS supplies the active cash balance. */
@@ -226,8 +226,9 @@ export interface SurvivalSnapshot {
    * “You have at least X/day to survive until the end date.”
    */
   dailySurvival: number
-  /** Even split of the cycle's planning cash across cycleDays. */
+  /** Exact daily plan, from the window opening through the last spending day. */
   baselineDaily: number
+  planBasis?: { amount: number; days: number }
   /** True when the end date has passed and no new balance was logged. */
   awaitingBalance: boolean
   /** @deprecated alias of awaitingBalance */
@@ -242,12 +243,21 @@ export interface SurvivalSnapshot {
   paydayKeep: number
 }
 
+/** Keep fractional allowances in recovery math so an exact boundary stays funded. */
+export function dailyPlanLimit(baselineDaily: number, currency: string): number {
+  const plan = Math.max(0, baselineDaily)
+  return currency.toUpperCase() === 'MNT' ? Math.floor(plan) : plan
+}
+
 export function currentDailyLimit(
-  survival: Pick<SurvivalSnapshot, 'status' | 'dailySurvival'>,
+  survival: Pick<SurvivalSnapshot, 'status' | 'baselineDaily' | 'remaining'>,
   defaultLimit = 0,
+  currency = 'MNT',
 ): number {
   if (survival.status === 'awaiting_balance') return 0
-  return Math.max(0, survival.status === 'active' ? survival.dailySurvival : defaultLimit)
+  if (survival.status !== 'active') return Math.max(0, defaultLimit)
+  if (survival.remaining <= 0) return 0
+  return dailyPlanLimit(survival.baselineDaily, currency)
 }
 
 function emptySnapshot(
@@ -443,12 +453,15 @@ export function survivalSnapshot(
 
   const daysLeft = Math.max(1, daysInclusive(today, endDate))
   const dailySurvival = remaining / daysLeft
-  // Bank reconciliation builds the gross pot from remaining cash plus past debits.
-  // Remove the reimbursed portion of those debits from the plan and keep any surplus in cash.
+  const { usage, planTransfers } = cycleCashFlow(
+    expenses, spendFrom, through, config.countSpendAfter, remaining, bankTransactions, budgetReset,
+  )
+  // Transfers reduce the opening plan once. The cash balance already reflects them.
+  // Reimbursements can offset the other debits only, never a transfer a second time.
   const recoveryIncome = -totalInRange(windowExpenses.filter(isRecoveryIncome), budgetStart, today)
-  const reimbursedCash = Math.min(recoveryIncome, Math.max(0, cashSpent))
-  const baselinePot = budgetReset ? spendable : Math.max(0, spendable - reimbursedCash)
-  const baselineDaily = baselinePot / Math.max(1, daysInclusive(budgetStart, endDate))
+  const reimbursedCash = budgetReset ? 0 : Math.min(recoveryIncome, Math.max(0, cashSpent - planTransfers))
+  const baselinePot = Math.max(0, Math.round((spendable - planTransfers - reimbursedCash) * 100) / 100)
+  const planDays = Math.max(1, daysInclusive(budgetStart, endDate))
   const saveThisMonth = Boolean(config.saveThisMonth)
   const savePercent = resolveSavePercent(config)
   const reserved = savingsReserve(entry.amount, config)
@@ -467,13 +480,14 @@ export function survivalSnapshot(
     balance,
     revenue: balance,
     spentThisCycle,
-    usage: cycleUsage(expenses, spendFrom, through, config.countSpendAfter, remaining, bankTransactions),
+    usage,
     netSpentThisCycle,
     bankAdjustments: cash !== undefined && bank
       ? { manual: Math.round((cash - bank.balance) * 100) / 100, bills: billReserve } : undefined,
     remaining,
     dailySurvival,
-    baselineDaily,
+    baselineDaily: baselinePot / planDays,
+    planBasis: { amount: baselinePot, days: planDays },
     awaitingBalance: false,
     awaitingRevenue: false,
     saveThisMonth,

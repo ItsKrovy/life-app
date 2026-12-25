@@ -64,12 +64,13 @@ function fixture() {
 test("removing the hard limit keeps recovery at two days instead of judging past spend against cash left", () => {
   const data = fixture();
   const view = buildSpendView(data, now);
-  assert.equal(view.dailyLimit, 56165);
+  assert.equal(view.survival.dailySurvival, 56165);
+  assert.equal(view.dailyLimit, 86881);
   assert.equal(
     recoveryDays(
       view.leftover!.spent,
       view.leftover!.daysElapsed,
-      view.dailyLimit,
+      view.survival.dailySurvival,
     ),
     14,
   );
@@ -120,7 +121,7 @@ test("banner uses one window for average, totals, allowance, and recovery", () =
   assert.match(html, /Өдрийн дундаж зарлага ₮94,824/);
   assert.match(html, /<strong>2 хоног<\/strong>/);
   assert.match(html, /20 хоногт/);
-  assert.match(html, /өдрийн ₮86,882-ийн төсвөөр/);
+  assert.match(html, /өдрийн ₮86,881-ийн төсвөөр/);
   assert.match(html, /Нэмэлт зарлага гарвал хэтрэлтийг нөхөх хугацаа уртасна/);
   assert.doesNotMatch(html, /23 хоног|14 хоног|extends beyond/);
 });

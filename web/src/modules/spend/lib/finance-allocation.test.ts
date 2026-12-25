@@ -151,6 +151,8 @@ test("finance allocation preserves bank amounts and cash across retries, repayme
   assert.equal(plan.usage?.savings, 110.75);
   assert.equal(plan.usage?.loanPayments, 50.73);
   assert.equal(plan.usage?.used, 161.48);
+  const manualPlan = survivalSnapshot(final.revenue, final.expenses, now);
+  assert.equal(manualPlan.baselineDaily, balance / manualPlan.cycleDays);
   assert.equal(remaining(), balance);
 });
 

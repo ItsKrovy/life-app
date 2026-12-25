@@ -1,24 +1,12 @@
 import { createHash } from 'node:crypto'
-import { expect, test } from '@playwright/test'
+import { expect, test, type BrowserContext } from '@playwright/test'
 import { fromJSON } from 'seroval'
 import { serverResult } from './fixtures/server-result'
 import { createDefaultAppData } from '../src/modules/spend/types'
 
 test.use({ timezoneId: 'Asia/Ulaanbaatar' })
 
-test('cash-limited recovery and Foresee hold future daily allowances out of leftover', async ({ page, context }) => {
-  const now = new Date('2026-11-13T04:00:00Z')
-  const cloud = {
-    ...createDefaultAppData(), updatedAt: now.toISOString(),
-    // Match the 11-day cash-limited unit fixture. Payday starts the next cycle.
-    revenue: { payday: 24, setupMode: 'balance', spendFrom: '2026-10-23', endDate: '2026-11-24',
-      entries: [{ id: 'cycle', amount: 2_157_008, receivedOn: '2026-10-23', createdAt: '2026-10-23T00:00:00Z' }] },
-    expenses: [
-      { id: 'spend', amount: 1_788_865, category: 'food', note: '', date: '2026-10-23', createdAt: '2026-10-23T01:00:00Z' },
-      { id: 'bet', amount: 304_143, category: 'other', note: '', date: '2026-10-23', createdAt: '2026-10-23T02:00:00Z',
-        bet: { odds: 2, status: 'won', updatedAt: '2026-10-23T02:00:00Z' } },
-    ],
-  }
+async function mockSpendDocument(context: BrowserContext, cloud: { updatedAt: string }) {
   let writes = 0
   await context.addCookies([{ name: 'life_session',
     value: createHash('sha256').update('mnt-session-v1:fixture-password').digest('hex'),
@@ -41,13 +29,60 @@ test('cash-limited recovery and Foresee hold future daily allowances out of left
     await route.fulfill({ status: 200, headers: { 'content-type': 'application/json', 'x-tss-serialized': 'true' },
       body: serverResult(result) })
   })
+  return () => writes
+}
+
+test('marked savings and loan debits lower the daily limit without starting recovery', async ({ page, context }) => {
+  const now = new Date('2026-11-24T04:00:00Z')
+  const cloud = {
+    ...createDefaultAppData(), updatedAt: now.toISOString(),
+    budget: { dailyLimit: 100_000, updatedAt: '2026-11-22T00:00:00Z' },
+    revenue: { payday: 22, setupMode: 'balance', spendFrom: '2026-11-22', endDate: '2026-12-22',
+      entries: [{ id: 'cycle', amount: 3_000_000, receivedOn: '2026-11-22', createdAt: '2026-11-22T00:00:00Z' }] },
+    expenses: [
+      { id: 'shop', amount: 100_000, category: 'food', note: '', date: '2026-11-23', createdAt: '2026-11-23T01:00:00Z' },
+      ...['savings', 'loan'].map(kind => ({
+        id: kind, kind, amount: 500_000, category: kind === 'loan' ? 'bills' : 'savings',
+        date: '2026-11-24', createdAt: '2026-11-24T01:00:00Z', note: '',
+        financeAllocation: { kind, targetId: kind, operationId: kind, countedCashAmount: 500_000 },
+      })),
+    ],
+  }
+  const writes = await mockSpendDocument(context, cloud)
+  await page.clock.install({ time: now })
+  await page.goto('/spend')
+  const daily = page.locator('.overview-metric').filter({ hasText: 'Өнөөдрийн хязгаар' })
+  await expect(daily.locator('strong')).toHaveText('₮66,666')
+  await daily.hover()
+  await expect(daily.getByRole('tooltip')).toContainText('₮2,000,000 ÷ 30 хоног')
+  await expect(daily.getByRole('tooltip')).toContainText('₮1,900,000 ÷ 28 хоног')
+  await expect(page.getByRole('progressbar', { name: 'Төсвийн ашиглалт' })).toHaveAttribute('aria-valuenow', '37')
+  await expect(page.locator('.pace-banner-title')).toContainText('Өдрийн дундаж зарлага: ₮33,333')
+  await expect(page.locator('.pace-banner-sub')).toContainText('₮66,666')
+  expect(writes()).toBe(0)
+})
+
+test('cash-limited recovery and Foresee hold future daily allowances out of leftover', async ({ page, context }) => {
+  const now = new Date('2026-11-13T04:00:00Z')
+  const cloud = {
+    ...createDefaultAppData(), updatedAt: now.toISOString(),
+    // Match the 11-day cash-limited unit fixture. Payday starts the next cycle.
+    revenue: { payday: 24, setupMode: 'balance', spendFrom: '2026-10-23', endDate: '2026-11-24',
+      entries: [{ id: 'cycle', amount: 2_157_008, receivedOn: '2026-10-23', createdAt: '2026-10-23T00:00:00Z' }] },
+    expenses: [
+      { id: 'spend', amount: 1_788_865, category: 'food', note: '', date: '2026-10-23', createdAt: '2026-10-23T01:00:00Z' },
+      { id: 'bet', amount: 304_143, category: 'other', note: '', date: '2026-10-23', createdAt: '2026-10-23T02:00:00Z',
+        bet: { odds: 2, status: 'won', updatedAt: '2026-10-23T02:00:00Z' } },
+    ],
+  }
+  const writes = await mockSpendDocument(context, cloud)
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
   await page.clock.install({ time: now })
   await page.goto('/spend')
   await expect(page.locator('.pace-banner-title')).toContainText('10 хоног')
   await expect(page.locator('.pace-banner-sub')).toContainText('₮610,065 дутуу')
-  const savedWrites = writes
+  const savedWrites = writes()
   const slider = page.locator('.foresee-slider').getByRole('slider')
   await slider.focus()
   await slider.press('Home')
@@ -65,7 +100,7 @@ test('cash-limited recovery and Foresee hold future daily allowances out of left
   await slider.press('Home')
   await expect(page.locator('.pace-banner-title')).toContainText('10 хоног')
   await page.clock.runFor(1500)
-  expect(writes).toBe(savedWrites)
+  expect(writes()).toBe(savedWrites)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   await page.screenshot({ path: '/tmp/life-recovery-forecast-mobile.png', fullPage: true })
   expect(errors).toEqual([])

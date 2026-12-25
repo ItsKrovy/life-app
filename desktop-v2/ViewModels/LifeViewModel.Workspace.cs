@@ -15,10 +15,11 @@ internal sealed partial class LifeViewModel
     private string workspaceCacheError = "";
 
     public string TodayTotal => Money(session?.Current?.Spend?.TodayTotal);
-    public string DailySurvival => Money(session?.Current?.Spend?.DailyAllowance);
-    public CycleProgressRow? CycleProgress => CycleProgressRow.Create(session?.Current?.Spend?.Survival, Money);
+    public string DailyLimit => Money(session?.Current?.Spend?.DailyAllowance);
+    public CycleProgressRow? CycleProgress => session?.Current?.Spend is { } spend
+        ? CycleProgressRow.Create(spend.Survival, Money, spend.RecoveryDays) : null;
     public string CycleDaysLeft => session?.Current?.Spend?.Survival is { Status: "active", DaysLeft: > 0 } plan
-        ? plan.Remaining is >= 0 ? $"{Money(plan.Remaining)} ÷ {plan.DaysLeft} хоног" : $"{plan.DaysLeft} хоног үлдсэн"
+        ? plan.DailySurvival is >= 0 ? $"Үлдсэн {plan.DaysLeft} хоногт өдөрт дунджаар {Money(plan.DailySurvival)} ногдоно" : $"{plan.DaysLeft} хоног үлдсэн"
         : "";
     public BillRow[] NextBills => Bills.Where(bill => !bill.IsPaused).Take(3).ToArray();
     public TableRow[] RecentActivity => Activity.Take(4).ToArray();

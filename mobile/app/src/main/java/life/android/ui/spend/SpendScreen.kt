@@ -401,7 +401,7 @@ private fun SurvivalBlock(spend: SpendSnapshot, currency: String) {
             }
             Spacer(Modifier.height(8.dp))
             TwoCol {
-                Mini("Тооцооны суурь", "${Money.format(s.baselineDaily, currency)}/ өдөр", Modifier.weight(1f))
+                Mini("Өдрийн хязгаар", Money.format(spend.dailyLimit, currency), Modifier.weight(1f))
                 Mini("Үлдсэн хоног", "${s.daysLeft}", Modifier.weight(1f))
             }
             Spacer(Modifier.height(12.dp))
@@ -489,14 +489,14 @@ private fun ForeseeBlock(spend: SpendSnapshot, currency: String) {
             Mini("Тухайн өдрийн илүүдэл", Money.format(point.leftover, currency), Modifier.weight(1f))
             Mini(
                 if (point.day == 1) "Өнөөдрийн хязгаар" else "Өдрийн хязгаар",
-                Money.format(point.dailySurvival, currency),
+                Money.format(spend.dailyLimit, currency),
                 Modifier.weight(1f),
             )
         }
         Spacer(Modifier.height(8.dp))
         val averagedOver = if (point.averagedOver > 0) point.averagedOver else point.day
         Muted(
-            "If you spend ₮0 after today, ${Money.format(points.first().averageDaily, currency)}/day averages down across $averagedOver day${if (averagedOver == 1) "" else "s"}${if (averagedOver > point.day) " (including days already spent)" else ""}. Remaining ${Money.format(point.remaining, currency)} · ${point.daysLeft} day${if (point.daysLeft == 1) "" else "s"} left from ${point.label}.",
+            "Нэмэлт зарлага гарахгүй гэж үзээд $averagedOver хоногийн дунджийг тооцов. Үлдэгдэл ${Money.format(point.remaining, currency)}. Үлдсэн ${point.daysLeft} хоногт өдөрт дунджаар ${Money.format(point.dailySurvival.coerceAtLeast(0.0), currency)} ногдоно.",
             maxLines = 4,
         )
         Muted("Үлдсэн мөнгө нь ирээдүйн төлөвлөсөн өдрүүдэд санхүүжилтийг хадгалдаг бөгөөд үлдсэн бэлэн мөнгөөрөө давж чадахгүй.")

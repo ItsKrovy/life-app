@@ -105,7 +105,7 @@ fun HomeScreen(
                 Muted("өнөөдөр зарцуулсан")
                 if (spend.survival.status == "active") {
                     Spacer(Modifier.height(8.dp))
-                    Muted("${pluralDays(spend.survival.daysLeft)} үлдсэн · Өдөрт ${Money.format(kotlin.math.max(0.0, spend.survival.dailySurvival), currency)}")
+                    Muted("${pluralDays(spend.survival.daysLeft)} үлдсэн · Өнөөдрийн хязгаар ${Money.format(spend.dailyLimit, currency)}")
                 }
             }
 

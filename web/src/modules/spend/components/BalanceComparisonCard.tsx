@@ -3,6 +3,7 @@ import { History } from "lucide-react";
 import { format, parseISO } from "date-fns";
 import type { BalanceComparison } from "../lib/balance-comparison";
 import { formatMoney, pluralDays } from "../lib/format";
+import { dailyPlanLimit } from "../lib/revenue";
 
 export function BalanceComparisonCard({
   comparison,
@@ -123,17 +124,12 @@ export function BalanceComparisonCard({
             )}
             {gap > 0 && point.zeroSpendDays !== null && (
               <p>
-                Энэ зөрүү ойролцоогоор тэнцүү{" "}
-                <strong>
-                  {pluralDays(point.zeroSpendDays)} нөлөөний зардал
-                </strong>{" "}
-                таны одоогийн үед {formatMoney(comparison.dailyPlan, currency)}/
-                өдөр тутмын төлөвлөгөө.
+                Өдрийн төсөв {formatMoney(dailyPlanLimit(comparison.dailyPlan, currency), currency)} байхад
+                энэ зөрүү ойролцоогоор <strong>{pluralDays(point.zeroSpendDays)}ийн төсөвтэй</strong> тэнцэнэ.
                 {point.exceedsCycle
-                  ? ` Энэ нь ${pluralDays(comparison.fullDaysLeft)} энэ мөчлөгийн бүрэн үлдсэн.`
+                  ? ` Энэ нь мөчлөгт үлдсэн ${pluralDays(comparison.fullDaysLeft)}оос давсан байна.`
                   : ""}{" "}
-                Цаасан мөнгө зарцуулах өдрүүд нь бэлэн мөнгийг хадгалдаг; тэд
-                одоогийн тэнцлийг чинь нэмэгдүүлэхгүй.
+                Зарлага гаргахгүй байх нь дансны үлдэгдлийг нэмэгдүүлэхгүй.
               </p>
             )}
             {gap > 0 && point.zeroSpendDays === null && (

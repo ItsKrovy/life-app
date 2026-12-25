@@ -452,6 +452,7 @@ data class SpendSnapshot(
     val streak: Int = 0,
     val canSpend: Double? = null,
     val todayCovered: Boolean = false,
+    val recoveryDays: Int? = null,
     val todayLeft: Double? = null,
     val leftover: Leftover? = null,
     val pace: Pace = Pace(),

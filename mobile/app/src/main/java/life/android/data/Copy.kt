@@ -57,7 +57,7 @@ object Copy {
     fun surviveValue(spend: SpendSnapshot): String {
         val currency = spend.currency
         return if (spend.survival.status == "active") {
-            Money.format(kotlin.math.max(0.0, spend.survival.dailySurvival), currency)
+            Money.format(spend.dailyLimit, currency)
         } else {
             Money.format(spend.pace.average, currency)
         }
@@ -65,7 +65,7 @@ object Copy {
 
     fun surviveHint(spend: SpendSnapshot): String? = when {
         spend.survival.status == "active" ->
-            "Үлдэгдэл ÷ ${spend.survival.daysLeft} хоног"
+            "Үлдсэн ${spend.survival.daysLeft} хоногт өдөрт дунджаар ${Money.format(spend.survival.dailySurvival.coerceAtLeast(0.0), spend.currency)}"
         spend.pace.days == 0 -> null
         else -> "${spend.pace.days} хоногийн дундаж"
     }
@@ -86,7 +86,7 @@ object Copy {
         else -> if (s.remaining <= 0) {
             "Энэ хугацааны төсөв дууссан"
         } else {
-            "Өдөрт ${Money.format(kotlin.math.max(0.0, s.dailySurvival), currency)} зарцуулах боломжтой"
+            "Үлдэгдлийг хуваавал өдөрт ${Money.format(s.dailySurvival, currency)} ногдоно"
         }
     }
 
@@ -196,7 +196,9 @@ object Copy {
         val spendingDeficit = kotlin.math.max(0.0, windowSpent - plan * windowDays)
         val cashDeficit = buffer?.cashDeficit ?: 0.0
         val deficit = kotlin.math.max(spendingDeficit, cashDeficit)
-        val overallRecover = recoveryDaysForOver(deficit, plan)
+        // Compact events and older servers provide the buffer without a recovery count.
+        val overallRecover = spend.recoveryDays ?: recoveryDaysForOver(deficit, plan)
+        val planLabel = Money.formatDailyPlan(plan, currency)
         val overToday = today > limit && limit > 0
         val underPace = windowDays > 0 && plan > 0 && overallRecover == 0
         val leftoverAmt = buffer?.amount ?: kotlin.math.max(0.0, pace.allowed - pace.total)
@@ -225,8 +227,8 @@ object Copy {
                 if (overToday) Tone.Bad else Tone.Warn,
                 if (cashLimited) "Өдрийн төсөвтөө багтахын тулд $overallRecover хоног зарлага гаргахгүй байх хэрэгтэй"
                 else "Өдрийн дундаж: ${Money.format(average, currency)} · Зөрүүг нөхөхийн тулд $overallRecover хоног зарлага гаргахгүй байх хэрэгтэй",
-                if (cashLimited) "Өдөрт ${Money.format(plan, currency)} зарцуулахад нийт ${Money.format(cashDeficit, currency)} дутуу байна. Энэ тооцоо нь өдөрт $zero зарцуулна гэж үзсэн. Зарлага гаргахгүй байлаа ч дансны үлдэгдэл нэмэгдэхгүй.$horizon"
-                else "Өдрийн төсөв: ${Money.format(plan, currency)}. $windowDays хоногт нийт ${Money.format(windowSpent, currency)} зарцуулсан байна. Төлөвлөсөн нийт дүнгээс ${Money.format(deficit, currency)}-өөр хэтэрсэн байна. Энэ тооцоо нь өдөрт $zero зарцуулна гэж үзсэн.$horizon",
+                if (cashLimited) "Өдөрт $planLabel зарцуулахад нийт ${Money.format(cashDeficit, currency)} дутуу байна. Энэ тооцоо нь өдөрт $zero зарцуулна гэж үзсэн. Зарлага гаргахгүй байлаа ч дансны үлдэгдэл нэмэгдэхгүй.$horizon"
+                else "Өдрийн төсөв: $planLabel. $windowDays хоногт нийт ${Money.format(windowSpent, currency)} зарцуулсан байна. Төлөвлөсөн нийт дүнгээс ${Money.format(deficit, currency)}-өөр хэтэрсэн байна. Энэ тооцоо нь өдөрт $zero зарцуулна гэж үзсэн.$horizon",
             )
         }
         if (underPace) {
@@ -235,7 +237,7 @@ object Copy {
             return PaceBannerCopy(
                 if (overToday) Tone.Warn else Tone.Good,
                 "Өдрийн дундаж зарлага: ${Money.format(average, currency)}",
-                "Сүүлийн $windowDays хоногт өдрийн ${Money.format(plan, currency)}-ийн төсвөөс дунджаар ${Money.format(headroom, currency)}-өөр бага зарцуулсан.$liveOver",
+                "Сүүлийн $windowDays хоногт өдрийн $planLabel-ийн төсвөөс дунджаар ${Money.format(headroom, currency)}-өөр бага зарцуулсан.$liveOver",
             )
         }
         return PaceBannerCopy(

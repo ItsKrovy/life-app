@@ -83,7 +83,7 @@ test('a credit above the opening balance automatically resets the budget and cou
   assert.equal(view.survival.spentThisCycle, 0)
   assert.equal(view.survival.remaining, 3_161_000)
   assert.equal(recovered.budget.dailyLimit, Math.round(3_161_000 / 30))
-  assert.equal(view.dailyLimit, 3_161_000 / 30)
+  assert.equal(view.dailyLimit, 105_366)
   assert.ok(view.dailyLimit > buildSpendView(debit, debitTime).dailyLimit)
   assert.equal(recovery(recovered, creditTime).recoveryDays, 0)
   assert.equal(resetWindowPreview(recovered, 0, creditTime)?.recoveryDays, 0)
@@ -93,7 +93,7 @@ test('a credit above the opening balance automatically resets the budget and cou
   assert.equal(mobile.spend.leftover?.cashDeficit, 0)
   const realtime = buildRealtimePayload(mobile)
   assert.equal(realtime.spend.survival.spentThisCycle, 0)
-  assert.equal(realtime.spend.dailyLimit, 3_161_000 / 30)
+  assert.equal(realtime.spend.dailyLimit, view.dailyLimit)
   assert.equal(recovery(setIncomeRecovered(recovered, incomeId(credit), false, creditTime), creditTime).recoveryDays, 0)
 
   const sameSecond = applySms(recovered,

@@ -13,7 +13,7 @@ import {
   type Wish,
 } from "../types";
 import { archivePeriodLabel } from "./archive";
-import { latestRevenue, resolveEndDate } from "./revenue";
+import { currentDailyLimit, latestRevenue, resolveEndDate, survivalSnapshot } from "./revenue";
 import {
   paydayKeep,
   savingsReserve,
@@ -1103,7 +1103,10 @@ function runningAmounts(entries: ActionLogEntry[]): ActionLogAmounts {
   };
 }
 
-export function liveCycleLogAmounts(data: AppData): ActionLogAmounts {
+export function liveCycleLogAmounts(
+  data: AppData,
+  survival = survivalSnapshot(data.revenue, data.expenses, new Date(), data),
+): ActionLogAmounts {
   const entry = latestRevenue(data.revenue);
   const spent = sum(data.expenses.map(consumeAmount));
   const saved = sum(
@@ -1118,7 +1121,7 @@ export function liveCycleLogAmounts(data: AppData): ActionLogAmounts {
     saved,
     selfTax,
     spendable: entry ? spendableAmount(entry.amount, data.revenue) : undefined,
-    dailyLimit: data.budget.dailyLimit,
+    dailyLimit: currentDailyLimit(survival, data.budget.dailyLimit, data.settings.currency),
     keep: paydayKeep(data.revenue),
   }) ?? {};
 }

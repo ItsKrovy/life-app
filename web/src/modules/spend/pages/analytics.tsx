@@ -50,7 +50,7 @@ export function AnalyticsPage() {
   const today = format(new Date(), 'yyyy-MM-dd')
   const now = useMemo(() => parseISO(today), [today])
   const survival = survivalWithBillHold(data, now, subscriptions)
-  const dailyLimit = currentDailyLimit(survival, budget?.dailyLimit)
+  const dailyLimit = currentDailyLimit(survival, budget?.dailyLimit, currency)
   const hasHardLimit = survival.status === "active" || dailyLimit > 0
   const muteWarnings = survival.awaitingBalance
   const needsSetup = !hasHardLimit && !muteWarnings
@@ -155,8 +155,8 @@ export function AnalyticsPage() {
             !hasHardLimit
               ? 'Амьдрах төсвийн багц байхгүй'
               : rangeRecover > 0
-                ? `${pluralDays(rangeRecover)} ₮0 зарцуулбал хүрэх ${formatMoney(dailyPlan, currency)}/өндөрний төлөвлөгөө`
-                : `Хурд vs ${formatMoney(dailyPlan, currency)}/өндөрний төлөвлөгөө`
+                ? `Өдрийн ${formatMoney(dailyLimit, currency)}-ийн төсөвт багтахын тулд ${pluralDays(rangeRecover)} зарлага гаргахгүй байх хэрэгтэй`
+                : `Өдрийн төсөв ${formatMoney(dailyLimit, currency)}`
           }
           tone={!hasHardLimit ? 'default' : avg > dailyPlan ? 'bad' : 'accent'}
         />

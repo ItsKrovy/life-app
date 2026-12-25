@@ -29,6 +29,7 @@ class BalanceComparisonTest {
         assertTrue(fact.contains("₮1,525,000"))
         val potential = BalanceComparisonCopy.potential(comparison, point, "MNT")!!
         assertTrue(potential.contains("3 хоног"))
+        assertTrue(potential.contains("₮66,666"))
         assertTrue(potential.contains("нэмэгдүүлэхгүй"))
         assertFalse(potential.contains("давсан"))
         assertTrue(BalanceComparisonCopy.potential(comparison, point.copy(exceedsCycle = true), "MNT")!!.contains("давсан"))

@@ -238,12 +238,12 @@ console.log("\n✅ mobile snapshot checks passed");
 
 const depletedView = buildSpendView(cycle(0), now);
 const changedTarget = buildSpendView({ ...withSpend, budget: { ...withSpend.budget, dailyLimit: 999_999 } }, now);
-if (view.dailyLimit !== view.survival.dailySurvival || changedTarget.dailyLimit !== view.dailyLimit) {
-  throw new Error("Active balance warnings must use live survival, ignoring the saved hard limit");
+if (view.dailyLimit !== 32_258 || view.survival.dailySurvival !== 37_500 || changedTarget.dailyLimit !== view.dailyLimit) {
+  throw new Error("Active balance warnings must use the full cycle plan, ignoring the saved hard limit");
 }
-if (overView.dailyLimit !== 25_000 || depletedView.dailyLimit !== 0 || !depletedView.hasHardLimit) {
-  throw new Error("Spending reduces the warning budget and depleted balances retain warnings");
+if (overView.dailyLimit !== view.dailyLimit || overView.survival.dailySurvival !== 25_000 || depletedView.dailyLimit !== 0 || !depletedView.hasHardLimit) {
+  throw new Error("Ordinary spending changes remaining cash and depleted balances retain warnings");
 }
 if (realtime.spend.dailyLimit !== view.dailyLimit) {
-  throw new Error("Realtime expense notifications must carry the live survival budget");
+  throw new Error("Realtime expense notifications must carry the cycle limit");
 }

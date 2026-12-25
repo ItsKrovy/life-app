@@ -37,8 +37,8 @@ object BalanceComparisonCopy {
     fun potential(comparison: BalanceComparison, point: BalanceComparisonPoint, currency: String): String? {
         if (point.status != "available" || (point.gap ?: 0.0) <= 0) return null
         val days = point.zeroSpendDays ?: return "Нутгийн зардалтай тооцооллогод өдөр тутмын эерэг төлөвлөгөө хэрэгтэй."
-        val limit = if (point.exceedsCycle) " Энэ нь энэ мөчлөгийн бүрэн үлдсэн ${pluralDays(comparison.fullDaysLeft)}-г давсан үзүүлэлт юм." else ""
-        return "Энэ зөрүү нь таны одоогийн ${Money.format(comparison.dailyPlan, currency)} / өдрийн төлөвлөгөөний хувьд ${pluralDays(days)}-ийн нөлөөний зардалтай тэнцүү юм.${limit}-ийн нөлөөний зардалтай өдрүүд нь бэлэн мөнгө хадгалагддаг; тэд таны одоогийн тэнцлийг нэмэгдүүлэхгүй."
+        val limit = if (point.exceedsCycle) " Энэ нь мөчлөгт үлдсэн ${pluralDays(comparison.fullDaysLeft)}оос давсан байна." else ""
+        return "Өдрийн төсөв ${Money.formatDailyPlan(comparison.dailyPlan, currency)} байхад энэ зөрүү ойролцоогоор ${pluralDays(days)}ийн төсөвтэй тэнцэнэ.$limit Зарлага гаргахгүй байх нь дансны үлдэгдлийг нэмэгдүүлэхгүй."
     }
 
     fun note(comparison: BalanceComparison): String = if (comparison.basis == "bank")

@@ -19,7 +19,7 @@ export function SpendPreviewPage() {
   const { data: subscriptions } = useEstimates(rawSubscriptions);
   const now = new Date();
   const survival = survivalWithBillHold(data, now, subscriptions);
-  const dailyLimit = currentDailyLimit(survival, budget?.dailyLimit);
+  const dailyLimit = currentDailyLimit(survival, budget?.dailyLimit, settings.currency);
 
   return (
     <div className="page">

@@ -120,8 +120,8 @@ function resolvePace(props: {
       sub: (
         <>
           {cashLimited
-            ? `Үлдсэн өдрүүдэд өдөр бүр ${formatMoney(window.dailyPlan, currency)} зарцуулахад ${formatMoney(window.cashDeficit, currency)} дутуу байна. Энэ тооцоо нь нэмэлт зарлага гарахгүй гэж үзсэн дүн юм. Зарлага гаргахгүй байсан ч дансны үлдэгдэл нэмэгдэхгүй.`
-            : `${windowDays} хоногт нийт ${formatMoney(windowSpent, currency)} зарцуулсан нь өдрийн ${formatMoney(window.dailyPlan, currency)}-ийн төсвөөр тооцсон нийт дүнгээс ${formatMoney(window.deficit, currency)} илүү байна. Нэмэлт зарлага гарвал хэтрэлтийг нөхөх хугацаа уртасна.`}
+            ? `Үлдсэн өдрүүдэд өдөр бүр ${formatMoney(dailyLimit, currency)} зарцуулахад ${formatMoney(window.cashDeficit, currency)} дутуу байна. Энэ тооцоо нь нэмэлт зарлага гарахгүй гэж үзсэн дүн юм. Зарлага гаргахгүй байсан ч дансны үлдэгдэл нэмэгдэхгүй.`
+            : `${windowDays} хоногт нийт ${formatMoney(windowSpent, currency)} зарцуулсан нь өдрийн ${formatMoney(dailyLimit, currency)}-ийн төсвөөр тооцсон нийт дүнгээс ${formatMoney(window.deficit, currency)} илүү байна. Нэмэлт зарлага гарвал хэтрэлтийг нөхөх хугацаа уртасна.`}
           {daysLeft !== undefined && overallRecover >= daysLeft
             ? " Хэтрэлтийг нөхөхөд төсвийн үлдсэн хугацаа хүрэлцэхгүй."
             : null}
@@ -136,7 +136,7 @@ function resolvePace(props: {
       tone: overToday ? "warn" : "good",
       icon: overToday ? <HeartPulse size={22} /> : <CheckCircle2 size={22} />,
       title: `Өдрийн дундаж зарлага: ${formatMoney(window.average, currency)}`,
-      sub: `${windowDays} хоногт өдрийн ${formatMoney(window.dailyPlan, currency)}-ийн төсвөөс дунджаар ${formatMoney(headroom, currency)} бага зарцуулсан.${overToday ? ` Харин өнөөдөр төсвөөсөө ${formatMoney(todaySpend - dailyLimit, currency)} илүү зарцуулсан байна.` : ""}`,
+      sub: `${windowDays} хоногт өдрийн ${formatMoney(dailyLimit, currency)}-ийн төсвөөс дунджаар ${formatMoney(headroom, currency)} бага зарцуулсан.${overToday ? ` Харин өнөөдөр төсвөөсөө ${formatMoney(todaySpend - dailyLimit, currency)} илүү зарцуулсан байна.` : ""}`,
     };
   }
 

@@ -36,7 +36,7 @@ public sealed record Spend(
     decimal? TodayTotal, decimal? WeekTotal, decimal? MonthTotal,
     Expense[]? Expenses, Category[]? Categories, Transaction[]? Transactions,
     BalanceComparison? BalanceComparison, Survival? Survival = null, bool? TrackingEnabled = null,
-    LoansSnapshot? Loans = null)
+    LoansSnapshot? Loans = null, decimal? DailyLimit = null, int? RecoveryDays = null)
 {
     [JsonIgnore]
     public bool HasBankBalance => BalanceComparison is { Basis: "bank", CurrentBalance: not null };
@@ -45,9 +45,9 @@ public sealed record Spend(
     public decimal? DisplayBalance => HasBankBalance ? BalanceComparison!.CurrentBalance
         : Survival is { Status: "active", Remaining: { } available } ? available : BalanceComparison?.CurrentBalance;
 
-    // The server has already applied manual entries and any explicit reserves.
+    // Older cached snapshots only have the remaining-cash projection.
     [JsonIgnore]
-    public decimal? DailyAllowance => Survival is { Status: "active", DailySurvival: { } daily }
+    public decimal? DailyAllowance => Survival is { Status: "active" } && (DailyLimit ?? Survival.DailySurvival) is { } daily
         ? Math.Max(0, daily) : null;
 }
 public sealed record CycleUsage(decimal Spent, decimal Savings, decimal LoanPayments, decimal Bills,

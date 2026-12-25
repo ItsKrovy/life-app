@@ -304,7 +304,8 @@ test('SMS ingestion and the morning snapshot persist atomically through real Pos
     const latest = await loadSpendData()
     const current = buildMobileSnapshot({ spend: latest, now: payday }).spend
     assert.equal(current.survival.remaining, current.balanceComparison.currentBalance)
-    assert.equal(current.dailyLimit, 2_640_000.75 / current.survival.daysLeft)
+    assert.equal(current.survival.dailySurvival, 2_640_000.75 / current.survival.daysLeft)
+    assert.equal(current.dailyLimit, Math.floor((2_640_000.75 + 3 * 5_000) / 26))
     assert.equal((await ingestIncomingSms(higher, payday)).json.duplicate, true)
     assert.deepEqual(await loadSpendData(), latest)
   } finally {

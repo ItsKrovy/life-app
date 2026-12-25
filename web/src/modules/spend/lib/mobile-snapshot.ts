@@ -33,6 +33,7 @@ import {
   lastMonthTotal,
   monthOverMonthChange,
   projectedMonthSpend,
+  recoverySnapshot,
   thisMonthTotal,
   thisWeekTotal,
   totalOnDate,
@@ -132,7 +133,7 @@ export function buildSpendView(
   const settings = data.settings;
   const currency = settings.currency || "MNT";
   const survival = survivalWithBillHold(data, now, subscriptions);
-  const dailyLimit = currentDailyLimit(survival, budget?.dailyLimit);
+  const dailyLimit = currentDailyLimit(survival, budget?.dailyLimit, currency);
   const hasHardLimit = survival.status === "active" || dailyLimit > 0;
   const muteWarnings = survival.awaitingBalance;
   const needsSetup = !hasHardLimit && !muteWarnings;
@@ -244,6 +245,8 @@ export function buildSpendView(
     canSpend: muteWarnings || !buffer ? null : afterPauseSavings(canSpend, pauseSavingsAmount),
     todayCovered,
     todayLeft,
+    recoveryDays: survival.status === "active" && dailyLimit > 0
+      ? recoverySnapshot(pace, buffer, dailyPlan).recoveryDays : null,
     leftover: muteWarnings ? null : serializeBuffer(buffer),
     pace: serializePace(pace),
     survival: serializeSurvival(survival),

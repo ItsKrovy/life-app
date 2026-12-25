@@ -10,10 +10,11 @@ import { spendPreview } from './spend-preview'
 import { applyNewBalance, createCycleArchive } from './archive'
 import { bankBalanceOn, recordDailyBankBalance, transactionRows } from './bank-ledger'
 import { buildBalanceComparison } from './balance-comparison'
-import { diffActionLogs } from './action-log'
+import { diffActionLogs, liveCycleLogAmounts } from './action-log'
+import { allocateExpense, applyLoanChange, replaceAllocationExpense } from './finance-allocation'
 import { mergeAppData } from './merge'
 import { buildMobileSnapshot, buildRealtimePayload } from './mobile-snapshot'
-import { resetSpendWindow } from './reset-window'
+import { resetSpendWindow, resetWindowPreview, restoreSpendWindow } from './reset-window'
 import { applySms, parseCredit } from './sms'
 
 const morning = new Date('2026-10-27T00:10:00Z')
@@ -29,6 +30,78 @@ function receive(data: AppData, direction: 'credited' | 'debited', date: string,
   return applySms(data, message(direction, date, amount, balance, note), at(date))
 }
 
+test('marking two day-three debits rebases the full payday plan without creating recovery days', () => {
+  const salary = receive(createDefaultAppData(), 'credited', '2026-11-22', 3_000_000, 3_000_000, 'Salary').data
+  const day = '2026-11-24'
+  const now = at(day)
+  const shopping = receive(salary, 'debited', '2026-11-23', 100_000, 2_900_000, 'SHOP').data
+  assert.equal(buildMobileSnapshot({ spend: salary, now: at('2026-11-22') }).spend.dailyLimit, 100_000)
+  assert.equal(buildMobileSnapshot({ spend: shopping, now: at('2026-11-23') }).spend.dailyLimit, 100_000)
+  const deposit = receive(shopping, 'debited', day, 500_000, 2_400_000)
+  const payment = receive(deposit.data, 'debited', day, 500_000, 1_900_000)
+  const debit = deposit.expense!
+  const before = buildMobileSnapshot({ spend: payment.data, now }).spend
+  assert.ok(before.recoveryDays! > 0)
+  const saved = replaceAllocationExpense(payment.data, debit, allocateExpense(debit, 'savings',
+    { targetId: 'account', operationId: 'deposit' }, debit.amount))
+  assert.equal(buildMobileSnapshot({ spend: saved, now }).spend.dailyLimit, 83_333)
+  const linked = applyLoanChange({ ...saved, loans: [
+    { id: 'loan', amount: 500_000, note: 'fixture', dueDate: day, createdAt: now.toISOString() },
+  ] }, { action: 'pay-loan', operationId: 'payment', targetId: 'loan', expense: payment.expense! }, now.toISOString(), day)
+  const data = normalizeAppData(JSON.parse(JSON.stringify(linked)))
+  const snapshot = buildMobileSnapshot({ spend: data, now })
+  const view = snapshot.spend
+  assert.equal(view.survival.remaining, 1_900_000)
+  assert.equal(view.survival.remaining, before.survival.remaining)
+  assert.equal(view.survival.dailySurvival, 1_900_000 / 28)
+  assert.equal(view.survival.baselineDaily, 2_000_000 / 30)
+  assert.equal(view.dailyLimit, 66_666)
+  assert.equal(liveCycleLogAmounts(data, survivalWithBillHold(data, now)).dailyLimit, view.dailyLimit)
+  assert.equal(view.todayTotal, 0)
+  assert.equal(view.leftover?.spent, 100_000)
+  assert.equal(view.leftover?.daysElapsed, 3)
+  assert.equal(view.leftover?.cashDeficit, 0)
+  assert.equal(view.recoveryDays, 0)
+  assert.equal(view.foresee[0].underLimit, true)
+  assert.equal(view.canSpend, 100_000)
+  assert.deepEqual(view.survival.usage, { spent: 100_000, savings: 500_000, loanPayments: 500_000, bills: 0,
+    used: 1_100_000, total: 3_000_000, percent: 37 })
+  assert.equal(buildRealtimePayload(snapshot).spend.dailyLimit, 66_666)
+  assert.equal(resetWindowPreview(data, 0, now)?.recoveryDays, 0)
+  const preview = (amount: number) => spendPreview({ ...data, amount, dailyLimit: view.dailyLimit, now })
+  assert.equal(preview(100_000).recovery, 0)
+  assert.equal(preview(100_001).recovery, 1)
+  const reset = resetSpendWindow(data, { paydayKeep: 0, now })
+  assert.equal(survivalWithBillHold(reset, now).baselineDaily, 1_900_000 / 28)
+  assert.equal(survivalWithBillHold(restoreSpendWindow(reset, now), now).baselineDaily, 2_000_000 / 30)
+  assert.deepEqual(data.bankTransactions, payment.data.bankTransactions)
+})
+
+test('automatic transfers are already in the bank balance and a later link does not deduct them again', () => {
+  const day = '2026-10-27'
+  const saved = receive(active(), 'debited', day, 10_000.25, 89_999.75, 'Savings')
+  const paid = receive(saved.data, 'debited', day, 19_999.75, 70_000, 'MONPAPOS').data
+  const linked = replaceAllocationExpense(paid, saved.expense!, allocateExpense(saved.expense!, 'savings',
+    { targetId: 'account', operationId: 'deposit' }, 10_000.25))
+  for (const spend of [paid, linked]) {
+    const view = buildMobileSnapshot({ spend, now: at(day) }).spend
+    assert.equal(view.survival.baselineDaily, 70_000 / 31)
+    assert.equal(view.survival.usage?.percent, 30)
+    assert.equal(view.recoveryDays, 0)
+  }
+})
+
+test('an income reset only subtracts transfers posted after its receipt, even in the same second', () => {
+  const day = '2026-10-27'
+  const early = receive(active(), 'debited', day, 40_000, 60_000, 'MONPAPOS').data
+  const reset = receive(early, 'credited', day, 200_000, 260_000).data
+  const saved = receive(reset, 'debited', day, 52_000, 208_000, 'Savings').data
+  const view = buildMobileSnapshot({ spend: saved, now: at(day) }).spend
+  assert.equal(view.survival.usage?.used, 92_000)
+  assert.equal(view.dailyLimit, 8_000)
+  assert.equal(view.recoveryDays, 0)
+})
+
 test('usage includes posted savings and loan payments once without increasing everyday spending', () => {
   const reset = receive(active(), 'credited', '2026-10-27', 360_000, 460_000).data
   const purchase = receive(reset, 'debited', '2026-10-28', 190_000, 270_000, 'SHOP').data
@@ -39,7 +112,7 @@ test('usage includes posted savings and loan payments once without increasing ev
   const plan = survivalWithBillHold(saved, now)
   assert.equal(survivalWithBillHold(purchase, now).usage?.percent, 41)
   assert.equal(plan.budgetReset?.balance, 460_000)
-  assert.equal(plan.baselineDaily, survivalWithBillHold(purchase, now).baselineDaily)
+  assert.equal(plan.baselineDaily, (460_000 - 143_500 - 100_000) / 26)
   assert.equal(plan.spentThisCycle, 190_000)
   assert.equal(plan.remaining, 26_500)
   assert.deepEqual(plan.usage, { spent: 190_000, savings: 100_000, loanPayments: 143_500, bills: 0,
@@ -119,7 +192,7 @@ test('an existing higher SMS balance funds all six days immediately, without sav
     const full = buildMobileSnapshot({ spend: saved, now })
     assert.equal(full.spend.balanceComparison.currentBalance, plan.remaining)
     assert.equal(full.spend.survival.remaining, plan.remaining)
-    assert.equal(full.spend.dailyLimit, plan.dailySurvival)
+    assert.equal(full.spend.dailyLimit, Math.floor((180_001.50 + 8_000) / 31))
     assert.equal(buildRealtimePayload(full).spend.survival.dailySurvival, plan.dailySurvival)
     assert.equal(spendPreview({ ...saved, amount: 6_000, dailyLimit: plan.dailySurvival, now }).survival.dailySurvival, 29_000.25)
     assert.deepEqual(saved, before)

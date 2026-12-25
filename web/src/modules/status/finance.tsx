@@ -4,7 +4,10 @@ import { ArrowUpRight, PiggyBank, ReceiptText, Wallet } from "lucide-react";
 import { ModuleDataBoundary } from "@/components/shell/module-data-boundary";
 import { formatMNT } from "@/lib/format";
 import { formatMoney } from "@/modules/spend/lib/format";
-import { totalOnDate } from "@/modules/spend/lib/stats";
+import { totalOnDate, liveWindowExpenses } from "@/modules/spend/lib/stats";
+import { currentDailyLimit } from "@/modules/spend/lib/revenue";
+import { survivalWithBillHold } from "@/modules/spend/lib/bill-hold";
+import { useEstimates } from "@/modules/subscriptions/lib/use-estimates";
 import { spendStore } from "@/modules/spend/lib/store";
 import { isTrackingEnabled } from "@/modules/spend/types";
 import { getPlannerSnapshot, getServerPlannerSnapshot, subscribePlanner } from "@/modules/savings/lib/planner-store";
@@ -22,11 +25,16 @@ function SpendSummary() {
     return () => { clearInterval(timer); document.removeEventListener("visibilitychange", update); };
   }, []);
   const currency = data.settings.currency ?? "MNT";
+  const raw = useSyncExternalStore(subscriptionsStore.subscribe, subscriptionsStore.get, subscriptionsStore.getServer);
+  const { data: subscriptions } = useEstimates(raw);
+  const survival = now && survivalWithBillHold(data, now, subscriptions);
+  const limit = survival && currentDailyLimit(survival, data.budget.dailyLimit, currency);
+  const expenses = liveWindowExpenses(data.expenses, data.revenue, survival?.budgetReset, data.bankTransactions);
   return <div className="space-y-3">
-    <p className="text-3xl font-semibold tabular-nums">{now ? formatMoney(totalOnDate(data.expenses, now), currency) : "—"}</p>
+    <p className="text-3xl font-semibold tabular-nums">{now ? formatMoney(totalOnDate(expenses, now), currency) : "—"}</p>
     <p className="text-sm text-[var(--muted-foreground)]">Өнөөдрийн зарлага</p>
     <p className="border-t border-[var(--border)] pt-3 text-sm">{isTrackingEnabled(data.settings)
-      ? `Өнөөдрийн хязгаар · ${formatMoney(data.budget.dailyLimit, currency)}` : "Зардлын хяналт тавих үйл ажиллагаа зогсоогдсон"}</p>
+      ? `Өнөөдрийн хязгаар · ${limit === null ? "—" : formatMoney(limit, currency)}` : "Зардлын хяналт тавих үйл ажиллагаа зогсоогдсон"}</p>
   </div>;
 }
 

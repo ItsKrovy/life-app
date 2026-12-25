@@ -1,6 +1,7 @@
 package life.android
 
 import life.android.data.Copy
+import life.android.data.CycleUsage
 import life.android.data.Leftover
 import life.android.data.Pace
 import life.android.data.SpendSnapshot
@@ -47,12 +48,33 @@ class PaceCopyTest {
         assertTrue(copy.title.contains("Өдрийн дундаж: ₮94,824"))
         assertTrue(copy.title.contains("2 хоног зарлага гаргахгүй"))
         assertTrue(copy.sub.contains("20 хоног"))
-        assertTrue(copy.sub.contains("Өдрийн төсөв: ₮86,882"))
+        assertTrue(copy.sub.contains("Өдрийн төсөв: ₮86,881"))
         assertTrue(copy.sub.contains("₮1,896,482"))
         assertTrue(copy.sub.contains("₮158,851"))
 
         assertFalse(copy.sub.contains("23 хоног"))
         assertFalse(copy.title.contains("14 хоног"))
+    }
+
+    @Test
+    fun transfersUseCycleCashWithoutAddingRecoveryDays() {
+        val spend = snapshot().copy(
+            dailyLimit = 66_666.0,
+            recoveryDays = 0,
+            survival = Survival(
+                status = "active", daysLeft = 28, remaining = 1_900_000.0,
+                dailySurvival = 1_900_000.0 / 28, baselineDaily = 2_000_000.0 / 30,
+                usage = CycleUsage(100_000.0, 500_000.0, 500_000.0, 0.0, 1_100_000.0, 3_000_000.0, 37),
+            ),
+            leftover = Leftover(100_000.0, 200_000.0, 100_000.0, 3, 2_000_000.0 / 30),
+        )
+        assertEquals("₮66,666", Copy.surviveValue(spend))
+        assertTrue(Copy.surviveHint(spend)!!.contains("₮67,857"))
+        val copy = Copy.paceBanner(spend)
+        assertEquals(copy, Copy.paceBanner(spend.copy(recoveryDays = null)))
+        assertTrue(copy.sub.contains("₮66,666"))
+        assertFalse(copy.title.contains("зарлага гаргахгүй"))
+        assertTrue(Copy.usageDetails(spend.survival.usage!!, "MNT").contains("₮500,000"))
     }
 
     @Test

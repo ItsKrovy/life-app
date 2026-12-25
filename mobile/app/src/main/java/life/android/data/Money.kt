@@ -7,6 +7,9 @@ import java.util.Locale
 private val ZERO_DECIMAL = setOf("MNT", "JPY", "KRW", "VND", "IDR", "HUF", "CLP")
 
 object Money {
+    fun formatDailyPlan(plan: Double, currency: String): String =
+        format(if (currency.equals("MNT", ignoreCase = true)) kotlin.math.floor(plan) else plan, currency)
+
     fun format(amount: Double, currency: String = "MNT", precise: Boolean = false): String {
         val code = currency.uppercase(Locale.US)
         val zero = code in ZERO_DECIMAL && !precise

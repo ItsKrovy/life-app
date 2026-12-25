@@ -66,12 +66,13 @@ export function SpendPreview(props: Pick<AppData, "expenses" | "revenue" | "bank
             <div><span>Нийт нэмэлт зардал</span><strong>{money(result.total)}</strong></div>
             <div><span>Зорилготой худалдан авалт</span><strong>{result.dates.length}</strong></div>
             <div><span>Зохион байгуулалтын үлдсэн үлдэгдэл</span><strong>{active ? money(result.survival.remaining) : "—"}</strong></div>
-            <div><span>Өдрийн хязгаар</span><strong>{active ? money(Math.max(0, result.survival.dailySurvival)) : "—"}</strong></div>
-            <div><span>Хэрэглээгүй нөхөн сэргээх бараа</span><strong>{props.dailyLimit > 0 && !result.survival.awaitingBalance ? pluralDays(result.recovery) : "—"}</strong></div>
+            <div><span>Өдрийн хязгаар</span><strong>{active ? money(props.dailyLimit) : "—"}</strong></div>
+            <div><span>Үлдэгдлийг өдөрт хуваавал</span><strong>{active ? money(Math.max(0, result.survival.dailySurvival)) : "—"}</strong></div>
+            <div><span>Хэтрэлтийг нөхөх хугацаа</span><strong>{props.dailyLimit > 0 && !result.survival.awaitingBalance ? pluralDays(result.recovery) : "—"}</strong></div>
           </div>
           <p className="foresee-hint spend-preview-result">
             {result.dates.length > 0 ? `${result.dates[0]}${result.dates.length > 1 ? ` дамжуулан ${result.dates[result.dates.length - 1]}` : ""}. ` : "Одоогийн тэнцлийн цонхны дотор ямар ч худалдан авалт байхгүй. "}
-            {active ? `Өдөр бүр авах боломжтой өөрчлөлтүүд ${money(Math.max(0, result.baselineDaily))} хүртэл ${money(Math.max(0, result.survival.dailySurvival))}. ` : ""}
+            {active ? `Үлдсэн хоногт ногдох өдрийн дундаж ${money(Math.max(0, result.baselineDaily))}-өөс ${money(Math.max(0, result.survival.dailySurvival))} болж өөрчлөгдөнө. ` : ""}
             {active && result.survival.remaining < 0
               ? `Энэ нь таны төлөвлөлтийн тэнцвээс давсан байна ${money(-result.survival.remaining)}.`
               : !active ? "Балансын нөлөөллийг урьдчилан харахын тулд идэвхтэй тэнцвэр, төгсгөлийн өдрийг тохируулах."

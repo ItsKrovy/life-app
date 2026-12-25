@@ -118,6 +118,20 @@ static void TestSpendBalance()
                      "used": 433500, "total": 460000, "percent": 94 } }
         """, LifeJson.Options)!;
     static string Format(decimal? value) => FormattableString.Invariant($"{value:0.##}");
+    var allocated = JsonSerializer.Deserialize<Spend>("""
+        { "dailyLimit": 66666, "recoveryDays": 0,
+          "survival": { "status": "active", "remaining": 1900000, "daysLeft": 28, "dailySurvival": 67857.142857,
+            "usage": { "spent": 100000, "savings": 500000, "loanPayments": 500000, "bills": 0,
+                       "used": 1100000, "total": 3000000, "percent": 37 } } }
+        """, LifeJson.Options)!;
+    var progress = CycleProgressRow.Create(allocated.Survival, Format, allocated.RecoveryDays)!;
+    Check(allocated.DailyAllowance == 66666 && allocated.DisplayBalance == 1900000 && progress.Percent == 37 &&
+          progress.Detail.Contains("Төсвийн хэтрэлтгүй") && progress.Detail.Contains("Зарцуулсан 100000"),
+        "The cycle limit and recovery use the adjusted plan while usage includes both transfers.");
+    Check(CycleProgressRow.Create(allocated.Survival, Format, 2)!.Detail.Contains("2 хоног") &&
+          (allocated with { DailyLimit = 0 }).DailyAllowance == 0 &&
+          (allocated with { Survival = allocated.Survival! with { Status = "awaiting_balance" } }).DailyAllowance is null,
+        "Show genuine recovery days, respect a zero cap, and hide stale limits after the cycle closes.");
     var row = CycleProgressRow.Create(cycle, Format)!;
     Check(row.Percent == 94 && row.Summary.Contains("433500") && row.Summary.Contains("460000") &&
           row.Summary.Contains("26500") && row.Detail.Contains("Зарцуулсан 190000") &&
