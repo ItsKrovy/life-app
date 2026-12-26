@@ -400,18 +400,16 @@ function PlanDetails({ plan, accountNumbers, children }: {
       <ul className="divide-y text-sm">
         {plan.allocations.map((row) => {
           const accountNumber = accountNumbers.get(row.accountId);
+          const name = plan.accounts.find((account) => account.id === row.accountId)?.name ?? row.accountId;
           return (
             <li key={row.accountId} className="py-2">
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-                  <p className="min-w-0 break-words font-medium">
-                    {plan.accounts.find((account) => account.id === row.accountId)?.name}
-                  </p>
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-1">
+                  <p className="min-w-0 break-words font-medium">{name}</p>
                   {accountNumber && (
                     <CopyAccountNumber
                       accountNumber={accountNumber}
-                      compact
-                      className="max-w-full gap-2 [&_p]:break-all [&_p]:whitespace-normal"
+                      iconOnlyLabel={`${name} — Дансны дугаар хуулах`}
                     />
                   )}
                 </div>

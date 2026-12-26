@@ -243,6 +243,8 @@ test("manage the built-in emergency fund and reload its saved balance", async ({
 });
 
 test("save the current cycle to the cloud and a future salary plan in the browser", async ({ page, context }) => {
+  const pageErrors: string[] = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
   const requests: SavingsRecommendationInput[] = [];
   const cloud = await savingsFixture(context, 10, requests);
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
@@ -292,7 +294,11 @@ test("save the current cycle to the cloud and a future salary plan in the browse
   const retirementDeadline = "Насандаа эцсийн хугацаа 60 · 2058-11-23 · 32 жил 22 хоног үлдсэн";
   await expect(current.getByText(retirementDeadline)).toBeVisible();
   await expect(current.getByText("Насанд тооцоолсон 60 энэ шилжүүлэлтээр", { exact: false })).toBeVisible();
-  await expect(current.getByRole("listitem").filter({ hasText: "Retirement" }).getByRole("button", { name: "Хуулах" })).toBeVisible();
+  const previewCopy = current.getByRole("button", { name: "Retirement — Дансны дугаар хуулах" });
+  await expect(previewCopy).toBeVisible();
+  await expect(previewCopy).toHaveText("");
+  await expect(previewCopy.locator("svg")).toBeVisible();
+  await expect(current).not.toContainText(/5000123456|05034123456/);
   await expect(page.getByRole("listitem").filter({ hasText: "PlayStation" })).toContainText("0 ₮");
   expect(requests[0].plan).toMatchObject({ income: 1_600_000, availableCash: 2_000_000 });
   expect(requests[0].plan.accounts.map((account) => account.name)).toEqual(["Retirement", "Гэнэтийн зардлын сан", "New GPU", "PlayStation"]);
@@ -316,6 +322,7 @@ test("save the current cycle to the cloud and a future salary plan in the browse
   await forecast.getByRole("button", { name: "Ирээдүйн AI зөвлөмжийг авна уу" }).click();
   await expect(forecast.getByRole("heading", { name: "1,100,000 ₮ санал болгосон шилжүүлэлтээр" })).toBeVisible();
   await expect(forecast.getByText(retirementDeadline)).toBeVisible();
+  await expect(forecast).not.toContainText(/5000123456|05034123456/);
   await expect(forecast.getByText("Насанд тооцоолсон 60 энэ шилжүүлэлтээр", { exact: false })).toBeVisible();
   expect(requests[1].finances.scenario).toBe("future salary");
   expect(requests[1].retirementProjection?.transferDate).toBe(requests[1].plan.startDate);
@@ -328,17 +335,25 @@ test("save the current cycle to the cloud and a future salary plan in the browse
   await expect(future).toContainText("3,800,000 ₮");
   const gpu = future.getByRole("listitem").filter({ hasText: "New GPU" });
   await expect(gpu).toContainText("700,000 ₮");
-  await expect(gpu).toContainText("05034123456");
-  await expect(future.getByRole("listitem").filter({ hasText: "Retirement" })).toContainText("5000123456");
+  await expect(future).not.toContainText(/5000123456|05034123456/);
   await expect(future.getByRole("listitem").filter({ hasText: "PlayStation" }).getByRole("button")).toHaveCount(0);
-  await gpu.getByRole("button", { name: "Хуулах", exact: true }).click();
+  const gpuCopy = gpu.getByRole("button", { name: "New GPU — Дансны дугаар хуулах" });
+  await gpuCopy.click();
   await expect(page.getByText("Хадгаламж товчоонд хуулбарласан дансны дугаар", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("05034123456");
+
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = async () => { throw new DOMException("Denied", "NotAllowedError"); };
+  });
+  await gpuCopy.click();
+  await expect(page.getByText("Дансны дугаарыг хуулж чадсангүй. Дахин оролдоно уу.")).toBeVisible();
+  await expect(gpu).not.toContainText("05034123456");
 
   await page.reload();
   await expect(future.getByText(retirementDeadline)).toBeVisible();
   await expect(future.getByText("Насанд тооцоолсон 60 энэ шилжүүлэлтээр", { exact: false })).toBeVisible();
-  await expect(gpu).toContainText("05034123456");
+  await expect(gpuCopy).toBeVisible();
+  await expect(gpu).not.toContainText("05034123456");
   expect(requests).toHaveLength(2);
   await futureAction.press("Enter");
   await expect(forecast.getByLabel("Гэртээ авчрах цалин (MNT)")).toHaveValue("3800000");
@@ -353,18 +368,24 @@ test("save the current cycle to the cloud and a future salary plan in the browse
   await expect(savedCycle.getByText(retirementDeadline)).toBeVisible();
   const retirement = savedCycle.getByRole("listitem").filter({ hasText: "Retirement" });
   const savedGoal = savedCycle.getByRole("listitem").filter({ hasText: "New GPU" });
-  await expect(retirement).toContainText("5000123456");
-  await expect(savedGoal).toContainText("05034123456");
+  await expect(savedCycle).not.toContainText(/5000123456|05034123456/);
   await expect(savedCycle.getByRole("listitem").filter({ hasText: "PlayStation" }).getByRole("button")).toHaveCount(0);
-  await retirement.getByRole("button", { name: "Хуулах", exact: true }).press("Enter");
+  const copyRetirement = retirement.getByRole("button", { name: "Retirement — Дансны дугаар хуулах" });
+  await copyRetirement.press("Enter");
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe("5000123456");
   await page.getByRole("button", { name: "Гэрэлтэй горимд шилжих" }).tap();
   await expect(page.locator("html")).toHaveClass(/\blight\b/);
-  await savedGoal.getByRole("button", { name: "Хуулах", exact: true }).tap();
+  await savedGoal.getByRole("button", { name: "New GPU — Дансны дугаар хуулах" }).tap();
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe("05034123456");
   await expect(future.getByText("Энэ хөтөчд хадгалагдсан", { exact: false })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Энэ мөчлөгийг төлөвлө", exact: true })).toHaveCount(0);
   await page.setViewportSize({ width: 320, height: 844 });
+  const nameBox = (await retirement.getByText("Retirement", { exact: true }).boundingBox())!;
+  const iconBox = (await copyRetirement.boundingBox())!;
+  const gap = iconBox.x - (nameBox.x + nameBox.width);
+  expect(gap).toBeGreaterThanOrEqual(0);
+  expect(gap).toBeLessThanOrEqual(8);
+  expect(iconBox.y + iconBox.height / 2).toBeCloseTo(nameBox.y + nameBox.height / 2, 0);
   const cycleAction = savedCycle.locator('[data-slot="card-header"]').getByRole("button", { name: "AI-ийн зөвлөмжийг аваарай" });
   for (const action of [cycleAction, futureAction]) {
     await expect(action).toHaveText("");
@@ -384,6 +405,7 @@ test("save the current cycle to the cloud and a future salary plan in the browse
   await expect.poll(() => cloud().goals.transactions[0]?.amount).toBe(175_000);
   await page.goto("/savings/plan");
   await expect(page).toHaveURL(/\/ai\/savings$/);
+  expect(pageErrors).toEqual([]);
 });
 
 for (const scenario of [

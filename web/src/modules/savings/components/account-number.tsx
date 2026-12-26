@@ -27,6 +27,8 @@ type CopyAccountNumberProps = {
   compact?: boolean;
   /** Copy button only — parent already shows the number. */
   hideValue?: boolean;
+  /** Show only the copy icon, using this label for assistive technology. */
+  iconOnlyLabel?: string;
   className?: string;
   /** Stop parent click handlers (home hub card is a link). */
   stopLinkNavigation?: boolean;
@@ -37,6 +39,7 @@ export function CopyAccountNumber({
   emptyHint,
   compact,
   hideValue,
+  iconOnlyLabel,
   className,
   stopLinkNavigation,
 }: CopyAccountNumberProps) {
@@ -55,6 +58,8 @@ export function CopyAccountNumber({
     const ok = await copyAccountNumber(value);
     if (ok) {
       toast.success("Хадгаламж товчоонд хуулбарласан дансны дугаар", { id: "copy-savings-account" });
+    } else if (iconOnlyLabel) {
+      toast.error("Дансны дугаарыг хуулж чадсангүй. Дахин оролдоно уу.", { id: "copy-savings-account" });
     } else {
       setFailedCopy(value);
     }
@@ -64,6 +69,22 @@ export function CopyAccountNumber({
     if (!emptyHint) return null;
     return <p className={cn("text-xs text-muted-foreground", className)}>{emptyHint}</p>;
   }
+
+  const button = (
+    <Button
+      type="button"
+      size={iconOnlyLabel ? "icon-sm" : "sm"}
+      variant={iconOnlyLabel ? "ghost" : "secondary"}
+      aria-label={iconOnlyLabel}
+      title={iconOnlyLabel}
+      onClick={onCopy}
+      onMouseDown={stopNav}
+    >
+      <Copy className="h-3.5 w-3.5" />
+      {!iconOnlyLabel && "Хуулах"}
+    </Button>
+  );
+  if (iconOnlyLabel) return button;
 
   return (
     <div
@@ -87,17 +108,7 @@ export function CopyAccountNumber({
           </p>
         </div>
       )}
-      <Button
-        type="button"
-        size="sm"
-        variant="secondary"
-        className="shrink-0"
-        onClick={onCopy}
-        onMouseDown={stopNav}
-      >
-        <Copy className="h-3.5 w-3.5" />
-        Хуулах
-      </Button>
+      {button}
       {failedCopy === value && (
         <p role="alert" className="basis-full text-xs text-destructive">
           Клипборд руу нэвтрэх боломжгүй болсон. Гаргаар хуулбарлахын тулд дансны дугаарыг сонгоно уу.

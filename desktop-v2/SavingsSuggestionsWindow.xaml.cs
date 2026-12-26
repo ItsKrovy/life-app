@@ -73,7 +73,7 @@ public partial class SavingsSuggestionsWindow : Window
         }
         catch (System.Runtime.InteropServices.ExternalException)
         {
-            CopyStatus.Text = "Хуулж чадсангүй. Дугаарыг сонгоод Ctrl+C дарна уу.";
+            CopyStatus.Text = "Дансны дугаарыг хуулж чадсангүй. Дахин оролдоно уу.";
         }
     }
 
