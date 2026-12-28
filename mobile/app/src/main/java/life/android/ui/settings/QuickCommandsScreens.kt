@@ -62,9 +62,6 @@ private val moduleLabels = mapOf(
     "subscriptions" to "Төлбөр",
     "savings" to "Хадгаламж",
     "status" to "Төлөв",
-    "fasting" to "Мацаг",
-    "notes" to "Тэмдэглэл",
-    "movies" to "Үзэх жагсаалт",
     "finance" to "Санхүү",
     "gaming" to "Тоглоом",
     "ai" to "AI",
@@ -74,7 +71,7 @@ private val severityLabels = mapOf(
     "info" to "Мэдээлэл", "success" to "Амжилттай", "warning" to "Анхааруулга", "critical" to "Яаралтай",
 )
 private val nativeModules = setOf("spend", "savings")
-private val webModules = setOf("electricity", "subscriptions", "notes", "status", "finance", "gaming", "ai")
+private val webModules = setOf("electricity", "subscriptions", "status", "finance", "gaming", "ai")
 private val sourceLabels = mapOf(
     "android-notification" to "Android мэдэгдэл", "android-inbox" to "Android Inbox", "web-inbox" to "Вэб Inbox",
 )

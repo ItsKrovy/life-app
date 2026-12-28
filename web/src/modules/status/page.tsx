@@ -10,7 +10,7 @@ export function StatusPage({ segments }: ModulePageProps) {
   return <div className="space-y-6">
     <header className="life-page-header">
       <div><p className="v2-eyebrow">ХЭРЭГСЛҮҮД</p><h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Өдөр тутмын хэрэглээ</h1>
-        <p className="mt-2 text-sm text-[var(--muted-foreground)]">Халаагуурын хуваарь, цаг агаар, цахилгааны хэрэглээ, тэмдэглэл.</p>
+        <p className="mt-2 text-sm text-[var(--muted-foreground)]">Халаагуурын хуваарь, цаг агаар, цахилгааны хэрэглээ.</p>
       </div>
     </header>
     <WeatherStatus />

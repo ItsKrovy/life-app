@@ -73,19 +73,19 @@ try {
 
   // An issuer session alone must not bounce between the hub and the portal.
   await page.route(appSession, route => route.fulfill({ status: 503 }));
-  const notes = portal + "?from=%2Fnotes";
-  await page.goto(notes);
+  const gaming = portal + "?from=%2Fgaming";
+  await page.goto(gaming);
   await page.locator("#status[data-error=true]").waitFor();
-  assert.equal(page.url(), notes);
+  assert.equal(page.url(), gaming);
   await page.unroute(appSession);
   await page.reload();
-  await page.waitForURL(app + "/notes");
+  await page.waitForURL(app + "/gaming");
   await page.locator("#main-content").waitFor();
 
   // A protected deep link also returns automatically after refresh-cookie rotation.
   await context.clearCookies({ name: "__Host-life-v2-access" });
-  await page.goto(app + "/notes");
-  await page.waitForURL(app + "/notes");
+  await page.goto(app + "/gaming");
+  await page.waitForURL(app + "/gaming");
   await page.locator("#main-content").waitFor();
   assert.equal((await context.request.get(appSession)).status(), 204);
 

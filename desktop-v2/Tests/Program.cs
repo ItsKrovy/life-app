@@ -24,7 +24,6 @@ TestBillCycle();
 TestHourlyBills();
 TestLoans();
 TestSalaryAndSavings();
-TestFasting();
 TestRealtimePayload();
 TestIssuerDevices();
 foreach (var path in new[] { "me", "device/resume/start", "device/resume/finish" })
@@ -38,6 +37,10 @@ Check(WorkspaceRoute.Resolve("/spend/expenses") == WorkspacePage.Transactions &&
       WorkspaceRoute.Resolve("/finance/") == WorkspacePage.Spend && WorkspaceRoute.Resolve("/savings/plan") == WorkspacePage.Savings &&
       WorkspaceRoute.Resolve("/status") == WorkspacePage.Heater && WorkspaceRoute.Resolve("/unsupported") is null,
     "Legacy Life routes resolve to the intended native workspace pages.");
+Check(WorkspaceRoute.All.All(route => route.Group != "Хувийн") &&
+      WorkspaceRoute.All.Count(route => route.Group == "Хэрэгслүүд" &&
+          route.Page is WorkspacePage.Steam or WorkspacePage.GoldHeads) == 2,
+    "The two game shortcuts remain available under Tools.");
 await TestGoldHeads();
 await TestAuthenticatedHttp();
 using (var context = new TestContext())
@@ -204,7 +207,8 @@ static void TestHourlyBills()
         { "hourlyForecasts": [{ "id": "compute", "name": "Compute", "amount": 12.5, "currency": "USD",
             "nextDue": "2027-01-05", "estimatedAt": "2027-01-04T17:30:00.000Z" }],
           "editing": { "items": [], "categories": ["Other"], "currencies": ["USD"], "hourlyItems": [
-            { "id": "compute", "paused": false, "fields": {
+            { "id": "compute", "paused": false,
+              "projectedCredit": { "balance": "1.24", "observedAt": "2027-01-04T16:30:00.000Z" }, "fields": {
               "name": "Compute", "frequency": "hourly", "amount": 12.5, "currency": "USD", "category": "Other",
               "nextDue": "2027-01-05", "essential": true, "notes": "", "remarks": "", "autopay": false,
               "hourlyCredit": { "rate": "0.123456789012", "balance": "1.20", "threshold": "1",
@@ -218,6 +222,8 @@ static void TestHourlyBills()
           row.Date == "2027-01-05" && row.DisplayDate == "2027/1/5" && row.Detail.Contains("01:30"),
         "An older server can provide an editable forecast without supporting payments.");
     var item = row.Editable!;
+    Check(item.ProjectedCredit?.Balance == "1.24" && item.Fields.HourlyCredit?.Balance == "1.20",
+        "The projected balance is separate from the last manual observation.");
     var payable = bills with { Editing = bills.Editing! with { HourlyItems = [item with { PaymentDue = row.Date }] } };
     Check(Rows(payable).Single() is { CanRecordPayment: true, IsNextCycle: true, IsHourly: true },
         "An expense can be linked even if the balance already projects a refill in the next cycle.");
@@ -281,29 +287,6 @@ static void TestLoans()
         && !loans[2].ReminderDue(today) && loans[2].ReminderDue(today.AddDays(1))
         && spend.Loans.Overview?.RemainingAfterLoans == -15.01m,
         "Legacy paid loans stay settled, early reminders are optional, and the overview shows a shortfall.");
-}
-
-static void TestFasting()
-{
-    using var fixture = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "fasting-fixtures.json")));
-    foreach (var row in fixture.RootElement.GetProperty("cases").EnumerateArray())
-    {
-        var session = row.GetProperty("session").Deserialize<FastingSession>(LifeJson.Options)!;
-        var elapsed = session.ElapsedSeconds(row.GetProperty("now").GetDateTimeOffset());
-        var expected = row.GetProperty("expected");
-        Check(elapsed == expected.GetProperty("elapsed").GetInt64(), "Fasting elapsed time differs from the shared fixture.");
-        Check((elapsed >= session.PlannedDurationSeconds) == expected.GetProperty("goalReached").GetBoolean(), "Fasting goal differs.");
-        Check(FastingTracker.GuideAt(elapsed) == expected.GetProperty("guideId").GetString(), "Fasting catalog checkpoint differs.");
-    }
-    var at = DateTimeOffset.Parse("2026-10-12T00:00:00Z");
-    var snapshot = new FastingSnapshot(new("session", at, null, 3600, false), at,
-        new() { QuietStart = "00:00", QuietEnd = "00:00" }, null);
-    var tracker = new FastingTracker([]);
-    tracker.Reconcile(snapshot, at);
-    Check(tracker.Tick(snapshot, at.AddHours(1), new(14, 0), out var changed) is { Kind: AlertKind.Fasting } && changed, "The goal reminder should fire.");
-    var restored = new FastingTracker(tracker.Delivered);
-    restored.Reconcile(snapshot, at);
-    Check(restored.Tick(snapshot, at.AddHours(1), new(14, 0), out changed) is null && !changed, "A restored reminder should not repeat.");
 }
 
 static void TestRealtimePayload()
@@ -578,7 +561,7 @@ static async Task TestSync()
     var connection = LifeConnection.Create("https://example.invalid", "fixture");
     var pusher = new RealtimeConfig(true, "key", "ap1", "spend", "expense-added");
     Snapshot SnapshotWith(params Expense[] rows) => new(true, 1, start, null, "MNT",
-        new(0, 0, 0, rows, null, null, null), new(), pusher, null, null, null);
+        new(0, 0, 0, rows, null, null, null), new(), pusher, null, null);
     var alerts = new List<Alert>();
     BackgroundCache? cache = null;
     using var session = new SyncSession(connection, api, live, null, value => cache = value);
@@ -634,7 +617,7 @@ static async Task TestElectricityReminder()
     var api = new FixtureApi();
     var connection = LifeConnection.Create("https://example.invalid", "fixture");
     var snapshot = new Snapshot(true, 1, due, cycle, "MNT", null, null,
-        new(true, "key", "ap1", "spend", "expense-added"), null, null, null, Electricity: meter);
+        new(true, "key", "ap1", "spend", "expense-added"), null, null, Electricity: meter);
     var alerts = new List<Alert>();
     BackgroundCache? cache = null;
     using var session = new SyncSession(connection, api, realtime, null, value => cache = value);
@@ -660,7 +643,7 @@ static async Task TestWorkspaceCache()
     var now = DateTimeOffset.UtcNow;
     var connection = LifeConnection.Create("https://example.invalid", "fixture");
     var cached = new Snapshot(true, 1, now, new(2026, 12, 2), "MNT",
-        new(72.59m, null, null, null, null, null, null), null, null, null, null, null);
+        new(72.59m, null, null, null, null, null, null), null, null, null, null);
     var api = new FixtureApi();
     using var session = new SyncSession(connection, api, new FixtureRealtime(), null, _ => { });
     var accepted = new List<CachedWorkspace>();
@@ -698,7 +681,7 @@ static async Task TestTransactionCategory()
     Category[] categories = [new("other", "Бусад"), new("bills", "Төлбөр"), new("savings", "Savings")];
     Snapshot WithCategory(string category) => new(true, 1, now, null, "MNT",
         new(null, null, null, [expense with { Category = category }], categories, null, null),
-        null, null, null, null, null);
+        null, null, null, null);
     var api = new FixtureApi();
     using var session = new SyncSession(LifeConnection.Create("https://example.invalid", "fixture"), api,
         new FixtureRealtime(), null, _ => { });
@@ -720,8 +703,14 @@ static async Task TestTransactionCategory()
     Check(row.MatchesSearch("БУСАД") && row.MatchesSearch("nov 24") && row.MatchesSearch("65.42")
           && !row.MatchesSearch("absent fixture"),
         "Ledger and command palette use the same category, date and amount search.");
-    Check(row.CanLinkBill && !row.ShowLinkBill,
-        "A non-bill expense is available when recording a bill payment but has no Connect bill action on its row.");
+    Check(row.CanLinkBill,
+        "A non-bill expense can be linked directly without first saving its category.");
+    var receipt = JsonSerializer.Deserialize<BankReceipt>("""{"direction":"expense","missingAmount":135}""", LifeJson.Options)!;
+    Check(receipt.MissingAmount == 135m, "Read a recorded reconciliation difference from the bank receipt.");
+    row.Apply(expense, categories, "Nov 24", "65.42 MNT", receipt: new("65.42", "500", "Nov 24", "", "135 ₮"));
+    Check(row.HasMissing && row.MissingLabel == "Бүртгэлгүй дүн · 135 ₮", "Display the difference below its receipt.");
+    row.Apply(expense, categories, "Nov 24", "65.42 MNT", linkableExpense: transaction);
+    Check(!row.HasMissing && row.MissingLabel == "", "A row without a recorded difference has no separator.");
     row.ChooseCategory("other");
     Check(!writes.Reader.TryRead(out _), "Choosing the accepted category must not send a write.");
 
@@ -734,7 +723,7 @@ static async Task TestTransactionCategory()
         "Write only the selected category for the selected expense ID.");
     sent.Reply.SetException(new HttpRequestException());
     await WaitFor(() => row.CanRetry);
-    Check(row.SelectedCategory == "bills" && !row.ShowLinkBill,
+    Check(row.SelectedCategory == "bills" && !row.CanLinkBill,
         "Keep an unconfirmed category available to retry and hide Connect bill until it is saved.");
     var retryTask = row.SaveAsync();
     var retry = await writes.Reader.ReadAsync(timeout.Token);
@@ -747,12 +736,12 @@ static async Task TestTransactionCategory()
     Check(row.SelectedCategory == "bills", "An older in-flight snapshot cannot overwrite a confirmed edit.");
     following.SetResult(WithCategory("bills"));
     await WaitFor(() => !session.IsRefreshing);
-    Check(row.SelectedCategory == "bills" && row.CanPick && row.ShowLinkBill,
+    Check(row.SelectedCategory == "bills" && row.CanPick && row.CanLinkBill,
         "Once saved, the Bills category makes Connect bill visible on the expense row.");
 
     row.Apply(expense with { Category = "travel" }, categories, "Nov 24", "65.42 MNT",
         linkableExpense: transaction with { Category = "travel" });
-    Check(row.SelectedCategory == "travel" && row.Options[0].Id == "travel" && !row.ShowLinkBill && !writes.Reader.TryRead(out _),
+    Check(row.SelectedCategory == "travel" && row.Options[0].Id == "travel" && row.CanLinkBill && !writes.Reader.TryRead(out _),
         "A remote category change and rebuilt options must update the display without sending a save.");
 }
 

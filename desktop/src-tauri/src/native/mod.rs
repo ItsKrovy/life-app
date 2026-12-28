@@ -30,8 +30,6 @@ use tokio::sync::{watch, Notify};
 #[serde(rename_all = "camelCase", default)]
 pub struct Cache {
     pub heater: Option<HeaterSchedule>,
-    pub fasting: Option<crate::fasting::FastingSnapshot>,
-    pub fasting_tracker: crate::fasting::FastingTracker,
     pub expenses: ExpenseTracker,
     pub generated_at: Option<i64>,
 }
@@ -46,7 +44,6 @@ pub struct Inner {
     pub realtime_status: String,
     pub realtime: Realtime,
     pub last_sync: Option<i64>,
-    pub fasting_anchor: Option<(i64, std::time::Instant)>,
     pub notification_error: Option<String>,
 }
 
@@ -183,7 +180,6 @@ pub fn run() {
                     realtime_status: "Холболт тасарсан".into(),
                     realtime: Realtime::default(),
                     last_sync: None,
-                    fasting_anchor: None,
                     notification_error: None,
                 }),
                 directory: directory.clone(),

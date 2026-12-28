@@ -1,5 +1,6 @@
 package life.android
 
+import life.android.data.BankTransaction
 import life.android.data.Expense
 import life.android.data.FALLBACK_CATEGORIES
 import life.android.data.LifeJson
@@ -130,6 +131,15 @@ class NotifyCopyTest {
         assertNull(board.limit)
         assertNull(board.delta)
         assertFalse(board.hasLimit)
+    }
+
+    @Test
+    fun bankReceiptsPreserveRecordedDifferencesAndSupportOlderSnapshots() {
+        val receipt = """{"id":"fixture","direction":"expense","amount":20,"balance":70,"date":"2026-10-22",
+            "occurredAt":"2026-10-22T04:00:00Z","recordedAt":"2026-10-22T04:00:00Z"}"""
+        assertNull(LifeJson.decodeFromString(BankTransaction.serializer(), receipt).missingAmount)
+        val updated = receipt.dropLast(1) + ""","missingAmount":10}"""
+        assertEquals(10.0, LifeJson.decodeFromString(BankTransaction.serializer(), updated).missingAmount)
     }
 
     @Test

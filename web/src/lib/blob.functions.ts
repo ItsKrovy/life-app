@@ -344,6 +344,7 @@ export const loadJsonBlob = createServerFn({
         return { ok: false, error: "Database not configured", configured: false };
       }
       try {
+        if (!DOCUMENT_PATHS.has(data.pathname)) throw new Error("Unregistered document path");
         if (data.pathname === SALARY_LOGS_PATH) {
           const { loadSalaryLogs } = await import("@/modules/spend/lib/salary-log-blob");
           return { ok: true, source: "blob", ...await loadSalaryLogs() };
@@ -396,7 +397,6 @@ export const saveJsonBlob = createServerFn({
         if (data.pathname === LIFE_INBOX_DATA_PATH || data.pathname === QUICK_COMMAND_DATA_PATH) {
           throw new Error("Use Life Inbox and Quick Command actions to update these documents");
         }
-        if (data.pathname === "fasting/data.json" && !coordinatorEnabled()) throw new Error("Fasting requires the updated storage coordinator. Update the backend before starting.");
         if (!DOCUMENT_PATHS.has(data.pathname)) throw new Error("Unregistered document path");
         // Older planner clients omit this collection on every unrelated edit.
         // An explicit [] from the tracker is a real undo of the first entry.

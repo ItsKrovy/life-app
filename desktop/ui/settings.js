@@ -9,7 +9,7 @@ let remoteInitialized = false;
 
 function fillPreferences(preferences) {
   $("server").value = preferences.server;
-  for (const key of ["heaterAlerts", "fastingAlerts", "expenseAlerts", "changeAlerts", "startWithWindows"]) $(key).checked = preferences[key];
+  for (const key of ["heaterAlerts", "expenseAlerts", "changeAlerts", "startWithWindows"]) $(key).checked = preferences[key];
 }
 
 function render(state) {
@@ -118,7 +118,7 @@ $("settings-form").addEventListener("submit", (event) => {
   event.preventDefault();
   action(async () => {
     const preferences = { server: $("server").value, connected: true };
-    for (const key of ["heaterAlerts", "fastingAlerts", "expenseAlerts", "changeAlerts", "startWithWindows"]) preferences[key] = $(key).checked;
+    for (const key of ["heaterAlerts", "expenseAlerts", "changeAlerts", "startWithWindows"]) preferences[key] = $(key).checked;
     const input = { preferences, secret: $("secret").value, enrollment: { password: $("security-password").value,
       secretKey: $("security-key").value, deviceCode: $("security-device").value.trim() } };
     for (const id of ["security-password", "security-key", "security-device"]) $(id).value = "";

@@ -3,11 +3,8 @@ import { Link } from "@tanstack/react-router";
 import { format } from "date-fns";
 import { ArrowRight, Clapperboard, House, Laptop, Phone, ReceiptText, Zap } from "lucide-react";
 import { DataLoading } from "@/components/ui/data-loading";
-import { FastingWidget } from "@/modules/fasting/widget";
 import { FinanceOverview } from "@/modules/finance/widget";
 import { LoanWidget } from "@/modules/loans/overview";
-import { MoviesWidget } from "@/modules/movies/widget";
-import { NotesWidget } from "@/modules/notes/widget";
 import { SavingsWidget } from "@/modules/savings/widget";
 import { SavingsReminders } from "@/modules/spend/components/SavingsReminders";
 import { formatMoney } from "@/modules/spend/lib/format";
@@ -96,21 +93,12 @@ export function HomeHub() {
             )}
           </ModuleDataBoundary>
         </div>
-        <div className="personal-overview">
-          <ModuleDataBoundary module="notes" compact>
-            <NotesWidget />
-          </ModuleDataBoundary>
-          <ModuleDataBoundary module="fasting" compact>
-            <FastingWidget />
-          </ModuleDataBoundary>
-        </div>
       </section>
       <div className="home-extras">
         {(
           [
             ["savings", "Хадгаламж", SavingsWidget],
             ["loans", "Зээл", LoanWidget],
-            ["movies", "Үзэх жагсаалт", MoviesWidget],
           ] as const
         ).map(([id, label, Widget]) => (
           <section className="life-surface" key={id}>

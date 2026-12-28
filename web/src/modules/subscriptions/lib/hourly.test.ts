@@ -3,7 +3,7 @@ import test from "node:test";
 import { billAdvice, isBillCovered } from "./advice";
 import { hourlyForecasts, monthlyCost, paymentSchedules, projectedOccurrences, recordPayment, undoPayment, unpaidSchedules } from "./calc";
 import { matchBillCharge } from "./reserve";
-import { hourlyRefill } from "./hourly";
+import { hourlyProjection, hourlyRefill } from "./hourly";
 import { normalizeSubscriptionsData } from "./types";
 
 const credit = { observedAt: "2026-12-14T14:30:00.000Z", balance: "8.5678", threshold: "1.00", rate: "3.7839" };
@@ -38,16 +38,19 @@ test("an hourly balance produces a single forecast without automatic payments or
   assert.equal(billAdvice({ ...data, bills: [{ ...data.bills[0], paused: true }] }, 100, "2026-12-14").next, null);
 });
 
-test("hourly payments retire stale holds, keep observations and distinguish same-day refills through reload and undo", () => {
+test("hourly payments renew the forecast, preserve observations and distinguish same-day refills through reload and undo", () => {
   const data = normalizeSubscriptionsData({ bills: [{ id: "compute", name: "Compute", frequency: "hourly",
     amount: 5000, hourlyCredit: credit, essential: true }] });
   const due = data.bills[0].nextDue;
-  const pay = (state: typeof data, id: string) => recordPayment(state, "compute", 5123.45, "2026-12-15", due,
+  const pay = (state: typeof data, id: string) => recordPayment(state, "compute", 5123.45, "2026-12-15", state.bills[0].nextDue,
     undefined, undefined, { id, occurredAt: "2026-12-14T17:31:00.000Z" });
   const paid = pay(data, "debit");
   assert.equal(pay(paid, "debit"), paid);
-  assert.deepEqual(paid.bills, data.bills);
-  assert.deepEqual(hourlyForecasts(paid), []);
+  assert.deepEqual(paid.bills[0].hourlyCredit, credit);
+  assert.equal(hourlyProjection(paid.bills[0], paid.payments)?.balance, "4997.2161");
+  assert.equal(hourlyForecasts(paid).length, 1);
+  assert.ok(paid.bills[0].nextDue > due);
+  assert.equal(paid.payments[0].nextDue, paid.bills[0].nextDue);
   assert.equal(paymentSchedules(paid).length, 1);
   const advice = billAdvice(paid, 10000, due, "MNT", null, null, { startDate: due, endDate: "2026-12-31" });
   assert.equal(advice.reservedFund.drawn, 5123.45);
@@ -55,14 +58,32 @@ test("hourly payments retire stale holds, keep observations and distinguish same
   assert.equal(advice.dueSoonCount, 0);
   const twice = normalizeSubscriptionsData(JSON.parse(JSON.stringify(pay(paid, "second"))));
   assert.equal(twice.payments.length, 2);
+  assert.equal(hourlyProjection({ ...twice.bills[0], amount: 2 }, twice.payments)?.balance, "9997.2161");
+  assert.deepEqual(hourlyForecasts(undoPayment(twice, twice.payments[0].id)), hourlyForecasts(paid));
   assert.notEqual(twice.payments[0].occurrenceId, twice.payments[1].occurrenceId);
   const refreshed = normalizeSubscriptionsData({ ...twice, bills: [{ ...data.bills[0],
     hourlyCredit: { ...credit, balance: "100.00", observedAt: "2026-12-14T17:32:00.000Z" } }] });
-  assert.equal(hourlyForecasts(refreshed).length, 1);
+  assert.equal(hourlyForecasts(refreshed)[0].bill.hourlyCredit?.balance, "100.00");
   const undone = undoPayment(refreshed, twice.payments[0].id);
   assert.deepEqual(undone.bills, refreshed.bills);
   assert.deepEqual(undone.payments, [twice.payments[1]]);
   assert.deepEqual(hourlyForecasts(undoPayment(paid, paid.payments[0].id)), hourlyForecasts(data));
+});
+
+test("a manual balance resolves earlier unpriced refills without converting cash debits into credit", () => {
+  const data = normalizeSubscriptionsData({ bills: [{ id: "compute", name: "Compute", frequency: "hourly",
+    amount: 5, currency: "USD", hourlyCredit: credit }] });
+  const [bill] = data.bills;
+  const debit = { id: "cash", occurredAt: "2026-12-14T15:00:00.000Z" };
+  const paid = recordPayment(data, bill.id, 18200, "2026-12-14", bill.nextDue, undefined, undefined, debit);
+  assert.equal(hourlyProjection(bill, paid.payments)?.balance, "13.5678");
+  assert.equal(hourlyProjection({ ...bill, currency: "EUR" }, paid.payments), null);
+  const legacy = [{ ...paid.payments[0], hourlyExpense: debit }];
+  assert.equal(hourlyProjection(bill, legacy), null);
+  assert.deepEqual(hourlyForecasts({ ...data, payments: legacy }), []);
+  const newer = { ...credit, balance: "15", observedAt: "2026-12-14T15:10:00.000Z" };
+  assert.deepEqual(hourlyProjection({ ...bill, hourlyCredit: newer }, legacy), newer);
+  assert.deepEqual(hourlyProjection(bill, [{ ...legacy[0], paidOn: "2026-12-13" }]), credit);
 });
 
 test("essential hourly bills reserve one refill within the cycle without doubling the commitment", () => {

@@ -2,7 +2,6 @@ import { createHash } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { fromJSON } from "seroval";
 import { serverResult } from "./fixtures/server-result";
-import { applyFastingAction, emptyFasting } from "../src/modules/fasting/lib/types";
 import { createDefaultSettings } from "../src/modules/savings/lib/defaults";
 import { createDefaultAppData } from "../src/modules/spend/types";
 import { defaultSchedule } from "../src/modules/status/lib/schedule";
@@ -28,13 +27,6 @@ async function fixtures(page: Page) {
   const bills = createDefaultSubscriptionsData();
   bills.updatedAt = at;
   bills.bills = [{ id: "internet", name: "Internet", amount: 30_000, currency: "MNT", category: "Internet & phone", frequency: "monthly", nextDue: "2026-10-28", anchorDay: 28, paused: false, autopay: false, notes: "" }];
-  const fasting = applyFastingAction(emptyFasting(), { action: "start", id: "fixture-fast-01", startedAt: "2026-10-26T03:00:00Z", plannedDurationSeconds: 12 * 3600, startTimeZone: "Asia/Ulaanbaatar" }, at, now.getTime());
-  await page.addInitScript((updatedAt) => {
-    localStorage.setItem("life:notes-v1", JSON.stringify({
-      updatedAt,
-      notes: [{ id: "utility-note", title: "Utility note", body: "Keep this note accessible." }],
-    }));
-  }, at);
   const documents: Record<string, unknown> = {
     "spend/data.json": spend,
     "status/data.json": { ...defaultSchedule(), updatedAt: at },
@@ -56,7 +48,7 @@ async function fixtures(page: Page) {
       counts.reads++;
       const data = documents[input?.data.pathname ?? ""];
       result = { ok: true, envelope: data ? { data, updatedAt: at } : null };
-    } else if (name.includes("fetchFasting")) result = { ok: true, data: fasting, version: { generation: "fixture", revision: 1 }, serverTime: at, catalogVersion: 2 };
+    }
     else if (/saveJsonBlob|savePlannerStateToBlob/.test(name)) { counts.writes++; result = { ok: true, updatedAt: at }; }
     else { await route.continue(); return; }
     await route.fulfill({ status: 200, headers: { "content-type": "application/json", "x-tss-serialized": "true" }, body: serverResult(result) });
@@ -66,7 +58,7 @@ async function fixtures(page: Page) {
 
 test.use({ timezoneId: "Asia/Ulaanbaatar" });
 
-test("Utilities keeps everyday tools and opens Movie and Fasting separately", async ({ page }) => {
+test("Utilities keeps the heater, weather and electricity tools", async ({ page }) => {
   const counts = await fixtures(page);
   await page.route("https://api.open-meteo.com/**", async route => { counts.weather++; await route.fulfill({ json: weather }); });
   await page.clock.install({ time: now });
@@ -74,7 +66,7 @@ test("Utilities keeps everyday tools and opens Movie and Fasting separately", as
   page.on("pageerror", error => errors.push(error.message));
   await page.goto("/status");
   const tabs = page.getByRole("navigation", { name: "Хэрэгслүүд", exact: true });
-  await expect(tabs.getByRole("link")).toHaveText(["Халаагуур", "Цаг агаар", "Цахилгаан", "Тэмдэглэл"]);
+  await expect(tabs.getByRole("link")).toHaveText(["Халаагуур", "Цаг агаар", "Цахилгаан"]);
   await expect(tabs.getByRole("link", { name: "Халаагуур" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("heading", { name: "Халаагуурын хуваарь" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Санхүүгийн байдал" })).toHaveCount(0);
@@ -111,30 +103,6 @@ test("Utilities keeps everyday tools and opens Movie and Fasting separately", as
   expect(counts.reads).toBe(reads);
   expect(counts.writes).toBe(0);
 
-  await tabs.getByRole("link", { name: "Тэмдэглэл", exact: true }).click();
-  await expect(page).toHaveURL(/\/notes$/);
-  await expect(page.getByRole("heading", { name: "Тэмдэглэл", exact: true })).toBeVisible();
-  await expect(tabs.getByRole("link", { name: "Тэмдэглэл", exact: true })).toHaveAttribute("aria-current", "page");
-  await page.getByRole("link", { name: /Utility note/ }).click();
-  await expect(page).toHaveURL(/\/notes\/utility-note$/);
-  await page.reload();
-  await expect(tabs.getByRole("link", { name: "Тэмдэглэл", exact: true })).toHaveAttribute("aria-current", "page");
-
-  await page.getByRole("link", { name: "Life-ийн нүүр", exact: true }).click();
-  await page.getByRole("main").getByRole("link", { name: "Үзэх жагсаалт", exact: true }).click();
-  await expect(page).toHaveURL(/\/movies$/);
-  await expect(page.getByRole("heading", { name: "Үзэх жагсаалт", exact: true })).toBeVisible();
-  await expect(tabs).toHaveCount(0);
-
-  await page.getByRole("link", { name: "Life-ийн нүүр", exact: true }).click();
-  await page.getByRole("main").getByRole("link", { name: /^Мацаг/ }).click();
-  await expect(page).toHaveURL(/\/fasting$/);
-  await expect(page.getByRole("heading", { name: "Мацаг", exact: true })).toBeVisible();
-  await expect(tabs).toHaveCount(0);
-  expect(counts.writes).toBe(0);
-  await page.goto("/status/fasting");
-  await expect(page).toHaveURL(/\/fasting$/);
-  await expect(page.getByRole("heading", { name: "Мацаг", exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
 

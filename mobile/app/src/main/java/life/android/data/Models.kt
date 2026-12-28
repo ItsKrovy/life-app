@@ -155,6 +155,7 @@ data class BankTransaction(
     val occurredAt: String,
     val recordedAt: String,
     val note: String = "",
+    val missingAmount: Double? = null,
 )
 
 @Serializable

@@ -8,9 +8,6 @@ import {
   PiggyBank,
   Landmark,
   ReceiptText,
-  NotebookPen,
-  Clapperboard,
-  Timer,
   CloudSun,
   Gamepad2,
   Settings,
@@ -20,7 +17,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export const spaceGroupLabels = { finance: "Санхүү", personal: "Хувийн", utilities: "Хэрэгслүүд" } as const;
+export const spaceGroupLabels = { finance: "Санхүү", utilities: "Хэрэгслүүд" } as const;
 export type SpaceGroup = keyof typeof spaceGroupLabels;
 
 export const spaceDestinations: {
@@ -57,27 +54,6 @@ export const spaceDestinations: {
     description: "Захиалга, удахгүй төлөх төлбөр",
     group: "finance",
     icon: ReceiptText,
-  },
-  {
-    id: "notes",
-    title: "Тэмдэглэл",
-    description: "Хувийн тэмдэглэл, хийх ажлын жагсаалт",
-    group: "personal",
-    icon: NotebookPen,
-  },
-  {
-    id: "movies",
-    title: "Үзэх жагсаалт",
-    description: "Үзэх кино, цувралын жагсаалт",
-    group: "personal",
-    icon: Clapperboard,
-  },
-  {
-    id: "fasting",
-    title: "Мацаг",
-    description: "Мацгийн хугацаа, зорилго, түүх",
-    group: "personal",
-    icon: Timer,
   },
   {
     id: "ai",
@@ -155,7 +131,7 @@ export function SpaceNavigation({
         <LayoutGrid size={19} />
         <span className="space-nav-label">Тойм</span>
       </Link>
-      {(["finance", "personal", "utilities"] as const).map((group) => (
+      {(["finance", "utilities"] as const).map((group) => (
         <div className="space-nav-group" key={group}>
           <p className="v2-nav-label">{spaceGroupLabels[group]}</p>
           {spaceDestinations

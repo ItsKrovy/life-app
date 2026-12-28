@@ -153,8 +153,6 @@ pub fn document_label(path: &str) -> Option<&'static str> {
         "status/data.json" => Some("Халаагуурын хуваарь"),
         "state/planner.json" => Some("Хадгаламж"),
         "subscriptions/data.json" => Some("Төлбөрүүд"),
-        "movies/data.json" => Some("Кино"),
-        "notes/data.json" => Some("Тэмдэглэл"),
         _ => None,
     }
 }

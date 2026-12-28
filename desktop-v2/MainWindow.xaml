@@ -129,11 +129,16 @@
                     </Style>
                 </Border.Style>
                 <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="48"/>
                         <ColumnDefinition Width="2*"/>
                         <ColumnDefinition Width="1.2*" MinWidth="155"/>
                         <ColumnDefinition Width="150"/>
+                        <ColumnDefinition Width="46"/>
                     </Grid.ColumnDefinitions>
                     <Border Width="34" Height="34" CornerRadius="11" HorizontalAlignment="Left" VerticalAlignment="Center">
                         <Border.Style>
@@ -157,26 +162,7 @@
                                    Visibility="{Binding HasLinkedBill, Converter={StaticResource VisibleWhenTrue}}"/>
                     </StackPanel>
                     <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                        <Button Click="OpenCategoryMenu" IsEnabled="{Binding CanPick}"
-                                Visibility="{Binding HasPicker, Converter={StaticResource VisibleWhenTrue}}"
-                                AutomationProperties.Name="{Binding Title, StringFormat='Ангилал · {0}'}"
-                                MinHeight="36" Padding="10,5" HorizontalContentAlignment="Stretch">
-                            <DockPanel>
-                                <TextBlock DockPanel.Dock="Right" Text="⌄" Margin="8,0,0,0"/>
-                                <TextBlock Text="{Binding CategoryLabel}" TextTrimming="CharacterEllipsis"/>
-                            </DockPanel>
-                        </Button>
-                        <TextBlock Text="{Binding CategoryLabel}" TextWrapping="Wrap" Margin="10,0,0,0">
-                            <TextBlock.Style>
-                                <Style TargetType="TextBlock">
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding HasPicker}" Value="True">
-                                            <Setter Property="Visibility" Value="Collapsed"/>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </TextBlock.Style>
-                        </TextBlock>
+                        <TextBlock Text="{Binding CategoryLabel}" TextWrapping="Wrap"/>
                         <TextBlock Text="{Binding Status}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock">
@@ -189,17 +175,16 @@
                                 </Style>
                             </TextBlock.Style>
                         </TextBlock>
-                        <Button Content="Ангиллыг дахин хадгалах" Click="RetryCategory" Margin="0,4,0,0"
-                                Visibility="{Binding CanRetry, Converter={StaticResource VisibleWhenTrue}}"/>
-                        <Button Content="Төлбөртэй холбох" Click="LinkExpenseToBill" Margin="0,4,0,0" Padding="10,4"
-                                Visibility="{Binding ShowLinkBill, Converter={StaticResource VisibleWhenTrue}}"/>
-                        <Button Click="AllocateExpense" Margin="0,4,0,0" Padding="10,4"
-                                Visibility="{Binding ShowAllocation, Converter={StaticResource VisibleWhenTrue}}">
-                            <TextBlock Text="Хадгаламж эсвэл зээлд бүртгэх" TextWrapping="Wrap" TextAlignment="Center"/>
-                        </Button>
                     </StackPanel>
                     <TextBlock Grid.Column="3" Text="{Binding Amount}" TextAlignment="Right" Margin="8,0,0,0"
                                TextWrapping="Wrap" VerticalAlignment="Center" FontSize="16" FontWeight="SemiBold"/>
+                    <Button Grid.Column="4" Content="⋯" Click="OpenTransactionActions" ToolTip="Гүйлгээний үйлдлүүд"
+                            AutomationProperties.Name="{Binding Title, StringFormat='Гүйлгээний үйлдлүүд · {0}'}"
+                            Style="{StaticResource WorkspaceButton}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                            Width="36" Height="36" FontSize="19" Padding="0"/>
+                    <TextBlock Grid.Row="1" Grid.ColumnSpan="5" Text="{Binding MissingLabel}" FontSize="12"
+                               Margin="0,7,0,0" HorizontalAlignment="Center" Foreground="{DynamicResource MutedBrush}"
+                               Visibility="{Binding HasMissing, Converter={StaticResource VisibleWhenTrue}}"/>
                 </Grid>
             </Border>
         </DataTemplate>
@@ -349,7 +334,6 @@
                                 <TextBlock Text="{Binding Heater}" Style="{StaticResource Summary}"/>
                             </StackPanel>
                         </Border>
-                        <TextBlock Text="{Binding Fasting}"/>
                         <TextBlock Text="Сүүлийн зарлагууд" Style="{StaticResource SectionTitle}"/>
                         <ItemsControl x:Name="Recent" ItemsSource="{Binding Recent}" ItemTemplate="{StaticResource LineItem}"/>
                         <TextBlock Text="{Binding ExpenseEmpty}">
@@ -436,6 +420,7 @@
                                         <ColumnDefinition Width="2*"/>
                                         <ColumnDefinition Width="1.2*" MinWidth="155"/>
                                         <ColumnDefinition Width="150"/>
+                                        <ColumnDefinition Width="46"/>
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Grid.Column="1" Text="Гүйлгээ" FontWeight="SemiBold"/>
                                     <TextBlock Grid.Column="2" Text="Ангилал" FontWeight="SemiBold"/>
@@ -1086,7 +1071,6 @@
                         <CheckBox Content="Windows асахад эхлүүлэх" IsChecked="{Binding StartWithWindows}"/>
                         <CheckBox Content="Шинэ зарлага" IsChecked="{Binding ExpenseAlerts}"/>
                         <CheckBox Content="Хуваарьт халаагуурын төлөв өөрчлөгдөхөд" IsChecked="{Binding HeaterAlerts}"/>
-                        <CheckBox Content="Мацгийн сануулга" IsChecked="{Binding FastingAlerts}"/>
                         <CheckBox Content="Баримтын өөрчлөлт" IsChecked="{Binding DocumentAlerts}"/>
                         <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                             <Button Content="Тохиргоо хадгалах" Command="{Binding SavePreferencesCommand}" Margin="0,0,8,0"/>

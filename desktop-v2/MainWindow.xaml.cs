@@ -66,31 +66,39 @@ public partial class MainWindow : Window
         CancelShutdown.Focus();
     }, System.Windows.Threading.DispatcherPriority.Loaded);
 
-    private void OpenCategoryMenu(object sender, RoutedEventArgs e)
+    private void OpenTransactionActions(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button { DataContext: TransactionRow { CanPick: true } row } button)
-            return;
-
-        var menu = new ContextMenu
+        if (sender is not Button { DataContext: TransactionRow row } button) return;
+        var menu = new ContextMenu { PlacementTarget = button, Placement = PlacementMode.Bottom };
+        void Add(string label, Action action)
         {
-            PlacementTarget = button,
-            Placement = PlacementMode.Bottom,
-            MinWidth = button.ActualWidth,
-        };
-        foreach (var option in row.Options)
-        {
-            var item = new MenuItem
-            {
-                Header = new TextBlock { Text = option.Label },
-                IsChecked = option.Id == row.SelectedCategory,
-            };
+            var item = new MenuItem { Header = label };
             item.Click += (_, _) =>
             {
-                if (button.IsLoaded && ReferenceEquals(button.DataContext, row))
-                    row.ChooseCategory(option.Id);
+                if (button.IsLoaded && ReferenceEquals(button.DataContext, row) && viewModel.Transactions.Contains(row))
+                    action();
             };
             menu.Items.Add(item);
         }
+        Add("Дэлгэрэнгүй", () => ShowEditor(new TransactionDetailsWindow(row)));
+        if (row.CanPick)
+            Add("Ангилал өөрчлөх…", () =>
+            {
+                if (row.CanPick) ShowEditor(new TransactionCategoryWindow(viewModel, row));
+            });
+        if (row.CanRetry)
+            Add("Ангиллыг дахин хадгалах", () => _ = row.SaveAsync());
+        if (row.CanLinkBill)
+            Add("Төлбөртэй холбох…", () =>
+            {
+                if (row.CanLinkBill) ShowEditor(new BillPaymentWindow(viewModel, row));
+            });
+        if (row.ShowAllocation)
+            Add("Хадгаламж эсвэл зээлд бүртгэх…", () =>
+            {
+                if (row.ShowAllocation && row.AllocatableExpense is { } expense)
+                    ShowEditor(new LoanActionWindow(viewModel, "allocate", expense: expense));
+            });
 
         // A virtualized button can be rebound to a different transaction while the menu is open.
         void CloseOnRebind(object _, DependencyPropertyChangedEventArgs args) => menu.IsOpen = false;
@@ -103,12 +111,6 @@ public partial class MainWindow : Window
             button.Unloaded -= CloseOnUnload;
         };
         menu.IsOpen = true;
-    }
-
-    private async void RetryCategory(object sender, RoutedEventArgs e)
-    {
-        if (sender is FrameworkElement { DataContext: TransactionRow row })
-            await row.SaveAsync();
     }
 
     private void OpenSavingsTransfer(object sender, RoutedEventArgs e)
@@ -124,12 +126,6 @@ public partial class MainWindow : Window
     {
         if (sender is FrameworkElement { Tag: string action } element)
             ShowEditor(new LoanActionWindow(viewModel, action, element.DataContext as LoanRow));
-    }
-
-    private void AllocateExpense(object sender, RoutedEventArgs e)
-    {
-        if (sender is FrameworkElement { DataContext: TransactionRow { ShowAllocation: true, AllocatableExpense: { } expense } })
-            ShowEditor(new LoanActionWindow(viewModel, "allocate", expense: expense));
     }
 
     private void AddBill(object sender, RoutedEventArgs e) => OpenBill(null);
@@ -162,12 +158,6 @@ public partial class MainWindow : Window
     {
         if (bill.Editable is { } editable && viewModel.CanStartBillPayment(editable))
             ShowEditor(new BillPaymentWindow(viewModel, bill));
-    }
-
-    private void LinkExpenseToBill(object sender, RoutedEventArgs e)
-    {
-        if (sender is FrameworkElement { DataContext: TransactionRow { ShowLinkBill: true } expense })
-            ShowEditor(new BillPaymentWindow(viewModel, expense));
     }
 
     private void OpenSalary(object sender, RoutedEventArgs e)

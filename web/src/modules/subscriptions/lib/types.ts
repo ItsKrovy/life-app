@@ -1,5 +1,5 @@
 import type { Conversion, FxStatus } from "@/lib/fx/types";
-import { hourlyOccurrenceId, hourlyRefill, type HourlyCredit } from "./hourly";
+import { hourlyOccurrenceId, hourlyRefill, refreshHourlyDue, type HourlyCredit } from "./hourly";
 export const categories = [
   "Utilities",
   "Internet & phone",
@@ -68,7 +68,7 @@ export type BillDiscount = {
 };
 export type Payment = {
   occurrenceId?: string;
-  hourlyExpense?: { id: string; occurredAt: string };
+  hourlyExpense?: { id: string; occurredAt: string; refill?: { amount: string; currency: string } };
   conversion?: Conversion;
   id: string;
   billId: string;
@@ -155,7 +155,7 @@ export function normalizeSubscriptionsData(raw: unknown): SubscriptionsData {
   const base = createDefaultSubscriptionsData();
   if (!raw || typeof raw !== "object") return base;
   const data = raw as Partial<SubscriptionsData>;
-  return {
+  const normalized: SubscriptionsData = {
     ...base,
     ...(Array.isArray(data.electricityInvoices) ? {
       electricityInvoices: data.electricityInvoices.flatMap(invoice => {
@@ -260,4 +260,6 @@ export function normalizeSubscriptionsData(raw: unknown): SubscriptionsData {
         })
       : [],
   };
+  normalized.bills = normalized.bills.map(bill => refreshHourlyDue(bill, normalized.payments));
+  return normalized;
 }

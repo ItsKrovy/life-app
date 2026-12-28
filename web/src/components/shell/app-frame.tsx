@@ -1,8 +1,8 @@
-import { Link, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState, useSyncExternalStore, useTransition } from "react";
 import { format } from "date-fns";
 import { mn } from "date-fns/locale";
-import { Home, LogOut, Moon, Sun, LayoutGrid, Wallet, NotebookPen, Plus } from "lucide-react";
+import { Home, LogOut, Moon, Sun, LayoutGrid, Wallet, Plus } from "lucide-react";
 import { BellIcon, SidebarSimpleIcon } from "@phosphor-icons/react";
 import { version } from "../../../package.json";
 import lifeMark from "@/assets/life.svg";
@@ -18,15 +18,13 @@ import {
   subscribeTheme,
   toggleTheme,
 } from "@/lib/theme";
-import { FinanceNavigation, financeIds } from "@/modules/finance/navigation";
 import { UtilityNavigation, utilityIds } from "@/modules/status/navigation";
 import { HeaterIndicator } from "@/modules/status/indicator";
 import { WeatherIndicator } from "@/modules/status/weather";
 import { WeatherSync } from "@/modules/status/use-weather";
-import { FastingIndicator } from "@/modules/fasting/indicator";
 import { ElectricityReadingReminder } from "@/modules/electricity/reading-reminder";
 import { AddExpenseDialog } from "@/modules/spend/components/AddExpenseDialog";
-import { hydrateAllModules, listModules } from "@/modules/registry";
+import { hydrateAllModules } from "@/modules/registry";
 import { BackgroundSync } from "./background-sync";
 import { ModuleDataBoundary } from "./module-data-boundary";
 import { DocumentSyncIndicator } from "./document-sync-indicator";
@@ -49,7 +47,6 @@ function WorkspaceDate() {
       <div className="v2-statusbar" aria-label="Идэвхтэй хэсгүүд">
         <WeatherIndicator />
         <HeaterIndicator />
-        <FastingIndicator />
       </div>
       <div className="space-sync">
         <DocumentSyncIndicator />
@@ -61,10 +58,8 @@ function WorkspaceDate() {
 export function AppFrame({ children }: { children: React.ReactNode }) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const [, currentModule, currentSegment] = pathname.split("/");
-  const inFinance = financeIds.includes(currentModule);
+  const inFinance = ["finance", "spend", "savings", "loans", "subscriptions"].includes(currentModule);
   const inUtility = utilityIds.includes(currentModule);
-  const navigating = useRouterState({ select: (state) => state.status === "pending" });
-  const router = useRouter();
   const navigate = useNavigate();
   const [logoutPending, startLogout] = useTransition();
   const [collapsed, setCollapsed] = useState(false);
@@ -85,18 +80,12 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
   }, []);
   useEffect(() => {
     void hydrateAllModules();
-    for (const mod of listModules()) void router.preloadRoute({ to: "/$module", params: { module: mod.id } });
-  }, [router]);
+  }, []);
 
   return (
     <div className={cn("v2-app life-three", collapsed && "sidebar-collapsed")}>
       <BackgroundSync />
       <WeatherSync />
-      {navigating && (
-        <div className="navigation-progress" role="status" aria-label="Хуудас ачаалж байна">
-          <span />
-        </div>
-      )}
       <a href="#main-content" className="skip-link">
         Үндсэн агуулга руу очих
       </a>
@@ -166,7 +155,6 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
           </div>
         </header>
         <main id="main-content" className="v2-main">
-          {inFinance && <FinanceNavigation current={currentModule} />}
           {inUtility && <UtilityNavigation module={currentModule} segment={currentSegment} />}
           <ElectricityReadingReminder />
           <ModuleDataBoundary
@@ -212,14 +200,6 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
         >
           <Wallet size={20} />
           <span>Санхүү</span>
-        </Link>
-        <Link
-          to="/$module"
-          params={{ module: "notes" }}
-          className={cn("v2-nav-link", currentModule === "notes" && "active")}
-        >
-          <NotebookPen size={20} />
-          <span>Тэмдэглэл</span>
         </Link>
         <Dialog open={mobileOpen} onOpenChange={setMobileOpen}>
           <DialogTrigger asChild>

@@ -168,19 +168,6 @@ try {
   await expect(page.locator('.entry')).toHaveCount(1)
   console.log('✓ Inbox, bill payment and reversal, savings, partial loan payment and ledger filters')
 
-  await nav('Мацаг')
-  await button(page, 'Мацаг эхлүүлэх').click()
-  await nav('Тойм')
-  await expect(page.locator('.fasting-link')).toContainText('00:')
-  await page.locator('.fasting-link').click()
-  await button(page, 'Мацаг дуусгах').click()
-  await expect(page.locator('.line')).toHaveCount(3)
-  await nav('Үзэх жагсаалт')
-  await button(page, 'Кино нэмэх').click()
-  await title.fill('Шинэ кино')
-  await save()
-  await page.getByRole('checkbox', { name: 'Шинэ кино' }).click()
-  await expect(page.getByRole('checkbox', { name: 'Шинэ кино' })).toBeChecked()
   await nav('Хэрэгслүүд')
   await button(page, 'Хуваарь идэвхгүй болгох').click()
   await page.locator('[name=reading]').fill('1300')
@@ -206,7 +193,7 @@ try {
   await button(dialog, 'Сэргээх').click()
   await expect(balance).toHaveText('4,286,500 ₮')
   await expect(page.locator('.donut strong')).toHaveText('64%')
-  console.log('✓ Fasting, watchlist, utilities, dark appearance and full reset')
+  console.log('✓ Utilities, dark appearance and full reset')
 
   const phone = await browser.newPage({
     isMobile: true,
@@ -216,13 +203,8 @@ try {
   monitor(phone)
   await phone.goto(base)
   await button(phone, 'Цэс нээх').tap()
-  await link(phone.getByRole('dialog'), 'Тэмдэглэл').tap()
-  await button(phone, 'Тэмдэглэл нэмэх').tap()
-  await phone.locator('[name=name]').fill('Туршилтын тэмдэглэл')
-  await button(phone, 'Хадгалах').tap()
-  await phone.getByRole('checkbox', { name: 'Туршилтын тэмдэглэл' }).tap()
-  await phone.reload()
-  await expect(phone.getByRole('checkbox', { name: 'Туршилтын тэмдэглэл' })).toBeChecked()
+  await link(phone.getByRole('dialog'), 'Гүйлгээ').tap()
+  await expect(phone).toHaveURL(/#ledger$/)
   for (const width of [320, 390]) {
     await phone.setViewportSize({ width, height: 844 })
     for (const route of [
@@ -232,9 +214,6 @@ try {
       'bills',
       'loans',
       'report',
-      'notes',
-      'fasting',
-      'movies',
       'tools',
       'settings',
     ]) {
@@ -251,7 +230,7 @@ try {
   await expect(phone.getByRole('dialog')).toHaveCount(0)
   assert.deepEqual(failures, [])
   console.log(
-    '✓ Touch navigation and notes, all 11 narrow screens, zero unexpected requests or browser warnings',
+    '✓ Touch navigation, all 8 narrow screens, zero unexpected requests or browser warnings',
   )
 } finally {
   await browser.close()

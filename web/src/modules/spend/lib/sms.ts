@@ -523,6 +523,10 @@ export function applySms(
       ? applyBankCreditSms(data, parsed, message, now, id, occurredAt)
       : applyDebitSms(data, parsed, message, now, bill, id);
   }
+  // Capture the reconciliation result once. Replaying adjacent balances after edits,
+  // late deliveries or cycle resets would invent differences never added to the total.
+  const missing = (result.data.missingAmounts ?? 0) - (data.missingAmounts ?? 0);
+  if (missing > 0) transaction.missingAmount = missing;
   const bankTransactions = [transaction, ...transactions].sort((a, b) => compareBankTransactions(b, a));
   return { ...result, transaction, data: { ...result.data, bankTransactions,
     dailyBalances: refreshDailyBalances(bankTransactions, data.dailyBalances ?? [], receivedAt.toISOString()) } };

@@ -21,10 +21,12 @@ test("only new module namespaces can initialize a missing document", async () =>
     assert.equal(commit.deleted, true);
     await assert.rejects(readCoordinated("spend/data.json"), /not been migrated/);
     assert.equal(requests.length, 3);
-    await assert.rejects(readCoordinated("korean/data.json"), /not registered/);
+    for (const path of ["korean/data.json", "notes/data.json", "movies/data.json", "fasting/data.json"]) {
+      await assert.rejects(readCoordinated(path), /not registered/);
+    }
     assert.equal(requests.length, 3);
     for (const newPath of [
-      "finance/data.json", "notes/data.json", "fasting/data.json", "gaming/data.json", "ai/data.json",
+      "finance/data.json", "gaming/data.json", "ai/data.json",
       "electricity/data.json", "quick-command/data.json", "life-inbox/data.json",
     ]) {
       const missing = await readCoordinated(newPath);

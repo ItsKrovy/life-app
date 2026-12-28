@@ -13,7 +13,7 @@ import { isSpending, money, paid, remaining, spending, total } from './model'
 import type { Page } from './navigation'
 import { Budget, SpendingChart } from './Overview'
 import { BillRow, EntryRow, PanelTitle } from './Rows'
-import { Fasting, Notes, Tools } from './Personal'
+import { Tools } from './Tools'
 
 function Ledger() {
   const { data } = useDemo()
@@ -160,23 +160,6 @@ export function Workspace({ page }: { page: Page }) {
       return <Savings />
     case 'tools':
       return <Tools />
-    case 'fasting':
-      return <Fasting />
-    case 'movies':
-    case 'notes': {
-      const movie = page === 'movies'
-      return (
-        <section className="panel">
-          <div className="panel-head">
-            <h2>{movie ? 'Кино, цуврал' : 'Хийх зүйлс'}</h2>
-            <button className="secondary" onClick={() => open({ kind: 'note', movie })}>
-              <PlusIcon /> {movie ? 'Кино нэмэх' : 'Тэмдэглэл нэмэх'}
-            </button>
-          </div>
-          <Notes movie={movie} />
-        </section>
-      )
-    }
     case 'bills':
     case 'loans': {
       const loan = page === 'loans'

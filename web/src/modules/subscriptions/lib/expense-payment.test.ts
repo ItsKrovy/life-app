@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { matches, type Commit, type Receipt, type Snapshot } from "@/lib/storage-protocol";
 import { createDefaultAppData, type AppData, type Expense } from "@/modules/spend/types";
 import { SPEND_BLOB_PATH } from "@/modules/spend/lib/paths";
-import { occurrenceId } from "./calc";
+import { hourlyForecasts, occurrenceId } from "./calc";
 import { finishExpenseBillPayment, handleExpenseBillPayment } from "./expense-payment.server";
 import { billEditing } from "./mobile.server";
 import { createDefaultSubscriptionsData, normalizeSubscriptionsData, type Bill, type SubscriptionsData } from "./types";
@@ -130,7 +130,7 @@ test("expense bill payments recover partial writes and protect a concurrently ch
   assert.equal(billsDoc().data.payments.length, 2);
 
   const hourly = normalizeSubscriptionsData({ bills: [{ ...bill, frequency: "hourly", currency: "USD",
-    amount: 0.35, hourlyCredit: { balance: "10.25", threshold: "1", rate: ".25", observedAt: createdAt } }] });
+    amount: 0.35, hourlyCredit: { balance: "10.25", threshold: "1", rate: ".25", observedAt: "2026-11-24T23:00:00.000Z" } }] });
   const [item] = billEditing(hourly, true, true).hourlyItems!;
   assert.equal(item.paymentDue, hourly.bills[0].nextDue);
   assert.equal(billEditing(hourly, false, true).hourlyItems![0].paymentDue, undefined);
@@ -156,7 +156,12 @@ test("expense bill payments recover partial writes and protect a concurrently ch
   assert.equal(saved.payments[0].amount, source.amount);
   assert.equal(saved.payments[0].occurrenceId, spendDoc().data.expenses[0].billOccurrenceId);
   assert.deepEqual(saved.bills[0].hourlyCredit, hourly.bills[0].hourlyCredit);
-  assert.equal(saved.bills[0].nextDue, item.paymentDue);
+  assert.deepEqual(saved.payments[0].hourlyExpense?.refill, { amount: "0.35", currency: "USD" });
+  assert.equal(hourlyForecasts(saved)[0].bill.hourlyCredit?.balance, "10.35");
+  const updated = billEditing(saved, true, true).hourlyItems![0];
+  assert.equal(updated.paymentDue, saved.bills[0].nextDue);
+  assert.deepEqual(updated.projectedCredit, { balance: "10.35", observedAt: "2026-11-25T00:00:00.000Z" });
+  assert.equal(updated.fields.hourlyCredit?.balance, "10.25");
   assert.deepEqual(spendDoc().data.bankTransactions, spend.bankTransactions);
   assert.equal(spendDoc().data.expenses.length, spend.expenses.length);
 });

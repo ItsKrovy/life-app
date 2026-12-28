@@ -404,25 +404,16 @@ html.light :is(.text-emerald-200, .text-emerald-300, .text-emerald-400) { color:
 .data-loading:not(.data-loading-compact) .skeleton-dashboard { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .data-loading:not(.data-loading-compact) .skeleton-dashboard > div { width: 100%; height: 10rem; }
 .data-loading:not(.data-loading-compact) .skeleton-list > div { width: 100%; height: 3rem; }
-.data-loading:not(.data-loading-compact) .skeleton-editor { grid-template-columns: 1fr 2fr; }
-.data-loading:not(.data-loading-compact) .skeleton-editor > div { width: 100%; height: 14rem; }
-.data-loading:not(.data-loading-compact) .skeleton-editor > div:last-child { display: none; }
-.data-loading:not(.data-loading-compact) .skeleton-posters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.data-loading:not(.data-loading-compact) .skeleton-posters > div { width: 100%; height: auto; aspect-ratio: 2 / 3; }
 @media (max-width: 640px) {
   .data-loading:not(.data-loading-compact) .skeleton-dashboard { grid-template-columns: 1fr; }
   .data-loading:not(.data-loading-compact) .skeleton-dashboard > div { height: 4rem; }
 }
 .data-loading-compact .data-loading-blocks { margin-top: .75rem; gap: .5rem; }
 .data-loading-compact .data-loading-blocks > div { height: .8rem; }
-.navigation-progress { position: fixed; inset: 0 0 auto; height: 3px; z-index: 100; overflow: hidden; }
-.navigation-progress > span { display: block; width: 35%; height: 100%; background: var(--primary); animation: navigation-slide 1.2s ease-in-out infinite; }
 @keyframes data-spin { to { transform: rotate(360deg); } }
 @keyframes data-pulse { 50% { opacity: .14; } }
-@keyframes navigation-slide { from { transform: translateX(-100%); } to { transform: translateX(390%); } }
 @media (prefers-reduced-motion: reduce) {
-  .data-loading-spinner, .data-loading-blocks > div, .navigation-progress > span { animation: none; }
-  .navigation-progress > span { width: 100%; }
+  .data-loading-spinner, .data-loading-blocks > div { animation: none; }
 }
 
 .life-toaster[data-sonner-toaster][data-sonner-theme] {
@@ -477,8 +468,6 @@ html.light :is(.text-emerald-200, .text-emerald-300, .text-emerald-400) { color:
 .status-tab { display: inline-flex; align-items: center; gap: .5rem; border-radius: .65rem; padding: .65rem .9rem; font-size: .875rem; color: var(--muted-foreground); }
 .status-tab:hover, .status-tab.active { background: var(--accent-soft); color: var(--foreground); }
 .status-tab.active { box-shadow: inset 0 0 0 1px var(--border); font-weight: 600; }
-.fasting-indicator { display: inline-flex; align-items: center; gap: .4rem; min-height: 36px; font-size: 11px; white-space: nowrap; }
-.fasting-indicator:hover { color: var(--accent-foreground); }
 .heater-indicator { display: inline-flex; align-items: center; justify-content: center; justify-self: center; gap: .4rem; font-size: 11px; max-width: 180px; text-align: center; }
 .heater-indicator svg { flex-shrink: 0; }
 .heater-on { color: #e58a31; }

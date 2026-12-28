@@ -1,8 +1,3 @@
-import {
-  fastingSnapshot,
-  handleFastingMobile,
-} from "@/modules/fasting/lib/service.server";
-import { handleMoviesMobile } from "@/modules/movies/lib/service.server";
 import { handleDesktopMobile } from "@/modules/desktop/lib/service.server";
 import { createFileRoute } from "@tanstack/react-router";
 import { coordinatorEnabled, documentsConfigured } from "@/lib/coordinator-client";
@@ -77,14 +72,13 @@ async function snapshotResponse(request: Request) {
     const timeZone = requestTimeZone(request);
     const instant = new Date();
     const now = nowInTimeZone(timeZone, instant);
-    const [spend, savings, actionLog, subscriptions, heater, fasting, salaryLogs, steamWishlist, electricity, goldHeads] =
+    const [spend, savings, actionLog, subscriptions, heater, salaryLogs, steamWishlist, electricity, goldHeads] =
       await Promise.all([
         loadSpendData(),
         loadPlannerSettings(),
         loadActionLogs(),
         loadSubscriptionsData(),
         loadHeaterSchedule(),
-        fastingSnapshot(),
         salaryLogsSnapshot(workspace),
         loadSteamWishlist().catch((error: unknown) => {
           console.error("Unable to load the Steam wishlist for mobile", error);
@@ -137,7 +131,6 @@ async function snapshotResponse(request: Request) {
         }),
       },
       heater,
-      fasting,
       salaryLogs: workspace && salaryLogs
         ? { ...salaryLogs, incomeRate: salaryIncomeRate(subscriptions.fxStatus?.incomeRate) }
         : salaryLogs,
@@ -171,6 +164,7 @@ export const Route = createFileRoute("/api/kotlin")({
           return handleQuickCommandMobile(request);
         if (new URL(request.url).searchParams.get("module") === "life-inbox")
           return handleLifeInboxMobile(request);
+        if (new URL(request.url).searchParams.has("module")) return json({ error: "Unknown module" }, 404);
         return snapshotResponse(request);
       },
       POST: async ({ request }) => {
@@ -202,10 +196,8 @@ export const Route = createFileRoute("/api/kotlin")({
           return handleSavingsMobile(request);
         if (new URL(request.url).searchParams.get("module") === "desktop")
           return handleDesktopMobile(request);
-        if (new URL(request.url).searchParams.get("module") === "fasting")
-          return handleFastingMobile(request);
-        if (new URL(request.url).searchParams.get("module") === "movies")
-          return handleMoviesMobile(request);
+        const module = new URL(request.url).searchParams.get("module");
+        if (module && module !== "sms-relay") return json({ error: "Unknown module" }, 404);
         if (!documentsConfigured()) {
           return json({ error: "Database not configured" }, 503);
         }
@@ -217,7 +209,7 @@ export const Route = createFileRoute("/api/kotlin")({
         }
         try {
           const now = nowInTimeZone(requestTimeZone(request));
-          const source = new URL(request.url).searchParams.get("module") === "sms-relay" &&
+          const source = module === "sms-relay" &&
             authPilotEnabled() && request.headers.has("authorization") ? "relay" : "balance-refresh";
           const ingested = await ingestIncomingSms(body, now, source);
           return json(ingested.json, ingested.status);

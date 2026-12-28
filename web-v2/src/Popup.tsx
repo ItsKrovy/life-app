@@ -71,8 +71,6 @@ function editorTitle(modal: Modal) {
   switch (modal.kind) {
     case 'entry':
       return modal.entry ? 'Гүйлгээний дэлгэрэнгүй' : 'Гүйлгээ нэмэх'
-    case 'note':
-      return (modal.movie ? 'Кино' : 'Тэмдэглэл') + (modal.note ? ' засах' : ' нэмэх')
     case 'budget':
       return 'Өдрийн төсөв засах'
     case 'bill':
@@ -107,17 +105,13 @@ function Editor({ modal }: { modal: Modal }) {
       : modal.kind === 'save'
         ? modal.goal.target - modal.goal.saved
         : undefined
-  const note = modal.kind === 'note' ? modal.note : undefined
 
   function finish(patch: Partial<Model>, message = 'Хадгаллаа') {
     update(patch, message)
     open(null)
   }
   function remove() {
-    if (modal.kind === 'note') {
-      const key = modal.movie ? 'movies' : 'notes'
-      finish({ [key]: data[key].filter((n) => n.id !== note?.id) }, 'Устгалаа')
-    } else if (entry) finish({ entries: data.entries.filter((e) => e.id !== entry.id) }, 'Гүйлгээг устгалаа')
+    if (entry) finish({ entries: data.entries.filter((e) => e.id !== entry.id) }, 'Гүйлгээг устгалаа')
   }
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -136,15 +130,6 @@ function Editor({ modal }: { modal: Modal }) {
         return
       case 'budget':
         return finish({ limit: amount })
-      case 'note': {
-        const section = modal.movie ? 'movies' : 'notes'
-        const list = data[section]
-        return finish({
-          [section]: note
-            ? list.map((n) => (n.id === note.id ? { ...n, text: name } : n))
-            : [{ id: key, text: name, done: false }, ...list],
-        })
-      }
       case 'goal':
         return finish({ goals: [{ id: key, name, saved: 0, target: amount }, ...data.goals] })
       case 'bill':
@@ -250,7 +235,7 @@ function Editor({ modal }: { modal: Modal }) {
           {modal.goal.name} · Дутуу {money(due!)}
         </p>
       )}
-      {!['reset', 'note'].includes(modal.kind) && (
+      {modal.kind !== 'reset' && (
         <label>
           {modal.kind === 'budget' ? 'Өдрийн хязгаар' : 'Дүн'} (₮)
           <input
@@ -274,14 +259,14 @@ function Editor({ modal }: { modal: Modal }) {
           />
         </label>
       )}
-      {['entry', 'note', 'goal', 'bill', 'loan'].includes(modal.kind) && (
+      {['entry', 'goal', 'bill', 'loan'].includes(modal.kind) && (
         <label>
-          {modal.kind === 'note' && !modal.movie ? 'Тэмдэглэл' : 'Нэр'}
+          Нэр
           <input
             name="name"
             placeholder={modal.kind === 'entry' ? 'Жишээ нь, өдрийн хоол' : 'Нэр оруулах'}
-            defaultValue={entry?.title ?? note?.text}
-            maxLength={modal.kind === 'note' ? 250 : 60}
+            defaultValue={entry?.title}
+            maxLength={60}
             required
           />
         </label>
@@ -311,7 +296,7 @@ function Editor({ modal }: { modal: Modal }) {
       )}
       {error && <div role="alert">{error}</div>}
       <div className="form-buttons">
-        {(entry || note) && (
+        {entry && (
           <button type="button" className="danger" onClick={remove}>
             Устгах
           </button>

@@ -39,7 +39,7 @@ public partial class BillPaymentWindow : Window
     }
 
     private static Choice BillChoice(BillRow bill) => new(bill.Description, bill.IsHourly
-        ? $"Hourly · {bill.Amount} · Зарлагыг холбоно. Үйлчилгээний үлдэгдлийг тусад нь шинэчилнэ."
+        ? $"Hourly · {bill.Amount} · Нөхөх дүнгээр дараагийн хугацааг тооцно."
         : $"{bill.Date} · {bill.Amount}", Bill: bill);
     private static Choice ExpenseChoice(TransactionRow expense) => new(expense.Title,
         $"{expense.Date} · {expense.Amount} · {expense.CategoryLabel}", Expense: expense.LinkableExpense);

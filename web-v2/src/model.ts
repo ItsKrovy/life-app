@@ -12,7 +12,6 @@ export type Entry = {
 }
 export type Item = { id: string; name: string; amount: number; due: number }
 export type Goal = { id: string; name: string; saved: number; target: number }
-export type Note = { id: string; text: string; done: boolean }
 export type Model = {
   today: string
   limit: number
@@ -20,14 +19,9 @@ export type Model = {
   bills: Item[]
   loans: Item[]
   goals: Goal[]
-  notes: Note[]
-  movies: Note[]
   read: boolean
   dark: boolean
   hidden: boolean
-  fastStart: number | null
-  fastHours: number
-  fastHistory: number[]
   heater: { start: string; end: string; on: boolean }
   reading: number
   speedups: number
@@ -59,11 +53,6 @@ export function dateLabel(today: string, offset = 0, full = false) {
 }
 export const timeNow = () =>
   new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ulaanbaatar' })
-export const timeSpan = (seconds: number) =>
-  [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
-    .map((n) => String(n).padStart(2, '0'))
-    .join(':')
-
 const merchants: [string, Category][] = [
   ['Номин супермаркет', 'Хүнс'],
   ['UBCab', 'Унаа'],
@@ -118,21 +107,9 @@ export function seed(): Model {
       { id: 'fund', name: 'Яаралтай үеийн нөөц', saved: 1800000, target: 3000000 },
       { id: 'home', name: 'Шинэ байр', saved: 9200000, target: 25000000 },
     ],
-    notes: [
-      { id: 'gift', text: 'Төрсөн өдрийн бэлэг авах', done: false },
-      { id: 'book', text: 'Номын сан орох', done: false },
-      { id: 'gym', text: 'Дасгал хийх', done: true },
-    ],
-    movies: [
-      { id: 'night', text: 'Одтой шөнө', done: false },
-      { id: 'summer', text: 'Хөвсгөлийн зун', done: true },
-    ],
     hidden: false,
     dark: true,
     read: false,
-    fastStart: null,
-    fastHours: 16,
-    fastHistory: [57600, 49500],
     heater: { start: '18:00', end: '23:00', on: true },
     reading: 1285,
     speedups: 48,

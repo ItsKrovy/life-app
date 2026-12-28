@@ -1,13 +1,12 @@
 import { Link } from "@tanstack/react-router";
-import { CloudSun, Flame, NotebookPen, Zap } from "lucide-react";
+import { CloudSun, Flame, Zap } from "lucide-react";
 
-export const utilityIds = ["status", "notes", "electricity"];
+export const utilityIds = ["status", "electricity"];
 
 const utilityLinks = [
   { module: "status", segment: "electric-heater-schedule", label: "Халаагуур", Icon: Flame },
   { module: "status", segment: "weather", label: "Цаг агаар", Icon: CloudSun },
   { module: "electricity", label: "Цахилгаан", Icon: Zap },
-  { module: "notes", label: "Тэмдэглэл", Icon: NotebookPen },
 ];
 
 export function statusTab(segment?: string) {

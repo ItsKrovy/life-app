@@ -3,7 +3,6 @@ import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import { fromJSON } from "seroval";
 import { serverResult } from "./fixtures/server-result";
-import { emptyFasting } from "../src/modules/fasting/lib/types";
 import { normalizeAppData } from "../src/modules/spend/lib/appData";
 import { createDefaultAppData } from "../src/modules/spend/types";
 import { createDefaultSettings } from "../src/modules/savings/lib/defaults";
@@ -18,8 +17,6 @@ test.beforeEach(async ({ page, context }) => {
     if (name.includes("getStorageStatus")) {
       const service = { configured: true, connected: true };
       result = { blob: service, supabase: service, coordinator: service, r2: service };
-    } else if (name.includes("fetchFasting")) {
-      result = { ok: true, data: emptyFasting(), version: { generation: "fixture", revision: 1 }, serverTime: new Date().toISOString(), catalogVersion: 2 };
     } else if (name.includes("getBlobStatus")) result = { configured: true, connected: true };
     else if (name.includes("loadJsonBlob") || name.includes("loadPlannerStateFromBlob")) result = { ok: true, envelope: null };
     else if (name.includes("/subscriptions/lib/fx.functions")) result = { retrievedAt: new Date().toISOString(), rates: [], dailyChanges: [], incomeRate: null };
@@ -35,17 +32,17 @@ test("workspace navigation, keyboard search, direct expense entry and mobile men
   await page.getByRole("button", { name: "Хажуугийн цэсийг хураах" }).click();
   await expect(page.locator(".v2-app")).toHaveClass(/sidebar-collapsed/);
   await page.getByRole("button", { name: "Хажуугийн цэсийг дэлгэх" }).click();
-  await expect(page.locator("aside").getByText("Хувийн", { exact: true })).toBeVisible();
-  await expect(page.locator("aside").getByRole("link", { name: /^(Тэмдэглэл|Үзэх жагсаалт|Мацаг)$/ })).toHaveCount(3);
+  await expect(page.locator("aside").getByText("Хувийн", { exact: true })).toHaveCount(0);
+  await expect(page.locator("aside").getByRole("link", { name: /^(Тэмдэглэл|Үзэх жагсаалт|Мацаг)$/ })).toHaveCount(0);
   await expect(page.locator("aside").getByRole("link", { name: "Тоглоом" })).toBeVisible();
   await page.locator("aside").getByRole("link", { name: "AI", exact: true }).click();
   await expect(page.getByRole("navigation", { name: "AI", exact: true }).getByRole("link", { name: "Хадгаламж", exact: true })).toHaveAttribute("aria-current", "page");
   await page.keyboard.press("Control+k");
   await expect(page.getByRole("dialog")).toBeVisible();
-  await page.getByRole("combobox", { name: "Очих хуудас хайх" }).fill("notes");
+  await page.getByRole("combobox", { name: "Очих хуудас хайх" }).fill("loans");
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(/\/notes$/);
+  await expect(page).toHaveURL(/\/loans$/);
   await expect(page.getByRole("dialog")).not.toBeVisible();
   await page.getByRole("navigation", { name: "Таны хэсгүүд", exact: true }).getByRole("link", { name: "Тойм", exact: true }).click();
   await page.getByRole("button", { name: "Зарлага нэмэх", exact: true }).click();
@@ -110,7 +107,7 @@ test("page search ranks direct destinations and opens them from keyboard and tou
   await expect(page.getByRole("navigation", { name: "Хэрэгслүүд", exact: true }).getByRole("link", { name: "Халаагуур" })).toHaveAttribute("aria-current", "page");
 });
 
-test("retired Korean learning entry points are unavailable", async ({ page }) => {
+test("retired modules are absent from navigation and their routes are unavailable", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator('a[href^="/korean"]')).toHaveCount(0);
   const search = page.getByRole("dialog", { name: "Хуудас хайх" });
@@ -123,7 +120,7 @@ test("retired Korean learning entry points are unavailable", async ({ page }) =>
   await search.getByRole("combobox").fill("Солонгос");
   await expect(search.getByRole("status")).toHaveText("Хуудас олдсонгүй.");
 
-  for (const path of ["/korean", "/korean/grades"]) {
+  for (const path of ["/korean", "/korean/grades", "/notes", "/notes/old", "/movies", "/fasting", "/fasting/history"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { name: "Хуудас олдсонгүй" })).toBeVisible();
   }
@@ -233,7 +230,7 @@ test.describe("connected daily overview", () => {
     const spend = normalizeAppData({
       ...defaults, updatedAt, budget: { ...defaults.budget, dailyLimit: 75_000 },
       bankTransactions: [
-        { id: "debit", note: "Өдрийн хоол", direction: "expense", amount: 48_000, balance: 812_000,
+        { id: "debit", note: "Өдрийн хоол", direction: "expense", amount: 48_000, balance: 812_000, missingAmount: 125,
           occurredAt: updatedAt, recordedAt: updatedAt, date: "2030-01-19" },
         { id: "credit", note: "Цалин", direction: "income", amount: 860_000, balance: 860_000,
           occurredAt: "2030-01-18T03:00:00Z", recordedAt: updatedAt, date: "2030-01-18" },
@@ -252,15 +249,12 @@ test.describe("connected daily overview", () => {
           id: "bill-" + i, name, amount: 25_000 + i * 2200, frequency: "monthly", nextDue: "2030-01-" + (20 + i),
           category: ["Internet & phone", "Entertainment", "Software", "Utilities", "Other"][i], paused: i === 4,
         })) }],
-      ["notes/data.json", { version: 1, updatedAt, notes: [{ id: "list", title: "Өнөөдөр",
-        items: ["Номын сан орох", "Бэлэг авах", "Дасгал хийх"].map((text, i) => ({ id: String(i), text, checked: i === 2 })) }] }],
     ]);
     const writes: string[] = [];
     const errors: string[] = [];
     page.on("pageerror", error => errors.push(error.message));
     await page.clock.install({ time: new Date(updatedAt) });
     await page.addInitScript(() => {
-      localStorage.setItem("life:notes-v1:cloud-sync", "true");
       Object.defineProperty(navigator, "onLine", { get: () => true });
     });
     const time = Date.parse(updatedAt) / 1000;
@@ -302,9 +296,6 @@ test.describe("connected daily overview", () => {
     await expect(page.locator(".recent .list-row").nth(1)).toContainText("Такси");
     await expect(page.locator(".soon .list-row")).toHaveCount(4);
     await expect(page.locator(".soon .list-row").first()).toContainText("Маргааш");
-    await expect(page.locator(".fasting-link")).toHaveAttribute("href", "/fasting");
-    await expect(page.locator(".task.done")).toContainText("Дасгал хийх");
-    await expect(page.locator(".task").first()).toHaveAttribute("href", "/notes/list");
     await expect(page.getByRole("link", { name: "Төсөв засах" })).toHaveAttribute("href", "/spend/settings");
     for (const width of [1440, 1081, 768, 390, 320]) {
       await page.setViewportSize({ width, height: 960 });
@@ -340,6 +331,9 @@ test.describe("connected daily overview", () => {
     await page.screenshot({ path: "test-results/overview-light.png", fullPage: true });
     await page.getByRole("button", { name: "Бараан горимд шилжих" }).click();
     await expect(html).toHaveClass(/dark/);
+    await page.locator("aside").getByRole("link", { name: "Гүйлгээ", exact: true }).click();
+    await expect(page.locator(".expense-missing")).toHaveText("Бүртгэлгүй дүн · ₮125");
+    await expect(page.locator(".expense-item").filter({ hasText: "Өдрийн хоол" }).first()).toContainText("Бүртгэлгүй дүн");
     await page.locator("aside").getByRole("link", { name: "Тайлан", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Дүн шинжилгээ", exact: true })).toBeVisible();
     await page.setViewportSize({ width: 320, height: 780 });
@@ -356,4 +350,37 @@ test.describe("connected daily overview", () => {
     await expect(page.locator(".recent")).toContainText("Гүйлгээ бүртгэгдээгүй байна.");
     await expect(page.locator(".soon")).toContainText("Хүлээгдэж буй төлбөр алга.");
   });
+});
+
+test("switching hydrated finance pages needs no auth or document round trip", async ({ page, context }) => {
+  // An established account already saved the one-time savings reminder start month.
+  await page.route("**/_serverFn/**", async route => {
+    const name = Buffer.from(new URL(route.request().url()).pathname.split("/").pop()!, "base64url").toString();
+    if (!name.includes("loadPlannerStateFromBlob")) return route.fallback();
+    const settings = { ...createDefaultSettings(), reminderStartMonth: "2026-12" };
+    await route.fulfill({ headers: { "content-type": "application/json", "x-tss-serialized": "true" },
+      body: serverResult({ ok: true, envelope: { updatedAt: "2026-12-01T00:00:00Z", settings } }) });
+  });
+  await page.goto("/spend/transactions");
+  await expect(page.getByRole("heading", { name: "Гүйлгээ", exact: true })).toBeVisible();
+  const sidebar = page.locator("aside");
+  await expect(sidebar.getByRole("link", { name: "Зарлага", exact: true })).toBeVisible();
+  await expect(page.locator("main nav[aria-label='Санхүү']")).toHaveCount(0);
+  // Let the initial foreground sync (including the savings planner) finish first.
+  await page.waitForLoadState("networkidle");
+  const reads: string[] = [];
+  await page.route("**/_serverFn/**", async route => {
+    const name = Buffer.from(new URL(route.request().url()).pathname.split("/").pop()!, "base64url").toString();
+    if (/getAuthStatus|loadJsonBlob|loadPlannerStateFromBlob|savePlannerStateToBlob|saveJsonBlob/.test(name)) reads.push(name);
+    await route.fallback();
+  });
+  for (const name of ["Тайлан", "Зарлага", "Хадгаламж", "Зээл", "Төлбөрүүд", "Гүйлгээ"]) {
+    await sidebar.getByRole("link", { name, exact: true }).click();
+    await expect(sidebar.getByRole("link", { name, exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(page.locator("main .data-loading:not(.data-loading-compact)")).toHaveCount(0);
+  }
+  expect(reads).toEqual([]);
+  await context.clearCookies();
+  await page.reload();
+  await expect(page).toHaveURL(/\/login/);
 });

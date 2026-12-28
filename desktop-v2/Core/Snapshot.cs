@@ -62,7 +62,7 @@ public sealed record Transaction(string Id, string? Note, string? Category, stri
     string? BillId = null, bool BillLinkable = false, bool SavingsLinkable = false, bool LoanLinkable = false,
     string? SavingsAccountId = null, string? LoanId = null);
 public sealed record BankReceipt(string? Direction, decimal? Amount = null, decimal? Balance = null,
-    string? Note = null, DateTimeOffset? OccurredAt = null);
+    string? Note = null, DateTimeOffset? OccurredAt = null, decimal? MissingAmount = null);
 public sealed record BalanceComparison(decimal? CurrentBalance, string? Basis, string? CurrentObservedOn);
 public sealed record Bill(string Id, string Name, decimal Amount, string NextDue, string? Frequency,
     DateOnly? PeriodStart = null, DateOnly? PeriodEnd = null, decimal? OriginalAmount = null,
@@ -72,7 +72,9 @@ public sealed record HourlyBillForecast(string Id, string Name, decimal Amount, 
 public sealed record Bills(Bill[]? Items, string[]? UnavailableBillIds, BillEditing? Editing = null,
     HourlyBillForecast[]? HourlyForecasts = null);
 public sealed record BillEditing(string[] Categories, string[] Currencies, EditableBill[] Items, EditableBill[]? HourlyItems = null);
-public sealed record EditableBill(string Id, bool Paused, BillFields Fields, string? PaymentDue = null);
+public sealed record EditableBill(string Id, bool Paused, BillFields Fields, string? PaymentDue = null,
+    ProjectedCredit? ProjectedCredit = null);
+public sealed record ProjectedCredit(string Balance, DateTimeOffset ObservedAt);
 public sealed record HourlyCredit(string Balance, string Threshold, string Rate, string ObservedAt);
 public sealed record BillFields(string Name, decimal Amount, string Currency, string Category, string Frequency,
     DateOnly NextDue, bool Autopay, bool Essential, string Remarks, string Notes,
@@ -82,7 +84,7 @@ public sealed record ExpenseBillPayment(string OperationId, string BillId, strin
 
 public sealed record Snapshot(
     bool Ok, int Version, DateTimeOffset GeneratedAt, DateOnly? CalendarDate, string? Currency,
-    Spend? Spend, HeaterSchedule? Heater, RealtimeConfig? Realtime, FastingSnapshot? Fasting,
+    Spend? Spend, HeaterSchedule? Heater, RealtimeConfig? Realtime,
     Savings? Savings, Bills? Bills,
     ActionLog? ActionLog = null, SalaryLog? SalaryLogs = null, SteamWishlist? SteamWishlist = null,
     Capabilities? Capabilities = null, ElectricityMeter? Electricity = null, GoldHeadReport? GoldHeads = null);

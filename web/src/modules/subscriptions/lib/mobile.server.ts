@@ -8,7 +8,7 @@ import { hash, ProtocolError, type Receipt } from "@/lib/storage-protocol";
 import { subscriptionsFromPayload } from "./blob";
 import { paymentSchedules } from "./calc";
 import { applyBillEdit } from "./edit";
-import { hourlyRefill, type HourlyCredit } from "./hourly";
+import { hourlyProjection, hourlyRefill, refreshHourlyDue, type HourlyCredit } from "./hourly";
 import { categories, validDate, type Bill, type SubscriptionsData } from "./types";
 
 const pathname = "subscriptions/data.json";
@@ -31,7 +31,14 @@ export function billEditing(data: SubscriptionsData, enablePayments = false, wor
     items: data.bills.filter(bill => bill.frequency !== "hourly")
       .map(bill => ({ id: bill.id, paused: bill.paused, fields: fields(bill), paymentDue: due.get(bill.id) })),
     hourlyItems: workspace ? data.bills.filter(bill => bill.frequency === "hourly" && bill.hourlyCredit)
-      .map(bill => ({ id: bill.id, paused: bill.paused, fields: fields(bill), paymentDue: due.get(bill.id) })) : undefined,
+      .map(bill => {
+        const projected = hourlyProjection(bill, data.payments);
+        return {
+          id: bill.id, paused: bill.paused, fields: fields(bill), paymentDue: due.get(bill.id),
+          projectedCredit: projected && projected !== bill.hourlyCredit
+            ? { balance: projected.balance, observedAt: projected.observedAt } : undefined,
+        };
+      }) : undefined,
   };
 }
 
@@ -97,7 +104,8 @@ async function readChange(request: Request): Promise<BillChange> {
 
 function editBill(current: Bill, expected: BillFields, edited: BillFields) {
   const latest = fields(current);
-  const changed = (Object.keys(expected) as (keyof BillFields)[]).filter(key => !sameJson(expected[key], edited[key]));
+  const changed = (Object.keys(expected) as (keyof BillFields)[]).filter(key =>
+    !(key === "nextDue" && current.frequency === "hourly") && !sameJson(expected[key], edited[key]));
   if (changed.some(key => !sameJson(latest[key], expected[key]) && !sameJson(latest[key], edited[key])))
     throw new ProtocolError(409, "This bill changed on another device. Review the latest bill before saving again.");
   if (changed.every(key => sameJson(latest[key], edited[key]))) return current;
@@ -124,7 +132,7 @@ function billDocumentChange(row: StoredDocument | null, change: BillChange, comm
     if (!oldBill || (oldBill.frequency === "hourly") !== (change.expected.frequency === "hourly") ||
         rawBills.filter(item => record(item)?.id === id).length !== 1)
       throw new ProtocolError(409, "This bill is no longer available.");
-    const updated = editBill(oldBill, change.expected, change.bill);
+    const updated = refreshHourlyDue(editBill(oldBill, change.expected, change.bill), current.payments);
     if (updated === oldBill) return { value: id, save: null };
     bills = rawBills.map(item => record(item)?.id === id ? updated : item);
   } else {

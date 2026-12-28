@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -78,7 +79,7 @@ fun ActivityScreen(
         "logs", "salary" -> emptyList()
         "receipts" -> spend.transactions.filter { it.bank != null }
         else -> spend.transactions.ifEmpty { spend.expenses }
-            .filter { !it.bankOnly || it.bank?.direction == "income" }
+            .filter { !it.bankOnly || it.bank?.direction == "income" || (it.bank?.missingAmount ?: 0.0) > 0 }
     }
     val grouped = transactions
         .sortedWith(compareByDescending<Expense> { it.date }.thenByDescending { it.createdAt })
@@ -176,6 +177,15 @@ fun ActivityScreen(
                         catalog = catalog,
                         highlighted = expense.id in highlightedIds,
                     )
+                    expense.bank?.missingAmount?.takeIf { it > 0 }?.let { difference ->
+                        Text(
+                            "Бүртгэлгүй дүн · ${Money.format(difference, snapshot.currency)}",
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                            textAlign = TextAlign.Center,
+                            color = colors.muted,
+                            fontSize = 12.sp,
+                        )
+                    }
                 }
             }
             item { Spacer(Modifier.height(28.dp)) }

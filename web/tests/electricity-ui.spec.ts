@@ -170,9 +170,10 @@ test("link an hourly refill to a specific expense and undo without losing the de
   expect(cloud.spend()?.expenses[0].billOccurrenceId).toBe(payment.occurrenceId);
   expect(cloud.spend()?.expenses[1].billId).toBeUndefined();
   await page.reload();
-  await expect(page.getByText("Төлсөн. Үйлчилгээний үлдэгдлээ шинэчилнэ үү.")).toBeVisible();
+  await expect(page.getByText("2027-02-08 02:30", { exact: true })).toBeVisible();
+  expect(cloud.read().bills[0].nextDue > "2026-12-15").toBe(true);
   await page.getByRole("button", { name: "Засах Compute" }).tap();
-  await expect(dialog.getByText(/цэнэглэсний дараах үлдэгдлээ оруулна уу/)).toBeVisible();
+  await expect(dialog.getByText(/Нөхөлт тооцсон үлдэгдэл · 4963.161/)).toBeVisible();
   await dialog.getByLabel("Үйлчилгээний одоогийн үлдэгдэл").fill("100");
   await expect(dialog.getByText(/Дараагийн төлбөрийн хугацаа ·/)).toBeVisible();
   await dialog.getByRole("button", { name: "Төлбөр хадгалах" }).tap();

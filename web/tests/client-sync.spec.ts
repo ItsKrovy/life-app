@@ -5,7 +5,6 @@ import { serverResult } from "./fixtures/server-result";
 import { defaultSchedule } from "../src/modules/status/lib/schedule";
 import { createDefaultAppData, type AppData } from "../src/modules/spend/types";
 import type { SaveContext } from "../src/lib/coordinator-client";
-import { emptyFasting } from "../src/modules/fasting/lib/types";
 import { createDefaultSettings } from "../src/modules/savings/lib/defaults";
 
 // A loopback-only browser reports offline even while the fixture endpoints are available.
@@ -131,7 +130,7 @@ test("a cached 3600 expense survives failed saves and retries with Supabase onli
   await page.route("**/_serverFn/**", async route => {
     const url = new URL(route.request().url());
     const name = Buffer.from(url.pathname.split("/").pop()!, "base64url").toString();
-    if (!name.includes("/lib/blob.functions") && !name.includes("fetchFasting")) {
+    if (!name.includes("/lib/blob.functions")) {
       await route.continue();
       return;
     }
@@ -141,14 +140,7 @@ test("a cached 3600 expense survives failed saves and retries with Supabase onli
     } : null;
     const version = { generation: "fixture-generation", revision };
     let result: unknown;
-    if (name.includes("fetchFasting")) result = {
-      ok: true,
-      data: emptyFasting(),
-      version: { generation: "fasting-fixture", revision: 1 },
-      serverTime: new Date().toISOString(),
-      catalogVersion: 2,
-    };
-    else if (name.includes("getStorageStatus")) result = {
+    if (name.includes("getStorageStatus")) result = {
       blob: { configured: true, connected: false },
       supabase: { configured: true, connected: true },
       coordinator: { configured: true, connected: true },

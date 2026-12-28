@@ -2,7 +2,7 @@ import type { LucideIcon } from "lucide-react";
 import type { ComponentType } from "react";
 
 /**
- * One personal-life feature (spend, savings, fasting, …).
+ * One personal-life feature (spend, savings, gaming, …).
  *
  * Adding a module is: create `src/modules/<id>/`, export a `LifeModule`,
  * and append it to `src/modules/registry.ts`. The hub routes `/<id>` and

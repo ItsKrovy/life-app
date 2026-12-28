@@ -10,14 +10,13 @@ internal sealed record Preferences
 {
     public bool ExpenseAlerts { get; init; } = true;
     public bool HeaterAlerts { get; init; } = true;
-    public bool FastingAlerts { get; init; } = true;
     public bool DocumentAlerts { get; init; } = true;
     public string? Shortcut { get; init; }
     public string? Appearance { get; init; }
 }
 
 internal sealed record LegacyPreferences(
-    string? Server, bool? ExpenseAlerts, bool? HeaterAlerts, bool? FastingAlerts,
+    string? Server, bool? ExpenseAlerts, bool? HeaterAlerts,
     bool? ChangeAlerts, bool StartWithWindows);
 
 internal sealed class LocalSettings
@@ -75,7 +74,7 @@ internal sealed class LocalSettings
                 Transactions = spend.Transactions?.Where(row => row is not null).Take(100)
                     .Select(row => row with { CategoryEditable = false, BillLinkable = false }).ToArray(),
             },
-            Heater = null, Realtime = null, Fasting = null, Savings = null, Bills = null, ActionLog = null,
+            Heater = null, Realtime = null, Savings = null, Bills = null, ActionLog = null,
             SalaryLogs = null, SteamWishlist = null, Capabilities = null, GoldHeads = null,
         };
         WriteProtected(WorkspaceCachePath, cache.Scope, cache with { Snapshot = projection }, maxBytes: 512 * 1024);

@@ -58,7 +58,7 @@
   .list-row { width:100%; display:flex; align-items:center; gap:13px; min-height:67px; flex:1; padding:11px 0; border-bottom:1px solid var(--line); text-align:left; font-size:14px }
   .list-row:last-child { border-bottom:none }
   .list-row b { font-weight:720; letter-spacing:-.012em }
-  .list-row:not(:disabled):hover .row-copy b,.note button:last-child:hover { color:var(--blue) }
+  .list-row:not(:disabled):hover .row-copy b { color:var(--blue) }
   .list-row > b { margin-left:auto; white-space:nowrap; font-size:14px; font-variant-numeric:tabular-nums }
   .row-copy { min-width:0; flex:1 }
   .row-copy b,.row-copy small { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
@@ -73,10 +73,4 @@
   .entry > b { min-width:26%; text-align:right }
   .positive { color:var(--green) }
   .empty { margin:25px auto; display:flex; justify-content:center; align-items:center; gap:7px; color:var(--overview-muted) }
-  .personal-overview { display:flex; flex-direction:column; gap:var(--gap); min-width:0 }
-  .tasks { flex:1; padding-bottom:17px }
-  .fasting-link { display:flex; align-items:center; gap:13px; padding-block:19px }
-  .fasting-link small { display:block; margin-top:3px }
-  .fasting-link > svg { margin-left:auto; color:var(--blue) }
-  .fasting-link:hover { border-color:var(--blue) }
 }

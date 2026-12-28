@@ -74,7 +74,7 @@ p { color:var(--soft); line-height:1.65 }
 .sidebar nav { display:grid; gap:3px }
 .sidebar h2 { font-size:11px; line-height:17px; font-weight:740; color:var(--muted); text-transform:uppercase; letter-spacing:.105em; margin:24px 15px 8px }
 .nav-link { padding:0 15px; gap:13px; border-radius:12px; color:var(--soft); font-size:14px; font-weight:640; min-height:45px; white-space:nowrap }
-.nav-link:hover,.user:hover,.note:hover { background:var(--bg) }
+.nav-link:hover,.user:hover { background:var(--bg) }
 .nav-link[aria-current] { background:var(--wash); color:var(--blue); font-weight:750 }
 .nav-link small { margin-left:auto; padding:2px 7px; border-radius:7px; font-size:11px; font-weight:750; background:var(--wash); color:var(--blue) }
 .sidebar-bottom { margin-top:auto; padding:35px 0 15px }
@@ -113,19 +113,11 @@ kbd { margin-left:auto; font:inherit; font-size:11px; padding:2px 6px; border:1p
 .spotify svg { width:48px; height:48px; margin:-4px }
 .univision { color:white; font-size:24px; font-weight:800; font-style:italic; background:linear-gradient(145deg,#4ad869,#00a649) }
 
-/* Personal tools and editors */
+/* Tools and editors */
+.dashboard .recent { grid-column: 1 / -1 }
 .today .demo-link { display:none; color:var(--blue); font-weight:700 }
 .collapsed .today .demo-link { display:flex }
 .stack { display:flex; flex-direction:column; gap:19px; min-width:0 }
-.notes { padding:8px 0 12px }
-.note { display:flex; align-items:center; gap:13px; border-bottom:1px solid var(--line) }
-.note:last-child { border:0 }
-.note button:first-child { width:19px; height:19px; display:grid; place-items:center; border:1.5px solid var(--grid); border-radius:6px; flex-shrink:0 }
-.note button:last-child { text-align:left; padding:17px 0; display:flex; align-items:center; justify-content:space-between; flex:1; gap:8px; overflow-wrap:anywhere; min-width:0 }
-.note button svg { opacity:0 }
-.note button:first-child svg,.note:hover svg,.note:focus-within svg { opacity:1 }
-.note.done button:first-child { background:var(--action); color:white; border-color:var(--action) }
-.note.done button:last-child { color:var(--muted); text-decoration:line-through }
 .line,.meter div { display:flex; justify-content:space-between; gap:6px; font-size:14px; align-items:center; flex-wrap:wrap }
 .line { padding:16px 0; border-bottom:1px solid var(--line) }
 .insight { background:var(--wash); border-radius:13px; padding:16px; margin-top:20px }
@@ -234,7 +226,7 @@ input,select { width:100%; min-width:0; border-radius:11px; border:1px solid var
   .legend b { font-size:16px }
   .trend { min-height:306px; padding:18px }
   .recent { grid-row:4 }
-  .soon,.tasks,.recent { padding-top:17px }
+  .soon,.recent { padding-top:17px }
   .chart-total strong { font-size:24px }
   .chart-total { margin:12px 0 }
   .range { font-size:12px }

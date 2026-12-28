@@ -478,81 +478,9 @@ it("retains notification delivery for non-spend edits and tombstones across retr
   expect((await s.status()).pending).toEqual([]);
 });
 
-it.each([57600, null])("fasting accepts one concurrent start (%s seconds), keeps its receipt, and retries only its invalidation effect", async (plannedDurationSeconds) => {
-  const { emptyFasting, applyFastingAction } = await import("../../web/src/modules/fasting/lib/types");
+it.each(["notes", "movies", "fasting"])("rejects writes to retired %s documents", async module => {
   const s = stub();
-  await runInDurableObject(s, instance => { Object.assign(instance, { env: { ...env, STORAGE_MODE: "live" } }); });
-  const effect = vi.spyOn(Providers.prototype,"effect").mockRejectedValueOnce(new Error("Pusher unavailable")).mockResolvedValue(undefined);
-  const at = "2026-10-20T08:00:00.000Z";
-  const make = (id: string): Commit => {
-    const data = applyFastingAction(emptyFasting(),{action:"start",id,startedAt:at,plannedDurationSeconds,startTimeZone:"Asia/Ulaanbaatar"},at);
-    return {pathname:"fasting/data.json",operationId:crypto.randomUUID(),expected:null,payload:{updatedAt:data.updatedAt,data},updatedAt:at,deleted:false,source:"ui"};
-  };
-  const a=make("session-one"), b=make("session-two");
-  const results=await Promise.allSettled([s.commit(a),s.commit(b)]);
-  expect(results.filter(r=>r.status==="fulfilled")).toHaveLength(1);
-  const accepted=await s.read();
-  const winning=results[0].status==="fulfilled"?a:b;
-  expect((await s.commit(winning)).snapshot).toEqual(accepted.snapshot);
-  const receiptResponse=await s.fetch(new Request(`https://coordinator.internal/receipt?operationId=${winning.operationId}`));
-  expect((await receiptResponse.json() as {receipt:{snapshot:Snapshot}}).receipt.snapshot.operationId).toBe(winning.operationId);
-  await due(s);
-  expect((await s.status()).pending.some(j=>j.provider==="effects")).toBe(true);
-  await due(s);
-  expect((await s.status()).pending).toEqual([]);
-  expect(effect).toHaveBeenCalledTimes(2);
-  expect(effect.mock.calls[0][0].pathname).toBe("fasting/data.json");
-});
-
-it("fasting HTTP commits preserve Marathon sessions when changing plans and ending", async () => {
-  const { emptyFasting, applyFastingAction } = await import("../../web/src/modules/fasting/lib/types");
-  const s = stub();
-  await runInDurableObject(s, instance => {
-    Object.assign(instance, { env: { ...env, STORAGE_MODE: "live" } });
-  });
-  let data = emptyFasting();
-  let head: Snapshot | null = null;
-  const at = "2026-10-20T08:00:00.000Z";
-  const changes = [
-    { action: "start", id: "session-marathon", startedAt: at, plannedDurationSeconds: null, startTimeZone: "UTC" },
-    { action: "update", id: "session-marathon", plannedDurationSeconds: 57600 },
-    { action: "update", id: "session-marathon", plannedDurationSeconds: null },
-    { action: "end", id: "session-marathon", endedAt: "2026-10-20T09:00:00.000Z" },
-  ] as const;
-  for (const [index, change] of changes.entries()) {
-    data = applyFastingAction(data, change, "2026-10-20T10:00:00.000Z");
-    const input: Commit = {
-      ...request(head, { data, updatedAt: data.updatedAt }),
-      pathname: "fasting/data.json", source: "ui", updatedAt: data.updatedAt,
-    };
-    const response = await s.fetch(new Request("https://coordinator.internal/commit", {
-      method: "POST", body: JSON.stringify(input),
-    }));
-    expect(response.status).toBe(200);
-    const accepted = await response.json() as { snapshot: Snapshot };
-    head = accepted.snapshot;
-    expect(head.revision).toBe(index + 1);
-    expect(head.payload).toEqual({ data, updatedAt: data.updatedAt });
-    expect((await s.read()).snapshot).toEqual(head);
-    expect(await s.commit(input)).toEqual(accepted);
-  }
-  expect(data.sessions[0].plannedDurationSeconds).toBeNull();
-  expect(data.sessions[0].endedAt).toBe("2026-10-20T09:00:00.000Z");
-});
-
-it("fasting validates the entire document and refuses to remove historical tombstones", async () => {
-  const { emptyFasting, applyFastingAction } = await import("../../web/src/modules/fasting/lib/types");
-  const s=stub();await runInDurableObject(s,instance=>{Object.assign(instance,{env:{...env,STORAGE_MODE:"live"}});});
-  const at="2026-10-20T08:00:00.000Z";
-  let data=applyFastingAction(emptyFasting(),{action:"start",id:"session-one",startedAt:at,plannedDurationSeconds:3600,startTimeZone:"UTC"},at);
-  data=applyFastingAction(data,{action:"delete",id:"session-one"},at);
-  const first=(await s.commit({...request(null,{data,updatedAt:data.updatedAt}),pathname:"fasting/data.json",source:"ui"})).snapshot;
-  const expected={generation:first.generation,revision:first.revision};
-  await expect(Promise.resolve(s.commit({...request(first,{data:emptyFasting()}),expected,pathname:"fasting/data.json",source:"ui"}))).rejects.toThrow("Устгасан бүртгэлийн тэмдэглэгээг хадгална уу.");
-  const bad=structuredClone(data);bad.sessions[0].plannedDurationSeconds=0;
-  await expect(Promise.resolve(s.commit({...request(first,{data:bad}),expected,pathname:"fasting/data.json",source:"ui"}))).rejects.toThrow("эерэг хугацаа эсвэл Марафон сонгоно уу.");
-  await expect(Promise.resolve(s.commit({...request(first,null),expected,deleted:true,pathname:"fasting/data.json",source:"ui"}))).rejects.toThrow("individual sessions");
-  expect((await s.read()).snapshot?.revision).toBe(1);
+  await expect(Promise.resolve(s.commit({ ...request(null, {}), pathname: `${module}/data.json` }))).rejects.toThrow("invalid_request");
 });
 
 it("retains desktop command invalidations across delivery failure and eviction", async () => {

@@ -105,17 +105,19 @@ test("Supabase replica requests round-trip through real Postgres JSONB", async t
       assert.equal((await request("PUT", tombstone)).status, 200);
       assert.deepEqual(await (await request("POST", tombstone)).json(), tombstone);
     });
-    await t.test("previously accepted grade replicas can finish without broadcasting changes", async () => {
-      const payload = { data: { grades: [] } };
-      const retired = { ...snapshot, pathname: "korean/data.json", payload,
-        hash: await hash({ payload, deleted: false }) };
-      assert.equal((await request("PUT", retired)).status, 200);
-      assert.deepEqual(await (await request("POST", retired)).json(), retired);
-      const effects = await request("POST", retired, "effects");
-      assert.equal(effects.status, 200);
-      assert.deepEqual(await effects.json(), { ok: true });
-      assert.equal((await request("POST", { ...retired, hash: "invalid" }, "effects")).status, 400);
-    });
+    for (const module of ["korean", "notes", "movies", "fasting"]) {
+      await t.test(`previously accepted ${module} replicas can finish without broadcasting changes`, async () => {
+        const payload = { data: { entries: [] } };
+        const retired = { ...snapshot, pathname: `${module}/data.json`, payload,
+          hash: await hash({ payload, deleted: false }) };
+        assert.equal((await request("PUT", retired)).status, 200);
+        assert.deepEqual(await (await request("POST", retired)).json(), retired);
+        const effects = await request("POST", retired, "effects");
+        assert.equal(effects.status, 200);
+        assert.deepEqual(await effects.json(), { ok: true });
+        assert.equal((await request("POST", { ...retired, hash: "invalid" }, "effects")).status, 400);
+      });
+    }
   } finally {
     if (sql) await sql.end();
     await pg.stop();

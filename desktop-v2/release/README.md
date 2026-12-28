@@ -1,6 +1,6 @@
 # Life-ийн Windows хувилбарууд
 
-**Release Life for Windows (WPF)** workflow нь `master` салбарын `desktop-v2/`, `web/src/modules/fasting/data/` эсвэл workflow-ийн файлд өөрчлөлт ороход ажиллана. Гараар эхлүүлэхдээ `patch`, `minor`, `major` өсөлтөөс сонгох эсвэл `version_name` талбарт хувилбарын дугаараа зааж болно. Автомат өсөлтийг R2 дээрх гарын үсэгтэй манифестын хувилбараас тооцно.
+**Release Life for Windows (WPF)** workflow нь `master` салбарын `desktop-v2/` эсвэл workflow-ийн файлд өөрчлөлт ороход ажиллана. Гараар эхлүүлэхдээ `patch`, `minor`, `major` өсөлтөөс сонгох эсвэл `version_name` талбарт хувилбарын дугаараа зааж болно. Автомат өсөлтийг R2 дээрх гарын үсэгтэй манифестын хувилбараас тооцно.
 
 Шинэ хувилбар бэлтгэхийн өмнө workflow нь `LIFE_SECURITY_ISSUER` дээр Windows төхөөрөмжийн түлхүүрээр сесс сэргээх боломжтой эсэхийг шалгана. Шалгалт амжилтгүй бол GitHub Actions анхааруулга харуулж, түгээлтийг үргэлжлүүлнэ. Энэ тохиолдолд [issuer-ийн байршуулалтыг шалгана](../../docs/security-v2-cutover.md#native-device-continuity).
 

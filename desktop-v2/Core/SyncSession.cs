@@ -1,13 +1,11 @@
-using System.Diagnostics;
-
 namespace Life.Core;
 
 public enum SyncState { Loading, Ready, Stale, Unauthorized, Failed }
-public enum AlertKind { Expense, Heater, Fasting, Document, Electricity }
+public enum AlertKind { Expense, Heater, Document, Electricity }
 public sealed record Alert(AlertKind Kind, string Title, string Body);
 public sealed record CachedWorkspace(Guid Scope, DateTimeOffset LastSync, Snapshot Snapshot);
 public sealed record BackgroundCache(Guid Scope, HeaterSchedule? Heater, string[]? ExpenseIds,
-    DateTimeOffset? ExpenseBaseline, string[]? FastingReminderIds, DateOnly? LastElectricityReminder = null);
+    DateTimeOffset? ExpenseBaseline, DateOnly? LastElectricityReminder = null);
 
 public sealed class IdHistory
 {
@@ -43,7 +41,7 @@ public sealed class SyncSession : IDisposable
     {
         "spend/data.json", "spend/logs.json", "spend/salary-logs.json", "spend/steam-wishlist.json",
         "gaming/data.json",
-        "state/planner.json", "subscriptions/data.json", "status/data.json", "fasting/data.json", "electricity/data.json",
+        "state/planner.json", "subscriptions/data.json", "status/data.json", "electricity/data.json",
     };
 
     private static readonly Dictionary<string, string> DocumentLabels = new(StringComparer.Ordinal)
@@ -51,8 +49,6 @@ public sealed class SyncSession : IDisposable
         ["status/data.json"] = "Халаагуурын хуваарь",
         ["state/planner.json"] = "Хадгаламж",
         ["subscriptions/data.json"] = "Төлбөр",
-        ["movies/data.json"] = "Кино",
-        ["notes/data.json"] = "Тэмдэглэл",
     };
 
     private readonly LifeConnection connection;
@@ -62,7 +58,6 @@ public sealed class SyncSession : IDisposable
     private readonly Action<BackgroundCache> saveCache;
     private readonly IdHistory operations = new(1000);
     private readonly IdHistory expenses;
-    private readonly FastingTracker fasting;
     private readonly Dictionary<string, Expense> provisional = new(StringComparer.Ordinal);
     private readonly HashSet<string> changeLabels = new(StringComparer.Ordinal);
     private readonly CancellationTokenSource lifetime = new();
@@ -71,10 +66,6 @@ public sealed class SyncSession : IDisposable
     private DateTimeOffset? expenseBaseline;
     private DateOnly? lastElectricityReminder;
     private HeaterStatus? previousHeater;
-    private DateTimeOffset fastingServerTime;
-    private long fastingAnchor;
-    private FastingSnapshot? usableFasting;
-    private bool fastingReconciled;
     private bool pending;
     private bool refreshing;
     private bool disposed;
@@ -89,7 +80,6 @@ public sealed class SyncSession : IDisposable
     public string? Error { get; private set; }
     public string? CacheError { get; private set; }
     public DateTimeOffset? LastSync { get; private set; }
-    public DateTimeOffset FastingNow => fastingServerTime + Stopwatch.GetElapsedTime(fastingAnchor);
     public bool IsRefreshing => refreshing;
     public bool IsFromDisk { get; private set; }
     public IEnumerable<Expense> Expenses =>
@@ -118,7 +108,6 @@ public sealed class SyncSession : IDisposable
         expenses = new(10000, cache?.ExpenseIds);
         expenseBaseline = cache?.ExpenseBaseline;
         lastElectricityReminder = cache?.LastElectricityReminder;
-        fasting = new(cache?.FastingReminderIds ?? []);
     }
 
     public void Start(Snapshot? validated = null, CachedWorkspace? cached = null)
@@ -147,12 +136,7 @@ public sealed class SyncSession : IDisposable
             _ = DrainAsync(debounce);
     }
 
-    public void PrepareForResume()
-    {
-        fastingReconciled = false;
-    }
-
-    public void Tick(DateTimeOffset now, bool resumed = false, bool fastingEnabled = true)
+    public void Tick(DateTimeOffset now, bool resumed = false)
     {
         var status = Heater?.At(now);
         if (previousHeater is { Active: true } previous && status is { Active: true } current && previous.On != current.On)
@@ -160,14 +144,6 @@ public sealed class SyncSession : IDisposable
                 "Хадгалсан хуваарийн дагуу төлөв өөрчлөгдлөө."));
         previousHeater = status;
 
-        if (fastingEnabled && fastingReconciled && usableFasting is { } data)
-        {
-            var alert = fasting.Tick(data, FastingNow, TimeOnly.FromDateTime(now.LocalDateTime), out var changed);
-            if (changed)
-                PersistCache();
-            if (alert is not null)
-                Notify?.Invoke(alert);
-        }
         if (State is SyncState.Ready or SyncState.Stale && Current?.Electricity is { StartedOn: { } started, LatestReading: { } latest })
         {
             var local = TimeZoneInfo.ConvertTime(now, Ulaanbaatar);
@@ -219,14 +195,12 @@ public sealed class SyncSession : IDisposable
                     {
                         Current = null;
                         Heater = null;
-                        usableFasting = null;
                         provisional.Clear();
                         EnsureSocket(null);
                     }
                     State = error is LifeApiException { Unauthorized: true } ? SyncState.Unauthorized
                         : Current is not null || Heater is not null ? SyncState.Stale : SyncState.Failed;
                     Error = error is LifeApiException ? error.Message : "Life серверт холбогдож чадсангүй.";
-                    fastingReconciled = false;
                     Changed?.Invoke();
                 }
             }
@@ -261,11 +235,6 @@ public sealed class SyncSession : IDisposable
             SteamWishlist = snapshot.SteamWishlist ?? Current?.SteamWishlist,
             Electricity = snapshot.Electricity ?? Current?.Electricity,
         };
-        usableFasting = snapshot.Fasting;
-        fastingServerTime = snapshot.Fasting?.ServerTime is { } serverTime && serverTime != default ? serverTime : snapshot.GeneratedAt;
-        fastingAnchor = Stopwatch.GetTimestamp();
-        fasting.Reconcile(usableFasting, fastingServerTime);
-        fastingReconciled = true;
         IsFromDisk = false;
         State = SyncState.Ready;
         Error = null;
@@ -323,7 +292,6 @@ public sealed class SyncSession : IDisposable
             }
             else if (state == RealtimeState.Reconnecting)
             {
-                fastingReconciled = false;
                 if (wasSubscribed)
                     RealtimeInterrupted?.Invoke();
             }
@@ -335,8 +303,6 @@ public sealed class SyncSession : IDisposable
             DocumentChanged?.Invoke(change.Pathname);
             if (DocumentLabels.TryGetValue(change.Pathname, out var label))
                 changeLabels.Add(label);
-            if (change.Pathname == "fasting/data.json")
-                fastingReconciled = false;
             if (SnapshotPaths.Contains(change.Pathname))
                 Refresh(debounce: true);
             else if (changeLabels.Count > 0)
@@ -389,7 +355,7 @@ public sealed class SyncSession : IDisposable
     {
         try
         {
-            saveCache(new(connection.Scope, Heater, expenses.Values, expenseBaseline, fasting.Delivered, lastElectricityReminder));
+            saveCache(new(connection.Scope, Heater, expenses.Values, expenseBaseline, lastElectricityReminder));
             CacheError = null;
         }
         catch (IOException) { CacheError = "Өгөгдлийг түр хадгалж чадсангүй."; }

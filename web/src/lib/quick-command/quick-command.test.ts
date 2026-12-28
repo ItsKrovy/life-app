@@ -131,7 +131,7 @@ test("registry recognizes numeric codes, aliases, optional separators and whole 
   assert.equal(parseCommand("00 -12500 food")?.args, "-12500 food");
   assert.equal(parseCommand("enable \t EXPENSE")?.definition.code, "11");
   assert.equal(parseCommand("disable expense")?.args, "");
-  assert.equal(parseCommand("fast start 16")?.definition.code, "05");
+  assert.equal(parseCommand("fast start 16"), null);
   assert.equal(parseCommand("08 Starlink")?.args, "Starlink");
   assert.equal(parseCommand("BILL Starlink")?.definition.code, "08");
   assert.equal(parseCommand("expenses 12500 food"), null);
@@ -317,7 +317,8 @@ test("bill uses the saved submission-day exchange rate for an hourly refill", as
   const paid = subscriptionsFromPayload(heads.get(billsPath)!.payload);
   assert.equal(paid.payments[0].conversion?.originalAmount, 25);
   assert.equal(paid.payments[0].amount, expense.amount);
-  assert.equal(hourlyForecasts(paid).length, 0);
+  assert.equal(hourlyForecasts(paid).length, 1);
+  assert.deepEqual(paid.payments[0].hourlyExpense?.refill, { amount: "25", currency: "USD" });
   assert.equal(spendDataFromDocument(heads.get(SPEND_BLOB_PATH)!.payload).expenses[0].kind, "reserved");
 });
 
@@ -420,14 +421,14 @@ test("meter uses the existing series covering the local date after a replacement
   assert.deepEqual(meter.series.map(series => series.readings.map(reading => reading.kwh)), [[90, 99], [10, 11]]);
 });
 
-test("retired grade commands are absent from the catalog and cannot write grades", async t => {
+test("retired commands are absent from the catalog and cannot write their documents", async t => {
   const { commits } = setupCoordinator(t);
   const catalog = await (await get()).json() as QuickCommandCatalog;
-  assert.equal(catalog.commands.some(command => command.code === "10"), false);
-  for (const command of ["10 85", "grade 17/20"]) {
+  assert.equal(catalog.commands.some(command => ["05", "06", "07", "09", "10"].includes(command.code)), false);
+  for (const command of ["05 start", "fast end", "07 test", "note test", "movie test", "10 85", "grade 17/20"]) {
     await reply(await send(operation(command)), 400);
   }
-  assert.equal(commits.some(commit => commit.pathname === "korean/data.json"), false);
+  assert.equal(commits.some(commit => /^(korean|notes|movies|fasting)\//.test(commit.pathname)), false);
 });
 
 test("desired tracking state is replayable after later transitions and Inbox actions are tied to the pause", async t => {

@@ -71,6 +71,7 @@
                         <TextBlock x:Name="Observed" VerticalAlignment="Center" Margin="0,4,12,4"/>
                         <Button Content="Одоогийн цагаар шинэчлэх" Click="RefreshObservation" Padding="10,4"/>
                     </WrapPanel>
+                    <TextBlock x:Name="Projection" TextWrapping="Wrap" Visibility="Collapsed" Margin="0,4,0,0"/>
                     <TextBlock Text="Хадгалахад дараагийн төлбөрийн хугацааг дахин тооцно." Margin="0,8,0,0"
                                TextWrapping="Wrap" Opacity="0.76"/>
                 </StackPanel>

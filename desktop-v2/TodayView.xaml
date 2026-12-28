@@ -234,7 +234,6 @@
                         <StackPanel>
                             <TextBlock Text="Халаагуур" Style="{StaticResource WorkspaceSection}"/>
                             <TextBlock Text="{Binding Heater}" TextWrapping="Wrap" Margin="0,4,0,0"/>
-                            <TextBlock Text="{Binding Fasting}" Style="{StaticResource WorkspaceMetadata}" Margin="0,4,0,0"/>
                             <Button Content="Хуваарь" Style="{StaticResource WorkspaceButton}" HorizontalAlignment="Left" Margin="0,8,0,0"
                                     Command="{x:Static local:WorkspaceCommands.Navigate}" CommandParameter="{x:Static core:WorkspacePage.Heater}"/>
                         </StackPanel>

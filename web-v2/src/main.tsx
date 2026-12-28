@@ -69,10 +69,7 @@ function Sidebar({ toggle, collapsed }: { toggle?: () => void; collapsed?: boole
         <NavLink page="bills" />
         <NavLink page="loans" />
         <NavLink page="report" />
-        <h2>Хувийн</h2>
-        <NavLink page="notes" />
-        <NavLink page="fasting" />
-        <NavLink page="movies" />
+        <h2>Бусад</h2>
         <NavLink page="tools" />
       </nav>
       <div className="sidebar-bottom">

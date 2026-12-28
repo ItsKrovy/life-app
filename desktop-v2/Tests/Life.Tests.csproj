@@ -21,6 +21,5 @@
     <Compile Include="../Windows/SignedReleaseSource.cs" Link="SignedReleaseSource.cs" />
     <PackageReference Include="Velopack" Version="1.2.161" />
     <ProjectReference Include="../Core/Life.Core.csproj" />
-    <None Include="../../web/src/modules/fasting/data/fixtures.json" Link="fasting-fixtures.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

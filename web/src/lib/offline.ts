@@ -152,7 +152,10 @@ function monitorV2Session() {
     clearTimeout(timer);
     if (!isHub() || document.visibilityState !== "visible") return;
     const current = await readAuthStatus();
-    if (!current.hasV2Session && !current.requiresV2) return;
+    if (!current.hasV2Session && !current.requiresV2) {
+      if (current.enabled && !current.authenticated) lock();
+      return;
+    }
     if (!navigator.onLine) { lock(); return; }
     const response = await fetch(root + "me", { cache: "no-store" });
     if (response.status === 401) {
@@ -178,6 +181,9 @@ function monitorV2Session() {
     const cached = readCachedAuthStatus();
     if (isHub() && (cached?.hasV2Session || cached?.requiresV2)) lock();
   }); };
+  window.addEventListener("storage", event => {
+    if (isHub() && event.key === AUTH_CACHE_KEY && event.newValue === null) lock();
+  });
   window.addEventListener("online", run);
   window.addEventListener("offline", run);
   document.addEventListener("visibilitychange", run);

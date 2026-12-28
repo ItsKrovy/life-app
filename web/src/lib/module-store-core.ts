@@ -7,11 +7,11 @@ import type { Version } from "./storage-protocol";
  * cache. Agents should call this instead of inventing a new persistence layer.
  *
  *   const store = createModuleStore({
- *     id: "fasting",
- *     blobPath: "fasting/data.json",
- *     localKey: "life:fasting-v1",
- *     defaultValue: createDefaultFasting,
- *     normalize: normalizeFasting,
+ *     id: "gaming",
+ *     blobPath: "gaming/data.json",
+ *     localKey: "life:gaming-v1",
+ *     defaultValue: emptyPlanner,
+ *     normalize: normalizePlanner,
  *   })
  */
 

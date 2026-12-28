@@ -4,8 +4,8 @@ import { AI_DATA_PATH } from "@/modules/ai/lib/types";
 import { syntheticEnvironment } from "./synthetic-environment.server";
 
 const initializeOnFirstRead = new Set([
-  "status/data.json", "movies/data.json", "finance/data.json", "notes/data.json",
-  "fasting/data.json", "gaming/data.json", AI_DATA_PATH, SPEND_STEAM_WISHLIST_PATH, ELECTRICITY_DATA_PATH,
+  "status/data.json", "finance/data.json",
+  "gaming/data.json", AI_DATA_PATH, SPEND_STEAM_WISHLIST_PATH, ELECTRICITY_DATA_PATH,
   LIFE_INBOX_DATA_PATH, QUICK_COMMAND_DATA_PATH,
 ]);
 

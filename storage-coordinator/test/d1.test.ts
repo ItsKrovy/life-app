@@ -19,7 +19,7 @@ it("uses the migration and verifies exact immutable D1 revisions, including dele
   await migrate();
   expect((await providers.status()).d1).toEqual({ configured: true, connected: true });
   const first: Snapshot = {
-    pathname: "notes/data.json", generation: crypto.randomUUID(), revision: 1, operationId: crypto.randomUUID(),
+    pathname: "gaming/data.json", generation: crypto.randomUUID(), revision: 1, operationId: crypto.randomUUID(),
     payload: { data: "current" }, deleted: false, updatedAt: new Date(0).toISOString(),
     hash: await hash({ payload: { data: "current" }, deleted: false }),
   };
@@ -58,7 +58,7 @@ it("bounds an unresponsive binding and exposes a safe reason", async () => {
 
 it("authenticates backfill and copies only the accepted head without changing receipts or publishing", async () => {
   await migrate();
-  const pathname = "notes/data.json";
+  const pathname = "gaming/data.json";
   const stub = env.DOCUMENTS.getByName(pathname);
   const write = Providers.prototype.write;
   vi.spyOn(Providers.prototype, "write").mockImplementation(function (this: Providers, provider, snapshot, options) {

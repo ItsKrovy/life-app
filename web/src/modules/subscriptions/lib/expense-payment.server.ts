@@ -190,9 +190,9 @@ export async function finishExpenseBillPayment(snapshot: Snapshot) {
     try {
       await commitCoordinated({ pathname: billsPath, operationId, expected: intent.expectedBills,
         deleted: false, updatedAt, source: "ui", payload: { ...envelope, updatedAt, data: { ...data, updatedAt,
-          bills: (data.bills ?? current.bills).map(row => row?.id === bill.id && !intent.hourlyExpense
-            ? { ...row, nextDue: updatedBill.nextDue, serviceWindow: updatedBill.serviceWindow, coverFromLeftoverDue: undefined }
-            : row),
+          bills: (data.bills ?? current.bills).map(row => row?.id !== bill.id ? row : intent.hourlyExpense
+            ? { ...row, nextDue: updatedBill.nextDue, anchorDay: updatedBill.anchorDay }
+            : { ...row, nextDue: updatedBill.nextDue, serviceWindow: updatedBill.serviceWindow, coverFromLeftoverDue: undefined }),
           payments: [...(data.payments ?? current.payments), { ...payment, id: intent.operationId }],
         } },
       });

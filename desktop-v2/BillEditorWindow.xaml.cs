@@ -59,6 +59,14 @@ public partial class BillEditorWindow : Window
             Balance.Text = credit.Balance;
             ShowObservation(credit.ObservedAt);
             Balance.TextChanged += RefreshObservation;
+            if (bill?.ProjectedCredit is { } projected)
+            {
+                var time = TimeZoneInfo.ConvertTimeBySystemTimeZoneId(projected.ObservedAt, LifeConnection.TimeZone);
+                Projection.Text = FormattableString.Invariant($"Нөхөлт тооцсон үлдэгдэл · {projected.Balance} {currency} · {time:yyyy'/'M'/'d HH:mm} (Улаанбаатар)");
+                Projection.Visibility = Visibility.Visible;
+                Rate.TextChanged += (_, _) => Projection.Visibility = Visibility.Collapsed;
+                Currency.SelectionChanged += (_, _) => Projection.Visibility = Visibility.Collapsed;
+            }
         }
     }
 
@@ -67,6 +75,7 @@ public partial class BillEditorWindow : Window
 
     private void ShowObservation(string instant)
     {
+        Projection.Visibility = Visibility.Collapsed;
         observedAt = instant;
         if (DateTimeOffset.TryParse(instant, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
         {

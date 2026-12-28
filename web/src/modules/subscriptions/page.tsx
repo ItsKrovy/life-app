@@ -40,13 +40,12 @@ import { billCategoryLabels, billFrequencyLabels, type Bill, type Category } fro
 import { electricityStatus } from "./lib/electricity";
 import { applyBillEdit } from "./lib/edit";
 import { billDiscountPercent, billOriginalAmount } from "./lib/discount";
-import { formatRefillTime, hourlyRefill } from "./lib/hourly";
+import { formatRefillTime, hourlyProjection, hourlyRefill, refreshHourlyDue } from "./lib/hourly";
 import {
   billAmount,
   daysUntil,
   estimateLabel,
   monthlyCost,
-  needsHourlyBalance,
   occurrenceId,
   recordPayment,
   todayKey,
@@ -276,8 +275,9 @@ export function SubscriptionsPage() {
               bills.map((bill) => {
                 const days = daysUntil(bill.nextDue, today);
                 const hourly = bill.frequency === "hourly";
-                const needsBalance = needsHourlyBalance(bill, data.payments);
-                const forecast = hourly && bill.hourlyCredit && !needsBalance ? hourlyRefill(bill.hourlyCredit) : null;
+                const credit = hourlyProjection(bill, data.payments);
+                const needsBalance = hourly && !credit;
+                const forecast = credit && hourlyRefill(credit);
                 const late = !hourly && !bill.paused && days < 0;
                 const discountPercent = billDiscountPercent(bill);
                 const period = servicePeriod(bill);
@@ -501,7 +501,7 @@ export function SubscriptionsPage() {
             <BillEditor
               key={editor.id}
               bill={editor}
-              needsBalance={needsHourlyBalance(editor, data.payments)}
+              payments={data.payments}
               isNew={!data.bills.some((b) => b.id === editor.id)}
               otherElectricityCodes={data.bills.filter(b => b.id !== editor.id).flatMap(b => b.electricityAccountCode ? [b.electricityAccountCode] : [])}
               onSave={(bill) => {
@@ -509,7 +509,7 @@ export function SubscriptionsPage() {
                   ...prev,
                   updatedAt: new Date().toISOString(),
                   bills: prev.bills.some((b) => b.id === bill.id)
-                    ? prev.bills.map((b) => (b.id === bill.id ? applyBillEdit(editor, bill, b) : b))
+                    ? prev.bills.map((b) => (b.id === bill.id ? refreshHourlyDue(applyBillEdit(editor, bill, b), prev.payments) : b))
                     : [...prev.bills, bill],
                 }));
                 setEditor(null);
@@ -536,7 +536,7 @@ export function SubscriptionsPage() {
           <DialogTitle>Төлбөр тооцоо</DialogTitle>
           <DialogDescription>
             {payment?.name} · {payment?.frequency === "hourly"
-              ? "Дансаа цэнэглэсэн гүйлгээгээ сонгоно уу. Үйлчилгээний үлдэгдлийг тусад нь шинэчилнэ."
+              ? "Цэнэглэсэн гүйлгээгээ сонгоно уу. Тохируулсан нөхөх дүнгээр дараагийн хугацааг тооцно."
               : `төлөх огноо ${payment?.nextDue}.`}{" "}
             {payment?.essential
               ? "Төлбөрийн дүнг Нөөцөлсөн сангаас татна. Энэ дүнг өдрийн зарлагын хязгаарт тооцохгүй."

@@ -1,7 +1,6 @@
 import type { Conversion } from "@/lib/fx/types";
-import { calendarDateInTimeZone, DEFAULT_TIME_ZONE } from "@/lib/timezone";
 import { billConversion, billOriginalAmount } from "./discount";
-import { hourlyOccurrenceId, hourlyRefill } from "./hourly";
+import { hourlyOccurrenceId, hourlyProjection, hourlyRefill, refreshHourlyDue } from "./hourly";
 import { advanceServiceWindow, servicePeriod } from "./period";
 import type { Bill, Payment, ServiceWindow, SubscriptionsData } from "./types";
 export function todayKey(date = new Date()): string {
@@ -48,20 +47,13 @@ export function paymentSchedules(data: SubscriptionsData): Bill[] {
   return [...unpaidSchedules(data), ...hourly].sort(compareDue);
 }
 
-export function needsHourlyBalance(bill: Bill, payments: Payment[]) {
-  if (bill.frequency !== "hourly" || !bill.hourlyCredit) return false;
-  const observed = new Date(bill.hourlyCredit.observedAt);
-  const day = calendarDateInTimeZone(DEFAULT_TIME_ZONE, observed);
-  // A backdated expense can be entered after a fresh balance has already been observed.
-  return payments.some(p => p.billId === bill.id && p.hourlyExpense &&
-    (p.paidOn > day || (p.paidOn === day && Date.parse(p.hourlyExpense.occurredAt) > observed.getTime())));
-}
-
 export function hourlyForecasts(data: SubscriptionsData) {
   return data.bills.flatMap((bill) => {
-    if (bill.paused || bill.frequency !== "hourly" || !bill.hourlyCredit || needsHourlyBalance(bill, data.payments)) return [];
-    const forecast = hourlyRefill(bill.hourlyCredit);
-    return forecast ? [{ bill: { ...bill, nextDue: forecast.nextDue }, dueAt: forecast.dueAt }] : [];
+    if (bill.paused || bill.frequency !== "hourly") return [];
+    const hourlyCredit = hourlyProjection(bill, data.payments);
+    const forecast = hourlyCredit && hourlyRefill(hourlyCredit);
+    return forecast && hourlyCredit
+      ? [{ bill: { ...bill, hourlyCredit, nextDue: forecast.nextDue }, dueAt: forecast.dueAt }] : [];
   });
 }
 
@@ -132,14 +124,19 @@ export function recordPayment(
   if (bill.frequency === "hourly") {
     if (!bill.hourlyCredit || !hourlyExpense?.id || !Number.isFinite(Date.parse(hourlyExpense.occurredAt)) ||
         amount <= 0 || data.payments.some(p => p.hourlyExpense?.id === hourlyExpense.id)) return data;
-    return {
-      ...data, updatedAt: new Date().toISOString(),
-      payments: [...data.payments, {
-        id: crypto.randomUUID(), billId, name: bill.name, amount, paidOn, hourlyExpense,
-        occurrenceId: hourlyOccurrenceId(billId, hourlyExpense.id),
-        dueDate: expectedDue, nextDue: expectedDue, conversion,
-      }],
+    // The debit is cash paid in MNT. Credit the configured refill in service
+    // currency, frozen at payment time so later price edits cannot rewrite it.
+    const payment: Payment = {
+      id: crypto.randomUUID(), billId, name: bill.name, amount, paidOn,
+      hourlyExpense: { ...hourlyExpense, refill: { amount: String(bill.amount), currency: bill.currency ?? "MNT" } },
+      occurrenceId: hourlyOccurrenceId(billId, hourlyExpense.id),
+      dueDate: expectedDue, nextDue: expectedDue, conversion,
     };
+    const payments = [...data.payments, payment];
+    const updated = refreshHourlyDue(bill, payments);
+    payment.nextDue = updated.nextDue;
+    return { ...data, updatedAt: new Date().toISOString(), payments,
+      bills: data.bills.map(row => row === bill ? updated : row) };
   }
   if (data.payments.some((p) => p.billId === billId && p.dueDate === expectedDue)) return data;
   const nextDue = advanceDue(bill);
@@ -182,7 +179,9 @@ export function undoPayment(
   const payment = data.payments.find((p) => p.id === paymentId);
   if (!payment) return data;
   if (payment.hourlyExpense) {
-    return { ...data, updatedAt: new Date().toISOString(), payments: data.payments.filter(p => p.id !== paymentId) };
+    const payments = data.payments.filter(p => p.id !== paymentId);
+    return { ...data, updatedAt: new Date().toISOString(), payments,
+      bills: data.bills.map(bill => bill.id === payment.billId ? refreshHourlyDue(bill, payments) : bill) };
   }
   const latest = data.payments
     .filter((p) => p.billId === payment.billId)

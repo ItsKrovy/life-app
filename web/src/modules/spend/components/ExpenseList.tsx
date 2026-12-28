@@ -274,6 +274,11 @@ export function ExpenseList({
                     </button>}
                   </ExpenseActionsMenu>
                 )}
+                {e.bank?.missingAmount != null && e.bank.missingAmount > 0 && (
+                  <small className="expense-missing">
+                    Бүртгэлгүй дүн · {formatMoney(e.bank.missingAmount, currency)}
+                  </small>
+                )}
               </li>
             )
           })}

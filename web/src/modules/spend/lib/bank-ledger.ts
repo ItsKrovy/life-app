@@ -27,6 +27,7 @@ export function normalizeBankTransactions(raw: unknown): BankTransaction[] {
     rows.set(row.id, { id: row.id, direction: row.direction, amount: row.amount,
       balance: row.balance, date: row.date, occurredAt: new Date(row.occurredAt).toISOString(),
       recordedAt: row.recordedAt, sequence: Number.isSafeInteger(row.sequence) && row.sequence >= 0 ? row.sequence : 0,
+      ...(Number.isSafeInteger(row.missingAmount) && row.missingAmount > 0 ? { missingAmount: row.missingAmount } : {}),
       ...(row.viaBalanceRefresh === true ? { viaBalanceRefresh: true } : {}),
       note: typeof row.note === 'string' ? row.note : '' })
   }

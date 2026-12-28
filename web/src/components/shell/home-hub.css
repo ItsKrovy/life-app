@@ -42,19 +42,12 @@
   & .flows a { font-size: 12px; }
   & .flows b { letter-spacing: -.015em; }
   & .home-bills { min-width: 0; display: grid; grid-template-columns: minmax(0,1fr); }
-  & .task { display: flex; gap: 12px; align-items: center; padding-block: 16px; overflow-wrap: anywhere; }
-  & .task + .task { border-top: 1px solid var(--line); }
-  & .task:hover { color: var(--blue); }
-  & .task-box { flex: none; display: grid; place-items: center; width: 19px; height: 19px; border: 1.5px solid var(--input); border-radius: 6px; }
-  & .done .task-box { background: var(--primary); border-color: var(--primary); color: white; }
-  & .done span + span { color: var(--muted-foreground); text-decoration: line-through; }
-  & .home-notes { padding: 8px 0 12px; }
   & .list-row > b { max-width: 46%; white-space: normal; overflow-wrap: anywhere; text-align: right; }
   & .budget-base { gap: 12px; }
   & .budget-base b { min-width: 0; text-align: right; overflow-wrap: anywhere; }
   & .donut small { color: var(--muted-foreground); }
 }
-.home-extras { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: var(--gap); }
+.home-extras { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: var(--gap); }
 .home-extras > section { min-width: 0; padding: 23px var(--pad); font-size: 14px; overflow-wrap: anywhere; }
 .home-extras > section > a { display: flex; align-items: center; justify-content: space-between; font-size: 18px; font-weight: 750; margin-bottom: 18px; }
 .home-extras > section > a svg, .home-extras > section > a:hover { color: var(--accent-foreground); }
@@ -68,11 +61,9 @@
 }
 @media (min-width: 721px) {
   .life-overview .home-bills { grid-column: 2; grid-row: 2; }
-  .life-overview .personal-overview { grid-column: 2; grid-row: 3; }
-  .life-overview .recent { grid-column: 1; grid-row: 3; }
+  .life-overview .recent { grid-column: 1 / -1; grid-row: 3; }
   .life-overview.dashboard:has(> .data-loading) {
     & .home-bills { grid-row: 1; }
-    & .personal-overview { grid-row: 2; }
     & > .data-loading { grid-row: 1/3; }
   }
 }
@@ -102,7 +93,7 @@
   .life-overview .legend { gap: 12px; }
   .life-overview .legend b { font-size: 16px; }
   .life-overview .trend { min-height: 306px; padding: 18px; }
-  .life-overview .soon, .life-overview .tasks, .life-overview .recent { padding-top: 17px; }
+  .life-overview .soon, .life-overview .recent { padding-top: 17px; }
   .life-overview .chart-total strong { font-size: 24px; }
   .life-overview .chart-total { margin: 12px 0; }
   .life-overview .range { font-size: 12px; }

@@ -59,7 +59,6 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
     private string connectionMessage = "";
     private string preferencesMessage = "";
     private string heater = "Хуваарь байхгүй";
-    private string fasting = "";
     private string shortcutText = "";
     private string server = LifeConnection.DefaultServer;
     private DateTimeOffset? nextSteamPriceChange;
@@ -111,7 +110,7 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
         Server.Trim() != savedServer ||
         PcName.Trim() != savedPcName || StartWithWindows != savedStartup ||
         ExpenseAlerts != preferences.ExpenseAlerts || HeaterAlerts != preferences.HeaterAlerts ||
-        FastingAlerts != preferences.FastingAlerts || DocumentAlerts != preferences.DocumentAlerts ||
+        DocumentAlerts != preferences.DocumentAlerts ||
         ShortcutText.Trim() != (preferences.Shortcut ?? "");
 
     public string Server { get => server; set => Set(ref server, value); }
@@ -119,7 +118,6 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
     public string ConnectionMessage { get => connectionMessage; private set => Set(ref connectionMessage, value); }
     public string PreferencesMessage { get => preferencesMessage; private set => Set(ref preferencesMessage, value); }
     public string Heater { get => heater; private set => Set(ref heater, value); }
-    public string Fasting { get => fasting; private set => Set(ref fasting, value); }
     public bool Connecting
     {
         get => connecting;
@@ -135,7 +133,6 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
     public bool IsConnected => connection is not null;
     public bool ExpenseAlerts { get; set; } = true;
     public bool HeaterAlerts { get; set; } = true;
-    public bool FastingAlerts { get; set; } = true;
     public bool DocumentAlerts { get; set; } = true;
     public bool StartWithWindows { get; set; }
 
@@ -377,7 +374,6 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
         catch (Exception error) when (IsStorageError(error)) { PreferencesMessage = "Windows-ийн хадгалсан тохиргоог уншиж чадсангүй."; }
         ExpenseAlerts = preferences.ExpenseAlerts;
         HeaterAlerts = preferences.HeaterAlerts;
-        FastingAlerts = preferences.FastingAlerts;
         DocumentAlerts = preferences.DocumentAlerts;
         ShortcutText = preferences.Shortcut ?? "";
         OnChanged(nameof(Appearance));
@@ -388,7 +384,7 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
                 shortcut.Register(hotkey);
         }
         catch (Exception error) when (IsStorageError(error)) { PreferencesMessage = error.Message; }
-        foreach (var property in new[] { nameof(ExpenseAlerts), nameof(HeaterAlerts), nameof(FastingAlerts),
+        foreach (var property in new[] { nameof(ExpenseAlerts), nameof(HeaterAlerts),
                      nameof(DocumentAlerts), nameof(StartWithWindows) })
             OnChanged(property);
 
@@ -579,7 +575,6 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
             {
                 AlertKind.Expense => preferences.ExpenseAlerts,
                 AlertKind.Heater => preferences.HeaterAlerts,
-                AlertKind.Fasting => preferences.FastingAlerts,
                 AlertKind.Electricity => true,
                 _ => preferences.DocumentAlerts,
             };
@@ -679,7 +674,6 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
 
     public void PrepareForResume()
     {
-        session?.PrepareForResume();
         remote?.Suspend();
     }
 
@@ -711,7 +705,7 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
         }
         var now = DateTimeOffset.UtcNow;
         remote?.Tick(resumed);
-        session?.Tick(now, resumed, preferences.FastingAlerts);
+        session?.Tick(now, resumed);
         RefreshClock(now);
         RefreshLoanCalendar(now);
         if (nextSteamPriceChange is { } expires && expires <= now)
@@ -732,9 +726,6 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
             Heater = label;
             StatusChanged?.Invoke();
         }
-        var active = session?.Current?.Fasting?.Active;
-        var elapsed = active is null || session is null ? (TimeSpan?)null : TimeSpan.FromSeconds(active.ElapsedSeconds(session.FastingNow));
-        Fasting = elapsed is { } duration ? $"Мацаг барьсан хугацаа · {duration.Days} өдөр {duration.Hours} цаг {duration.Minutes} минут" : "";
     }
 
     private void UpdateSnapshot()
@@ -794,7 +785,8 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
                         : billName is not null ? $"Төлбөр · {billName}" : transaction.BillId is null ? "" : "Төлбөртэй холбосон";
                 var linkable = transaction is { BillLinkable: true, BankOnly: false, BillId: null, Date: not null } && !isCredit;
                 var receipt = transaction.Bank is { } bank ? new ReceiptDetail(Money(bank.Amount), Money(bank.Balance),
-                    bank.OccurredAt is { } time ? TimeZoneDate(time) : date, bank.Note ?? "") : null;
+                    bank.OccurredAt is { } time ? TimeZoneDate(time) : date, bank.Note ?? "",
+                    bank.MissingAmount is > 0 ? Money(bank.MissingAmount) : null) : null;
                 row.Apply(expense, categories, date, $"{direction}{Money(Math.Abs(transaction.Amount))}", bankDetail,
                     linkable ? transaction : null, linkedBill, receipt,
                     transaction.LoanLinkable || transaction.SavingsLinkable ? transaction : null);
@@ -924,11 +916,10 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
             Server = address;
             ExpenseAlerts = prior.ExpenseAlerts ?? ExpenseAlerts;
             HeaterAlerts = prior.HeaterAlerts ?? HeaterAlerts;
-            FastingAlerts = prior.FastingAlerts ?? FastingAlerts;
             DocumentAlerts = prior.ChangeAlerts ?? DocumentAlerts;
             StartWithWindows = prior.StartWithWindows;
             ShortcutText = imported.Shortcut ?? "";
-            foreach (var item in new[] { nameof(ExpenseAlerts), nameof(HeaterAlerts), nameof(FastingAlerts),
+            foreach (var item in new[] { nameof(ExpenseAlerts), nameof(HeaterAlerts),
                          nameof(DocumentAlerts), nameof(StartWithWindows) })
                 OnChanged(item);
             ConnectionMessage = "Гар утасны нууц түлхүүрээ оруулаад холболтыг шалгана уу.";
@@ -945,7 +936,7 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
             var next = preferences with
             {
                 ExpenseAlerts = ExpenseAlerts, HeaterAlerts = HeaterAlerts,
-                FastingAlerts = FastingAlerts, DocumentAlerts = DocumentAlerts,
+                DocumentAlerts = DocumentAlerts,
             };
             settings.SavePreferences(next);
             preferences = next;

@@ -2,7 +2,6 @@ import { lazy, Suspense, useState } from 'react'
 import {
   ArrowDownLeftIcon,
   ArrowUpRightIcon,
-  ArrowRightIcon,
   CaretDownIcon,
   EyeIcon,
   EyeSlashIcon,
@@ -11,12 +10,10 @@ import {
   TrendUpIcon,
   CalendarBlankIcon,
   CheckIcon,
-  PlusIcon,
 } from '@phosphor-icons/react'
 import { useDemo } from './context'
 import { balance, dateAt, money, spending, total, upcoming } from './model'
 import { BillRow, EntryRow, PanelTitle } from './Rows'
-import { Notes, FastingLink } from './Personal'
 
 const Trend = lazy(() => import('./Trend'))
 
@@ -186,7 +183,7 @@ function Bills() {
 }
 
 export function Overview() {
-  const { data, open } = useDemo()
+  const { data } = useDemo()
   return (
     <div className="dashboard">
       <Balance />
@@ -201,25 +198,6 @@ export function Overview() {
           ))}
         </div>
       </section>
-      <div className="personal-overview">
-        <section className="panel tasks">
-          <div className="panel-head">
-            <h2>Хийх зүйлс</h2>
-            <button
-              className="icon edit"
-              aria-label="Тэмдэглэл нэмэх"
-              onClick={() => open({ kind: 'note', movie: false })}
-            >
-              <PlusIcon size={19} />
-            </button>
-          </div>
-          <Notes compact />
-          <a href="#notes" className="more">
-            Бүх тэмдэглэл <ArrowRightIcon />
-          </a>
-        </section>
-        <FastingLink />
-      </div>
     </div>
   )
 }

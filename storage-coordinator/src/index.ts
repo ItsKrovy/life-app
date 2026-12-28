@@ -1,4 +1,3 @@
-import { emptyFasting, validateFasting, validateFastingTransition } from "../../web/src/modules/fasting/lib/types";
 import { SPEND_BLOB_PATH } from "../../web/src/modules/spend/lib/paths";
 import { stampTrackingState } from "../../web/src/modules/spend/lib/tracking-state";
 import {
@@ -107,16 +106,6 @@ export class DocumentCoordinator extends DurableObject<Env> {
     };
     const existing = check();
     if (existing) return { snapshot: existing, state: "durablyAccepted" as const };
-    if (c.pathname === "fasting/data.json" && c.source !== "bootstrap") {
-      const head = this.state<Snapshot>("head");
-      try {
-        if (c.deleted) { if (head && !head.deleted) throw new Error("Delete individual sessions instead."); }
-        else {
-          const next = validateFasting((c.payload as { data?: unknown })?.data);
-          validateFastingTransition(head?.deleted || !head ? emptyFasting() : validateFasting((head.payload as { data?: unknown }).data), next);
-        }
-      } catch (error) { throw new ProtocolError(400, error instanceof Error ? error.message : "invalid_fasting"); }
-    }
     if (c.pathname === SALARY_LOGS_PATH && c.source !== "bootstrap") {
       const head = this.state<Snapshot>("head");
       try {

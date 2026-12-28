@@ -10,6 +10,12 @@ test("mobile routes require authentication and help reports server capabilities"
   expect((await request.get(commands)).status()).toBe(401);
   expect((await request.get("/api/kotlin?module=life-inbox")).status()).toBe(401);
 
+  for (const module of ["fasting", "movies", "notes"]) {
+    const url = `/api/kotlin?module=${module}`;
+    expect((await request.get(url, { headers })).status()).toBe(404);
+    expect((await request.post(url, { headers, data: {} })).status()).toBe(404);
+  }
+
   const catalog = await request.get(commands, { headers });
   expect(catalog.ok()).toBe(true);
   const reference = await catalog.json();

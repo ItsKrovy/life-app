@@ -55,12 +55,12 @@ internal sealed record BillRow(string Description, string Detail, string Amount,
             yield return new(forecast.Name, FormattableString.Invariant($"Hourly · Дараагийн төлбөрийн хугацаа · {time:HH:mm}"),
                 money(forecast.Amount, forecast.Currency), forecast.NextDue, cycleEnd, active[forecast.Id].FirstOrDefault());
         }
-        // A paid refill has no forecast until a newer service balance is known.
+        // An older server or an unavailable estimate may omit the forecast.
         var forecastIds = (bills?.HourlyForecasts ?? []).OfType<HourlyBillForecast>().Select(item => item.Id).ToHashSet();
         foreach (var item in editable.Where(item => item.Paused || !forecastIds.Contains(item.Id)))
         {
             var fields = item.Fields;
-            yield return new(fields.Name, item.Paused ? "Hourly" : "Hourly · Төлсөн. Үйлчилгээний үлдэгдлээ шинэчилнэ үү.",
+            yield return new(fields.Name, item.Paused ? "Hourly" : "Hourly · Үлдэгдлээ шалгана уу.",
                 money(fields.Amount, fields.Currency),
                 item.Paused ? fields.NextDue.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "—", cycleEnd, item);
         }

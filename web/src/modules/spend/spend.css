@@ -812,6 +812,24 @@ button {
   transition: background 0.15s;
 }
 
+.expense-missing {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.expense-missing::before,
+.expense-missing::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid currentColor;
+  opacity: 0.28;
+}
+
 .expense-item.read-only {
   grid-template-columns: auto minmax(0, 1fr) auto;
 }

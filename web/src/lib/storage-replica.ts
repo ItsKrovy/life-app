@@ -2,6 +2,9 @@ import { getSql } from "./db/client";
 import { DOCUMENT_PATHS, replicaKey, hash, validReplica, type Snapshot } from "./storage-protocol";
 import { secretsMatch } from "./secrets";
 
+// Accept authenticated replication of earlier commits while their outstanding jobs drain.
+const retiredPaths = new Set(["korean/data.json", "notes/data.json", "movies/data.json", "fasting/data.json"]);
+
 // Older writes passed JSON.stringify(snapshot) to a JSONB parameter, so
 // postgres.js encoded the snapshot a second time. Decode only that legacy
 // representation; validReplica still verifies all metadata and the payload hash.
@@ -50,9 +53,8 @@ export async function handleReplicaRequest(request: Request, getReplicaSql = get
     if (input.namespace !== (process.env.REPLICA_NAMESPACE ?? "staging")) {
       return Response.json({ error: "namespace_mismatch" }, { status: 400 });
     }
-    // The coordinator may still have accepted jobs for the retired grades document.
-    const retiredGrades = s?.pathname === "korean/data.json";
-    if (!s || (!DOCUMENT_PATHS.has(s.pathname) && !retiredGrades) ||
+    const retired = s && retiredPaths.has(s.pathname);
+    if (!s || (!DOCUMENT_PATHS.has(s.pathname) && !retired) ||
       typeof s.generation !== "string" || !/^[a-zA-Z0-9_-]{16,100}$/.test(s.generation) ||
       !Number.isSafeInteger(s.revision) || s.revision < 1 || !/^[a-zA-Z0-9_-]{16,100}$/.test(s.operationId) ||
       typeof s.deleted !== "boolean" || !Number.isFinite(Date.parse(s.updatedAt)) ||
@@ -60,7 +62,7 @@ export async function handleReplicaRequest(request: Request, getReplicaSql = get
       return Response.json({ error: "invalid_replica" }, { status: 400 });
     }
     if (input.action === "effects" && request.method === "POST") {
-      if (retiredGrades) return Response.json({ ok: true });
+      if (retired) return Response.json({ ok: true });
       const { deliverStorageEffects } = await import("./storage-effects");
       await deliverStorageEffects(s, input.previous ?? null, input.source);
       return Response.json({ ok: true });

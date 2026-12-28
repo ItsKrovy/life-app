@@ -8,7 +8,6 @@
  *
  * The hub then serves `/<id>` (and `/<id>/…`) with no new route files.
  */
-import { fastingModule } from "@/modules/fasting/module";
 import { subscriptionsModule } from "@/modules/subscriptions/module";
 import { loansModule } from "@/modules/loans/module";
 import { savingsModule } from "@/modules/savings/module";
@@ -18,8 +17,6 @@ import { RESERVED_MODULE_IDS, type LifeModule } from "@/modules/types";
 import { financeModule } from "@/modules/finance/module";
 import { aiModule } from "@/modules/ai/module";
 import { gamingModule } from "@/modules/gaming/module";
-import { moviesModule } from "@/modules/movies/module";
-import { notesModule } from "@/modules/notes/module";
 import { statusModule } from "@/modules/status/module";
 import { electricityModule } from "@/modules/electricity/module";
 import { lifeInboxModule } from "@/modules/life-inbox/module";
@@ -27,13 +24,10 @@ import { lifeInboxModule } from "@/modules/life-inbox/module";
 export const modules: LifeModule[] = [
   financeModule,
   statusModule,
-  moviesModule,
   spendModule,
   savingsModule,
   loansModule,
   subscriptionsModule,
-  notesModule,
-  fastingModule,
   gamingModule,
   aiModule,
   electricityModule,
@@ -45,10 +39,6 @@ const byId = new Map(modules.map((m) => [m.id, m]));
 export function getModule(id: string): LifeModule | undefined {
   if (RESERVED_MODULE_IDS.has(id)) return undefined;
   return byId.get(id);
-}
-
-export function listModules(): LifeModule[] {
-  return [financeModule, statusModule];
 }
 
 export async function hydrateAllModules(): Promise<void> {

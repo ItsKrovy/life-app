@@ -28,7 +28,7 @@ export function ExpensesPage() {
   const allExpenses = useMemo(() => lifetimeExpenses(live), [live])
   const bankTransactions = live.bankTransactions ?? []
   const expenseKeys = new Set(allExpenses.map(row => row.smsKey))
-  const linkedTransactions = bankTransactions.filter(row => row.direction === 'income' || expenseKeys.has(row.id))
+  const linkedTransactions = bankTransactions.filter(row => row.direction === 'income' || expenseKeys.has(row.id) || (row.missingAmount ?? 0) > 0)
   const incomeTotal = sum(bankTransactions.filter(row => row.direction === 'income').map(row => row.amount))
   const outgoingTotal = sum(bankTransactions.filter(row => row.direction === 'expense').map(row => row.amount))
   const spendTotal = sum(spendingExpenses(expenses).map((e) => e.amount))

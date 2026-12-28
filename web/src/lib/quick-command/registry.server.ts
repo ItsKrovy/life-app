@@ -73,9 +73,6 @@ const registry = [
   reserved("02", "Орлого бүртгэх", ["income"], "02 500000 salary", "Орлогын бүртгэл нэмэх."),
   reserved("03", "Хадгаламж бүртгэх", ["save"], "03 100000", "Хадгаламжийн шилжүүлэг бүртгэх."),
   reserved("04", "Халаагуурын тохиргоо", ["heater"], "04 off", "Халаагуурын тохиргоо өөрчлөх."),
-  reserved("05", "Мацаг эхлүүлэх", ["fast start"], "05 start 16", "Мацгийн бүртгэл эхлүүлэх."),
-  reserved("06", "Мацаг дуусгах", ["fast end"], "06 end", "Мацгийн бүртгэл дуусгах."),
-  reserved("07", "Тэмдэглэл нэмэх", ["note"], "07 buy milk tomorrow", "Шинэ тэмдэглэл үүсгэх."),
   define({
     code: "08", name: "Төлбөр бүртгэх", aliases: ["bill"],
     description: "Төлбөрийн нэр, дүнгээр тохирох зарлагыг олж, төлсөнд тооцно. Hourly нөхөлтөд команд илгээсэн өдөр болон өмнөх 3 өдрийн зарлагыг шалгана.",
@@ -83,7 +80,6 @@ const registry = [
     examples: ["08 Starlink", "bill Starlink"],
     security: "device-auth", changesData: true, generatesMessage: false,
   }, parseBillName, recordCommandBill),
-  reserved("09", "Кино нэмэх", ["movie"], "09 Inception", "Үзэх жагсаалтад кино нэмэх."),
   trackingCommand(true),
   trackingCommand(false),
   define({

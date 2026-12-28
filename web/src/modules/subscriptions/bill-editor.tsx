@@ -6,9 +6,9 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { billAmount } from "./lib/calc";
 import { billOriginalAmount, discountEndDate } from "./lib/discount";
-import { formatRefillTime, hourlyRefill, type HourlyCredit } from "./lib/hourly";
+import { formatRefillTime, hourlyProjection, hourlyRefill, type HourlyCredit } from "./lib/hourly";
 import { serviceWindowError, suggestedServiceWindow } from "./lib/period";
-import { billCategoryLabels, categories, normalizeBillDiscount, validDate, type Bill, type Category, type ServiceWindow } from "./lib/types";
+import { billCategoryLabels, categories, normalizeBillDiscount, validDate, type Bill, type Category, type Payment, type ServiceWindow } from "./lib/types";
 import { ServicePeriodFields } from "./service-period-fields";
 
 const field =
@@ -19,16 +19,17 @@ export function BillEditor({
   isNew,
   onSave,
   onDelete,
-  needsBalance = false,
+  payments = [],
   otherElectricityCodes = [],
 }: {
   bill: Bill;
   isNew: boolean;
   onSave: (bill: Bill) => void;
   onDelete: () => void;
-  needsBalance?: boolean;
+  payments?: Payment[];
   otherElectricityCodes?: string[];
 }) {
+  const [currency, setCurrency] = useState(bill.currency ?? "MNT");
   const [frequency, setFrequency] = useState(bill.frequency);
   const [credit, setCredit] = useState<HourlyCredit>(() => bill.hourlyCredit ?? {
     balance: "", threshold: "1", rate: "", observedAt: "",
@@ -55,7 +56,9 @@ export function BillEditor({
   });
   const [discountError, setDiscountError] = useState("");
   const hourly = frequency === "hourly";
-  const forecast = hourly ? hourlyRefill(credit) : null;
+  const projected = hourly ? hourlyProjection({ ...bill, currency, frequency, hourlyCredit: credit }, payments) : null;
+  const needsBalance = hourly && !projected && !!hourlyRefill(credit);
+  const forecast = hourly ? hourlyRefill(projected ?? credit) : null;
   const anchorDay = nextDue === bill.nextDue ? bill.anchorDay : Number(nextDue.slice(8));
   function changeWindow(next: ServiceWindow | undefined) {
     setPeriodTouched(true);
@@ -80,7 +83,6 @@ export function BillEditor({
     const due = forecast?.nextDue ?? nextDue;
     if (!validDate(due)) return;
     const electricityAccountCode = String(values.get("electricityAccountCode") ?? "").trim();
-    const currency = String(values.get("currency"));
     const discount = !hourly && discountEnabled ? normalizeBillDiscount({
       percent: Number(discountPercent), startsOn: discountStart, endsOn: discountEnd,
     }) : undefined;
@@ -128,7 +130,7 @@ export function BillEditor({
       </label>
       <label className="block space-y-1 text-sm">
         <span>Валюта · тооцоо MNT</span>
-        <select name="currency" className={field} defaultValue={bill.currency ?? "MNT"}>
+        <select name="currency" className={field} value={currency} onChange={event => setCurrency(event.target.value)}>
           {bill.currency && !currencies.some((currency) => currency === bill.currency) && (
             <option value={bill.currency}>{bill.currency} (бараа байхгүй)</option>
           )}
@@ -174,6 +176,9 @@ export function BillEditor({
             Одоогийн цагаар шинэчлэх
           </Button>
         </div>}
+        {projected && projected !== credit && <p className="text-xs text-muted-foreground">
+          Нөхөлт тооцсон үлдэгдэл · {projected.balance} {currency} · {formatRefillTime(projected.observedAt)}
+        </p>}
         <p role="status" className="text-sm font-medium">
           {needsBalance && credit.observedAt === bill.hourlyCredit?.observedAt
             ? "Дараагийн нөхөлтийг тооцохын тулд цэнэглэсний дараах үлдэгдлээ оруулна уу."

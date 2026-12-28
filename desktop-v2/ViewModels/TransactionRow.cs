@@ -5,7 +5,7 @@ using Life.Core;
 
 namespace desktop_v2.ViewModels;
 
-internal sealed record ReceiptDetail(string Amount, string Balance, string Date, string Note);
+internal sealed record ReceiptDetail(string Amount, string Balance, string Date, string Note, string? MissingAmount = null);
 
 internal sealed class TransactionRow
     (Expense expense, SyncSession session, Func<ExpenseCategoryChange, CancellationToken, Task> save, bool bankOnly = false)
@@ -28,6 +28,8 @@ internal sealed class TransactionRow
     public string Date { get; private set; } = "";
     public string Amount { get; private set; } = "";
     public ReceiptDetail? Receipt { get; private set; }
+    public bool HasMissing => Receipt?.MissingAmount is not null;
+    public string MissingLabel => HasMissing ? $"Бүртгэлгүй дүн · {Receipt!.MissingAmount}" : "";
     public Transaction? LinkableExpense { get; private set; }
     public Transaction? AllocatableExpense { get; private set; }
     public bool ShowAllocation => !HasPending && AllocatableExpense is not null;
@@ -58,7 +60,6 @@ internal sealed class TransactionRow
     public bool CanPick => HasPicker && pending is null && (status.Length == 0 || session.ReadsApplied >= refreshAfter);
     public bool HasPending => pending is not null;
     public bool CanLinkBill => LinkableExpense is not null && !HasPending;
-    public bool ShowLinkBill => CanLinkBill && SelectedCategory == "bills";
     public bool HasLinkedBill => LinkedBill.Length > 0;
     public bool CanRetry => pending is not null && !saving;
     public string Status => status;
@@ -85,6 +86,8 @@ internal sealed class TransactionRow
         {
             Receipt = receipt;
             Changed(nameof(Receipt));
+            Changed(nameof(HasMissing));
+            Changed(nameof(MissingLabel));
         }
         if (LinkedBill != linkedBill)
         {
@@ -177,7 +180,7 @@ internal sealed class TransactionRow
         Changed(nameof(Status));
         Changed(nameof(HasPicker));
         Changed(nameof(CanPick));
-        Changed(nameof(ShowLinkBill));
+        Changed(nameof(CanLinkBill));
         Changed(nameof(ShowAllocation));
         Changed(nameof(CanRetry));
     }

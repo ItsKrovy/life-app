@@ -4,7 +4,4 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
-  <ItemGroup>
-    <EmbeddedResource Include="../../web/src/modules/fasting/data/catalog.json" LogicalName="fasting-catalog.json" />
-  </ItemGroup>
 </Project>

@@ -31,6 +31,7 @@ class DocumentSyncTest {
         val sync = DocumentSync(this) { reads.add(it) }
         sync.changed("fasting/data.json", "fasting-change")
         sync.changed("movies/data.json", "movie-change")
+        sync.changed("notes/data.json", "notes-change")
         sync.changed("korean/data.json", "grade-change")
         advanceTimeBy(300); runCurrent()
         assertEquals(emptyList<Set<String>?>(), reads)

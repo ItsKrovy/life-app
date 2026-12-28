@@ -117,7 +117,7 @@ async function check(config, recordStep) {
     await subscribed;
     return socket;
   }
-  const signal = () => ({ pathname: "fasting/data.json", operationId: randomUUID() });
+  const signal = () => ({ pathname: "gaming/data.json", operationId: randomUUID() });
   const publish = value => pusher.trigger(Array.from(active, channelFor), "document-changed", value);
   try {
     recordStep("connect, sign in, and subscribe two test sessions");

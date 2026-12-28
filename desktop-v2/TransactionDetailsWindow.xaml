@@ -28,6 +28,7 @@
                         <TextBlock Text="{Binding Receipt.Date}" Style="{StaticResource WorkspaceMetadata}" Margin="0,3,0,8"/>
                         <TextBlock Text="{Binding Receipt.Amount, StringFormat='Гүйлгээний дүн · {0}'}" TextWrapping="Wrap"/>
                         <TextBlock Text="{Binding Receipt.Balance, StringFormat='Гүйлгээний дараах үлдэгдэл · {0}'}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                        <TextBlock Text="{Binding MissingLabel}" TextWrapping="Wrap" Style="{StaticResource WorkspaceMetadata}"/>
                         <TextBlock Text="{Binding Receipt.Note}" TextWrapping="Wrap" Margin="0,8,0,0"/>
                     </StackPanel>
                 </Border>

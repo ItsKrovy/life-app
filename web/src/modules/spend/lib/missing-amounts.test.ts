@@ -29,6 +29,16 @@ test('fees accumulate once as each new SMS reveals them, without becoming expens
   assert.equal(first.data.missingAmounts, 50)
   assert.equal(second.data.missingAmounts, 150)
   assert.equal(third.data.missingAmounts, 350)
+  const saved = normalizeAppData(JSON.parse(JSON.stringify(third.data)))
+  assert.deepEqual(saved.bankTransactions?.map(row => row.missingAmount), [200, 100, 50])
+  const snapshot = buildMobileSnapshot({ spend: saved, now })
+  assert.deepEqual(snapshot.spend.transactions.map(row => row.bank?.missingAmount), [200, 100, 50])
+  assert.ok(!('transactions' in buildRealtimePayload(snapshot).spend))
+  assert.equal(applySms(saved, firstMessage, now).data.bankTransactions?.length, 3)
+  assert.equal(applySms(saved, sms(8_000, 53_650), now).transaction?.missingAmount, undefined)
+  const delayed = applySms(saved, sms(8_000, 1), now, null, '2026-09-10T10:00:00Z')
+  assert.equal(delayed.transaction?.missingAmount, undefined)
+  assert.equal(delayed.data.missingAmounts, 350)
   assert.equal(third.data.expenses.length, 3)
   assert.equal(third.data.selfTax.accrued, 0)
   assert.equal(survivalSnapshot(third.data.revenue, third.data.expenses, now).remaining, 61_650)
@@ -45,6 +55,7 @@ test('known outgoing transfers and ignored or paused debits contribute only thei
   paused.settings.trackingEnabled = false
   const result = applySms(paused, sms(10_000, 89_800), now)
   assert.equal(result.data.missingAmounts, 200)
+  assert.equal(result.transaction?.missingAmount, 200)
   assert.equal(result.data.expenses.length, 0)
 })
 
@@ -77,6 +88,7 @@ test('credits reveal fees without counting the incoming money as missing', () =>
   const salaryReceipt = sms(2_500_000, 2_599_900, 'TRANSFER', true).replace('2026-09-10', '2026-09-22')
   const salary = applySms(cycle(), salaryReceipt, new Date('2026-09-22T12:00:00Z'))
   assert.equal(salary.data.missingAmounts, 100)
+  assert.equal(salary.transaction?.missingAmount, 100)
   assert.equal(salary.startedCycle, true)
 })
 

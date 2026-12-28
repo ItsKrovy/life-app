@@ -1,4 +1,3 @@
-import { FastingConflictDetails } from "@/modules/fasting/conflict";
 import { Cloud, Download, HardDrive, Loader2, TriangleAlert } from "lucide-react";
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
@@ -116,7 +115,6 @@ function ConflictPanel({
           </div>
         </div>
 
-        {conflict.id === "fasting" && <FastingConflictDetails local={conflict.local.payload} remote={conflict.remote.payload}/>}
         <div className="grid gap-3 sm:grid-cols-2">
           <CopyCard
             label="Энэ төхөөрөмж"
