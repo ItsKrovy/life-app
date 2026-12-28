@@ -1,3 +1,4 @@
+import { planningOffset } from './bank-switch'
 import {
   addDays,
   addMonths,
@@ -16,7 +17,7 @@ import type {
   SetupMode,
 } from '../types'
 import { DEFAULT_PAYDAY, isRecoveryIncome, isSavingsExpense } from '../types'
-import { bankBalanceOn, compareBankTransactions, isLoanDisbursement, type BankHistory } from './bank-ledger'
+import { ledgerBalanceOn, compareBankTransactions, isLoanDisbursement, type BankHistory } from './bank-ledger'
 import {
   absorbedSpend,
   paydayKeep,
@@ -407,7 +408,12 @@ export function survivalSnapshot(
   const spendFrom = resolveSpendFrom(config, expenses, now)
   const cycleDays = daysInclusive(spendFrom, endDate)
   const through = endDate < today ? endDate : today
-  const bankTransactions = options?.bankTransactions
+  const bankTransactions = options?.bankSwitch?.status === 'completed'
+    ? options.bankTransactions?.map(row => {
+        const offset = planningOffset(options.bankSwitch, entry.id, row.occurredAt)
+        return offset ? { ...row, balance: Math.round((row.balance - offset) * 100) / 100 } : row
+      })
+    : options?.bankTransactions
   const budgetReset = incomeBudgetReset(entry, config, expenses, spendFrom, through, bankTransactions)
   const budgetStart = budgetReset ? parseISO(budgetReset.date) : spendFrom
   const windowExpenses = liveWindowExpenses(expenses, config, budgetReset, bankTransactions)
@@ -418,11 +424,12 @@ export function survivalSnapshot(
   // Read the same receipt as the balance card, including cycles saved before
   // debit reconciliation allowed increases. Never apply a previous cycle's
   // carried balance over a newer manual opening, even on the same day.
-  const latest = options && bankBalanceOn(options, format(through, 'yyyy-MM-dd'))
+  const latest = options && ledgerBalanceOn(options, format(through, 'yyyy-MM-dd'))
   const bank = latest && belongsToCycle(entry, latest.observedOn, latest.observedAt) ? latest : null
   const keep = paydayKeep(config)
   // Savings transfers, earlier debits and absorbed spend are already in the SMS.
-  const cash = bank ? cashAfterBankSms(expenses, bank, through) : undefined
+  const offset = bank ? planningOffset(options?.bankSwitch, entry.id, bank.observedAt) : 0
+  const cash = bank ? cashAfterBankSms(expenses, { ...bank, balance: bank.balance - offset }, through) : undefined
   const remaining = cash === undefined
     ? Math.max(0, planningAmount(entry.amount, config) - absorbedSpend(config) - billReserve) - cashSpent
     : Math.round((cash - keep - billReserve) * 100) / 100
@@ -483,7 +490,7 @@ export function survivalSnapshot(
     usage,
     netSpentThisCycle,
     bankAdjustments: cash !== undefined && bank
-      ? { manual: Math.round((cash - bank.balance) * 100) / 100, bills: billReserve } : undefined,
+      ? { manual: Math.round((cash - bank.balance + offset) * 100) / 100, bills: billReserve } : undefined,
     remaining,
     dailySurvival,
     baselineDaily: baselinePot / planDays,

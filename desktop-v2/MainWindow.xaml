@@ -1021,6 +1021,7 @@
                             <Button Content="Товчны хослол" Click="GoToSettingsSection" Tag="ShortcutSection"/>
                             <Button Content="Төхөөрөмж" Click="GoToSettingsSection" Tag="DevicesSection"/>
                             <Button Content="Шинэчлэлт" Click="GoToSettingsSection" Tag="UpdatesSection"/>
+                            <Button Content="Банк солих" Click="GoToSettingsSection" Tag="BankSection"/>
                             <Button Content="Өгөгдөл ба синк" Click="GoToSettingsSection" Tag="DataSection"/>
                         </WrapPanel>
                         <Button Content="Life-ийн өмнөх хувилбараас тохиргоо импортлох" Command="{Binding ImportSettingsCommand}"
@@ -1103,6 +1104,13 @@
                                 <Button Content="Одоо дахин эхлүүлэх" Command="{Binding RestartCommand}"/>
                             </StackPanel>
                         </StackPanel>
+                        <TextBlock x:Name="BankSection" Focusable="True" Text="Банк солих" Style="{StaticResource SectionTitle}"/>
+                        <TextBlock Text="{Binding BankSwitchSummary}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+                        <WrapPanel Margin="0,8,0,0" IsEnabled="{Binding IsConnected}">
+                            <Button Content="TDB → Голомт" Click="OpenBankSwitch" IsEnabled="{Binding CanChangeBank}" Margin="0,0,8,0"/>
+                            <Button Content="Үлдэгдэл шинэчлэх" Click="RequestBankRefresh"/>
+                        </WrapPanel>
+                        <TextBlock x:Name="BankRefreshNotice" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
                         <TextBlock x:Name="DataSection" Focusable="True" Text="Өгөгдөл ба синк" Style="{StaticResource SectionTitle}"/>
                         <TextBlock Text="{Binding LastSync}" TextWrapping="Wrap"/>
                         <TextBlock Text="{Binding LiveStatus}" TextWrapping="Wrap" Margin="0,4,0,0"/>

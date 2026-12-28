@@ -36,7 +36,7 @@ public sealed record Spend(
     decimal? TodayTotal, decimal? WeekTotal, decimal? MonthTotal,
     Expense[]? Expenses, Category[]? Categories, Transaction[]? Transactions,
     BalanceComparison? BalanceComparison, Survival? Survival = null, bool? TrackingEnabled = null,
-    LoansSnapshot? Loans = null, decimal? DailyLimit = null, int? RecoveryDays = null)
+    LoansSnapshot? Loans = null, decimal? DailyLimit = null, int? RecoveryDays = null, BankSwitch? BankSwitch = null, string? BankSwitchCycleId = null)
 {
     [JsonIgnore]
     public bool HasBankBalance => BalanceComparison is { Basis: "bank", CurrentBalance: not null };

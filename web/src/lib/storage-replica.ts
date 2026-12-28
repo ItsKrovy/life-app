@@ -1,5 +1,5 @@
 import { getSql } from "./db/client";
-import { DOCUMENT_PATHS, replicaKey, hash, validReplica, type Snapshot } from "./storage-protocol";
+import { isBankSwitchBackup, DOCUMENT_PATHS, replicaKey, hash, validReplica, type Snapshot } from "./storage-protocol";
 import { secretsMatch } from "./secrets";
 
 // Accept authenticated replication of earlier commits while their outstanding jobs drain.
@@ -54,7 +54,7 @@ export async function handleReplicaRequest(request: Request, getReplicaSql = get
       return Response.json({ error: "namespace_mismatch" }, { status: 400 });
     }
     const retired = s && retiredPaths.has(s.pathname);
-    if (!s || (!DOCUMENT_PATHS.has(s.pathname) && !retired) ||
+    if (!s || (!DOCUMENT_PATHS.has(s.pathname) && !retired && !isBankSwitchBackup(s.pathname)) ||
       typeof s.generation !== "string" || !/^[a-zA-Z0-9_-]{16,100}$/.test(s.generation) ||
       !Number.isSafeInteger(s.revision) || s.revision < 1 || !/^[a-zA-Z0-9_-]{16,100}$/.test(s.operationId) ||
       typeof s.deleted !== "boolean" || !Number.isFinite(Date.parse(s.updatedAt)) ||
@@ -62,7 +62,7 @@ export async function handleReplicaRequest(request: Request, getReplicaSql = get
       return Response.json({ error: "invalid_replica" }, { status: 400 });
     }
     if (input.action === "effects" && request.method === "POST") {
-      if (retired) return Response.json({ ok: true });
+      if (retired || isBankSwitchBackup(s.pathname)) return Response.json({ ok: true });
       const { deliverStorageEffects } = await import("./storage-effects");
       await deliverStorageEffects(s, input.previous ?? null, input.source);
       return Response.json({ ok: true });

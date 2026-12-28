@@ -453,17 +453,17 @@ class LifeRepository(
         val requested = runCatching {
             LifeJson.decodeFromString(RefreshBalanceEvent.serializer(), raw)
         }.getOrNull()
-        val sender = requested?.sender?.trim().orEmpty().ifEmpty {
-            _state.value.snapshotOrNull()?.spend?.settings?.smsSender.orEmpty()
-        }
+        val spend = _state.value.snapshotOrNull()?.spend
+        val sender = spend?.bankSwitch?.takeIf { it.status == "pending" || it.status == "completed" }?.sender
+            ?: requested?.sender?.trim().orEmpty().ifEmpty { spend?.settings?.smsSender.orEmpty() }
         if (!smsInbox.hasReadPermission()) {
             markRefreshError("Гар утас тэнцлийг сэргээх боломжтой болохын тулд SMS уншихыг зөвшөөрнө")
             return
         }
-        val payload = withContext(io) { smsInbox.latestMatching(sender, prefs.smsAllowedSenders) }
+        val payload = withContext(io) { smsInbox.latestMatching(sender, prefs.smsAllowedSenders, spend?.bankSwitch) }
         if (payload == null) {
             markRefreshError(
-                "зөвшөөрөгдсөн илгээгчийн SMS-тэй нийцээгүй. Тодорхойлолт → Банк SMS реле → зөвшөөрөгдсөн илгээгчид шалгана уу.",
+                "Тохирох SMS олдсонгүй. Тохиргоо → Банкны SMS → Зөвшөөрсөн илгээгчид хэсгийг шалгана уу.",
             )
             return
         }

@@ -1,0 +1,34 @@
+<Window x:Class="desktop_v2.BankSwitchWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="TDB → Голомт" Width="570" Height="590" MinWidth="360" MinHeight="300"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" FontSize="16">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="24">
+            <TextBlock x:Name="Summary" TextWrapping="Wrap" FontWeight="SemiBold"/>
+            <TextBlock x:Name="Instructions" Text="Life мөнгө шилжүүлэхгүй. Нөөц хуулбар үүсэж, SMS хүлээж эхэлсний дараа банкны аппдаа шилжүүлнэ. Батлах хүртлээ өөр гүйлгээ бүү хийгээрэй."
+                       TextWrapping="Wrap" Margin="0,12"/>
+            <StackPanel x:Name="Prepare">
+                <Label Target="{Binding ElementName=Tdb}" Content="TDB-ийн боломжит үлдэгдэл (₮)"/>
+                <TextBox x:Name="Tdb" MaxLength="18"/>
+                <Label Target="{Binding ElementName=Opening}" Content="Голомтын одоогийн үлдэгдэл (₮)"/>
+                <TextBox x:Name="Opening" MaxLength="18"/>
+                <Label Target="{Binding ElementName=Fee}" Content="TDB-ийн шилжүүлгийн шимтгэл (₮)"/>
+                <TextBox x:Name="Fee" MaxLength="18"/>
+                <Label Target="{Binding ElementName=SenderId}" Content="Утсанд харагдах Голомтын SMS илгээгч"/>
+                <ComboBox x:Name="SenderId"><ComboBoxItem Content="132525"/><ComboBoxItem Content="GolomtBank"/></ComboBox>
+            </StackPanel>
+            <StackPanel x:Name="Confirm">
+                <Label Target="{Binding ElementName=Available}" Content="Голомтын боломжит үлдэгдэл (₮)"/>
+                <TextBox x:Name="Available" MaxLength="18"/>
+                <CheckBox x:Name="Checked" Margin="0,10" Content="TDB-д 0 ₮ үлдсэн. Дүн, шимтгэл, зөрүүг шалгасан."/>
+            </StackPanel>
+            <TextBlock x:Name="Notice" TextWrapping="Wrap" Margin="0,10" AutomationProperties.LiveSetting="Polite"/>
+            <WrapPanel x:Name="Actions">
+                <Button x:Name="Submit" Click="Send" Padding="12,6" Margin="0,4,8,4"/>
+                <Button x:Name="Undo" Click="Send" Content="Шилжилтийг буцаах" Padding="12,6" Margin="0,4,8,4"/>
+                <Button Content="Хаах" IsCancel="True" Padding="12,6" Margin="0,4"/>
+            </WrapPanel>
+        </StackPanel>
+    </ScrollViewer>
+</Window>

@@ -1,5 +1,7 @@
 package life.android
 
+import life.android.data.BankSwitchStatus
+import life.android.data.SwitchReceipt
 import life.android.sms.InboxSms
 import life.android.sms.SmsMatch
 import org.junit.Assert.assertEquals
@@ -48,7 +50,7 @@ class SmsMatchTest {
         val rows = listOf(tdbDebit.copy(body = "TDB: Your OTP is 123456", dateMillis = 7), tdbDebit, tdbCredit, debit)
         assertEquals(tdbDebit, SmsMatch.pickLatest(rows, "TDB", "TDB"))
         assertEquals(tdbDebit, SmsMatch.pickLatest(rows, "", "TDB"))
-        assertEquals(debit, SmsMatch.pickLatest(rows, "TDB", "GOLOMT"))
+        assertNull(SmsMatch.pickLatest(rows, "TDB", "GOLOMT"))
         assertNull(SmsMatch.pickLatest(listOf(tdbDebit), "TDB", "GOLOMT"))
     }
 
@@ -69,6 +71,37 @@ class SmsMatchTest {
         assertTrue(SmsMatch.senderMatches("+976-4336", "4336"))
         assertFalse(SmsMatch.senderMatches("KHAN", "GOLOMT"))
         assertTrue(SmsMatch.senderMatches("GOLOMT", "  "))
+    }
+
+    @Test
+    fun pendingRefreshFindsOnlyMissingReceiptsWithOriginalTimeAndDeviceConsent() {
+        val state = BankSwitchStatus("pending", "132525", id = "fixture", transfer = 5000.0, tdb = 5100.0,
+            startedAt = "1970-01-01T00:00:00.005Z", expiresAt = "1970-01-01T00:00:00.010Z")
+        val sent = tdbDebit.copy(body = tdbDebit.body.replace("50,950.00", "100.00"))
+        val arrival = credit.copy(address = "132525", dateMillis = 7, body = credit.body.replace("50,000.00", "5,000.00"))
+        val rows = listOf(arrival.copy(address = "99132525"), arrival.copy(sentMillis = 4),
+            sent.copy(body = sent.body.replace("5,000.00", "100.00")), arrival, sent)
+        val allowed = "132525, TDB, 137004"
+        assertEquals(arrival, SmsMatch.missingReceipt(rows, state, allowed))
+        val partial = state.copy(incoming = SwitchReceipt(5000.0))
+        assertEquals(sent, SmsMatch.missingReceipt(rows, partial, allowed))
+        assertNull(SmsMatch.missingReceipt(rows, partial, "132525, 137004"))
+        assertNull(SmsMatch.missingReceipt(rows, state.copy(status = "completed"), allowed))
+        assertNull(SmsMatch.missingReceipt(rows, partial.copy(outgoing = SwitchReceipt(5000.0)), allowed))
+    }
+
+    @Test
+    fun golomtRefreshDoesNotSubmitOldBankOrUnapprovedAddresses() {
+        val golomt = credit.copy(address = "Golomt Bank")
+        val numeric = debit.copy(address = "132525")
+        val allowed = "TDB, 137004, GolomtBank, 132525"
+        val rows = listOf(tdbDebit, numeric, golomt)
+        assertEquals(numeric, SmsMatch.pickLatest(rows, "", allowed))
+        assertEquals(golomt, SmsMatch.pickLatest(rows, "GolomtBank", allowed))
+        assertEquals(numeric, SmsMatch.pickLatest(rows, "132525", allowed))
+        assertNull(SmsMatch.pickLatest(rows, "132525", "TDB, 137004"))
+        assertNull(SmsMatch.pickLatest(listOf(tdbDebit), "GolomtBank", allowed))
+        assertNull(SmsMatch.pickLatest(listOf(golomt.copy(address = "GolomtBankPromo")), "GolomtBank", "GolomtBankPromo"))
     }
 
     @Test

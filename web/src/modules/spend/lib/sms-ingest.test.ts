@@ -1,3 +1,6 @@
+import { addDays, format } from 'date-fns'
+import { changeBank } from './bank-switch.server'
+import { applyNewBalance } from './archive'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { chmod, mkdtemp, rm } from 'node:fs/promises'
@@ -7,8 +10,9 @@ import { join } from 'node:path'
 import test from 'node:test'
 import EmbeddedPostgres from 'embedded-postgres'
 import { getDb, getSql } from '@/lib/db/client'
-import { saveDocument } from '@/lib/db/storage'
-import { nowInTimeZone } from '@/lib/timezone'
+import { hash } from '@/lib/storage-protocol'
+import { loadDocument, saveDocument } from '@/lib/db/storage'
+import { calendarDateInTimeZone, nowInTimeZone } from '@/lib/timezone'
 import { readSubscriptionsData } from '@/modules/subscriptions/lib/blob'
 import { createDefaultSubscriptionsData, type Bill } from '@/modules/subscriptions/lib/types'
 import { createDefaultAppData } from '../types'
@@ -308,6 +312,70 @@ test('SMS ingestion and the morning snapshot persist atomically through real Pos
     assert.equal(current.dailyLimit, Math.floor((2_640_000.75 + 3 * 5_000) / 26))
     assert.equal((await ingestIncomingSms(higher, payday)).json.duplicate, true)
     assert.deepEqual(await loadSpendData(), latest)
+
+    await t.test('backup, concurrent relay, restart, stale saves and rollback use the locked Spend row', async () => {
+      const local = nowInTimeZone()
+      const raw = applyNewBalance(createDefaultAppData(), {
+        now: local, amount: 3100100, saveThisMonth: false, endDate: format(addDays(local, 30), 'yyyy-MM-dd'),
+      })
+      raw.settings.smsSender = 'TDB'
+      await saveDocument('spend/data.json', { data: { ...raw, legacyFixture: 'preserve' } })
+      const original = (await loadDocument('spend/data.json'))!.payload
+      const subscriptionsBefore = (await loadDocument('subscriptions/data.json'))!.payload
+      const operation = () => crypto.randomUUID().replaceAll('-', '')
+      const start = { action: 'start', cycleId: raw.revenue.entries[0]!.id, operationId: operation(),
+        tdb: 3100100, opening: 10.57, fee: 100, sender: 'GolomtBank' } as const
+      const badPath = 'spend/bank-switch/' + await hash(original) + '/data.json'
+      await getSql()`insert into documents (pathname, payload, updated_at) values (${badPath}, '{}'::jsonb, now())`
+      await assert.rejects(changeBank(start), /Backup verification failed/)
+      assert.deepEqual((await loadDocument('spend/data.json'))!.payload, original)
+      await getSql()`delete from documents where pathname = ${badPath}`
+      await changeBank(start)
+      await changeBank(start)
+      const armed = (await loadSpendData()).bankSwitch!
+      const copy = (key: string) => loadDocument(`spend/bank-switch/${armed.backups[key]}/data.json`)
+      assert.deepEqual((await copy('spend/data.json'))?.payload, original)
+      await assert.rejects(saveDocument(badPath, { data: raw }), /immutable/)
+      assert.deepEqual((await copy('subscriptions/data.json'))?.payload, subscriptionsBefore)
+      const timestamp = new Date().toISOString()
+      const date = calendarDateInTimeZone(undefined, new Date(timestamp))
+      const tdbDate = date.slice(5).replace('-', '.') + '.' + date.slice(2, 4)
+      const out = { sender: 'TDB', timestamp,
+        message: `TDB: Tanii 4000000000 dansnaas -3,100,000.00 MNT zarlaga hiigdej bolomjit uldegdel 0.00 bolloo. ${tdbDate}` }
+      const incoming = { number: 'GolomtBank', timestamp,
+        message: `110*****02 has been credited with 3,100,000.00. Date: ${date}. Remarks: Salary Balance: 3,100,010.57,` }
+      const recovery = { ...out, bankSwitchId: start.operationId }
+      assert.equal((await ingestIncomingSms({ ...out, bankSwitchId: operation() }, local, 'balance-refresh')).json.skipped, 'inactive_bank')
+      const results = await Promise.all([incoming, out, incoming, recovery].map(body => ingestIncomingSms(body, local)))
+      assert.equal(results.filter(result => result.json.duplicate).length, 2)
+      assert.ok(results.every(result => result.json.skipped === 'bank_switch' && !result.json.startedCycle))
+      const confirm = { action: 'confirm', switchId: start.operationId, cycleId: start.cycleId,
+        operationId: operation(), available: 3100010.57 } as const
+      await changeBank(confirm)
+      await changeBank(confirm)
+      const complete = await loadSpendData()
+      assert.equal(complete.bankSwitch?.status, 'completed')
+      assert.equal(complete.settings.smsSender, 'GolomtBank')
+      assert.equal(complete.bankTransactions?.length, 0)
+      assert.deepEqual((await loadDocument('subscriptions/data.json'))!.payload, subscriptionsBefore)
+      assert.deepEqual((await loadDocument('spend/data.json'))!.payload, { updatedAt: complete.updatedAt, data: {
+        ...(original as { data: object }).data, settings: { ...raw.settings, smsSender: 'GolomtBank' },
+        updatedAt: complete.updatedAt, bankSwitch: complete.bankSwitch,
+      } })
+      await saveDocument('spend/data.json', { data: { ...raw, wishes: [], settings: { ...raw.settings, trackingEnabled: false } } })
+      assert.deepEqual((await loadSpendData()).bankSwitch, complete.bankSwitch)
+      const undo = { ...confirm, action: 'undo', operationId: operation() } as const
+      await changeBank(undo)
+      await changeBank(undo)
+      const restored = await loadSpendData()
+      assert.equal(restored.bankSwitch?.status, 'reverted')
+      assert.equal(restored.settings.smsSender, 'TDB')
+      assert.equal(restored.settings.trackingEnabled, false)
+      assert.equal((await ingestIncomingSms(recovery, local, 'balance-refresh')).json.skipped, 'inactive_bank')
+      assert.deepEqual(restored.revenue.entries, raw.revenue.entries)
+      await assert.rejects(changeBank(confirm))
+      assert.deepEqual((await copy('spend/data.json'))?.payload, original)
+    })
   } finally {
     if (connected) {
       await getDb().$client.end({ timeout: 1 })

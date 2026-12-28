@@ -105,6 +105,12 @@ test("Supabase replica requests round-trip through real Postgres JSONB", async t
       assert.equal((await request("PUT", tombstone)).status, 200);
       assert.deepEqual(await (await request("POST", tombstone)).json(), tombstone);
     });
+    await t.test("verified handover copies replicate without sending invalidations", async () => {
+      const backup = { ...snapshot, pathname: `spend/bank-switch/${await hash(snapshot.payload)}/data.json` };
+      assert.equal((await request("PUT", backup)).status, 200);
+      assert.deepEqual(await (await request("POST", backup)).json(), backup);
+      assert.equal((await request("POST", backup, "effects")).status, 200);
+    });
     for (const module of ["korean", "notes", "movies", "fasting"]) {
       await t.test(`previously accepted ${module} replicas can finish without broadcasting changes`, async () => {
         const payload = { data: { entries: [] } };

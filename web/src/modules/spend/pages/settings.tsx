@@ -1,3 +1,4 @@
+import { BankSwitchPanel } from "../components/BankSwitchPanel"
 import { format } from 'date-fns'
 import {
   CloudDownload,
@@ -316,21 +317,23 @@ export function SettingsPage() {
           </form>
         </section>
 
+        <BankSwitchPanel data={data} synced={status === 'synced'} />
         <section className="card">
           <h2>Үлдэгдэл шинэчлэх</h2>
           <p className="muted settings-desc">
-            Утас руу Pusher-ээр хүсэлт илгээж, банкны сүүлийн SMS-ээс үлдэгдэл, өдрийн төсөв, нөхөх хоногийг шинэчилнэ. Утасны мэдэгдэл хүлээн авах үйлчилгээ ажиллаж байх ёстой. Олон банкны SMS авдаг бол утсанд харагдах илгээгчийн нэр эсвэл дугаарыг оруулна уу. Жишээ нь TDB.
+            Утас руу Pusher-ээр хүсэлт илгээж, банкны сүүлийн SMS-ээс үлдэгдэл, өдрийн төсөв, нөхөх хоногийг шинэчилнэ. Утасны мэдэгдэл хүлээн авах үйлчилгээ ажиллаж байх ёстой. Олон банкны SMS авдаг бол утсанд харагдах илгээгчийн нэр эсвэл дугаарыг оруулна уу. Жишээ нь GolomtBank.
           </p>
           <p className="muted settings-desc">
             Одоогийн илгээгч:{' '}
             <strong>{settings?.smsSender?.trim() || 'Банкны орлого, зарлагын бүх SMS'}</strong>
           </p>
+          {data.bankSwitch && data.bankSwitch.status !== 'reverted' ? <RefreshBalanceButton /> :
           <form className="settings-form" onSubmit={handleSmsSender}>
             <label htmlFor="smsSender">Банкны SMS илгээгч</label>
             <input
               id="smsSender"
               type="text"
-              placeholder="Жишээ нь TDB"
+              placeholder="Жишээ нь GolomtBank"
               value={smsSender}
               onChange={(e) => setSmsSenderDraft(e.target.value)}
             />
@@ -344,7 +347,7 @@ export function SettingsPage() {
               </button>
               <RefreshBalanceButton />
             </div>
-          </form>
+          </form>}
         </section>
 
         <section className="card">

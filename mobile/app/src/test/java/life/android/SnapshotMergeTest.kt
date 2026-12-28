@@ -26,6 +26,20 @@ import org.junit.Test
 
 class SnapshotMergeTest {
     @Test
+    fun compactEventsKeepTheHandoverUntilAnAuthenticatedRefresh() {
+        val start = snap("2026-12-15T01:00:00Z", emptyList())
+        val state = life.android.data.BankSwitchStatus("pending", "132525")
+        val pending = start.copy(spend = start.spend.copy(bankSwitch = state))
+        val event = snap("2026-12-15T01:01:00Z", listOf(expense("new")))
+        val merged = SnapshotMerge.mergeRealtime(pending, event)
+        assertEquals(state, merged.spend.bankSwitch)
+        val completed = state.copy(status = "completed")
+        val full = snap("2026-12-15T01:02:00Z", emptyList())
+        assertEquals(completed, SnapshotMerge.mergeFullGet(merged,
+            full.copy(spend = full.spend.copy(bankSwitch = completed))).spend.bankSwitch)
+    }
+
+    @Test
     fun compactEventsPreserveLoansAndFullRefreshOwnsRepaymentHistory() {
         val loan = Loan("fixture-loan", 100.5, "2026-12-17", createdAt = "2026-12-15T00:00:00Z")
         val loans = LoansSnapshot(all = listOf(loan), pending = listOf(loan))

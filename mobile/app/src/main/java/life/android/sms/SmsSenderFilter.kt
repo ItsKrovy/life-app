@@ -2,7 +2,10 @@ package life.android.sms
 
 /** Device-local consent for SMS uploads, independent of the web's balance preference. */
 object SmsSenderFilter {
-    const val DEFAULT_SENDERS = "TDB"
+    const val DEFAULT_SENDERS = "132525, GolomtBank"
+
+    // An upgrade must not silently extend an existing phone's upload consent.
+    fun initialSenders(existingSetup: Boolean) = if (existingSetup) "TDB" else DEFAULT_SENDERS
 
     fun hasSenders(allowedSenders: String) = allowedSenders.any { it.isLetterOrDigit() }
 

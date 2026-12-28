@@ -1,3 +1,4 @@
+import { switchPayload } from "./bank-switch.server";
 import { coordinatorEnabled } from "@/lib/coordinator-client";
 import { modifyDocument } from "@/lib/db/storage";
 import { readSubscriptionsData, subscriptionsFromPayload } from "@/modules/subscriptions/lib/blob";
@@ -75,12 +76,24 @@ export async function ingestBankSms(
       ? spendDataFromDocument(row.payload)
       : createDefaultAppData();
     const receivedAt = new Date();
-    const result = applySms(current, message, now, bill, body.timestamp, receivedAt, source);
+    // An inbox recovery requested before undo must never become a normal debit.
+    if (body.bankSwitchId != null && (current.bankSwitch?.status !== "pending" ||
+        current.bankSwitch.id !== body.bankSwitchId)) {
+      return { save: null, value: { current, saved: false as const,
+        result: { data: current, expense: null, duplicate: false, skipped: "inactive_bank" as const } } };
+    }
+    const result = applySms(current, message, now, bill, body.timestamp, receivedAt, source, body.number || body.sender);
     // not_debit / unparsed return the same object and must not be rewritten.
     if (result.duplicate || result.data === current) {
       return { save: null, value: { current, result, saved: false as const } };
     }
     const updatedAt = receivedAt;
+    if (result.skipped === "bank_switch") {
+      return {
+        save: { payload: switchPayload(row!.payload, result.data.bankSwitch!, updatedAt), updatedAt },
+        value: { current, result, saved: true as const },
+      };
+    }
     result.data = { ...result.data, updatedAt: updatedAt.toISOString() };
     return {
       save: {
@@ -91,6 +104,10 @@ export async function ingestBankSms(
     };
   }, "sms");
   const { current, result } = outcome;
+  if (result.skipped === "defer")
+    return { status: 409, json: { ok: false, error: "bank_switch_pending" } };
+  if (result.skipped === "inactive_bank" || result.skipped === "bank_switch")
+    return { status: 200, json: { ok: true, skipped: result.skipped, duplicate: result.duplicate, startedCycle: false } };
   if (outcome.saved && result.billPayment) {
     const payment = result.billPayment;
     try {

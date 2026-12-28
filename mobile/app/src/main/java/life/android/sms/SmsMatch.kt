@@ -1,5 +1,8 @@
 package life.android.sms
 
+import life.android.data.BankSwitchStatus
+import java.time.Instant
+
 data class InboxSms(
     val address: String,
     val body: String,
@@ -37,9 +40,33 @@ object SmsMatch {
         return compactNeedle.isNotEmpty() && compactHay.contains(compactNeedle)
     }
 
+    private val outgoingAmount = Regex("""dansnaas\s+-([\d,.]+)\s+MNT""", RegexOption.IGNORE_CASE)
+    private val incomingAmount = Regex("""has been credited with\s+([\d,]+\.\d{2})(?!\d)""", RegexOption.IGNORE_CASE)
+
+    /** Recover one missing leg on explicit refresh. The server verifies the
+     * switch ID, direction, balance, date and exact amount under the Spend lock. */
+    fun missingReceipt(rows: List<InboxSms>, state: BankSwitchStatus, allowedSenders: String): InboxSms? {
+        if (state.status != "pending" || state.id.isBlank() || state.transfer <= 0 ||
+            !SmsSenderFilter.isAllowed(state.sender, SmsSenderFilter.DEFAULT_SENDERS)) return null
+        val start = runCatching { Instant.parse(state.startedAt).toEpochMilli() }.getOrNull() ?: return null
+        val end = runCatching { Instant.parse(state.expiresAt).toEpochMilli() }.getOrNull() ?: return null
+        return rows.firstOrNull { row ->
+            val time = row.sentMillis.takeIf { it > 0 } ?: row.dateMillis
+            if (time !in start..end || !SmsSenderFilter.isAllowed(row.address, allowedSenders)) return@firstOrNull false
+            fun amount(pattern: Regex) = pattern.find(row.body)?.groupValues?.get(1)?.replace(",", "")?.toDoubleOrNull()
+            when {
+                state.incoming == null && SmsSenderFilter.isAllowed(row.address, state.sender) ->
+                    amount(incomingAmount) == state.transfer
+                state.outgoing == null && SmsSenderFilter.isAllowed(row.address, "TDB") && tdbReceipt.matches(row.body.trim()) ->
+                    amount(outgoingAmount).let { it == state.transfer || it == state.tdb }
+                else -> false
+            }
+        }
+    }
+
     /**
      * `rows` must already be newest-first. Prefer a bank SMS from the configured
-     * sender; otherwise any supported bank SMS.
+     * sender. Never fall back to TDB for a Golomt balance refresh.
      * Every candidate must pass this phone's upload allowlist first.
      */
     fun pickLatest(rows: List<InboxSms>, sender: String, allowedSenders: String): InboxSms? {
@@ -47,6 +74,14 @@ object SmsMatch {
         if (allowedRows.isEmpty()) return null
         val filter = sender.trim()
         val bank = allowedRows.filter { looksLikeBank(it.body) }
+        if (SmsSenderFilter.isAllowed(filter, "TDB"))
+            return bank.firstOrNull { SmsSenderFilter.isAllowed(it.address, "TDB") && tdbReceipt.matches(it.body.trim()) }
+        val golomt = bank.filter { SmsSenderFilter.isAllowed(it.address, SmsSenderFilter.DEFAULT_SENDERS) &&
+            !tdbReceipt.matches(it.body.trim()) }
+        if (SmsSenderFilter.isAllowed(filter, SmsSenderFilter.DEFAULT_SENDERS)) {
+            return golomt.firstOrNull { SmsSenderFilter.isAllowed(it.address, filter) }
+        }
+        if (filter.isEmpty() && golomt.isNotEmpty()) return golomt.first()
         if (filter.isNotEmpty()) {
             bank.firstOrNull { senderMatches(it.address, filter) }?.let { return it }
         }

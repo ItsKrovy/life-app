@@ -132,6 +132,12 @@ export function calculateReport(s: ReportSources, period: ReportPeriod, generate
     const t = bank.filter(t => t.date < before).at(-1);
     const cached = (s.spend.dailyBalances ?? []).filter(b => b.id < before && cutoffIncludes(b.recordedAt, period.cutoff) && cutoffIncludes(b.observedAt, period.cutoff))
       .sort((a, b) => a.observedAt.localeCompare(b.observedAt)).at(-1);
+    const handover = s.spend.bankSwitch;
+    const incoming = handover?.incoming;
+    if (handover?.status === "completed" && incoming && incoming.date < before &&
+        cutoffIncludes(handover.confirmedAt!, period.cutoff) &&
+        (!cached || cached.observedAt <= incoming.occurredAt) && (!t || t.occurredAt <= incoming.occurredAt))
+      return { amount: minor(incoming.balance), observedOn: incoming.date };
     if (cached && (!t || cached.observedAt > t.occurredAt)) return { amount: minor(cached.balance), observedOn: cached.observedOn };
     return t ? { amount: minor(t.balance), observedOn: t.date } : null;
   };

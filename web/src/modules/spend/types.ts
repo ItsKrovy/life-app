@@ -182,7 +182,7 @@ export interface AppSettings {
    */
   trackingEnabled?: boolean
   /**
-   * Bank SMS sender to read on “Refresh balance” (name or number, e.g. TDB).
+   * Bank SMS sender to read on “Refresh balance” (name or number, e.g. GolomtBank).
    * The phone matches inbox address against this string.
    */
   smsSender?: string
@@ -294,6 +294,8 @@ export type PauseSavingsHold = {
 
 /** Full document persisted to Postgres (and cached locally). */
 export interface AppData {
+  /** Server-owned, single TDB → Golomt handover. */
+  bankSwitch?: import('./lib/bank-switch').BankSwitch
   version: 1
   /** Lifetime unlogged deductions discovered when reconciling bank SMS balances. */
   missingAmounts: number

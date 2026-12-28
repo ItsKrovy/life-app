@@ -533,6 +533,31 @@ static async Task TestAuthenticatedHttp()
     await Reply("""{"ok":true}""");
     await transfer;
 
+    var refreshBank = api.RefreshBankAsync(connection, timeout.Token);
+    request = await server.GetContextAsync().WaitAsync(timeout.Token);
+    Check(request.Request.Url?.Query == "?module=refresh-balance" && request.Request.HttpMethod == "POST"
+        && request.Request.Headers["x-mobile-secret"] == "test", "Ask the phone through the shared authenticated refresh action.");
+    await Reply("""{"ok":true,"sender":"132525"}""");
+    await refreshBank;
+
+    var bank = new BankSwitchCommand("start", Guid.NewGuid().ToString("N"), "cycle", null,
+        120001.50m, 50.01m, 100, "132525");
+    var changeBank = api.ChangeBankAsync(connection, bank, timeout.Token);
+    request = await server.GetContextAsync().WaitAsync(timeout.Token);
+    Check(request.Request.Url?.Query == "?module=bank-switch" && request.Request.Headers["x-mobile-secret"] == "test"
+        && await JsonSerializer.DeserializeAsync<BankSwitchCommand>(request.Request.InputStream, LifeJson.Options, timeout.Token) == bank,
+        "Bank switch uses the authenticated device API with exact balances.");
+    await Reply(JsonSerializer.Serialize(new { ok = true, operationId = bank.OperationId }));
+    await changeBank;
+    var switched = JsonSerializer.Deserialize<Spend>("""
+        {"bankSwitchCycleId":"cycle","bankSwitch":{"id":"test","status":"completed","sender":"132525",
+        "tdb":120001.50,"fee":100,"opening":50.01,"transfer":119901.50,"available":119951.51,"budgetOffset":-49.99},
+        "balanceComparison":{"basis":"bank","currentBalance":119951.51},"dailyLimit":12345.67,
+        "survival":{"status":"active","remaining":120001.50}}
+        """, LifeJson.Options)!;
+    Check(switched.BankSwitch?.Available == switched.DisplayBalance && switched.DisplayBalance == BankSwitchCommand.ReadAmount("119951.51")
+        && switched.Survival?.Remaining == 120001.50m && switched.DailyAllowance == 12345.67m,
+        "Show confirmed cash independently of the spending plan.");
     var expense = new ExpenseCreate("0123456789abcdef0123456789abcdef", 72.59m, "Lunch", "food", new(2026, 12, 2), "MNT");
     var capture = api.CreateExpenseAsync(connection, expense, timeout.Token);
     request = await server.GetContextAsync().WaitAsync(timeout.Token);

@@ -86,6 +86,30 @@ public sealed class LifeApi : ILifeApi, IDisposable
 
     private sealed record ExpenseCategoryReply(bool Ok, string? Category, string? Error);
 
+    public async Task RefreshBankAsync(LifeConnection connection, CancellationToken token)
+    {
+        using var response = await SendAsync(connection, "/api/kotlin?module=refresh-balance", new { }, token);
+        if (!response.IsSuccessStatusCode ||
+            await response.Content.ReadFromJsonAsync<RefreshBankReply>(LifeJson.Options, token) is not { Ok: true })
+            throw new LifeApiException("Утас руу хүсэлт илгээж чадсангүй. Холболтоо шалгана уу.");
+    }
+
+    private sealed record RefreshBankReply(bool Ok);
+
+    public async Task ChangeBankAsync(LifeConnection connection, BankSwitchCommand command, CancellationToken token)
+    {
+        using var response = await SendAsync(connection, "/api/kotlin?module=bank-switch", command, token,
+            timeout: TimeSpan.FromSeconds(60));
+        BankSwitchReply? reply;
+        try { reply = await response.Content.ReadFromJsonAsync<BankSwitchReply>(LifeJson.Options, token); }
+        catch (JsonException) { reply = null; }
+        if (!response.IsSuccessStatusCode || reply is not { Ok: true } || reply.OperationId != command.OperationId)
+            throw new LifeApiException(reply?.Error ?? "Шилжилтийн төлөвийг шинэчилж шалгана уу.",
+                conflict: response.StatusCode == HttpStatusCode.Conflict);
+    }
+
+    private sealed record BankSwitchReply(bool Ok, string? OperationId, string? Error);
+
     public async Task CreateExpenseAsync(LifeConnection connection, ExpenseCreate command, CancellationToken token)
     {
         using var response = await SendAsync(connection, "/api/kotlin?module=expense-create", command, token);

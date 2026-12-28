@@ -1,6 +1,6 @@
 import { RefreshCw } from 'lucide-react'
 import { useState } from 'react'
-import { useRefreshBalance, useSettings } from '../hooks/useFinance'
+import { useAppData, useRefreshBalance } from '../hooks/useFinance'
 
 export function RefreshBalanceButton({
   className = 'btn хоёрдогч',
@@ -8,10 +8,11 @@ export function RefreshBalanceButton({
   className?: string
 }) {
   const refresh = useRefreshBalance()
-  const { data: settings } = useSettings()
+  const { data } = useAppData()
   const [error, setError] = useState('')
   const [note, setNote] = useState('')
-  const sender = settings?.smsSender?.trim()
+  const pending = data?.bankSwitch?.status === 'pending'
+  const sender = data?.settings?.smsSender?.trim()
 
   return (
     <div className="refresh-balance-wrap">
@@ -24,7 +25,9 @@ export function RefreshBalanceButton({
           setNote('')
           void refresh
             .mutateAsync()
-            .then(() => setNote('Requested the latest bank SMS from your phone. The balance updates when the receipt syncs.'))
+            .then(() => setNote(pending
+              ? 'Дутуу байгаа нэг баримтыг шалгах хүсэлт утсанд илгээлээ. Хоёр SMS дутуу бол эхнийх нь бүртгэгдсэний дараа дахин дарна уу.'
+              : 'Банкны сүүлийн SMS-ийг шалгах хүсэлт утсанд илгээлээ. Баримт ирэхэд үлдэгдэл шинэчлэгдэнэ.'))
             .catch((e: unknown) =>
               setError(e instanceof Error ? e.message : 'Шинэчлэлт бүтэлгүйтлээ'),
             )
@@ -36,8 +39,7 @@ export function RefreshBalanceButton({
       {error ? <p className="form-error" role="alert">{error}</p> : null}
       {!error && refresh.isPending ? (
         <p className="muted form-hint">
-          Утаснаас хамгийн сүүлийн үеийн мэдээллийг асууж байна
-          {sender ? ` ${sender}` : ' банк'} SMS…
+          {pending ? 'Шилжүүлгийн дутуу SMS-ийг шалгаж байна…' : `${sender || 'Банк'} · Сүүлийн SMS-ийг шалгаж байна…`}
         </p>
       ) : null}
       {!error && !refresh.isPending && note ? (

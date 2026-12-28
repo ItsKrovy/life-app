@@ -1,9 +1,10 @@
+import { protectBankSwitch } from "@/modules/spend/lib/bank-switch";
 import { publishDocumentChanged } from "../document-events";
 import { eq, like, sql } from "drizzle-orm";
 import { files, documents, documentStorageControl } from "./schema";
 import { ensureSchema, getDb, isDatabaseConfigured } from "./client";
-import { coordinatorEnabled, readCoordinated, commitCoordinated, RevisionConflict, type SaveContext } from "../coordinator-client";
-import type { Version } from "../storage-protocol";
+import { coordinatorEnabled, readCoordinatedHead, readCoordinated, commitCoordinated, RevisionConflict, type SaveContext } from "../coordinator-client";
+import { hash, isBankSwitchBackup, type Version } from "../storage-protocol";
 import { SPEND_STEAM_WISHLIST_PATH } from "@/modules/spend/lib/paths";
 import { SALARY_LOGS_PATH } from "@/modules/spend/lib/salary-logs";
 
@@ -85,6 +86,7 @@ export async function saveDocument(
   updatedAt = new Date(),
   context?: SaveContext,
 ): Promise<Date> {
+  if (isBankSwitchBackup(pathname)) throw new Error("Bank switch backups are immutable");
   if (coordinatorEnabled()) {
     if (!context) throw new Error("Conditional save required. Reload this client before saving.");
     const accepted = await commitCoordinated({ pathname, payload, deleted: false,
@@ -94,6 +96,10 @@ export async function saveDocument(
   await ensureSchema();
   await getDb().transaction(async tx => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${pathname}), 0)`);
+    if (pathname === "spend/data.json") {
+      const [before] = await tx.select().from(documents).where(eq(documents.pathname, pathname)).limit(1);
+      payload = protectBankSwitch(payload, before?.payload);
+    }
     await tx
     .insert(documents)
     .values({ pathname, payload, updatedAt })
@@ -128,14 +134,14 @@ export async function modifyDocument<T>(
 ): Promise<T> {
   if (coordinatorEnabled()) {
     for (let attempt = 0; attempt < 5; attempt++) {
-      const row = await readCoordinated(pathname);
-      const outcome = await modify(row.deleted ? null : { payload: row.payload,
+      const row = isBankSwitchBackup(pathname) ? await readCoordinatedHead(pathname) : await readCoordinated(pathname);
+      const outcome = await modify(!row || row.deleted ? null : { payload: row.payload,
         updatedAt: new Date(row.updatedAt), version: { generation: row.generation, revision: row.revision } });
       if (!outcome.save) return outcome.value;
       const updatedAt = outcome.save.updatedAt ?? new Date();
       try {
         await commitCoordinated({ pathname, payload: outcome.save.payload, deleted: false,
-          expected: { generation: row.generation, revision: row.revision },
+          expected: row ? { generation: row.generation, revision: row.revision } : null,
           operationId: operationId ?? crypto.randomUUID(), updatedAt: updatedAt.toISOString(), source });
         return outcome.value;
       } catch (error) { if (!(error instanceof RevisionConflict)) throw error; }
@@ -158,6 +164,9 @@ export async function modifyDocument<T>(
       : null;
     const outcome = await modify(current);
     if (outcome.save) {
+      if (isBankSwitchBackup(pathname) && (row || source !== "system" ||
+          pathname !== `spend/bank-switch/${await hash(outcome.save.payload)}/data.json`))
+        throw new Error("Invalid bank switch backup");
       changed = true;
       const updatedAt = outcome.save.updatedAt ?? new Date();
       await tx
@@ -170,7 +179,7 @@ export async function modifyDocument<T>(
     }
     return outcome.value;
   });
-  if (changed) await publishDocumentChanged(pathname, operationId ?? crypto.randomUUID());
+  if (changed && !isBankSwitchBackup(pathname)) await publishDocumentChanged(pathname, operationId ?? crypto.randomUUID());
   return result;
 }
 
@@ -181,6 +190,7 @@ export async function modifyLegacyDocumentPair(
   modify: (rows: readonly [StoredDocument | null, StoredDocument | null]) =>
     readonly [DocumentUpdate<null>["save"], DocumentUpdate<null>["save"]],
 ): Promise<void> {
+  if (paths.some(isBankSwitchBackup)) throw new Error("Bank switch backups are immutable");
   if (coordinatorEnabled()) throw new Error("Use coordinator revisions for this write");
   await ensureSchema();
   const changed = await getDb().transaction(async tx => {

@@ -429,7 +429,24 @@ data class BettingSummary(
 )
 
 @Serializable
+data class BankSwitchStatus(
+    val status: String,
+    val sender: String,
+    val incoming: SwitchReceipt? = null,
+    val outgoing: SwitchReceipt? = null,
+    val id: String = "",
+    val startedAt: String = "",
+    val expiresAt: String = "",
+    val transfer: Double = 0.0,
+    val tdb: Double = 0.0,
+)
+
+@Serializable
+data class SwitchReceipt(val amount: Double)
+
+@Serializable
 data class SpendSnapshot(
+    val bankSwitch: BankSwitchStatus? = null,
     val betting: BettingSummary? = null,
     val billAdvice: BillAdvice? = null,
     val pauseSavingsAmount: Double = 0.0,

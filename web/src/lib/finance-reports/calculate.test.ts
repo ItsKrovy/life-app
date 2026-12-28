@@ -149,3 +149,20 @@ test("recorded bill payment uses actual MNT paid, not its earlier FX estimate", 
     conversion: { originalAmount: 20, originalCurrency: "USD", convertedAmount: 72000, convertedCurrency: "MNT", exchangeRate: "3600", exchangeRateDate: "2026-11-03", exchangeRateProvider: "golomt", exchangeRateType: "non_cash_sell" } }];
   assert.equal(calculateReport(s, weekly, now).totals.essentialBills, 7300000);
 });
+
+test("a bank switch updates the report balance without adding a flow or exposing the switch as salary", () => {
+  const sources = fixtureSources();
+  const baseline = calculateReport(sources, weekly, now);
+  const occurredAt = "2026-11-08T04:02:00Z";
+  const receipt = { id: "sms:1", date: "2026-11-08", occurredAt, recordedAt: occurredAt, amount: 3000000, balance: 3000010.50 };
+  sources.spend.bankSwitch = {
+    id: "fixture", cycleId: "cycle", sender: "132525", status: "completed",
+    startedAt: "2026-11-08T04:01:00Z", expiresAt: "2026-11-09T04:01:00Z",
+    confirmedAt: "2026-11-08T04:03:00Z", tdb: 3000100, fee: 100, opening: 10.50, transfer: 3000000,
+    outgoing: { ...receipt, id: "sms:2", balance: 0 }, incoming: receipt, available: receipt.balance,
+    difference: 0, budgetOffset: -89.50, backups: {},
+  };
+  const result = calculateReport(sources, weekly, now);
+  assert.equal(result.balance.closing?.amount, 300001050);
+  assert.deepEqual(result.totals, baseline.totals);
+});

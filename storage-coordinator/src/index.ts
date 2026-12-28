@@ -1,3 +1,4 @@
+import { protectBankSwitch } from "../../web/src/modules/spend/lib/bank-switch";
 import { SPEND_BLOB_PATH } from "../../web/src/modules/spend/lib/paths";
 import { stampTrackingState } from "../../web/src/modules/spend/lib/tracking-state";
 import {
@@ -7,7 +8,7 @@ import { DurableObject } from "cloudflare:workers";
 import { timingSafeEqual } from "node:crypto";
 import { Providers, providerFailure } from "./providers";
 import {
-  DOCUMENT_PATHS, ProtocolError, hash, matches, retryDelay, validateCommit, unionLogPayload,
+  isBankSwitchBackup, DOCUMENT_PATHS, ProtocolError, hash, matches, retryDelay, validateCommit, unionLogPayload,
   type Commit, type Snapshot, type Receipt, type Provider, type D1ReplicaStatus,
 } from "./protocol";
 
@@ -92,6 +93,8 @@ export class DocumentCoordinator extends DurableObject<Env> {
     const c = validateCommit(input);
     if (this.env.STORAGE_MODE !== "live" && c.source !== "bootstrap") throw new ProtocolError(503, "bootstrap_only");
     if (this.env.STORAGE_MODE === "live" && c.source === "bootstrap") throw new ProtocolError(409, "bootstrap_disabled");
+    if (isBankSwitchBackup(c.pathname) && c.pathname !== `spend/bank-switch/${await hash(c.payload)}/data.json`)
+      throw new ProtocolError(400, "invalid_request");
     const requestHash = await hash(c);
     const check = () => {
       const receipt = this.receipt(c.operationId);
@@ -121,7 +124,12 @@ export class DocumentCoordinator extends DurableObject<Env> {
     let payload = c.pathname === "spend/logs.json" && !c.deleted && c.source !== "bootstrap"
       ? unionLogPayload(this.state<Snapshot>("head")?.payload, c.payload) : c.payload;
     if (c.pathname === SPEND_BLOB_PATH && !c.deleted && c.source !== "bootstrap") {
-      payload = stampTrackingState(c.payload, this.state<Snapshot>("head")?.payload, {
+      const previous = this.state<Snapshot>("head")?.payload;
+      if (c.source === "ui") {
+        try { payload = protectBankSwitch(payload, previous); }
+        catch { throw new ProtocolError(409, "revision_conflict"); }
+      }
+      payload = stampTrackingState(payload, previous, {
         operationId: c.operationId, effectiveAt: new Date().toISOString(),
       });
     }
@@ -167,7 +175,7 @@ export class DocumentCoordinator extends DurableObject<Env> {
         if (provider === staged) this.ctx.storage.sql.exec("DELETE FROM jobs WHERE id = ?", provider);
         else this.enqueue(provider, snapshot, null, c.source!);
       }
-      if (c.source !== "bootstrap") {
+      if (c.source !== "bootstrap" && !isBankSwitchBackup(c.pathname)) {
         this.enqueue("effects", snapshot, previous, c.source!);
       }
       await this.ctx.storage.setAlarm(Date.now() + 1_000);
@@ -336,7 +344,7 @@ export default {
         return new Response(response.body, { status: response.status, headers: response.headers });
       }
       const pathname = url.searchParams.get("pathname") ?? "";
-      if (!DOCUMENT_PATHS.has(pathname)) return json({ error: "invalid_path" }, 400);
+      if (!DOCUMENT_PATHS.has(pathname) && !isBankSwitchBackup(pathname)) return json({ error: "invalid_path" }, 400);
       const stub = env.DOCUMENTS.getByName(pathname);
       if (url.pathname === "/receipt" && request.method === "GET") {
         const operationId = url.searchParams.get("operationId") ?? "";

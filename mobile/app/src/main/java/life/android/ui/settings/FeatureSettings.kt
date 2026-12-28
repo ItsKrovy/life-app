@@ -85,6 +85,16 @@ internal fun SmsSettings(vm: LifeViewModel, state: LifeState) {
     LifeCard {
         Eyebrow("Банкны SMS")
         Muted("Зөвшөөрсөн илгээгчдийн дэмжигдсэн гүйлгээ болон цахилгааны SMS-ийг таны сервер рүү дамжуулна. Зөвшөөрсөн банкны SMS-ээр вебээс үлдэгдэл шинэчилж болно.")
+        state.snapshotOrNull()?.spend?.bankSwitch?.let { transfer ->
+            when (transfer.status) {
+                "pending" -> {
+                    Muted("Банк солих · TDB болон ${transfer.sender}-г хоёуланг нь зөвшөөрнө үү.")
+                    Muted("TDB ${if (transfer.outgoing == null) "…" else "✓"} · Голомт ${if (transfer.incoming == null) "…" else "✓"} · Веб эсвэл Windows дээр батална уу.")
+                }
+                "completed" -> Muted("Голомт банк · ${transfer.sender}. Жагсаалтаас зөвхөн TDB-г хасаад хадгална уу.")
+                "reverted" -> Muted("Шилжилтийг буцаасан. Өмнөх илгээгчдээ шалгана уу.")
+            }
+        }
         ToggleRow("Шинэ SMS дамжуулах", status.label, enabled, vm::setSmsSubmit)
         if (heldSms > 0) Muted("Дамжуулаагүй SMS · $heldSms. Эдгээр SMS төхөөрөмж дээр шифрлэгдсэн хэвээр байна.")
         ToggleRow("Вебээс үлдэгдэл шинэчлэх",
@@ -105,7 +115,7 @@ internal fun SmsSettings(vm: LifeViewModel, state: LifeState) {
             onValueChange = { senders = it },
             modifier = Modifier.fillMaxWidth(),
             label = { Text("Зөвшөөрсөн илгээгчид") },
-            supportingText = { Text("Нэр, дугаарыг таслал эсвэл шинэ мөрөөр тусгаарлана. Цахилгааны дугаар 137004.") },
+            supportingText = { Text("Нэр, дугаарыг таслал эсвэл шинэ мөрөөр тусгаарлана. Голомтын SMS дээрх 132525 эсвэл GolomtBank-ийг сонгоно. Цахилгааны дугаар 137004.") },
         )
         OutlinedButton(onClick = { vm.setSmsAllowedSenders(senders) }, enabled = senders.trim() != savedSenders) {
             Text("Илгээгчдийг хадгалах")

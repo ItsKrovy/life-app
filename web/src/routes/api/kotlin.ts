@@ -1,3 +1,5 @@
+import { refreshFromPhone } from "@/modules/spend/lib/refresh-balance.server";
+import { handleBankSwitch } from "@/modules/spend/lib/bank-switch.server";
 import { handleDesktopMobile } from "@/modules/desktop/lib/service.server";
 import { createFileRoute } from "@tanstack/react-router";
 import { coordinatorEnabled, documentsConfigured } from "@/lib/coordinator-client";
@@ -178,6 +180,15 @@ export const Route = createFileRoute("/api/kotlin")({
           return handleLifeInboxMobile(request);
         if (new URL(request.url).searchParams.get("module") === "expense-category")
           return handleExpenseCategory(request);
+        if (new URL(request.url).searchParams.get("module") === "refresh-balance") {
+          if (request.headers.has("origin")) return json({ ok: false }, 401);
+          try {
+            const result = await refreshFromPhone();
+            return json(result, result.ok ? 200 : 503);
+          } catch { return json({ ok: false }, 503); }
+        }
+        if (new URL(request.url).searchParams.get("module") === "bank-switch")
+          return handleBankSwitch(request);
         if (new URL(request.url).searchParams.get("module") === "expense-create")
           return handleExpenseCreate(request);
         if (new URL(request.url).searchParams.get("module") === "finance-allocation")

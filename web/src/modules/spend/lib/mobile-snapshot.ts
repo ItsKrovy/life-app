@@ -452,6 +452,9 @@ export function buildMobileSnapshot(input: {
       : undefined,
     spend: {
       updatedAt: input.spend.updatedAt,
+      bankSwitchCycleId: input.spend.bankSwitch?.status === "pending" ? input.spend.bankSwitch.cycleId :
+        view.survival.status === "active" ? latestRevenue(input.spend.revenue)?.id : undefined,
+      bankSwitch: input.spend.bankSwitch && { ...input.spend.bankSwitch, backups: undefined },
       ...view,
       budget: input.spend.budget,
       settings: { currency: input.spend.settings.currency, trackingEnabled: input.spend.settings.trackingEnabled,

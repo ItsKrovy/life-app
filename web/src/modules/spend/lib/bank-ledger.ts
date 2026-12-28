@@ -63,6 +63,11 @@ export function refreshDailyBalances(
   for (const date of [...dates].sort()) {
     while (index < ordered.length && ordered[index]!.date <= date) latest = ordered[index++]!
     const prior = existing.get(date)
+    // Carried switch observations are cash only, never ledger movements.
+    if (prior?.transactionId.startsWith('bank-switch:') && (!latest || prior.observedAt > latest.occurredAt)) {
+      rows.push(prior)
+      continue
+    }
     if (!latest) {
       if (prior) rows.push(prior)
       continue
@@ -78,16 +83,33 @@ export function refreshDailyBalances(
 /** Morning cron records yesterday, excluding any SMS from this morning. Retry is a no-op. */
 export function recordDailyBankBalance(data: AppData, date: string, instant: Date): AppData {
   const previous = data.dailyBalances ?? []
+  const observation = bankBalanceOn(data, date)
+  if (observation?.transactionId.startsWith('bank-switch:')) {
+    if (previous.some(row => row.id === date)) return data
+    const row = { ...observation, id: date, recordedAt: instant.toISOString() }
+    return { ...data, dailyBalances: [row, ...previous].sort((a, b) => b.id.localeCompare(a.id)) }
+  }
   const dailyBalances = refreshDailyBalances(data.bankTransactions ?? [], previous, instant.toISOString(), date)
   if (dailyBalances.length === previous.length && dailyBalances.every((row, i) => row === previous[i])) return data
   return { ...data, dailyBalances }
 }
 
-export type BankHistory = Pick<AppData, 'bankTransactions' | 'dailyBalances'>
+export type BankHistory = Pick<AppData, 'bankTransactions' | 'dailyBalances' | 'bankSwitch'>
 
 /** Both lists are sorted newest first. A missing or stale daily cache must not hide a newer receipt. */
 export function bankBalanceOn(data: BankHistory, date: string): DailyBankBalance | null {
-  const cached = data.dailyBalances?.find(row => row.id <= date)
+  const latest = ledgerBalanceOn(data, date)
+  const state = data.bankSwitch
+  const incoming = state?.incoming
+  if (state?.status !== 'completed' || !incoming || date < incoming.date ||
+      (latest && latest.observedAt > incoming.occurredAt)) return latest
+  return { id: incoming.date, transactionId: 'bank-switch:' + state.id, balance: incoming.balance,
+    observedOn: incoming.date, observedAt: incoming.occurredAt, recordedAt: state.confirmedAt! }
+}
+
+/** The bank switch supplies actual cash, never a new starting point for the spending plan. */
+export function ledgerBalanceOn(data: BankHistory, date: string): DailyBankBalance | null {
+  const cached = data.dailyBalances?.find(row => row.id <= date && !row.transactionId.startsWith('bank-switch:'))
   const receipt = data.bankTransactions?.find(row => row.date <= date)
   if (!receipt) return cached ?? null
   if (cached) {

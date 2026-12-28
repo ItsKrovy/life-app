@@ -168,6 +168,28 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
         new("Энэ долоо хоног", Money(session?.Current?.Spend?.WeekTotal)),
     ];
 
+    public string BankSwitchSummary => session?.Current?.Spend?.BankSwitch?.Summary() ??
+        "Мөчлөгөө хэвээр хадгалж, TDB-ээс Голомт банк руу нэг удаа шилжинэ.";
+    public bool CanChangeBank => session is { State: SyncState.Ready, IsRefreshing: false,
+        Current.Spend.BankSwitchCycleId.Length: > 0 };
+    public (Guid Scope, Spend Spend)? BankSwitchContext => CanChangeBank && connection is { } saved
+        ? (saved.Scope, session!.Current!.Spend!) : null;
+
+    public async Task RefreshBankAsync()
+    {
+        if (connection is not { } saved || session is not { } active)
+            throw new LifeApiException("Серверт холбогдоно уу.");
+        await api.RefreshBankAsync(saved, active.Cancellation);
+    }
+
+    public async Task ChangeBankAsync(Guid scope, BankSwitchCommand command)
+    {
+        if (connection is not { } saved || saved.Scope != scope || session is not { } active || !CanChangeBank)
+            throw new LifeApiException("Холболтоо шинэчилж дахин оролдоно уу.");
+        try { await api.ChangeBankAsync(saved, command, active.Cancellation); }
+        finally { active.Refresh(); }
+    }
+
     public string BalanceTitle => session?.Current?.Spend?.HasBankBalance == true ? "Банкны мэдээлсэн үлдэгдэл" : "Тооцоолсон үлдэгдэл";
     public string Balance => Money(session?.Current?.Spend?.DisplayBalance);
     public string BalanceObserved => session?.Current?.Spend?.BalanceComparison?.CurrentObservedOn is { Length: > 0 } date
@@ -740,7 +762,7 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
                      nameof(LastSync), nameof(LiveStatus), nameof(Spending), nameof(Recent), nameof(SavingsAccounts), nameof(HasSavings),
                      nameof(Loans), nameof(LoanMetrics), nameof(LoanHeadline), nameof(CanManageLoans), nameof(HasOpenLoans),
                      nameof(LoanBudget), nameof(TotalLoanBalance),
-                     nameof(BalanceObserved), nameof(TodayTotal), nameof(DailyLimit), nameof(CycleDaysLeft), nameof(CycleProgress),
+                     nameof(BankSwitchSummary), nameof(CanChangeBank), nameof(BalanceObserved), nameof(TodayTotal), nameof(DailyLimit), nameof(CycleDaysLeft), nameof(CycleProgress),
                      nameof(NextBills), nameof(RecentActivity),
                      nameof(ExpenseCaptureStatus), nameof(ExpenseCaptureLabel), nameof(CanOpenExpenseCapture), nameof(LedgerCacheNotice),
                      nameof(BillSections), nameof(BillCycleSummary), nameof(CanAddBill), nameof(Balance), nameof(BalanceTitle), nameof(SavingsBalance), nameof(SavingsDailyInterest),

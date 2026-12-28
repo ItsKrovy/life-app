@@ -7,6 +7,14 @@ import life.android.sms.SmsSenderFilter
 class PrefsStore(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("life_prefs", Context.MODE_PRIVATE)
 
+    init {
+        if (!prefs.contains(SMS_ALLOWED_SENDERS)) {
+            val existing = prefs.contains("onboarding_version") || prefs.contains(SMS_SUBMIT) ||
+                prefs.contains("sms_balance_refresh")
+            prefs.edit().putString(SMS_ALLOWED_SENDERS, SmsSenderFilter.initialSenders(existing)).apply()
+        }
+    }
+
     internal fun initializeOnboarding(existingCredentials: Boolean, balancePermission: Boolean) {
         if (prefs.contains("onboarding_version")) return
         val initial = OnboardingState.initial(existingCredentials)

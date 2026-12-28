@@ -256,6 +256,7 @@ export function mergeAppData(args: MergeArgs<AppData>): AppData {
     bankCategoryLabels,
     // The server owns receipt ingestion and corrections. Cached edits must
     // neither remove a new receipt nor bring back a corrected duplicate.
+    bankSwitch: remote.bankSwitch,
     bankTransactions: normalizeBankTransactions(remote.bankTransactions ?? base?.bankTransactions ?? local.bankTransactions),
     dailyBalances: normalizeDailyBalances(remote.dailyBalances ?? base?.dailyBalances ?? local.dailyBalances),
     pauseSavings: remote.pauseSavings ?? base?.pauseSavings ?? local.pauseSavings,
@@ -273,7 +274,7 @@ export function mergeAppData(args: MergeArgs<AppData>): AppData {
         remote.settings.trackingEnabled,
         newer,
       ),
-      smsSender: pickScalar(
+      smsSender: remote.bankSwitch && remote.bankSwitch.status !== "reverted" ? remote.bankSwitch.sender : pickScalar(
         base ? base.settings.smsSender ?? null : undefined,
         local.settings.smsSender ?? null,
         remote.settings.smsSender ?? null,

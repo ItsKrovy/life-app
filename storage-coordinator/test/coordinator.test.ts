@@ -2,7 +2,7 @@ import { env, exports } from "cloudflare:workers";
 import { reset, runInDurableObject, runDurableObjectAlarm, evictDurableObject } from "cloudflare:test";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { Providers } from "../src/providers";
-import { replicaKey, type Commit, type Snapshot, type Provider } from "../src/protocol";
+import { hash, replicaKey, type Commit, type Snapshot, type Provider } from "../src/protocol";
 import { SPEND_BLOB_PATH } from "../../web/src/modules/spend/lib/paths";
 import { trackingStateFromPayload } from "../../web/src/modules/spend/lib/tracking-state";
 
@@ -504,4 +504,42 @@ it("retains desktop command invalidations across delivery failure and eviction",
   expect((await s.status()).pending).toEqual([]);
   expect(effect).toHaveBeenCalledTimes(2);
   expect(effect.mock.calls[1][0].operationId).toBe(input.operationId);
+});
+
+it("keeps verified bank switch backups immutable and out of document notifications", async () => {
+  const s = stub();
+  await runInDurableObject(s, instance => {
+    Object.assign(instance, { env: { ...env, STORAGE_MODE: "live" } });
+  });
+  const payload = { data: { expenses: [], archives: [] } };
+  const pathname = `spend/bank-switch/${await hash(payload)}/data.json`;
+  const input: Commit = { ...request(null, payload), pathname, source: "system" };
+  await expect(Promise.resolve(s.commit({ ...input, payload: { bad: true } }))).rejects.toThrow("invalid_request");
+  await expect(Promise.resolve(s.commit({ ...input, source: "ui" }))).rejects.toThrow("invalid_request");
+  const accepted = await s.commit(input);
+  expect((await s.read()).snapshot?.payload).toEqual(payload);
+  expect((await s.status()).pending.some(job => job.provider === "effects")).toBe(false);
+  await expect(Promise.resolve(s.commit({ ...request(accepted.snapshot), pathname, source: "system" }))).rejects.toThrow("invalid_request");
+  expect((await s.read()).snapshot).toEqual(accepted.snapshot);
+});
+
+it("protects the armed cycle and transfer receipts across older client edits", async () => {
+  const s = stub();
+  await runInDurableObject(s, instance => {
+    Object.assign(instance, { env: { ...env, STORAGE_MODE: "live" } });
+  });
+  const edit = (head: Snapshot | null, data: object, source: Commit["source"] = "ui"): Commit => ({
+    ...request(head, { data }), pathname: SPEND_BLOB_PATH, source,
+  });
+  const existing = { settings: { smsSender: "TDB" }, revenue: { entries: [{ id: "active", amount: 1000 }] } };
+  const bankSwitch = { id: "fixture", cycleId: "active", status: "pending", sender: "132525",
+    incoming: { id: "sms:fixture" } };
+  const initial = (await s.commit(edit(null, { ...existing, bankSwitch }))).snapshot;
+  expect(initial.payload).toEqual({ data: existing });
+  const armed = (await s.commit(edit(initial, { ...existing, bankSwitch }, "system"))).snapshot;
+  const saved = (await s.commit(edit(armed, { ...existing, wishes: ["updated"] }))).snapshot;
+  expect(saved.payload).toEqual({ data: { ...existing, wishes: ["updated"], settings: { smsSender: "132525" }, bankSwitch } });
+  const reset = { ...existing, revenue: { entries: [{ id: "replacement", amount: 1000 }] } };
+  await expect(Promise.resolve(s.commit(edit(saved, reset)))).rejects.toThrow("revision_conflict");
+  expect((await s.read()).snapshot).toEqual(saved);
 });

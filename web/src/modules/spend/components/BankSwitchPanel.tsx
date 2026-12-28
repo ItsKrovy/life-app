@@ -1,0 +1,98 @@
+import { useState, type FormEvent } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { GOLOMT_SENDERS, type BankSwitchCommand, type GolomtSender } from "../lib/bank-switch";
+import { submitBankSwitch } from "../lib/bank-switch.functions";
+import { latestRevenue } from "../lib/revenue";
+import { spendStore } from "../lib/store";
+import type { AppData } from "../types";
+
+const money = (amount: number) => amount.toLocaleString("mn-MN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " ₮";
+
+function Amount({ name, label }: { name: string; label: string }) {
+  return <>
+    <label htmlFor={name}>{label} (₮)</label>
+    <Input id={name} name={name} required inputMode="decimal" pattern="[0-9]+([.][0-9]{1,2})?" maxLength={18} placeholder="0.00" />
+  </>;
+}
+
+export function BankSwitchPanel({ data, synced }: { data: AppData; synced: boolean }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const state = data.bankSwitch;
+  const cycleId = latestRevenue(data.revenue)?.id;
+  const start = !state || state.status === "reverted";
+  const active = state?.status === "pending";
+  const identity = () => ({ operationId: crypto.randomUUID().replaceAll("-", ""),
+    cycleId: state?.status === "pending" ? state.cycleId : cycleId ?? "", switchId: state?.id });
+
+  async function run(command?: BankSwitchCommand) {
+    setBusy(true);
+    setError("");
+    try {
+      if (command) {
+        const result = await submitBankSwitch({ data: command });
+        if (!result.ok) setError(result.error);
+      }
+      await spendStore.pull();
+    } catch {
+      setError("Холболтоо шалгаад төлөвөө шинэчилнэ үү. Дахин мөнгө бүү шилжүүлээрэй.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const amount = (name: string) => Number(form.get(name));
+    void run(start ? { ...identity(), action: "start", tdb: amount("tdb"), opening: amount("opening"),
+      fee: amount("fee"), sender: form.get("sender") as GolomtSender }
+      : { ...identity(), action: "confirm", available: amount("available") });
+  }
+
+  return <section className="card" aria-labelledby="bank-switch-title">
+    <h2 id="bank-switch-title">Банк солих · TDB → Голомт</h2>
+    {state?.status === "reverted" && <p role="status">Өмнөх банкны тохиргоо сэргэв. Бодит шилжүүлэг буцахгүй.</p>}
+    {start ? <>
+      <p className="muted settings-desc">Мөчлөг хэвээр үлдэнэ. Life мөнгө шилжүүлэхгүй. Хоёр банкны боломжит үлдэгдэл, TDB-ийн шимтгэлийг шалгаад нөөц хуулбар үүсгэнэ үү.</p>
+      <form className="settings-form" onSubmit={submit}>
+        <Amount name="tdb" label="TDB-ийн боломжит үлдэгдэл" />
+        <Amount name="opening" label="Голомтын одоогийн үлдэгдэл" />
+        <Amount name="fee" label="TDB-ийн шилжүүлгийн шимтгэл" />
+        <label htmlFor="switchSender">Утсанд харагдах Голомтын SMS илгээгч</label>
+        <select id="switchSender" name="sender" required defaultValue="">
+          <option disabled value="">Илгээгч сонгох</option>
+          {GOLOMT_SENDERS.map(sender => <option key={sender}>{sender}</option>)}
+        </select>
+        <Button disabled={!synced || !cycleId || busy} type="submit">Нөөцлөөд эхлүүлэх</Button>
+      </form>
+    </> : <>
+      <p role="status">{active ? "Нөөц хуулбар бэлэн · SMS хүлээж байна" : "Голомт банк руу шилжсэн"} · {state.sender}</p>
+      <p>TDB {money(state.tdb)} · Шимтгэл {money(state.fee)} · Шилжүүлэх дүн <strong>{money(state.transfer)}</strong></p>
+      <p>Голомтын өмнөх үлдэгдэл {money(state.opening)} · Хүлээгдэж буй үлдэгдэл {money(state.opening + state.transfer)}</p>
+      <p>TDB SMS {state.outgoing ? `✓ · Шилжүүлсэн ${money(state.outgoing.amount)} · Үлдэгдэл ${money(state.outgoing.balance)}` : "…"}</p>
+      <p>Голомтын SMS {state.incoming ? `✓ · Шилжиж ирсэн ${money(state.incoming.amount)} · Үлдэгдэл ${money(state.incoming.balance)}` : "…"}</p>
+      {state.incoming && <p>Зөрүү {money(state.incoming.balance - state.opening - state.transfer)}</p>}
+      {active && <p className="muted settings-desc">Android дээр TDB болон {state.sender}-г зөвшөөрнө үү. Шилжүүлэг хийх хугацаа {new Date(state.expiresAt).toLocaleString("mn-MN")} хүртэл. Шилжүүлсэн бол дахин бүү илгээгээрэй. Батлах хүртлээ өөр гүйлгээ бүү хийгээрэй. SMS дутуу бол “Үлдэгдэл шинэчлэх” товчийг дарна уу.</p>}
+      {active && Date.parse(state.expiresAt) < Date.now() &&
+        <p role="alert" className="form-error">Шилжүүлэг хийх хугацаа дууссан. Мөнгө бүү шилжүүлээрэй. Өмнө нь шилжүүлсэн бол хоёр SMS-ээ шалгана уу.</p>}
+      {active && state.incoming && state.outgoing && <form className="settings-form" onSubmit={submit}>
+        <Amount name="available" label="Шилжүүлсний дараах Голомтын боломжит үлдэгдэл" />
+        <label><input type="checkbox" required /> TDB-д 0 ₮ үлдсэн. Дүн, шимтгэл, зөрүүг шалгасан.</label>
+        <Button disabled={!synced || busy} type="submit">Шилжилтийг батлах</Button>
+      </form>}
+      {state.status === "completed" && <p>Баталсан үлдэгдэл {money(state.available!)} · Төсвөөс тусад нь тооцсон дүн {money(state.budgetOffset!)}. Android жагсаалтаас TDB-г хасна уу.</p>}
+      <div className="btn-row">
+        <Button type="button" variant="outline" disabled={busy} onClick={() => void run()}>Төлөв шинэчлэх</Button>
+        <Button type="button" variant="outline" disabled={!synced || busy} onClick={() => {
+          if (window.confirm("Life-ийн өмнөх банкны тохиргоог сэргээх үү? Бодит шилжүүлэг буцахгүй."))
+            void run({ ...identity(), action: "undo" });
+        }}>Шилжилтийг буцаах</Button>
+      </div>
+    </>}
+    {!synced && <p className="muted">Өгөгдлөө синк хийсний дараа үргэлжлүүлнэ үү.</p>}
+    {busy && <p role="status">Шалгаж байна…</p>}
+    {error && <p role="alert" className="form-error">{error}</p>}
+  </section>;
+}

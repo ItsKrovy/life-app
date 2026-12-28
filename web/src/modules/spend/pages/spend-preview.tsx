@@ -35,6 +35,7 @@ export function SpendPreviewPage() {
         revenue={revenue}
         bankTransactions={bankTransactions}
         dailyBalances={data.dailyBalances}
+        bankSwitch={data.bankSwitch}
         dailyLimit={dailyLimit}
         subscriptions={subscriptions}
         currency={settings?.currency ?? "MNT"}

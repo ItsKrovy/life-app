@@ -4,7 +4,9 @@
 
 Live горимд баримтын хувилбарыг Cloudflare D1, Vercel Blob, Supabase гэсэн дарааллаар хадгална. Зөвхөн амжилттай баталгаажсан хувилбарыг клиентэд буцаана.
 
-Аппын үндсэн таван өгөгдлийн баримт энэхүү хадгалалтын системд хамрагдана. Файл болон валютын ханшийн (FX) мэдээллийг Postgres-д хэвээр хадгална.
+Аппын үндсэн баримтуудыг `DOCUMENT_PATHS` жагсаалтаар хязгаарлана. [Банк солих үеийн нөөц хуулбарыг](../web/docs/storage-setup.md#банк-солих-үеийн-нөөц-хуулбар) зөвхөн сервер `spend/bank-switch/<sha256>/data.json` замд `source: "system"`, `expected: null` нөхцөлөөр үүсгэнэ. Durable Object нь агуулгын хэшийг шалгаж, дарж бичих болон устгах хүсэлтийг хориглоно. Хуулбарыг ердийн журмаар бусад хадгалалт руу хуулна. Нөөц хуулбарт Pusher мэдэгдэл үүсгэхгүй. `spend/data.json` баримтыг клиентээс хадгалахад серверийн шилжилтийн төлөвийг хадгалж, шилжилт дуусаагүй үед мөчлөг солих хүсэлтийг хориглоно.
+
+Файл болон валютын ханшийн (FX) мэдээллийг Postgres-д хэвээр хадгална.
 
 **Тохиргоо, оношилгоо, өгөгдөл шилжүүлэх, шинэ системд шилжих (cutover) болон өмнөх хувилбар руу буцах (rollback) командууд:** [storage-setup.md](../web/docs/storage-setup.md).
 
@@ -35,8 +37,8 @@ npm run build
 `Deploy storage coordinator` GitHub Actions workflow нь `master` салбар руу дараах файл, хавтасны өөрчлөлтийг push хийхэд автоматаар ажиллана.
 
 - `storage-coordinator/**`
-- Хадгалалтын нэгдсэн протокол: `web/src/lib/storage-protocol.ts`
-
+- Хадгалалтын нэгдсэн протокол (`web/src/lib/storage-protocol.ts`)
+- Банк солих үеийн төлөвийн шалгалт (`web/src/modules/spend/lib/bank-switch.ts`)
 - Цалингийн бүртгэлийн шалгалт (`web/src/modules/spend/lib/salary-logs.ts`) болон цалингийн тооцоо (`web/src/modules/finance/lib/salary.ts`).
 - `.github/workflows/storage-coordinator-deploy.yml`
 

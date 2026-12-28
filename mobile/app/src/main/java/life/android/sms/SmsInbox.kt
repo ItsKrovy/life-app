@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.provider.Telephony
 import androidx.core.content.ContextCompat
+import life.android.data.BankSwitchStatus
 import life.android.data.SmsPayload
 import life.android.data.smsPayloadOrNull
 
@@ -13,13 +14,15 @@ class SmsInbox(private val context: Context) {
         ContextCompat.checkSelfPermission(context, Manifest.permission.READ_SMS) ==
             PackageManager.PERMISSION_GRANTED
 
-    fun latestMatching(sender: String?, allowedSenders: String): SmsPayload? {
+    fun latestMatching(sender: String?, allowedSenders: String, bankSwitch: BankSwitchStatus? = null): SmsPayload? {
         if (!hasReadPermission()) return null
         val rows = readInbox(limit = 40, allowedSenders = allowedSenders)
-        val picked = SmsMatch.pickLatest(rows, sender.orEmpty(), allowedSenders) ?: return null
+        val pending = bankSwitch?.takeIf { it.status == "pending" }
+        val picked = (if (pending != null) SmsMatch.missingReceipt(rows, pending, allowedSenders)
+            else SmsMatch.pickLatest(rows, sender.orEmpty(), allowedSenders)) ?: return null
         // DATE_SENT is the service-center timestamp used by SmsReceiver.
         val timestamp = picked.sentMillis.takeIf { it > 0 } ?: picked.dateMillis
-        return smsPayloadOrNull(picked.address, listOf(picked.body), timestamp)
+        return smsPayloadOrNull(picked.address, listOf(picked.body), timestamp)?.copy(bankSwitchId = pending?.id)
     }
 
     private fun readInbox(limit: Int, allowedSenders: String): List<InboxSms> {

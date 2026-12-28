@@ -6,6 +6,11 @@ export const ELECTRICITY_DATA_PATH = "electricity/data.json";
 export const LIFE_INBOX_DATA_PATH = "life-inbox/data.json";
 export const QUICK_COMMAND_DATA_PATH = "quick-command/data.json";
 
+// Private immutable copies are reachable only through the server's storage
+// protocol. Never register them for the general-purpose browser document API.
+export const isBankSwitchBackup = (path: unknown): path is string =>
+  typeof path === "string" && /^spend\/bank-switch\/[a-f0-9]{64}\/data\.json$/.test(path);
+
 export const DOCUMENT_PATHS = new Set([
   "spend/data.json", "spend/summary.json", "spend/logs.json",
   SALARY_LOGS_PATH, SPEND_STEAM_WISHLIST_PATH,
@@ -46,7 +51,8 @@ export class ProtocolError extends Error {
 export function validateCommit(input: unknown): Commit {
   if (!input || typeof input !== "object") throw new ProtocolError(400, "invalid_request");
   const c = input as Commit;
-  if (!DOCUMENT_PATHS.has(c.pathname) || !/^[a-zA-Z0-9_-]{16,100}$/.test(c.operationId) ||
+  if ((!DOCUMENT_PATHS.has(c.pathname) && !isBankSwitchBackup(c.pathname)) ||
+      (isBankSwitchBackup(c.pathname) && (c.deleted || c.expected !== null || c.source !== "system")) || !/^[a-zA-Z0-9_-]{16,100}$/.test(c.operationId) ||
       typeof c.updatedAt !== "string" || !Number.isFinite(Date.parse(c.updatedAt)) ||
       (c.source !== undefined && !["ui", "sms", "system", "bootstrap"].includes(c.source)) ||
       typeof c.deleted !== "boolean" || c.payload === undefined ||

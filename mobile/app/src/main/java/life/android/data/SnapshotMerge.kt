@@ -25,6 +25,7 @@ object SnapshotMerge {
                 categories = (previous.spend.categories + incoming.spend.categories)
                     .associateBy { it.id }.values.toList(),
                 transactions = previous.spend.transactions,
+                bankSwitch = previous.spend.bankSwitch,
                 balanceComparison = incoming.spend.balanceComparison
                     ?: previous.spend.balanceComparison?.takeIf { it.basis == "bank" },
                 betting = previous.spend.betting,

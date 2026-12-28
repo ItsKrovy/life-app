@@ -1,3 +1,4 @@
+import { readBankSwitch } from './bank-switch'
 import {
   createDefaultAppData,
   DEFAULT_CURRENCY,
@@ -101,6 +102,7 @@ export function normalizeAppData(raw: unknown): AppData {
         : 0,
     expenses,
     bankTransactions,
+    bankSwitch: readBankSwitch(data.bankSwitch),
     bankCategoryLabels: Array.isArray(data.bankCategoryLabels) ? data.bankCategoryLabels.filter((label) =>
       label && typeof label.id === 'string' && label.id && typeof label.category === 'string' && label.category,
     ).map(({ id, category }) => ({ id, category })) : [],

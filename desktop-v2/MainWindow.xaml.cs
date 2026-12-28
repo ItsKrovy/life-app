@@ -40,6 +40,28 @@ public partial class MainWindow : Window
         return dialog.ShowDialog();
     }
 
+    private async void RequestBankRefresh(object sender, RoutedEventArgs e)
+    {
+        var button = (Button)sender;
+        button.IsEnabled = false;
+        try
+        {
+            await viewModel.RefreshBankAsync();
+            BankRefreshNotice.Text = "Банкны сүүлийн SMS-ийг шалгах хүсэлтийг утас руу илгээлээ.";
+        }
+        catch (Exception error)
+        {
+            BankRefreshNotice.Text = error is LifeApiException ? error.Message : "Холболтоо шалгаад дахин оролдоно уу.";
+        }
+        finally { button.IsEnabled = true; }
+    }
+
+    private void OpenBankSwitch(object sender, RoutedEventArgs e)
+    {
+        if (viewModel.BankSwitchContext is { } context)
+            ShowEditor(new BankSwitchWindow(context.Spend, command => viewModel.ChangeBankAsync(context.Scope, command)));
+    }
+
     internal void OpenSettings(bool forSignIn = false)
     {
         NavigateTo(WorkspacePage.Settings);

@@ -1,4 +1,4 @@
-import { DOCUMENT_PATHS, ELECTRICITY_DATA_PATH, LIFE_INBOX_DATA_PATH, QUICK_COMMAND_DATA_PATH, type Commit, type Snapshot, type Version } from "./storage-protocol";
+import { isBankSwitchBackup, DOCUMENT_PATHS, ELECTRICITY_DATA_PATH, LIFE_INBOX_DATA_PATH, QUICK_COMMAND_DATA_PATH, type Commit, type Snapshot, type Version } from "./storage-protocol";
 import { SPEND_STEAM_WISHLIST_PATH } from "@/modules/spend/lib/paths";
 import { AI_DATA_PATH } from "@/modules/ai/lib/types";
 import { syntheticEnvironment } from "./synthetic-environment.server";
@@ -44,7 +44,7 @@ export async function coordinatorRequest<T>(path: string, body?: unknown): Promi
   return response.json() as Promise<T>;
 }
 export async function readCoordinatedHead(pathname: string): Promise<Snapshot | null> {
-  if (!DOCUMENT_PATHS.has(pathname)) throw new Error("Document path is not registered for replication");
+  if (!DOCUMENT_PATHS.has(pathname) && !isBankSwitchBackup(pathname)) throw new Error("Document path is not registered for replication");
   const result = await coordinatorRequest<{ snapshot: Snapshot | null }>(`/document?pathname=${encodeURIComponent(pathname)}`);
   return result.snapshot;
 }

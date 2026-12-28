@@ -1,3 +1,4 @@
+import { planningOffset, switchReceipt, type SwitchReceipt } from "./bank-switch";
 import { differenceInCalendarDays, endOfMonth, format, parseISO, startOfDay } from "date-fns";
 import {
   addExpense,
@@ -21,6 +22,7 @@ import type { BankTransaction } from "../types";
 import { categoryForSmsRemarks } from "./categories";
 
 export type IncomingSms = {
+  bankSwitchId?: string;
   sender?: string;
   number?: string;
   message?: string;
@@ -42,7 +44,10 @@ export type ApplySmsSkipped =
   | "tracking_off"
   | "not_debit"
   | "unparsed"
-  | "credit";
+  | "credit"
+  | "bank_switch"
+  | "inactive_bank"
+  | "defer";
 
 export type ApplySmsResult = {
   data: AppData;
@@ -372,6 +377,7 @@ function applyBankCreditSms(
   now: Date,
   smsKey: string,
   occurredAt: string,
+  actualBalance: number,
 ): ApplySmsResult {
   const amount = Math.round(parsed.balance);
   const day = Number(parsed.date.slice(-2));
@@ -379,7 +385,7 @@ function applyBankCreditSms(
   // The original balance date survives resets of the live spending window.
   const currentCycle = latestRevenue(data.revenue);
   if (
-    isLoanDisbursement(parsed.remarks) || parsed.amount < MIN_CYCLE_CREDIT || amount <= 0 ||
+    isLoanDisbursement(parsed.remarks) || parsed.amount < MIN_CYCLE_CREDIT || Math.round(actualBalance) <= 0 ||
     day < CYCLE_CREDIT_FIRST_DAY || day > CYCLE_CREDIT_LAST_DAY ||
     (currentCycle && currentCycle.receivedOn >= windowStart)
   ) {
@@ -397,12 +403,12 @@ function applyBankCreditSms(
     expectedBankChange: Math.round(parsed.amount),
   });
   const next = applyNewBalance(data, {
-    amount,
+    amount: Math.round(actualBalance),
     endDate,
     receivedOn: parsed.date,
     spendFrom: parsed.date,
     createdAt: occurredAt,
-    openingBalance: parsed.balance,
+    openingBalance: actualBalance,
     saveThisMonth: false,
     now,
   });
@@ -471,6 +477,7 @@ export function applySms(
   timestamp?: string,
   receivedAt = now,
   source: SmsIngestSource = "relay",
+  sender?: string,
 ): ApplySmsResult {
   const parsed = parseBankMessage(message);
   if (!parsed) {
@@ -506,6 +513,19 @@ export function applySms(
     return { data, expense: findExpenseBySmsKey(data, existing?.id ?? id) ?? null,
       duplicate: true, transaction: existing };
   }
+  if (data.bankSwitch) {
+    const receipt: SwitchReceipt = { id, amount: parsed.amount, balance: parsed.balance,
+      date: parsed.date, occurredAt, recordedAt: receivedAt.toISOString() };
+    const action = switchReceipt(data.bankSwitch, receipt, /^\s*TDB:/i.test(message), parsed.credited, sender);
+    if (action === "incoming" || action === "outgoing") {
+      if (!suppliedTime || !Number.isFinite(suppliedTime.getTime()))
+        return { data, expense: null, duplicate: false, skipped: "defer" };
+      return { data: { ...data, bankSwitch: { ...data.bankSwitch, [action]: receipt } },
+        expense: null, duplicate: false, skipped: "bank_switch" };
+    }
+    if (action) return { data, expense: null, duplicate: action === "duplicate",
+      skipped: action === "duplicate" ? "bank_switch" : action };
+  }
   const transaction: BankTransaction = {
     id, direction, amount: parsed.amount, balance: parsed.balance, date: parsed.date,
     note: parsed.remarks, occurredAt,
@@ -519,9 +539,11 @@ export function applySms(
     || (opening && !belongsToCycle(opening, transaction.date, occurredAt));
   let result: ApplySmsResult = { data, expense: null, duplicate: false };
   if (!historical) {
+    const offset = opening ? planningOffset(data.bankSwitch, opening.id, occurredAt) : 0;
+    const planning = offset ? { ...parsed, balance: Math.round((parsed.balance - offset) * 100) / 100 } : parsed;
     result = parsed.credited
-      ? applyBankCreditSms(data, parsed, message, now, id, occurredAt)
-      : applyDebitSms(data, parsed, message, now, bill, id);
+      ? applyBankCreditSms(data, planning, message, now, id, occurredAt, parsed.balance)
+      : applyDebitSms(data, planning, message, now, bill, id);
   }
   // Capture the reconciliation result once. Replaying adjacent balances after edits,
   // late deliveries or cycle resets would invent differences never added to the total.
