@@ -2,6 +2,7 @@ package life.android
 
 import life.android.data.BankSwitchStatus
 import life.android.data.SwitchReceipt
+import life.android.data.SwitchCorrection
 import life.android.sms.InboxSms
 import life.android.sms.SmsMatch
 import org.junit.Assert.assertEquals
@@ -88,6 +89,22 @@ class SmsMatchTest {
         assertNull(SmsMatch.missingReceipt(rows, partial, "132525, 137004"))
         assertNull(SmsMatch.missingReceipt(rows, state.copy(status = "completed"), allowed))
         assertNull(SmsMatch.missingReceipt(rows, partial.copy(outgoing = SwitchReceipt(5000.0)), allowed))
+    }
+
+    @Test
+    fun correctionRecoversOnlyTheActualPairWithAnExactTdbResidual() {
+        val planned = BankSwitchStatus("pending", "GolomtBank", id = "fixture", transfer = 5100.0, tdb = 5200.0,
+            startedAt = "1970-01-01T00:00:00.005Z", expiresAt = "1970-01-02T00:00:00.005Z")
+        val approved = "GolomtBank, TDB, 137004"
+        val golomt = credit.copy(address = "GolomtBank", dateMillis = 7, body = credit.body.replace("50,000.00", "5,000.00"))
+        val rows = listOf(tdbDebit.copy(sentMillis = 4), tdbDebit.copy(body = tdbDebit.body.replace("50,950.00", "0.00")),
+            golomt.copy(address = "132525"), tdbDebit, golomt)
+        assertNull(SmsMatch.missingReceipt(rows, planned, approved))
+        val reviewed = planned.copy(correction = SwitchCorrection(5000.0, 50950.0))
+        assertEquals(tdbDebit, SmsMatch.missingReceipt(rows, reviewed, approved))
+        assertEquals(golomt, SmsMatch.missingReceipt(rows, reviewed.copy(outgoing = SwitchReceipt(5000.0)), approved))
+        assertNull(SmsMatch.missingReceipt(rows, reviewed.copy(incoming = SwitchReceipt(5000.0)), "GolomtBank"))
+        assertNull(SmsMatch.receiptWindow(reviewed.copy(expiresAt = "1970-01-03T00:00:00Z")))
     }
 
     @Test

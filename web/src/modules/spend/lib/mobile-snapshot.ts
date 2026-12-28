@@ -454,7 +454,10 @@ export function buildMobileSnapshot(input: {
       updatedAt: input.spend.updatedAt,
       bankSwitchCycleId: input.spend.bankSwitch?.status === "pending" ? input.spend.bankSwitch.cycleId :
         view.survival.status === "active" ? latestRevenue(input.spend.revenue)?.id : undefined,
-      bankSwitch: input.spend.bankSwitch && { ...input.spend.bankSwitch, backups: undefined },
+      bankSwitch: input.spend.bankSwitch && { ...input.spend.bankSwitch, backups: undefined,
+        // Existing Android versions select inbox candidates using these top-level fields.
+        transfer: input.spend.bankSwitch.correction?.transfer ?? input.spend.bankSwitch.transfer,
+        fee: input.spend.bankSwitch.correction?.fee ?? input.spend.bankSwitch.fee },
       ...view,
       budget: input.spend.budget,
       settings: { currency: input.spend.settings.currency, trackingEnabled: input.spend.settings.trackingEnabled,

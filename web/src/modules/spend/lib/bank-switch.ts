@@ -4,6 +4,7 @@ import type { AppData, BankTransaction } from "../types";
 export const GOLOMT_SENDERS = ["132525", "GolomtBank"] as const;
 export type GolomtSender = (typeof GOLOMT_SENDERS)[number];
 export type SwitchReceipt = Pick<BankTransaction, "id" | "amount" | "balance" | "occurredAt" | "date" | "recordedAt">;
+type TransferDetails = { transfer: number; tdbHeld: number; fee: number };
 
 export type BankSwitch = {
   id: string;
@@ -16,6 +17,9 @@ export type BankSwitch = {
   opening: number;
   fee: number;
   transfer: number;
+  // Retain the original plan and its timestamps. Only the user can replace
+  // the expected receipt amounts for an already executed transfer.
+  correction?: TransferDetails & { id: string };
   outgoing?: SwitchReceipt;
   incoming?: SwitchReceipt;
   available?: number;
@@ -31,8 +35,10 @@ export type BankSwitchCommand = {
   operationId: string;
   cycleId: string;
   switchId?: string | null;
+  correctionId?: string | null;
 } & (
   | { action: "start"; tdb: number; opening: number; fee: number; sender: GolomtSender }
+  | ({ action: "correct" } & TransferDetails)
   | { action: "confirm"; available: number }
   | { action: "undo" }
 );
@@ -40,6 +46,16 @@ export type BankSwitchCommand = {
 export const cents = (value: number) => Math.round(value * 100);
 export const validMoney = (value: unknown): value is number =>
   typeof value === "number" && value >= 0 && Number.isSafeInteger(cents(value)) && cents(value) / 100 === value;
+
+export function validCorrection(details: TransferDetails) {
+  return [details.transfer, details.fee, details.tdbHeld].every(validMoney) && details.transfer > 0 &&
+    Number.isSafeInteger(cents(details.transfer) + cents(details.fee) + cents(details.tdbHeld));
+}
+
+export function correctionMatches(state: BankSwitch, details: TransferDetails) {
+  return (!state.outgoing || (state.outgoing.amount === details.transfer && state.outgoing.balance === details.tdbHeld)) &&
+    (!state.incoming || state.incoming.amount === details.transfer);
+}
 
 export function readBankSwitch(value: BankSwitch | undefined) {
   if (value === undefined) return;
@@ -54,6 +70,8 @@ export function readBankSwitch(value: BankSwitch | undefined) {
       cents(value.tdb) - cents(value.fee) !== cents(value.transfer) || value.transfer <= 0 ||
       !Number.isFinite(Date.parse(value.startedAt)) || !Number.isFinite(Date.parse(value.expiresAt)) ||
       !value.backups || !validReceipt(value.incoming) || !validReceipt(value.outgoing) ||
+      (value.correction !== undefined && (!value.correction || !/^[a-f0-9]{32}$/.test(value.correction.id) ||
+        !validCorrection(value.correction) || !correctionMatches(value, value.correction))) ||
       (value.status === "reverted" && !Number.isFinite(Date.parse(value.revertedAt!))) ||
       (value.status === "completed" && (!value.incoming || !value.outgoing ||
         !Number.isFinite(Date.parse(value.confirmedAt!)) || value.incoming.balance !== value.available ||
@@ -87,9 +105,11 @@ export function switchReceipt(
   if (!tdb && credit && state.incoming && receipt.amount === state.incoming.amount &&
       receipt.balance === state.incoming.balance && receipt.date === state.incoming.date &&
       Math.abs(time - Date.parse(state.incoming.occurredAt)) <= 5_000) return "duplicate";
-  const outgoing = tdb && !credit && (
-    (receipt.amount === state.transfer && (receipt.balance === 0 || receipt.balance === state.fee)) ||
-    (receipt.amount === state.tdb && receipt.balance === 0));
+  const transfer = state.correction?.transfer ?? state.transfer;
+  const outgoing = tdb && !credit && (state.correction
+    ? receipt.amount === transfer && receipt.balance === state.correction.tdbHeld
+    : (receipt.amount === transfer && (receipt.balance === 0 || receipt.balance === state.fee)) ||
+      (receipt.amount === state.tdb && receipt.balance === 0));
   if (state.status === "reverted") {
     // A retry can carry a slightly different TDB service-centre timestamp.
     if (tdb && matches && outgoing && time <= Date.parse(state.revertedAt!)) return "duplicate";
@@ -105,7 +125,7 @@ export function switchReceipt(
     if (receipt.date < state.incoming!.date || time <= Date.parse(state.incoming!.occurredAt)) return "inactive_bank";
     return;
   }
-  if (matches && credit && receipt.amount === state.transfer && !state.incoming) return "incoming";
+  if (matches && credit && receipt.amount === transfer && !state.incoming) return "incoming";
   // Do not acknowledge an unrelated Golomt receipt as delivered. Android's
   // encrypted outbox retries it after confirmation.
   return "defer";

@@ -19,6 +19,14 @@ public partial class BankSwitchWindow : Window
         var ready = state is { Status: "pending", Outgoing: not null, Incoming: not null };
         Summary.Text = state?.Summary() ?? "Банк солих · Одоогийн мөчлөг хэвээр үлдэнэ.";
         Prepare.Visibility = start ? Visibility.Visible : Visibility.Collapsed;
+        Correction.Visibility = state?.Status == "pending" ? Visibility.Visible : Visibility.Collapsed;
+        if (state?.Correction is { } corrected)
+        {
+            ReviewText.Text = "TDB-ийн боломжит үлдэгдэл 0 ₮. Түгжсэн дүн, шимтгэл, Голомтын үлдэгдлийг шалгасан.";
+            Transferred.Text = corrected.Transfer.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+            Remaining.Text = corrected.TdbHeld.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+            ActualFee.Text = corrected.Fee.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+        }
         Confirm.Visibility = ready ? Visibility.Visible : Visibility.Collapsed;
         Submit.Content = start ? "Нөөцлөөд эхлүүлэх" : "Шилжилтийг батлах";
         Submit.Visibility = start || ready ? Visibility.Visible : Visibility.Collapsed;
@@ -32,7 +40,7 @@ public partial class BankSwitchWindow : Window
                 : state.ExpiresAt < DateTimeOffset.UtcNow
                     ? "Шилжүүлэг хийх хугацаа дууссан. Мөнгө бүү шилжүүлээрэй. Өмнө нь шилжүүлсэн бол хоёр SMS-ээ шалгана уу."
                     : $"Android дээр TDB болон {state.Sender}-г зөвшөөрнө үү. Мөнгөө шилжүүлсэн бол дахин бүү илгээгээрэй.";
-            if (!ready) Notice.Text = "SMS ирсний дараа цонхыг хааж, мэдээллээ шинэчлээд дахин нээнэ үү. SMS дутуу бол Үлдэгдэл шинэчлэх товчийг дарна уу.";
+            if (!ready) Notice.Text = "Хоёр SMS ирсэн ч тэмдэглэгээ гараагүй бол шилжүүлсэн дүн, TDB-ийн үлдэгдлийг шалгаад “Шилжүүлсэн дүнг засах” хэсгийг ашиглана уу.";
         }
     }
 
@@ -40,11 +48,17 @@ public partial class BankSwitchWindow : Window
     {
         try
         {
-            var command = new BankSwitchCommand("undo", Guid.NewGuid().ToString("N"), spend.BankSwitchCycleId!, spend.BankSwitch?.Id);
+            var command = new BankSwitchCommand("undo", Guid.NewGuid().ToString("N"), spend.BankSwitchCycleId!, spend.BankSwitch?.Id,
+                CorrectionId: spend.BankSwitch?.Correction?.Id);
             if (sender == Undo)
             {
                 if (MessageBox.Show(this, "Life-ийн өмнөх банкны тохиргоог сэргээх үү? Бодит шилжүүлэг буцахгүй.",
                     Title, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            }
+            else if (sender == Correct)
+            {
+                command = command with { Action = "correct", Transfer = BankSwitchCommand.ReadAmount(Transferred.Text),
+                    TdbHeld = BankSwitchCommand.ReadAmount(Remaining.Text), Fee = BankSwitchCommand.ReadAmount(ActualFee.Text) };
             }
             else if (Prepare.IsVisible)
             {
@@ -58,7 +72,7 @@ public partial class BankSwitchWindow : Window
                 if (Checked.IsChecked != true) throw new FormatException("Хоёр банкны үлдэгдлийг шалгана уу.");
                 command = command with { Action = "confirm", Available = BankSwitchCommand.ReadAmount(Available.Text) };
             }
-            Actions.IsEnabled = false;
+            Actions.IsEnabled = Correct.IsEnabled = false;
             Notice.Text = "Хадгалж байна…";
             await save(command);
             if (IsVisible) DialogResult = true;
@@ -67,6 +81,6 @@ public partial class BankSwitchWindow : Window
         {
             Notice.Text = error is FormatException or LifeApiException ? error.Message : "Сүлжээгээ шалгаж, төлөвийг шинэчилнэ үү.";
         }
-        finally { Actions.IsEnabled = true; }
+        finally { Actions.IsEnabled = Correct.IsEnabled = true; }
     }
 }

@@ -4,7 +4,7 @@ import { hash, ProtocolError } from "@/lib/storage-protocol";
 import { AI_DATA_PATH } from "@/modules/ai/lib/types";
 import { nowInTimeZone } from "@/lib/timezone";
 import type { AppData } from "../types";
-import { cents, GOLOMT_SENDERS, validMoney, type BankSwitch, type BankSwitchCommand } from "./bank-switch";
+import { cents, correctionMatches, GOLOMT_SENDERS, validCorrection, validMoney, type BankSwitch, type BankSwitchCommand } from "./bank-switch";
 import { latestRevenue, survivalSnapshot } from "./revenue";
 import { SPEND_BLOB_PATH, spendDataFromDocument } from "./spend-blob";
 import { SPEND_LOGS_PATH, SPEND_SUMMARY_PATH } from "./paths";
@@ -20,7 +20,9 @@ function validate(command: BankSwitchCommand) {
   if (!command || !id(command.operationId) || typeof command.cycleId !== "string" ||
       !command.cycleId || command.cycleId.length > 256 || (command.switchId != null && !id(command.switchId)) ||
       (command.action !== "start" && !command.switchId) ||
-      !["start", "confirm", "undo"].includes(command.action) ||
+      (command.correctionId != null && !id(command.correctionId)) ||
+      !["start", "correct", "confirm", "undo"].includes(command.action) ||
+      (command.action === "correct" && (!validCorrection(command) || command.operationId === command.switchId)) ||
       (command.action === "start" && (!GOLOMT_SENDERS.includes(command.sender) ||
         ![command.tdb, command.opening, command.fee].every(validMoney) || command.tdb <= command.fee ||
         !Number.isSafeInteger(cents(command.opening) + cents(command.tdb)))) ||
@@ -86,6 +88,14 @@ export function transitionBankSwitch(
   }
   if ((command.switchId ?? null) !== (state?.id ?? null)) return stale();
   if (state && command.action !== "start" && state.cycleId !== command.cycleId) return stale();
+  if (command.action === "correct" && state?.correction?.id === command.operationId) {
+    const saved = state.correction;
+    if (saved.transfer !== command.transfer || saved.tdbHeld !== command.tdbHeld || saved.fee !== command.fee)
+      return stale();
+    return null;
+  }
+  if ((command.action === "correct" || command.action === "confirm") &&
+      (command.correctionId ?? null) !== (state?.correction?.id ?? null)) return stale();
   if (state && command.action === "confirm" && state.status === "completed" && command.available === state.available)
     return null;
   if (state && command.action === "undo" && state.status === "reverted") return null;
@@ -107,13 +117,21 @@ export function transitionBankSwitch(
       transfer: (cents(command.tdb) - cents(command.fee)) / 100, backups,
     };
   }
-  if (command.action !== "confirm" || state?.status !== "pending" || state.cycleId !== command.cycleId ||
-      !state.incoming || !state.outgoing) return stale();
+  if (state?.status !== "pending" || state.cycleId !== command.cycleId) return stale();
+  if (command.action === "correct") {
+    if (!correctionMatches(state, command))
+      return fail("Зассан дүн өмнө нь хүлээн авсан SMS-тэй зөрж байна. Хоёр баримтаа шалгана уу.");
+    if (!Number.isSafeInteger(cents(state.opening) + cents(command.transfer)))
+      return fail("Шилжүүлсэн дүнг шалгана уу.");
+    return { ...state, correction: { id: command.operationId, transfer: command.transfer,
+      tdbHeld: command.tdbHeld, fee: command.fee } };
+  }
+  if (command.action !== "confirm" || !state.incoming || !state.outgoing) return stale();
   if (command.available !== state.incoming.balance)
     return fail("Голомтын боломжит үлдэгдэл SMS-тэй таарахгүй байна. Гүйлгээг шалгана уу.");
   return {
     ...state, status: "completed", confirmedAt: instant.toISOString(), available: command.available,
-    difference: (cents(command.available) - cents(state.opening) - cents(state.transfer)) / 100,
+    difference: (cents(command.available) - cents(state.opening) - cents(state.correction?.transfer ?? state.transfer)) / 100,
     budgetOffset: (cents(command.available) - cents(plan.remaining) - cents(plan.paydayKeep)) / 100,
   };
 }
@@ -125,7 +143,8 @@ export async function changeBank(command: BankSwitchCommand) {
   const preview = transitionBankSwitch(spendDataFromDocument(original.payload), command, new Date(), {});
   if (!preview) return;
   const backups = command.action === "start" ? await backupFinancialData(original.payload) : preview.backups;
-  const restored = command.action === "undo" ? await verifiedBackup(backups[SPEND_BLOB_PATH]!) : undefined;
+  const restored = command.action === "undo" || command.action === "correct"
+    ? await verifiedBackup(backups[SPEND_BLOB_PATH]!) : undefined;
   await modifyDocument(SPEND_BLOB_PATH, async row => {
     if (!row) return stale();
     const now = new Date();

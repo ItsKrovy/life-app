@@ -16,8 +16,9 @@ class SmsInbox(private val context: Context) {
 
     fun latestMatching(sender: String?, allowedSenders: String, bankSwitch: BankSwitchStatus? = null): SmsPayload? {
         if (!hasReadPermission()) return null
-        val rows = readInbox(limit = 40, allowedSenders = allowedSenders)
         val pending = bankSwitch?.takeIf { it.status == "pending" }
+        val window = pending?.let { SmsMatch.receiptWindow(it) ?: return null }
+        val rows = readInbox(allowedSenders, window)
         val picked = (if (pending != null) SmsMatch.missingReceipt(rows, pending, allowedSenders)
             else SmsMatch.pickLatest(rows, sender.orEmpty(), allowedSenders)) ?: return null
         // DATE_SENT is the service-center timestamp used by SmsReceiver.
@@ -25,9 +26,15 @@ class SmsInbox(private val context: Context) {
         return smsPayloadOrNull(picked.address, listOf(picked.body), timestamp)?.copy(bankSwitchId = pending?.id)
     }
 
-    private fun readInbox(limit: Int, allowedSenders: String): List<InboxSms> {
-        val out = ArrayList<InboxSms>(limit)
+    private fun readInbox(allowedSenders: String, window: LongRange?): List<InboxSms> {
+        val out = ArrayList<InboxSms>()
         val resolver = context.applicationContext.contentResolver
+        // A delayed recovery may be beyond the ordinary 40-message page.
+        // Restrict that query to the original transfer window, including DATE_SENT.
+        val selection = window?.let {
+            "(${Telephony.Sms.DATE_SENT} BETWEEN ? AND ?) OR (${Telephony.Sms.DATE} BETWEEN ? AND ?)"
+        }
+        val args = window?.let { arrayOf(it.first.toString(), it.last.toString(), it.first.toString(), it.last.toString()) }
         val cursor = resolver.query(
             Telephony.Sms.Inbox.CONTENT_URI,
             arrayOf(
@@ -36,8 +43,8 @@ class SmsInbox(private val context: Context) {
                 Telephony.Sms.DATE,
                 Telephony.Sms.DATE_SENT,
             ),
-            null,
-            null,
+            selection,
+            args,
             "${Telephony.Sms.DATE} DESC",
         ) ?: return out
         cursor.use { rows ->
@@ -46,7 +53,7 @@ class SmsInbox(private val context: Context) {
             val dateIdx = rows.getColumnIndex(Telephony.Sms.DATE)
             val sentIdx = rows.getColumnIndex(Telephony.Sms.DATE_SENT)
             if (addressIdx < 0 || bodyIdx < 0 || dateIdx < 0) return out
-            repeat(limit) {
+            repeat(if (window == null) 40 else rows.count) {
                 if (!rows.moveToNext()) return out
                 val address = rows.getString(addressIdx).orEmpty()
                 if (!SmsSenderFilter.isAllowed(address, allowedSenders)) return@repeat

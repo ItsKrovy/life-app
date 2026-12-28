@@ -439,7 +439,11 @@ data class BankSwitchStatus(
     val expiresAt: String = "",
     val transfer: Double = 0.0,
     val tdb: Double = 0.0,
+    val correction: SwitchCorrection? = null,
 )
+
+@Serializable
+data class SwitchCorrection(val transfer: Double, val tdbHeld: Double)
 
 @Serializable
 data class SwitchReceipt(val amount: Double)

@@ -11,7 +11,7 @@ import { switchPayload, transitionBankSwitch } from "../src/modules/spend/lib/ba
 
 test.use({ timezoneId: "Asia/Ulaanbaatar" });
 
-test("bank switch needs explicit activation, two receipts and an exact confirmation", async ({ page, context }) => {
+for (const correct of [false, true]) test(`bank switch needs two receipts and exact confirmation, ${correct ? "corrected fee and bank hold" : "original plan"}`, async ({ page, context }) => {
   await context.addCookies([{ name: "life_session",
     value: createHash("sha256").update("mnt-session-v1:fixture-password").digest("hex"),
     url: "http://127.0.0.1:3102", httpOnly: true }]);
@@ -57,7 +57,7 @@ test("bank switch needs explicit activation, two receipts and an exact confirmat
   const panel = page.getByRole("region", { name: /Банк солих/ });
   await expect(panel.getByText("Нөөцлөөд эхлүүлэх")).toBeEnabled();
   expect(actions).toEqual([]);
-  await panel.locator("#tdb").fill("3100100");
+  await panel.locator("#tdb").fill(correct ? "3100200" : "3100100");
   await panel.locator("#opening").fill("10.57");
   await panel.locator("#fee").fill("100");
   await panel.locator("#switchSender").selectOption("132525");
@@ -66,9 +66,18 @@ test("bank switch needs explicit activation, two receipts and an exact confirmat
   await expect(panel.locator("#available")).toHaveCount(0);
   await page.setViewportSize({ width: 375, height: 740 });
   await page.emulateMedia({ colorScheme: "dark" });
+  if (correct) {
+    await panel.getByText("Шилжүүлсэн дүнг засах").click();
+    await panel.locator("#transfer").fill("3100000");
+    await panel.locator("#tdbHeld").fill("7501.45");
+    await panel.locator("#actualFee").fill("200");
+    await panel.getByText("Дүнг хадгалах").click();
+    await expect(panel).toContainText("Шилжүүлсэн дүнг хадгаллаа");
+    await expect(panel.locator("#available")).toHaveCount(0);
+  }
   for (const [sender, body] of [
     ["132525", "110*****02 has been credited with 3,100,000.00. Date: 2026-11-24. Remarks: Salary Balance: 3,100,010.57,"],
-    ["TDB", "TDB: Tanii 4000000000 dansnaas -3,100,000.00 MNT zarlaga hiigdej bolomjit uldegdel 0.00 bolloo. 11.24.26"],
+    ["TDB", `TDB: Tanii 4000000000 dansnaas -3,100,000.00 MNT zarlaga hiigdej bolomjit uldegdel ${correct ? "7,501.45" : "0.00"} bolloo. 11.24.26`],
   ] as const) {
     cloud = { ...applySms(cloud, body, now, null, "2026-11-24T03:10:00Z", now, "relay", sender).data,
       updatedAt: new Date(Date.parse(cloud.updatedAt) + 1000).toISOString() };
@@ -76,10 +85,11 @@ test("bank switch needs explicit activation, two receipts and an exact confirmat
     if (sender === "132525") await expect(panel.locator("#available")).toHaveCount(0);
   }
   await panel.locator("#available").fill("3100010.57");
+  if (correct) await expect(panel.getByRole("checkbox")).toHaveAccessibleName(/Түгжсэн дүн/);
   await panel.getByRole("checkbox").check();
   await panel.getByText("Шилжилтийг батлах").click();
   await expect(panel).toContainText("Голомт банк руу шилжсэн");
   expect(await panel.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
-  expect(actions).toEqual(["start", "confirm"]);
+  expect(actions).toEqual(correct ? ["start", "correct", "confirm"] : ["start", "confirm"]);
   expect(errors).toEqual([]);
 });

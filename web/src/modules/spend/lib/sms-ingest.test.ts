@@ -324,7 +324,7 @@ test('SMS ingestion and the morning snapshot persist atomically through real Pos
       const subscriptionsBefore = (await loadDocument('subscriptions/data.json'))!.payload
       const operation = () => crypto.randomUUID().replaceAll('-', '')
       const start = { action: 'start', cycleId: raw.revenue.entries[0]!.id, operationId: operation(),
-        tdb: 3100100, opening: 10.57, fee: 100, sender: 'GolomtBank' } as const
+        tdb: 3100200, opening: 10.57, fee: 100, sender: 'GolomtBank' } as const
       const badPath = 'spend/bank-switch/' + await hash(original) + '/data.json'
       await getSql()`insert into documents (pathname, payload, updated_at) values (${badPath}, '{}'::jsonb, now())`
       await assert.rejects(changeBank(start), /Backup verification failed/)
@@ -341,16 +341,27 @@ test('SMS ingestion and the morning snapshot persist atomically through real Pos
       const date = calendarDateInTimeZone(undefined, new Date(timestamp))
       const tdbDate = date.slice(5).replace('-', '.') + '.' + date.slice(2, 4)
       const out = { sender: 'TDB', timestamp,
-        message: `TDB: Tanii 4000000000 dansnaas -3,100,000.00 MNT zarlaga hiigdej bolomjit uldegdel 0.00 bolloo. ${tdbDate}` }
+        message: `TDB: Tanii 4000000000 dansnaas -3,100,000.00 MNT zarlaga hiigdej bolomjit uldegdel 7,501.45 bolloo. ${tdbDate}` }
       const incoming = { number: 'GolomtBank', timestamp,
         message: `110*****02 has been credited with 3,100,000.00. Date: ${date}. Remarks: Salary Balance: 3,100,010.57,` }
       const recovery = { ...out, bankSwitchId: start.operationId }
+      assert.equal((await ingestIncomingSms(out, local)).json.skipped, 'inactive_bank')
+      assert.equal((await ingestIncomingSms(incoming, local)).status, 409)
+      const correction = { action: 'correct', switchId: start.operationId, cycleId: start.cycleId,
+        operationId: operation(), transfer: 3100000, fee: 200, tdbHeld: 7501.45 } as const
+      await changeBank(correction)
+      await changeBank(correction)
+      const corrected = (await loadSpendData()).bankSwitch!
+      assert.deepEqual(corrected.backups, armed.backups)
+      assert.equal(corrected.startedAt, armed.startedAt)
+      assert.equal(corrected.expiresAt, armed.expiresAt)
+      assert.equal(corrected.correction?.tdbHeld, 7501.45)
       assert.equal((await ingestIncomingSms({ ...out, bankSwitchId: operation() }, local, 'balance-refresh')).json.skipped, 'inactive_bank')
       const results = await Promise.all([incoming, out, incoming, recovery].map(body => ingestIncomingSms(body, local)))
       assert.equal(results.filter(result => result.json.duplicate).length, 2)
       assert.ok(results.every(result => result.json.skipped === 'bank_switch' && !result.json.startedCycle))
       const confirm = { action: 'confirm', switchId: start.operationId, cycleId: start.cycleId,
-        operationId: operation(), available: 3100010.57 } as const
+        operationId: operation(), available: 3100010.57, correctionId: correction.operationId } as const
       await changeBank(confirm)
       await changeBank(confirm)
       const complete = await loadSpendData()

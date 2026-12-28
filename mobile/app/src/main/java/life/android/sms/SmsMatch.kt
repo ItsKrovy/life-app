@@ -41,24 +41,35 @@ object SmsMatch {
     }
 
     private val outgoingAmount = Regex("""dansnaas\s+-([\d,.]+)\s+MNT""", RegexOption.IGNORE_CASE)
+    private val outgoingBalance = Regex("""uldegdel\s+([\d,.]+)\s+bolloo""", RegexOption.IGNORE_CASE)
     private val incomingAmount = Regex("""has been credited with\s+([\d,]+\.\d{2})(?!\d)""", RegexOption.IGNORE_CASE)
 
-    /** Recover one missing leg on explicit refresh. The server verifies the
-     * switch ID, direction, balance, date and exact amount under the Spend lock. */
-    fun missingReceipt(rows: List<InboxSms>, state: BankSwitchStatus, allowedSenders: String): InboxSms? {
+    fun receiptWindow(state: BankSwitchStatus): LongRange? {
         if (state.status != "pending" || state.id.isBlank() || state.transfer <= 0 ||
             !SmsSenderFilter.isAllowed(state.sender, SmsSenderFilter.DEFAULT_SENDERS)) return null
         val start = runCatching { Instant.parse(state.startedAt).toEpochMilli() }.getOrNull() ?: return null
         val end = runCatching { Instant.parse(state.expiresAt).toEpochMilli() }.getOrNull() ?: return null
+        if (end - start !in 1L..86_400_000L) return null
+        return start..end
+    }
+
+    /** Recover one missing leg on explicit refresh. The server verifies the
+     * switch ID, direction, balance, date and exact amount under the Spend lock. */
+    fun missingReceipt(rows: List<InboxSms>, state: BankSwitchStatus, allowedSenders: String): InboxSms? {
+        val window = receiptWindow(state) ?: return null
+        val correction = state.correction
+        val transfer = correction?.transfer ?: state.transfer
         return rows.firstOrNull { row ->
             val time = row.sentMillis.takeIf { it > 0 } ?: row.dateMillis
-            if (time !in start..end || !SmsSenderFilter.isAllowed(row.address, allowedSenders)) return@firstOrNull false
+            if (time !in window || !SmsSenderFilter.isAllowed(row.address, allowedSenders)) return@firstOrNull false
             fun amount(pattern: Regex) = pattern.find(row.body)?.groupValues?.get(1)?.replace(",", "")?.toDoubleOrNull()
             when {
                 state.incoming == null && SmsSenderFilter.isAllowed(row.address, state.sender) ->
-                    amount(incomingAmount) == state.transfer
+                    amount(incomingAmount) == transfer
                 state.outgoing == null && SmsSenderFilter.isAllowed(row.address, "TDB") && tdbReceipt.matches(row.body.trim()) ->
-                    amount(outgoingAmount).let { it == state.transfer || it == state.tdb }
+                    if (correction != null) amount(outgoingAmount) == transfer &&
+                        amount(outgoingBalance) == correction.tdbHeld
+                    else amount(outgoingAmount).let { it == transfer || it == state.tdb }
                 else -> false
             }
         }

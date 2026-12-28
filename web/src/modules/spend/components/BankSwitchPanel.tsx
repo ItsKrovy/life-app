@@ -9,10 +9,10 @@ import type { AppData } from "../types";
 
 const money = (amount: number) => amount.toLocaleString("mn-MN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " ₮";
 
-function Amount({ name, label }: { name: string; label: string }) {
+function Amount({ name, label, value }: { name: string; label: string; value?: number }) {
   return <>
     <label htmlFor={name}>{label} (₮)</label>
-    <Input id={name} name={name} required inputMode="decimal" pattern="[0-9]+([.][0-9]{1,2})?" maxLength={18} placeholder="0.00" />
+    <Input id={name} name={name} defaultValue={value} required inputMode="decimal" pattern="[0-9]+([.][0-9]{1,2})?" maxLength={18} placeholder="0.00" />
   </>;
 }
 
@@ -23,8 +23,11 @@ export function BankSwitchPanel({ data, synced }: { data: AppData; synced: boole
   const cycleId = latestRevenue(data.revenue)?.id;
   const start = !state || state.status === "reverted";
   const active = state?.status === "pending";
+  const correction = state?.correction;
+  const transfer = correction?.transfer ?? state?.transfer ?? 0;
   const identity = () => ({ operationId: crypto.randomUUID().replaceAll("-", ""),
-    cycleId: state?.status === "pending" ? state.cycleId : cycleId ?? "", switchId: state?.id });
+    cycleId: state?.status === "pending" ? state.cycleId : cycleId ?? "", switchId: state?.id,
+    correctionId: correction?.id });
 
   async function run(command?: BankSwitchCommand) {
     setBusy(true);
@@ -46,6 +49,11 @@ export function BankSwitchPanel({ data, synced }: { data: AppData; synced: boole
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const amount = (name: string) => Number(form.get(name));
+    if (form.has("transfer")) {
+      void run({ ...identity(), action: "correct", transfer: amount("transfer"),
+        tdbHeld: amount("tdbHeld"), fee: amount("actualFee") });
+      return;
+    }
     void run(start ? { ...identity(), action: "start", tdb: amount("tdb"), opening: amount("opening"),
       fee: amount("fee"), sender: form.get("sender") as GolomtSender }
       : { ...identity(), action: "confirm", available: amount("available") });
@@ -69,17 +77,32 @@ export function BankSwitchPanel({ data, synced }: { data: AppData; synced: boole
       </form>
     </> : <>
       <p role="status">{active ? "Нөөц хуулбар бэлэн · SMS хүлээж байна" : "Голомт банк руу шилжсэн"} · {state.sender}</p>
-      <p>TDB {money(state.tdb)} · Шимтгэл {money(state.fee)} · Шилжүүлэх дүн <strong>{money(state.transfer)}</strong></p>
-      <p>Голомтын өмнөх үлдэгдэл {money(state.opening)} · Хүлээгдэж буй үлдэгдэл {money(state.opening + state.transfer)}</p>
+      {correction
+        ? <><p>Шилжүүлсэн <strong>{money(transfer)}</strong> · Шимтгэл {money(correction.fee)} · TDB-ийн түгжсэн дүн {money(correction.tdbHeld)}</p>
+          <p>TDB-ийн анхны боломжит үлдэгдлээс шилжүүлэг, шимтгэлийг хассан дүн {money(state.tdb - transfer - correction.fee)}</p></>
+        : <p>TDB {money(state.tdb)} · Шимтгэл {money(state.fee)} · Шилжүүлэх дүн <strong>{money(transfer)}</strong></p>}
+      <p>Голомтын өмнөх үлдэгдэл {money(state.opening)} · Хүлээгдэж буй үлдэгдэл {money(state.opening + transfer)}</p>
       <p>TDB SMS {state.outgoing ? `✓ · Шилжүүлсэн ${money(state.outgoing.amount)} · Үлдэгдэл ${money(state.outgoing.balance)}` : "…"}</p>
       <p>Голомтын SMS {state.incoming ? `✓ · Шилжиж ирсэн ${money(state.incoming.amount)} · Үлдэгдэл ${money(state.incoming.balance)}` : "…"}</p>
-      {state.incoming && <p>Зөрүү {money(state.incoming.balance - state.opening - state.transfer)}</p>}
-      {active && <p className="muted settings-desc">Android дээр TDB болон {state.sender}-г зөвшөөрнө үү. Шилжүүлэг хийх хугацаа {new Date(state.expiresAt).toLocaleString("mn-MN")} хүртэл. Шилжүүлсэн бол дахин бүү илгээгээрэй. Батлах хүртлээ өөр гүйлгээ бүү хийгээрэй. SMS дутуу бол “Үлдэгдэл шинэчлэх” товчийг дарна уу.</p>}
-      {active && Date.parse(state.expiresAt) < Date.now() &&
+      {state.incoming && <p>Зөрүү {money(state.incoming.balance - state.opening - transfer)}</p>}
+      {active && <p className="muted settings-desc">Android дээр TDB болон {state.sender}-г зөвшөөрнө үү. {correction
+        ? "Шилжүүлсэн дүнг хадгаллаа. Дутуу SMS бүрийг “Үлдэгдэл шинэчлэх” товчоор нөхнө үү."
+        : `Шилжүүлэг хийх хугацаа ${new Date(state.expiresAt).toLocaleString("mn-MN")} хүртэл. Хоёр SMS ирсэн ч тэмдэглэгээ гараагүй бол дүнгээ тулгана уу.`} Шилжүүлсэн бол дахин бүү илгээгээрэй. Батлах хүртлээ өөр гүйлгээ бүү хийгээрэй.</p>}
+      {active && !correction && Date.parse(state.expiresAt) < Date.now() &&
         <p role="alert" className="form-error">Шилжүүлэг хийх хугацаа дууссан. Мөнгө бүү шилжүүлээрэй. Өмнө нь шилжүүлсэн бол хоёр SMS-ээ шалгана уу.</p>}
-      {active && state.incoming && state.outgoing && <form className="settings-form" onSubmit={submit}>
+      {active && <details key={correction?.id ?? state.id}>
+        <summary>Шилжүүлсэн дүнг засах</summary>
+        <p>Хоёр SMS, TDB-ийн хуулгаа тулгана уу. TDB-д ашиглах боломжтой мөнгө үлдээгүй үед хэрэглэнэ. Төлбөрт түгжсэн дүнг SMS дээр гарснаар оруулна уу. Түгжсэн мөнгөгүй бол 0 оруулна. Төлбөрийг дахин нөөцлөхгүй.</p>
+        <form className="settings-form" onSubmit={submit}>
+          <Amount name="transfer" label="Хоёр SMS дээрх шилжүүлсэн дүн" value={correction?.transfer} />
+          <Amount name="tdbHeld" label="TDB-ийн SMS дээрх түгжсэн дүн" value={correction?.tdbHeld} />
+          <Amount name="actualFee" label="TDB-ийн хуулга дээрх шимтгэл" value={correction?.fee} />
+          <Button disabled={!synced || busy} type="submit">Дүнг хадгалах</Button>
+        </form>
+      </details>}
+      {active && state.incoming && state.outgoing && <form key={`confirm-${correction?.id ?? state.id}`} className="settings-form" onSubmit={submit}>
         <Amount name="available" label="Шилжүүлсний дараах Голомтын боломжит үлдэгдэл" />
-        <label><input type="checkbox" required /> TDB-д 0 ₮ үлдсэн. Дүн, шимтгэл, зөрүүг шалгасан.</label>
+        <label><input type="checkbox" required /> {correction ? "TDB-ийн боломжит үлдэгдэл 0 ₮. Түгжсэн дүн, шимтгэл, Голомтын үлдэгдлийг шалгасан." : "TDB-д 0 ₮ үлдсэн. Дүн, шимтгэл, зөрүүг шалгасан."}</label>
         <Button disabled={!synced || busy} type="submit">Шилжилтийг батлах</Button>
       </form>}
       {state.status === "completed" && <p>Баталсан үлдэгдэл {money(state.available!)} · Төсвөөс тусад нь тооцсон дүн {money(state.budgetOffset!)}. Android жагсаалтаас TDB-г хасна уу.</p>}

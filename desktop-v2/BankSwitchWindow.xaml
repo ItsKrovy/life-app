@@ -18,10 +18,24 @@
                 <Label Target="{Binding ElementName=SenderId}" Content="Утсанд харагдах Голомтын SMS илгээгч"/>
                 <ComboBox x:Name="SenderId"><ComboBoxItem Content="132525"/><ComboBoxItem Content="GolomtBank"/></ComboBox>
             </StackPanel>
+            <Expander x:Name="Correction" Header="Шилжүүлсэн дүнг засах" Margin="0,8">
+                <StackPanel Margin="0,8">
+                    <TextBlock TextWrapping="Wrap" Text="Хоёр SMS, TDB-ийн хуулгаа тулгана уу. TDB-д ашиглах боломжтой мөнгө үлдээгүй үед хэрэглэнэ. Төлбөрт түгжсэн дүнг SMS дээр гарснаар оруулна уу. Түгжсэн мөнгөгүй бол 0 оруулна. Төлбөрийг дахин нөөцлөхгүй."/>
+                    <Label Target="{Binding ElementName=Transferred}" Content="Хоёр SMS дээрх шилжүүлсэн дүн (₮)"/>
+                    <TextBox x:Name="Transferred" MaxLength="18"/>
+                    <Label Target="{Binding ElementName=Remaining}" Content="TDB-ийн SMS дээрх түгжсэн дүн (₮)"/>
+                    <TextBox x:Name="Remaining" MaxLength="18"/>
+                    <Label Target="{Binding ElementName=ActualFee}" Content="TDB-ийн хуулга дээрх шимтгэл (₮)"/>
+                    <TextBox x:Name="ActualFee" MaxLength="18"/>
+                    <Button x:Name="Correct" Click="Send" Content="Дүнг хадгалах" HorizontalAlignment="Left" Margin="0,10" Padding="12,6"/>
+                </StackPanel>
+            </Expander>
             <StackPanel x:Name="Confirm">
                 <Label Target="{Binding ElementName=Available}" Content="Голомтын боломжит үлдэгдэл (₮)"/>
                 <TextBox x:Name="Available" MaxLength="18"/>
-                <CheckBox x:Name="Checked" Margin="0,10" Content="TDB-д 0 ₮ үлдсэн. Дүн, шимтгэл, зөрүүг шалгасан."/>
+                <CheckBox x:Name="Checked" Margin="0,10">
+                    <TextBlock x:Name="ReviewText" TextWrapping="Wrap" Text="TDB-д 0 ₮ үлдсэн. Дүн, шимтгэл, зөрүүг шалгасан."/>
+                </CheckBox>
             </StackPanel>
             <TextBlock x:Name="Notice" TextWrapping="Wrap" Margin="0,10" AutomationProperties.LiveSetting="Polite"/>
             <WrapPanel x:Name="Actions">

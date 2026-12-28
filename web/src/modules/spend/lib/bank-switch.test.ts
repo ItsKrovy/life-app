@@ -121,6 +121,70 @@ for (const order of [[outgoing, incoming], [incoming, outgoing]]) {
   });
 }
 
+for (const tdbFirst of [true, false]) {
+  test(`recover an already sent transfer with different fee and nonzero TDB balance, ${tdbFirst ? "debit" : "credit"} first`, () => {
+    const before = fixture();
+    const begin = start(before);
+    const pending = change(before, begin);
+    const sent = outgoing.replace("2,900,000.25", "2,899,800.25").replace(" 0.00 bolloo", " 75.00 bolloo");
+    const received = incoming.replace("2,900,000.25", "2,899,800.25").replace("2,950,000.75", "2,949,800.75");
+    assert.equal(relay(pending, sent).skipped, "inactive_bank");
+    assert.equal(relay(pending, received).skipped, "defer");
+    const identity = { cycleId: begin.cycleId, switchId: begin.operationId };
+    const correction = { ...identity, action: "correct", transfer: 2899800.25, tdbHeld: 75,
+      fee: 225, operationId: id() } as const;
+    assert.throws(() => change(pending, { ...correction, tdbHeld: -10 }));
+    assert.throws(() => change(pending, { ...correction, fee: 1.001 }));
+    assert.throws(() => change(pending, { ...correction, transfer: 0 }));
+    assert.throws(() => change(pending, { ...correction, switchId: id() }));
+    let data = change(pending, correction);
+    assert.deepEqual({ ...data.bankSwitch, correction: undefined }, { ...pending.bankSwitch, correction: undefined });
+    assert.equal(change(data, correction), data);
+    assert.throws(() => change(data, { ...correction, fee: 150 }));
+    assert.throws(() => change(data, { ...correction, operationId: id() }));
+    const mobile = (spend: AppData) => buildMobileSnapshot({ spend, now: after }).spend;
+    assert.equal(mobile(data).bankSwitch?.transfer, correction.transfer);
+    assert.equal(mobile(data).bankSwitch?.fee, correction.fee);
+    assert.equal(mobile(data).bankSwitch?.backups, undefined);
+    assert.equal(relay(data, outgoing).data, data);
+    assert.equal(relay(data, sent.replace(" 75.00 bolloo", " 75.01 bolloo")).data, data);
+    assert.equal(relay(data, received, "2026-11-24T02:59:59Z").data, data);
+    assert.equal(relay(data, sent, "2026-11-24T03:05:00Z", "untrusted").data, data);
+    const confirm = { ...identity, action: "confirm", operationId: id(), correctionId: correction.operationId,
+      available: 2949800.75 } as const;
+    for (const message of tdbFirst ? [sent, received] : [received, sent]) {
+      assert.throws(() => change(data, confirm));
+      const isTdb = message === sent;
+      // The original timestamp is still in the activation window even if retrieval comes days later.
+      const result = applySms(data, message, after, null, isTdb ? "2026-11-24T03:01:00Z" : "2026-11-24T03:02:00Z",
+        new Date("2026-11-27T00:00:00Z"), "balance-refresh", isTdb ? "TDB" : "132525");
+      assert.equal(result.skipped, "bank_switch");
+      data = normalizeAppData(JSON.parse(JSON.stringify(result.data)));
+      assert.equal(relay(data, message).duplicate, true);
+      assert.throws(() => change(data, { ...correction, operationId: id(), correctionId: correction.operationId, transfer: 5 }));
+    }
+    assert.throws(() => change(data, { ...confirm, correctionId: undefined }));
+    assert.throws(() => change(data, { ...confirm, available: 1 }));
+    const done = change(data, confirm);
+    assert.equal(change(done, confirm), done);
+    assert.equal(done.bankSwitch?.difference, 0);
+    assert.equal(done.bankSwitch?.outgoing?.balance, 75);
+    assert.equal(mobile(done).balanceComparison.currentBalance, confirm.available);
+    assert.deepEqual(mobile(done).survival, mobile(before).survival);
+    assert.equal(mobile(done).dailyLimit, mobile(before).dailyLimit);
+    for (const key of ["revenue", "budget", "expenses", "bankTransactions", "dailyBalances", "archives",
+      "loans", "missingAmounts", "seenSmsKeys"] as const) assert.deepEqual(done[key], before[key]);
+    assert.equal(relay(done, received).duplicate, true);
+    assert.equal(relay(done, sent, "2026-11-24T03:10:00Z").data, done);
+    const purchase = relay(done, debit.replace("2,940,000.75", "2,939,800.75"), "2026-11-24T03:15:00Z");
+    assert.equal(purchase.expense?.amount, 10000);
+    assert.equal(mobile(purchase.data).survival.remaining, mobile(before).survival.remaining - 10000);
+    const undone = change(done, { ...identity, action: "undo", operationId: id() }, before);
+    assert.equal(relay(undone, sent, "2026-11-24T03:01:02Z").duplicate, true);
+    assert.equal(mobile(undone).balanceComparison.currentBalance, mobile(before).balanceComparison.currentBalance);
+  });
+}
+
 test("sender, time, direction, exact cents and explicit difference are checked before confirmation", () => {
   const before = fixture();
   const begin = start(before);
