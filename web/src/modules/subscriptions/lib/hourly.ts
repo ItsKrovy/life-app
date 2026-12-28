@@ -7,6 +7,11 @@ export type HourlyCredit = {
   observedAt: string;
 };
 
+/** Refills are purchases. Several can share the same estimated due date. */
+export function hourlyOccurrenceId(billId: string, expenseId: string) {
+  return JSON.stringify([billId, "hourly", expenseId]);
+}
+
 const decimal = /^-?(?:\d{1,12}(?:\.\d{1,12})?|\.\d{1,12})$/;
 const hourMs = 3_600_000n;
 

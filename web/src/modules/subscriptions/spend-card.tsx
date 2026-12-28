@@ -139,7 +139,7 @@ export function BillSpendCard({ advice }: { advice: BillAdvice }) {
             : ` · ${formatMoney(advice.reservedFund.funded, "MNT")} үлдэгдлээс нөөцөлсөн${(advice.reservedFund.drawn ?? 0) > 0 ? ` · ${formatMoney(advice.reservedFund.drawn ?? 0, "MNT")} сангаас татсан` : ""} · ${formatMoney(advice.reservedFund.shortfall ?? 0, "MNT")} дутуу.`}
         </p>
       )}
-      <p className="mt-3 text-xs text-muted-foreground">Нөөцөлсөн сангаас татсан дүнг өдрийн зарлагын хязгаарт тооцохгүй. Hourly төлбөрийн нөхөлтийг зөвхөн урьдчилсан тооцоонд ашиглана.</p>
+      <p className="mt-3 text-xs text-muted-foreground">Нөөцөлсөн сангаас татсан дүнг өдрийн зарлагын хязгаарт тооцохгүй. Hourly нөхөлтийг төлсөнд тооцохдоо зарлагын гүйлгээгээ холбоно.</p>
     </section>
   );
 }

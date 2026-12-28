@@ -1,8 +1,9 @@
 import type { Conversion } from "@/lib/fx/types";
+import { calendarDateInTimeZone, DEFAULT_TIME_ZONE } from "@/lib/timezone";
 import { billConversion, billOriginalAmount } from "./discount";
-import { hourlyRefill } from "./hourly";
+import { hourlyOccurrenceId, hourlyRefill } from "./hourly";
 import { advanceServiceWindow, servicePeriod } from "./period";
-import type { Bill, ServiceWindow, SubscriptionsData } from "./types";
+import type { Bill, Payment, ServiceWindow, SubscriptionsData } from "./types";
 export function todayKey(date = new Date()): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
@@ -41,9 +42,24 @@ export function unpaidOccurrences(data: SubscriptionsData, through: string): Bil
   return result.sort(compareDue);
 }
 
+/** Selecting a real debit is independent of when an hourly balance will run low. */
+export function paymentSchedules(data: SubscriptionsData): Bill[] {
+  const hourly = data.bills.filter(bill => !bill.paused && bill.frequency === "hourly" && bill.hourlyCredit);
+  return [...unpaidSchedules(data), ...hourly].sort(compareDue);
+}
+
+export function needsHourlyBalance(bill: Bill, payments: Payment[]) {
+  if (bill.frequency !== "hourly" || !bill.hourlyCredit) return false;
+  const observed = new Date(bill.hourlyCredit.observedAt);
+  const day = calendarDateInTimeZone(DEFAULT_TIME_ZONE, observed);
+  // A backdated expense can be entered after a fresh balance has already been observed.
+  return payments.some(p => p.billId === bill.id && p.hourlyExpense &&
+    (p.paidOn > day || (p.paidOn === day && Date.parse(p.hourlyExpense.occurredAt) > observed.getTime())));
+}
+
 export function hourlyForecasts(data: SubscriptionsData) {
   return data.bills.flatMap((bill) => {
-    if (bill.paused || bill.frequency !== "hourly" || !bill.hourlyCredit) return [];
+    if (bill.paused || bill.frequency !== "hourly" || !bill.hourlyCredit || needsHourlyBalance(bill, data.payments)) return [];
     const forecast = hourlyRefill(bill.hourlyCredit);
     return forecast ? [{ bill: { ...bill, nextDue: forecast.nextDue }, dueAt: forecast.dueAt }] : [];
   });
@@ -102,18 +118,30 @@ export function recordPayment(
   expectedDue: string,
   conversion?: Conversion,
   serviceWindow?: ServiceWindow | null,
+  hourlyExpense?: Payment["hourlyExpense"],
 ): SubscriptionsData {
   const bill = data.bills.find((b) => b.id === billId);
   if (
     !bill ||
-    bill.frequency === "hourly" ||
     bill.paused ||
     bill.nextDue !== expectedDue ||
-    data.payments.some((p) => p.billId === billId && p.dueDate === expectedDue) ||
     !Number.isFinite(amount) ||
     amount < 0
   )
     return data;
+  if (bill.frequency === "hourly") {
+    if (!bill.hourlyCredit || !hourlyExpense?.id || !Number.isFinite(Date.parse(hourlyExpense.occurredAt)) ||
+        amount <= 0 || data.payments.some(p => p.hourlyExpense?.id === hourlyExpense.id)) return data;
+    return {
+      ...data, updatedAt: new Date().toISOString(),
+      payments: [...data.payments, {
+        id: crypto.randomUUID(), billId, name: bill.name, amount, paidOn, hourlyExpense,
+        occurrenceId: hourlyOccurrenceId(billId, hourlyExpense.id),
+        dueDate: expectedDue, nextDue: expectedDue, conversion,
+      }],
+    };
+  }
+  if (data.payments.some((p) => p.billId === billId && p.dueDate === expectedDue)) return data;
   const nextDue = advanceDue(bill);
   const chosen = serviceWindow === undefined ? bill.serviceWindow : serviceWindow ?? undefined;
   const current = { ...bill, serviceWindow: chosen };
@@ -153,6 +181,9 @@ export function undoPayment(
 ): SubscriptionsData {
   const payment = data.payments.find((p) => p.id === paymentId);
   if (!payment) return data;
+  if (payment.hourlyExpense) {
+    return { ...data, updatedAt: new Date().toISOString(), payments: data.payments.filter(p => p.id !== paymentId) };
+  }
   const latest = data.payments
     .filter((p) => p.billId === payment.billId)
     .at(-1);

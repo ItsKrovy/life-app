@@ -78,7 +78,7 @@ const registry = [
   reserved("07", "Тэмдэглэл нэмэх", ["note"], "07 buy milk tomorrow", "Шинэ тэмдэглэл үүсгэх."),
   define({
     code: "08", name: "Төлбөр бүртгэх", aliases: ["bill"],
-    description: "Төлбөрийн нэр, дүнгээр тохирох зарлагыг олж, төлсөнд тооцно.",
+    description: "Төлбөрийн нэр, дүнгээр тохирох зарлагыг олж, төлсөнд тооцно. Hourly нөхөлтөд команд илгээсэн өдөр болон өмнөх 3 өдрийн зарлагыг шалгана.",
     usage: "08 <bill name>",
     examples: ["08 Starlink", "bill Starlink"],
     security: "device-auth", changesData: true, generatesMessage: false,

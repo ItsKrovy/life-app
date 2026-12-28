@@ -39,7 +39,8 @@ import { loadHeaterSchedule } from "@/modules/status/lib/blob";
 import { handleHeaterMobile } from "@/modules/status/lib/service.server";
 import { loadSubscriptionsData } from "@/modules/subscriptions/lib/blob";
 import { billEditing, handleBillsMobile } from "@/modules/subscriptions/lib/mobile.server";
-import { handleExpenseBillPayment, isBillLinkableExpense } from "@/modules/subscriptions/lib/expense-payment.server";
+import { handleExpenseBillPayment } from "@/modules/subscriptions/lib/expense-payment.server";
+import { isBillLinkableExpense } from "@/modules/spend/lib/link-expense-bill";
 import { handleQuickCommandMobile } from "@/lib/quick-command/http.server";
 import { handleLifeInboxMobile } from "@/modules/life-inbox/lib/http.server";
 

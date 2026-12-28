@@ -6,21 +6,22 @@ import { modifyDocument } from "@/lib/db/storage";
 import { matches, ProtocolError, type Receipt, type Snapshot, type Version } from "@/lib/storage-protocol";
 import type { Expense } from "@/modules/spend/types";
 import { lifetimeExpenses } from "@/modules/spend/lib/archive";
-import { canEditExpenseCategory } from "@/modules/spend/lib/expense-category.server";
-import { billExpenseFields } from "@/modules/spend/lib/link-expense-bill";
+import { billExpenseFields, isBillLinkableExpense } from "@/modules/spend/lib/link-expense-bill";
 import { SPEND_BLOB_PATH, spendDataFromDocument } from "@/modules/spend/lib/spend-blob";
 import { subscriptionsFromPayload } from "./blob";
-import { occurrenceId, recordPayment, unpaidSchedules } from "./calc";
-import { validDate, type Bill, type SubscriptionsData } from "./types";
+import { occurrenceId, paymentSchedules, recordPayment } from "./calc";
+import { hourlyOccurrenceId } from "./hourly";
+import { validDate, type Bill, type Payment, type SubscriptionsData } from "./types";
 
 const billsPath = "subscriptions/data.json";
-type Change = { operationId: string; billId: string; dueDate: string; expenseId: string; amount: number; date: string };
+export type ExpensePaymentChange = { operationId: string; billId: string; dueDate: string; expenseId: string; amount: number; date: string };
 type MatchRequest = {
   operationId: string;
   fingerprint: string;
-  select: (bills: Bill[], expenses: Expense[]) => { bill: Bill; expense: Expense };
+  select: (bills: Bill[], expenses: Expense[]) => Promise<{ bill: Bill; expense: Expense }>;
 };
-type PaymentIntent = Change & { expectedBills: Version; originalCategory: string; originalKind?: Expense["kind"];
+type PaymentIntent = ExpensePaymentChange & { expectedBills: Version; originalCategory: string; originalKind?: Expense["kind"];
+  hourlyExpense?: Payment["hourlyExpense"]; conversion?: Bill["conversion"];
   linkedKind: Expense["kind"]; command?: { fingerprint: string; billName: string } };
 type SpendRows = { expenses?: Expense[]; archives?: { expenses?: Expense[] }[] };
 
@@ -35,24 +36,21 @@ async function receipt(pathname: string, operationId: string) {
   )).receipt;
 }
 
-export function isBillLinkableExpense(expense: Expense) {
-  return canEditExpenseCategory(expense) && !expense.refundedAt && !expense.billLinkedExpense
-    && Number.isFinite(expense.amount) && expense.amount > 0 && validDate(expense.date);
-}
-
-async function readChange(request: Request): Promise<Change> {
+async function readChange(request: Request): Promise<Partial<ExpensePaymentChange> | null> {
   const raw = await request.text();
   if (raw.length > 4096) throw new ProtocolError(413, "Bill payment details are too large.");
-  let change: Partial<Change> | null;
-  try { change = JSON.parse(raw); }
+  try { return JSON.parse(raw); }
   catch { throw new ProtocolError(400, "Invalid bill payment."); }
+}
+
+function parseChange(change: Partial<ExpensePaymentChange> | null): ExpensePaymentChange {
   const validId = (value: unknown) => typeof value === "string" && value.length > 0 && value.length <= 256;
   if (!change || typeof change.operationId !== "string" || !/^[a-zA-Z0-9_-]{16,90}$/.test(change.operationId)
     || !validId(change.billId) || !validId(change.expenseId) || !validDate(change.dueDate) || !validDate(change.date)
     || typeof change.amount !== "number" || !Number.isFinite(change.amount) || change.amount <= 0) {
     throw new ProtocolError(400, "Invalid bill payment.");
   }
-  const { operationId, billId, dueDate, expenseId, amount, date } = change as Change;
+  const { operationId, billId, dueDate, expenseId, amount, date } = change as ExpensePaymentChange;
   return { operationId, billId, dueDate, expenseId, amount, date };
 }
 
@@ -61,7 +59,7 @@ function paymentIntent(snapshot: Snapshot): PaymentIntent | undefined {
   return intent?.operationId === snapshot.operationId ? intent : undefined;
 }
 
-async function linkExpense(request: Change | MatchRequest): Promise<Snapshot> {
+async function linkExpense(request: ExpensePaymentChange | MatchRequest): Promise<Snapshot> {
   const { operationId } = request;
   function alreadyLinked(saved: Receipt) {
     const intent = paymentIntent(saved.snapshot);
@@ -79,13 +77,13 @@ async function linkExpense(request: Change | MatchRequest): Promise<Snapshot> {
     try {
       const [spend, bills] = await Promise.all([readCoordinated(SPEND_BLOB_PATH), readCoordinated(billsPath)]);
       const current = subscriptionsFromPayload(bills.payload);
-      const schedules = unpaidSchedules(current);
+      const schedules = paymentSchedules(current);
       const normalized = spendDataFromDocument(spend.payload);
       const expenses = lifetimeExpenses(normalized);
       const incomeIds = new Set(normalized.bankTransactions?.filter(row => row.direction === "income").map(row => row.id));
       const eligible = (row: Expense) => normalized.settings.currency === "MNT" && isBillLinkableExpense(row)
         && (!row.smsKey || !incomeIds.has(row.smsKey));
-      const { bill, expense } = "select" in request ? request.select(schedules, expenses.filter(eligible)) : {
+      const { bill, expense } = "select" in request ? await request.select(schedules, expenses.filter(eligible)) : {
         bill: schedules.find(row => row.id === request.billId && row.nextDue === request.dueDate),
         expense: normalized.expenses.find(row => row.id === request.expenseId
           && row.amount === request.amount && row.date === request.date),
@@ -96,9 +94,14 @@ async function linkExpense(request: Change | MatchRequest): Promise<Snapshot> {
         throw new ProtocolError(409, "This expense changed or cannot be linked. Select another expense.");
       }
       const { id: expenseId, amount, date } = expense;
-      const fields = billExpenseFields(bill);
-      if (expenses.some(row => row.billOccurrenceId === fields.billOccurrenceId))
+      const fields = billExpenseFields(bill, expenseId);
+      if (expenses.some(row => row.billOccurrenceId === fields.billOccurrenceId) ||
+          current.payments.some(payment => payment.hourlyExpense?.id === expenseId))
         throw new ProtocolError(409, "This bill already has a linked expense.");
+      const occurredAt = (expense.smsKey && normalized.bankTransactions?.find(row => row.id === expense.smsKey)?.occurredAt)
+        || expense.createdAt;
+      if (bill.frequency === "hourly" && !Number.isFinite(Date.parse(occurredAt)))
+        throw new ProtocolError(409, "Invalid expense timestamp.");
 
       const { envelope, data } = unpack<SpendRows>(spend.payload);
       const containers = "select" in request ? [data, ...(data.archives ?? [])] : [data];
@@ -109,6 +112,8 @@ async function linkExpense(request: Change | MatchRequest): Promise<Snapshot> {
         || (raw.smsKey || undefined) !== expense.smsKey)
         throw new ProtocolError(409, "This expense is no longer available.");
       const expenseBillPayment: PaymentIntent = { operationId, billId: bill.id, dueDate: bill.nextDue, expenseId, amount, date,
+        ...(bill.frequency === "hourly" ? { hourlyExpense: { id: expenseId, occurredAt } } : {}),
+        ...(bill.conversion ? { conversion: bill.conversion } : {}),
         expectedBills: { generation: bills.generation, revision: bills.revision },
         originalCategory: raw.category, originalKind: raw.kind, linkedKind: fields.kind,
         ...("select" in request ? { command: { fingerprint: request.fingerprint, billName: bill.name } } : {}) };
@@ -135,9 +140,11 @@ async function unlinkRejectedPayment(snapshot: Snapshot, intent: PaymentIntent) 
     if (!row) return { value: undefined, save: null };
     const { envelope, data } = unpack<SpendRows>(row.payload);
     let changed = false;
+    const occurrence = intent.hourlyExpense ? hourlyOccurrenceId(intent.billId, intent.expenseId)
+      : occurrenceId(intent.billId, intent.dueDate);
     const unlink = (expense: Expense) => {
       if (expense?.id !== intent.expenseId || expense.billLinkOperationId !== intent.operationId
-        || expense.billOccurrenceId !== occurrenceId(intent.billId, intent.dueDate)) return expense;
+        || expense.billOccurrenceId !== occurrence) return expense;
       changed = true;
       const restored = { ...expense };
       delete restored.billId;
@@ -168,9 +175,14 @@ export async function finishExpenseBillPayment(snapshot: Snapshot) {
   // advances, a late attempt can only have succeeded with the same receipt.
   if (matches(head, intent.expectedBills)) {
     const current = subscriptionsFromPayload(head.payload);
-    const bill = unpaidSchedules(current).find(row => row.id === intent.billId)!;
-    const next = recordPayment({ ...current, bills: current.bills.map(row => row.id === bill.id ? bill : row) },
-      bill.id, intent.amount, intent.date, intent.dueDate, bill.conversion);
+    const bill = paymentSchedules(current).find(row => row.id === intent.billId)!;
+    const scheduled = { ...current, bills: current.bills.map(row => row.id === bill.id ? bill : row) };
+    const next = recordPayment(scheduled, bill.id, intent.amount, intent.date, intent.dueDate,
+      intent.conversion, undefined, intent.hourlyExpense);
+    if (next === scheduled) {
+      await unlinkRejectedPayment(snapshot, intent);
+      return false;
+    }
     const payment = next.payments.at(-1)!;
     const updatedBill = next.bills.find(row => row.id === bill.id)!;
     const { envelope, data } = unpack<Partial<SubscriptionsData>>(head.payload);
@@ -178,7 +190,7 @@ export async function finishExpenseBillPayment(snapshot: Snapshot) {
     try {
       await commitCoordinated({ pathname: billsPath, operationId, expected: intent.expectedBills,
         deleted: false, updatedAt, source: "ui", payload: { ...envelope, updatedAt, data: { ...data, updatedAt,
-          bills: (data.bills ?? current.bills).map(row => row?.id === bill.id
+          bills: (data.bills ?? current.bills).map(row => row?.id === bill.id && !intent.hourlyExpense
             ? { ...row, nextDue: updatedBill.nextDue, serviceWindow: updatedBill.serviceWindow, coverFromLeftoverDue: undefined }
             : row),
           payments: [...(data.payments ?? current.payments), { ...payment, id: intent.operationId }],
@@ -202,18 +214,22 @@ export async function recordMatchedExpenseBillPayment(request: MatchRequest) {
   return { billName: command!.billName, billId, dueDate, amount, date, executedAt: snapshot.updatedAt };
 }
 
+export async function saveExpenseBillPayment(input: Partial<ExpensePaymentChange> | null) {
+  const change = parseChange(input);
+  if (!coordinatorEnabled() || !documentsConfigured())
+    throw new ProtocolError(503, "Bill payment requires the storage coordinator.");
+  if (!await finishExpenseBillPayment(await linkExpense(change)))
+    throw new ProtocolError(409, "Bills changed while saving. Refresh and try again.");
+  return change.operationId;
+}
+
 export async function handleExpenseBillPayment(request: Request) {
   const reply = (body: unknown, status = 200) => Response.json(body, {
     status, headers: { "Cache-Control": "private, no-store" },
   });
   if (request.headers.has("origin")) return reply({ ok: false, error: "Unauthorized." }, 401);
-  if (!coordinatorEnabled() || !documentsConfigured())
-    return reply({ ok: false, error: "Bill payment requires the storage coordinator." }, 503);
   try {
-    const change = await readChange(request);
-    if (!await finishExpenseBillPayment(await linkExpense(change)))
-      throw new ProtocolError(409, "Bills changed while saving. Refresh and try again.");
-    return reply({ ok: true, operationId: change.operationId });
+    return reply({ ok: true, operationId: await saveExpenseBillPayment(await readChange(request)) });
   } catch (error) {
     if (error instanceof ProtocolError) return reply({ ok: false, error: error.code }, error.status);
     return reply({ ok: false, error: "Could not confirm the bill payment. Retry when connected." }, 503);

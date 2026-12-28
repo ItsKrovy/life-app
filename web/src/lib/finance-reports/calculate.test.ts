@@ -5,6 +5,9 @@ import { expense, fixtureOverview, fixtureSources } from "./fixtures.test-helper
 import { validateOverview } from "./ai";
 import { reportPeriod } from "./periods";
 import { renderReport } from "./render";
+import { recordPayment } from "@/modules/subscriptions/lib/calc";
+import { normalizeSubscriptionsData } from "@/modules/subscriptions/lib/types";
+import { billExpenseFields } from "@/modules/spend/lib/link-expense-bill";
 
 const now = new Date("2026-11-09T01:00:00Z");
 const weekly = reportPeriod("scheduled", now, "Asia/Ulaanbaatar");
@@ -68,6 +71,22 @@ test("money retains hundredths, archive/live/SMS/bill identities deduplicate, ca
   assert.equal(f.totals.spending, 111); assert.equal(f.totals.essentialBills, 222);
   assert.equal(f.totals.bankOutflows, 111); assert.equal(f.totals.bankOnlyOutflows, 0);
   assert.equal(minor(0.1) + minor(0.2), 30);
+});
+test("a paid hourly refill is counted once and no longer forecast against the old balance", () => {
+  const s = fixtureSources();
+  const data = normalizeSubscriptionsData({ bills: [{ id: "compute", name: "Compute", amount: 5000,
+    frequency: "hourly", essential: true,
+    hourlyCredit: { observedAt: "2026-11-07T00:00:00.000Z", balance: "60", threshold: "1", rate: "1" } }] });
+  const [bill] = data.bills;
+  const debit = expense("debit", "2026-11-08", 5123.45, billExpenseFields(bill, "debit"));
+  s.spend.expenses = [debit];
+  s.bills = normalizeSubscriptionsData(recordPayment(data, bill.id, debit.amount, debit.date, bill.nextDue,
+    undefined, undefined, { id: debit.id, occurredAt: debit.createdAt }));
+  const report = calculateReport(s, weekly, now);
+  assert.equal(report.totals.essentialBills, 512345);
+  assert.equal(report.totals.spending, 0);
+  assert.deepEqual(report.current.bills, []);
+  assert.ok(!report.warnings.some(message => message.includes("Standalone bill")));
 });
 test("refund cash and transfers retain separate dates and meanings", () => {
   const s = fixtureSources();

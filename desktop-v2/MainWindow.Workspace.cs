@@ -193,6 +193,9 @@ public partial class MainWindow
             items.Insert(0, new(viewModel.ExpenseCaptureLabel, "Зарлага", ["Add expense", "Quick capture"], OpenExpense));
         if (viewModel.RefreshCommand.CanExecute(null))
             items.Add(new("Мэдээлэл шинэчлэх", "Синк", ["Refresh", "Sync", "Retry"], () => viewModel.RefreshCommand.Execute(null)));
+        foreach (var bill in viewModel.Bills.Where(row => row.CanRecordPayment))
+            items.Add(new($"Төлсөнд тооцох · {bill.Description}", $"{bill.Detail} · {bill.Amount}",
+                [$"08 {bill.Description}", $"bill {bill.Description}"], () => OpenBillPayment(bill)));
         IEnumerable<PaletteItem> FindTransactions(string query) => viewModel.Transactions
             .Where(row => row.MatchesSearch(query)).Take(8)
             .Select(row => new PaletteItem(row.Title, $"{row.Date}  ·  {row.Amount}", [], () =>

@@ -40,8 +40,10 @@ import { addExpense } from "../lib/apply-expense";
 import { requestBalanceRefresh } from "../lib/refresh-balance.functions";
 import { createWish } from "../lib/wishes";
 import { subscriptionsStore } from "@/modules/subscriptions/lib/store";
+import { refreshDocuments } from "@/lib/sync-registry";
 import { recordPayment } from "@/modules/subscriptions/lib/calc";
-import { linkExpenseToBill } from "../lib/link-expense-bill";
+import { isBillLinkableExpense, linkExpenseToBill } from "../lib/link-expense-bill";
+import { submitExpenseBillPayment } from "@/modules/subscriptions/lib/expense-payment.functions";
 import { recordExpenseRefund, setExpenseRefunded } from "../lib/refund-expense";
 import { setIncomeRecovered } from "../lib/recover-expense";
 import { saveCategory, deleteCategory } from '../lib/categories';
@@ -148,16 +150,49 @@ export function useAddExpense() {
 }
 
 export function useLinkExpenseToBill() {
+  const pending = useRef<{ key: string; operationId: string } | null>(null);
   return useStoreMutation(async (input: {
     id: string; amount: number; category: CategoryId; note: string; date: string;
     billId: string; dueDate: string;
   }) => {
-    const bills = subscriptionsStore.get();
+    let bills = subscriptionsStore.get();
     const bill = bills.bills.find((b) => b.id === input.billId);
     if (!bill || bill.paused || bill.nextDue !== input.dueDate) {
       throw new Error("Төлбөрийн хуваарь өөрчлөгдсөн байна. Төлбөрөө дахин сонгоно уу.");
     }
-    const nextBills = recordPayment(bills, bill.id, input.amount, input.date, input.dueDate, bill.conversion);
+    let hourlyExpense;
+    if (bill.frequency === "hourly") {
+      const spend = spendStore.get();
+      const expense = spend.expenses.find(row => row.id === input.id);
+      const bank = expense?.smsKey ? spend.bankTransactions?.find(row => row.id === expense.smsKey) : undefined;
+      if (spend.settings.currency !== "MNT" || !expense || !isBillLinkableExpense(expense) || bank?.direction === "income")
+        throw new Error("Энэ зарлагыг холбох боломжгүй байна.");
+      if (input.amount !== expense.amount || input.date !== expense.date || input.note !== expense.note)
+        throw new Error("Зарлагын өөрчлөлтөө эхлээд хадгалаад дараа нь төлбөртэй холбоно уу.");
+      const details = { billId: bill.id, dueDate: bill.nextDue, expenseId: expense.id, amount: expense.amount, date: expense.date };
+      const key = JSON.stringify(details);
+      const operationId = pending.current?.key === key ? pending.current.operationId : uid();
+      pending.current = { key, operationId };
+      const result = await submitExpenseBillPayment({ data: { ...details, operationId } }).catch(() => null);
+      if (result?.status !== "legacy") {
+        await refreshDocuments([spendStore.blobPath, subscriptionsStore.blobPath]);
+        if (result?.status === "rejected") {
+          pending.current = null;
+          throw new Error("Төлбөр эсвэл зарлага өөрчлөгдсөн байна. Дахин сонгоно уу.");
+        }
+        const recorded = subscriptionsStore.get().payments.some(payment => payment.id === operationId &&
+          payment.billId === bill.id && payment.hourlyExpense?.id === input.id);
+        if (!recorded && (result?.status !== "saved" || result.operationId !== operationId))
+          throw new Error("Төлөлтийг баталгаажуулж чадсангүй. Дахин оролдоно уу.");
+        pending.current = null;
+        return input.id;
+      }
+      bills = subscriptionsStore.get();
+      if (bills.bills.find(row => row.id === bill.id) !== bill || spendStore.get() !== spend)
+        throw new Error("Мэдээлэл өөрчлөгдсөн байна. Дахин оролдоно уу.");
+      hourlyExpense = { id: expense.id, occurredAt: bank?.occurredAt ?? expense.createdAt };
+    }
+    const nextBills = recordPayment(bills, bill.id, input.amount, input.date, input.dueDate, bill.conversion, undefined, hourlyExpense);
     if (nextBills === bills) throw new Error("Энэ төлбөрийг аль хэдийн төлсөн.");
     await updateAppData((data) => linkExpenseToBill(data, input, bill));
     subscriptionsStore.set(nextBills);

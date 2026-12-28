@@ -9,8 +9,10 @@ internal sealed record BillRow(string Description, string Detail, string Amount,
     public bool IsPaused => Editable?.Paused == true;
     public bool IsNextCycle => !IsPaused && DueDate > CycleEnd;
     public bool CanEdit => Editable is not null;
-    public bool CanRecordPayment => !IsNextCycle && DueDate is not null &&
-        Editable is { Paused: false, PaymentDue: not null, Fields.Frequency: not "hourly" };
+    public bool IsHourly => Editable?.Fields.Frequency == "hourly";
+    // The next refill estimate may already reflect the expense being linked.
+    public bool CanRecordPayment => Editable is { Paused: false, PaymentDue: { } due } &&
+        ParseDueDate(due) is not null && (IsHourly || (!IsNextCycle && DueDate is not null));
     public string DisplayDate => DueDate?.ToString("yyyy'/'M'/'d", CultureInfo.InvariantCulture) ?? Date;
     public string Deadline => DaysUntilDue > 0 ? $"Эцсийн хугацаа {DaysUntilDue} хоногийн дараа" : "";
 
@@ -53,12 +55,14 @@ internal sealed record BillRow(string Description, string Detail, string Amount,
             yield return new(forecast.Name, FormattableString.Invariant($"Hourly · Дараагийн төлбөрийн хугацаа · {time:HH:mm}"),
                 money(forecast.Amount, forecast.Currency), forecast.NextDue, cycleEnd, active[forecast.Id].FirstOrDefault());
         }
-        // Paused bills have no active forecast.
-        foreach (var item in editable.Where(item => item.Paused))
+        // A paid refill has no forecast until a newer service balance is known.
+        var forecastIds = (bills?.HourlyForecasts ?? []).OfType<HourlyBillForecast>().Select(item => item.Id).ToHashSet();
+        foreach (var item in editable.Where(item => item.Paused || !forecastIds.Contains(item.Id)))
         {
             var fields = item.Fields;
-            yield return new(fields.Name, "Hourly", money(fields.Amount, fields.Currency),
-                fields.NextDue.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), cycleEnd, item);
+            yield return new(fields.Name, item.Paused ? "Hourly" : "Hourly · Төлсөн. Үйлчилгээний үлдэгдлээ шинэчилнэ үү.",
+                money(fields.Amount, fields.Currency),
+                item.Paused ? fields.NextDue.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "—", cycleEnd, item);
         }
     }
 }

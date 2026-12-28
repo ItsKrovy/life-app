@@ -216,8 +216,14 @@ static void TestHourlyBills()
     var row = Rows(bills).Single();
     Check(row.CanEdit && !row.CanRecordPayment && row.IsNextCycle && row.Amount == "USD" &&
           row.Date == "2027-01-05" && row.DisplayDate == "2027/1/5" && row.Detail.Contains("01:30"),
-        "A single editable forecast shows Ulaanbaatar time and stays out of recurring payments.");
+        "An older server can provide an editable forecast without supporting payments.");
     var item = row.Editable!;
+    var payable = bills with { Editing = bills.Editing! with { HourlyItems = [item with { PaymentDue = row.Date }] } };
+    Check(Rows(payable).Single() is { CanRecordPayment: true, IsNextCycle: true, IsHourly: true },
+        "An expense can be linked even if the balance already projects a refill in the next cycle.");
+    Check(Rows(payable with { HourlyForecasts = [] }).Single() is
+        { CanEdit: true, CanRecordPayment: true, DisplayDate: "—", IsNextCycle: false },
+        "A paid hourly bill awaiting a balance remains editable without advertising a stale deadline.");
     var fields = item.Fields;
     var change = new BillChange("fixture-operation", item.Id, fields, fields with { Essential = false });
     var payload = JsonSerializer.SerializeToElement(change, LifeJson.Options);
@@ -228,7 +234,7 @@ static void TestHourlyBills()
           !Rows(bills with { Editing = null }).Single().CanEdit,
         "Older and read-only snapshots retain the hourly forecast without editing.");
     var paused = Rows(bills with { HourlyForecasts = [], Editing = bills.Editing! with {
-        HourlyItems = [item with { Paused = true }] } }).Single();
+        HourlyItems = [item with { Paused = true, PaymentDue = row.Date }] } }).Single();
     Check(paused.IsPaused && paused.CanEdit && !paused.CanRecordPayment,
         "Paused hourly bills can be edited without an active forecast.");
 }

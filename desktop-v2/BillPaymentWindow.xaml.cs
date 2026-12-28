@@ -38,7 +38,9 @@ public partial class BillPaymentWindow : Window
         UpdateChoices();
     }
 
-    private static Choice BillChoice(BillRow bill) => new(bill.Description, $"{bill.Date} · {bill.Amount}", Bill: bill);
+    private static Choice BillChoice(BillRow bill) => new(bill.Description, bill.IsHourly
+        ? $"Hourly · {bill.Amount} · Зарлагыг холбоно. Үйлчилгээний үлдэгдлийг тусад нь шинэчилнэ."
+        : $"{bill.Date} · {bill.Amount}", Bill: bill);
     private static Choice ExpenseChoice(TransactionRow expense) => new(expense.Title,
         $"{expense.Date} · {expense.Amount} · {expense.CategoryLabel}", Expense: expense.LinkableExpense);
 
@@ -95,7 +97,7 @@ public partial class BillPaymentWindow : Window
         var saved = false;
         try
         {
-            await viewModel.SaveExpenseBillPaymentAsync(pending);
+            await viewModel.SaveExpenseBillPaymentAsync(pending, bill.Fields.Frequency == "hourly");
             saved = true;
         }
         catch (LifeApiException error) when (error.Rejected || error.Unauthorized)

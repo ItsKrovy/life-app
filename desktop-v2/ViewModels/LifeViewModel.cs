@@ -252,7 +252,7 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
             else if (current.Length > 0)
                 sections.Add(new("Хуваарь", "\uE787", current));
             if (upcoming.Length > 0)
-                sections.Add(new("Дараагийн мөчлөг", "\uE72E", upcoming, "Мөчлөг эхлэхэд төлсөнд тооцох боломжтой."));
+                sections.Add(new("Дараагийн мөчлөг", "\uE72E", upcoming, "Сар, жилийн төлбөрийг мөчлөг эхлэхэд төлсөнд тооцох боломжтой."));
             if (paused.Length > 0)
                 sections.Add(new("Түр зогсоосон", "\uE769", paused));
             return sections.ToArray();
@@ -277,11 +277,11 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
         active.Refresh();
     }
 
-    public async Task SaveExpenseBillPaymentAsync(ExpenseBillPayment payment)
+    public async Task SaveExpenseBillPaymentAsync(ExpenseBillPayment payment, bool hourly)
     {
         if (connection is not { } saved || session is not { } active)
             throw new LifeApiException("Холболтоо шинэчлээд дахин оролдоно уу.", rejected: true);
-        if (BillRow.ParseDueDate(payment.DueDate) > BillCycleEnd)
+        if (!hourly && BillRow.ParseDueDate(payment.DueDate) > BillCycleEnd)
             throw new LifeApiException("Дараагийн мөчлөг эхлэхэд энэ төлбөрийг төлсөнд тооцох боломжтой.", rejected: true);
         try
         {
@@ -771,7 +771,8 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
             var editable = (spend.Expenses ?? []).Where(expense => expense is not null && expense.CategoryEditable)
                 .ToLookup(expense => expense.Id, StringComparer.Ordinal);
             var categories = (spend.Categories ?? []).Where(category => category is not null).ToArray();
-            var billNames = (BillEditor?.Items ?? []).ToLookup(bill => bill.Id);
+            var billNames = (BillEditor?.Items ?? []).Concat(BillEditor?.HourlyItems ?? [])
+                .OfType<EditableBill>().ToLookup(bill => bill.Id);
             foreach (var transaction in spend.Transactions ?? [])
             {
                 if (transaction is null) continue;

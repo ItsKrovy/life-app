@@ -6,7 +6,7 @@ import { SPEND_BLOB_PATH } from "@/modules/spend/lib/paths";
 import { occurrenceId } from "./calc";
 import { finishExpenseBillPayment, handleExpenseBillPayment } from "./expense-payment.server";
 import { billEditing } from "./mobile.server";
-import { createDefaultSubscriptionsData, type Bill, type SubscriptionsData } from "./types";
+import { createDefaultSubscriptionsData, normalizeSubscriptionsData, type Bill, type SubscriptionsData } from "./types";
 
 test("expense bill payments recover partial writes and protect a concurrently changed bill", async (t) => {
   const environment = { DOCUMENT_STORAGE: "coordinator", COORDINATOR_URL: "https://coordinator.test", COORDINATOR_SECRET: "fixture" };
@@ -128,4 +128,35 @@ test("expense bill payments recover partial writes and protect a concurrently ch
   assert.equal(restored.billOccurrenceId, undefined);
   assert.equal((await send({ ...next, operationId: crypto.randomUUID() })).status, 200);
   assert.equal(billsDoc().data.payments.length, 2);
+
+  const hourly = normalizeSubscriptionsData({ bills: [{ ...bill, frequency: "hourly", currency: "USD",
+    amount: 0.35, hourlyCredit: { balance: "10.25", threshold: "1", rate: ".25", observedAt: createdAt } }] });
+  const [item] = billEditing(hourly, true, true).hourlyItems!;
+  assert.equal(item.paymentDue, hourly.bills[0].nextDue);
+  assert.equal(billEditing(hourly, false, true).hourlyItems![0].paymentDue, undefined);
+  const paused = { ...hourly, bills: [{ ...hourly.bills[0], paused: true }] };
+  assert.equal(billEditing(paused, true, true).hourlyItems![0].paymentDue, undefined);
+  documents.set(SPEND_BLOB_PATH, head(SPEND_BLOB_PATH, spend));
+  documents.set(billsPath, head(billsPath, paused));
+  const refill = { ...change, operationId: crypto.randomUUID(), dueDate: item.paymentDue };
+  assert.equal((await send(refill)).status, 409);
+  documents.set(billsPath, head(billsPath, hourly));
+  changeBillBeforeCommit = true;
+  assert.equal((await send(refill)).status, 409);
+  assert.deepEqual(spendDoc().data.expenses[0], source);
+  const retry = { ...refill, operationId: crypto.randomUUID() };
+  billsUnavailable = true;
+  assert.equal((await send(retry)).status, 503);
+  billsUnavailable = false;
+  assert.equal((await send(retry)).status, 200);
+  assert.equal((await send(retry)).status, 200);
+  assert.equal((await send({ ...retry, operationId: crypto.randomUUID() })).status, 409);
+  const saved = normalizeSubscriptionsData(billsDoc().data);
+  assert.equal(saved.payments.length, 1);
+  assert.equal(saved.payments[0].amount, source.amount);
+  assert.equal(saved.payments[0].occurrenceId, spendDoc().data.expenses[0].billOccurrenceId);
+  assert.deepEqual(saved.bills[0].hourlyCredit, hourly.bills[0].hourlyCredit);
+  assert.equal(saved.bills[0].nextDue, item.paymentDue);
+  assert.deepEqual(spendDoc().data.bankTransactions, spend.bankTransactions);
+  assert.equal(spendDoc().data.expenses.length, spend.expenses.length);
 });

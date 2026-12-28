@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { subscriptionsStore } from '@/modules/subscriptions/lib/store'
-import { billAmount, occurrenceId, unpaidSchedules } from '@/modules/subscriptions/lib/calc'
+import { billAmount, occurrenceId, paymentSchedules } from '@/modules/subscriptions/lib/calc'
 import { servicePeriod } from '@/modules/subscriptions/lib/period'
 import { suggestedExpenseBills } from '../lib/link-expense-bill'
 import { format } from 'date-fns'
@@ -67,7 +67,7 @@ export function ExpenseForm({ initial, onDone, compact }: ExpenseFormProps) {
 
     try {
       if (isEdit && initial) {
-        const chosen = unpaidSchedules(bills).find((bill) => occurrenceId(bill.id, bill.nextDue) === selectedBill)
+        const chosen = allBills.find((bill) => occurrenceId(bill.id, bill.nextDue) === selectedBill)
         if (selectedBill && category === 'bills' && !chosen) throw new Error('Төлбөрийн хуваарь өөрчлөгдсөн байна. Төлбөрөө дахин сонгоно уу.')
         if (chosen && category === 'bills') {
           await linkBill.mutateAsync({ id: initial.id, amount: num, category, note, date, billId: chosen.id, dueDate: chosen.nextDue })
@@ -104,7 +104,7 @@ export function ExpenseForm({ initial, onDone, compact }: ExpenseFormProps) {
   const pending = add.isPending || update.isPending || linkBill.isPending
   const candidates = suggestedExpenseBills(bills, Number(amount), date).filter((bill) => !rejected.includes(occurrenceId(bill.id, bill.nextDue)))
   const suggestion = candidates[0]
-  const allBills = unpaidSchedules(bills)
+  const allBills = paymentSchedules(bills)
   const period = suggestion ? servicePeriod(suggestion) : null
   const resetMatch = () => { setSelectedBill(''); setRejected([]) }
 
@@ -172,11 +172,11 @@ export function ExpenseForm({ initial, onDone, compact }: ExpenseFormProps) {
 
       {isEdit && category === 'bills' && !linked && (
         <div className="form-row">
-          <label htmlFor="expense-bill">Төлбөртэй холбоос (зөвчтэй)</label>
+          <label htmlFor="expense-bill">Төлбөртэй холбох (заавал биш)</label>
           {!selectedBill && suggestion && currency === 'MNT' && (
             <div>
               <p><strong>{suggestion.name}</strong> төлбөртэй холбох уу?</p>
-              <p className="form-hint">₮{billAmount(suggestion).toLocaleString()} · Үр дүнгийн хувьд {suggestion.nextDue}
+              <p className="form-hint">₮{billAmount(suggestion).toLocaleString()} · {suggestion.frequency === 'hourly' ? 'Hourly нөхөлт' : suggestion.nextDue}
                 {period ? ` · Үйлчилгээ ${period.start} – ${period.end}` : ''}</p>
               <button type="button" className="btn ghost" onClick={() => setSelectedBill(occurrenceId(suggestion.id, suggestion.nextDue))}>Энэ төлбөрийг холбох</button>
               <button type="button" className="btn ghost" onClick={() => setRejected([...rejected, occurrenceId(suggestion.id, suggestion.nextDue)])}>Үгүй ээ, өөр нэг үзүүлээрэй</button>
@@ -185,7 +185,7 @@ export function ExpenseForm({ initial, onDone, compact }: ExpenseFormProps) {
           {!selectedBill && (!suggestion || currency !== 'MNT') && <p className="form-hint">Үүнтэй нийцсэн төлбөр олдоогүй. Төлбөр нэмэх, өөр төлбөр сонгох эсвэл ердийн зардал болгон хадгалах.</p>}
           <select id="expense-bill" value={selectedBill} disabled={currency !== 'MNT'} onChange={(e) => setSelectedBill(e.target.value)}>
             <option value="">Энгийн зардал болгон хадгалах</option>
-            {allBills.map((bill) => <option key={occurrenceId(bill.id, bill.nextDue)} value={occurrenceId(bill.id, bill.nextDue)}>{bill.name} · төлөх хугацаа {bill.nextDue}</option>)}
+            {allBills.map((bill) => <option key={occurrenceId(bill.id, bill.nextDue)} value={occurrenceId(bill.id, bill.nextDue)}>{bill.name} · {bill.frequency === 'hourly' ? 'Hourly нөхөлт' : `төлөх хугацаа ${bill.nextDue}`}</option>)}
           </select>
           {currency !== 'MNT' && <p className="form-hint">Биллийн холболт нь MNT-ийн зардлыг шаарддаг.</p>}
           {selectedBill && <p className="form-hint">Хадгалахад энэ төлбөрийг төлсөнд тооцно. {allBills.find((bill) => occurrenceId(bill.id, bill.nextDue) === selectedBill)?.essential ? 'Дүнг Нөөцөлсөн сангаас суутгах бөгөөд өдрийн зарлагын хязгаарт тооцохгүй.' : 'Энэ зарлага өдрийн зарлагын хязгаарт тооцогдоно.'}</p>}

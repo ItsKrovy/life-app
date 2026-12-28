@@ -15,7 +15,7 @@ missed events. There is no quarter-hour schedule or disconnected polling fallbac
 Android cancels old WorkManager refresh jobs on upgrade; the old worker class is
 retained only to retire already-persisted jobs without fetching.
 
-**Hourly** төлбөрийн үлдэгдэл эсвэл **Зайлшгүй төлбөр** тохиргоо өөрчлөгдөхөд `subscriptions/data.json` шинэчлэгдэнэ. Web болон Tauri-ийн веб интерфейс энэ баримтыг дахин уншина. Android нь `GET /api/kotlin`, WPF нь `GET /api/kotlin?workspace=1` хүсэлтээр snapshot-оо шинэчилнэ. WPF-ийн засварлах цонх `bills.editing.hourlyItems` дахь утгуудыг ашиглана. Snapshot дахь `bills.hourlyForecasts` нь сар, жилийн хуваариас тусдаа тул хуучин клиент цагийн тооцоог давтагдах төлбөр гэж үзэхгүй.
+**Hourly** төлбөрийн үлдэгдэл эсвэл **Зайлшгүй төлбөр** тохиргоо өөрчлөгдөхөд `subscriptions/data.json` шинэчлэгдэнэ. Нөхөлтийг зарлагатай холбох үед `spend/data.json` болон `subscriptions/data.json` тус бүрд өөрчлөлтийн дохио очно. Веб болон Tauri-ийн веб интерфейс өөрчлөгдсөн баримтаа дахин уншина. Android нь `GET /api/kotlin`, WPF нь `GET /api/kotlin?workspace=1` хүсэлтээр Snapshot-оо шинэчилнэ. Үлдэгдлийн мэдээлэл төлөлтөөс өмнөх бол шинэ дүн оруулах хүртэл `bills.hourlyForecasts` жагсаалтаас тухайн нөхөлтийг хасна. WPF дээр `bills.editing.hourlyItems` дахь мөрөөс үлдэгдлээ шинэчилж болно. Сар, жилийн төлбөрийн хуваарь өөрчлөгдөхгүй.
 
 Зорилтот хадгаламжийн дансыг устгахад `state/planner.json` шинэчлэгдэнэ. Веб нь `settings.goals.deletedAccountIds` дэх ID-уудыг нэгтгэж, өөр төхөөрөмжийн хуучин хувилбараас устгасан данс болон гүйлгээ дахин нэмэгдэхээс сэргийлнэ. Android болон WPF шинэ snapshot-оос шинэчлэгдсэн дансны жагсаалтыг уншина.
 

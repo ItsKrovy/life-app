@@ -2,6 +2,7 @@ import { useEstimates } from "./lib/use-estimates";
 import { FxWarning } from "./fx-warning";
 import { BillRateChange } from "./bill-rate-change";
 import { BillEditor, PaymentRecorder } from "./bill-editor";
+import { HourlyPayment } from "./hourly-payment";
 import { formatPeriod, servicePeriod, suggestedServiceWindow } from "./lib/period";
 import {
   AUTO_COVER_HORIZON_DAYS,
@@ -45,6 +46,7 @@ import {
   daysUntil,
   estimateLabel,
   monthlyCost,
+  needsHourlyBalance,
   occurrenceId,
   recordPayment,
   todayKey,
@@ -274,16 +276,17 @@ export function SubscriptionsPage() {
               bills.map((bill) => {
                 const days = daysUntil(bill.nextDue, today);
                 const hourly = bill.frequency === "hourly";
-                const forecast = hourly && bill.hourlyCredit ? hourlyRefill(bill.hourlyCredit) : null;
+                const needsBalance = needsHourlyBalance(bill, data.payments);
+                const forecast = hourly && bill.hourlyCredit && !needsBalance ? hourlyRefill(bill.hourlyCredit) : null;
                 const late = !hourly && !bill.paused && days < 0;
                 const discountPercent = billDiscountPercent(bill);
                 const period = servicePeriod(bill);
                 const nextCycle = !!fundCycle && bill.nextDue > fundCycle.endDate;
                 const heldInFund = isHeldByReservedFund(bill, fundCycle, today);
                 const autoCovered = isBillAutoCovered(bill, today, fundCycle);
-                const marked = isBillCovered(bill, today, fundCycle);
-                const canRecordPayment = !bill.paused && !hourly;
-                const canManageCoverage = canRecordPayment && !nextCycle && !heldInFund && !autoCovered;
+                const marked = !needsBalance && isBillCovered(bill, today, fundCycle);
+                const canRecordPayment = !bill.paused;
+                const canManageCoverage = !hourly && canRecordPayment && !nextCycle && !heldInFund && !autoCovered;
                 const pauseLabel = bill.paused ? "Дахин эхлүүлэх" : "Түр зогсоох";
                 const status = bill.paused
                   ? "Түр зогссон"
@@ -340,7 +343,9 @@ export function SubscriptionsPage() {
                           change={data.fxStatus?.dailyChanges?.find((change) => change.currency === bill.currency)}
                         />
                       )}
-                      {forecast ? <div className="mt-1 space-y-1 text-xs text-muted-foreground">
+                      {needsBalance ? <p className="mt-1 text-xs text-muted-foreground">
+                        {bill.paused ? "Түр зогссон" : "Төлсөн. Үйлчилгээний үлдэгдлээ шинэчилнэ үү."}
+                      </p> : forecast ? <div className="mt-1 space-y-1 text-xs text-muted-foreground">
                         <p>{bill.paused ? "Түр зогссон" : "Дараагийн төлбөрийн хугацаа"} · <time dateTime={forecast.dueAt}>{formatRefillTime(forecast.dueAt)}</time></p>
                         {!bill.paused && days < 0 && <p>Үйлчилгээний үлдэгдлээ шинэчилнэ үү.</p>}
                       </div> : <p className={`mt-1 text-xs ${late ? "text-rose-400" : !bill.paused && days <= AUTO_COVER_HORIZON_DAYS ? "text-amber-400" : "text-muted-foreground"}`}>
@@ -433,11 +438,11 @@ export function SubscriptionsPage() {
               <ul className="mt-3 divide-y divide-border">
                 {[...data.payments].reverse().map((p) => {
                   const bill = data.bills.find((b) => b.id === p.billId);
-                  const canUndo =
+                  const canUndo = !!p.hourlyExpense || (
                     bill?.nextDue === p.nextDue &&
                     data.payments
                       .filter((item) => item.billId === p.billId)
-                      .at(-1)?.id === p.id;
+                      .at(-1)?.id === p.id);
                   return (
                     <li
                       key={p.id}
@@ -446,7 +451,7 @@ export function SubscriptionsPage() {
                       <div className="min-w-0 flex-1">
                         <p className="break-words text-sm">{p.name}</p>
                         <p className="text-xs text-muted-foreground">
-                          Төлсөн {p.paidOn} · дундуур {p.dueDate}
+                          Төлсөн {p.paidOn} · {p.hourlyExpense ? "Hourly нөхөлт" : `Төлөх огноо ${p.dueDate}`}
                           {p.periodStart && p.periodEnd
                             ? ` · бүрэлдэхүүн ${formatPeriod(p.periodStart, p.periodEnd)}`
                             : ""}
@@ -459,16 +464,17 @@ export function SubscriptionsPage() {
                         <Button
                           variant="ghost"
                           size="sm"
-                          aria-label={`Төлбөрийг буцаах ${p.name} хүлээсэн ${p.dueDate}`}
+                          aria-label={`Төлбөрийг буцаах ${p.name} ${p.hourlyExpense ? p.paidOn : `хүлээсэн ${p.dueDate}`}`}
                           onClick={() => {
-                            const occurrence = occurrenceId(p.billId, p.dueDate);
-                            store.set((prev) => undoPayment(prev, p.id));
-                            if (bill?.essential || spendStore.get().expenses.some((expense) => expense.billOccurrenceId === occurrence)) {
-                              spendStore.set((prev) => releaseEssentialCharge(prev, occurrence));
-                            }
+                            const occurrence = p.occurrenceId ?? occurrenceId(p.billId, p.dueDate);
+                            const current = store.get();
+                            const next = undoPayment(current, p.id);
+                            if (current === next) return;
+                            store.set(next);
+                            spendStore.set((prev) => releaseEssentialCharge(prev, occurrence));
                           }}
                         >
-                          Асууруулах
+                          Буцаах
                         </Button>
                       )}
                     </li>
@@ -495,6 +501,7 @@ export function SubscriptionsPage() {
             <BillEditor
               key={editor.id}
               bill={editor}
+              needsBalance={needsHourlyBalance(editor, data.payments)}
               isNew={!data.bills.some((b) => b.id === editor.id)}
               otherElectricityCodes={data.bills.filter(b => b.id !== editor.id).flatMap(b => b.electricityAccountCode ? [b.electricityAccountCode] : [])}
               onSave={(bill) => {
@@ -528,12 +535,16 @@ export function SubscriptionsPage() {
         <DialogContent>
           <DialogTitle>Төлбөр тооцоо</DialogTitle>
           <DialogDescription>
-            {payment?.name} · төлөх огноо {payment?.nextDue}.{" "}
+            {payment?.name} · {payment?.frequency === "hourly"
+              ? "Дансаа цэнэглэсэн гүйлгээгээ сонгоно уу. Үйлчилгээний үлдэгдлийг тусад нь шинэчилнэ."
+              : `төлөх огноо ${payment?.nextDue}.`}{" "}
             {payment?.essential
               ? "Төлбөрийн дүнг Нөөцөлсөн сангаас татна. Энэ дүнг өдрийн зарлагын хязгаарт тооцохгүй."
-              : "Нэг мөчлөгийн төлөлт бүртгэнэ. Төлсөн дүн зарлагын хязгаарт орно."}
+              : "Төлсөн дүн зарлагын хязгаарт орно."}
           </DialogDescription>
-          {payment && (
+          {payment?.frequency === "hourly" ? (
+            <HourlyPayment bill={payment} onSaved={() => setPayment(null)} />
+          ) : payment && (
             <PaymentRecorder
               key={`${payment.id}-${payment.nextDue}`}
               bill={payment}

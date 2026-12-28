@@ -155,8 +155,12 @@ public partial class MainWindow : Window
 
     private void RecordBillPayment(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement { DataContext: BillRow { CanRecordPayment: true, Editable: { } editable } bill }
-            && viewModel.CanStartBillPayment(editable))
+        if (sender is FrameworkElement { DataContext: BillRow bill }) OpenBillPayment(bill);
+    }
+
+    private void OpenBillPayment(BillRow bill)
+    {
+        if (bill.Editable is { } editable && viewModel.CanStartBillPayment(editable))
             ShowEditor(new BillPaymentWindow(viewModel, bill));
     }
 

@@ -1,5 +1,5 @@
 import type { Conversion, FxStatus } from "@/lib/fx/types";
-import { hourlyRefill, type HourlyCredit } from "./hourly";
+import { hourlyOccurrenceId, hourlyRefill, type HourlyCredit } from "./hourly";
 export const categories = [
   "Utilities",
   "Internet & phone",
@@ -68,6 +68,7 @@ export type BillDiscount = {
 };
 export type Payment = {
   occurrenceId?: string;
+  hourlyExpense?: { id: string; occurredAt: string };
   conversion?: Conversion;
   id: string;
   billId: string;
@@ -242,9 +243,13 @@ export function normalizeSubscriptionsData(raw: unknown): SubscriptionsData {
             : p.previousServiceWindow == null
               ? null
               : normalizeServiceWindow(p.previousServiceWindow) ?? null;
+          const hourlyExpense = typeof p.hourlyExpense?.id === "string" && p.hourlyExpense.id &&
+            typeof p.hourlyExpense.occurredAt === "string" && Number.isFinite(Date.parse(p.hourlyExpense.occurredAt))
+            ? p.hourlyExpense : undefined;
           return {
             ...p,
-            occurrenceId: JSON.stringify([p.billId, p.dueDate]),
+            hourlyExpense,
+            occurrenceId: hourlyExpense ? hourlyOccurrenceId(p.billId, hourlyExpense.id) : JSON.stringify([p.billId, p.dueDate]),
             coverFromLeftoverDue: validDate(p.coverFromLeftoverDue)
               ? p.coverFromLeftoverDue
               : undefined,

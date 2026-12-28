@@ -19,12 +19,14 @@ export function BillEditor({
   isNew,
   onSave,
   onDelete,
+  needsBalance = false,
   otherElectricityCodes = [],
 }: {
   bill: Bill;
   isNew: boolean;
   onSave: (bill: Bill) => void;
   onDelete: () => void;
+  needsBalance?: boolean;
   otherElectricityCodes?: string[];
 }) {
   const [frequency, setFrequency] = useState(bill.frequency);
@@ -173,7 +175,10 @@ export function BillEditor({
           </Button>
         </div>}
         <p role="status" className="text-sm font-medium">
-          {forecast ? `Дараагийн төлбөрийн хугацаа · ${formatRefillTime(forecast.dueAt)} (Улаанбаатар)` : "Дараагийн нөхөлтийг тооцохын тулд үлдэгдэл, босго, цагийн үнийг оруулна уу."}
+          {needsBalance && credit.observedAt === bill.hourlyCredit?.observedAt
+            ? "Дараагийн нөхөлтийг тооцохын тулд цэнэглэсний дараах үлдэгдлээ оруулна уу."
+            : forecast ? `Дараагийн төлбөрийн хугацаа · ${formatRefillTime(forecast.dueAt)} (Улаанбаатар)`
+              : "Дараагийн нөхөлтийг тооцохын тулд үлдэгдэл, босго, цагийн үнийг оруулна уу."}
         </p>
         {creditError && <p className="text-xs text-rose-400" role="alert">{creditError}</p>}
       </fieldset> : <fieldset className="space-y-3 rounded-xl border border-border p-3">

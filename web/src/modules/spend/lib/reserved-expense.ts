@@ -71,18 +71,27 @@ export function applyEssentialCharge(data: AppData, charge: EssentialCharge): Ap
 
 /** Undo a draw. A bank SMS row goes back to a normal expense; an app-created row is removed. */
 export function releaseEssentialCharge(data: AppData, occurrenceId: string): AppData {
-  const existing = data.expenses.find((expense) => expense.billOccurrenceId === occurrenceId);
-  if (!existing) return data;
-  if (existing.smsKey || existing.billLinkedExpense) {
-    const patched: Expense = { ...existing, kind: existing.kind === "loan" ? "loan" : "spend", category: existing.category };
+  function unlink(expense: Expense): Expense {
+    const patched: Expense = { ...expense, kind: expense.kind === "loan" ? "loan" : "spend" };
     delete patched.billLinkedExpense;
     delete patched.billLinkOperationId;
     delete patched.billId;
     delete patched.billOccurrenceId;
+    return patched;
+  }
+  const existing = data.expenses.find((expense) => expense.billOccurrenceId === occurrenceId);
+  if (!existing) {
+    // Quick commands can select an expense from a closed cycle.
+    const archive = data.archives.find(item => item.expenses.some(row => row.billLinkedExpense && row.billOccurrenceId === occurrenceId));
+    if (!archive) return data;
+    const expenses = archive.expenses.map(row => row.billOccurrenceId === occurrenceId ? unlink(row) : row);
+    return { ...data, archives: data.archives.map(item => item === archive ? { ...item, expenses } : item) };
+  }
+  if (existing.smsKey || existing.billLinkedExpense) {
     return {
       ...data,
       expenses: data.expenses.map((expense) =>
-        expense.id === existing.id ? patched : expense,
+        expense.id === existing.id ? unlink(expense) : expense,
       ),
     };
   }

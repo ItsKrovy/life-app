@@ -6,6 +6,8 @@ import { createCycleArchive } from "@/modules/spend/lib/archive";
 import { SPEND_BLOB_PATH, spendDataFromDocument } from "@/modules/spend/lib/spend-blob";
 import { stampTrackingState, trackingStateFromPayload } from "@/modules/spend/lib/tracking-state";
 import { subscriptionsFromPayload } from "@/modules/subscriptions/lib/blob";
+import { hourlyForecasts } from "@/modules/subscriptions/lib/calc";
+import { exchangeRateService } from "@/lib/fx/repository";
 import { createDefaultSubscriptionsData, type Bill } from "@/modules/subscriptions/lib/types";
 import { normalizeElectricityData } from "@/modules/electricity/lib/types";
 import { hash, matches, ELECTRICITY_DATA_PATH, QUICK_COMMAND_DATA_PATH,
@@ -276,6 +278,47 @@ test("08 Starlink links the discounted bill to its existing expense and replays 
   assert.equal(linked.expenses[0].kind, "reserved");
   assert.deepEqual(linked.bankTransactions, spend.bankTransactions);
   assert.equal(commits.filter(commit => commit.pathname === SPEND_BLOB_PATH).length, 1);
+});
+
+test("08 links the recent hourly debit after the balance was updated and rejects ambiguous or stale debits", async t => {
+  const { bill, expense, spend, command, setSpend, setBills, dateAt, heads } = setupBill(t);
+  const hourly: Bill = { ...bill, frequency: "hourly", amount: expense.amount, essential: false,
+    hourlyCredit: { observedAt: command.submittedAt, rate: "1", threshold: "10", balance: "310" } };
+  setBills([hourly]);
+  setSpend({ ...spend, expenses: [expense, { ...expense, id: "another", smsKey: undefined }] });
+  await reply(await send(operation("08 Starlink")), 409);
+  setSpend({ ...spend, expenses: [{ ...expense, date: dateAt(-4) }] });
+  await reply(await send(operation("08 Starlink")), 409);
+  setSpend();
+  const accepted = await reply(await send(command), 200);
+  assert.deepEqual(await reply(await send(command), 200), accepted);
+  await reply(await send(operation("bill STARLINK")), 409);
+  const data = subscriptionsFromPayload(heads.get(billsPath)!.payload);
+  const linked = spendDataFromDocument(heads.get(SPEND_BLOB_PATH)!.payload);
+  assert.equal(data.payments.length, 1);
+  assert.equal(data.payments[0].paidOn, expense.date);
+  assert.deepEqual(data.bills[0].hourlyCredit, hourly.hourlyCredit);
+  assert.equal(hourlyForecasts(data).length, 1);
+  assert.equal(linked.expenses.length, 1);
+  assert.equal(linked.expenses[0].billOccurrenceId, data.payments[0].occurrenceId);
+  assert.equal(linked.expenses[0].kind, "spend");
+  assert.deepEqual(linked.bankTransactions, spend.bankTransactions);
+});
+
+test("bill uses the saved submission-day exchange rate for an hourly refill", async t => {
+  const { bill, expense, setBills, command, heads } = setupBill(t);
+  setBills([{ ...bill, frequency: "hourly", amount: 25, currency: "USD",
+    hourlyCredit: { observedAt: new Date(Date.now() - 86400000).toISOString(), balance: "1", threshold: "1", rate: "0.5" } }]);
+  t.mock.method(exchangeRateService, "getRate", async (from: string, to: string, date: string) => {
+    assert.deepEqual([from, to, date], ["USD", "MNT", expense.date]);
+    return { baseCurrency: from, quoteCurrency: to, rate: "3776", rateDate: date, provider: "tdb", rateType: "non_cash_sell" };
+  });
+  await reply(await send({ ...command, command: "bill Starlink" }), 200);
+  const paid = subscriptionsFromPayload(heads.get(billsPath)!.payload);
+  assert.equal(paid.payments[0].conversion?.originalAmount, 25);
+  assert.equal(paid.payments[0].amount, expense.amount);
+  assert.equal(hourlyForecasts(paid).length, 0);
+  assert.equal(spendDataFromDocument(heads.get(SPEND_BLOB_PATH)!.payload).expenses[0].kind, "reserved");
 });
 
 test("bill rejects ambiguous and ineligible matches and can link an archived expense", async t => {

@@ -85,7 +85,7 @@ export interface Expense {
     countedCashAmount?: number
   }
   billId?: string
-  /** Occurrence identity JSON.stringify([billId, dueDate]). */
+  /** JSON of [billId, dueDate] for schedules or [billId, "hourly", expenseId] for refills. */
   billOccurrenceId?: string
 }
 

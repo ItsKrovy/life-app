@@ -6,7 +6,7 @@ import { currencies } from "@/lib/fx/types";
 import { sameJson } from "@/lib/merge";
 import { hash, ProtocolError, type Receipt } from "@/lib/storage-protocol";
 import { subscriptionsFromPayload } from "./blob";
-import { unpaidSchedules } from "./calc";
+import { paymentSchedules } from "./calc";
 import { applyBillEdit } from "./edit";
 import { hourlyRefill, type HourlyCredit } from "./hourly";
 import { categories, validDate, type Bill, type SubscriptionsData } from "./types";
@@ -24,14 +24,14 @@ function fields(bill: Bill): BillFields {
 }
 
 export function billEditing(data: SubscriptionsData, enablePayments = false, workspace = false) {
-  const due = new Map(enablePayments ? unpaidSchedules(data).map(bill => [bill.id, bill.nextDue]) : []);
+  const due = new Map(enablePayments ? paymentSchedules(data).map(bill => [bill.id, bill.nextDue]) : []);
   return {
     categories,
     currencies,
     items: data.bills.filter(bill => bill.frequency !== "hourly")
       .map(bill => ({ id: bill.id, paused: bill.paused, fields: fields(bill), paymentDue: due.get(bill.id) })),
     hourlyItems: workspace ? data.bills.filter(bill => bill.frequency === "hourly" && bill.hourlyCredit)
-      .map(bill => ({ id: bill.id, paused: bill.paused, fields: fields(bill) })) : undefined,
+      .map(bill => ({ id: bill.id, paused: bill.paused, fields: fields(bill), paymentDue: due.get(bill.id) })) : undefined,
   };
 }
 
