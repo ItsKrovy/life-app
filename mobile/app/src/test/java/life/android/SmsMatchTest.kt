@@ -1,6 +1,9 @@
 package life.android
 
+import kotlinx.coroutines.runBlocking
 import life.android.data.BankSwitchStatus
+import life.android.data.SmsSubmitter
+import life.android.data.recoverReceipts
 import life.android.data.SwitchReceipt
 import life.android.data.SwitchCorrection
 import life.android.sms.InboxSms
@@ -12,6 +15,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SmsMatchTest {
+    private fun matches(rows: List<InboxSms>, state: BankSwitchStatus, senders: String) =
+        SmsMatch.scanReceipts(rows, state, senders).mapNotNull { it.row }.toSet()
+
     private val allowedSenders = "GOLOMT, 4336"
     private val debit = InboxSms(
         address = "GOLOMT",
@@ -83,12 +89,12 @@ class SmsMatchTest {
         val rows = listOf(arrival.copy(address = "99132525"), arrival.copy(sentMillis = 4),
             sent.copy(body = sent.body.replace("5,000.00", "100.00")), arrival, sent)
         val allowed = "132525, TDB, 137004"
-        assertEquals(arrival, SmsMatch.missingReceipt(rows, state, allowed))
+        assertEquals(setOf(arrival, sent), matches(rows, state, allowed))
         val partial = state.copy(incoming = SwitchReceipt(5000.0))
-        assertEquals(sent, SmsMatch.missingReceipt(rows, partial, allowed))
-        assertNull(SmsMatch.missingReceipt(rows, partial, "132525, 137004"))
-        assertNull(SmsMatch.missingReceipt(rows, state.copy(status = "completed"), allowed))
-        assertNull(SmsMatch.missingReceipt(rows, partial.copy(outgoing = SwitchReceipt(5000.0)), allowed))
+        assertEquals(setOf(sent), matches(rows, partial, allowed))
+        assertEquals(emptySet<InboxSms>(), matches(rows, partial, "132525, 137004"))
+        assertEquals(emptySet<InboxSms>(), matches(rows, state.copy(status = "completed"), allowed))
+        assertEquals(emptySet<InboxSms>(), matches(rows, partial.copy(outgoing = SwitchReceipt(5000.0)), allowed))
     }
 
     @Test
@@ -99,12 +105,49 @@ class SmsMatchTest {
         val golomt = credit.copy(address = "GolomtBank", dateMillis = 7, body = credit.body.replace("50,000.00", "5,000.00"))
         val rows = listOf(tdbDebit.copy(sentMillis = 4), tdbDebit.copy(body = tdbDebit.body.replace("50,950.00", "0.00")),
             golomt.copy(address = "132525"), tdbDebit, golomt)
-        assertNull(SmsMatch.missingReceipt(rows, planned, approved))
+        assertEquals(emptySet<InboxSms>(), matches(rows, planned, approved))
         val reviewed = planned.copy(correction = SwitchCorrection(5000.0, 50950.0))
-        assertEquals(tdbDebit, SmsMatch.missingReceipt(rows, reviewed, approved))
-        assertEquals(golomt, SmsMatch.missingReceipt(rows, reviewed.copy(outgoing = SwitchReceipt(5000.0)), approved))
-        assertNull(SmsMatch.missingReceipt(rows, reviewed.copy(incoming = SwitchReceipt(5000.0)), "GolomtBank"))
+        assertEquals(setOf(tdbDebit, golomt), matches(rows, reviewed, approved))
+        assertEquals(setOf(golomt), matches(rows, reviewed.copy(outgoing = SwitchReceipt(5000.0)), approved))
+        assertEquals(emptySet<InboxSms>(), matches(rows, reviewed.copy(incoming = SwitchReceipt(5000.0)), "GolomtBank"))
         assertNull(SmsMatch.receiptWindow(reviewed.copy(expiresAt = "1970-01-03T00:00:00Z")))
+    }
+
+    @Test
+    fun oneScanSubmitsBothBanksAndReportsOnlyUnconfirmedReceipts() = runBlocking {
+        val state = BankSwitchStatus("pending", "GolomtBank", id = "fixture", transfer = 5000.0,
+            startedAt = "2026-11-15T04:00:00Z", expiresAt = "2026-11-15T04:09:59.999Z",
+            correction = SwitchCorrection(5000.0, 50950.0, "review", "2026-11-15T12:00"))
+        val time = java.time.Instant.parse(state.startedAt).toEpochMilli()
+        val out = tdbDebit.copy(dateMillis = time + 7_000, sentMillis = time / 1000)
+        val incoming = credit.copy(address = "Golomt Bank", dateMillis = time + 60_000,
+            body = credit.body.replace("50,000.00", "5,000.00").replace("2026-08-23", "2026-11-15"))
+        val allowed = "TDB, GolomtBank, 137004"
+        for (rows in listOf(listOf(out, incoming), listOf(incoming, out))) {
+            val checks = SmsMatch.scanReceipts(rows + rows, state, allowed)
+            val sent = mutableListOf<String>()
+            val message = recoverReceipts(state, checks, { payload ->
+                assertEquals("fixture", payload.bankSwitchId)
+                assertEquals("review", payload.bankSwitchCorrectionId)
+                sent.add(payload.sender)
+                if (payload.sender == "TDB") {
+                    assertEquals(state.startedAt, payload.timestamp)
+                    SmsSubmitter.Result.Accepted(false, "inactive_bank")
+                } else SmsSubmitter.Result.Accepted(false, "bank_switch")
+            }) { state.copy(incoming = SwitchReceipt(5000.0)) }
+            assertEquals(listOf("TDB", "Golomt Bank"), sent)
+            assertTrue(message!!.contains("TDB") && !message.contains("Golomt"))
+            val partial = state.copy(incoming = SwitchReceipt(5000.0))
+            assertNull(recoverReceipts(partial, SmsMatch.scanReceipts(rows, partial, allowed), {
+                assertEquals("TDB", it.sender)
+                SmsSubmitter.Result.Accepted(true, "bank_switch")
+            }) { partial.copy(outgoing = SwitchReceipt(5000.0)) })
+        }
+        val checks = SmsMatch.scanReceipts(listOf(out.copy(sentMillis = time - 1), incoming), state, "TDB")
+        assertTrue(checks.all { it.row == null })
+        assertTrue(checks.first().reason.contains("цаг"))
+        assertTrue(checks.last().reason.contains("зөвшөөрөөгүй"))
+        assertTrue(matches(listOf(out, incoming), state.copy(startedAt = "2026-11-15T04:04:00Z"), allowed).isEmpty())
     }
 
     @Test

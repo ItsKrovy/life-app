@@ -74,6 +74,8 @@ class LifeViewModel(private val container: AppContainer) : ViewModel() {
     private val _smsCredential = MutableStateFlow(CredentialStatus.Unchecked)
     internal val smsCredential = _smsCredential.asStateFlow()
     internal val heldSms = container.smsOutbox.held
+    internal val inboxStatus = container.repository.inboxStatus
+    internal fun checkSwitchReceipts(switchId: String) = container.repository.checkSwitchReceipts(switchId)
     private val _authError = MutableStateFlow<String?>(null)
     internal val authError = _authError.asStateFlow()
     private var smsCheck: Job? = null

@@ -18,6 +18,7 @@ data class SmsPayload(
     val message: String,
     val timestamp: String,
     val bankSwitchId: String? = null,
+    val bankSwitchCorrectionId: String? = null,
 )
 
 @Serializable

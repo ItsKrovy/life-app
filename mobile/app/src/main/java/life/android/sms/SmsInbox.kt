@@ -14,28 +14,34 @@ class SmsInbox(private val context: Context) {
         ContextCompat.checkSelfPermission(context, Manifest.permission.READ_SMS) ==
             PackageManager.PERMISSION_GRANTED
 
-    fun latestMatching(sender: String?, allowedSenders: String, bankSwitch: BankSwitchStatus? = null): SmsPayload? {
+    fun latestMatching(sender: String?, allowedSenders: String): SmsPayload? {
         if (!hasReadPermission()) return null
-        val pending = bankSwitch?.takeIf { it.status == "pending" }
-        val window = pending?.let { SmsMatch.receiptWindow(it) ?: return null }
-        val rows = readInbox(allowedSenders, window)
-        val picked = (if (pending != null) SmsMatch.missingReceipt(rows, pending, allowedSenders)
-            else SmsMatch.pickLatest(rows, sender.orEmpty(), allowedSenders)) ?: return null
-        // DATE_SENT is the service-center timestamp used by SmsReceiver.
-        val timestamp = picked.sentMillis.takeIf { it > 0 } ?: picked.dateMillis
-        return smsPayloadOrNull(picked.address, listOf(picked.body), timestamp)?.copy(bankSwitchId = pending?.id)
+        val picked = SmsMatch.pickLatest(readInbox(allowedSenders, null), sender.orEmpty(), allowedSenders) ?: return null
+        return smsPayloadOrNull(picked.address, listOf(picked.body), picked.originalTime)
+    }
+
+    internal fun switchReceipts(state: BankSwitchStatus, allowedSenders: String): List<ReceiptCheck> {
+        val window = requireNotNull(SmsMatch.receiptWindow(state))
+        check(hasReadPermission())
+        val approved = listOfNotNull("TDB".takeIf { state.outgoing == null }, state.sender.takeIf { state.incoming == null })
+            .filter { SmsSenderFilter.isAllowed(it, allowedSenders) }
+        val rows = if (approved.isEmpty()) emptyList() else readInbox(approved.joinToString(","), window)
+        return SmsMatch.scanReceipts(rows, state, allowedSenders)
     }
 
     private fun readInbox(allowedSenders: String, window: LongRange?): List<InboxSms> {
         val out = ArrayList<InboxSms>()
         val resolver = context.applicationContext.contentResolver
         // A delayed recovery may be beyond the ordinary 40-message page.
-        // Restrict that query to the original transfer window, including DATE_SENT.
+        // Use the server-approved window, including delayed deliveries and epoch seconds.
         val selection = window?.let {
-            "(${Telephony.Sms.DATE_SENT} BETWEEN ? AND ?) OR (${Telephony.Sms.DATE} BETWEEN ? AND ?)"
+            "(${Telephony.Sms.DATE_SENT} >= ? AND ${Telephony.Sms.DATE_SENT} <= ?) OR " +
+                "(${Telephony.Sms.DATE} >= ? AND ${Telephony.Sms.DATE} <= ?) OR " +
+                "(${Telephony.Sms.DATE_SENT} >= ? AND ${Telephony.Sms.DATE_SENT} <= ?)"
         }
-        val args = window?.let { arrayOf(it.first.toString(), it.last.toString(), it.first.toString(), it.last.toString()) }
-        val cursor = resolver.query(
+        val args = window?.let { arrayOf(it.first.toString(), it.last.toString(), it.first.toString(), it.last.toString(),
+            (it.first / 1000).toString(), (it.last / 1000).toString()) }
+        fun query(where: String?, params: Array<String>?) = resolver.query(
             Telephony.Sms.Inbox.CONTENT_URI,
             arrayOf(
                 Telephony.Sms.ADDRESS,
@@ -43,16 +49,25 @@ class SmsInbox(private val context: Context) {
                 Telephony.Sms.DATE,
                 Telephony.Sms.DATE_SENT,
             ),
-            selection,
-            args,
+            where,
+            params,
             "${Telephony.Sms.DATE} DESC",
-        ) ?: return out
+        )
+        val cursor = try {
+            query(selection, args)
+        } catch (error: IllegalArgumentException) {
+            // Some inbox providers restrict compound selections. Keep the
+            // query bounded and still check DATE_SENT on every returned row.
+            if (window == null) throw error
+            query("${Telephony.Sms.DATE} >= ? AND ${Telephony.Sms.DATE} <= ?",
+                arrayOf(window.first.toString(), window.last.toString()))
+        } ?: error("SMS inbox unavailable")
         cursor.use { rows ->
             val addressIdx = rows.getColumnIndex(Telephony.Sms.ADDRESS)
             val bodyIdx = rows.getColumnIndex(Telephony.Sms.BODY)
             val dateIdx = rows.getColumnIndex(Telephony.Sms.DATE)
             val sentIdx = rows.getColumnIndex(Telephony.Sms.DATE_SENT)
-            if (addressIdx < 0 || bodyIdx < 0 || dateIdx < 0) return out
+            check(addressIdx >= 0 && bodyIdx >= 0 && dateIdx >= 0)
             repeat(if (window == null) 40 else rows.count) {
                 if (!rows.moveToNext()) return out
                 val address = rows.getString(addressIdx).orEmpty()

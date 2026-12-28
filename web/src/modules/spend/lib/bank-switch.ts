@@ -4,7 +4,7 @@ import type { AppData, BankTransaction } from "../types";
 export const GOLOMT_SENDERS = ["132525", "GolomtBank"] as const;
 export type GolomtSender = (typeof GOLOMT_SENDERS)[number];
 export type SwitchReceipt = Pick<BankTransaction, "id" | "amount" | "balance" | "occurredAt" | "date" | "recordedAt">;
-type TransferDetails = { transfer: number; tdbHeld: number; fee: number };
+type TransferDetails = { transfer: number; tdbHeld: number; fee: number; receiptMinute?: string | null };
 
 export type BankSwitch = {
   id: string;
@@ -38,7 +38,7 @@ export type BankSwitchCommand = {
   correctionId?: string | null;
 } & (
   | { action: "start"; tdb: number; opening: number; fee: number; sender: GolomtSender }
-  | ({ action: "correct" } & TransferDetails)
+  | ({ action: "correct"; sender?: GolomtSender | null } & TransferDetails)
   | { action: "confirm"; available: number }
   | { action: "undo" }
 );
@@ -49,11 +49,33 @@ export const validMoney = (value: unknown): value is number =>
 
 export function validCorrection(details: TransferDetails) {
   return [details.transfer, details.fee, details.tdbHeld].every(validMoney) && details.transfer > 0 &&
+    (details.receiptMinute == null || Number.isFinite(receiptStart(details.receiptMinute))) &&
     Number.isSafeInteger(cents(details.transfer) + cents(details.fee) + cents(details.tdbHeld));
 }
 
+// Civil time as displayed by the phone in Ulaanbaatar. Reject normalized dates
+// such as February 30, offsets, seconds and browser-local conversions.
+function receiptStart(minute: string) {
+  if (typeof minute !== "string" || !/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(minute)) return NaN;
+  const civil = Date.parse(minute + "Z");
+  if (!Number.isFinite(civil) || new Date(civil).toISOString().slice(0, 16) !== minute) return NaN;
+  return civil - 8 * 3600_000;
+}
+
+export function receiptWindow(state: BankSwitch, details: TransferDetails | undefined = state.correction) {
+  const start = Date.parse(state.startedAt);
+  const end = Date.parse(state.expiresAt);
+  if (details?.receiptMinute == null) return { start, end };
+  const first = receiptStart(details.receiptMinute);
+  if (!Number.isFinite(first) || first < start - 86_400_000 || first >= end) return null;
+  return { start: first, end: Math.min(end, first + 10 * 60_000 - 1) };
+}
+
 export function correctionMatches(state: BankSwitch, details: TransferDetails) {
-  return (!state.outgoing || (state.outgoing.amount === details.transfer && state.outgoing.balance === details.tdbHeld)) &&
+  const window = receiptWindow(state, details);
+  return !!window && [state.incoming, state.outgoing].every(row => !row ||
+    (Date.parse(row.occurredAt) >= window.start && Date.parse(row.occurredAt) <= window.end)) &&
+    (!state.outgoing || (state.outgoing.amount === details.transfer && state.outgoing.balance === details.tdbHeld)) &&
     (!state.incoming || state.incoming.amount === details.transfer);
 }
 
@@ -95,11 +117,15 @@ export function planningOffset(state: BankSwitch | undefined, cycleId: string, a
 
 export function switchReceipt(
   state: BankSwitch, receipt: SwitchReceipt, tdb: boolean, credit: boolean, sender?: string,
+  inboxRecovery = false,
 ): "duplicate" | "inactive_bank" | "defer" | "incoming" | "outgoing" | undefined {
   if (state.incoming?.id === receipt.id || state.outgoing?.id === receipt.id) return "duplicate";
   const from = sender?.replace(/[^\p{L}\p{N}]/gu, "").toLowerCase();
   const time = Date.parse(receipt.occurredAt);
-  const matches = time >= Date.parse(state.startedAt) && time <= Date.parse(state.expiresAt) &&
+  const window = receiptWindow(state);
+  const beforeActivation = time < Date.parse(state.startedAt);
+  const matches = window && time >= window.start && time <= window.end &&
+    (!beforeActivation || inboxRecovery || state.status === "reverted") &&
     time <= Date.parse(receipt.recordedAt) + 60_000 &&
     receipt.date === calendarDateInTimeZone(undefined, new Date(time));
   if (!tdb && credit && state.incoming && receipt.amount === state.incoming.amount &&
@@ -120,12 +146,13 @@ export function switchReceipt(
     if (state.status !== "pending" || !matches || !outgoing || from !== "tdb") return "inactive_bank";
     return state.outgoing ? "duplicate" : "outgoing";
   }
-  if (from !== state.sender.toLowerCase() || time < Date.parse(state.startedAt)) return "inactive_bank";
+  if (from !== state.sender.toLowerCase()) return "inactive_bank";
   if (state.status === "completed") {
-    if (receipt.date < state.incoming!.date || time <= Date.parse(state.incoming!.occurredAt)) return "inactive_bank";
+    if (beforeActivation || receipt.date < state.incoming!.date || time <= Date.parse(state.incoming!.occurredAt)) return "inactive_bank";
     return;
   }
   if (matches && credit && receipt.amount === transfer && !state.incoming) return "incoming";
+  if (beforeActivation || inboxRecovery) return "inactive_bank";
   // Do not acknowledge an unrelated Golomt receipt as delivered. Android's
   // encrypted outbox retries it after confirmation.
   return "defer";

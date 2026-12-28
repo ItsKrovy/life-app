@@ -550,7 +550,10 @@ static async Task TestAuthenticatedHttp()
     await Reply(JsonSerializer.Serialize(new { ok = true, operationId = bank.OperationId }));
     await changeBank;
     var correction = new BankSwitchCommand("correct", Guid.NewGuid().ToString("N"), "cycle", bank.OperationId,
-        Fee: 200m, Transfer: 119801.50m, TdbHeld: 725.42m);
+        Fee: 200m, Transfer: 119801.50m, TdbHeld: 725.42m, Sender: "GolomtBank",
+        ReceiptMinute: BankSwitchCommand.ReadReceiptMinute("2026-11-24 10:55"));
+    Check(correction.ReceiptMinute == "2026-11-24T10:55" && BankSwitchCommand.ReadReceiptMinute(" ") == null,
+        "An earlier receipt needs an explicit Ulaanbaatar minute.");
     var correctBank = api.ChangeBankAsync(connection, correction, timeout.Token);
     request = await server.GetContextAsync().WaitAsync(timeout.Token);
     Check(request.Request.Url?.Query == "?module=bank-switch" && request.Request.Headers["x-mobile-secret"] == "test"
@@ -560,10 +563,11 @@ static async Task TestAuthenticatedHttp()
     await correctBank;
     var reviewed = JsonSerializer.Deserialize<BankSwitch>("""
         {"id":"fixture","status":"pending","sender":"GolomtBank","opening":50.01,"transfer":119901.50,
-        "correction":{"id":"review","transfer":119801.50,"tdbHeld":725.42,"fee":200},
+        "correction":{"id":"review","transfer":119801.50,"tdbHeld":725.42,"fee":200,"receiptMinute":"2026-11-24T10:55"},
         "incoming":{"balance":119851.51,"amount":119801.50}}
         """, LifeJson.Options)!;
-    Check(reviewed.Correction?.TdbHeld == 725.42m && reviewed.Summary().Contains($"Зөрүү {0:N2} ₮")
+    Check(reviewed.Summary().Contains("2026-11-24 10:55") && reviewed.Summary().Contains("Хоёр SMS шалгах")
+        && reviewed.Correction?.TdbHeld == 725.42m && reviewed.Summary().Contains($"Зөрүү {0:N2} ₮")
         && reviewed.Summary().Contains($"TDB-ийн түгжсэн дүн {725.42m:N2}"), "Check the residual separately from Golomt cash.");
     var switched = JsonSerializer.Deserialize<Spend>("""
         {"bankSwitchCycleId":"cycle","bankSwitch":{"id":"test","status":"completed","sender":"132525",

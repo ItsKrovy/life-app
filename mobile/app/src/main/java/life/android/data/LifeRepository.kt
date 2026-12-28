@@ -60,6 +60,9 @@ class LifeRepository(
     val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
 
     private val refreshLock = Mutex()
+    private val inboxLock = Mutex()
+    private val _inboxStatus = MutableStateFlow(InboxStatus())
+    internal val inboxStatus = _inboxStatus.asStateFlow()
     private val ingestLock = Any()
     private var knownIds: Set<String> = emptySet()
     private var knownSmsKeys: Set<String> = emptySet()
@@ -128,6 +131,7 @@ class LifeRepository(
     }
 
     fun lockSecuritySession(stopListening: Boolean = true) {
+        _inboxStatus.value = InboxStatus()
         bootJob?.cancel()
         documentSync.cancel()
         pusher.disconnect()
@@ -258,6 +262,7 @@ class LifeRepository(
     }
 
     fun clearSecret() {
+        _inboxStatus.value = InboxStatus()
         onCredentialsCleared()
         prefs.smsSubmitEnabled = false
         prefs.smsBalanceEnabled = false
@@ -446,41 +451,83 @@ class LifeRepository(
         }
     }
 
-    private suspend fun handleRefreshBalance(raw: String) {
-        if (!prefs.smsBalanceEnabled) return
-        val credential = secrets.mobileCredential() ?: return
+    internal fun checkSwitchReceipts(switchId: String) {
+        scope.launch { handleRefreshBalance(null, switchId) }
+    }
+
+    private suspend fun handleRefreshBalance(raw: String?, requestedId: String? = null) {
+        if (!inboxLock.tryLock()) return
+        val pendingId = requestedId ?: _state.value.snapshotOrNull()?.spend?.bankSwitch?.takeIf { it.status == "pending" }?.id
+        val checking = InboxStatus(busy = true)
+        _inboxStatus.value = checking
+        try {
+            val error = try {
+                readBalance(raw, pendingId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: SecurityException) {
+                "Life-д SMS унших зөвшөөрөл олгоно уу."
+            } catch (_: Exception) {
+                "SMS шалгаж чадсангүй. Утасны SMS унших эрх болон сүлжээг шалгана уу."
+            }
+            if (_inboxStatus.compareAndSet(checking, InboxStatus(message = error)) && error != null && pendingId == null)
+                markRefreshError(error)
+        } finally {
+            _inboxStatus.compareAndSet(checking, InboxStatus())
+            inboxLock.unlock()
+        }
+    }
+
+    private suspend fun readBalance(raw: String?, pendingId: String?): String? {
+        if (!prefs.smsBalanceEnabled) return "“Вебээс үлдэгдэл шинэчлэх” сонголтыг асаана уу."
+        if (!smsInbox.hasReadPermission()) return "Life-д SMS унших зөвшөөрөл олгоно уу."
+        val session = secrets.mobileCredential()?.sessionId ?: run {
+            onAuthorizationExpired(null)
+            return "Нэвтрэлтээ шалгаад дахин оролдоно уу."
+        }
         val baseUrl = prefs.baseUrl
-        val requested = runCatching {
-            LifeJson.decodeFromString(RefreshBalanceEvent.serializer(), raw)
-        }.getOrNull()
-        val spend = _state.value.snapshotOrNull()?.spend
-        val sender = spend?.bankSwitch?.takeIf { it.status == "pending" || it.status == "completed" }?.sender
-            ?: requested?.sender?.trim().orEmpty().ifEmpty { spend?.settings?.smsSender.orEmpty() }
-        if (!smsInbox.hasReadPermission()) {
-            markRefreshError("Гар утас тэнцлийг сэргээх боломжтой болохын тулд SMS уншихыг зөвшөөрнө")
-            return
+        fun authorized() = prefs.smsBalanceEnabled && baseUrl == prefs.baseUrl && smsInbox.hasReadPermission() &&
+            session == secrets.mobileCredential()?.sessionId
+        val changed = "Төлөв эсвэл зөвшөөрөл өөрчлөгдлөө. Дахин шалгана уу."
+        // A Pusher signal can overtake the document invalidation for a correction.
+        // Never scan using a cached amount, sender, or pre-undo switch.
+        if (!refreshInternal(fromUser = false)) return "Серверээс төлөв авч чадсангүй. Сүлжээ, нэвтрэлтээ шалгана уу."
+        if (!authorized()) return changed
+        val spend = _state.value.snapshotOrNull()?.spend ?: return changed
+        val pending = spend.bankSwitch?.takeIf { it.status == "pending" }
+        if (pendingId != null && pending?.id != pendingId) return changed
+        fun send(payload: SmsPayload): SmsSubmitter.Result? {
+            val credential = secrets.mobileCredential() ?: return null
+            if (session != credential.sessionId || !authorized() ||
+                !SmsSenderFilter.isAllowed(payload.sender, prefs.smsAllowedSenders)) return null
+            val current = _state.value.snapshotOrNull()?.spend?.bankSwitch
+            if (current?.id != spend.bankSwitch?.id || current?.status != spend.bankSwitch?.status ||
+                current?.correction != spend.bankSwitch?.correction) return null
+            val result = smsSubmitter.submitAsMobile(baseUrl, credential.secret, payload)
+            if (result is SmsSubmitter.Result.Rejected && result.code == 401) onAuthorizationExpired(credential.secret)
+            return result
         }
-        val payload = withContext(io) { smsInbox.latestMatching(sender, prefs.smsAllowedSenders, spend?.bankSwitch) }
-        if (payload == null) {
-            markRefreshError(
-                "Тохирох SMS олдсонгүй. Тохиргоо → Банкны SMS → Зөвшөөрсөн илгээгчид хэсгийг шалгана уу.",
-            )
-            return
+        if (pending != null) {
+            if (pending.incoming != null && pending.outgoing != null) return null
+            val checks = smsInbox.switchReceipts(pending, prefs.smsAllowedSenders)
+            return recoverReceipts(pending, checks, ::send) {
+                if (authorized() && refreshInternal(fromUser = false) && authorized())
+                    _state.value.snapshotOrNull()?.spend?.bankSwitch else null
+            }
         }
-        val result = withContext(io) {
-            // The list may have changed while the inbox or credentials were read.
-            if (prefs.smsBalanceEnabled && baseUrl == prefs.baseUrl && smsInbox.hasReadPermission() &&
-                credential.sessionId == secrets.mobileCredential()?.sessionId &&
-                SmsSenderFilter.isAllowed(payload.sender, prefs.smsAllowedSenders)) {
-                smsSubmitter.submitAsMobile(baseUrl, credential.secret, payload)
-            } else null
-        }
-        if (baseUrl != prefs.baseUrl || credential.sessionId != secrets.mobileCredential()?.sessionId) return
-        when (result) {
-            null -> markRefreshError("SMS илгээгчийг энэ утсанд зөвшөөрөөгүй байна")
-            is SmsSubmitter.Result.Accepted -> refreshInternal(fromUser = false)
-            is SmsSubmitter.Result.Rejected -> markRefreshError(result.message)
-            is SmsSubmitter.Result.Network -> markRefreshError(result.message)
+        val requested = raw?.let { runCatching { LifeJson.decodeFromString(RefreshBalanceEvent.serializer(), it) }.getOrNull() }
+        val sender = spend.bankSwitch?.takeIf { it.status == "completed" }?.sender
+            ?: requested?.sender?.trim().orEmpty().ifEmpty { spend.settings.smsSender.orEmpty() }
+        val payload = smsInbox.latestMatching(sender, prefs.smsAllowedSenders)
+            ?: return "Тохирох SMS олдсонгүй. Тохиргоо → Банкны SMS → Зөвшөөрсөн илгээгчид хэсгийг шалгана уу."
+        return when (val result = send(payload)) {
+            null -> changed
+            is SmsSubmitter.Result.Accepted -> {
+                if (authorized()) refreshInternal(fromUser = false)
+                if (result.skipped == "inactive_bank") "SMS сонгосон банктай таарахгүй байна." else null
+            }
+            is SmsSubmitter.Result.Rejected -> "Сервер SMS-ийг хүлээн авсангүй (HTTP ${result.code})."
+            is SmsSubmitter.Result.Network -> "Сүлжээг шалгаад дахин оролдоно уу."
         }
     }
 

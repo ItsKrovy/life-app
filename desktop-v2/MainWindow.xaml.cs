@@ -47,7 +47,9 @@ public partial class MainWindow : Window
         try
         {
             await viewModel.RefreshBankAsync();
-            BankRefreshNotice.Text = "Банкны сүүлийн SMS-ийг шалгах хүсэлтийг утас руу илгээлээ.";
+            BankRefreshNotice.Text = viewModel.BankSwitchContext?.Spend.BankSwitch?.Status == "pending"
+                ? "Хүсэлт илгээлээ. ✓ гарахгүй бол Android дээр Тохиргоо → Банкны SMS → Хоёр SMS шалгах товчийг дарна уу."
+                : "Банкны сүүлийн SMS-ийг шалгах хүсэлтийг утас руу илгээлээ.";
         }
         catch (Exception error)
         {

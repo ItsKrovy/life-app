@@ -2,10 +2,10 @@ import { coordinatorEnabled, readCoordinatedHead } from "@/lib/coordinator-clien
 import { loadDocument, modifyDocument } from "@/lib/db/storage";
 import { hash, ProtocolError } from "@/lib/storage-protocol";
 import { AI_DATA_PATH } from "@/modules/ai/lib/types";
-import { nowInTimeZone } from "@/lib/timezone";
+import { calendarDateInTimeZone, nowInTimeZone } from "@/lib/timezone";
 import type { AppData } from "../types";
-import { cents, correctionMatches, GOLOMT_SENDERS, validCorrection, validMoney, type BankSwitch, type BankSwitchCommand } from "./bank-switch";
-import { latestRevenue, survivalSnapshot } from "./revenue";
+import { cents, correctionMatches, GOLOMT_SENDERS, receiptWindow, validCorrection, validMoney, type BankSwitch, type BankSwitchCommand } from "./bank-switch";
+import { belongsToCycle, latestRevenue, survivalSnapshot } from "./revenue";
 import { SPEND_BLOB_PATH, spendDataFromDocument } from "./spend-blob";
 import { SPEND_LOGS_PATH, SPEND_SUMMARY_PATH } from "./paths";
 import { SALARY_LOGS_PATH } from "./salary-logs";
@@ -22,7 +22,8 @@ function validate(command: BankSwitchCommand) {
       (command.action !== "start" && !command.switchId) ||
       (command.correctionId != null && !id(command.correctionId)) ||
       !["start", "correct", "confirm", "undo"].includes(command.action) ||
-      (command.action === "correct" && (!validCorrection(command) || command.operationId === command.switchId)) ||
+      (command.action === "correct" && (!validCorrection(command) || command.operationId === command.switchId ||
+        (command.sender != null && !GOLOMT_SENDERS.includes(command.sender)))) ||
       (command.action === "start" && (!GOLOMT_SENDERS.includes(command.sender) ||
         ![command.tdb, command.opening, command.fee].every(validMoney) || command.tdb <= command.fee ||
         !Number.isSafeInteger(cents(command.opening) + cents(command.tdb)))) ||
@@ -90,7 +91,8 @@ export function transitionBankSwitch(
   if (state && command.action !== "start" && state.cycleId !== command.cycleId) return stale();
   if (command.action === "correct" && state?.correction?.id === command.operationId) {
     const saved = state.correction;
-    if (saved.transfer !== command.transfer || saved.tdbHeld !== command.tdbHeld || saved.fee !== command.fee)
+    if (saved.transfer !== command.transfer || saved.tdbHeld !== command.tdbHeld || saved.fee !== command.fee ||
+        (saved.receiptMinute ?? null) !== (command.receiptMinute ?? null) || (command.sender ?? state.sender) !== state.sender)
       return stale();
     return null;
   }
@@ -119,11 +121,17 @@ export function transitionBankSwitch(
   }
   if (state?.status !== "pending" || state.cycleId !== command.cycleId) return stale();
   if (command.action === "correct") {
-    if (!correctionMatches(state, command))
-      return fail("Зассан дүн өмнө нь хүлээн авсан SMS-тэй зөрж байна. Хоёр баримтаа шалгана уу.");
+    const window = receiptWindow(state, command);
+    if (!window || window.start > instant.getTime() || (command.receiptMinute &&
+        !belongsToCycle(entry, calendarDateInTimeZone(undefined, new Date(window.start)), new Date(window.start).toISOString())))
+      return fail("Эхний SMS-ийн цагийг шалгана уу. Идэвхтэй мөчлөгт, шилжилтийг эхлүүлэхээс 24 цагийн өмнөөс хугацаа дуусах хүртэлх цагийг сонгоно уу.");
+    const sender = command.sender ?? state.sender;
+    if (!correctionMatches(state, command) || (state.incoming && sender !== state.sender))
+      return fail("Зассан дүн, цаг эсвэл илгээгч өмнө нь хүлээн авсан SMS-тэй зөрж байна. Хоёр баримтаа шалгана уу.");
     if (!Number.isSafeInteger(cents(state.opening) + cents(command.transfer)))
       return fail("Шилжүүлсэн дүнг шалгана уу.");
-    return { ...state, correction: { id: command.operationId, transfer: command.transfer,
+    return { ...state, sender, correction: { id: command.operationId, transfer: command.transfer,
+      ...(command.receiptMinute ? { receiptMinute: command.receiptMinute } : {}),
       tdbHeld: command.tdbHeld, fee: command.fee } };
   }
   if (command.action !== "confirm" || !state.incoming || !state.outgoing) return stale();

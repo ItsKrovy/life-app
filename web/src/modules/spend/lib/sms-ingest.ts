@@ -77,12 +77,13 @@ export async function ingestBankSms(
       : createDefaultAppData();
     const receivedAt = new Date();
     // An inbox recovery requested before undo must never become a normal debit.
-    if (body.bankSwitchId != null && (current.bankSwitch?.status !== "pending" ||
-        current.bankSwitch.id !== body.bankSwitchId)) {
+    if ((body.bankSwitchId != null || body.bankSwitchCorrectionId != null) && (current.bankSwitch?.status !== "pending" ||
+        current.bankSwitch.id !== body.bankSwitchId || (body.bankSwitchCorrectionId != null &&
+          body.bankSwitchCorrectionId !== current.bankSwitch.correction?.id))) {
       return { save: null, value: { current, saved: false as const,
         result: { data: current, expense: null, duplicate: false, skipped: "inactive_bank" as const } } };
     }
-    const result = applySms(current, message, now, bill, body.timestamp, receivedAt, source, body.number || body.sender);
+    const result = applySms(current, message, now, bill, body.timestamp, receivedAt, source, body.number || body.sender, body.bankSwitchId);
     // not_debit / unparsed return the same object and must not be rewritten.
     if (result.duplicate || result.data === current) {
       return { save: null, value: { current, result, saved: false as const } };

@@ -316,7 +316,7 @@ test('SMS ingestion and the morning snapshot persist atomically through real Pos
     await t.test('backup, concurrent relay, restart, stale saves and rollback use the locked Spend row', async () => {
       const local = nowInTimeZone()
       const raw = applyNewBalance(createDefaultAppData(), {
-        now: local, amount: 3100100, saveThisMonth: false, endDate: format(addDays(local, 30), 'yyyy-MM-dd'),
+        now: addDays(local, -2), amount: 3100100, saveThisMonth: false, endDate: format(addDays(local, 30), 'yyyy-MM-dd'),
       })
       raw.settings.smsSender = 'TDB'
       await saveDocument('spend/data.json', { data: { ...raw, legacyFixture: 'preserve' } })
@@ -357,6 +357,7 @@ test('SMS ingestion and the morning snapshot persist atomically through real Pos
       assert.equal(corrected.expiresAt, armed.expiresAt)
       assert.equal(corrected.correction?.tdbHeld, 7501.45)
       assert.equal((await ingestIncomingSms({ ...out, bankSwitchId: operation() }, local, 'balance-refresh')).json.skipped, 'inactive_bank')
+      assert.equal((await ingestIncomingSms({ ...recovery, bankSwitchCorrectionId: operation() }, local, 'balance-refresh')).json.skipped, 'inactive_bank')
       const results = await Promise.all([incoming, out, incoming, recovery].map(body => ingestIncomingSms(body, local)))
       assert.equal(results.filter(result => result.json.duplicate).length, 2)
       assert.ok(results.every(result => result.json.skipped === 'bank_switch' && !result.json.startedCycle))
@@ -386,6 +387,36 @@ test('SMS ingestion and the morning snapshot persist atomically through real Pos
       assert.deepEqual(restored.revenue.entries, raw.revenue.entries)
       await assert.rejects(changeBank(confirm))
       assert.deepEqual((await copy('spend/data.json'))?.payload, original)
+
+      // A replacement switch can start after both original phone messages.
+      // Only an explicit correction and a bound inbox request may recover them.
+      const replacement = { ...start, switchId: start.operationId, operationId: operation() }
+      await changeBank(replacement)
+      const earlier = new Date(Date.now() - 20 * 60_000)
+      const day = calendarDateInTimeZone(undefined, earlier)
+      const review = { ...correction, operationId: operation(), switchId: replacement.operationId,
+        receiptMinute: format(nowInTimeZone(undefined, earlier), "yyyy-MM-dd'T'HH:mm") }
+      const receipts = [
+        { ...incoming, message: incoming.message.replace(date, day) },
+        { ...out, message: out.message.replace(tdbDate, day.slice(5).replace('-', '.') + '.' + day.slice(2, 4)) },
+      ].map(body => ({ ...body, timestamp: earlier.toISOString(), bankSwitchId: replacement.operationId }))
+      for (const receipt of receipts)
+        assert.equal((await ingestIncomingSms(receipt, local, 'balance-refresh')).json.skipped, 'inactive_bank')
+      await changeBank(review)
+      const reviewed = await loadSpendData()
+      for (const receipt of receipts) {
+        assert.equal((await ingestIncomingSms(receipt, local, 'relay')).json.skipped, 'inactive_bank')
+        const payload = { ...receipt, bankSwitchCorrectionId: review.operationId }
+        assert.equal((await ingestIncomingSms(payload, local, 'balance-refresh')).json.skipped, 'bank_switch')
+        assert.equal((await ingestIncomingSms(payload, local, 'balance-refresh')).json.duplicate, true)
+      }
+      await changeBank({ ...confirm, switchId: replacement.operationId, correctionId: review.operationId, operationId: operation() })
+      const recovered = await loadSpendData()
+      assert.equal(recovered.bankSwitch?.status, 'completed')
+      assert.deepEqual(recovered.bankSwitch?.backups, reviewed.bankSwitch?.backups)
+      assert.deepEqual(recovered.bankTransactions, reviewed.bankTransactions)
+      assert.deepEqual(buildMobileSnapshot({ spend: recovered, now: local }).spend.survival,
+        buildMobileSnapshot({ spend: reviewed, now: local }).spend.survival)
     })
   } finally {
     if (connected) {

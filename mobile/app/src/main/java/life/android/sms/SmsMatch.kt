@@ -1,6 +1,7 @@
 package life.android.sms
 
 import life.android.data.BankSwitchStatus
+import life.android.data.smsPayloadOrNull
 import java.time.Instant
 
 data class InboxSms(
@@ -8,7 +9,22 @@ data class InboxSms(
     val body: String,
     val dateMillis: Long,
     val sentMillis: Long = 0,
-)
+) {
+    // Some providers store DATE_SENT in epoch seconds instead of milliseconds.
+    val originalTime: Long get() = when {
+        sentMillis <= 0 -> dateMillis
+        sentMillis in 1_000_000_000L..9_999_999_999L && dateMillis >= 1_000_000_000_000L -> sentMillis * 1000
+        else -> sentMillis
+    }
+}
+
+internal class ReceiptCheck(val sender: String, val row: InboxSms?, val reason: String) {
+    fun payload(state: BankSwitchStatus) = row?.let {
+        smsPayloadOrNull(it.address, listOf(it.body), it.originalTime)?.copy(
+            bankSwitchId = state.id, bankSwitchCorrectionId = state.correction?.id,
+        )
+    }
+}
 
 object SmsMatch {
     private val tdbReceipt = Regex(
@@ -53,25 +69,35 @@ object SmsMatch {
         return start..end
     }
 
-    /** Recover one missing leg on explicit refresh. The server verifies the
-     * switch ID, direction, balance, date and exact amount under the Spend lock. */
-    fun missingReceipt(rows: List<InboxSms>, state: BankSwitchStatus, allowedSenders: String): InboxSms? {
-        val window = receiptWindow(state) ?: return null
+    /** At most one original SMS per missing bank. An invalid switch never falls back to an ordinary refresh. */
+    internal fun scanReceipts(rows: List<InboxSms>, state: BankSwitchStatus, allowedSenders: String): List<ReceiptCheck> {
+        val window = receiptWindow(state) ?: return emptyList()
         val correction = state.correction
         val transfer = correction?.transfer ?: state.transfer
-        return rows.firstOrNull { row ->
-            val time = row.sentMillis.takeIf { it > 0 } ?: row.dateMillis
-            if (time !in window || !SmsSenderFilter.isAllowed(row.address, allowedSenders)) return@firstOrNull false
-            fun amount(pattern: Regex) = pattern.find(row.body)?.groupValues?.get(1)?.replace(",", "")?.toDoubleOrNull()
-            when {
-                state.incoming == null && SmsSenderFilter.isAllowed(row.address, state.sender) ->
-                    amount(incomingAmount) == transfer
-                state.outgoing == null && SmsSenderFilter.isAllowed(row.address, "TDB") && tdbReceipt.matches(row.body.trim()) ->
-                    if (correction != null) amount(outgoingAmount) == transfer &&
-                        amount(outgoingBalance) == correction.tdbHeld
-                    else amount(outgoingAmount).let { it == transfer || it == state.tdb }
-                else -> false
+        val missing = buildList {
+            if (state.outgoing == null) add("TDB")
+            if (state.incoming == null) add(state.sender)
+        }
+        return missing.map { sender ->
+            if (!SmsSenderFilter.isAllowed(sender, allowedSenders))
+                return@map ReceiptCheck(sender, null, "Илгээгчийг зөвшөөрөөгүй байна.")
+            val candidates = rows.filter { SmsSenderFilter.isAllowed(it.address, sender) }
+            val timed = candidates.filter { it.originalTime in window }
+            val matched = timed.firstOrNull { row ->
+                fun amount(pattern: Regex) = pattern.find(row.body)?.groupValues?.get(1)?.replace(",", "")?.toDoubleOrNull()
+                if (sender != "TDB") amount(incomingAmount) == transfer
+                else tdbReceipt.matches(row.body.trim()) && (if (correction != null)
+                    amount(outgoingAmount) == transfer && amount(outgoingBalance) == correction.tdbHeld
+                else amount(outgoingAmount).let { it == transfer || it == state.tdb })
             }
+            val reason = when {
+                matched != null -> ""
+                candidates.isEmpty() -> "Энэ хугацаанд SMS олдсонгүй. Илгээгчийн дугаар, эхний SMS-ийн цагийг шалгана уу."
+                timed.isEmpty() -> "SMS илгээсэн цаг сонгосон хугацаанд багтахгүй байна."
+                sender == "TDB" -> "Шилжүүлсэн дүн, түгжсэн үлдэгдэл эсвэл SMS-ийн загвар таарахгүй байна."
+                else -> "Орлогын дүн эсвэл SMS-ийн загвар таарахгүй байна."
+            }
+            ReceiptCheck(sender, matched, reason)
         }
     }
 

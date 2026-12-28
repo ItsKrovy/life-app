@@ -20,12 +20,15 @@ public partial class BankSwitchWindow : Window
         Summary.Text = state?.Summary() ?? "Банк солих · Одоогийн мөчлөг хэвээр үлдэнэ.";
         Prepare.Visibility = start ? Visibility.Visible : Visibility.Collapsed;
         Correction.Visibility = state?.Status == "pending" ? Visibility.Visible : Visibility.Collapsed;
+        ReceiptSender.SelectedIndex = state?.Sender == "132525" ? 0 : 1;
+        ReceiptSender.IsEnabled = state?.Incoming is null;
         if (state?.Correction is { } corrected)
         {
             ReviewText.Text = "TDB-ийн боломжит үлдэгдэл 0 ₮. Түгжсэн дүн, шимтгэл, Голомтын үлдэгдлийг шалгасан.";
             Transferred.Text = corrected.Transfer.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
             Remaining.Text = corrected.TdbHeld.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
             ActualFee.Text = corrected.Fee.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+            ReceiptTime.Text = corrected.ReceiptMinute?.Replace('T', ' ') ?? "";
         }
         Confirm.Visibility = ready ? Visibility.Visible : Visibility.Collapsed;
         Submit.Content = start ? "Нөөцлөөд эхлүүлэх" : "Шилжилтийг батлах";
@@ -40,7 +43,7 @@ public partial class BankSwitchWindow : Window
                 : state.ExpiresAt < DateTimeOffset.UtcNow
                     ? "Шилжүүлэг хийх хугацаа дууссан. Мөнгө бүү шилжүүлээрэй. Өмнө нь шилжүүлсэн бол хоёр SMS-ээ шалгана уу."
                     : $"Android дээр TDB болон {state.Sender}-г зөвшөөрнө үү. Мөнгөө шилжүүлсэн бол дахин бүү илгээгээрэй.";
-            if (!ready) Notice.Text = "Хоёр SMS ирсэн ч тэмдэглэгээ гараагүй бол шилжүүлсэн дүн, TDB-ийн үлдэгдлийг шалгаад “Шилжүүлсэн дүнг засах” хэсгийг ашиглана уу.";
+            if (!ready) Notice.Text = "Хоёр SMS ирсэн ч ✓ гараагүй бол Android дээр “Хоёр SMS шалгах” товчийг дарна уу. Хугацаа, илгээгч эсвэл дүн зөрвөл “Шилжүүлсэн дүнг засах” хэсэгт тулгана уу.";
         }
     }
 
@@ -58,6 +61,8 @@ public partial class BankSwitchWindow : Window
             else if (sender == Correct)
             {
                 command = command with { Action = "correct", Transfer = BankSwitchCommand.ReadAmount(Transferred.Text),
+                    ReceiptMinute = BankSwitchCommand.ReadReceiptMinute(ReceiptTime.Text),
+                    Sender = (string)((ComboBoxItem)ReceiptSender.SelectedItem).Content,
                     TdbHeld = BankSwitchCommand.ReadAmount(Remaining.Text), Fee = BankSwitchCommand.ReadAmount(ActualFee.Text) };
             }
             else if (Prepare.IsVisible)

@@ -443,7 +443,12 @@ data class BankSwitchStatus(
 )
 
 @Serializable
-data class SwitchCorrection(val transfer: Double, val tdbHeld: Double)
+data class SwitchCorrection(
+    val transfer: Double,
+    val tdbHeld: Double,
+    val id: String? = null,
+    val receiptMinute: String? = null,
+)
 
 @Serializable
 data class SwitchReceipt(val amount: Double)

@@ -23,6 +23,7 @@ import { categoryForSmsRemarks } from "./categories";
 
 export type IncomingSms = {
   bankSwitchId?: string;
+  bankSwitchCorrectionId?: string;
   sender?: string;
   number?: string;
   message?: string;
@@ -478,6 +479,7 @@ export function applySms(
   receivedAt = now,
   source: SmsIngestSource = "relay",
   sender?: string,
+  bankSwitchId?: string,
 ): ApplySmsResult {
   const parsed = parseBankMessage(message);
   if (!parsed) {
@@ -516,7 +518,9 @@ export function applySms(
   if (data.bankSwitch) {
     const receipt: SwitchReceipt = { id, amount: parsed.amount, balance: parsed.balance,
       date: parsed.date, occurredAt, recordedAt: receivedAt.toISOString() };
-    const action = switchReceipt(data.bankSwitch, receipt, /^\s*TDB:/i.test(message), parsed.credited, sender);
+    const inboxRecovery = source === "balance-refresh" && bankSwitchId === data.bankSwitch.id &&
+      data.bankSwitch.status === "pending";
+    const action = switchReceipt(data.bankSwitch, receipt, /^\s*TDB:/i.test(message), parsed.credited, sender, inboxRecovery);
     if (action === "incoming" || action === "outgoing") {
       if (!suppliedTime || !Number.isFinite(suppliedTime.getTime()))
         return { data, expense: null, duplicate: false, skipped: "defer" };

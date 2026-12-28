@@ -27,6 +27,11 @@
                     <TextBox x:Name="Remaining" MaxLength="18"/>
                     <Label Target="{Binding ElementName=ActualFee}" Content="TDB-ийн хуулга дээрх шимтгэл (₮)"/>
                     <TextBox x:Name="ActualFee" MaxLength="18"/>
+                    <Label Target="{Binding ElementName=ReceiptSender}" Content="Голомтын SMS-ийн бодит илгээгч"/>
+                    <ComboBox x:Name="ReceiptSender"><ComboBoxItem Content="132525"/><ComboBoxItem Content="GolomtBank"/></ComboBox>
+                    <TextBlock TextWrapping="Wrap" Margin="0,10,0,0" Text="SMS энэ шилжилтийг эхлүүлэхээс өмнө ирсэн бол эхний SMS-ийн цагийг оруулна уу. Тэр цагаас хойших 10 минутад ирсэн хоёр баримтыг хайна. Бусад үед хоосон үлдээнэ."/>
+                    <Label Target="{Binding ElementName=ReceiptTime}" Content="Эхний SMS · Улаанбаатар (yyyy-MM-dd HH:mm)"/>
+                    <TextBox x:Name="ReceiptTime" MaxLength="16"/>
                     <Button x:Name="Correct" Click="Send" Content="Дүнг хадгалах" HorizontalAlignment="Left" Margin="0,10" Padding="12,6"/>
                 </StackPanel>
             </Expander>

@@ -51,6 +51,8 @@ export function BankSwitchPanel({ data, synced }: { data: AppData; synced: boole
     const amount = (name: string) => Number(form.get(name));
     if (form.has("transfer")) {
       void run({ ...identity(), action: "correct", transfer: amount("transfer"),
+        receiptMinute: String(form.get("receiptMinute") || "") || undefined,
+        sender: (form.get("receiptSender") || state?.sender) as GolomtSender,
         tdbHeld: amount("tdbHeld"), fee: amount("actualFee") });
       return;
     }
@@ -85,9 +87,12 @@ export function BankSwitchPanel({ data, synced }: { data: AppData; synced: boole
       <p>TDB SMS {state.outgoing ? `✓ · Шилжүүлсэн ${money(state.outgoing.amount)} · Үлдэгдэл ${money(state.outgoing.balance)}` : "…"}</p>
       <p>Голомтын SMS {state.incoming ? `✓ · Шилжиж ирсэн ${money(state.incoming.amount)} · Үлдэгдэл ${money(state.incoming.balance)}` : "…"}</p>
       {state.incoming && <p>Зөрүү {money(state.incoming.balance - state.opening - transfer)}</p>}
-      {active && <p className="muted settings-desc">Android дээр TDB болон {state.sender}-г зөвшөөрнө үү. {correction
-        ? "Шилжүүлсэн дүнг хадгаллаа. Дутуу SMS бүрийг “Үлдэгдэл шинэчлэх” товчоор нөхнө үү."
-        : `Шилжүүлэг хийх хугацаа ${new Date(state.expiresAt).toLocaleString("mn-MN")} хүртэл. Хоёр SMS ирсэн ч тэмдэглэгээ гараагүй бол дүнгээ тулгана уу.`} Шилжүүлсэн бол дахин бүү илгээгээрэй. Батлах хүртлээ өөр гүйлгээ бүү хийгээрэй.</p>}
+      {active && (!state.incoming || !state.outgoing) && <>
+        <p>{correction?.receiptMinute
+          ? `SMS хайх хугацаа · ${correction.receiptMinute.replace("T", " ")} цагаас 10 минут (Улаанбаатар)`
+          : `SMS хайх хугацаа · ${[state.startedAt, state.expiresAt].map(at => new Date(at).toLocaleString("mn-MN", { timeZone: "Asia/Ulaanbaatar" })).join(" – ")} (Улаанбаатар)`}</p>
+        <p className="muted settings-desc">{correction && "Шилжүүлсэн дүнг хадгаллаа. "}Android дээр TDB болон {state.sender}-г зөвшөөрнө үү. SMS дутуу бол Тохиргоо → Банкны SMS → Хоёр SMS шалгах товчийг дарна уу. Шилжүүлсэн бол дахин бүү илгээгээрэй. Батлах хүртлээ өөр гүйлгээ бүү хийгээрэй.</p>
+      </>}
       {active && !correction && Date.parse(state.expiresAt) < Date.now() &&
         <p role="alert" className="form-error">Шилжүүлэг хийх хугацаа дууссан. Мөнгө бүү шилжүүлээрэй. Өмнө нь шилжүүлсэн бол хоёр SMS-ээ шалгана уу.</p>}
       {active && <details key={correction?.id ?? state.id}>
@@ -97,6 +102,14 @@ export function BankSwitchPanel({ data, synced }: { data: AppData; synced: boole
           <Amount name="transfer" label="Хоёр SMS дээрх шилжүүлсэн дүн" value={correction?.transfer} />
           <Amount name="tdbHeld" label="TDB-ийн SMS дээрх түгжсэн дүн" value={correction?.tdbHeld} />
           <Amount name="actualFee" label="TDB-ийн хуулга дээрх шимтгэл" value={correction?.fee} />
+          <label htmlFor="receiptSender">Голомтын SMS-ийн бодит илгээгч</label>
+          <select name="receiptSender" id="receiptSender" defaultValue={state.sender} disabled={!!state.incoming}>
+            {GOLOMT_SENDERS.map(sender => <option key={sender}>{sender}</option>)}
+          </select>
+          <label htmlFor="receiptMinute">Эхний SMS · Улаанбаатар</label>
+          <Input id="receiptMinute" name="receiptMinute" type="datetime-local" defaultValue={correction?.receiptMinute ?? ""}
+            aria-describedby="receiptHint" />
+          <p id="receiptHint">SMS энэ шилжилтийг эхлүүлэхээс өмнө ирсэн бол эхний SMS-ийн цагийг оруулна уу. Тэр цагаас хойших 10 минутад ирсэн хоёр баримтыг хайна. Бусад үед хоосон үлдээнэ.</p>
           <Button disabled={!synced || busy} type="submit">Дүнг хадгалах</Button>
         </form>
       </details>}

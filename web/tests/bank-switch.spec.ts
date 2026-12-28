@@ -71,7 +71,9 @@ for (const correct of [false, true]) test(`bank switch needs two receipts and ex
     await panel.locator("#transfer").fill("3100000");
     await panel.locator("#tdbHeld").fill("7501.45");
     await panel.locator("#actualFee").fill("200");
+    await panel.locator("#receiptMinute").fill("2026-11-24T10:50");
     await panel.getByText("Дүнг хадгалах").click();
+    await expect(panel).toContainText("2026-11-24 10:50");
     await expect(panel).toContainText("Шилжүүлсэн дүнг хадгаллаа");
     await expect(panel.locator("#available")).toHaveCount(0);
   }
@@ -79,7 +81,8 @@ for (const correct of [false, true]) test(`bank switch needs two receipts and ex
     ["132525", "110*****02 has been credited with 3,100,000.00. Date: 2026-11-24. Remarks: Salary Balance: 3,100,010.57,"],
     ["TDB", `TDB: Tanii 4000000000 dansnaas -3,100,000.00 MNT zarlaga hiigdej bolomjit uldegdel ${correct ? "7,501.45" : "0.00"} bolloo. 11.24.26`],
   ] as const) {
-    cloud = { ...applySms(cloud, body, now, null, "2026-11-24T03:10:00Z", now, "relay", sender).data,
+    cloud = { ...applySms(cloud, body, now, null, correct ? "2026-11-24T02:51:00Z" : "2026-11-24T03:10:00Z",
+      now, correct ? "balance-refresh" : "relay", sender, correct ? cloud.bankSwitch?.id : undefined).data,
       updatedAt: new Date(Date.parse(cloud.updatedAt) + 1000).toISOString() };
     await panel.getByText("Төлөв шинэчлэх").click();
     if (sender === "132525") await expect(panel.locator("#available")).toHaveCount(0);

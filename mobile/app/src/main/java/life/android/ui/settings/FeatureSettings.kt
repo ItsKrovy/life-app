@@ -89,12 +89,20 @@ internal fun SmsSettings(vm: LifeViewModel, state: LifeState) {
             when (transfer.status) {
                 "pending" -> {
                     Muted("Банк солих · TDB болон ${transfer.sender}-г хоёуланг нь зөвшөөрнө үү.")
-                    if (transfer.correction != null) {
-                        Muted("Зассан дүнг хүлээн авлаа. Дутуу SMS бүрийг “Үлдэгдэл шинэчлэх” товчоор нөхнө үү.")
-                    } else if (transfer.incoming == null || transfer.outgoing == null) {
-                        Muted("Хоёр SMS ирсэн ч бүртгэгдээгүй бол веб эсвэл Windows дээр “Шилжүүлсэн дүнг засах” хэсгийг шалгана уу.")
+                    if (transfer.incoming == null || transfer.outgoing == null) {
+                        val scan by vm.inboxStatus.collectAsStateWithLifecycle()
+                        if (transfer.correction != null) Muted("Зассан дүнг хүлээн авлаа.")
+                        Muted("SMS хайх хугацаа · ${formatStamp(transfer.startedAt)} – ${formatStamp(transfer.expiresAt)} (утасны цагаар)")
+                        Muted("Илгээгч, цаг эсвэл дүн зөрвөл веб эсвэл Windows дээр “Шилжүүлсэн дүнг засах” хэсгийг нээнэ үү. Мөнгө дахин бүү шилжүүлээрэй.")
+                        if (senders.trim() != savedSenders) Muted("Эхлээд илгээгчдээ хадгална уу.")
+                        OutlinedButton(enabled = !scan.busy && senders.trim() == savedSenders,
+                            onClick = { vm.checkSwitchReceipts(transfer.id) }) {
+                            Text(if (scan.busy) "SMS шалгаж байна…" else "Хоёр SMS шалгах")
+                        }
+                        scan.message?.let { Muted(it) }
                     }
-                    Muted("TDB ${if (transfer.outgoing == null) "…" else "✓"} · Голомт ${if (transfer.incoming == null) "…" else "✓"} · Веб эсвэл Windows дээр батална уу.")
+                    Muted("TDB ${if (transfer.outgoing == null) "…" else "✓"} · Голомт ${if (transfer.incoming == null) "…" else "✓"}")
+                    if (transfer.incoming != null && transfer.outgoing != null) Muted("Хоёр SMS бүртгэгдлээ. Веб эсвэл Windows дээр батална уу.")
                 }
                 "completed" -> Muted("Голомт банк · ${transfer.sender}. Жагсаалтаас зөвхөн TDB-г хасаад хадгална уу.")
                 "reverted" -> Muted("Шилжилтийг буцаасан. Өмнөх илгээгчдээ шалгана уу.")

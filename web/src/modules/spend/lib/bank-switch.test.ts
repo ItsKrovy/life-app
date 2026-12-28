@@ -185,6 +185,65 @@ for (const tdbFirst of [true, false]) {
   });
 }
 
+for (const tdbFirst of [true, false]) {
+  test(`only an explicit switch-bound inbox scan can recover a pre-activation pair, TDB first: ${tdbFirst}`, () => {
+    const before = fixture();
+    const begin = start(before);
+    const pending = change(before, begin);
+    const identity = { cycleId: begin.cycleId, switchId: begin.operationId };
+    const correction = { ...identity, action: "correct", transfer: 2900000.25, tdbHeld: 75,
+      fee: 25, sender: "GolomtBank", receiptMinute: "2026-11-24T10:45", operationId: id() } as const;
+    const sent = outgoing.replace(" 0.00 bolloo", " 75.00 bolloo");
+    const received = incoming.replace("2,950,000.75", "2,950,010.75");
+    const scan = (data: AppData, message: string, at = message === sent
+      ? "2026-11-24T02:45:30Z" : "2026-11-24T02:46:04Z", switchId = begin.operationId,
+      sender = message === sent ? "TDB" : "GolomtBank") =>
+      applySms(data, message, after, null, at, after, "balance-refresh", sender, switchId);
+    assert.equal(scan(pending, sent).data, pending);
+    for (const receiptMinute of ["", "2026-11-23T10:59", "2026-11-24T12:01", "2026-11-31T11:00", "2026-11-24T10:45Z"])
+      assert.throws(() => change(pending, { ...correction, receiptMinute }));
+    let data = change(pending, correction);
+    assert.equal(change(data, correction), data);
+    assert.throws(() => change(data, { ...correction, receiptMinute: "2026-11-24T10:46" }));
+    assert.equal(data.bankSwitch?.startedAt, pending.bankSwitch?.startedAt);
+    assert.equal(data.bankSwitch?.expiresAt, pending.bankSwitch?.expiresAt);
+    assert.deepEqual(data.bankSwitch?.backups, pending.bankSwitch?.backups);
+    const mobile = (spend: AppData) => buildMobileSnapshot({ spend, now: after }).spend;
+    assert.equal(mobile(data).bankSwitch?.startedAt, "2026-11-24T02:45:00.000Z");
+    assert.equal(mobile(data).bankSwitch?.expiresAt, "2026-11-24T02:54:59.999Z");
+    assert.equal(mobile(data).bankSwitch?.sender, "GolomtBank");
+    assert.equal(scan(data, sent, "2026-11-24T02:44:59Z").data, data);
+    assert.equal(scan(data, received, "2026-11-24T02:55:00Z").data, data);
+    assert.equal(scan(data, sent, undefined, id()).data, data);
+    assert.equal(scan(data, received, undefined, undefined, "132525").data, data);
+    assert.equal(scan(data, received.replace("11-24", "11-23")).data, data);
+    assert.equal(scan(data, sent.replace("75.00", "75.01"), undefined, undefined, "TDB").data, data);
+    for (const message of tdbFirst ? [sent, received] : [received, sent]) {
+      assert.equal(relay(data, message, "2026-11-24T02:46:00Z", message === sent ? "TDB" : "GolomtBank").data, data);
+      const result = scan(data, message);
+      assert.equal(result.skipped, "bank_switch");
+      data = normalizeAppData(JSON.parse(JSON.stringify(result.data)));
+      assert.equal(scan(data, message).duplicate, true);
+      assert.throws(() => change(data, { ...correction, operationId: id(), correctionId: correction.operationId,
+        receiptMinute: "2026-11-24T10:10" }));
+    }
+    assert.throws(() => change(data, { ...correction, operationId: id(), correctionId: correction.operationId, sender: "132525" }));
+    const done = change(data, { ...identity, action: "confirm", operationId: id(), correctionId: correction.operationId,
+      available: 2950010.75 });
+    assert.equal(done.bankSwitch?.difference, 10);
+    assert.equal(mobile(done).balanceComparison.currentBalance, 2950010.75);
+    assert.deepEqual(mobile(done).survival, mobile(before).survival);
+    assert.deepEqual(mobile(done).dailyLimit, mobile(before).dailyLimit);
+    for (const key of ["revenue", "budget", "expenses", "bankTransactions", "dailyBalances", "archives",
+      "loans", "missingAmounts", "seenSmsKeys"] as const) assert.deepEqual(done[key], before[key]);
+    assert.equal(relay(done, received, "2026-11-24T02:46:04Z", "GolomtBank").duplicate, true);
+    assert.equal(relay(done, sent, "2026-11-24T02:45:34Z").data, done);
+    assert.equal(relay(done, debit.replace("2,940,000.75", "2,940,010.75"), "2026-11-24T03:13:00Z", "GolomtBank").expense?.amount, 10000);
+    const undone = change(done, { ...identity, action: "undo", operationId: id() }, before);
+    assert.equal(relay(undone, sent, "2026-11-24T02:45:33Z").duplicate, true);
+  });
+}
+
 test("sender, time, direction, exact cents and explicit difference are checked before confirmation", () => {
   const before = fixture();
   const begin = start(before);
