@@ -30,6 +30,8 @@ public partial class ExpenseCaptureWindow : Window
         Category.ItemsSource = capture.Categories;
         Category.SelectedValue = pending?.Category ?? (capture.Categories.Any(item => item.Id == "food") ? "food" : capture.Categories.FirstOrDefault()?.Id);
         ExpenseDate.SelectedDate = (pending?.Date ?? capture.Date).ToDateTime(TimeOnly.MinValue);
+        SourceFields.Visibility = capture.SupportsSource ? Visibility.Visible : Visibility.Collapsed;
+        DifferentSource.IsChecked = pending?.DifferentSource ?? false;
         if (pending is not null) Status.Text = "Өмнөх хадгалалтын үр дүнг ижил хүсэлтээр шалгана.";
         UpdateControls();
         Loaded += (_, _) => (pending is null ? (UIElement)Amount : Save).Focus();
@@ -87,7 +89,8 @@ public partial class ExpenseCaptureWindow : Window
             ExpenseDate.Focus();
             return null;
         }
-        return new(Guid.NewGuid().ToString("N"), value, Note.Text.Trim(), category.Id, DateOnly.FromDateTime(date), capture.Currency);
+        return new(Guid.NewGuid().ToString("N"), value, Note.Text.Trim(), category.Id, DateOnly.FromDateTime(date),
+            capture.Currency, DifferentSource.IsChecked == true);
     }
 
     private void UpdateControls()

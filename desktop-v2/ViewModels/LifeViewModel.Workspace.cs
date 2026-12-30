@@ -5,7 +5,7 @@ using desktop_v2.Windows;
 
 namespace desktop_v2.ViewModels;
 
-internal sealed record ExpenseCapture(Guid Scope, string Currency, DateOnly Date, Category[] Categories, ExpenseCreate? Pending);
+internal sealed record ExpenseCapture(Guid Scope, string Currency, DateOnly Date, Category[] Categories, ExpenseCreate? Pending, bool SupportsSource);
 
 internal sealed partial class LifeViewModel
 {
@@ -83,9 +83,9 @@ internal sealed partial class LifeViewModel
         {
             if (!categories.Any(category => category.Id == pending.Category))
                 categories = [..categories, new Category(pending.Category, pending.Category)];
-            return new(saved.Scope, pending.Currency, pending.Date, categories, pending);
+            return new(saved.Scope, pending.Currency, pending.Date, categories, pending, pending.DifferentSource || snapshot?.Capabilities?.ExpenseSource == 1);
         }
-        return new(saved.Scope, snapshot!.Currency!, snapshot.CalendarDate!.Value, categories, null);
+        return new(saved.Scope, snapshot!.Currency!, snapshot.CalendarDate!.Value, categories, null, snapshot.Capabilities?.ExpenseSource == 1);
     }
 
     public async Task SaveQuickExpenseAsync(Guid scope, ExpenseCreate command)
@@ -93,6 +93,9 @@ internal sealed partial class LifeViewModel
         if (connection is not { } saved || saved.Scope != scope || session is not { } active
             || expenseJournalError.Length != 0 || pendingExpense is { } previous && previous != command)
             throw new LifeApiException("Холболт эсвэл хадгалах хүсэлт өөрчлөгдсөн байна. Цонхыг дахин нээнэ үү.", rejected: true);
+
+        if (command.DifferentSource && active.Current?.Capabilities?.ExpenseSource != 1)
+            throw new LifeApiException("Зарлагын эх үүсвэрийг хадгалахын өмнө серверийн мэдээллийг шинэчилнэ үү.");
 
         if (pendingExpense is null)
         {

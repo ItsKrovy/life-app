@@ -794,8 +794,11 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
                 var canEdit = !isCredit && (transaction.CategoryEditable ?? (!bankOnly && editable.Contains(transaction.Id)));
                 var expense = new Expense(transaction.Id, transaction.Amount, transaction.Note, transaction.Category, transaction.CreatedAt, canEdit);
                 var row = previous[(expense.Id, bankOnly)].FirstOrDefault() ??
-                    new TransactionRow(expense, active, (change, token) => api.SaveExpenseCategoryAsync(saved, change, token), bankOnly);
-                var bankDetail = transaction.Bank is null ? "Гараар бүртгэсэн" : isCredit ? "Банкны орлого" : "Банкны зарлага";
+                    new TransactionRow(expense, active, (change, token) => api.SaveExpenseCategoryAsync(saved, change, token), bankOnly,
+                        (change, token) => api.SaveExpenseSourceAsync(saved, change, token));
+                var bankDetail = transaction.Bank is null
+                    ? transaction.DifferentSource ? "Өөр эх үүсвэрээс төлсөн" : "Гараар бүртгэсэн"
+                    : isCredit ? "Банкны орлого" : "Банкны зарлага";
                 var date = DateOnly.TryParseExact(transaction.Date, "yyyy-MM-dd", null, System.Globalization.DateTimeStyles.None, out var day)
                     ? day.ToString("yyyy.MM.dd") : transaction.Date ?? "";
                 var direction = isCredit ? "+" : "−";
@@ -811,7 +814,7 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
                     bank.MissingAmount is > 0 ? Money(bank.MissingAmount) : null) : null;
                 row.Apply(expense, categories, date, $"{direction}{Money(Math.Abs(transaction.Amount))}", bankDetail,
                     linkable ? transaction : null, linkedBill, receipt,
-                    transaction.LoanLinkable || transaction.SavingsLinkable ? transaction : null);
+                    transaction.LoanLinkable || transaction.SavingsLinkable ? transaction : null, transaction);
                 next.Add(row);
             }
             var visible = next.ToHashSet();

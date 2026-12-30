@@ -72,7 +72,7 @@ internal sealed class LocalSettings
                 Expenses = spend.Expenses?.Where(row => row is not null).Take(20)
                     .Select(row => row with { CategoryEditable = false }).ToArray(),
                 Transactions = spend.Transactions?.Where(row => row is not null).Take(100)
-                    .Select(row => row with { CategoryEditable = false, BillLinkable = false }).ToArray(),
+                    .Select(row => row with { CategoryEditable = false, BillLinkable = false, SourceEditable = false }).ToArray(),
             },
             Heater = null, Realtime = null, Savings = null, Bills = null, ActionLog = null,
             SalaryLogs = null, SteamWishlist = null, Capabilities = null, GoldHeads = null,

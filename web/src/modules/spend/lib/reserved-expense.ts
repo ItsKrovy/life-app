@@ -3,6 +3,7 @@ import {
   isReservedExpense,
   isSavingsExpense,
   isSelfTaxExpense,
+  usesDifferentSource,
   type AppData,
   type Expense,
 } from "../types";
@@ -18,6 +19,7 @@ export type EssentialCharge = {
 
 function sameCharge(expense: Expense, charge: EssentialCharge): boolean {
   return (
+    !usesDifferentSource(expense) &&
     !isSavingsExpense(expense) &&
     !isSelfTaxExpense(expense) &&
     !expense.refundedAt &&

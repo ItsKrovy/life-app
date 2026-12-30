@@ -14,6 +14,7 @@ import {
   type ExpenseBet,
   type RevenueConfig,
   getSpendCategories,
+  usesDifferentSource,
 } from "../types";
 import { normalizeAppData, touch } from "./appData";
 import { coalesceSelfTaxTransfers } from "./self-tax-transfer";
@@ -135,7 +136,7 @@ function mergeSeenSmsKeys(
   return [...keys].slice(-200);
 }
 
-function mergeExpenseBets(
+function mergeExpenseChanges(
   args: MergeArgs<AppData>, expenses: Expense[], archives: CycleArchive[], newer: NewerSide,
 ) {
   const byId = (data: AppData | null) => new Map(data ? lifetimeExpenses(data).map((row) => [row.id, row]) : []);
@@ -148,6 +149,7 @@ function mergeExpenseBets(
   const archivedIds = new Set(archives.flatMap((archive) => archive.expenses.map(({ id }) => id)));
   const moved = new Set<string>();
   const revisions = new Map<string, ExpenseBet | undefined>();
+  const sourceChanges = new Map<string, Expense>();
   const allocated = new Map<string, Expense>();
 
   for (const [id, right] of remote) {
@@ -162,6 +164,18 @@ function mergeExpenseBets(
     const right = remote.get(id);
     if (!right || allocated.has(id)) continue;
     const ancestor = base.get(id);
+    if (ancestor && usesDifferentSource(left) !== usesDifferentSource(right)) {
+      // A source-only edit can race a bill link, category edit or rollover. Keep both.
+      const changed = usesDifferentSource(left) === usesDifferentSource(ancestor) ? right : left;
+      const winner = pickScalar(
+        { ...ancestor, differentSource: undefined },
+        { ...left, differentSource: undefined },
+        { ...right, differentSource: undefined },
+        newer,
+      );
+      sourceChanges.set(id, { ...winner, differentSource: usesDifferentSource(changed) || undefined });
+      if (priorLiveIds.has(id) && archivedIds.has(id) && (!localLiveIds.has(id) || !remoteLiveIds.has(id))) moved.add(id);
+    }
     if (!ancestor?.bet && !left.bet && !right.bet) continue;
     // A rollover moves the expense even when the other device records an outcome.
     if (priorLiveIds.has(id) && archivedIds.has(id) && (!localLiveIds.has(id) || !remoteLiveIds.has(id))) moved.add(id);
@@ -173,8 +187,10 @@ function mergeExpenseBets(
     else revisions.set(id, preferred);
   }
 
-  const applyRevision = (row: Expense) => allocated.get(row.id)
-    ?? (revisions.has(row.id) ? { ...row, bet: revisions.get(row.id) } : row);
+  const applyRevision = (row: Expense) => {
+    const merged = allocated.get(row.id) ?? sourceChanges.get(row.id) ?? row;
+    return revisions.has(row.id) ? { ...merged, bet: revisions.get(row.id) } : merged;
+  };
   const live = expenses.filter(({ id }) => !moved.has(id)).map(applyRevision);
   const closed = archives.map((archive) => ({ ...archive, expenses: archive.expenses.map(applyRevision) }));
 
@@ -212,7 +228,7 @@ export function mergeAppData(args: MergeArgs<AppData>): AppData {
     args.remoteUpdatedAt ?? remote.updatedAt,
   );
 
-  const { expenses, archives } = mergeExpenseBets(args,
+  const { expenses, archives } = mergeExpenseChanges(args,
     coalesceSelfTaxTransfers(sortExpenses(mergeById(base?.expenses ?? null, local.expenses, remote.expenses, newer))),
     mergeById(base?.archives ?? null, local.archives, remote.archives, newer), newer);
   const bankCategoryLabels = mergeById(base?.bankCategoryLabels ?? null,

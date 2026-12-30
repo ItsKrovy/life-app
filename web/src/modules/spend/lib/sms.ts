@@ -13,6 +13,7 @@ import {
   isSavingsExpense,
   isSelfTaxExpense,
   isTrackingEnabled,
+  usesDifferentSource,
   type AppData,
   type Expense,
 } from "../types";
@@ -224,6 +225,7 @@ function findUnlinkedReserved(
   const pool = expenses.filter(
     (expense) =>
       isReservedExpense(expense) &&
+      !usesDifferentSource(expense) &&
       !expense.smsKey &&
       (!bill || expense.billId === bill.billId) &&
       Math.round(expense.amount) === amount &&
@@ -244,6 +246,7 @@ function findUnlinkedTransfer(
   const pool = expenses.filter(
     (e) =>
       !e.smsKey &&
+      !usesDifferentSource(e) &&
       Math.round(e.amount) === amount &&
       Math.abs(differenceInCalendarDays(parseISO(e.date), parseISO(parsed.date))) <= 3 &&
       (isSavingsExpense(e) || isSelfTaxExpense(e)),

@@ -23,6 +23,7 @@ import {
   isLoanPaymentExpense,
   isSavingsExpense,
   isSelfTaxExpense,
+  usesDifferentSource,
   type BankTransaction,
   type DailyBankBalance,
   type CategoryId,
@@ -50,6 +51,7 @@ function allocatedDebit(e: Expense): number {
 /** Original cash debits remain until the bank reports the returned money. */
 function cashExpenses(expenses: Expense[]): Expense[] {
   return expenses.flatMap((e) => {
+    if (usesDifferentSource(e)) return []
     // A linked payment retains its original cash debit for reconciliation only.
     const counted = allocatedDebit(e)
     if (counted) return [{ ...e, amount: counted }]
@@ -64,7 +66,7 @@ function cashExpenses(expenses: Expense[]): Expense[] {
  */
 export function refundCreditsThrough(expenses: Expense[], end: Date): number {
   const through = format(end, 'yyyy-MM-dd')
-  return sum(expenses.filter((e) => isRefundedExpense(e) &&
+  return sum(expenses.filter((e) => !usesDifferentSource(e) && isRefundedExpense(e) &&
     typeof e.refundAmount === 'number' && Number.isFinite(e.refundAmount) && e.refundAmount > 0 &&
     e.refundReceivedOn && e.refundReceivedOn <= through,
   ).map((e) => e.refundAmount!))
@@ -95,7 +97,7 @@ export function cashAfterBankSms(expenses: Expense[], bank: DailyBankBalance, th
     (date === bank.observedOn && !!at && Date.parse(at) > observedAt))
   const manual = expenses.filter(e => !e.smsKey && after(e.date, e.createdAt))
   const debits = sum(cashExpenses(manual).map(e => e.amount))
-  const transfers = sum(manual.filter(e => isSavingsExpense(e) && !e.revenueEntryId &&
+  const transfers = sum(manual.filter(e => !usesDifferentSource(e) && isSavingsExpense(e) && !e.revenueEntryId &&
     !e.financeAllocation?.countedCashAmount).map(e => e.amount))
   const refunds = refundCreditsThrough(expenses.filter(e => e.refundReceivedOn &&
     after(e.refundReceivedOn, e.refundedAt ?? e.refundUpdatedAt)), through)
@@ -104,7 +106,7 @@ export function cashAfterBankSms(expenses: Expense[], bank: DailyBankBalance, th
 
 /** Cash that counts against the daily spending limit. Essential bill charges do not. */
 export function limitExpenses(expenses: Expense[]): Expense[] {
-  return spendingExpenses(expenses).filter((e) => !isReservedExpense(e))
+  return spendingExpenses(expenses).filter((e) => !isReservedExpense(e) && !usesDifferentSource(e))
 }
 
 function afterBudgetReset(e: Expense, receipt: BankTransaction | undefined, reset: BankTransaction): boolean {
@@ -128,6 +130,7 @@ export function cycleCashFlow(
     if (receipt.direction === 'expense' && receipt.date >= from) receipts.set(receipt.id, receipt)
   }
   const rows = expenses.filter(e => {
+    if (usesDifferentSource(e)) return false
     // A savings reservation can be linked to a debit after the window was reset.
     const posted = e.revenueEntryId && e.smsKey ? receipts.get(e.smsKey) : undefined
     const date = posted?.date ?? e.date

@@ -16,7 +16,7 @@ import type {
   RevenueEntry,
   SetupMode,
 } from '../types'
-import { DEFAULT_PAYDAY, isRecoveryIncome, isSavingsExpense } from '../types'
+import { DEFAULT_PAYDAY, isRecoveryIncome, isSavingsExpense, usesDifferentSource } from '../types'
 import { ledgerBalanceOn, compareBankTransactions, isLoanDisbursement, type BankHistory } from './bank-ledger'
 import {
   absorbedSpend,
@@ -91,7 +91,7 @@ export function latestRevenue(config: RevenueConfig): RevenueEntry | null {
 }
 
 export function earliestExpenseDate(expenses: Expense[]): Date | null {
-  const spends = expenses.filter((e) => !isSavingsExpense(e))
+  const spends = expenses.filter((e) => !isSavingsExpense(e) && !usesDifferentSource(e))
   if (!spends.length) return null
   const raw = spends.reduce(
     (min, e) => (e.date < min ? e.date : min),

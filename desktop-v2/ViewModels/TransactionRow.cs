@@ -8,7 +8,8 @@ namespace desktop_v2.ViewModels;
 internal sealed record ReceiptDetail(string Amount, string Balance, string Date, string Note, string? MissingAmount = null);
 
 internal sealed class TransactionRow
-    (Expense expense, SyncSession session, Func<ExpenseCategoryChange, CancellationToken, Task> save, bool bankOnly = false)
+    (Expense expense, SyncSession session, Func<ExpenseCategoryChange, CancellationToken, Task> save, bool bankOnly = false,
+        Func<ExpenseSourceChange, CancellationToken, Task>? saveSource = null)
     : INotifyPropertyChanged
 {
     private readonly CancellationToken cancellation = session.Cancellation;
@@ -32,6 +33,7 @@ internal sealed class TransactionRow
     public string MissingLabel => HasMissing ? $"Бүртгэлгүй дүн · {Receipt!.MissingAmount}" : "";
     public Transaction? LinkableExpense { get; private set; }
     public Transaction? AllocatableExpense { get; private set; }
+    public Transaction? SourceExpense { get; private set; }
     public bool ShowAllocation => !HasPending && AllocatableExpense is not null;
     public string LinkedBill { get; private set; } = "";
     public bool IsCredit => bankDetail == "Банкны орлого";
@@ -76,12 +78,14 @@ internal sealed class TransactionRow
 
     public void Apply(Expense data, Category[] currentCategories, string date, string amount, string bankDetail = "",
         Transaction? linkableExpense = null, string linkedBill = "", ReceiptDetail? receipt = null,
-        Transaction? allocatableExpense = null)
+        Transaction? allocatableExpense = null, Transaction? sourceExpense = null)
     {
         current = data;
         categories = currentCategories;
         LinkableExpense = linkableExpense;
         AllocatableExpense = allocatableExpense;
+        SourceExpense = sourceExpense is { SourceEditable: true, Bank: null, BankOnly: false, Date: not null }
+            && !BankOnly && saveSource is not null ? sourceExpense : null;
         if (Receipt != receipt)
         {
             Receipt = receipt;
@@ -120,6 +124,15 @@ internal sealed class TransactionRow
         if (current.CategoryEditable && SelectedCategory is { } selected && !options.Any(option => option.Id == selected))
             options = [new(selected, Label(selected)), ..options];
         UpdateCategoryDisplay();
+    }
+
+    public async Task SaveSourceAsync(ExpenseSourceChange change)
+    {
+        cancellation.ThrowIfCancellationRequested();
+        if (saveSource is null || change.ExpenseId != Id)
+            throw new LifeApiException("Гүйлгээний мэдээллээ шинэчилнэ үү.", rejected: true);
+        try { await saveSource(change, cancellation); }
+        finally { if (!cancellation.IsCancellationRequested) session.Refresh(); }
     }
 
     public async Task SaveAsync()

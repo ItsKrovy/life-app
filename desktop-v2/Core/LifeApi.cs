@@ -113,16 +113,29 @@ public sealed class LifeApi : ILifeApi, IDisposable
     public async Task CreateExpenseAsync(LifeConnection connection, ExpenseCreate command, CancellationToken token)
     {
         using var response = await SendAsync(connection, "/api/kotlin?module=expense-create", command, token);
-        ExpenseCreateReply? reply;
-        try { reply = await response.Content.ReadFromJsonAsync<ExpenseCreateReply>(LifeJson.Options, token); }
+        ExpenseWriteReply? reply;
+        try { reply = await response.Content.ReadFromJsonAsync<ExpenseWriteReply>(LifeJson.Options, token); }
         catch (JsonException) { reply = null; }
-        if (!response.IsSuccessStatusCode || reply is not { Version: 1, Ok: true } || reply.Id != command.OperationId)
+        if (!response.IsSuccessStatusCode || reply is not { Version: 1, Ok: true } || reply.Id != command.OperationId
+            || (reply.DifferentSource ?? false) != command.DifferentSource)
             throw new LifeApiException(reply?.Error ?? "Зарлага хадгалагдсан эсэхийг баталгаажуулж чадсангүй.",
                 conflict: response.StatusCode == HttpStatusCode.Conflict,
                 rejected: reply is { Version: 1, Ok: false } && (int)response.StatusCode is 400 or 409 or 413);
     }
 
-    private sealed record ExpenseCreateReply(int Version, bool Ok, string? Id, string? Error);
+    public async Task SaveExpenseSourceAsync(LifeConnection connection, ExpenseSourceChange change, CancellationToken token)
+    {
+        using var response = await SendAsync(connection, "/api/kotlin?module=expense-source", change, token);
+        ExpenseWriteReply? reply;
+        try { reply = await response.Content.ReadFromJsonAsync<ExpenseWriteReply>(LifeJson.Options, token); }
+        catch (JsonException) { reply = null; }
+        if (!response.IsSuccessStatusCode || reply is not { Version: 1, Ok: true } || reply.Id != change.OperationId
+            || reply.DifferentSource != change.DifferentSource)
+            throw new LifeApiException(reply?.Error ?? "Зарлагын эх үүсвэрийг хадгалсан эсэхийг баталгаажуулж чадсангүй.",
+                conflict: response.StatusCode == HttpStatusCode.Conflict, rejected: (int)response.StatusCode is >= 400 and < 500);
+    }
+
+    private sealed record ExpenseWriteReply(int Version, bool Ok, string? Id, string? Error, bool? DifferentSource);
 
     public async Task SaveBillAsync(LifeConnection connection, BillChange change, CancellationToken token)
     {

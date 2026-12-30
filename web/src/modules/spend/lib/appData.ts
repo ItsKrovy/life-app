@@ -8,6 +8,7 @@ import {
   isTrackingEnabled,
   canRefundExpense,
   isRecoveryIncome,
+  usesDifferentSource,
   type AppData,
   type BankTransaction,
   type AppSettings,
@@ -366,6 +367,7 @@ function normalizeExpense(raw: Expense): Expense {
       : undefined
   return {
     ...raw,
+    differentSource: usesDifferentSource(raw) || undefined,
     bet: normalizeExpenseBet(raw),
     refundedAt,
     refundAmount,

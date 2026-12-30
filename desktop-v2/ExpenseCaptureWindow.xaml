@@ -25,6 +25,11 @@
                     <ComboBox x:Name="Category" SelectedValuePath="Id" DisplayMemberPath="Label"/>
                     <Label Target="{Binding ElementName=ExpenseDate}" Content="_Огноо" Margin="0,8,0,0"/>
                     <DatePicker x:Name="ExpenseDate"/>
+                    <StackPanel x:Name="SourceFields" Margin="0,16,0,0">
+                        <CheckBox x:Name="DifferentSource" Content="Өөр эх үүсвэрээс төлсөн" ToolTip="Charged from different source"/>
+                        <TextBlock Style="{StaticResource WorkspaceMetadata}" Margin="0,4,0,0" TextWrapping="Wrap"
+                                   Text="Идэвхжүүлбэл энэ зарлагыг дансны үлдэгдэл болон өдрийн төсвөөс хасахгүй."/>
+                    </StackPanel>
                 </StackPanel>
             </StackPanel>
         </ScrollViewer>

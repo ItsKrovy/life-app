@@ -1,5 +1,5 @@
 import { format } from 'date-fns'
-import { canRefundExpense, isRefundedExpense, type AppData } from '../types'
+import { canRefundExpense, isRefundedExpense, usesDifferentSource, type AppData } from '../types'
 import { reconfigureLimitsFromRemaining } from './apply-expense'
 
 /** Legacy mark / undo. New cash receipts must use recordExpenseRefund. */
@@ -27,7 +27,7 @@ export function setExpenseRefunded(
     ...data,
     expenses: data.expenses.map((expense) => expense.id === id ? patched : expense),
   }
-  return !refunded && existing.refundAmount != null ? reconfigureLimitsFromRemaining(next, now) : next
+  return !refunded && existing.refundAmount != null && !usesDifferentSource(existing) ? reconfigureLimitsFromRemaining(next, now) : next
 }
 
 /** Record the cash actually received; changing an amount applies only its delta. */
@@ -47,5 +47,5 @@ export function recordExpenseRefund(data: AppData, id: string, receivedAmount: n
       refundUpdatedAt: now.toISOString(),
     } : expense),
   }
-  return reconfigureLimitsFromRemaining(next, now)
+  return usesDifferentSource(existing) ? next : reconfigureLimitsFromRemaining(next, now)
 }

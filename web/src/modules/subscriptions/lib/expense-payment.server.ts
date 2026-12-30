@@ -4,7 +4,8 @@ import {
 } from "@/lib/coordinator-client";
 import { modifyDocument } from "@/lib/db/storage";
 import { matches, ProtocolError, type Receipt, type Snapshot, type Version } from "@/lib/storage-protocol";
-import type { Expense } from "@/modules/spend/types";
+import { canEditExpenseSource, usesDifferentSource, type Expense } from "@/modules/spend/types";
+import { withExpenseSource } from "@/modules/spend/lib/apply-expense";
 import { lifetimeExpenses } from "@/modules/spend/lib/archive";
 import { billExpenseFields, isBillLinkableExpense } from "@/modules/spend/lib/link-expense-bill";
 import { SPEND_BLOB_PATH, spendDataFromDocument } from "@/modules/spend/lib/spend-blob";
@@ -14,14 +15,14 @@ import { hourlyOccurrenceId } from "./hourly";
 import { validDate, type Bill, type Payment, type SubscriptionsData } from "./types";
 
 const billsPath = "subscriptions/data.json";
-export type ExpensePaymentChange = { operationId: string; billId: string; dueDate: string; expenseId: string; amount: number; date: string };
+export type ExpensePaymentChange = { operationId: string; billId: string; dueDate: string; expenseId: string; amount: number; date: string; differentSource?: boolean };
 type MatchRequest = {
   operationId: string;
   fingerprint: string;
   select: (bills: Bill[], expenses: Expense[]) => Promise<{ bill: Bill; expense: Expense }>;
 };
 type PaymentIntent = ExpensePaymentChange & { expectedBills: Version; originalCategory: string; originalKind?: Expense["kind"];
-  hourlyExpense?: Payment["hourlyExpense"]; conversion?: Bill["conversion"];
+  hourlyExpense?: Payment["hourlyExpense"]; conversion?: Bill["conversion"]; originalSource?: boolean;
   linkedKind: Expense["kind"]; command?: { fingerprint: string; billName: string } };
 type SpendRows = { expenses?: Expense[]; archives?: { expenses?: Expense[] }[] };
 
@@ -47,11 +48,12 @@ function parseChange(change: Partial<ExpensePaymentChange> | null): ExpensePayme
   const validId = (value: unknown) => typeof value === "string" && value.length > 0 && value.length <= 256;
   if (!change || typeof change.operationId !== "string" || !/^[a-zA-Z0-9_-]{16,90}$/.test(change.operationId)
     || !validId(change.billId) || !validId(change.expenseId) || !validDate(change.dueDate) || !validDate(change.date)
+    || (change.differentSource !== undefined && typeof change.differentSource !== "boolean")
     || typeof change.amount !== "number" || !Number.isFinite(change.amount) || change.amount <= 0) {
     throw new ProtocolError(400, "Invalid bill payment.");
   }
   const { operationId, billId, dueDate, expenseId, amount, date } = change as ExpensePaymentChange;
-  return { operationId, billId, dueDate, expenseId, amount, date };
+  return { operationId, billId, dueDate, expenseId, amount, date, differentSource: change.differentSource };
 }
 
 function paymentIntent(snapshot: Snapshot): PaymentIntent | undefined {
@@ -65,7 +67,8 @@ async function linkExpense(request: ExpensePaymentChange | MatchRequest): Promis
     const intent = paymentIntent(saved.snapshot);
     const same = "select" in request ? intent?.command?.fingerprint === request.fingerprint
       : intent && !intent.command && intent.billId === request.billId && intent.dueDate === request.dueDate
-        && intent.expenseId === request.expenseId && intent.amount === request.amount && intent.date === request.date;
+        && intent.expenseId === request.expenseId && intent.amount === request.amount && intent.date === request.date
+        && intent.differentSource === request.differentSource;
     if (!same) {
       throw new ProtocolError(409, "This payment operation was already used.");
     }
@@ -90,7 +93,8 @@ async function linkExpense(request: ExpensePaymentChange | MatchRequest): Promis
       };
       if (!bill || current.bills.filter(row => row.id === bill.id).length !== 1)
         throw new ProtocolError(409, "This bill changed. Select the latest bill.");
-      if (!expense || !eligible(expense)) {
+      const differentSource = "select" in request ? undefined : request.differentSource;
+      if (!expense || !eligible(expense) || (differentSource !== undefined && !canEditExpenseSource(expense))) {
         throw new ProtocolError(409, "This expense changed or cannot be linked. Select another expense.");
       }
       const { id: expenseId, amount, date } = expense;
@@ -116,9 +120,10 @@ async function linkExpense(request: ExpensePaymentChange | MatchRequest): Promis
         ...(bill.conversion ? { conversion: bill.conversion } : {}),
         expectedBills: { generation: bills.generation, revision: bills.revision },
         originalCategory: raw.category, originalKind: raw.kind, linkedKind: fields.kind,
+        ...(differentSource !== undefined ? { differentSource, originalSource: usesDifferentSource(expense) } : {}),
         ...("select" in request ? { command: { fingerprint: request.fingerprint, billName: bill.name } } : {}) };
       const linked = { ...container, expenses: container.expenses!.map(row => row === raw
-        ? { ...row, ...fields, billLinkOperationId: operationId } : row) };
+        ? { ...withExpenseSource(row, differentSource), ...fields, billLinkOperationId: operationId } : row) };
       const next = container === data ? linked : { ...data, archives: data.archives!.map(archive => archive === container ? linked : archive) };
       const updatedAt = new Date(Math.max(Date.now(), Date.parse(spend.updatedAt) + 1)).toISOString();
       return await commitCoordinated({ pathname: SPEND_BLOB_PATH, operationId,
@@ -153,6 +158,8 @@ async function unlinkRejectedPayment(snapshot: Snapshot, intent: PaymentIntent) 
       delete restored.billLinkOperationId;
       if (restored.category === "bills") restored.category = intent.originalCategory;
       if (restored.kind === intent.linkedKind) restored.kind = intent.originalKind;
+      if (intent.originalSource !== undefined && usesDifferentSource(restored) === intent.differentSource && canEditExpenseSource(restored))
+        return withExpenseSource(restored, intent.originalSource);
       return restored;
     };
     const expenses = data.expenses?.map(unlink);

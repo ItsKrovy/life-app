@@ -6,7 +6,7 @@
         Background="{DynamicResource CanvasBrush}" Foreground="{DynamicResource TextBrush}"
         FontFamily="{StaticResource WorkspaceFont}" FontSize="16">
     <DockPanel Margin="20">
-        <Button Content="Хаах" IsCancel="True" IsDefault="True" Style="{StaticResource WorkspaceButton}"
+        <Button x:Name="CloseButton" Content="Хаах" IsCancel="True" IsDefault="True" Style="{StaticResource WorkspaceButton}"
                 DockPanel.Dock="Bottom" HorizontalAlignment="Right" Margin="0,12,0,0"/>
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <StackPanel>
@@ -15,6 +15,15 @@
                 <TextBlock Text="{Binding Amount}" FontSize="24" FontWeight="SemiBold"/>
                 <TextBlock Text="{Binding CategoryLabel}" TextWrapping="Wrap" Margin="0,4,0,0"/>
                 <TextBlock Text="{Binding LinkedBill}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                <StackPanel x:Name="SourceFields" Visibility="Collapsed" Margin="0,18,0,0">
+                    <CheckBox x:Name="DifferentSource" Content="Өөр эх үүсвэрээс төлсөн" ToolTip="Charged from different source"
+                              Click="SourceChanged"/>
+                    <TextBlock Style="{StaticResource WorkspaceMetadata}" Margin="0,4,0,0" TextWrapping="Wrap"
+                               Text="Идэвхжүүлбэл энэ зарлагыг дансны үлдэгдэл болон өдрийн төсвөөс хасахгүй."/>
+                    <Button x:Name="SaveSource" Content="Хадгалах" IsEnabled="False" Click="SaveSourceClick"
+                            Style="{StaticResource WorkspacePrimary}" Margin="0,12,0,0" HorizontalAlignment="Left"/>
+                    <TextBlock x:Name="Status" TextWrapping="Wrap" Margin="0,6,0,0" AutomationProperties.LiveSetting="Polite"/>
+                </StackPanel>
                 <Border Margin="0,14,0,0">
                     <Border.Style>
                         <Style TargetType="Border" BasedOn="{StaticResource WorkspaceCard}">

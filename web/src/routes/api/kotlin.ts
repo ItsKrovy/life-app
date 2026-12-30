@@ -26,7 +26,8 @@ import type { IncomingSms } from "@/modules/spend/lib/sms";
 import { handleGoldHeads, loadGoldHeads } from "@/modules/gaming/lib/gold-heads.server";
 import { handleSteamWishlistMobile, loadSteamWishlist } from "@/modules/spend/lib/steam-wishlist.server";
 import { canEditExpenseCategory, canEditTransactionCategory, handleExpenseCategory } from "@/modules/spend/lib/expense-category.server";
-import { handleExpenseCreate } from "@/modules/spend/lib/expense-create.server";
+import { handleExpenseWrite } from "@/modules/spend/lib/expense-create.server";
+import { canEditExpenseSource } from "@/modules/spend/types";
 import { loadSpendData } from "@/modules/spend/lib/spend-blob";
 import { lifetimeExpenses } from "@/modules/spend/lib/archive";
 import { canAllocateExpense, usedSavingsReceipts } from "@/modules/spend/lib/finance-allocation";
@@ -108,11 +109,12 @@ async function snapshotResponse(request: Request) {
     const coordinatedEditing = coordinatorEnabled();
     const enableBillPayments = coordinatedEditing && snapshot.currency === "MNT";
     const linkable = new Set(enableBillPayments ? spend.expenses.filter(isBillLinkableExpense).map(row => row.id) : []);
+    const sourceEditable = new Set(coordinatedEditing ? spend.expenses.filter(canEditExpenseSource).map(row => row.id) : []);
     const allocationRows = new Map(lifetimeExpenses(spend).map(row => [row.id, row]));
     const usedReceipts = usedSavingsReceipts(spend);
     return json({
       ...snapshot,
-      capabilities: { expenseCreate: coordinatedEditing ? 1 : 0, financeAllocation: 1, loanSettlement: 1 },
+      capabilities: { expenseCreate: coordinatedEditing ? 1 : 0, expenseSource: coordinatedEditing ? 1 : 0, financeAllocation: 1, loanSettlement: 1 },
       bills: snapshot.bills && { ...snapshot.bills,
         editing: coordinatedEditing ? billEditing(subscriptions, enableBillPayments, workspace) : undefined },
       spend: {
@@ -124,6 +126,7 @@ async function snapshotResponse(request: Request) {
           const expense = !row.bankOnly && row.bank?.direction !== "income" ? allocationRows.get(row.id) : undefined;
           return {
             ...row, categoryEditable: coordinatedEditing && canEditTransactionCategory(row),
+            sourceEditable: !row.bank && sourceEditable.has(row.id) ? true : undefined,
             billLinkable: !!expense && linkable.has(row.id) ? true : undefined,
             loanLinkable: !!expense && canAllocateExpense(expense, "loan", usedReceipts) ? true : undefined,
             savingsLinkable: !!expense && !!savings && snapshot.currency === "MNT" && canAllocateExpense(expense, "savings", usedReceipts) ? true : undefined,
@@ -190,7 +193,9 @@ export const Route = createFileRoute("/api/kotlin")({
         if (new URL(request.url).searchParams.get("module") === "bank-switch")
           return handleBankSwitch(request);
         if (new URL(request.url).searchParams.get("module") === "expense-create")
-          return handleExpenseCreate(request);
+          return handleExpenseWrite(request, "create");
+        if (new URL(request.url).searchParams.get("module") === "expense-source")
+          return handleExpenseWrite(request, "source");
         if (new URL(request.url).searchParams.get("module") === "finance-allocation")
           return handleFinanceAllocation(request);
         if (new URL(request.url).searchParams.get("module") === "bills")

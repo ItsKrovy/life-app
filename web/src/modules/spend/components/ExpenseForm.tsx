@@ -1,14 +1,17 @@
 import { Link } from '@tanstack/react-router'
+import { Switch } from '@/components/ui/switch'
 import { subscriptionsStore } from '@/modules/subscriptions/lib/store'
 import { billAmount, occurrenceId, paymentSchedules } from '@/modules/subscriptions/lib/calc'
 import { servicePeriod } from '@/modules/subscriptions/lib/period'
 import { suggestedExpenseBills } from '../lib/link-expense-bill'
 import { format } from 'date-fns'
 import { Plus, Save, X } from 'lucide-react'
-import { useState, useSyncExternalStore, type FormEvent } from 'react'
+import { useId, useState, useSyncExternalStore, type FormEvent } from 'react'
 import {
+  canEditExpenseSource,
   getSpendCategories,
   isTrackingEnabled,
+  usesDifferentSource,
   type CategoryId,
   type Expense,
 } from '../types'
@@ -37,6 +40,10 @@ export function ExpenseForm({ initial, onDone, compact }: ExpenseFormProps) {
   const currency = settings?.currency ?? 'MNT'
   const tracking = isTrackingEnabled(settings)
   const isEdit = Boolean(initial)
+  const sourceId = useId()
+  const sourceEditable = !initial || canEditExpenseSource(initial)
+  const originalSource = initial ? usesDifferentSource(initial) : false
+  const [differentSource, setDifferentSource] = useState(originalSource)
 
   const [amount, setAmount] = useState(
     initial ? String(initial.amount) : '',
@@ -66,28 +73,28 @@ export function ExpenseForm({ initial, onDone, compact }: ExpenseFormProps) {
     }
 
     try {
+      const draft = { amount: num, category, note, date,
+        ...(sourceEditable && differentSource !== originalSource ? { differentSource } : {}) }
       if (isEdit && initial) {
         const chosen = allBills.find((bill) => occurrenceId(bill.id, bill.nextDue) === selectedBill)
         if (selectedBill && category === 'bills' && !chosen) throw new Error('Төлбөрийн хуваарь өөрчлөгдсөн байна. Төлбөрөө дахин сонгоно уу.')
         if (chosen && category === 'bills') {
-          await linkBill.mutateAsync({ id: initial.id, amount: num, category, note, date, billId: chosen.id, dueDate: chosen.nextDue })
+          await linkBill.mutateAsync({ id: initial.id, ...draft, billId: chosen.id, dueDate: chosen.nextDue })
         } else {
-        await update.mutateAsync({
-          id: initial.id,
-          amount: num,
-          category,
-          note,
-          date,
-        })
+          // A sync may have changed other fields while this dialog was open.
+          await update.mutateAsync({
+            id: initial.id,
+            ...(num !== initial.amount && { amount: num }),
+            ...(category !== initial.category && { category }),
+            ...(note !== initial.note && { note }),
+            ...(date !== initial.date && { date }),
+            differentSource: draft.differentSource,
+          })
         }
         onDone?.()
       } else {
-        await add.mutateAsync({
-          amount: num,
-          category,
-          note,
-          date,
-        })
+        await add.mutateAsync(draft)
+        setDifferentSource(false)
         setAmount('')
         setNote('')
         setCategory('food')
@@ -188,11 +195,11 @@ export function ExpenseForm({ initial, onDone, compact }: ExpenseFormProps) {
             {allBills.map((bill) => <option key={occurrenceId(bill.id, bill.nextDue)} value={occurrenceId(bill.id, bill.nextDue)}>{bill.name} · {bill.frequency === 'hourly' ? 'Hourly нөхөлт' : `төлөх хугацаа ${bill.nextDue}`}</option>)}
           </select>
           {currency !== 'MNT' && <p className="form-hint">Биллийн холболт нь MNT-ийн зардлыг шаарддаг.</p>}
-          {selectedBill && <p className="form-hint">Хадгалахад энэ төлбөрийг төлсөнд тооцно. {allBills.find((bill) => occurrenceId(bill.id, bill.nextDue) === selectedBill)?.essential ? 'Дүнг Нөөцөлсөн сангаас суутгах бөгөөд өдрийн зарлагын хязгаарт тооцохгүй.' : 'Энэ зарлага өдрийн зарлагын хязгаарт тооцогдоно.'}</p>}
+          {selectedBill && <p className="form-hint">Хадгалахад энэ төлбөрийг төлсөнд тооцно. {!differentSource && (allBills.find((bill) => occurrenceId(bill.id, bill.nextDue) === selectedBill)?.essential ? 'Дүнг Нөөцөлсөн сангаас суутгах бөгөөд өдрийн зарлагын хязгаарт тооцохгүй.' : 'Энэ зарлага өдрийн зарлагын хязгаарт тооцогдоно.')}</p>}
           <Link to="/$module" params={{ module: 'subscriptions' }}>Төлбөр нэмэх эсвэл удирдах</Link>
         </div>
       )}
-      {linked && <p className="form-hint">Холбогдох төлбөрийн төлбөр. Сум, өдөр эсвэл төлбөрийг өөрчлөхөд эхлээд Төлбөрийн төлбөрийг буцаана уу.</p>}
+      {linked && <p className="form-hint">Төлбөртэй холбосон зарлага. Дүн, огноо эсвэл ангиллыг өөрчлөхийн тулд эхлээд төлөлтийг буцаана уу.</p>}
 
       <div className="form-grid-2">
         <div className="form-row">
@@ -219,6 +226,19 @@ export function ExpenseForm({ initial, onDone, compact }: ExpenseFormProps) {
           />
         </div>
       </div>
+
+      {sourceEditable && (
+        <div className="form-row">
+          <label htmlFor={sourceId} className="tracking-switch-label" title="Charged from different source">
+            <Switch id={sourceId} checked={differentSource} onCheckedChange={setDifferentSource}
+              disabled={pending || (!isEdit && !tracking)} aria-describedby={`${sourceId}-hint`} />
+            Өөр эх үүсвэрээс төлсөн
+          </label>
+          <p className="form-hint" id={`${sourceId}-hint`}>
+            Идэвхжүүлбэл энэ зарлагыг дансны үлдэгдэл болон өдрийн төсвөөс хасахгүй.
+          </p>
+        </div>
+      )}
 
       {!isEdit && !tracking && (
         <p className="form-hint">

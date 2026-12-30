@@ -3,6 +3,7 @@ import { hourlyOccurrenceId } from '@/modules/subscriptions/lib/hourly'
 import { servicePeriod } from '@/modules/subscriptions/lib/period'
 import { validDate, type Bill, type SubscriptionsData } from '@/modules/subscriptions/lib/types'
 import { canEditExpenseCategory } from './categories'
+import { withExpenseSource } from './apply-expense'
 import { isSavingsExpense, isSelfTaxExpense, type AppData, type Expense } from '../types'
 
 export function suggestedExpenseBills(data: SubscriptionsData, amount: number, date: string): Bill[] {
@@ -32,7 +33,7 @@ export function billExpenseFields(bill: Bill, expenseId: string) {
 /** Link the selected row itself, preserving its bank identity and cash balance. */
 export function linkExpenseToBill(
   data: AppData,
-  input: Pick<Expense, 'id' | 'amount' | 'category' | 'note' | 'date'>,
+  input: Pick<Expense, 'id' | 'amount' | 'category' | 'note' | 'date' | 'differentSource'>,
   bill: Bill,
 ): AppData {
   const existing = data.expenses.find((expense) => expense.id === input.id)
@@ -41,7 +42,8 @@ export function linkExpenseToBill(
     || data.expenses.some((expense) => expense.billOccurrenceId === fields.billOccurrenceId)) {
     throw new Error('Энэ зардал эсвэл төлбөр аль хэдийн холбогдсон эсвэл холбож чадахгүй байна.')
   }
-  const patched: Expense = bill.frequency === 'hourly' ? { ...existing, ...fields }
-    : { ...existing, amount: input.amount, date: input.date, note: input.note.trim(), ...fields }
+  const source = withExpenseSource(existing, input.differentSource)
+  const patched: Expense = bill.frequency === 'hourly' ? { ...source, ...fields }
+    : { ...source, amount: input.amount, date: input.date, note: input.note.trim(), ...fields }
   return { ...data, expenses: data.expenses.map((expense) => expense.id === input.id ? patched : expense) }
 }

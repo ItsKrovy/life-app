@@ -1,5 +1,6 @@
 import { startOfDay } from "date-fns";
 import {
+  canEditExpenseSource,
   type AppData,
   type CategoryId,
   type Expense,
@@ -24,6 +25,7 @@ export function addExpense(
     id?: string;
     createdAt?: string;
     smsKey?: string;
+    differentSource?: boolean;
     kind?: Exclude<ExpenseKind, "self_tax">;
     billId?: string;
     billOccurrenceId?: string;
@@ -42,6 +44,7 @@ export function addExpense(
     date: input.date,
     createdAt: input.createdAt ?? now.toISOString(),
     smsKey: input.smsKey,
+    ...(input.differentSource === true && !input.smsKey ? { differentSource: true } : {}),
     ...(kind ? { kind } : {}),
     ...(kind === "reserved" && input.billId ? { billId: input.billId } : {}),
     ...(kind === "reserved" && input.billOccurrenceId
@@ -55,6 +58,16 @@ export function addExpense(
     },
     expense,
   };
+}
+
+/** Omitted means the editor did not change the source. Preserve concurrent edits. */
+export function withExpenseSource(expense: Expense, differentSource?: boolean): Expense {
+  if (differentSource === undefined) return expense;
+  if (!canEditExpenseSource(expense)) throw new Error("Энэ зарлагын эх үүсвэрийг өөрчлөх боломжгүй.");
+  const next = { ...expense };
+  if (differentSource) next.differentSource = true;
+  else delete next.differentSource;
+  return next;
 }
 
 /**

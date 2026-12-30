@@ -23,6 +23,7 @@ import {
   isSavingsExpense,
   isSelfTaxExpense,
   isLoanPaymentExpense,
+  usesDifferentSource,
   type Expense,
   type BankTransaction,
 } from '../types'
@@ -153,6 +154,7 @@ export function ExpenseList({
             const allocated = e.financeAllocation
             const openAllocation = (kind: "savings" | "loan") => setAllocation({ kind, expense: { id: e.id, amount, date: e.date } })
             const reserved = isReservedExpense(e)
+            const external = usesDifferentSource(e)
             const savings = isSavingsExpense(e)
             const selfTax = isSelfTaxExpense(e)
             const loanPayment = isLoanPaymentExpense(e)
@@ -183,8 +185,9 @@ export function ExpenseList({
                     {income && <span className="savings-badge">Орлого</span>}
                     {refunded && <span className="refund-badge">Буцаасан</span>}
                     {recovered && <span className="recovery-badge">Боломж авах · Зардлыг нөхөх</span>}
-                    {reserved && <span className="savings-badge">Шаардлагатай төлбөр · зарцуулалтгүй</span>}
-                    {e.billOccurrenceId && !reserved && <span className="self-tax-badge">Төлбөр төлөлт</span>}
+                    {external && <span className="savings-badge">Өөр эх үүсвэрээс төлсөн</span>}
+                    {reserved && !external && <span className="savings-badge">Шаардлагатай төлбөр · зарцуулалтгүй</span>}
+                    {e.billOccurrenceId && (!reserved || external) && <span className="self-tax-badge">Төлбөр төлөлт</span>}
                     {savings && (
                       <span className="savings-badge">{allocated ? "Хадгаламжид бүртгэсэн" : "Хадгаламжийн шилжүүлэг"}</span>
                     )}
@@ -200,7 +203,7 @@ export function ExpenseList({
                       ? `${cat.label} · зарцуулалтын нийт дүнгээс хасагдсан`
                       : loanPayment
                       ? 'Зээлийн нөхөн төлбөр · зардал нийлбэрээс хасагдсан'
-                      : reserved
+                      : reserved && !external
                       ? 'Нөөц сан · зарцуулалтын нийт дүнгээс хасагдсан'
                       : selfTax
                       ? 'Өөрийгөө татваруулж · хадгаламжид илгээсэн'
@@ -213,7 +216,7 @@ export function ExpenseList({
                       <span className="expense-refund-receipt">Тухай үеийн үлдэгдэл: {formatMoney(e.bank.balance, currency, { precise: true })}</span>
                     </>}
                     {refunded && e.refundAmount != null && (
-                      <span className="expense-refund-receipt">хүлээн авсан {formatMoney(e.refundAmount, currency)} · тэнцвэрт нэмсэн</span>
+                      <span className="expense-refund-receipt">Буцаан авсан {formatMoney(e.refundAmount, currency)} · {external ? 'дансны үлдэгдэл өөрчлөгдөөгүй' : 'үлдэгдэлд нэмсэн'}</span>
                     )}
                   </div>
                 </div>
@@ -238,7 +241,7 @@ export function ExpenseList({
                       <button
                         type="button"
                         className={clsx('refund-action', refunded && 'active')}
-                        aria-label={`${refunded ? 'Саналах буцалт' : 'Буцаалт'}: ${e.note || cat.label}`}
+                        aria-label={`${refunded ? 'Буцаан төлбөр засах' : 'Буцаалт'}: ${e.note || cat.label}`}
                         title={refunded ? 'Буцаан төлбөрийг засварлах эсвэл буцаах' : 'Буцаасан бэлэн мөнгөний бүртгэл'}
                         disabled={setRefunded.isPending}
                         onClick={() => setRefundExpenseId(e.id)}

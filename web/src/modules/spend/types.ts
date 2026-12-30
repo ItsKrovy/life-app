@@ -72,6 +72,8 @@ export interface Expense {
   taxedAmount?: number
   /** Stable id from a bank SMS so MacroDroid retries do not double-log. */
   smsKey?: string
+  /** Manual payment made outside the tracked account. Omitted for normal debits. */
+  differentSource?: boolean
   /** Essential bill this charge drew from the reserved fund. */
   /** Existing expense manually linked to a bill; keep it when undoing payment. */
   billLinkedExpense?: boolean
@@ -383,7 +385,17 @@ export function isLoanPaymentExpense(e: Pick<Expense, 'kind'>): boolean {
   return e.kind === 'loan'
 }
 
-/** Essential-bill charge. Counts as cash that left, not as spending-limit use. */
+/** An SMS receipt always belongs to the tracked account. */
+export function usesDifferentSource(e: Expense): boolean {
+  return !e.smsKey && e.differentSource === true
+}
+
+export function canEditExpenseSource(e: Expense): boolean {
+  return !e.smsKey && !e.revenueEntryId && !e.financeAllocation && !e.bet && !e.refundedAt &&
+    !isSavingsExpense(e) && !isSelfTaxExpense(e) && !isLoanPaymentExpense(e) && !isRecoveryIncome(e)
+}
+
+/** Essential-bill charges are excluded from the daily limit. */
 export function isReservedExpense(e: Pick<Expense, 'kind'>): boolean {
   return e.kind === 'reserved'
 }

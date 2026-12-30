@@ -6,6 +6,7 @@ import {
   isLoanPaymentExpense,
   isRefundedExpense,
   isRecoveryIncome,
+  usesDifferentSource,
   type AppData,
   type CycleArchive,
   type Expense,
@@ -191,6 +192,7 @@ function expenseSig(expense: Expense): string {
     expense.refundAmount ?? "",
     expense.refundReceivedOn ?? "",
     expense.refundUpdatedAt ?? "",
+    ...(usesDifferentSource(expense) ? ["different-source"] : []),
   ].join("|");
 }
 
@@ -567,13 +569,15 @@ export function diffActionLogs(
     const kind = expenseLogKind(expense);
     const refundChanged = isRefundedExpense(before) !== isRefundedExpense(expense);
     const refundAmountChanged = before.refundAmount !== expense.refundAmount;
-    const refundCredit = (expense.refundAmount ?? 0) - (before.refundAmount ?? 0);
+    const refundDelta = (expense.refundAmount ?? 0) - (before.refundAmount ?? 0);
+    const refundCredit = usesDifferentSource(expense) ? 0 : refundDelta;
+    const sourceChanged = usesDifferentSource(before) !== usesDifferentSource(expense);
     const refunded = isRefundedExpense(expense);
     logs.push(
       entry({
         id: refundChanged
           ? `expense-refund:${expense.id}:${refunded ? 'on' : 'off'}:${expense.refundedAt ?? before.refundedAt}`
-          : `expense-updated:${expense.id}:${expenseSig(expense)}`,
+          : sourceChanged ? `expense-source:${expense.id}:${next.updatedAt ?? at}` : `expense-updated:${expense.id}:${expenseSig(expense)}`,
         at,
         type: refundChanged
           ? refunded ? "expense_refunded" : "expense_refund_undone"
@@ -584,13 +588,14 @@ export function diffActionLogs(
           refundChanged
             ? refunded ? "Зардлыг буцаасан" : "Зардлын буцалтгүй төлбөр"
             : refundAmountChanged ? "Буцаан төлбөрийн хэмжээ шинэчилсэн"
+            : sourceChanged ? usesDifferentSource(expense) ? "Өөр эх үүсвэрээс төлсөн" : "Данснаас төлсөн"
             : kind === "savings"
             ? "Хадгаламжийн шилжүүлэлтийг шинэчилсэн"
             : kind === "self_tax"
               ? "Хувийн татвар шинэчилсэн"
               : "Зардлыг шинэчилсэн",
         detail: `${describeExpense(expense)}${expense.bet ? ` · Тоглоом ${expense.bet.status} · магадлал ${expense.bet.odds}` : ""}${refundCredit ? ` · ${refundCredit > 0 ? 'Нэмэгдсэн' : 'Ачигдсан'} ${formatMoney(Math.abs(refundCredit), next.settings.currency)} ${refundCredit > 0 ? 'to' : 'from'} balance` : ''}`,
-        amounts: { amount: refundAmountChanged ? Math.abs(refundCredit) : expense.amount,
+        amounts: { amount: refundAmountChanged ? Math.abs(refundDelta) : expense.amount,
           spent: consumeAmount(expense) - consumeAmount(before) },
         meta: {
           expenseId: expense.id,

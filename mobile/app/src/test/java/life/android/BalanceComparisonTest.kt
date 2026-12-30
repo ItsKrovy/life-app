@@ -74,6 +74,20 @@ class BalanceComparisonTest {
     }
 
     @Test
+    fun sourceCorrectionRefreshesTheExistingExpenseWithoutAnotherAlert() {
+        val row = """{"id":"power","amount":12000,"category":"bills","date":"2026-11-07","createdAt":"2026-11-07T01:00:00Z"}"""
+        val original = LifeJson.decodeFromString<SpendSnapshot>("""{"transactions":[$row],"expenses":[$row]}""")
+        assertFalse(original.transactions.single().differentSource)
+        val updated = row.dropLast(1) + ""","differentSource":true}"""
+        val corrected = LifeJson.decodeFromString<SpendSnapshot>("""{"transactions":[$updated],"expenses":[$updated],"todayTotal":0}""")
+        val before = MobileSnapshot(true, 1, "2026-11-07T01:00:00Z", "MNT", original)
+        val after = SnapshotMerge.mergeFullGet(before, before.copy(generatedAt = "2026-11-07T02:00:00Z", spend = corrected))
+        assertTrue(after.spend.transactions.single().differentSource)
+        assertTrue(after.spend.expenses.single().differentSource)
+        assertTrue(SnapshotMerge.newExpenseIds(setOf("power"), after).isEmpty())
+    }
+
+    @Test
     fun fullSnapshotDecodesIncomeAndCompactExpenseEventsRetainTransactionHistory() {
         val spend = LifeJson.decodeFromString<SpendSnapshot>("""{"transactions":[{"id":"sms:income","amount":5000.50,"category":"other","note":"CASH BACK","date":"2026-10-26","createdAt":"2026-10-26T04:00:00Z","bankOnly":true,"bank":{"id":"sms:income","direction":"income","amount":5000.50,"balance":105000.57,"date":"2026-10-26","occurredAt":"2026-10-26T04:00:00Z","recordedAt":"2026-10-26T04:00:00Z"}}]}""")
         assertEquals("income", spend.transactions.first().bank!!.direction)

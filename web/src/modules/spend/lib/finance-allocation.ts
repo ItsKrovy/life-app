@@ -1,6 +1,6 @@
 import { isSavingsAmount, isSavingsDate, savingsMoney } from "@/modules/savings/lib/goals";
 import { ProtocolError } from "@/lib/storage-protocol";
-import { isLoanPaymentExpense, isRecoveryIncome, isSavingsExpense, isSelfTaxExpense, type AppData, type Expense, type Loan } from "../types";
+import { isLoanPaymentExpense, isRecoveryIncome, isSavingsExpense, isSelfTaxExpense, usesDifferentSource, type AppData, type Expense, type Loan } from "../types";
 import { loanPaidAmount, loanRemaining } from "./loans";
 
 type ExpenseReference = Pick<Expense, "id" | "amount" | "date">;
@@ -94,7 +94,7 @@ export function replaceAllocationExpense(data: AppData, before: Expense, after: 
 export function allocateExpense(expense: Expense, kind: "savings" | "loan", change: Base & { targetId: string }, amount: number): Expense {
   return { ...expense, kind, amount, category: kind === "loan" ? "bills" : "savings", taxedAmount: undefined,
     financeAllocation: { kind, targetId: change.targetId, operationId: change.operationId,
-      ...(!isSavingsExpense(expense) && !isLoanPaymentExpense(expense) ? { countedCashAmount: expense.amount } : {}),
+      ...(!usesDifferentSource(expense) && !isSavingsExpense(expense) && !isLoanPaymentExpense(expense) ? { countedCashAmount: expense.amount } : {}),
     } };
 }
 

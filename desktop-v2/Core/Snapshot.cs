@@ -29,8 +29,10 @@ public sealed record LifeConnection(Uri Server, string Secret, Guid Scope)
 public sealed record Expense(string Id, decimal Amount, string? Note, string? Category, DateTimeOffset? CreatedAt,
     bool CategoryEditable = false);
 public sealed record ExpenseCategoryChange(string OperationId, string ExpenseId, string ExpectedCategory, string Category, bool BankOnly = false);
-public sealed record ExpenseCreate(string OperationId, decimal Amount, string Note, string Category, DateOnly Date, string Currency);
-public sealed record Capabilities(int ExpenseCreate = 0, int FinanceAllocation = 0, int LoanSettlement = 0);
+public sealed record ExpenseCreate(string OperationId, decimal Amount, string Note, string Category, DateOnly Date, string Currency,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool DifferentSource = false);
+public sealed record ExpenseSourceChange(string OperationId, string ExpenseId, decimal Amount, string Date, bool DifferentSource);
+public sealed record Capabilities(int ExpenseCreate = 0, int FinanceAllocation = 0, int LoanSettlement = 0, int ExpenseSource = 0);
 public sealed record Category(string Id, string Label);
 public sealed record Spend(
     decimal? TodayTotal, decimal? WeekTotal, decimal? MonthTotal,
@@ -60,7 +62,7 @@ public sealed record Survival(string? Status, decimal? Remaining, DateOnly? EndD
 public sealed record Transaction(string Id, string? Note, string? Category, string? Date,
     decimal Amount, BankReceipt? Bank, bool BankOnly = false, bool? CategoryEditable = null, DateTimeOffset? CreatedAt = null,
     string? BillId = null, bool BillLinkable = false, bool SavingsLinkable = false, bool LoanLinkable = false,
-    string? SavingsAccountId = null, string? LoanId = null);
+    string? SavingsAccountId = null, string? LoanId = null, bool DifferentSource = false, bool SourceEditable = false);
 public sealed record BankReceipt(string? Direction, decimal? Amount = null, decimal? Balance = null,
     string? Note = null, DateTimeOffset? OccurredAt = null, decimal? MissingAmount = null);
 public sealed record BalanceComparison(decimal? CurrentBalance, string? Basis, string? CurrentObservedOn);

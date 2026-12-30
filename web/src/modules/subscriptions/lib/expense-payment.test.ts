@@ -88,6 +88,8 @@ test("expense bill payments recover partial writes and protect a concurrently ch
   assert.equal(billEditing(bills, true).items[0].paymentDue, change.dueDate);
   assert.equal((await send({ ...change, amount: change.amount + 1 })).status, 409);
   assert.equal((await send({ ...change, expenseId: loan.id })).status, 409);
+  assert.equal((await send({ ...change, differentSource: true })).status, 409);
+  assert.equal((await send({ ...change, differentSource: "true" })).status, 400);
   assert.equal(receipts.size, 0);
 
   assert.equal((await send(change)).status, 503);
@@ -115,7 +117,7 @@ test("expense bill payments recover partial writes and protect a concurrently ch
   assert.deepEqual(spendDoc().data.expenses[0], { ...source, category: "bills", kind: "reserved",
     billId: bill.id, billOccurrenceId: occurrence, billLinkedExpense: true, billLinkOperationId: change.operationId });
 
-  const next = { ...change, operationId: crypto.randomUUID(), dueDate: payment.nextDue, expenseId: second.id };
+  const next = { ...change, operationId: crypto.randomUUID(), dueDate: payment.nextDue, expenseId: second.id, differentSource: true };
   changeBillBeforeCommit = true;
   assert.equal((await send(next)).status, 409);
   assert.equal((await send(next)).status, 409);
@@ -126,7 +128,11 @@ test("expense bill payments recover partial writes and protect a concurrently ch
   assert.equal(restored.kind, second.kind);
   assert.equal(restored.note, "new note");
   assert.equal(restored.billOccurrenceId, undefined);
-  assert.equal((await send({ ...next, operationId: crypto.randomUUID() })).status, 200);
+  assert.equal(restored.differentSource, undefined);
+  const accepted = { ...next, operationId: crypto.randomUUID() };
+  assert.equal((await send(accepted)).status, 200);
+  assert.equal((await send({ ...accepted, differentSource: false })).status, 409);
+  assert.equal(spendDoc().data.expenses[1].differentSource, true);
   assert.equal(billsDoc().data.payments.length, 2);
 
   const hourly = normalizeSubscriptionsData({ bills: [{ ...bill, frequency: "hourly", currency: "USD",

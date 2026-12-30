@@ -4,7 +4,6 @@ import type {
   AppData,
   AppSettings,
   Budget,
-  CategoryId,
   Category,
   Expense,
   RevenueConfig,
@@ -36,7 +35,7 @@ import {
   resolveSavePercent,
   upsertCycleSavings,
 } from "../lib/savings";
-import { addExpense } from "../lib/apply-expense";
+import { addExpense, withExpenseSource } from "../lib/apply-expense";
 import { requestBalanceRefresh } from "../lib/refresh-balance.functions";
 import { createWish } from "../lib/wishes";
 import { subscriptionsStore } from "@/modules/subscriptions/lib/store";
@@ -119,14 +118,11 @@ export function useExpenses() {
   };
 }
 
+type ExpenseDraft = Pick<Expense, "amount" | "category" | "note" | "date" | "differentSource">;
+
 export function useAddExpense() {
   return useStoreMutation(
-    async (input: {
-      amount: number;
-      category: CategoryId;
-      note: string;
-      date: string;
-    }) => {
+    async (input: ExpenseDraft) => {
       let result!: { expense: Expense };
       await updateAppData((d) => {
         if (!isTrackingEnabled(d.settings)) {
@@ -137,6 +133,7 @@ export function useAddExpense() {
           category: input.category,
           note: input.note,
           date: input.date,
+          differentSource: input.differentSource,
           id: uid(),
         });
         result = {
@@ -151,8 +148,8 @@ export function useAddExpense() {
 
 export function useLinkExpenseToBill() {
   const pending = useRef<{ key: string; operationId: string } | null>(null);
-  return useStoreMutation(async (input: {
-    id: string; amount: number; category: CategoryId; note: string; date: string;
+  return useStoreMutation(async (input: ExpenseDraft & {
+    id: string;
     billId: string; dueDate: string;
   }) => {
     let bills = subscriptionsStore.get();
@@ -169,7 +166,8 @@ export function useLinkExpenseToBill() {
         throw new Error("Энэ зарлагыг холбох боломжгүй байна.");
       if (input.amount !== expense.amount || input.date !== expense.date || input.note !== expense.note)
         throw new Error("Зарлагын өөрчлөлтөө эхлээд хадгалаад дараа нь төлбөртэй холбоно уу.");
-      const details = { billId: bill.id, dueDate: bill.nextDue, expenseId: expense.id, amount: expense.amount, date: expense.date };
+      const details = { billId: bill.id, dueDate: bill.nextDue, expenseId: expense.id, amount: expense.amount,
+        date: expense.date, differentSource: input.differentSource };
       const key = JSON.stringify(details);
       const operationId = pending.current?.key === key ? pending.current.operationId : uid();
       pending.current = { key, operationId };
@@ -202,23 +200,19 @@ export function useLinkExpenseToBill() {
 
 export function useUpdateExpense() {
   return useStoreMutation(
-    async (input: {
-      id: string;
-      amount: number;
-      category: CategoryId;
-      note: string;
-      date: string;
-    }) => {
+    async (input: Partial<ExpenseDraft> & { id: string }) => {
       await updateAppData((d) => {
         const existing = d.expenses.find((e) => e.id === input.id);
-        if (!existing) return d;
+        if (!existing) throw new Error("Зарлага олдсонгүй. Гүйлгээгээ шинэчилнэ үү.");
         if (existing.financeAllocation) throw new Error("Энэ гүйлгээ зээл эсвэл хадгаламжтай холбогдсон байна.");
         const patched: Expense = {
-          ...existing,
-          amount: input.amount,
-          category: input.category,
-          note: input.note.trim(),
-          date: input.date,
+          ...withExpenseSource(existing, input.differentSource),
+          ...(!existing.billOccurrenceId && {
+            amount: input.amount ?? existing.amount,
+            category: input.category ?? existing.category,
+            date: input.date ?? existing.date,
+          }),
+          note: input.note?.trim() ?? existing.note,
         };
         return {
           ...d,

@@ -588,6 +588,25 @@ static async Task TestAuthenticatedHttp()
     await Reply("""{"version":1,"ok":true,"id":"0123456789abcdef0123456789abcdef"}""");
     await capture;
 
+    Check(!commandCopy!.DifferentSource && !JsonSerializer.Serialize(commandCopy, LifeJson.Options).Contains("differentSource"),
+        "Existing pending drafts and ordinary creates use the tracked account by default.");
+    var external = expense with { OperationId = "1123456789abcdef0123456789abcdef", DifferentSource = true };
+    var externalCapture = api.CreateExpenseAsync(connection, external, timeout.Token);
+    request = await server.GetContextAsync().WaitAsync(timeout.Token);
+    Check(await JsonSerializer.DeserializeAsync<ExpenseCreate>(request.Request.InputStream, LifeJson.Options, timeout.Token) == external,
+        "The protected capture draft and request retain the selected payment source.");
+    await Reply("""{"version":1,"ok":true,"id":"1123456789abcdef0123456789abcdef","differentSource":true}""");
+    await externalCapture;
+
+    var source = new ExpenseSourceChange("2123456789abcdef0123456789abcdef", external.OperationId, 72.59m, "2026-12-02", false);
+    var update = api.SaveExpenseSourceAsync(connection, source, timeout.Token);
+    request = await server.GetContextAsync().WaitAsync(timeout.Token);
+    Check(request.Request.Url?.Query == "?module=expense-source" &&
+        await JsonSerializer.DeserializeAsync<ExpenseSourceChange>(request.Request.InputStream, LifeJson.Options, timeout.Token) == source,
+        "Switching back sends an explicit false for the selected expense without rewriting the bill.");
+    await Reply("""{"version":1,"ok":true,"id":"2123456789abcdef0123456789abcdef","differentSource":false}""");
+    await update;
+
     async Task Reply(string json)
     {
         var bytes = System.Text.Encoding.UTF8.GetBytes(json);
@@ -736,7 +755,7 @@ static async Task TestTransactionCategory()
         var reply = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         writes.Writer.TryWrite((change, reply));
         return reply.Task;
-    });
+    }, saveSource: (_, _) => Task.CompletedTask);
     session.Changed += () =>
     {
         var current = session.Current!.Spend!.Expenses![0];
@@ -751,6 +770,11 @@ static async Task TestTransactionCategory()
     Check(row.CanLinkBill,
         "A non-bill expense can be linked directly without first saving its category.");
     var receipt = JsonSerializer.Deserialize<BankReceipt>("""{"direction":"expense","missingAmount":135}""", LifeJson.Options)!;
+    var linked = transaction with { SourceEditable = true, DifferentSource = true, BillId = "rent", BillLinkable = false };
+    row.Apply(expense with { CategoryEditable = false }, categories, "Nov 24", "65.42 MNT", sourceExpense: linked);
+    Check(row.SourceExpense == linked && !row.HasPicker && !row.CanLinkBill, "A linked manual expense can still change its source.");
+    row.Apply(expense, categories, "Nov 24", "65.42 MNT", sourceExpense: linked with { Bank = receipt });
+    Check(row.SourceExpense is null, "An SMS receipt cannot be changed into a manual payment.");
     Check(receipt.MissingAmount == 135m, "Read a recorded reconciliation difference from the bank receipt.");
     row.Apply(expense, categories, "Nov 24", "65.42 MNT", receipt: new("65.42", "500", "Nov 24", "", "135 ₮"));
     Check(row.HasMissing && row.MissingLabel == "Бүртгэлгүй дүн · 135 ₮", "Display the difference below its receipt.");

@@ -236,6 +236,7 @@ private fun ExpenseRow(
                 else -> ""
             }
             Muted("${cat.label}$kind")
+            if (expense.differentSource) Muted("Өөр эх үүсвэрээс төлсөн")
             if (expense.betIncome) Muted("Тоглолтын орлого · зөвхөн тэмдэглэгээ")
             expense.bet?.let { bet ->
                 Muted("Тоглоомын · ${bet.status} · магадлал ${bet.odds}")
@@ -243,7 +244,8 @@ private fun ExpenseRow(
             }
             expense.bank?.let { Muted("Тухай үеийн үлдэгдэл: ${Money.format(it.balance, currency, true)}") }
             expense.refundAmount?.takeIf { expense.refundedAt != null }?.let { amount ->
-                Muted("${Money.format(amount, currency)} хүлээн авсан · тэнцвэрт нэмсэн")
+                val effect = if (expense.differentSource) "дансны үлдэгдэл өөрчлөгдөөгүй" else "үлдэгдэлд нэмсэн"
+                Muted("${Money.format(amount, currency)} хүлээн авсан · $effect")
             }
         }
         MoneyText("${if (income) "+" else "−"}${Money.format(expense.bank?.amount ?: expense.amount, currency, expense.bank != null)}", size = 16.sp)
