@@ -124,6 +124,9 @@ test("settings connection, secrets, unsaved preferences, and update controls", a
     assert.equal(await page.locator("#secret").inputValue(), "wrong-test");
     assert.equal(await page.locator("#connection-badge").textContent(), "Холбогдсон");
     await page.locator("#secret").fill("");
+    assert.deepEqual(await page.locator("#token-form strong").allTextContents(),
+      ["its-adiya/life-app", "Contents: Read-only"]);
+    assert.equal(await page.locator("#update-token").getAttribute("type"), "password");
     await page.locator("#update-token").fill("fixture-read-only-token");
     await page.locator("#save-token").click();
     await page.locator("#install-update").waitFor({ state: "visible" });

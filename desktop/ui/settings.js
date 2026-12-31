@@ -42,7 +42,7 @@ function render(state) {
   $("version").textContent = `v${state.version}`;
   $("update-status").textContent = state.updates.status;
   $("token-form").hidden = !!state.updates.testFeed;
-  $("save-token").textContent = state.updates.hasToken ? "Шинэчлэлийн тэмдэгтийг солих" : "Шинэчлэлийг холбох";
+  $("save-token").textContent = state.updates.hasToken ? "Токен солих" : "Шинэчлэлийг холбох";
   $("forget-token").hidden = !state.updates.hasToken;
   $("install-update").hidden = !state.updates.availableVersion;
   $("install-update").textContent = state.updates.availableVersion ? `${state.updates.availableVersion}-г суулгаж, дахин эхлүүлнэ үү` : "Шинэчлэлийг суулгаж, дахин эхлүүлнэ";
@@ -135,7 +135,7 @@ $("token-form").addEventListener("submit", (event) => {
   event.preventDefault();
   action(async () => { await invoke("save_update_token", { token: $("update-token").value }); $("update-token").value = ""; }, "Хувийн ширээний шинэчлэл холбогдсон.");
 });
-$("forget-token").addEventListener("click", () => action(async () => { await invoke("forget_update_token"); $("update-token").value = ""; }, "Шинэчлэлийн тэмдэгтийг устгасан."));
+$("forget-token").addEventListener("click", () => action(async () => { await invoke("forget_update_token"); $("update-token").value = ""; }, "Шинэчлэлтийн токеныг устгалаа."));
 $("check-updates").addEventListener("click", () => action(() => invoke("check_updates"), "Шинэчлэлийн шалгалт дууссан."));
 $("install-update").addEventListener("click", () => action(() => invoke("install_update"), "Шинэчлэлийг суулгах…"));
 $("remote-form").addEventListener("submit", (event) => {

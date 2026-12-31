@@ -1,7 +1,7 @@
 use super::{storage, windows, Shared};
 use crate::{
     alerts::Alert,
-    releases::{is_release_asset, latest_manifest, RELEASE_API},
+    releases::{canonical_release_asset, latest_manifest, RELEASE_API},
 };
 use serde::Serialize;
 use serde_json::Value;
@@ -12,6 +12,7 @@ use std::{
 use tauri::{State, WebviewWindow};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
+// Keep the original Credential Manager account across GitHub transfers.
 const TOKEN_ACCOUNT: &str = "github-updates:adiyakhuu67/life-app";
 const TEST_MANIFEST: &str = "https://localhost:8793/tauri/latest.json";
 const TEST_INSTALLER: &str = "https://localhost:8793/tauri/update.exe";
@@ -126,28 +127,26 @@ async fn check(app: &tauri::AppHandle, shared: &Shared) -> Result<(), String> {
             builder.endpoints(vec![endpoint])
                 .map_err(|_| "Шинэчлүүлэгчийг тохируулж чадаагүй.")?
                 .header("Authorization", format!("Bearer {token}"))
-                .map_err(|_| "ГитХубын хүчингүй тэмдэгт.")?
+                .map_err(|_| "GitHub токен буруу байна.")?
                 .header("Accept", "application/octet-stream")
                 .map_err(|_| "Шинэчлэлийн хүсэлтүүдийг тохируулж чадаагүй.")?
         };
         let updater = builder
             .build()
             .map_err(|_| "Бүртгэгдсэн шинэчлүүлэгчийг эхлүүлж чадаагүй.")?;
-        let pending = updater
+        let mut pending = updater
             .check()
             .await
             .map_err(|_| "Гэрээ байгуулсан шинэчлэлийн манифестийг уншиж чадаагүй. Дараа нь дахин туршаарай.")?;
-        if pending.as_ref().is_some_and(|update| {
+        if let Some(update) = &mut pending {
             if update_test() {
-                update.download_url.as_str() != TEST_INSTALLER
+                if update.download_url.as_str() != TEST_INSTALLER {
+                    return Err("Туршилтын суулгагчийн хаяг буруу байна.".into());
+                }
             } else {
-                !is_release_asset(&update.download_url)
+                update.download_url = canonical_release_asset(&update.download_url)
+                    .ok_or("Суулгагчийн хаяг Life репозиторийн release asset API-д хамаарахгүй байна.")?;
             }
-        }) {
-            return Err(
-                "Шинэчлэл татгалзсан: суулгагч нь энэ хадгаламжийн суулгац биш юм."
-                    .into(),
-            );
         }
         let announce = {
             let mut inner = shared.updates.inner.lock().unwrap();
@@ -202,7 +201,7 @@ pub async fn save_update_token(
     let token = token.trim().to_owned();
     if token.is_empty() {
         return Err(
-            "Байгууллагатай хамт GitHub токен оруулах: энэ хадгаламжид хандах боломжийг унших."
+            "its-adiya/life-app репозиторид Contents: Read-only эрхтэй GitHub токен оруулна уу."
                 .into(),
         );
     }

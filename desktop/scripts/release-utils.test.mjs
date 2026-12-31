@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
-import { nextVersion, manifest, setSourceVersion, verifyInstaller } from "./release-utils.mjs";
+import { nextVersion, manifest, setSourceVersion, verifyInstaller, verifyUpdateRepositories } from "./release-utils.mjs";
 
 test("publication verifies the binary with the exact embedded updater key", () => {
   const { privateKey, publicKey } = crypto.generateKeyPairSync("ed25519");
@@ -51,6 +51,24 @@ test("transferred releases remain downloadable by installed clients without alia
     assert.equal(asset.url, `https://api.github.com/repos/${expected}/releases/assets/456`);
     assert.equal(asset.signature, "signed-data");
   }
+});
+test("publication requires both installed discovery paths to resolve to the transferred repository", async () => {
+  const repository = "its-adiya/life-app";
+  const current = { id: 1367627290, full_name: repository };
+  const checked = [];
+  await verifyUpdateRepositories(repository, async name => {
+    checked.push(name);
+    return current;
+  });
+  assert.deepEqual(checked, [repository, "ItsKrovy/life-app", "adiyakhuu67/life-app"]);
+  for (const path of checked) {
+    for (const wrong of [{ ...current, id: 1 }, { ...current, full_name: "other/life-app" }]) {
+      await assert.rejects(verifyUpdateRepositories(repository, async name => name === path ? wrong : current),
+        /Unexpected GitHub repository/);
+    }
+  }
+  await assert.rejects(verifyUpdateRepositories(repository, async () => { throw new Error("404"); }), /404/);
+  await verifyUpdateRepositories("other/life-app", () => assert.fail("fork must not look up Life redirects"));
 });
 test("all build version sources and locks agree without changing another package", () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "life-release-"));

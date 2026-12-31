@@ -80,13 +80,29 @@ export async function listReleases(repository, token) {
   }
 }
 
+const lifeRepository = "its-adiya/life-app";
+const originalRepository = "adiyakhuu67/life-app";
+const previousRepository = "ItsKrovy/life-app";
+const lifeRepositories = [lifeRepository, previousRepository, originalRepository];
+const isLifeRepository = repository => lifeRepositories.some(name => name.toLowerCase() === repository.toLowerCase());
+
+// A renamed GitHub path can be reused. Check every installed discovery path
+// before creating or modifying a draft, including the URL in latest.json.
+export async function verifyUpdateRepositories(repository, lookup) {
+  if (!isLifeRepository(repository)) return;
+  for (const name of lifeRepositories) {
+    const info = await lookup(name);
+    if (info.id !== 1367627290 || info.full_name.toLowerCase() !== lifeRepository) {
+      throw new Error(`Unexpected GitHub repository for ${name}. Check updater redirects before publishing.`);
+    }
+  }
+}
+
 export function manifest(version, repository, installerAssetId, signature, date = new Date().toISOString()) {
   parseVersion(version);
   if (!signature.trim() || !Number.isSafeInteger(installerAssetId) || installerAssetId < 1) throw new Error("Signed installer and valid asset ID are required.");
   // Older clients require the original repository path before downloading.
-  const downloadRepository = ["itskrovy/life-app", "its-adiya/life-app"].includes(repository.toLowerCase())
-    ? "adiyakhuu67/life-app"
-    : repository;
+  const downloadRepository = isLifeRepository(repository) ? originalRepository : repository;
   return { version, notes: `Life ${version} for Windows.`, pub_date: date,
     platforms: { "windows-x86_64": { signature: signature.trim(), url: `https://api.github.com/repos/${downloadRepository}/releases/assets/${installerAssetId}` } } };
 }

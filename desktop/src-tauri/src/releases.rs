@@ -27,25 +27,30 @@ pub fn latest_manifest(releases: &[Value]) -> Option<(Version, u64)> {
         .max_by(|a, b| a.0.cmp(&b.0))
 }
 
-pub fn is_release_asset(url: &url::Url) -> bool {
-    url.scheme() == "https"
-        && url.host_str() == Some("api.github.com")
-        && url.username().is_empty()
-        && url.password().is_none()
-        && url.query().is_none()
-        && url.fragment().is_none()
-        && url.port().is_none()
-        && [
-            "/repos/its-adiya/life-app/releases/assets/",
-            "/repos/ItsKrovy/life-app/releases/assets/",
-            "/repos/adiyakhuu67/life-app/releases/assets/",
-        ]
-        .into_iter()
-        .any(|prefix| {
-            url.path()
-                .strip_prefix(prefix)
-                .is_some_and(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()))
-        })
+// Old clients require the original manifest URL. New clients only need its
+// asset ID and can download directly without depending on an owner redirect.
+pub fn canonical_release_asset(url: &url::Url) -> Option<url::Url> {
+    if url.scheme() != "https"
+        || url.host_str() != Some("api.github.com")
+        || !url.username().is_empty()
+        || url.password().is_some()
+        || url.query().is_some()
+        || url.fragment().is_some()
+        || url.port().is_some()
+    {
+        return None;
+    }
+    let id = [
+        "/repos/its-adiya/life-app/releases/assets/",
+        "/repos/ItsKrovy/life-app/releases/assets/",
+        "/repos/adiyakhuu67/life-app/releases/assets/",
+    ]
+    .into_iter()
+    .find_map(|prefix| url.path().strip_prefix(prefix))?;
+    if !id.bytes().all(|b| b.is_ascii_digit()) || id.parse::<u64>().ok()? == 0 {
+        return None;
+    }
+    url::Url::parse(&format!("{RELEASE_API}/assets/{id}")).ok()
 }
 
 #[cfg(test)]
@@ -72,21 +77,28 @@ mod tests {
         );
     }
     #[test]
+    fn old_and_new_manifests_download_from_the_current_repository() {
+        let canonical = "https://api.github.com/repos/its-adiya/life-app/releases/assets/123";
+        for owner in ["its-adiya", "ItsKrovy", "adiyakhuu67"] {
+            let url = url::Url::parse(&format!(
+                "https://api.github.com/repos/{owner}/life-app/releases/assets/123"
+            ))
+            .unwrap();
+            assert_eq!(canonical_release_asset(&url).unwrap().as_str(), canonical);
+        }
+    }
+
+    #[test]
     fn tokens_are_never_sent_to_manifest_selected_external_hosts() {
-        assert!(is_release_asset(
-            &url::Url::parse(&format!("{RELEASE_API}/assets/123")).unwrap()
-        ));
-        assert!(is_release_asset(
-            &url::Url::parse(
-                "https://api.github.com/repos/adiyakhuu67/life-app/releases/assets/123"
-            )
-            .unwrap()
-        ));
-        assert!(is_release_asset(
-            &url::Url::parse("https://api.github.com/repos/ItsKrovy/life-app/releases/assets/123")
-                .unwrap()
-        ));
         for bad in [
+            "http://api.github.com/repos/its-adiya/life-app/releases/assets/1",
+            "https://user@api.github.com/repos/its-adiya/life-app/releases/assets/1",
+            "https://api.github.com:8443/repos/its-adiya/life-app/releases/assets/1",
+            "https://api.github.com/repos/its-adiya/life-app/releases/assets/1#fragment",
+            "https://api.github.com/repos/its-adiya/life-app/releases/assets/",
+            "https://api.github.com/repos/its-adiya/life-app/releases/assets/0",
+            "https://api.github.com/repos/its-adiya/life-app/releases/assets/+1",
+            "https://api.github.com/repos/its-adiya/life-app/releases/assets/1%2F2",
             "https://api.github.com/repos/other/life-app/releases/assets/123",
             "https://api.github.com/repos/its-adiya/life-app/releases/assets/123/extra",
             "https://api.github.com/repos/its-adiya/life-app/releases/assets/123?token=abc",
@@ -95,7 +107,7 @@ mod tests {
             "https://api.github.com/repos/adiyakhuu67/life-app/releases/assets/1?token=abc",
             "https://api.github.com:443/repos/adiyakhuu67/life-app/releases/assets/../../other",
         ] {
-            assert!(!is_release_asset(&url::Url::parse(bad).unwrap()));
+            assert!(canonical_release_asset(&url::Url::parse(bad).unwrap()).is_none());
         }
     }
 }

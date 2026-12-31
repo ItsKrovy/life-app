@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { github, listReleases, manifest, parseVersion, verifyInstaller } from "./release-utils.mjs";
+import { github, listReleases, manifest, parseVersion, verifyInstaller, verifyUpdateRepositories } from "./release-utils.mjs";
 
 const directory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const plan = JSON.parse(fs.readFileSync(path.join(directory, "dist/release-plan.json"), "utf8"));
@@ -17,6 +17,7 @@ const installerBytes = fs.readFileSync(path.join(bundle, installer));
 const config = JSON.parse(fs.readFileSync(path.join(directory, "src-tauri/tauri.conf.json"), "utf8"));
 verifyInstaller(installerBytes, signature, config.plugins.updater.pubkey);
 const options = { token: process.env.GH_TOKEN };
+await verifyUpdateRepositories(plan.repository, name => github(name, "", options));
 const releases = await listReleases(plan.repository, options.token);
 let release = releases.find((release) => release.tag_name === plan.tag);
 if (release && !release.draft) throw new Error("A published release with this version already exists. It will not be overwritten.");
