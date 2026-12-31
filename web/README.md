@@ -20,6 +20,8 @@ npm run dev -- --port 3002
 
 Vite 8.4.6, React 19.3.1 болон бусад багцын хувилбарыг `package-lock.json` файлд тогтоосон. `drizzle-kit`-ийн дам хамаарал болох `@esbuild-kit/core-utils`-д `esbuild` 0.28.2 ашиглахаар `overrides` хэсэгт заасан. Тестийн скриптүүд `tsx`-ийг шууд ашиглана.
 
+ESLint болон `shadcn`-ээр дамжин суудаг `minimatch` 11.0.25, `@isaacs/nonrecursive-glob-match` 1.1.13 хувилбаруудад glob загвар боловсруулах үед [CPU](https://github.com/advisories/GHSA-p9q2-3w37-w9wr) болон [санах ойг](https://github.com/advisories/GHSA-69rp-mmxg-f33g) хэт их ашигладаг алдааг зассан. Суулгасан хувилбаруудыг `npm ls minimatch @isaacs/nonrecursive-glob-match` командаар шалгана.
+
 Бүртгэл болон өгөгдлийн сантай холбоотой тохиргоог Git-д бүртгэгддэггүй `web/.env` файлд оруулна. Тохиргооны жишээг `.env.example` файлаас үзнэ үү.
 
 Хуучин аппын локал орчны тохиргоог одоогийн тохиргоог өөрчлөхгүйгээр `.env.legacy-backup` файлд нөөцөлсөн.
