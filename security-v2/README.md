@@ -76,7 +76,7 @@ Node.js 24 орчинд `npm --prefix security-v2 ci` командаар баг�
 
 ## Холбогдох баримт бичиг
 
-- [Life v3.0.0 хувилбарын мэдээлэл](https://github.com/ItsKrovy/life-app/releases/tag/v3.0.0)
+- [Life v3.0.0 хувилбарын мэдээлэл](https://github.com/its-adiya/life-app/releases/tag/v3.0.0)
 - [Аюулгүй байдлын анхны архитектур, API-ийн түүхэн бүртгэл](../docs/security-v2.md)
 - [Одоогийн веб апп болон API-ийн заавар](../web/README.md)
 - [Staging орчин болон төхөөрөмж бүртгэх заавар](../docs/security-v2-staging.md)

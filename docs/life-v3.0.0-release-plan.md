@@ -1,6 +1,6 @@
 # Life App v3.0.0 personal release
 
-Life stays on GitHub Free with `ItsKrovy/life-app`, the existing Vercel project, GitHub Actions signing, Google Play Internal Testing, and the existing R2 and desktop update feeds. The owner approves the exact authentication cutover and release commit. The native workflows require an explicit dispatch for `3.0.0` and resume normal `master` releases once the umbrella tag is in the branch history. Security V2 development stays off Vercel auto-deploy.
+Life stays on GitHub Free with `its-adiya/life-app`, the existing Vercel project, GitHub Actions signing, Google Play Internal Testing, and the existing R2 and desktop update feeds. The owner approves the exact authentication cutover and release commit. The native workflows require an explicit dispatch for `3.0.0` and resume normal `master` releases once the umbrella tag is in the branch history. Security V2 development stays off Vercel auto-deploy.
 
 Deferred commercialization work includes an independent audit, separate development and shipping repositories, an independent publisher, a dedicated signing account, external approval infrastructure, and enterprise acceptance coverage. The existing trust model gives a compromised development machine or GitHub account access to privileged workflows. It could ship a signed malicious update, publish a compromised Web login, or alter release and rollback assets. Keep the existing signing identities and installed trust roots. [Deferred release approval design](security-v2-release-approval.md)
 
