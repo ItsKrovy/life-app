@@ -18,6 +18,8 @@ Live горимд баримтын хувилбарыг Cloudflare D1, Vercel Bl
 
 Node.js 24 ашиглана. Wrangler 4.177.0 болон `@cloudflare/vitest-plugin` 1.13.2 нь Worker-ийн локал орчин, тестийг ажиллуулна. Wrangler шинэчилсний дараа `npm run types` командаар `worker-configuration.d.ts` файлыг дахин үүсгэж, `package-lock.json` файлтай хамт хадгална. Vercel Blob 2.9.0-д зориулсан `undici` 6.29.2 тохиргоо зөвхөн уг багцын хамааралд үйлчилнэ.
 
+Miniflare нь WebSocket фрейм боловсруулахад алдаа гардаг `ws` 8.23.1 хувилбарыг шаарддаг. Иймээс `package.json` дахь `overrides` тохиргоогоор зөвхөн Miniflare-ийн `ws` хамаарлыг засвар орсон 8.23.4 хувилбарт шилжүүлсэн. Miniflare-ийг шинэчлэхдээ `npm ls ws` болон `npm audit --include=dev` командаар суулгасан хувилбар, аюулгүй байдлын эрсдэлийг шалгана.
+
 ```bash
 npm ci
 npm run types
