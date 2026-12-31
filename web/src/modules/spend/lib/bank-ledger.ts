@@ -94,7 +94,7 @@ export function recordDailyBankBalance(data: AppData, date: string, instant: Dat
   return { ...data, dailyBalances }
 }
 
-export type BankHistory = Pick<AppData, 'bankTransactions' | 'dailyBalances' | 'bankSwitch'>
+export type BankHistory = Pick<AppData, 'bankTransactions' | 'dailyBalances' | 'bankSwitch' | 'bankRefundLinks'>
 
 /** Both lists are sorted newest first. A missing or stale daily cache must not hide a newer receipt. */
 export function bankBalanceOn(data: BankHistory, date: string): DailyBankBalance | null {

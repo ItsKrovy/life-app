@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -39,9 +40,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import life.android.data.BankTransaction
 import life.android.data.Expense
 import life.android.data.MobileSnapshot
 import life.android.data.Money
+import life.android.data.SpendSnapshot
 import life.android.data.findCategory
 import life.android.data.formatDay
 import life.android.ui.components.Chip
@@ -49,6 +52,17 @@ import life.android.ui.components.Eyebrow
 import life.android.ui.components.MoneyText
 import life.android.ui.components.Muted
 import life.android.ui.theme.lifeColors
+
+internal fun SpendSnapshot.activityTransactions(receiptsOnly: Boolean): List<Expense> =
+    if (receiptsOnly) transactions.filter { it.bank != null } else transactions.ifEmpty { expenses }
+
+internal fun Expense.refundDescription(receipts: Map<String, BankTransaction>): String? {
+    val receipt = bank ?: return null
+    val partner = refundPartnerId?.let(receipts::get) ?: return null
+    if (receipt.direction == partner.direction) return null
+    val label = if (receipt.direction == "income") "Анхны төлбөр" else "Буцаалт"
+    return listOf(label, partner.date.replace('-', '.'), partner.note.trim()).filter { it.isNotBlank() }.joinToString(" · ")
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -75,11 +89,12 @@ fun ActivityScreen(
     }
 
     var pane by rememberSaveable { mutableStateOf("expenses") }
-    val transactions = when (pane) {
-        "logs", "salary" -> emptyList()
-        "receipts" -> spend.transactions.filter { it.bank != null }
-        else -> spend.transactions.ifEmpty { spend.expenses }
-            .filter { !it.bankOnly || it.bank?.direction == "income" || (it.bank?.missingAmount ?: 0.0) > 0 }
+    val transactions = remember(spend.transactions, spend.expenses, pane) {
+        if (pane == "logs" || pane == "salary") emptyList() else spend.activityTransactions(pane == "receipts")
+    }
+    // Look up the other receipt before filtering, even if the expense has a different id.
+    val receipts = remember(transactions) {
+        transactions.mapNotNull { it.bank }.associateBy { it.id }
     }
     val grouped = transactions
         .sortedWith(compareByDescending<Expense> { it.date }.thenByDescending { it.createdAt })
@@ -88,6 +103,8 @@ fun ActivityScreen(
                 else e.bank?.direction != "income" && e.category == category) &&
                 (query.isBlank() ||
                     e.note.contains(query, true) ||
+                    e.refundDescription(receipts)?.contains(query, true) == true ||
+                    (e.refundPartnerId != null && "Буцаалт".contains(query, true)) ||
                     (e.bank?.direction == "income" && "income".contains(query, true)) ||
                     catalog.findCategory(e.category).label.contains(query, true))
         }
@@ -173,6 +190,7 @@ fun ActivityScreen(
                 itemsIndexed(rows, key = { index, expense -> "${expense.id}#$index" }) { _, expense ->
                     ExpenseRow(
                         expense = expense,
+                        refundDescription = expense.refundDescription(receipts),
                         currency = snapshot.currency,
                         catalog = catalog,
                         highlighted = expense.id in highlightedIds,
@@ -196,6 +214,7 @@ fun ActivityScreen(
 @Composable
 private fun ExpenseRow(
     expense: Expense,
+    refundDescription: String?,
     currency: String,
     catalog: List<life.android.data.CategoryInfo>,
     highlighted: Boolean,
@@ -204,7 +223,7 @@ private fun ExpenseRow(
     val income = expense.bank?.direction == "income"
     val cat = catalog.findCategory(expense.category).let {
         when {
-            income -> it.copy(label = "Орлого", emoji = "↙")
+            income -> it.copy(label = if (expense.refundPartnerId != null) "Буцаалт" else "Орлого", emoji = "↙")
             expense.bankOnly && !expense.bankCategorized -> it.copy(label = "Банкны төлбөр")
             else -> it
         }
@@ -228,14 +247,17 @@ private fun ExpenseRow(
                 color = colors.text,
                 fontWeight = FontWeight.Medium,
             )
-            val kind = if (expense.refundedAt != null) " · буцаасан · зарцуулаагүй" else when (expense.kind) {
-                "recovery" -> " · Заавал авах · зарцуулалтыг нөхөх"
-                "savings" -> " · хадгаламжийн шилжүүлэлт · зарцуулахгүй"
-                "self_tax" -> " · өөртөө татвар · зарцуулахгүй байх"
-                "loan" -> " · зээлийн төлбөр · зарцуулахгүй"
+            val kind = when {
+                !income && expense.refundPartnerId != null -> " · Буцаасан"
+                expense.refundedAt != null -> " · буцаасан · зарцуулаагүй"
+                expense.kind == "recovery" -> " · Заавал авах · зарцуулалтыг нөхөх"
+                expense.kind == "savings" -> " · хадгаламжийн шилжүүлэлт · зарцуулахгүй"
+                expense.kind == "self_tax" -> " · өөртөө татвар · зарцуулахгүй байх"
+                expense.kind == "loan" -> " · зээлийн төлбөр · зарцуулахгүй"
                 else -> ""
             }
             Muted("${cat.label}$kind")
+            refundDescription?.let { Muted(it) }
             if (expense.differentSource) Muted("Өөр эх үүсвэрээс төлсөн")
             if (expense.betIncome) Muted("Тоглолтын орлого · зөвхөн тэмдэглэгээ")
             expense.bet?.let { bet ->

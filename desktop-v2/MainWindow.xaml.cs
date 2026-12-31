@@ -105,6 +105,11 @@ public partial class MainWindow : Window
             menu.Items.Add(item);
         }
         Add("Дэлгэрэнгүй", () => ShowEditor(new TransactionDetailsWindow(row)));
+        if (row.CanManageRefund)
+            Add(row.HasRefund ? "Буцаалтын холбоосыг салгах…" : "Буцаалттай холбох…", () =>
+            {
+                if (row.CanManageRefund) ShowEditor(new BankRefundWindow(viewModel, row));
+            });
         if (row.CanPick)
             Add("Ангилал өөрчлөх…", () =>
             {

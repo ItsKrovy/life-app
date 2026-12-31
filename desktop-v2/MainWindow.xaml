@@ -160,6 +160,8 @@
                         <TextBlock Text="{Binding Context}" Opacity="0.76" Margin="0,4,0,0" TextWrapping="Wrap"/>
                         <TextBlock Text="{Binding LinkedBill}" Opacity="0.76" Margin="0,4,0,0" TextWrapping="Wrap"
                                    Visibility="{Binding HasLinkedBill, Converter={StaticResource VisibleWhenTrue}}"/>
+                        <TextBlock Text="{Binding RefundDetail}" Margin="0,4,0,0" TextWrapping="Wrap"
+                                   Visibility="{Binding HasRefund, Converter={StaticResource VisibleWhenTrue}}"/>
                     </StackPanel>
                     <StackPanel Grid.Column="2" VerticalAlignment="Center">
                         <TextBlock Text="{Binding CategoryLabel}" TextWrapping="Wrap"/>

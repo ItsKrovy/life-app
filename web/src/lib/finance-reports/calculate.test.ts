@@ -100,6 +100,59 @@ test("refund cash and transfers retain separate dates and meanings", () => {
   assert.equal(f.totals.loanPayments, 2000); assert.equal(f.totals.betting, 3000);
   assert.ok(f.warnings.some(w => w.includes("older refunds")));
 });
+test("linked refunds use the credit's date and cents without changing purchases or gross bank flows", () => {
+  const s = fixtureSources();
+  const linkedAt = "2026-11-08T05:00:00Z";
+  const receipt = (id: string, direction: "expense" | "income", date: string, amount: number) => ({
+    id, direction, date, amount, balance: 1000, note: "", occurredAt: `${date}T01:00:00Z`, recordedAt: `${date}T01:00:00Z`,
+  });
+  s.spend.bankTransactions = [
+    receipt("purchase", "expense", "2026-10-31", 125.41),
+    receipt("refund", "income", "2026-11-03", 125.41),
+    receipt("hold", "expense", "2026-11-04", 45.72),
+    receipt("reversal", "income", "2026-11-04", 45.72),
+    receipt("other", "income", "2026-11-05", 100),
+  ];
+  s.spend.expenses = [
+    expense("old", "2026-10-31", 125, { smsKey: "purchase", refundedAt: linkedAt }),
+    expense("manual", "2026-11-05", 9, { refundedAt: linkedAt, refundReceivedOn: "2026-11-08", refundAmount: 8.55 }),
+  ];
+  s.spend.bankRefundLinks = [
+    { id: "purchase", creditId: "refund", linkedAt },
+    { id: "hold", creditId: "reversal", linkedAt },
+  ];
+  const f = calculateReport(s, weekly, now);
+  assert.equal(f.totals.refunds, 17968);
+  assert.equal(f.totals.bankInflows, 27113);
+  assert.equal(f.totals.bankOutflows, 4572);
+  assert.equal(f.totals.bankOnlyOutflows, 4572);
+  assert.equal(f.totals.spending, 900);
+  assert.equal(f.comparisons.previous.totals?.spending, 12500);
+  assert.equal(f.comparisons.previous.totals?.refunds, 0);
+  assert.ok(!f.warnings.some(w => w.includes("older refunds")));
+  const report = renderReport(f, null);
+  assert.ok(report.text.includes("Буцаан авсан мөнгө | 179.68 MNT"));
+  assert.ok(report.html.includes("₮179.68"));
+});
+test("a report only recognizes links and bank receipts available at the cutoff", () => {
+  const s = fixtureSources(), cutoff = new Date("2026-11-07T07:00:00Z");
+  const before = "2026-11-07T06:00:00Z", after = "2026-11-07T08:00:00Z";
+  const period = reportPeriod("manual", cutoff, "Asia/Ulaanbaatar");
+  const receipt = { date: "2026-11-07", amount: 30.25, balance: 300, note: "", occurredAt: before, recordedAt: before };
+  s.spend.bankTransactions = [
+    { ...receipt, id: "debit", direction: "expense" },
+    { ...receipt, id: "credit", direction: "income" },
+  ];
+  const link = { id: "debit", creditId: "credit", linkedAt: before };
+  s.spend.bankRefundLinks = [{ ...link, linkedAt: after }];
+  assert.equal(calculateReport(s, period, cutoff).totals.refunds, 0);
+  s.spend.bankRefundLinks = [link, link];
+  const current = calculateReport(s, period, cutoff);
+  assert.equal(current.today?.refunds, 3025);
+  assert.equal(current.completed.refunds, 0);
+  s.spend.bankTransactions[1]!.recordedAt = after;
+  assert.equal(calculateReport(s, period, cutoff).totals.refunds, 0);
+});
 test("reports count linked and manual repayments once and use outstanding loan principal", () => {
   const s = fixtureSources();
   s.spend.expenses = [expense("payment", "2026-11-04", 20.25, { kind: "loan" }),

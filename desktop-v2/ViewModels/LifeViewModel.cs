@@ -786,6 +786,7 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
             var categories = (spend.Categories ?? []).Where(category => category is not null).ToArray();
             var billNames = (BillEditor?.Items ?? []).Concat(BillEditor?.HourlyItems ?? [])
                 .OfType<EditableBill>().ToLookup(bill => bill.Id);
+            var receipts = (spend.Transactions ?? []).Where(t => t?.Bank?.Id is not null).ToLookup(t => t.Bank!.Id!);
             foreach (var transaction in spend.Transactions ?? [])
             {
                 if (transaction is null) continue;
@@ -795,7 +796,8 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
                 var expense = new Expense(transaction.Id, transaction.Amount, transaction.Note, transaction.Category, transaction.CreatedAt, canEdit);
                 var row = previous[(expense.Id, bankOnly)].FirstOrDefault() ??
                     new TransactionRow(expense, active, (change, token) => api.SaveExpenseCategoryAsync(saved, change, token), bankOnly,
-                        (change, token) => api.SaveExpenseSourceAsync(saved, change, token));
+                        (change, token) => api.SaveExpenseSourceAsync(saved, change, token),
+                        (change, token) => api.SaveBankRefundAsync(saved, change, token));
                 var bankDetail = transaction.Bank is null
                     ? transaction.DifferentSource ? "Өөр эх үүсвэрээс төлсөн" : "Гараар бүртгэсэн"
                     : isCredit ? "Банкны орлого" : "Банкны зарлага";
@@ -812,9 +814,12 @@ internal sealed partial class LifeViewModel : INotifyPropertyChanged, IDisposabl
                 var receipt = transaction.Bank is { } bank ? new ReceiptDetail(Money(bank.Amount), Money(bank.Balance),
                     bank.OccurredAt is { } time ? TimeZoneDate(time) : date, bank.Note ?? "",
                     bank.MissingAmount is > 0 ? Money(bank.MissingAmount) : null) : null;
-                row.Apply(expense, categories, date, $"{direction}{Money(Math.Abs(transaction.Amount))}", bankDetail,
+                var refund = transaction.RefundPartnerId is { } pairId && receipts[pairId].FirstOrDefault()?.Bank is { } partner
+                    ? $"{(isCredit ? "Анхны төлбөр" : "Буцаалт")} · {partner.Note} · {(partner.OccurredAt is { } posted ? TimeZoneDate(posted) : partner.Date)}"
+                    : transaction.RefundedAt is not null ? "Буцаасан" : "";
+                row.Apply(expense, categories, date, $"{direction}{Money(Math.Abs(transaction.Bank?.Amount ?? transaction.Amount))}", bankDetail,
                     linkable ? transaction : null, linkedBill, receipt,
-                    transaction.LoanLinkable || transaction.SavingsLinkable ? transaction : null, transaction);
+                    transaction.LoanLinkable || transaction.SavingsLinkable ? transaction : null, transaction, refund);
                 next.Add(row);
             }
             var visible = next.ToHashSet();

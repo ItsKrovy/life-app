@@ -30,7 +30,8 @@ export function validExpenseAmount(amount: number) {
 export function unpackSpendWrite(payload: unknown) {
   const current = spendDataFromDocument(payload);
   const stored = payload as { data?: Record<string, unknown>; [key: string]: unknown } | null;
-  const { expenseCreateHash: _create, expenseSourceHash: _source, ...envelope } = stored?.data === undefined ? {} : stored;
+  const { expenseCreateHash: _create, expenseSourceHash: _source, bankRefundHash: _refund,
+    ...envelope } = stored?.data === undefined ? {} : stored;
   const storedData = stored?.data ?? stored;
   if (!storedData) return { current, envelope, raw: { ...current } };
   const { quickCommand: _receipt, lifeTrackingState: _state, lifeInboxReminder: _reminder, ...raw } = storedData;

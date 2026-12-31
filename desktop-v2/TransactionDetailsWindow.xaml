@@ -15,6 +15,7 @@
                 <TextBlock Text="{Binding Amount}" FontSize="24" FontWeight="SemiBold"/>
                 <TextBlock Text="{Binding CategoryLabel}" TextWrapping="Wrap" Margin="0,4,0,0"/>
                 <TextBlock Text="{Binding LinkedBill}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                <TextBlock Text="{Binding RefundDetail}" TextWrapping="Wrap"/>
                 <StackPanel x:Name="SourceFields" Visibility="Collapsed" Margin="0,18,0,0">
                     <CheckBox x:Name="DifferentSource" Content="Өөр эх үүсвэрээс төлсөн" ToolTip="Charged from different source"
                               Click="SourceChanged"/>

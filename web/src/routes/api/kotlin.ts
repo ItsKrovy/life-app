@@ -1,5 +1,7 @@
 import { refreshFromPhone } from "@/modules/spend/lib/refresh-balance.server";
 import { handleBankSwitch } from "@/modules/spend/lib/bank-switch.server";
+import { bankRefundOptions } from "@/modules/spend/lib/bank-refund";
+import { handleBankRefund } from "@/modules/spend/lib/bank-refund.server";
 import { handleDesktopMobile } from "@/modules/desktop/lib/service.server";
 import { createFileRoute } from "@tanstack/react-router";
 import { coordinatorEnabled, documentsConfigured } from "@/lib/coordinator-client";
@@ -112,6 +114,7 @@ async function snapshotResponse(request: Request) {
     const sourceEditable = new Set(coordinatedEditing ? spend.expenses.filter(canEditExpenseSource).map(row => row.id) : []);
     const allocationRows = new Map(lifetimeExpenses(spend).map(row => [row.id, row]));
     const usedReceipts = usedSavingsReceipts(spend);
+    const refunds = bankRefundOptions(spend);
     return json({
       ...snapshot,
       capabilities: { expenseCreate: coordinatedEditing ? 1 : 0, expenseSource: coordinatedEditing ? 1 : 0, financeAllocation: 1, loanSettlement: 1 },
@@ -124,8 +127,13 @@ async function snapshotResponse(request: Request) {
         })),
         transactions: snapshot.spend.transactions.map(row => {
           const expense = !row.bankOnly && row.bank?.direction !== "income" ? allocationRows.get(row.id) : undefined;
+          const refund = row.bank && refunds.get(row.bank.id);
           return {
             ...row, categoryEditable: coordinatedEditing && canEditTransactionCategory(row),
+            refundLinkable: coordinatedEditing && refund?.eligible ? true : undefined,
+            refundPartnerId: refund?.partner?.id,
+            refundLinkedAt: refund?.linkedAt,
+            refundUnlinkable: coordinatedEditing && refund?.partner ? true : undefined,
             sourceEditable: !row.bank && sourceEditable.has(row.id) ? true : undefined,
             billLinkable: !!expense && linkable.has(row.id) ? true : undefined,
             loanLinkable: !!expense && canAllocateExpense(expense, "loan", usedReceipts) ? true : undefined,
@@ -192,6 +200,8 @@ export const Route = createFileRoute("/api/kotlin")({
         }
         if (new URL(request.url).searchParams.get("module") === "bank-switch")
           return handleBankSwitch(request);
+        if (new URL(request.url).searchParams.get("module") === "bank-refund")
+          return handleBankRefund(request);
         if (new URL(request.url).searchParams.get("module") === "expense-create")
           return handleExpenseWrite(request, "create");
         if (new URL(request.url).searchParams.get("module") === "expense-source")

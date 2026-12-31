@@ -144,6 +144,7 @@ data class Expense(
     val bankCategorized: Boolean = false,
     val betIncome: Boolean = false,
     val differentSource: Boolean = false,
+    val refundPartnerId: String? = null,
 )
 
 @Serializable

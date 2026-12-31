@@ -189,6 +189,7 @@ function eligibleIncome(data: AppData, expense: Expense): BankTransaction[] {
   const receipts = data.bankTransactions ?? []
   const debit = receipts.find((row) => row.id === expense.smsKey && row.direction === 'expense')
   const linked = new Set(lifetimeExpenses(data).flatMap((row) => row.bet?.workflow?.withdrawalTransactionId ?? []))
+  for (const link of data.bankRefundLinks ?? []) linked.add(link.creditId)
   return receipts.filter((row) => row.direction === 'income' && positiveMoney(row.amount) &&
     row.date >= expense.date && (!debit || Date.parse(row.occurredAt) >= Date.parse(debit.occurredAt)) && !linked.has(row.id))
 }

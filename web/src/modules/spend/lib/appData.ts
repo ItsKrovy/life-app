@@ -27,6 +27,7 @@ import { coalesceSelfTaxTransfers } from './self-tax-transfer'
 import { normalizeBankTransactions, normalizeDailyBalances } from './bank-ledger'
 import { normalizeExpenseBet } from './bets'
 import { normalizePauseSavings } from './pause-savings'
+import { normalizeBankRefundLinks } from './bank-refund'
 
 /** Normalize unknown JSON into a valid AppData document. */
 export function normalizeAppData(raw: unknown): AppData {
@@ -93,7 +94,7 @@ export function normalizeAppData(raw: unknown): AppData {
   const legacyDeduction = legacyPayments.reduce((sum, e) => sum + Math.round(e.amount), 0)
   for (const payment of legacyPayments) payment.revenueEntryId = entry!.id
 
-  return {
+  const normalized: AppData = {
     version: 1,
     missingAmounts:
       typeof data.missingAmounts === 'number' &&
@@ -176,6 +177,8 @@ export function normalizeAppData(raw: unknown): AppData {
     updatedAt:
       typeof data.updatedAt === 'string' ? data.updatedAt : new Date().toISOString(),
   }
+  normalized.bankRefundLinks = normalizeBankRefundLinks(normalized, data.bankRefundLinks)
+  return normalized
 }
 
 function normalizeSmsSender(raw: unknown): string | undefined {

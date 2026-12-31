@@ -533,6 +533,27 @@ export function diffActionLogs(
     }));
   }
   const expenseSmsKeys = new Set(next.expenses.map(row => row.smsKey));
+  const priorLinks = new Map(prev.bankRefundLinks?.map(link => [link.id, link]));
+  const currentLinks = new Map(next.bankRefundLinks?.map(link => [link.id, link]));
+  // Live purchases already generate a spending delta below. Receipt-only pairs
+  // and closed cycles still need an audit entry, with no live cash adjustment.
+  for (const id of new Set([...priorLinks.keys(), ...currentLinks.keys()])) {
+    const prior = priorLinks.get(id);
+    const current = currentLinks.get(id);
+    if (prior?.linkedAt === current?.linkedAt || expenseSmsKeys.has(id)) continue;
+    const link = current ?? prior!;
+    const receipt = next.bankTransactions?.find(row => row.id === id);
+    if (!receipt) continue;
+    const archive = next.archives.find(item => item.expenses.some(row => row.smsKey === id));
+    logs.push(entry({
+      id: `bank-refund:${id}:${current ? 'on' : 'off'}:${link.linkedAt}`,
+      at, source, cycleId: archive ? latestRevenue(archive.revenue)?.id ?? archive.id : nextCycleId,
+      type: current ? 'expense_refunded' : 'expense_refund_undone',
+      title: current ? 'Банкны буцаалтыг холбосон' : 'Буцаалтын холбоосыг салгасан',
+      detail: receipt.note, amounts: { amount: receipt.amount },
+      meta: { smsKey: id, creditId: link.creditId, date: receipt.date },
+    }));
+  }
   for (const transaction of next.bankTransactions ?? []) {
     if (previousBankIds.has(transaction.id)) continue;
     // Regular debit receipts already have the expense action below.
@@ -573,6 +594,7 @@ export function diffActionLogs(
     const refundCredit = usesDifferentSource(expense) ? 0 : refundDelta;
     const sourceChanged = usesDifferentSource(before) !== usesDifferentSource(expense);
     const refunded = isRefundedExpense(expense);
+    const bankRefund = expense.smsKey && (currentLinks.get(expense.smsKey) ?? priorLinks.get(expense.smsKey));
     logs.push(
       entry({
         id: refundChanged
@@ -585,7 +607,9 @@ export function diffActionLogs(
         source,
         cycleId: nextCycleId,
         title:
-          refundChanged
+          refundChanged && bankRefund
+            ? refunded ? "Банкны буцаалтыг холбосон" : "Буцаалтын холбоосыг салгасан"
+            : refundChanged
             ? refunded ? "Зардлыг буцаасан" : "Зардлын буцалтгүй төлбөр"
             : refundAmountChanged ? "Буцаан төлбөрийн хэмжээ шинэчилсэн"
             : sourceChanged ? usesDifferentSource(expense) ? "Өөр эх үүсвэрээс төлсөн" : "Данснаас төлсөн"
@@ -601,6 +625,7 @@ export function diffActionLogs(
           expenseId: expense.id,
           category: expense.category,
           date: expense.date,
+          ...(bankRefund ? { creditId: bankRefund.creditId } : {}),
           ...(refundAmountChanged ? { refundAmount: expense.refundAmount ?? 0, previousRefundAmount: before.refundAmount ?? 0, balanceChange: refundCredit } : {}),
         },
       }),

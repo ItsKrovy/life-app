@@ -54,6 +54,7 @@ export function matchingPauseReceipts(data: AppData, hold: PauseSavingsHold, tod
   const heldDate = calendarDateInTimeZone(undefined, new Date(hold.createdAt));
   const used = new Set(data.pauseSavings?.flatMap((row) =>
     (row.status === "recording" || row.status === "done") && row.receiptId ? [row.receiptId] : []) ?? []);
+  for (const link of data.bankRefundLinks ?? []) used.add(link.id);
   const expensesBySms = new Map(lifetimeExpenses(data).filter((row) => row.smsKey).map((row) => [row.smsKey, row]));
   return (data.bankTransactions ?? []).filter((row) => {
     if (row.direction !== "expense" || row.amount !== hold.amount || row.date < heldDate || row.date > today

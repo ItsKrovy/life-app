@@ -9,7 +9,8 @@ internal sealed record ReceiptDetail(string Amount, string Balance, string Date,
 
 internal sealed class TransactionRow
     (Expense expense, SyncSession session, Func<ExpenseCategoryChange, CancellationToken, Task> save, bool bankOnly = false,
-        Func<ExpenseSourceChange, CancellationToken, Task>? saveSource = null)
+        Func<ExpenseSourceChange, CancellationToken, Task>? saveSource = null,
+        Func<BankRefundChange, CancellationToken, Task>? saveRefund = null)
     : INotifyPropertyChanged
 {
     private readonly CancellationToken cancellation = session.Cancellation;
@@ -34,6 +35,11 @@ internal sealed class TransactionRow
     public Transaction? LinkableExpense { get; private set; }
     public Transaction? AllocatableExpense { get; private set; }
     public Transaction? SourceExpense { get; private set; }
+    public Transaction? BankTransaction { get; private set; }
+    public bool CanManageRefund => !HasPending && saveRefund is not null &&
+        BankTransaction is { RefundLinkable: true } or { RefundUnlinkable: true };
+    public string RefundDetail { get; private set; } = "";
+    public bool HasRefund => RefundDetail.Length != 0;
     public bool ShowAllocation => !HasPending && AllocatableExpense is not null;
     public string LinkedBill { get; private set; } = "";
     public bool IsCredit => bankDetail == "Банкны орлого";
@@ -52,11 +58,16 @@ internal sealed class TransactionRow
         Title.Contains(text, StringComparison.CurrentCultureIgnoreCase)
         || CategoryLabel.Contains(text, StringComparison.CurrentCultureIgnoreCase)
         || Context.Contains(text, StringComparison.CurrentCultureIgnoreCase)
+        || RefundDetail.Contains(text, StringComparison.CurrentCultureIgnoreCase)
         || Amount.Contains(text, StringComparison.CurrentCultureIgnoreCase);
 
-    public string Title => Description.Length > 0 ? Description : IsCredit ? "Банкны орлого" : CategoryLabel;
-    public string Context => bankDetail.Length > 0 ? $"{Date}  ·  {bankDetail}" : Date;
-    public string CategoryLabel => IsCredit ? "Орлого" : Label(SelectedCategory);
+    public string Title => Description.Length > 0 ? Description : IsCredit && !HasRefund ? "Банкны орлого" : CategoryLabel;
+    public string Context => bankDetail.Length == 0 ? Date : $"{Date}  ·  {SourceLabel}";
+    private string SourceLabel => IsCredit && HasRefund ? "Банкны буцаалт"
+        : BankOnly && IsBank && !IsCredit ? "Банкны зарлага · Нийт зарлагад ороогүй" : bankDetail;
+    public string CategoryLabel => IsCredit ? HasRefund ? "Буцаалт" : "Орлого"
+        : BankOnly && BankTransaction is { BankCategorized: false } && SelectedCategory == "other"
+            ? "Банкны төлбөр" : Label(SelectedCategory);
     public Category[] Options => options;
     public bool HasPicker => current.CategoryEditable && confirmedCategory is not null && options.Length > 0;
     public bool CanPick => HasPicker && pending is null && (status.Length == 0 || session.ReadsApplied >= refreshAfter);
@@ -78,12 +89,19 @@ internal sealed class TransactionRow
 
     public void Apply(Expense data, Category[] currentCategories, string date, string amount, string bankDetail = "",
         Transaction? linkableExpense = null, string linkedBill = "", ReceiptDetail? receipt = null,
-        Transaction? allocatableExpense = null, Transaction? sourceExpense = null)
+        Transaction? allocatableExpense = null, Transaction? sourceExpense = null, string refundDetail = "")
     {
         current = data;
         categories = currentCategories;
         LinkableExpense = linkableExpense;
         AllocatableExpense = allocatableExpense;
+        BankTransaction = sourceExpense?.Bank is null ? null : sourceExpense;
+        if (RefundDetail != refundDetail)
+        {
+            RefundDetail = refundDetail;
+            Changed(nameof(RefundDetail));
+            Changed(nameof(HasRefund));
+        }
         SourceExpense = sourceExpense is { SourceEditable: true, Bank: null, BankOnly: false, Date: not null }
             && !BankOnly && saveSource is not null ? sourceExpense : null;
         if (Receipt != receipt)
@@ -124,6 +142,15 @@ internal sealed class TransactionRow
         if (current.CategoryEditable && SelectedCategory is { } selected && !options.Any(option => option.Id == selected))
             options = [new(selected, Label(selected)), ..options];
         UpdateCategoryDisplay();
+    }
+
+    public async Task SaveRefundAsync(BankRefundChange change)
+    {
+        cancellation.ThrowIfCancellationRequested();
+        if (saveRefund is null || BankTransaction?.Bank?.Id is not { } id || (id != change.DebitId && id != change.CreditId))
+            throw new LifeApiException("Гүйлгээний мэдээллээ шинэчилнэ үү.", rejected: true);
+        try { await saveRefund(change, cancellation); }
+        finally { if (!cancellation.IsCancellationRequested) session.Refresh(); }
     }
 
     public async Task SaveSourceAsync(ExpenseSourceChange change)

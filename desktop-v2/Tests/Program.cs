@@ -43,6 +43,7 @@ Check(WorkspaceRoute.All.All(route => route.Group != "Хувийн") &&
     "The two game shortcuts remain available under Tools.");
 await TestGoldHeads();
 await TestAuthenticatedHttp();
+TestBankRefund();
 using (var context = new TestContext())
     context.Run(async () =>
     {
@@ -50,6 +51,7 @@ using (var context = new TestContext())
         await TestElectricityReminder();
         await TestWorkspaceCache();
         await TestTransactionCategory();
+        await TestBankRefundRows();
         await TestHeaterEditor();
         await TestRemoteShutdown();
     });
@@ -607,6 +609,23 @@ static async Task TestAuthenticatedHttp()
     await Reply("""{"version":1,"ok":true,"id":"2123456789abcdef0123456789abcdef","differentSource":false}""");
     await update;
 
+    var refund = new BankRefundChange(Guid.NewGuid().ToString("N"), "debit", "credit", true);
+    var link = api.SaveBankRefundAsync(connection, refund, timeout.Token);
+    request = await server.GetContextAsync().WaitAsync(timeout.Token);
+    Check(request.Request.Url?.Query == "?module=bank-refund" && request.Request.Headers["x-mobile-secret"] == "test"
+        && await JsonSerializer.DeserializeAsync<BankRefundChange>(request.Request.InputStream, LifeJson.Options, timeout.Token) == refund,
+        "Link bank receipt IDs through the authenticated endpoint.");
+    await Reply(JsonSerializer.Serialize(new { version = 1, ok = true, id = refund.OperationId }));
+    await link;
+    var unlink = refund with { OperationId = Guid.NewGuid().ToString("N"), Linked = false, ExpectedLinkedAt = "2026-12-02T10:00:00.000Z" };
+    var wrongAck = api.SaveBankRefundAsync(connection, unlink, timeout.Token);
+    request = await server.GetContextAsync().WaitAsync(timeout.Token);
+    Check(await JsonSerializer.DeserializeAsync<BankRefundChange>(request.Request.InputStream, LifeJson.Options, timeout.Token) == unlink,
+        "An unlink must name the original link revision.");
+    await Reply(JsonSerializer.Serialize(new { version = 1, ok = true, id = refund.OperationId }));
+    try { await wrongAck; throw new InvalidOperationException("The wrong receipt must not confirm an unlink."); }
+    catch (LifeApiException) { }
+
     async Task Reply(string json)
     {
         var bytes = System.Text.Encoding.UTF8.GetBytes(json);
@@ -615,6 +634,68 @@ static async Task TestAuthenticatedHttp()
         await request.Response.OutputStream.WriteAsync(bytes, timeout.Token);
         request.Response.Close();
     }
+}
+
+static void TestBankRefund()
+{
+    var rows = JsonSerializer.Deserialize<Transaction[]>("""
+        [{"id":"purchase","amount":60,"bank":{"id":"debit","direction":"expense","date":"2026-12-01","amount":60.42},"refundLinkable":true},
+         {"id":"credit","amount":60.42,"bankOnly":true,"bank":{"id":"credit","direction":"income","date":"2026-12-02","amount":60.42},"refundLinkable":true}]
+        """, LifeJson.Options)!;
+    var debit = rows[0];
+    var credit = rows[1];
+    var change = BankRefundChange.Create(credit, debit);
+    Check(change.Linked && change.DebitId == "debit" && change.CreditId == "credit" && change.ExpectedLinkedAt is null
+        && !JsonSerializer.Serialize(change, LifeJson.Options).Contains("expectedLinkedAt") &&
+        BankRefundChange.CanChoose(debit with { Id = "debit", BankOnly = true }, credit),
+        "Pair either way using exact bank amounts and IDs, even if the debit has no expense.");
+    Check(!BankRefundChange.CanChoose(debit, credit with { RefundLinkable = false }) &&
+        !BankRefundChange.CanChoose(debit, credit with { Bank = credit.Bank! with { Amount = 60.43m } }) &&
+        !BankRefundChange.CanChoose(debit, credit with { Bank = credit.Bank! with { Date = "2026-11-30" } }) &&
+        !BankRefundChange.CanChoose(debit, credit with { Bank = credit.Bank! with { Direction = "expense" } }),
+        "Exclude claimed receipts, older credits, wrong directions and one-cent differences.");
+    const string revision = "2026-12-02T10:00:00.000Z";
+    var linked = debit with { RefundLinkable = false, RefundUnlinkable = true, RefundPartnerId = "credit", RefundLinkedAt = revision };
+    var linkedCredit = credit with { RefundLinkable = false, RefundUnlinkable = true, RefundPartnerId = "debit", RefundLinkedAt = revision };
+    var undo = BankRefundChange.Create(linked, linkedCredit);
+    Check(!undo.Linked && undo.ExpectedLinkedAt == revision && !BankRefundChange.CanChoose(linked, credit),
+        "Require a reciprocal link and preserve its revision verbatim for undo.");
+}
+
+static async Task TestBankRefundRows()
+{
+    var api = new FixtureApi();
+    using var session = new SyncSession(LifeConnection.Create("https://example.invalid", "fixture"), api,
+        new FixtureRealtime(), null, _ => { });
+    var now = DateTimeOffset.UtcNow;
+    var debit = new Transaction("debit", "Test purchase", "other", "2026-12-01", 20.25m,
+        new("expense", 20.25m, Id: "debit", Date: "2026-12-01"), BankOnly: true, RefundLinkable: true);
+    var credit = debit with { Id = "credit", Note = "Test reversal", Bank = debit.Bank! with { Id = "credit", Direction = "income" } };
+    Snapshot SnapshotWith(params Transaction[] transactions) => new(true, 1, now, null, "MNT",
+        new(0, 0, 0, [], null, transactions, null), null, null, null, null);
+    session.Start(SnapshotWith(credit, debit));
+    var expense = new Expense(credit.Id, credit.Amount, credit.Note, "other", now);
+    BankRefundChange? sent = null;
+    var row = new TransactionRow(expense, session, (_, _) => Task.CompletedTask, bankOnly: true,
+        saveRefund: (command, _) => { sent = command; return Task.CompletedTask; });
+    void Apply(Transaction data, string partner = "") =>
+        row.Apply(expense, [], "2026.12.01", "+20.25 ₮", "Банкны орлого", sourceExpense: data, refundDetail: partner);
+    Apply(credit with { RefundLinkable = false });
+    Check(!row.CanManageRefund && !row.HasRefund, "A legacy snapshot has no bank linking controls.");
+    Apply(credit);
+    Check(row.CanManageRefund && row.CategoryLabel == "Орлого", "An eligible credit offers refund linking.");
+    var command = BankRefundChange.Create(credit, debit);
+    await row.SaveRefundAsync(command);
+    var refresh = await api.Next();
+    var linked = credit with { RefundLinkable = false, RefundPartnerId = debit.Id, RefundUnlinkable = true, RefundLinkedAt = now.ToString("O") };
+    refresh.SetResult(SnapshotWith(linked, debit));
+    await WaitFor(() => !session.IsRefreshing);
+    Apply(linked, "Анхны төлбөр · Test purchase");
+    Check(sent == command && row.HasRefund && row.CanManageRefund && row.CategoryLabel == "Буцаалт" && row.MatchesSearch("purchase"),
+        "The refreshed credit identifies its payment, remains searchable and allows undo.");
+    Apply(credit);
+    Check(!row.HasRefund && row.CategoryLabel == "Орлого" && !row.MatchesSearch("purchase"),
+        "Remote undo clears the old label and search match on a reused row.");
 }
 
 static async Task TestSync()

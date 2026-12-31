@@ -4,6 +4,7 @@ import { isRecoveryIncome, type AppData, type Expense } from '../types'
 export function setIncomeRecovered(data: AppData, transactionId: string, recovered: boolean, now = new Date()): AppData {
   const transaction = data.bankTransactions?.find((row) => row.id === transactionId && row.direction === 'income')
   if (!transaction) return data
+  if (recovered && data.bankRefundLinks?.some(link => link.creditId === transactionId)) return data
   // Closed cycles retain their own recovery marks; a receipt can never be credited twice.
   if (data.archives.some((archive) => archive.expenses.some((e) => isRecoveryIncome(e) && e.smsKey === transactionId))) return data
   const existing = data.expenses.find((e) => isRecoveryIncome(e) && e.smsKey === transactionId)

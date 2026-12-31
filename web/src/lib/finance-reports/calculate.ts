@@ -2,6 +2,7 @@ import { lifetimeExpenses } from "../../modules/spend/lib/archive";
 import { dedupeExpenses } from "../../modules/spend/lib/appData";
 import { coalesceSelfTaxTransfers } from "../../modules/spend/lib/self-tax-transfer";
 import { compareBankTransactions } from "../../modules/spend/lib/bank-ledger";
+import { normalizeBankRefundLinks } from "../../modules/spend/lib/bank-refund";
 import { activeLoans, loanRemaining, sortByDueDate } from "../../modules/spend/lib/loans";
 import { getCategories, getCategory, isLoanPaymentExpense, isRecoveryIncome, isReservedExpense, isSavingsExpense, isSelfTaxExpense, type Expense } from "../../modules/spend/types";
 import { billAmount, projectedOccurrences } from "../../modules/subscriptions/lib/calc";
@@ -57,7 +58,25 @@ function historicalBudget(s: ReportSources, range: DateRange, timezone: string):
   return sum(limits);
 }
 
-function totalsFor(s: ReportSources, all: Expense[], range: DateRange, period: ReportPeriod): Totals {
+function reportTransactions(s: ReportSources, cutoff: string) {
+  const all = uniqueExpenses(s);
+  const bank = (s.spend.bankTransactions ?? []).filter(t => cutoffIncludes(t.occurredAt, cutoff) && cutoffIncludes(t.recordedAt, cutoff)).sort(compareBankTransactions);
+  const links = normalizeBankRefundLinks({ ...s.spend, bankTransactions: bank },
+    s.spend.bankRefundLinks?.filter(link => cutoffIncludes(link.linkedAt, cutoff)));
+  const debits = new Set(links.map(link => link.id));
+  const credits = new Set(links.map(link => link.creditId));
+  // Use the bank's date and exact amount even when the debit has no spending row.
+  const refunds: { date: string; amount: number }[] = bank.filter(t => credits.has(t.id));
+  let hasLegacyRefund = false;
+  for (const e of all) {
+    if (!e.refundedAt || !cutoffIncludes(e.refundUpdatedAt ?? e.refundedAt, cutoff) || (e.smsKey && debits.has(e.smsKey))) continue;
+    if (e.refundReceivedOn && e.refundAmount !== undefined) refunds.push({ date: e.refundReceivedOn, amount: e.refundAmount });
+    else hasLegacyRefund = true;
+  }
+  return { all, bank, refunds, hasLegacyRefund };
+}
+
+function totalsFor(s: ReportSources, { all, bank: receipts, refunds }: ReturnType<typeof reportTransactions>, range: DateRange, period: ReportPeriod): Totals {
   const rows = all.filter(e => contains(range, e.date) && cutoffIncludes(e.createdAt, period.cutoff));
   const regular = rows.filter(e => !isSavingsExpense(e) && !isSelfTaxExpense(e) && !isLoanPaymentExpense(e) && !isRecoveryIncome(e) && !isReservedExpense(e) && !e.bet);
   // Refund marks never erase the original purchase. Returned cash has its own date.
@@ -69,7 +88,7 @@ function totalsFor(s: ReportSources, all: Expense[], range: DateRange, period: R
   // A bill payment is already persisted in MNT; its conversion is the historical receipt.
   const standaloneBills = [...paid.entries()].filter(([id, p]) => !seenBills.has(id) && contains(range, p.paidOn));
   const billTotal = sum([amount(essential), ...standaloneBills.map(([, p]) => minor(p.amount))]);
-  const bank = (s.spend.bankTransactions ?? []).filter(t => contains(range, t.date) && cutoffIncludes(t.occurredAt, period.cutoff) && cutoffIncludes(t.recordedAt, period.cutoff));
+  const bank = receipts.filter(t => contains(range, t.date));
   const linked = new Set(all.map(e => e.smsKey));
   const deposits = s.savings ? [...new Map(s.savings.depositHistory.filter(d => d.source !== "foresee" && !d.note?.startsWith("Skipped ·"))
     .map(d => [d.sourceId ?? d.id, d])).values()].filter(d => contains(range, (d.valueDate ?? d.date).slice(0, 10))) : null;
@@ -82,8 +101,7 @@ function totalsFor(s: ReportSources, all: Expense[], range: DateRange, period: R
     discretionary: amount(regular.filter(e => e.category === "shopping" || e.category === "entertainment")),
     savingsTransfers: amount(rows.filter(e => isSavingsExpense(e) && !isSelfTaxExpense(e))),
     selfTax: amount(rows.filter(isSelfTaxExpense)), loanPayments: sum([amount(rows.filter(isLoanPaymentExpense)), amount(manualLoanPayments)]),
-    refunds: sum(all.filter(e => e.refundReceivedOn && contains(range, e.refundReceivedOn) && cutoffIncludes(e.refundUpdatedAt ?? e.refundedAt, period.cutoff))
-      .map(e => minor(e.refundAmount ?? 0))),
+    refunds: amount(refunds.filter(t => contains(range, t.date))),
     recoveryIncome: amount(rows.filter(isRecoveryIncome)), betting: amount(rows.filter(e => Boolean(e.bet))),
     bankInflows: amount(bank.filter(t => t.direction === "income")), bankOutflows: amount(bank.filter(t => t.direction === "expense")),
     bankOnlyOutflows: amount(bank.filter(t => t.direction === "expense" && !linked.has(t.id))),
@@ -104,13 +122,14 @@ function compare(range: DateRange | null, totals: Totals | null, current: Totals
 }
 
 export function calculateReport(s: ReportSources, period: ReportPeriod, generatedAt = new Date()): ReportFacts {
-  const all = uniqueExpenses(s);
+  const transactions = reportTransactions(s, period.cutoff);
+  const { all, bank } = transactions;
   const warnings = [...s.warnings,
     "Figures describe recorded activity. Bank SMS may omit transactions below notification thresholds; bank credits are observed inflows, not verified salary or household income.",
     "Purchase debits remain in their original period; refund cash, betting, recoveries, essential bills, transfers and loan payments are separate. These totals differ deliberately from the daily budget's net-spending calculation.",
     "Date-only bill, loan and deposit records are included by financial date; their exact intraday time is unavailable. Late-arriving receipts can change a later report, never this saved snapshot.",
   ];
-  if (all.some(e => e.refundedAt && (!e.refundReceivedOn || e.refundAmount === undefined))) warnings.push("Some older refunds have no received date/amount; no cash refund was inferred.");
+  if (transactions.hasLegacyRefund) warnings.push("Some older refunds have no received date/amount; no cash refund was inferred.");
   const linkedBills = new Set(all.map(e => e.billOccurrenceId));
   if (s.bills?.payments.some(p => contains(period, p.paidOn) && !linkedBills.has(p.occurrenceId ?? occurrence(p.billId, p.dueDate)))) warnings.push("Some bill receipts have no linked Spend occurrence. Standalone bill figures are separate and may overlap purchase records awaiting reconciliation; their sum is not a reconciled account cash outflow.");
   if (all.some(e => !Number.isFinite(Date.parse(e.createdAt)))) warnings.push("Some expense timestamps are unavailable; their cutoff uses financial dates.");
@@ -118,15 +137,15 @@ export function calculateReport(s: ReportSources, period: ReportPeriod, generate
   const coverageDates = [s.spend.revenue.spendFrom, ...s.spend.archives.map(a => a.revenue.spendFrom), ...all.map(e => e.date)].filter((d): d is string => Boolean(d && /^\d{4}-\d{2}-\d{2}$/.test(d))).sort();
   const coverageStart = coverageDates[0] ?? null;
   const covered = (range: DateRange) => Boolean(coverageStart && coverageStart <= range.start && s.spend.settings.trackingEnabled !== false);
-  const totals = totalsFor(s, all, period, period);
-  const completed = totalsFor(s, all, period.completed, period);
+  const forRange = (range: DateRange) => totalsFor(s, transactions, range, period);
+  const totals = forRange(period);
+  const completed = forRange(period.completed);
   const comparisons = {
-    previous: compare(period.previous, totalsFor(s, all, period.previous, period), completed, covered(period.previous)),
-    month: compare(period.month, period.month ? totalsFor(s, all, period.month, period) : null, completed, Boolean(period.month && covered(period.month))),
+    previous: compare(period.previous, forRange(period.previous), completed, covered(period.previous)),
+    month: compare(period.month, period.month ? forRange(period.month) : null, completed, Boolean(period.month && covered(period.month))),
   };
   if (completed.budget === null) warnings.push("Historical daily budgets are unavailable for at least one day; today's daily limit was not applied retrospectively.");
   const currentDate = calendarDateInTimeZone(period.timezone, generatedAt);
-  const bank = (s.spend.bankTransactions ?? []).filter(t => cutoffIncludes(t.occurredAt, period.cutoff) && cutoffIncludes(t.recordedAt, period.cutoff)).sort(compareBankTransactions);
   warnings.push(bank.length ? `Bank receipt history starts ${bank[0]!.date}. Flow totals count observed receipts only; no matching receipts is not verified zero account activity.` : "No bank receipt history is available; zero observed-flow totals do not establish zero account activity.");
   const observed = (before: string) => {
     const t = bank.filter(t => t.date < before).at(-1);
@@ -201,7 +220,7 @@ export function calculateReport(s: ReportSources, period: ReportPeriod, generate
   const facts: ReportFacts = {
     version: 1, generatedAt: generatedAt.toISOString(), currency: s.spend.settings.currency || "MNT", period, sources: s.sources,
     warnings, coverageStart, totals, completed,
-    today: period.kind === "manual" ? totalsFor(s, all, { start: period.completed.endExclusive, endExclusive: period.endExclusive }, period) : null,
+    today: period.kind === "manual" ? forRange({ start: period.completed.endExclusive, endExclusive: period.endExclusive }) : null,
     comparisons, largest, categoryLabels,
     balance, savings: { opening: historicalPrincipal(period.start), closing: historicalPrincipal(period.endExclusive), estimatedGrossInterest },
     current, assessment, signals, evidence: [],

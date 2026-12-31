@@ -1,6 +1,7 @@
 import { format } from 'date-fns'
 import { canRefundExpense, isRefundedExpense, usesDifferentSource, type AppData } from '../types'
 import { reconfigureLimitsFromRemaining } from './apply-expense'
+import { requireUnlinkedPurchase } from './bank-refund'
 
 /** Legacy mark / undo. New cash receipts must use recordExpenseRefund. */
 export function setExpenseRefunded(
@@ -10,6 +11,7 @@ export function setExpenseRefunded(
   now = new Date(),
 ): AppData {
   const existing = data.expenses.find((expense) => expense.id === id)
+  requireUnlinkedPurchase(data, existing)
   if (!existing || !canRefundExpense(existing) || isRefundedExpense(existing) === refunded) return data
 
   const patched = { ...existing }
@@ -35,6 +37,7 @@ export function recordExpenseRefund(data: AppData, id: string, receivedAmount: n
   const amount = Math.round(receivedAmount * 100) / 100
   if (!Number.isFinite(amount) || amount <= 0) throw new Error('Тэгээс их буцаалтын дүн оруулна уу.')
   const existing = data.expenses.find((expense) => expense.id === id)
+  requireUnlinkedPurchase(data, existing)
   if (!existing || !canRefundExpense(existing)) return data
   if (isRefundedExpense(existing) && existing.refundAmount === amount && existing.refundReceivedOn) return data
   const marked = setExpenseRefunded(data, id, true, now)

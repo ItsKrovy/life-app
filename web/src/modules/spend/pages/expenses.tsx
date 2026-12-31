@@ -27,8 +27,6 @@ export function ExpensesPage() {
   const live = appData ?? createDefaultAppData()
   const allExpenses = useMemo(() => lifetimeExpenses(live), [live])
   const bankTransactions = live.bankTransactions ?? []
-  const expenseKeys = new Set(allExpenses.map(row => row.smsKey))
-  const linkedTransactions = bankTransactions.filter(row => row.direction === 'income' || expenseKeys.has(row.id) || (row.missingAmount ?? 0) > 0)
   const incomeTotal = sum(bankTransactions.filter(row => row.direction === 'income').map(row => row.amount))
   const outgoingTotal = sum(bankTransactions.filter(row => row.direction === 'expense').map(row => row.amount))
   const spendTotal = sum(spendingExpenses(expenses).map((e) => e.amount))
@@ -50,8 +48,8 @@ export function ExpensesPage() {
           <FinanceOverviewLink />
         </div>
         <div className="header-stats">
-          <div className="header-stat"><span className="muted">Банкны мөнгө SMS</span><strong>{formatMoney(incomeTotal, currency, { precise: true })}</strong></div>
-          <div className="header-stat"><span className="muted">Мөнгө гаргах · банк SMS</span><strong>{formatMoney(outgoingTotal, currency, { precise: true })}</strong></div>
+          <div className="header-stat"><span className="muted">Дансанд орсон · SMS</span><strong>{formatMoney(incomeTotal, currency, { precise: true })}</strong></div>
+          <div className="header-stat"><span className="muted">Данснаас гарсан · SMS</span><strong>{formatMoney(outgoingTotal, currency, { precise: true })}</strong></div>
           <div className="header-stat">
             <span className="muted">
               {archives.length > 0 ? 'Цэвэр зардал · энэ тойрог' : 'Цэвэр зардал · амьдралын хугацаа'}
@@ -84,10 +82,10 @@ export function ExpensesPage() {
             <TabsTrigger value="receipts">Банкны хүлээн</TabsTrigger>
           </TabsList>
           <TabsContent value="transactions">
-            <ExpenseList expenses={allExpenses} transactions={linkedTransactions} editableIds={new Set(expenses.map(row => row.id))} currency={currency} showFilters />
+            <ExpenseList expenses={allExpenses} transactions={bankTransactions} editableIds={new Set(expenses.map(row => row.id))} currency={currency} showFilters />
           </TabsContent>
           <TabsContent value="receipts">
-            <p className="muted settings-desc">Таны зарцуулалтын нийлбэрээс хасагдсан төлбөрүүдийг багтаасан анхны банк SMS.</p>
+            <p className="muted settings-desc">Банкны SMS баримтуудыг энд зөвхөн уншина. Буцаалтыг холбох бол «Гүйлгээ» хэсэгт очно уу.</p>
             <ExpenseList expenses={[]} transactions={bankTransactions} currency={currency} showFilters readOnly />
           </TabsContent>
         </Tabs>

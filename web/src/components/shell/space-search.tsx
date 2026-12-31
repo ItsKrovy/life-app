@@ -130,13 +130,13 @@ function rankDestination(title: string, query: string, [keywords = "", details =
 }
 
 function TransactionResults({ query, select }: { query: string; select: (id: string) => void }) {
-  const { rows, settings } = useLedgerRows();
+  const { rows, settings, refunds } = useLedgerRows();
   const results = [];
   for (const row of rows) {
-    const { title, category } = transactionLabel(row, settings);
+    const { title, category } = transactionLabel(row, settings, refunds);
     const keywords = [title, [category, row.bank?.amount ?? row.amount, row.date].join(" ")];
     if (!rankDestination(title, query, keywords)) continue;
-    const { amount } = describeTransaction(row, settings);
+    const { amount } = describeTransaction(row, settings, refunds);
     results.push(
       <CommandItem key={row.id} value={"#" + results.length} keywords={keywords} asChild>
         <button type="button" className="space-search-result" tabIndex={-1} onClick={() => select(row.id)}>

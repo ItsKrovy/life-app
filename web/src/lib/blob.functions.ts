@@ -420,6 +420,10 @@ export const saveJsonBlob = createServerFn({
         }
         if (coordinatorEnabled()) {
           if (!data.context) throw new Error("Reload this client before saving");
+          if (data.pathname === SPEND_BLOB_PATH && data.value && typeof data.value === "object" && !("bankRefundLinks" in data.value)) {
+            const { prepareLegacyBankRefundWrite } = await import("@/modules/spend/lib/legacy-bank-refunds.server");
+            data.value = await prepareLegacyBankRefundWrite(data.value, data.context);
+          }
           const accepted = await commitCoordinated({ pathname: data.pathname, ...data.context,
             payload: { updatedAt: data.context.updatedAt, data: data.value }, deleted: false, source: "ui" });
           return { ok: true, updatedAt: accepted.updatedAt, value: parseEnvelope(accepted.payload)?.data,
@@ -444,17 +448,21 @@ export const saveJsonBlob = createServerFn({
             normalizeActionLogDoc(data.value),
           );
         }
-        const envelope: JsonEnvelope = {
-          updatedAt: updatedAt.toISOString(),
-          data: valueToSave,
-        };
         let previousSpend: unknown;
         if (data.pathname === SPEND_BLOB_PATH) {
           const previous = await loadDocument(data.pathname);
           previousSpend = previous
             ? parseEnvelope(previous.payload)?.data
             : undefined;
+          if (valueToSave && typeof valueToSave === "object" && !("bankRefundLinks" in valueToSave)) {
+            const { preserveLegacyBankRefunds } = await import("@/modules/spend/lib/legacy-bank-refunds.server");
+            valueToSave = preserveLegacyBankRefunds(valueToSave, previousSpend);
+          }
         }
+        const envelope: JsonEnvelope = {
+          updatedAt: updatedAt.toISOString(),
+          data: valueToSave,
+        };
         await saveDocument(data.pathname, envelope, updatedAt);
         if (data.pathname === SPEND_BLOB_PATH) {
           if (previousSpend !== undefined) {
@@ -471,7 +479,7 @@ export const saveJsonBlob = createServerFn({
               await appendActionLogs(
                 diffActionLogs(
                   normalizeAppData(previousSpend),
-                  normalizeAppData(data.value),
+                  normalizeAppData(valueToSave),
                   { source: "ui", at: envelope.updatedAt },
                 ),
               );

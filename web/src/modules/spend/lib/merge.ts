@@ -14,6 +14,8 @@ import {
   type ExpenseBet,
   type RevenueConfig,
   getSpendCategories,
+  isSavingsExpense,
+  isSelfTaxExpense,
   usesDifferentSource,
 } from "../types";
 import { normalizeAppData, touch } from "./appData";
@@ -151,11 +153,25 @@ function mergeExpenseChanges(
   const revisions = new Map<string, ExpenseBet | undefined>();
   const sourceChanges = new Map<string, Expense>();
   const allocated = new Map<string, Expense>();
+  const refundDebits = new Set([args.base, args.local, args.remote].flatMap(data =>
+    data?.bankRefundLinks?.map(link => link.id) ?? []));
+  const refundCredits = new Set(args.remote.bankRefundLinks?.map(link => link.creditId));
 
   for (const [id, right] of remote) {
     const ancestor = base.get(id);
-    if (!right.financeAllocation && !ancestor?.financeAllocation) continue;
-    allocated.set(id, right);
+    if (right.smsKey && refundDebits.has(right.smsKey)) {
+      // Only the server can link or unlink. Preserve unrelated concurrent edits
+      // without resurrecting a manual cash credit, an old mark or a second claim.
+      const left = local.get(id);
+      allocated.set(id, left && ancestor && left.smsKey === right.smsKey ? {
+        ...right,
+        note: pickScalar(ancestor.note, left.note, right.note, newer),
+        category: isSavingsExpense(left) || isSelfTaxExpense(left) ? right.category
+          : pickScalar(ancestor.category, left.category, right.category, newer),
+      } : right);
+    } else if (right.financeAllocation || ancestor?.financeAllocation) {
+      allocated.set(id, right);
+    } else continue;
     if (priorLiveIds.has(id) && archivedIds.has(id) && (!localLiveIds.has(id) || !remoteLiveIds.has(id)))
       moved.add(id);
   }
@@ -191,15 +207,16 @@ function mergeExpenseChanges(
     const merged = allocated.get(row.id) ?? sourceChanges.get(row.id) ?? row;
     return revisions.has(row.id) ? { ...merged, bet: revisions.get(row.id) } : merged;
   };
-  const live = expenses.filter(({ id }) => !moved.has(id)).map(applyRevision);
-  const closed = archives.map((archive) => ({ ...archive, expenses: archive.expenses.map(applyRevision) }));
+  const available = (row: Expense) => !row.smsKey || !refundCredits.has(row.smsKey);
+  const live = expenses.filter(row => !moved.has(row.id) && available(row)).map(applyRevision);
+  const closed = archives.map((archive) => ({ ...archive, expenses: archive.expenses.filter(available).map(applyRevision) }));
 
   // Two offline devices can claim the same credit before either sees the
   // other's change. Keep the first confirmation and reopen the other request.
   const claims = new Map<string, { expenseId: string; at: string }>();
   for (const { id, bet } of new Map([...closed.flatMap((archive) => archive.expenses), ...live].map((row) => [row.id, row])).values()) {
     const receipt = bet?.workflow?.withdrawalTransactionId;
-    if (!receipt || !bet) continue;
+    if (!receipt || !bet || refundCredits.has(receipt)) continue;
     const confirmedAt = bet.workflow?.withdrawalConfirmedAt ?? bet.updatedAt;
     const existing = claims.get(receipt);
     if (!existing || confirmedAt < existing.at || (confirmedAt === existing.at && id < existing.expenseId)) {
@@ -268,7 +285,9 @@ export function mergeAppData(args: MergeArgs<AppData>): AppData {
     // share those increments, so adding their deltas would count them twice.
     missingAmounts: Math.max(base?.missingAmounts ?? 0, local.missingAmounts ?? 0, remote.missingAmounts ?? 0),
     expenses,
-    incomeBetFlags: mergeById(base?.incomeBetFlags ?? null, local.incomeBetFlags ?? [], remote.incomeBetFlags ?? [], newer),
+    incomeBetFlags: mergeById(base?.incomeBetFlags ?? null, local.incomeBetFlags ?? [], remote.incomeBetFlags ?? [], newer)
+      .filter(flag => !flag.flagged || !remote.bankRefundLinks?.some(link => link.creditId === flag.id)),
+    bankRefundLinks: remote.bankRefundLinks,
     bankCategoryLabels,
     // The server owns receipt ingestion and corrections. Cached edits must
     // neither remove a new receipt nor bring back a corrected duplicate.

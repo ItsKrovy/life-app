@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import { format, parseISO } from 'date-fns'
-import { ArrowDownLeft, Landmark, Pencil, PiggyBank, RotateCcw, Trash2 } from 'lucide-react'
+import { ArrowDownLeft, Landmark, Link2, Pencil, PiggyBank, RotateCcw, Trash2, Unlink2 } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { ExpenseAllocationDialog } from '@/modules/loans/expense-allocation-dialog'
 import { Button } from '@/components/ui/button'
@@ -29,6 +29,7 @@ import {
 } from '../types'
 import { canAllocateExpense, usedSavingsReceipts } from '../lib/finance-allocation'
 import { transactionRows } from '../lib/bank-ledger'
+import { bankRefundOptions } from '../lib/bank-refund'
 import { formatMoney } from '../lib/format'
 import {
   useAppData,
@@ -38,6 +39,7 @@ import {
 } from '../hooks/useFinance'
 import { ExpenseForm } from './ExpenseForm'
 import { RefundDialog } from './RefundDialog'
+import { BankRefundDialog, type BankRefundSelection } from './BankRefundDialog'
 import { ExpenseActionsMenu } from './ExpenseActionsMenu'
 
 
@@ -80,9 +82,11 @@ export function ExpenseList({
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState<string>('all')
   const [refundExpenseId, setRefundExpenseId] = useState<string | null>(null)
+  const [bankRefund, setBankRefund] = useState<BankRefundSelection | null>(null)
   const [openActionsId, setOpenActionsId] = useState<string | null>(null)
   const pendingRefund = expenses.find((expense) => expense.id === refundExpenseId)
   const usedReceipts = usedSavingsReceipts(appData)
+  const refunds = useMemo(() => transactions && bankRefundOptions(appData), [appData, transactions])
 
   const rows = useMemo(() => transactionRows(expenses, transactions ?? [], [], bankCategoryLabels),
     [expenses, transactions, bankCategoryLabels])
@@ -94,17 +98,18 @@ export function ExpenseList({
         : e.bank?.direction !== 'income' && e.category === category)
     }
     if (query.trim()) {
-      const q = query.toLowerCase()
-      list = list.filter(
-        (e) =>
-          e.note.toLowerCase().includes(q) ||
-          (e.bank?.direction === 'income' ? 'income'
-            : e.bankOnly && !e.bankCategorized ? 'банкны төлбөр' : getCategory(e.category, appData?.settings).label.toLowerCase()).includes(q),
-      )
+      const q = query.trim().toLowerCase()
+      list = list.filter(e => {
+        const partner = e.bank && refunds?.get(e.bank.id)?.partner
+        return e.note.toLowerCase().includes(q) || partner?.note.toLowerCase().includes(q) ||
+          ((partner || isRefundedExpense(e)) && 'буцаалт буцаасан'.includes(q)) ||
+          (e.bank?.direction === 'income' ? 'орлого income'
+            : e.bankOnly && !e.bankCategorized ? 'банкны төлбөр' : getCategory(e.category, appData?.settings).label.toLowerCase()).includes(q)
+      })
     }
     if (limit) list = list.slice(0, limit)
     return list
-  }, [rows, category, query, limit, appData?.settings])
+  }, [rows, category, query, limit, appData?.settings, refunds])
 
   return (
     <div className="expense-list-wrap" ref={listRef} tabIndex={-1}>
@@ -131,7 +136,8 @@ export function ExpenseList({
       )}
       {showFilters && !readOnly && (
         <p className="muted expense-refund-help">
-          Зардлыг нөхөж, нөхөн сэргээх хугацааг богино болгохын тулд орж ирэх мөнгөний нөхөн сэргээх функцийг асаана уу. Буцаах нь буцаасан бэлэн мөнгийг гар аргаар нэмнэ.
+          Буцаалтын SMS ирсэн бол төлбөр эсвэл орлогын ⋯ цэснээс «Буцаалттай холбох…» гэдгийг сонгоно уу.
+          Дансанд орсон мөнгийг гараар дахин нэмэх шаардлагагүй.
         </p>
       )}
 
@@ -143,12 +149,15 @@ export function ExpenseList({
         <ul className="expense-list">
           {filtered.map((e) => {
             const income = e.bank?.direction === 'income' || isRecoveryIncome(e)
+            const refund = e.bank && refunds?.get(e.bank.id)
+            const partner = refund?.partner
+            const bankAction = !readOnly && (refund?.eligible || partner) ? e.bank : undefined
             const category = getCategory(e.category, appData?.settings)
-            const cat = income ? { label: 'Орлого', emoji: '↙', color: '#22c55e' }
+            const cat = income ? { label: partner ? 'Буцаалт' : 'Орлого', emoji: '↙', color: '#22c55e' }
               : e.bankOnly && !e.bankCategorized ? { ...category, label: 'Банкны төлбөр' } : category
-            const rowReadOnly = readOnly || e.bankOnly || (editableIds && !editableIds.has(e.id))
+            const rowReadOnly = readOnly || e.bankOnly || Boolean(partner) || (editableIds && !editableIds.has(e.id))
             const amount = e.bank?.amount ?? e.amount
-            const canAllocate = !readOnly && !e.bankOnly && !income
+            const canAllocate = !readOnly && !e.bankOnly && !income && !partner
             const toSavings = canAllocate && currency === 'MNT' && canAllocateExpense({ ...e, amount }, 'savings', usedReceipts)
             const toLoan = canAllocate && canAllocateExpense({ ...e, amount }, 'loan', usedReceipts)
             const allocated = e.financeAllocation
@@ -158,9 +167,9 @@ export function ExpenseList({
             const savings = isSavingsExpense(e)
             const selfTax = isSelfTaxExpense(e)
             const loanPayment = isLoanPaymentExpense(e)
-            const refunded = isRefundedExpense(e)
+            const refunded = isRefundedExpense(e) || Boolean(!income && partner)
             const recovered = isRecoveryIncome(e)
-            const recoveryEditable = !readOnly && income && (!recovered || !editableIds || editableIds.has(e.id))
+            const recoveryEditable = !readOnly && income && !partner && (!recovered || !editableIds || editableIds.has(e.id))
             return (
               <li
                 key={e.bank ? `bank:${e.bank.id}` : e.id}
@@ -170,7 +179,7 @@ export function ExpenseList({
                   selfTax && 'self-tax',
                   refunded && 'refunded',
                   recovered && 'recovered',
-                  rowReadOnly && !recoveryEditable && 'read-only',
+                  rowReadOnly && !recoveryEditable && !bankAction && 'read-only',
                 )}
               >
                 <div
@@ -182,7 +191,7 @@ export function ExpenseList({
                 <div className="expense-meta">
                   <div className="expense-title">
                     {e.note || cat.label}
-                    {income && <span className="savings-badge">Орлого</span>}
+                    {income && <span className="savings-badge">{cat.label}</span>}
                     {refunded && <span className="refund-badge">Буцаасан</span>}
                     {recovered && <span className="recovery-badge">Боломж авах · Зардлыг нөхөх</span>}
                     {external && <span className="savings-badge">Өөр эх үүсвэрээс төлсөн</span>}
@@ -199,8 +208,8 @@ export function ExpenseList({
                   <div className="expense-sub">
                     {recovered
                       ? 'Орлого · зардал, нөхөн сэргээх өдрүүдийг бууруулдаг'
-                      : refunded
-                      ? `${cat.label} · зарцуулалтын нийт дүнгээс хасагдсан`
+                      : refunded || (!readOnly && e.bankOnly && !income)
+                      ? `${cat.label} · нийт зарлагад ороогүй`
                       : loanPayment
                       ? 'Зээлийн нөхөн төлбөр · зардал нийлбэрээс хасагдсан'
                       : reserved && !external
@@ -215,6 +224,12 @@ export function ExpenseList({
                       {' · '}<time dateTime={e.bank.occurredAt}>{bankTime.format(new Date(e.bank.occurredAt))}</time>
                       <span className="expense-refund-receipt">Тухай үеийн үлдэгдэл: {formatMoney(e.bank.balance, currency, { precise: true })}</span>
                     </>}
+                    {partner && (
+                      <span className="expense-refund-receipt">
+                        {income ? 'Анхны төлбөр' : 'Буцаалт'} · {partner.note || (income ? 'Банкны зарлага' : 'Банкны орлого')}
+                        {' · '}{partner.date} · {bankTime.format(new Date(partner.occurredAt))}
+                      </span>
+                    )}
                     {refunded && e.refundAmount != null && (
                       <span className="expense-refund-receipt">Буцаан авсан {formatMoney(e.refundAmount, currency)} · {external ? 'дансны үлдэгдэл өөрчлөгдөөгүй' : 'үлдэгдэлд нэмсэн'}</span>
                     )}
@@ -223,9 +238,15 @@ export function ExpenseList({
                 <div className="expense-amount">
                   {income ? '+' : transactions ? '−' : ''}{formatMoney(e.bank?.amount ?? e.amount, currency, { precise: Boolean(e.bank) })}
                 </div>
-                {((!rowReadOnly && !allocated) || recoveryEditable || toSavings || toLoan) && (
+                {((!rowReadOnly && !allocated) || bankAction || recoveryEditable || toSavings || toLoan) && (
                   <ExpenseActionsMenu label={e.note || cat.label} open={openActionsId === e.id}
                     onOpenChange={(open) => setOpenActionsId(open ? e.id : null)}>
+                    {bankAction && (
+                      <button type="button" onClick={() => setBankRefund({ bank: bankAction, partner, linkedAt: refund?.linkedAt })}>
+                        {partner ? <Unlink2 size={16} /> : <Link2 size={16} />}
+                        <span>{partner ? 'Буцаалтын холбоосыг салгах…' : 'Буцаалттай холбох…'}</span>
+                      </button>
+                    )}
                     {recoveryEditable && e.bank && (
                       <button type="button" role="switch" aria-checked={recovered}
                         aria-label="Боломж авах" className="expense-recover-action"
@@ -241,13 +262,13 @@ export function ExpenseList({
                       <button
                         type="button"
                         className={clsx('refund-action', refunded && 'active')}
-                        aria-label={`${refunded ? 'Буцаан төлбөр засах' : 'Буцаалт'}: ${e.note || cat.label}`}
+                        aria-label={`${refunded ? 'Буцаан төлбөр засах' : e.bank ? 'Буцаалтыг гараар бүртгэх' : 'Буцаалт'}: ${e.note || cat.label}`}
                         title={refunded ? 'Буцаан төлбөрийг засварлах эсвэл буцаах' : 'Буцаасан бэлэн мөнгөний бүртгэл'}
                         disabled={setRefunded.isPending}
                         onClick={() => setRefundExpenseId(e.id)}
                       >
                         <RotateCcw size={15} />
-                        <span>{refunded ? 'Буцаан төлбөрийг засварлах эсвэл буцаах' : 'Буцаалт'}</span>
+                        <span>{refunded ? 'Буцаан төлбөрийг засварлах эсвэл буцаах' : e.bank ? 'Буцаалтыг гараар бүртгэх' : 'Буцаалт'}</span>
                       </button>
                     )}
                     {toSavings && <button type="button" className="savings-action" onClick={() => openAllocation("savings")}>
@@ -309,7 +330,10 @@ export function ExpenseList({
       </Dialog>
 
 
-      {pendingRefund && !readOnly && (
+      {bankRefund && !readOnly && (
+        <BankRefundDialog {...bankRefund} currency={currency} onClose={() => setBankRefund(null)} />
+      )}
+      {pendingRefund && !readOnly && !(pendingRefund.smsKey && refunds?.get(pendingRefund.smsKey)?.partner) && (
         <RefundDialog key={pendingRefund.id} expense={pendingRefund} currency={currency}
           pending={setRefunded.isPending} onClose={() => setRefundExpenseId(null)}
           onSave={async (amount) => { await setRefunded.mutateAsync({ id: pendingRefund.id, refunded: true, amount }) }}
@@ -335,7 +359,7 @@ export function ExpenseList({
               <DialogDescription>
                 {formatMoney(pendingDelete.amount, listCurrency)}{pendingDelete.note ? ` · ${pendingDelete.note}` : ''}.
                 {isSavingsExpense(pendingDelete) && ' Одоогийн циклийн хувьд энэ нь хадгаламжийн шилжүүлэлтийг зогсоодог.'}
-                {pendingDelete.smsKey && ' Анхны SMS нь Банкийн хүлээн авалтын дор үлдэх болно.'}
+                {pendingDelete.smsKey && ' Банкны SMS баримт гүйлгээний жагсаалтад хэвээр үлдэнэ.'}
               </DialogDescription>
             </DialogHeader>
             {deleteError && <p className="form-error" role="alert">{deleteError}</p>}

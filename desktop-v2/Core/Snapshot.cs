@@ -62,9 +62,11 @@ public sealed record Survival(string? Status, decimal? Remaining, DateOnly? EndD
 public sealed record Transaction(string Id, string? Note, string? Category, string? Date,
     decimal Amount, BankReceipt? Bank, bool BankOnly = false, bool? CategoryEditable = null, DateTimeOffset? CreatedAt = null,
     string? BillId = null, bool BillLinkable = false, bool SavingsLinkable = false, bool LoanLinkable = false,
-    string? SavingsAccountId = null, string? LoanId = null, bool DifferentSource = false, bool SourceEditable = false);
+    string? SavingsAccountId = null, string? LoanId = null, bool DifferentSource = false, bool SourceEditable = false,
+    bool RefundLinkable = false, string? RefundPartnerId = null, string? RefundLinkedAt = null, bool RefundUnlinkable = false,
+    DateTimeOffset? RefundedAt = null, bool BankCategorized = false);
 public sealed record BankReceipt(string? Direction, decimal? Amount = null, decimal? Balance = null,
-    string? Note = null, DateTimeOffset? OccurredAt = null, decimal? MissingAmount = null);
+    string? Note = null, DateTimeOffset? OccurredAt = null, decimal? MissingAmount = null, string? Id = null, string? Date = null);
 public sealed record BalanceComparison(decimal? CurrentBalance, string? Basis, string? CurrentObservedOn);
 public sealed record Bill(string Id, string Name, decimal Amount, string NextDue, string? Frequency,
     DateOnly? PeriodStart = null, DateOnly? PeriodEnd = null, decimal? OriginalAmount = null,

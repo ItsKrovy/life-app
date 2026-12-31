@@ -137,6 +137,17 @@ public sealed class LifeApi : ILifeApi, IDisposable
 
     private sealed record ExpenseWriteReply(int Version, bool Ok, string? Id, string? Error, bool? DifferentSource);
 
+    public async Task SaveBankRefundAsync(LifeConnection connection, BankRefundChange change, CancellationToken token)
+    {
+        using var response = await SendAsync(connection, "/api/kotlin?module=bank-refund", change, token);
+        ExpenseWriteReply? reply;
+        try { reply = await response.Content.ReadFromJsonAsync<ExpenseWriteReply>(LifeJson.Options, token); }
+        catch (JsonException) { reply = null; }
+        if (!response.IsSuccessStatusCode || reply is not { Version: 1, Ok: true } || reply.Id != change.OperationId)
+            throw new LifeApiException(reply?.Error ?? "Буцаалтын холбоос хадгалагдсан эсэхийг баталгаажуулж чадсангүй.",
+                conflict: response.StatusCode == HttpStatusCode.Conflict, rejected: (int)response.StatusCode is >= 400 and < 500);
+    }
+
     public async Task SaveBillAsync(LifeConnection connection, BillChange change, CancellationToken token)
     {
         using var response = await SendAsync(connection, "/api/kotlin?module=bills", change, token);

@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { useAppData } from "@/modules/spend/hooks/useFinance";
 import { lifetimeExpenses } from "@/modules/spend/lib/archive";
 import { transactionRows, type TransactionRow } from "@/modules/spend/lib/bank-ledger";
+import { bankRefundOptions } from "@/modules/spend/lib/bank-refund";
 import { formatMoney } from "@/modules/spend/lib/format";
 import { getCategory, isRecoveryIncome, isRefundedExpense, type AppSettings } from "@/modules/spend/types";
 
@@ -20,21 +21,24 @@ export function useLedgerRows() {
       ),
     [data],
   );
-  return { rows, settings: data.settings };
+  const refunds = useMemo(() => bankRefundOptions(data), [data]);
+  return { rows, settings: data.settings, refunds };
 }
 
-export function transactionLabel(row: TransactionRow, settings: AppSettings) {
+export function transactionLabel(row: TransactionRow, settings: AppSettings, refunds: ReturnType<typeof bankRefundOptions>) {
   const incoming = row.bank?.direction === "income" || isRecoveryIncome(row);
+  const partner = row.bank && refunds.get(row.bank.id)?.partner;
   const category = incoming
-    ? "Орлого"
+    ? partner ? "Буцаалт" : "Орлого"
     : row.bankOnly && !row.bankCategorized
       ? "Банкны төлбөр"
       : getCategory(row.category, settings).label;
-  return { incoming, category, title: row.note.trim() || category };
+  return { incoming, category, title: row.note.trim() || category, partner,
+    refunded: isRefundedExpense(row) || Boolean(!incoming && partner) };
 }
 
-export function describeTransaction(row: TransactionRow, settings: AppSettings) {
-  const label = transactionLabel(row, settings);
+export function describeTransaction(row: TransactionRow, settings: AppSettings, refunds: ReturnType<typeof bankRefundOptions>) {
+  const label = transactionLabel(row, settings, refunds);
   const amount = formatMoney(Math.abs(row.bank?.amount ?? row.amount), settings.currency || "MNT", {
     precise: true,
   });
@@ -59,9 +63,9 @@ export function TransactionDetails(props: DetailsProps) {
 }
 
 export function TransactionSummary({ id, onClose }: DetailsProps) {
-  const { rows, settings } = useLedgerRows();
+  const { rows, settings, refunds } = useLedgerRows();
   const row = rows.find((row) => row.id === id);
-  const detail = row && describeTransaction(row, settings);
+  const detail = row && describeTransaction(row, settings, refunds);
   return (
     <>
       <DialogTitle>Гүйлгээний мэдээлэл</DialogTitle>
@@ -80,10 +84,20 @@ export function TransactionSummary({ id, onClose }: DetailsProps) {
                 <dd>{formatMoney(row.bank.balance, settings.currency, { precise: true })}</dd>
               </>
             )}
-            {isRefundedExpense(row) && (
+            {detail.refunded && (
               <>
                 <dt>Төлөв</dt>
                 <dd>Буцаасан</dd>
+              </>
+            )}
+            {detail.partner && (
+              <>
+                <dt>{detail.incoming ? "Анхны төлбөр" : "Буцаалт"}</dt>
+                <dd>
+                  {detail.partner.note || (detail.incoming ? "Банкны зарлага" : "Банкны орлого")}
+                  <br />{detail.partner.date} · {detail.incoming ? "−" : "+"}
+                  {formatMoney(detail.partner.amount, settings.currency, { precise: true })}
+                </dd>
               </>
             )}
           </dl>

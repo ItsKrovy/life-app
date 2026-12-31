@@ -4,6 +4,7 @@ import { shiftDate, type DateRange } from "./periods";
 import { assessmentLabels, type AiOverview, type ReportFacts } from "./types";
 
 export const escapeHtml = (s: string) => s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+export const bankFlowNote = "Банкны SMS-ээр бүртгэсэн буцаалт «Банкны бүртгэсэн орлого» болон «Буцаан авсан мөнгө» хэсэгт хоёуланд нь харагдана. Эдгээр дүнг хооронд нь нэмж болохгүй. Хадгаламжийн нэг шилжүүлэг Зарлага болон Хадгаламжийн бүртгэлд давхар харагдаж болно.";
 const h = escapeHtml;
 const font = "font-family:Arial,Helvetica,sans-serif;";
 const shortDate = (date: string, year = false) => new Intl.DateTimeFormat("mn-MN", { timeZone: "UTC", month: "short", day: "numeric", ...(year ? { year: "numeric" } : {}) }).format(new Date(`${date}T12:00:00Z`));
@@ -74,13 +75,13 @@ export function renderDesignedEmail(f: ReportFacts, ai: AiOverview | null, delay
   const cash = section(`${eyebrow("05 / ДАНС БА ХАДГАЛАМЖ", true)}${title("Ерөнхий төлөв", true)}${rows([
     ["Эхний бүртгэсэн банкны үлдэгдэл", observation(f.balance.opening)], ["Эцсийн бүртгэсэн банкны үлдэгдэл", observation(f.balance.closing)],
     ["Бүртгэсэн үлдэгдлийн өөрчлөлт", amount(f.balance.change), f.balance.change !== null && f.balance.change < 0 ? "#ffd2b4" : "#e2f7b0"],
-    ["Банкны бүртгэсэн орлого", amount(f.totals.bankInflows)], ["Банкны бүртгэсэн зарлага", amount(f.totals.bankOutflows)], ["Ангилаагүй банкны зарлага", amount(f.totals.bankOnlyOutflows)],
+    ["Банкны бүртгэсэн орлого", amount(f.totals.bankInflows)], ["Банкны бүртгэсэн зарлага", amount(f.totals.bankOutflows)], ["Зөвхөн банкны баримтаар бүртгэгдсэн зарлага", amount(f.totals.bankOnlyOutflows)],
     ["Эхний хадгаламжийн үндсэн дүнгийн тооцоо", amount(f.savings.opening)], ["Эцсийн хадгаламжийн үндсэн дүнгийн тооцоо", amount(f.savings.closing), "#e2f7b0"],
     ["Хадгаламжийн бүртгэсэн цэвэр орлого", amount(f.totals.deposits)], ["Баталгаажсан хүүгийн орлого", amount(f.totals.creditedInterest), "#e2f7b0"], ["Тооцоолсон нийт хуримтлагдсан хүү", amount(f.savings.estimatedGrossInterest)],
     ["Зарлагаас хадгаламж руу хийсэн шилжүүлэг", amount(f.totals.savingsTransfers)], ...(f.totals.selfTax > 0 ? [["Өмнөх хувийн хуримтлалын шилжүүлэг", amount(f.totals.selfTax)] as [string, string]] : []), ["Зээлийн төлөлт", amount(f.totals.loanPayments)],
-  ], true)}<div style="margin-top:20px;">${paragraph("Банкны урсгал нь бүртгэгдсэн төлбөрүүдтэй давхцаж байгаа бөгөөд зарцуулалт руу нэмж эсвэл өрхийн орлого гэж авч үзэх ёсгүй. Хадгаламжийн хадгаламж болон зарцуулалтын шилжүүлэлт нь ижил шилжүүлэлтийг тодорхойлж болно. Батлагдсан хүүгийн зээл нь тооцоолсон бүрдсэн хүүгээс тусдаа байдаг.", "#97b3a0", 11)}</div>`, "#18382a", "37px 42px");
+  ], true)}<div style="margin-top:20px;">${paragraph(bankFlowNote + " Дансанд орсон хүүг тооцоолсон хуримтлагдсан хүүгээс тусад нь харуулна.", "#97b3a0", 11)}</div>`, "#18382a", "37px 42px");
 
-  const actions = ai ? ai.actions.map(c => resolveClaim(c, f)) : ["Хувилбаруудыг үнэлэхээс өмнө банкны SMS дамжуулалт болон бүртгэгдсэн түүхийг шалгана уу.", "Хамгийн сүүлд ажиглагдсан банкны үлдэгдэлтэй харьцуулахад хугацаа өнгөрч байгаа болон ирэх үүргээ хянана.", "Хадгаламжийн шилжүүлэлтийг баталгаажсан хадгаламжтай нийлүүлж, бэлэн мөнгө хүлээн авсны дараа буцаан төлбөрийг бүртгэнэ."];
+  const actions = ai ? ai.actions.map(c => resolveClaim(c, f)) : ["Хувилбаруудыг үнэлэхээс өмнө банкны SMS дамжуулалт болон бүртгэгдсэн түүхийг шалгана уу.", "Хамгийн сүүлд ажиглагдсан банкны үлдэгдэлтэй харьцуулахад хугацаа өнгөрч байгаа болон ирэх үүргээ хянана.", "Банкны SMS-ээр орж ирсэн буцаалтыг анхны зарлагатай нь холбоорой."];
   const moves = section(`${eyebrow("06 / ДАРААГИЙН АЛХАМ")}${title("Хийх гурван зүйл")}<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${actions.map((text, i) => `<tr><td width="42" valign="top" style="padding-bottom:24px;"><div style="width:30px;height:30px;line-height:30px;text-align:center;border-radius:50%;background:#e5f1dc;${font}color:#245c36;font-size:12px;font-weight:800;">0${i + 1}</div></td><td valign="top" style="padding-bottom:24px;">${paragraph(text, "#21382a", 14)}</td></tr>`).join("")}</table>`, "#ffffff", "43px 42px 24px");
 
   const sourceNames: Record<string, string> = { "spend/data.json": "Зарлага", "state/planner.json": "Хадгаламж", "subscriptions/data.json": "Төлбөрүүд" };

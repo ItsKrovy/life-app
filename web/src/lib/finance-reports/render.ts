@@ -2,7 +2,7 @@ import { money, reportCategoryLabel } from "./calculate";
 import { resolveClaim } from "./ai";
 import { shiftDate, type DateRange } from "./periods";
 import { assessmentLabels, type AiOverview, type OverviewClaim, type RenderedReport, type ReportFacts, type Totals } from "./types";
-import { renderDesignedEmail } from "./email-design";
+import { bankFlowNote, renderDesignedEmail } from "./email-design";
 
 export { escapeHtml } from "./email-design";
 const rangeLabel = (r: DateRange) => `${r.start} – ${shiftDate(r.endExclusive, -1)}`;
@@ -10,7 +10,7 @@ const labels: Partial<Record<keyof Totals, string>> = {
   spending: "Худалдан авалтын зарлага", essentialBills: "Нэн шаардлагатай төлбөр / бие даасан төлбөрийн хүлээн бичиг", discretionary: "Эрх чөлөөтэй худалдан авалт (худалдан авалт + зугаа цэнгэл)",
   savingsTransfers: "Зарлагаас хадгаламж руу хийсэн шилжүүлэг", selfTax: "Өмнөх хувийн хуримтлалын шилжүүлэг", loanPayments: "Зээлийн төлөлт", refunds: "Буцаан авсан мөнгө",
   recoveryIncome: "Төсвийг нөхөхөд тооцсон орлого", betting: "Тоглоомын хувь хэмжээ (бүх үр дүн)", bankInflows: "Банкны бүртгэсэн орлого", bankOutflows: "Банкны бүртгэсэн зарлага",
-  bankOnlyOutflows: "Ангилалгүй банкны гадаад урсгал (хардалтад нэмэгдээгүй)", deposits: "Зохицуулагч цэвэр хадгаламжийг бүртгэсэн", creditedInterest: "Зохицуулагч баталгаажуулсан хүүгийн зээл",
+  bankOnlyOutflows: "Зөвхөн банкны баримтаар бүртгэгдсэн зарлага", deposits: "Зохицуулагч цэвэр хадгаламжийг бүртгэсэн", creditedInterest: "Зохицуулагч баталгаажуулсан хүүгийн зээл",
   budget: "Худалдан авах боломжтой түүхэн худалдан авалтын төсөв", dailyAverage: "Худалдан авалтын өдрийн дундаж",
 };
 
@@ -42,7 +42,7 @@ export function renderReport(facts: ReportFacts, ai: AiOverview | null, options:
   sections.push({ title: "Мөнгөн мөнгө, хадгаламж", rows: [
     ["Эхний бүртгэсэн банкны үлдэгдэл", boundary(facts.balance.opening)], ["Эцсийн бүртгэсэн банкны үлдэгдэл", boundary(facts.balance.closing)], ["Бүртгэсэн үлдэгдлийн өөрчлөлт", fmt(facts.balance.change)],
     ["Нээлтийн хэмнэлтийн үндсэн төлбөрийг дахин бүтээн байгуулав", fmt(facts.savings.opening)], ["Хаалтын хэмнэлтийн үндсэн төлбөрийг дахин бүтээн байгуулав", fmt(facts.savings.closing)], ["Ойролцоогоор нийт ногдох хүү", fmt(facts.savings.estimatedGrossInterest)],
-  ], paragraphs: ["Банкны урсгал нь ажиглагдсан дансыг тодорхойлж, ангилагдсан төлбөрүүдтэй давхардаг. Тэдгээрийг зардлаар нэмэхгүй эсвэл нэгдсэн орлого гэж үзэхгүй. Хадгаламжийн хадгаламж болон Зардлын шилжүүлэлт нь ижил шилжүүлэлтийг тодорхойлж болно; тэдгээрийг нэгтгэж болохгүй."] });
+  ], paragraphs: [bankFlowNote] });
   sections.push({ title: `Одоогийн үүрэг хүлээлт ба нисэх онгоцны буудал · өнөөгийн байдлаар ${facts.current.asOf}`, rows: [
     ["Хамгийн сүүлд ажиглагдсан банкны үлдэгдэл", boundary(facts.current.bankBalance)], ["Бүртгэгдсэн төлбөрийн дараа гүйлтийн замын тооцоо", facts.current.runwayDays === null ? "Мэдээлэлгүй" : `${facts.current.runwayDays} хоног`],
   ], paragraphs: ["Runway нь долоо хоногт дууссан худалдан авалтын дундажаа ашигладаг; бүртгэлдээгүй үүрэг, хуучирсан үлдэгдэл, ирээдүйн орлогог эс тооцдог."] });
@@ -52,7 +52,7 @@ export function renderReport(facts: ReportFacts, ai: AiOverview | null, options:
   sections.push({ title: "Ирэх долоо хоногийн гурван арга хэмжээ", paragraphs: ai ? claims(ai.actions) : [
     "Өөрчлөлтийг үнэлэхээсээ өмнө банкны SMS дамжуулалт болон бүртгэгдсэн худалдан авалтын түүх нь тохирсон эсэхийг шалгаарай.",
     "Хамгийн сүүлд ажиглагдсан банкны үлдэгдэлтэй харьцуулахад жагсаалтад дурдсан хугацаа нь дууссан болон ирээдүйн үүргээ шалгаарай.",
-    "Хадгаламжийн шилжүүлэлтийг баталгаажсан төлөвлөнгийн хадгаламжтай уялдуулах, буцаан төлбөрийг бэлэн мөнгө хүлээн авсны өдрөөр нь хадгалах.",
+    "Банкны SMS-ээр орж ирсэн буцаалтыг анхны зарлагатай нь холбоорой.",
   ] });
   sections.push({ title: "Мэдээллийн чанар", paragraphs: [
     `Хүссэн хүрээ: ${rangeLabel(p)}. Cutoff: ${cutoff} (${p.timezone}). Бүтээсэн: ${facts.generatedAt}.`,

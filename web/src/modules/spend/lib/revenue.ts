@@ -329,6 +329,7 @@ function incomeBudgetReset(
   start: Date,
   end: Date,
   bankTransactions?: BankTransaction[],
+  refundLinks?: BankHistory['bankRefundLinks'],
 ): BankTransaction | undefined {
   if (!bankTransactions?.length || !Number.isFinite(start.getTime())) return undefined
   const from = format(start, 'yyyy-MM-dd')
@@ -353,8 +354,9 @@ function incomeBudgetReset(
   }
 
   let reset: BankTransaction | undefined
+  const refunds = new Set(refundLinks?.map(link => link.creditId))
   for (const receipt of receipts) {
-    if (receipt.direction === 'income' && !isLoanDisbursement(receipt.note) &&
+    if (receipt.direction === 'income' && !refunds.has(receipt.id) && !isLoanDisbursement(receipt.note) &&
       Math.round(receipt.balance * 100) > Math.round(opening * 100)) {
       reset = receipt
       opening = receipt.balance
@@ -414,18 +416,27 @@ export function survivalSnapshot(
         return offset ? { ...row, balance: Math.round((row.balance - offset) * 100) / 100 } : row
       })
     : options?.bankTransactions
-  const budgetReset = incomeBudgetReset(entry, config, expenses, spendFrom, through, bankTransactions)
+  const budgetReset = incomeBudgetReset(entry, config, expenses, spendFrom, through, bankTransactions, options?.bankRefundLinks)
   const budgetStart = budgetReset ? parseISO(budgetReset.date) : spendFrom
   const windowExpenses = liveWindowExpenses(expenses, config, budgetReset, bankTransactions)
   const netSpentThisCycle = through >= budgetStart ? totalInRange(windowExpenses, budgetStart, through) : 0
   const spentThisCycle = Math.max(0, netSpentThisCycle)
   const billReserve = heldBillReserve(options)
-  const cashSpent = through >= spendFrom ? cashSpentInWindow(expenses, config, spendFrom, through) : 0
   // Read the same receipt as the balance card, including cycles saved before
   // debit reconciliation allowed increases. Never apply a previous cycle's
   // carried balance over a newer manual opening, even on the same day.
   const latest = options && ledgerBalanceOn(options, format(through, 'yyyy-MM-dd'))
   const bank = latest && belongsToCycle(entry, latest.observedOn, latest.observedAt) ? latest : null
+  // Reconstructing the plan adds purchases back to the bank balance. Once the
+  // bank has returned a purchase, adding it back again would inflate the plan.
+  let planExpenses = expenses
+  if (bank && options?.bankRefundLinks?.length) {
+    const returned = new Map(options.bankRefundLinks.map(link => [link.creditId, link.id]))
+    const debits = new Set(bankTransactions?.filter(row => row.date <= bank.observedOn && returned.has(row.id))
+      .map(row => returned.get(row.id)!))
+    planExpenses = expenses.filter(row => !row.smsKey || !debits.has(row.smsKey))
+  }
+  const cashSpent = through >= spendFrom ? cashSpentInWindow(planExpenses, config, spendFrom, through) : 0
   const keep = paydayKeep(config)
   // Savings transfers, earlier debits and absorbed spend are already in the SMS.
   const offset = bank ? planningOffset(options?.bankSwitch, entry.id, bank.observedAt) : 0

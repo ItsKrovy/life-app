@@ -305,6 +305,8 @@ export interface AppData {
   /** User labels are separate from immutable bank receipts. False retains an unflag revision for sync. */
   incomeBetFlags?: { id: string; flagged: boolean; updatedAt: string }[]
   bankCategoryLabels?: { id: string; category: CategoryId }[]
+  /** Full bank reversals. The debit receipt ID is independent of spending tracking. */
+  bankRefundLinks?: { id: string; creditId: string; linkedAt: string }[]
   bankTransactions?: BankTransaction[]
   dailyBalances?: DailyBankBalance[]
   /** Server-owned reservations and confirmation receipts for the pause flow. */

@@ -44,6 +44,7 @@ import { recordPayment } from "@/modules/subscriptions/lib/calc";
 import { isBillLinkableExpense, linkExpenseToBill } from "../lib/link-expense-bill";
 import { submitExpenseBillPayment } from "@/modules/subscriptions/lib/expense-payment.functions";
 import { recordExpenseRefund, setExpenseRefunded } from "../lib/refund-expense";
+import { requireUnlinkedPurchase } from "../lib/bank-refund";
 import { setIncomeRecovered } from "../lib/recover-expense";
 import { saveCategory, deleteCategory } from '../lib/categories';
 
@@ -204,6 +205,7 @@ export function useUpdateExpense() {
       await updateAppData((d) => {
         const existing = d.expenses.find((e) => e.id === input.id);
         if (!existing) throw new Error("Зарлага олдсонгүй. Гүйлгээгээ шинэчилнэ үү.");
+        requireUnlinkedPurchase(d, existing);
         if (existing.financeAllocation) throw new Error("Энэ гүйлгээ зээл эсвэл хадгаламжтай холбогдсон байна.");
         const patched: Expense = {
           ...withExpenseSource(existing, input.differentSource),
@@ -247,6 +249,7 @@ export function useDeleteExpense() {
       const { id } = input;
       await updateAppData((d) => {
         const removed = d.expenses.find((e) => e.id === id);
+        requireUnlinkedPurchase(d, removed);
         if (removed?.financeAllocation) throw new Error("Энэ гүйлгээ зээл эсвэл хадгаламжтай холбогдсон байна.");
         const expenses = d.expenses.filter((e) => e.id !== id);
         const latest = latestRevenue(d.revenue);

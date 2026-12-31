@@ -26,11 +26,12 @@ import {
 } from "lucide-react";
 import { useAppData } from "@/modules/spend/hooks/useFinance";
 import { lifetimeExpenses } from "@/modules/spend/lib/archive";
+import { bankRefundOptions } from "@/modules/spend/lib/bank-refund";
 import { formatMoney } from "@/modules/spend/lib/format";
 import { buildSpendView } from "@/modules/spend/lib/mobile-snapshot";
 import { dailySeries, sum } from "@/modules/spend/lib/stats";
 import { describeTransaction, TransactionDetails } from "./transaction-details";
-import { isRefundedExpense, type AppData } from "@/modules/spend/types";
+import type { AppData } from "@/modules/spend/types";
 import type { SubscriptionsData } from "@/modules/subscriptions/lib/types";
 
 const Trend = lazy(() => import("./spending-trend"));
@@ -228,6 +229,7 @@ const categoryIcons = new Map([
 
 function Recent({ view, data }: { view: View; data: AppData }) {
   const [selected, setSelected] = useState<string | null>(null);
+  const refunds = useMemo(() => bankRefundOptions(data), [data]);
   const ledger = { module: "spend", _splat: "transactions" };
   return (
     <section className="panel recent">
@@ -239,7 +241,7 @@ function Recent({ view, data }: { view: View; data: AppData }) {
       </div>
       <div className="row-list">
         {view.transactions.slice(0, 5).map((row) => {
-          const { incoming, category, amount, title } = describeTransaction(row, data.settings);
+          const { incoming, category, amount, title, refunded } = describeTransaction(row, data.settings, refunds);
           const Icon = incoming ? ArrowDownLeft : (categoryIcons.get(row.category) ?? ArrowUpRight);
           const tone = incoming ? "mint" : row.category === "food" ? "sand" : "sky";
           return (
@@ -251,7 +253,7 @@ function Recent({ view, data }: { view: View; data: AppData }) {
                 <b>{title}</b>
                 <small>
                   {row.date === view.balanceComparison.today ? "Өнөөдөр" : row.date}{" "}
-                  {isRefundedExpense(row) ? "· Буцаасан" : ""}
+                  {refunded ? "· Буцаасан" : ""}
                 </small>
               </span>
               <span className="category">{category}</span>
