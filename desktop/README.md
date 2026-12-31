@@ -48,7 +48,7 @@ Life цонхонд веб сессээр нэвтэрнэ. Сессийг ба�
 
 ### GitHub шинэчлэлтийн тохиргоо
 
-Хувийн GitHub репозиториос шинэчлэлт татах шаардлагатай бол `ItsKrovy/life-app` репозиторид **Contents: Read-only** эрхтэй fine-grained personal access token үүсгэнэ.
+Хувийн GitHub репозиториос шинэчлэлт татах шаардлагатай бол `its-adiya/life-app` репозиторид **Contents: Read-only** эрхтэй fine-grained personal access token үүсгэнэ.
 
 Token-ийг Windows аппын шинэчлэлтийн тохиргоонд оруулна.
 
@@ -259,7 +259,7 @@ Workflow нь суулгагч, шинэчлэлтийн гарын үсэг б�
 GitHub CLI-д нэвтэрсний дараа WSL орчноос түлхүүрийн агуулгыг дэлгэцэд хэвлэхгүйгээр дараах командаар тохируулна.
 
 ```bash
-gh secret set TAURI_SIGNING_PRIVATE_KEY --repo ItsKrovy/life-app \
+gh secret set TAURI_SIGNING_PRIVATE_KEY --repo its-adiya/life-app \
   < /home/adiya/.local/share/life-desktop-build/keys/life-desktop.key
 ```
 
@@ -285,6 +285,8 @@ Windows аппын тохиргооноос шинэчлэлт суулгаж, �
 Шинэчлэлт шалгах үйлдэл нь аппыг автоматаар хаахгүй. Хэрэглэгч суулгах үйлдлийг сонгоогүй бол шинэчлэлтийг чимээгүйгээр суулгахгүй.
 
 Шинэчлэлтийн механизм нь manifest болон суулгагчийг татахдаа GitHub release asset API ашиглана.
+
+Шинэ хувилбарыг `its-adiya/life-app` репозиториос шалгана. Өмнөх хувилбарууд шинэчлэлт татаж чадахын тулд `latest.json` дахь суулгагчийн URL-д `adiyakhuu67/life-app` замыг хэвээр ашиглана. Нийтлэхийн өмнө энэ зам болон `ItsKrovy/life-app` хоёулаа GitHub дээр `1367627290` дугаартай репозиторид хүрч байгааг шалгана уу. WPF хувилбар нь R2 дээрх `desktop-v2/latest.json` файлыг тусад нь ашигладаг.
 
 Manifest-д заасан татах URL нь тухайн репозиторийн asset API-аас өөр хаяг руу чиглэсэн бол татахаас татгалзана. Ингэснээр GitHub token-ийг зөвшөөрөгдөөгүй сервер рүү дамжуулахаас сэргийлнэ.
 

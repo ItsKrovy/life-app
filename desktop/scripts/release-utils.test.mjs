@@ -44,6 +44,14 @@ test("update manifest points to the authenticated asset API and requires a signa
     output.platforms["windows-x86_64"].url);
   assert.throws(() => manifest("1.0.1", "adiyakhuu67/life-app", 123, ""));
 });
+test("transferred releases remain downloadable by installed clients without aliasing forks", () => {
+  for (const repo of ["its-adiya/life-app", "ITS-ADIYA/life-app", "other/life-app"]) {
+    const asset = manifest("3.0.1", repo, 456, "signed-data").platforms["windows-x86_64"];
+    const expected = repo === "other/life-app" ? repo : "adiyakhuu67/life-app";
+    assert.equal(asset.url, `https://api.github.com/repos/${expected}/releases/assets/456`);
+    assert.equal(asset.signature, "signed-data");
+  }
+});
 test("all build version sources and locks agree without changing another package", () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "life-release-"));
   try {

@@ -1,7 +1,7 @@
 use semver::Version;
 use serde_json::Value;
 
-pub const RELEASE_API: &str = "https://api.github.com/repos/ItsKrovy/life-app/releases";
+pub const RELEASE_API: &str = "https://api.github.com/repos/its-adiya/life-app/releases";
 
 pub fn latest_manifest(releases: &[Value]) -> Option<(Version, u64)> {
     releases
@@ -36,6 +36,7 @@ pub fn is_release_asset(url: &url::Url) -> bool {
         && url.fragment().is_none()
         && url.port().is_none()
         && [
+            "/repos/its-adiya/life-app/releases/assets/",
             "/repos/ItsKrovy/life-app/releases/assets/",
             "/repos/adiyakhuu67/life-app/releases/assets/",
         ]
@@ -81,7 +82,14 @@ mod tests {
             )
             .unwrap()
         ));
+        assert!(is_release_asset(
+            &url::Url::parse("https://api.github.com/repos/ItsKrovy/life-app/releases/assets/123")
+                .unwrap()
+        ));
         for bad in [
+            "https://api.github.com/repos/other/life-app/releases/assets/123",
+            "https://api.github.com/repos/its-adiya/life-app/releases/assets/123/extra",
+            "https://api.github.com/repos/its-adiya/life-app/releases/assets/123?token=abc",
             "https://evil.test/a.exe",
             "https://api.github.com/repos/other/repo/releases/assets/1",
             "https://api.github.com/repos/adiyakhuu67/life-app/releases/assets/1?token=abc",

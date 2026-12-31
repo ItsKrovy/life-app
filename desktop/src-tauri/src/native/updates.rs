@@ -94,7 +94,7 @@ async fn discover(token: &str) -> Result<Option<u64>, String> {
         .map_err(|_| "GitHub хүрч чадахгүй байна. Дараа нь дахин туршаарай.")?;
     match response.status().as_u16() {
         200 => (),
-        401 | 403 | 404 => return Err("GitHub тэмдэгт нь хувилбаруудыг уншиж чадахгүй байна. Грант агуулга: adiyakhuu67/life-app-д хандах боломжийг унших.".into()),
+        401 | 403 | 404 => return Err("GitHub токеноор хувилбаруудыг уншиж чадсангүй. its-adiya/life-app репозиторид Contents: Read-only эрх олгосон эсэхийг шалгана уу.".into()),
         _ => return Err("GitHub ширээний хувилбаруудыг шалгаж чадаагүй. Дараа нь дахин туршаарай.".into()),
     }
     let releases: Vec<Value> = response
